@@ -27,10 +27,7 @@ import { WORLD_CUP_MATCHES_ENDPOINT, type FifaMatch, type FifaStanding, type Fif
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { participantFeedId } from './participant-feed-id';
 import { gameSlotCodeOf, slotPlaysOf } from './provider-slot-codes';
-
-export const FIFA_WC_MATCHES_PATH = WORLD_CUP_MATCHES_ENDPOINT.path;
-export const FIFA_WC_TEAMS_PATH = '/fifa/worldcup/v1/teams';
-export const FIFA_WC_STANDINGS_PATH = '/fifa/worldcup/v1/group_standings';
+import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 
 /** A field the document leaves optional but without which a row cannot be used. */
 function required<Value>(value: Value | null | undefined, path: string, row: string, field: string): Value {
@@ -48,7 +45,7 @@ const matchName = (match: FifaMatch) => `match ${match.id === undefined ? '(no i
  * places a slot. A slate names none of our events (#2442): its competitions do.
  */
 export function toWorldCupGamesEvent(sport: Sport, externalId: string, matches: readonly FifaMatch[]): SportEvent {
-  const times = matches.map((match) => Date.parse(required(match.datetime, FIFA_WC_MATCHES_PATH, matchName(match), 'datetime')));
+  const times = matches.map((match) => Date.parse(required(match.datetime, BALLDONTLIE_PATHS.worldcup.games, matchName(match), 'datetime')));
   return {
     externalId,
     // A slot game league's events are read by the Season's slot codes (#2338): the id names its slate.
@@ -96,9 +93,9 @@ export function toWorldCupGameScoreUpdates(matches: readonly FifaMatch[]): GameS
     // A final with no score is passed on as one, and skipped there.
     const started = hasStarted(state);
     return [{
-      providerGameId: String(required(match.id, FIFA_WC_MATCHES_PATH, 'a match with both teams', 'id')),
-      homeTeamExternalId: participantFeedId(required(match.home_team.id, FIFA_WC_MATCHES_PATH, matchName(match), 'home team id')),
-      awayTeamExternalId: participantFeedId(required(match.away_team.id, FIFA_WC_MATCHES_PATH, matchName(match), 'away team id')),
+      providerGameId: String(required(match.id, BALLDONTLIE_PATHS.worldcup.games, 'a match with both teams', 'id')),
+      homeTeamExternalId: participantFeedId(required(match.home_team.id, BALLDONTLIE_PATHS.worldcup.games, matchName(match), 'home team id')),
+      awayTeamExternalId: participantFeedId(required(match.away_team.id, BALLDONTLIE_PATHS.worldcup.games, matchName(match), 'away team id')),
       state,
       homeScore: started ? match.home_score ?? null : null,
       awayScore: started ? match.away_score ?? null : null,
@@ -121,7 +118,7 @@ export function toWorldCupScheduledGames(matches: readonly FifaMatch[]): Provide
     const away = match.away_team?.id;
     if (slotCode === null || home === undefined || away === undefined) return [];
     return [{
-      games: [{ providerGameId: String(required(match.id, FIFA_WC_MATCHES_PATH, 'a match', 'id')), gameNumber: 1 }],
+      games: [{ providerGameId: String(required(match.id, BALLDONTLIE_PATHS.worldcup.games, 'a match', 'id')), gameNumber: 1 }],
       slotCode,
       homeTeamExternalId: participantFeedId(home),
       awayTeamExternalId: participantFeedId(away),
@@ -140,12 +137,12 @@ export function toWorldCupScheduledGames(matches: readonly FifaMatch[]): Provide
  */
 export function toWorldCupPlayoffSeeds(standings: readonly FifaStanding[]): ProviderPlayoffSeed[] {
   return standings.map((standing) => {
-    const team = required(standing.team?.id, FIFA_WC_STANDINGS_PATH, 'a standing', 'team id');
+    const team = required(standing.team?.id, BALLDONTLIE_PATHS.worldcup.standings, 'a standing', 'team id');
     const row = `team ${String(team)}'s standing`;
     return {
       externalId: participantFeedId(team),
-      seed: required(standing.position, FIFA_WC_STANDINGS_PATH, row, 'position'),
-      groupValue: required(standing.group?.name, FIFA_WC_STANDINGS_PATH, row, 'group name'),
+      seed: required(standing.position, BALLDONTLIE_PATHS.worldcup.standings, row, 'position'),
+      groupValue: required(standing.group?.name, BALLDONTLIE_PATHS.worldcup.standings, row, 'group name'),
     };
   });
 }
