@@ -99,8 +99,6 @@ const JUST_CREATED_MS = 6 * HOUR_MS;
 /** The digest lists the events starting within this long, the first 7 days as "This week". */
 const DIGEST_WINDOW_MS = 14 * DAY_MS;
 const DIGEST_WEEK_MS = 7 * DAY_MS;
-/** The digest's hour (EMAIL_CONFIG.weeklyDigestHour) is in this zone, so it follows daylight saving. */
-const DIGEST_TIME_ZONE = DEFAULT_DISPLAY_TIME_ZONE;
 
 /** The events a draft contest's C4 is about: not yet started, and not called off or on hold. */
 const UPCOMING_STATUSES: readonly SportEventStatus[] = [SportEventStatus.DRAFT, SportEventStatus.SCHEDULED];
@@ -229,10 +227,13 @@ function isOpen({ offering }: SlotSetSetup): boolean {
   return offering.opening === ContestOpening.OPEN;
 }
 
-/** Monday's date in US Eastern time, as YYYY-MM-DD, once its digest hour has come; otherwise null. */
+/**
+ * Monday's date in US Eastern time, as YYYY-MM-DD, once its digest hour has come; otherwise null.
+ * The digest hour (EMAIL_CONFIG.weeklyDigestHour) is in that zone, so it follows daylight saving.
+ */
 function digestMondayOf(now: Date, digestHour: number): string | null {
   const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: DIGEST_TIME_ZONE,
+    timeZone: DEFAULT_DISPLAY_TIME_ZONE,
     weekday: 'short',
     year: 'numeric',
     month: '2-digit',

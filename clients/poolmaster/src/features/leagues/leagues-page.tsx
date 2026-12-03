@@ -62,7 +62,7 @@ export function WelcomePage() {
               Create league
             </Button>
           )}
-          title={`Welcome to ${PRODUCT_NAME}, ${auth.user?.name ?? ''}`}
+          title={auth.user ? `Welcome to ${PRODUCT_NAME}, ${auth.user.name}` : `Welcome to ${PRODUCT_NAME}`}
         />
         <SectionCard testId="authenticated-landing-empty" title="Your leagues">
           <SectionEmpty testId="authenticated-landing-empty-line">No leagues yet.</SectionEmpty>
