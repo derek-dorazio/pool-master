@@ -41,7 +41,7 @@ async function seedContestFixture(): Promise<FixtureContext> {
       username: `partial-uniques-${suffix}`,
       firstName: 'Partial',
       lastName: 'Uniques',
-      isActive: true,
+      status: 'ACTIVE',
     },
   });
   const league = await prisma.league.create({

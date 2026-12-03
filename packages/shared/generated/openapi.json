@@ -183,9 +183,14 @@
             "type": "string",
             "description": "Last name shown in account and member-management surfaces."
           },
-          "isActive": {
-            "type": "boolean",
-            "description": "Whether the account is currently active for normal sign-in and product usage."
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE",
+              "SUSPENDED"
+            ],
+            "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
           },
           "isRootAdmin": {
             "type": "boolean",
@@ -237,7 +242,7 @@
           "username",
           "firstName",
           "lastName",
-          "isActive",
+          "status",
           "isRootAdmin"
         ],
         "additionalProperties": false,
@@ -269,9 +274,14 @@
                 "type": "string",
                 "description": "Last name shown in account and member-management surfaces."
               },
-              "isActive": {
-                "type": "boolean",
-                "description": "Whether the account is currently active for normal sign-in and product usage."
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "INACTIVE",
+                  "SUSPENDED"
+                ],
+                "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
               },
               "isRootAdmin": {
                 "type": "boolean",
@@ -323,7 +333,7 @@
               "username",
               "firstName",
               "lastName",
-              "isActive",
+              "status",
               "isRootAdmin"
             ],
             "additionalProperties": false,
@@ -528,6 +538,34 @@
         ],
         "additionalProperties": false,
         "description": "Root-admin role-change payload."
+      },
+      "SetUserStatusRequest": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE",
+              "SUSPENDED"
+            ],
+            "description": "The status the account should have after the change. Root admin only."
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "additionalProperties": false,
+        "description": "Root-admin status-change payload."
+      },
+      "UserStatus": {
+        "type": "string",
+        "enum": [
+          "ACTIVE",
+          "INACTIVE",
+          "SUSPENDED"
+        ],
+        "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
       },
       "RevokeUserSessionsResponse": {
         "type": "object",
@@ -783,9 +821,14 @@
                 "type": "string",
                 "description": "Last name shown in account and member-management surfaces."
               },
-              "isActive": {
-                "type": "boolean",
-                "description": "Whether the account is currently active for normal sign-in and product usage."
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "INACTIVE",
+                  "SUSPENDED"
+                ],
+                "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
               },
               "isRootAdmin": {
                 "type": "boolean",
@@ -837,7 +880,7 @@
               "username",
               "firstName",
               "lastName",
-              "isActive",
+              "status",
               "isRootAdmin"
             ],
             "additionalProperties": false,
@@ -4066,9 +4109,14 @@
                 "type": "string",
                 "description": "Last name shown in account and member-management surfaces."
               },
-              "isActive": {
-                "type": "boolean",
-                "description": "Whether the account is currently active for normal sign-in and product usage."
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "INACTIVE",
+                  "SUSPENDED"
+                ],
+                "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
               },
               "isRootAdmin": {
                 "type": "boolean",
@@ -4120,7 +4168,7 @@
               "username",
               "firstName",
               "lastName",
-              "isActive",
+              "status",
               "isRootAdmin"
             ],
             "additionalProperties": false,
@@ -4206,9 +4254,14 @@
                 "type": "string",
                 "description": "Last name shown in account and member-management surfaces."
               },
-              "isActive": {
-                "type": "boolean",
-                "description": "Whether the account is currently active for normal sign-in and product usage."
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "INACTIVE",
+                  "SUSPENDED"
+                ],
+                "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
               },
               "isRootAdmin": {
                 "type": "boolean",
@@ -4260,7 +4313,7 @@
               "username",
               "firstName",
               "lastName",
-              "isActive",
+              "status",
               "isRootAdmin"
             ],
             "additionalProperties": false,
@@ -4506,9 +4559,14 @@
                       "type": "string",
                       "description": "Last name shown in account and member-management surfaces."
                     },
-                    "isActive": {
-                      "type": "boolean",
-                      "description": "Whether the account is currently active for normal sign-in and product usage."
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ACTIVE",
+                        "INACTIVE",
+                        "SUSPENDED"
+                      ],
+                      "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                     },
                     "isRootAdmin": {
                       "type": "boolean",
@@ -4560,7 +4618,7 @@
                     "username",
                     "firstName",
                     "lastName",
-                    "isActive",
+                    "status",
                     "isRootAdmin"
                   ],
                   "additionalProperties": false,
@@ -4827,9 +4885,14 @@
                           "type": "string",
                           "description": "Last name shown in account and member-management surfaces."
                         },
-                        "isActive": {
-                          "type": "boolean",
-                          "description": "Whether the account is currently active for normal sign-in and product usage."
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "ACTIVE",
+                            "INACTIVE",
+                            "SUSPENDED"
+                          ],
+                          "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                         },
                         "isRootAdmin": {
                           "type": "boolean",
@@ -4881,7 +4944,7 @@
                         "username",
                         "firstName",
                         "lastName",
-                        "isActive",
+                        "status",
                         "isRootAdmin"
                       ],
                       "additionalProperties": false,
@@ -5157,9 +5220,14 @@
                             "type": "string",
                             "description": "Last name shown in account and member-management surfaces."
                           },
-                          "isActive": {
-                            "type": "boolean",
-                            "description": "Whether the account is currently active for normal sign-in and product usage."
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "ACTIVE",
+                              "INACTIVE",
+                              "SUSPENDED"
+                            ],
+                            "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                           },
                           "isRootAdmin": {
                             "type": "boolean",
@@ -5211,7 +5279,7 @@
                           "username",
                           "firstName",
                           "lastName",
-                          "isActive",
+                          "status",
                           "isRootAdmin"
                         ],
                         "additionalProperties": false,
@@ -5339,9 +5407,14 @@
                     "type": "string",
                     "description": "Last name shown in account and member-management surfaces."
                   },
-                  "isActive": {
-                    "type": "boolean",
-                    "description": "Whether the account is currently active for normal sign-in and product usage."
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "INACTIVE",
+                      "SUSPENDED"
+                    ],
+                    "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                   },
                   "isRootAdmin": {
                     "type": "boolean",
@@ -5393,7 +5466,7 @@
                   "username",
                   "firstName",
                   "lastName",
-                  "isActive",
+                  "status",
                   "isRootAdmin"
                 ],
                 "additionalProperties": false,
@@ -6345,9 +6418,14 @@
                 "type": "string",
                 "description": "Last name shown in account and member-management surfaces."
               },
-              "isActive": {
-                "type": "boolean",
-                "description": "Whether the account is currently active for normal sign-in and product usage."
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "INACTIVE",
+                  "SUSPENDED"
+                ],
+                "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
               },
               "isRootAdmin": {
                 "type": "boolean",
@@ -6399,7 +6477,7 @@
               "username",
               "firstName",
               "lastName",
-              "isActive",
+              "status",
               "isRootAdmin"
             ],
             "additionalProperties": false,
@@ -7202,9 +7280,14 @@
                     "type": "string",
                     "description": "Last name shown in account and member-management surfaces."
                   },
-                  "isActive": {
-                    "type": "boolean",
-                    "description": "Whether the account is currently active for normal sign-in and product usage."
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "INACTIVE",
+                      "SUSPENDED"
+                    ],
+                    "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                   },
                   "isRootAdmin": {
                     "type": "boolean",
@@ -7256,7 +7339,7 @@
                   "username",
                   "firstName",
                   "lastName",
-                  "isActive",
+                  "status",
                   "isRootAdmin"
                 ],
                 "additionalProperties": false,
@@ -7322,9 +7405,14 @@
                     "type": "string",
                     "description": "Last name shown in account and member-management surfaces."
                   },
-                  "isActive": {
-                    "type": "boolean",
-                    "description": "Whether the account is currently active for normal sign-in and product usage."
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "INACTIVE",
+                      "SUSPENDED"
+                    ],
+                    "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                   },
                   "isRootAdmin": {
                     "type": "boolean",
@@ -7376,7 +7464,7 @@
                   "username",
                   "firstName",
                   "lastName",
-                  "isActive",
+                  "status",
                   "isRootAdmin"
                 ],
                 "additionalProperties": false,
@@ -7753,9 +7841,14 @@
                       "type": "string",
                       "description": "Last name shown in account and member-management surfaces."
                     },
-                    "isActive": {
-                      "type": "boolean",
-                      "description": "Whether the account is currently active for normal sign-in and product usage."
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ACTIVE",
+                        "INACTIVE",
+                        "SUSPENDED"
+                      ],
+                      "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                     },
                     "isRootAdmin": {
                       "type": "boolean",
@@ -7807,7 +7900,7 @@
                     "username",
                     "firstName",
                     "lastName",
-                    "isActive",
+                    "status",
                     "isRootAdmin"
                   ],
                   "additionalProperties": false,
@@ -7912,9 +8005,14 @@
                       "type": "string",
                       "description": "Last name shown in account and member-management surfaces."
                     },
-                    "isActive": {
-                      "type": "boolean",
-                      "description": "Whether the account is currently active for normal sign-in and product usage."
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ACTIVE",
+                        "INACTIVE",
+                        "SUSPENDED"
+                      ],
+                      "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                     },
                     "isRootAdmin": {
                       "type": "boolean",
@@ -7966,7 +8064,7 @@
                     "username",
                     "firstName",
                     "lastName",
-                    "isActive",
+                    "status",
                     "isRootAdmin"
                   ],
                   "additionalProperties": false,
@@ -8067,9 +8165,14 @@
                     "type": "string",
                     "description": "Last name shown in account and member-management surfaces."
                   },
-                  "isActive": {
-                    "type": "boolean",
-                    "description": "Whether the account is currently active for normal sign-in and product usage."
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "INACTIVE",
+                      "SUSPENDED"
+                    ],
+                    "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                   },
                   "isRootAdmin": {
                     "type": "boolean",
@@ -8121,7 +8224,7 @@
                   "username",
                   "firstName",
                   "lastName",
-                  "isActive",
+                  "status",
                   "isRootAdmin"
                 ],
                 "additionalProperties": false,
@@ -85007,9 +85110,14 @@
             "type": "boolean",
             "description": "Root admin (true) or member (false). Change it with setUserRootAdmin."
           },
-          "isActive": {
-            "type": "boolean",
-            "description": "False for a deactivated account: it is signed out and blocked until reactivated."
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE",
+              "SUSPENDED"
+            ],
+            "description": "Active, inactive (the member left; still signs in to come back) or suspended (locked out until a root admin clears it). Change it with setUserStatus."
           },
           "leagues": {
             "type": "array",
@@ -85058,7 +85166,7 @@
           "firstName",
           "lastName",
           "isRootAdmin",
-          "isActive",
+          "status",
           "leagues",
           "joinedAt",
           "lastSignInAt"
@@ -85094,9 +85202,14 @@
                   "type": "boolean",
                   "description": "Root admin (true) or member (false). Change it with setUserRootAdmin."
                 },
-                "isActive": {
-                  "type": "boolean",
-                  "description": "False for a deactivated account: it is signed out and blocked until reactivated."
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIVE",
+                    "INACTIVE",
+                    "SUSPENDED"
+                  ],
+                  "description": "Active, inactive (the member left; still signs in to come back) or suspended (locked out until a root admin clears it). Change it with setUserStatus."
                 },
                 "leagues": {
                   "type": "array",
@@ -85145,7 +85258,7 @@
                 "firstName",
                 "lastName",
                 "isRootAdmin",
-                "isActive",
+                "status",
                 "leagues",
                 "joinedAt",
                 "lastSignInAt"
@@ -87657,7 +87770,7 @@
         "tags": [
           "Users"
         ],
-        "description": "Removes the user row and the user-owned data that references it, in one transaction. Self-delete and admin-delete are ONE operation (A6). Gated: the account must already be inactive — the one place isActive is a write precondition rather than a read filter (A9) — the exact email must be confirmed, no league-scoped data may remain, and the last root admin cannot be removed.",
+        "description": "Removes the user row and the user-owned data that references it, in one transaction. Self-delete and admin-delete are ONE operation (A6). Gated: the account must not be ACTIVE — the one place the status is a write precondition rather than a read filter (A9) — the exact email must be confirmed, no league-scoped data may remain, and the last root admin cannot be removed.",
         "requestBody": {
           "required": true,
           "content": {
@@ -88427,11 +88540,11 @@
     "/api/v1/users/{userId}/disable": {
       "post": {
         "operationId": "disableUser",
-        "summary": "Disable a user",
+        "summary": "Leave the site",
         "tags": [
           "Users"
         ],
-        "description": "Sets isActive = false and revokes every live session, atomically, except, when you inactivate yourself, the cookie session you did it from (A9: an inactive account may still sign in to reactivate or delete itself). Self-inactivation and admin-disable are ONE operation (A6). Idempotent: already inactive succeeds unchanged. Rejected for the last remaining active root admin.",
+        "description": "Moves your own account from ACTIVE to INACTIVE and revokes every live session, atomically, except the cookie session you did it from (A9: an inactive account may still sign in to come back or delete itself). Your own account only: another account answers 403 USER_WRITE_FORBIDDEN, and a root admin sets it with setUserStatus. Idempotent: already inactive succeeds unchanged. A suspended account answers 403 ACCOUNT_SUSPENDED. Rejected for the last remaining active root admin.",
         "parameters": [
           {
             "schema": {
@@ -88511,11 +88624,105 @@
     "/api/v1/users/{userId}/enable": {
       "post": {
         "operationId": "enableUser",
-        "summary": "Enable a user",
+        "summary": "Come back to the site",
         "tags": [
           "Users"
         ],
-        "description": "Sets isActive = true. Self-reactivation and admin-enable are ONE operation (A6). Idempotent. Re-enabling yourself rotates a fresh session so the account is immediately usable.",
+        "description": "Moves your own account from INACTIVE to ACTIVE and rotates a fresh session so it is immediately usable. Your own account only: another account answers 403 USER_WRITE_FORBIDDEN, and a root admin sets it with setUserStatus. Idempotent. A suspended account answers 403 ACCOUNT_SUSPENDED.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^(me|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+            },
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "description": "`me` for the authenticated caller, or a user id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Single-user response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/{userId}/status": {
+      "put": {
+        "operationId": "setUserStatus",
+        "summary": "Set a user's status",
+        "tags": [
+          "Users"
+        ],
+        "description": "Root admin only (#2415): sets any account to ACTIVE, INACTIVE or SUSPENDED. Leaving ACTIVE revokes every live session of the account in the same transaction, so a suspension takes effect at once; a suspended account cannot sign in, refresh a session or make any request until a root admin sets it back. Idempotent. Rejected for the last remaining active root admin.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetUserStatusRequest"
+              }
+            }
+          }
+        },
         "parameters": [
           {
             "schema": {

@@ -55,7 +55,7 @@ async function seedRandomDrawContest(): Promise<DrawFixture> {
       username: `draw-${suffix}`,
       firstName: 'Draw',
       lastName: 'Commissioner',
-      isActive: true,
+      status: 'ACTIVE',
     },
   });
   const league = await prisma.league.create({
@@ -293,7 +293,7 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     const owners = await Promise.all(entries.map(async ({ squadId }, index) => {
       const suffix = randomUUID().slice(0, 8);
       const owner = await prisma.user.create({
-        data: { email: `draw-owner-${suffix}@integration.test`, username: `draw-owner-${suffix}`, firstName: 'Owner', lastName: `${index}`, isActive: true },
+        data: { email: `draw-owner-${suffix}@integration.test`, username: `draw-owner-${suffix}`, firstName: 'Owner', lastName: `${index}`, status: 'ACTIVE' },
       });
       await prisma.leagueMembership.create({ data: { leagueId, userId: owner.id, role: 'MEMBER', status: 'ACTIVE', joinedAt: new Date() } });
       await prisma.squadMembership.create({ data: { leagueId, squadId, userId: owner.id, status: 'ACTIVE', joinedAt: new Date() } });

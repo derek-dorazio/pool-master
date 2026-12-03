@@ -45,7 +45,7 @@ describe('DraftEventNotices', () => {
         },
       },
       users: {
-        findActiveRootAdmins: async () => users().filter((user) => user.isActive && user.isRootAdmin === true),
+        findActiveRootAdmins: async () => users().filter((user) => user.status === 'ACTIVE' && user.isRootAdmin === true),
       },
       email: new EmailService({
         messages: outbox,
@@ -69,7 +69,7 @@ describe('DraftEventNotices', () => {
 
   it('tells every active root admin, from the app, what a draft starting within 7 days still needs, with a link to the event', async () => {
     const riley = world.addUser({ firstName: 'Riley', isRootAdmin: true });
-    world.addUser({ firstName: 'Former', isRootAdmin: true, isActive: false });
+    world.addUser({ firstName: 'Former', isRootAdmin: true, status: 'INACTIVE' });
     world.addUser({ firstName: 'Member' });
     const masters = draft({ name: 'The Masters', startDate: inDays(6.5) });
     blockers.set(masters.id, ['its field is not loaded', 'its prices have not been assigned']);

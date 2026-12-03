@@ -1,7 +1,7 @@
 import { createColumnHelper } from '@tanstack/react-table';
 import { Text } from '@/features/shared/ui';
 import type { CustomerUserDto } from '@/lib/api';
-import { ActiveStatusBadge } from './active-status-badge';
+import { UserStatusBadge } from './user-status-badge';
 import { customerUserName, customerUserRole, customerUserStatus } from './customer-user-facts';
 
 const columnHelper = createColumnHelper<CustomerUserDto>();
@@ -26,8 +26,11 @@ export const customerUserColumns = [
   columnHelper.accessor(customerUserStatus, {
     id: 'status',
     header: 'Status',
-    meta: { info: 'Active, or Inactive: signed out and blocked from signing in until reactivated.', type: { kind: 'enum' } },
-    cell: ({ getValue }) => <ActiveStatusBadge status={getValue()} />,
+    meta: {
+      info: 'Active. Inactive: the person left the site and can come back on their own. Suspended: locked out until a root admin clears it.',
+      type: { kind: 'enum' },
+    },
+    cell: ({ row }) => <UserStatusBadge status={row.original.status} />,
   }),
   columnHelper.accessor((user) => user.leagues.length, {
     id: 'leagues',

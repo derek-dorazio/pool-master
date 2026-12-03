@@ -113,9 +113,9 @@ export type UserDto = {
      */
     lastName: string;
     /**
-     * Whether the account is currently active for normal sign-in and product usage.
+     * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
      */
-    isActive: boolean;
+    status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
     /**
      * Whether the user has platform-level root-admin access.
      */
@@ -175,9 +175,9 @@ export type UserResponse = {
          */
         lastName: string;
         /**
-         * Whether the account is currently active for normal sign-in and product usage.
+         * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
          */
-        isActive: boolean;
+        status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
         /**
          * Whether the user has platform-level root-admin access.
          */
@@ -306,6 +306,21 @@ export type SetUserRootAdminRequest = {
      */
     isRootAdmin: boolean;
 };
+
+/**
+ * Root-admin status-change payload.
+ */
+export type SetUserStatusRequest = {
+    /**
+     * The status the account should have after the change. Root admin only.
+     */
+    status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+};
+
+/**
+ * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+ */
+export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
 
 /**
  * Session-revocation response.
@@ -468,9 +483,9 @@ export type AuthResponse = {
          */
         lastName: string;
         /**
-         * Whether the account is currently active for normal sign-in and product usage.
+         * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
          */
-        isActive: boolean;
+        status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
         /**
          * Whether the user has platform-level root-admin access.
          */
@@ -2218,9 +2233,9 @@ export type SquadMembershipDto = {
          */
         lastName: string;
         /**
-         * Whether the account is currently active for normal sign-in and product usage.
+         * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
          */
-        isActive: boolean;
+        status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
         /**
          * Whether the user has platform-level root-admin access.
          */
@@ -2301,9 +2316,9 @@ export type SquadOwnerDto = {
          */
         lastName: string;
         /**
-         * Whether the account is currently active for normal sign-in and product usage.
+         * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
          */
-        isActive: boolean;
+        status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
         /**
          * Whether the user has platform-level root-admin access.
          */
@@ -2419,9 +2434,9 @@ export type SquadDto = {
              */
             lastName: string;
             /**
-             * Whether the account is currently active for normal sign-in and product usage.
+             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
-            isActive: boolean;
+            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -2542,9 +2557,9 @@ export type SquadResponse = {
                  */
                 lastName: string;
                 /**
-                 * Whether the account is currently active for normal sign-in and product usage.
+                 * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
                  */
-                isActive: boolean;
+                status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
                 /**
                  * Whether the user has platform-level root-admin access.
                  */
@@ -2663,9 +2678,9 @@ export type SquadListResponse = {
                  */
                 lastName: string;
                 /**
-                 * Whether the account is currently active for normal sign-in and product usage.
+                 * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
                  */
-                isActive: boolean;
+                status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
                 /**
                  * Whether the user has platform-level root-admin access.
                  */
@@ -2756,9 +2771,9 @@ export type SquadMembershipResponse = {
              */
             lastName: string;
             /**
-             * Whether the account is currently active for normal sign-in and product usage.
+             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
-            isActive: boolean;
+            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -3207,9 +3222,9 @@ export type LeagueMembershipDto = {
          */
         lastName: string;
         /**
-         * Whether the account is currently active for normal sign-in and product usage.
+         * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
          */
-        isActive: boolean;
+        status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
         /**
          * Whether the user has platform-level root-admin access.
          */
@@ -3642,9 +3657,9 @@ export type LeagueContextResponse = {
              */
             lastName: string;
             /**
-             * Whether the account is currently active for normal sign-in and product usage.
+             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
-            isActive: boolean;
+            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -3708,9 +3723,9 @@ export type LeagueContextResponse = {
              */
             lastName: string;
             /**
-             * Whether the account is currently active for normal sign-in and product usage.
+             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
-            isActive: boolean;
+            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -3936,9 +3951,9 @@ export type LeagueListResponse = {
              */
             lastName: string;
             /**
-             * Whether the account is currently active for normal sign-in and product usage.
+             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
-            isActive: boolean;
+            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -4033,9 +4048,9 @@ export type LeagueMembersResponse = {
              */
             lastName: string;
             /**
-             * Whether the account is currently active for normal sign-in and product usage.
+             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
-            isActive: boolean;
+            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -4133,9 +4148,9 @@ export type LeagueMembershipResponse = {
              */
             lastName: string;
             /**
-             * Whether the account is currently active for normal sign-in and product usage.
+             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
-            isActive: boolean;
+            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -37206,9 +37221,9 @@ export type CustomerUserDto = {
      */
     isRootAdmin: boolean;
     /**
-     * False for a deactivated account: it is signed out and blocked until reactivated.
+     * Active, inactive (the member left; still signs in to come back) or suspended (locked out until a root admin clears it). Change it with setUserStatus.
      */
-    isActive: boolean;
+    status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
     /**
      * The leagues the user is an active member of, by name. Its length is the user's league count.
      */
@@ -37245,9 +37260,9 @@ export type CustomerUserListResponse = {
          */
         isRootAdmin: boolean;
         /**
-         * False for a deactivated account: it is signed out and blocked until reactivated.
+         * Active, inactive (the member left; still signs in to come back) or suspended (locked out until a root admin clears it). Change it with setUserStatus.
          */
-        isActive: boolean;
+        status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
         /**
          * The leagues the user is an active member of, by name. Its length is the user's league count.
          */
@@ -38881,6 +38896,52 @@ export type EnableUserResponses = {
 };
 
 export type EnableUserResponse = EnableUserResponses[keyof EnableUserResponses];
+
+export type SetUserStatusData = {
+    body: SetUserStatusRequest;
+    path: {
+        /**
+         * `me` for the authenticated caller, or a user id.
+         */
+        userId: string;
+    };
+    query?: never;
+    url: '/api/v1/users/{userId}/status';
+};
+
+export type SetUserStatusErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+};
+
+export type SetUserStatusError = SetUserStatusErrors[keyof SetUserStatusErrors];
+
+export type SetUserStatusResponses = {
+    /**
+     * Single-user response.
+     */
+    200: UserResponse;
+};
+
+export type SetUserStatusResponse = SetUserStatusResponses[keyof SetUserStatusResponses];
 
 export type RevokeUserSessionsData = {
     body?: never;

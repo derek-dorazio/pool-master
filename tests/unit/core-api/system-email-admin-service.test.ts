@@ -29,7 +29,7 @@ const ADMIN: User = {
   lastName: 'Admin',
   username: 'testing-admin',
   email: 'admin@gmail.com',
-  isActive: true,
+  status: 'ACTIVE',
   isRootAdmin: true,
   createdAt: NOW,
   updatedAt: NOW,

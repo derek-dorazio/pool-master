@@ -62,7 +62,7 @@ function createUserBase(): AuthSessionUser {
     email: 'derek@example.com',
     firstName: 'Derek',
     lastName: 'Dorazio',
-    isActive: true,
+    status: 'ACTIVE',
     isRootAdmin: false,
     createdAt: '2026-04-22T00:00:00.000Z',
   };

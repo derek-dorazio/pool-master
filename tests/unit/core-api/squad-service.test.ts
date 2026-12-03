@@ -34,7 +34,7 @@ function buildUser(overrides: Partial<User> & { id: string }): User {
     username: overrides.id,
     firstName: 'Member',
     lastName: 'User',
-    isActive: true,
+    status: 'ACTIVE',
     isRootAdmin: false,
     createdAt: new Date('2026-04-07T00:00:00Z'),
     updatedAt: new Date('2026-04-07T00:00:00Z'),

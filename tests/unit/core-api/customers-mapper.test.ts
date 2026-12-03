@@ -27,7 +27,7 @@ const user: CustomerUser = {
   firstName: 'Ana',
   lastName: 'Ruiz',
   isRootAdmin: false,
-  isActive: true,
+  status: 'ACTIVE',
   leagues: [{ id: league.id, leagueCode: 'HOOPS22', name: 'Office Hoops' }],
   joinedAt: new Date('2026-09-02T00:00:00.000Z'),
   lastSignInAt: new Date('2026-11-18T19:40:00.000Z'),

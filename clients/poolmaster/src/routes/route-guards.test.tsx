@@ -151,8 +151,8 @@ describe('route guards', () => {
       fromUserId?: string;
     };
 
-    expect(resolvePostAuthDestination({ id: 'member-1', isRootAdmin: false, isActive: true }, returnState)).toBe('/league/LEAGUE1');
-    expect(resolvePostAuthDestination({ id: 'root-admin', isRootAdmin: true, isActive: true }, returnState)).toBe('/manage');
+    expect(resolvePostAuthDestination({ id: 'member-1', isRootAdmin: false, status: 'ACTIVE' }, returnState)).toBe('/league/LEAGUE1');
+    expect(resolvePostAuthDestination({ id: 'root-admin', isRootAdmin: true, status: 'ACTIVE' }, returnState)).toBe('/manage');
   });
 
   it('allows authenticated member routes and logs the happy path', async () => {

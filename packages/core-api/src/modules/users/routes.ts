@@ -211,9 +211,9 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
   fastify.post('/:userId/disable', {
     schema: {
       tags: ['Users'],
-      summary: 'Disable a user',
+      summary: 'Leave the site',
       description:
-        'Sets isActive = false and revokes every live session, atomically, except, when you inactivate yourself, the cookie session you did it from (A9: an inactive account may still sign in to reactivate or delete itself). Self-inactivation and admin-disable are ONE operation (A6). Idempotent: already inactive succeeds unchanged. Rejected for the last remaining active root admin.',
+        'Moves your own account from ACTIVE to INACTIVE and revokes every live session, atomically, except the cookie session you did it from (A9: an inactive account may still sign in to come back or delete itself). Your own account only: another account answers 403 USER_WRITE_FORBIDDEN, and a root admin sets it with setUserStatus. Idempotent: already inactive succeeds unchanged. A suspended account answers 403 ACCOUNT_SUSPENDED. Rejected for the last remaining active root admin.',
       operationId: 'disableUser',
       params: USER_ID_PARAMS,
       response: withUserErrorResponses({ 200: schemaRef('UserResponse') }, [409]),
@@ -224,14 +224,28 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
   fastify.post('/:userId/enable', {
     schema: {
       tags: ['Users'],
-      summary: 'Enable a user',
+      summary: 'Come back to the site',
       description:
-        'Sets isActive = true. Self-reactivation and admin-enable are ONE operation (A6). Idempotent. Re-enabling yourself rotates a fresh session so the account is immediately usable.',
+        'Moves your own account from INACTIVE to ACTIVE and rotates a fresh session so it is immediately usable. Your own account only: another account answers 403 USER_WRITE_FORBIDDEN, and a root admin sets it with setUserStatus. Idempotent. A suspended account answers 403 ACCOUNT_SUSPENDED.',
       operationId: 'enableUser',
       params: USER_ID_PARAMS,
       response: withUserErrorResponses({ 200: schemaRef('UserResponse') }, [409]),
     },
     handler: handlers.enableUser,
+  });
+
+  fastify.put('/:userId/status', {
+    schema: {
+      tags: ['Users'],
+      summary: "Set a user's status",
+      description:
+        'Root admin only (#2415): sets any account to ACTIVE, INACTIVE or SUSPENDED. Leaving ACTIVE revokes every live session of the account in the same transaction, so a suspension takes effect at once; a suspended account cannot sign in, refresh a session or make any request until a root admin sets it back. Idempotent. Rejected for the last remaining active root admin.',
+      operationId: 'setUserStatus',
+      params: USER_ID_PARAMS,
+      body: schemaRef('SetUserStatusRequest'),
+      response: withUserErrorResponses({ 200: schemaRef('UserResponse') }, [409]),
+    },
+    handler: handlers.setStatus,
   });
 
   fastify.post('/:userId/revoke-sessions', {
@@ -252,7 +266,7 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
       tags: ['Users'],
       summary: 'Permanently delete an inactive user',
       description:
-        'Removes the user row and the user-owned data that references it, in one transaction. Self-delete and admin-delete are ONE operation (A6). Gated: the account must already be inactive — the one place isActive is a write precondition rather than a read filter (A9) — the exact email must be confirmed, no league-scoped data may remain, and the last root admin cannot be removed.',
+        'Removes the user row and the user-owned data that references it, in one transaction. Self-delete and admin-delete are ONE operation (A6). Gated: the account must not be ACTIVE — the one place the status is a write precondition rather than a read filter (A9) — the exact email must be confirmed, no league-scoped data may remain, and the last root admin cannot be removed.',
       operationId: 'deleteUser',
       params: USER_ID_PARAMS,
       body: schemaRef('UserDeleteRequest'),

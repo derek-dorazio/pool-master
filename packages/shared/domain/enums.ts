@@ -2069,6 +2069,25 @@ export type AuthProvider = (typeof AuthProvider)[keyof typeof AuthProvider];
 /** No natural order: A to Z by its display strings. */
 export const AuthProviderOrder = alphabeticalOrder('AuthProvider');
 
+/**
+ * An account's standing (#2415). INACTIVE: the member left the site; hidden from views (access
+ * rule A9) but still signs in, to come back or delete the account. SUSPENDED: locked out by a root
+ * admin; sign-in, session refresh and every authenticated request are refused. A member moves
+ * only between ACTIVE and INACTIVE (`userStatusMoveAllowed`).
+ */
+export const UserStatus = {
+  ACTIVE: 'ACTIVE',
+  INACTIVE: 'INACTIVE',
+  SUSPENDED: 'SUSPENDED',
+} as const;
+export type UserStatus = (typeof UserStatus)[keyof typeof UserStatus];
+/** The order the values are declared in. */
+export const UserStatusOrder = explicitOrder<UserStatus>({
+  [UserStatus.ACTIVE]: 0,
+  [UserStatus.INACTIVE]: 1,
+  [UserStatus.SUSPENDED]: 2,
+});
+
 export const TimeFormat = {
   TWELVE_HOUR: '12H',
   TWENTY_FOUR_HOUR: '24H',

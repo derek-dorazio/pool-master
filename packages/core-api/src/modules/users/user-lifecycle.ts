@@ -23,7 +23,7 @@
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { UserRepository } from '@poolmaster/shared/db';
-import type { User } from '@poolmaster/shared/domain';
+import { isActiveAccount, type User } from '@poolmaster/shared/domain';
 import { hashRefreshToken } from '../auth/refresh-token-hash';
 import { lockMemberRow } from '../../adapters';
 
@@ -136,11 +136,11 @@ export async function deleteUserCascade(tx: Prisma.TransactionClient, userId: st
  */
 export async function isLastRootAdmin(
   users: UserRepository,
-  user: Pick<User, 'isRootAdmin' | 'isActive'>,
+  user: Pick<User, 'isRootAdmin' | 'status'>,
 ): Promise<boolean> {
   if (user.isRootAdmin !== true) {
     return false;
   }
-  const otherActiveRootAdmins = (await users.countActiveRootAdmins()) - (user.isActive ? 1 : 0);
+  const otherActiveRootAdmins = (await users.countActiveRootAdmins()) - (isActiveAccount(user) ? 1 : 0);
   return otherActiveRootAdmins < 1;
 }
