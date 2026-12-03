@@ -784,6 +784,22 @@ export const PickEmModeOrder = explicitOrder<PickEmMode>({
 });
 
 /**
+ * What a correct game pick names (#720, #2018). STRAIGHT_UP: the team that wins the game.
+ * AGAINST_THE_SPREAD: the team that covers its spread. A pick'em scoring setting; a bracket's
+ * knockout picks are always straight up. Mirrors `PrismaGamePickBasis`.
+ */
+export const GamePickBasis = {
+  STRAIGHT_UP: 'STRAIGHT_UP',
+  AGAINST_THE_SPREAD: 'AGAINST_THE_SPREAD',
+} as const;
+export type GamePickBasis = (typeof GamePickBasis)[keyof typeof GamePickBasis];
+/** Straight up first, the plain rule. */
+export const GamePickBasisOrder = explicitOrder<GamePickBasis>({
+  STRAIGHT_UP: 0,
+  AGAINST_THE_SPREAD: 1,
+});
+
+/**
  * How one game pick stands against the results (#721). CORRECT: the team picked won its game in
  * that round, or covered the spread (#720). BUSTED: the team picked is out, or did not cover, so
  * the pick can no longer come true. PUSH: against the spread, the game landed exactly on it, so

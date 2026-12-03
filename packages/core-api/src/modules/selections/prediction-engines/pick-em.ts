@@ -4,7 +4,7 @@
  * pick locks, and is revealed, at its own game's kickoff; game-picks.ts holds the scoring.
  */
 
-import { PickEmMode, ContestType, type ContestRules } from '@poolmaster/shared/domain';
+import { PickEmMode, ContestType, isPickEmScoring, type ContestRules, type ContestScoring } from '@poolmaster/shared/domain';
 import { holderOf, predictedSideOf, realSides } from '../../scoring-families/head-to-head/bracket-picks';
 import { PickWindow } from '../../contests/entry-window';
 import { scoreGamePicks, slotTiebreakerGame, type GamePickScoring } from '../../scoring-families/head-to-head/game-picks';
@@ -15,10 +15,13 @@ function pickEmMode(configuration: ContestRules | undefined): PickEmMode | undef
   return configuration?.contestType === ContestType.PICK_EM ? configuration.mode : undefined;
 }
 
-/** How the contest scores its picks: its mode, and whether against the spread (#720). */
-function pickEmScoring(configuration: ContestRules | undefined): GamePickScoring | undefined {
-  return configuration?.contestType === ContestType.PICK_EM
-    ? { mode: configuration.mode, againstTheSpread: configuration.againstTheSpread }
+/**
+ * How the contest scores its picks: its mode, from its rules; against the spread (#720) or not,
+ * and what a correct pick is worth, from its scoring settings (#2018).
+ */
+function pickEmScoring(configuration: ContestRules | undefined, scoring: ContestScoring | null): GamePickScoring | undefined {
+  return configuration?.contestType === ContestType.PICK_EM && scoring !== null && isPickEmScoring(scoring)
+    ? { mode: configuration.mode, ...scoring.settings }
     : undefined;
 }
 
@@ -46,11 +49,11 @@ export const pickEmPredictionEngine: PredictionEngine = {
     };
   },
 
-  scorePicks({ configuration, games, predictions }) {
-    // A pick'em pool scores by its mode (#717) and against the spread or not (#720), whatever
-    // scoring definition its contest carries.
-    const scoring = pickEmScoring(configuration);
-    return scoring === undefined ? null : scoreGamePicks(games, predictions, scoring);
+  scorePicks({ configuration, games, predictions, scoring }) {
+    // A pick'em pool scores by its mode (#717), against the spread or not (#720), and its points
+    // per correct pick (#2018).
+    const gameScoring = pickEmScoring(configuration, scoring);
+    return gameScoring === undefined ? null : scoreGamePicks(games, predictions, gameScoring);
   },
 
   acceptsConfidence({ configuration, confidence, gameCount }) {

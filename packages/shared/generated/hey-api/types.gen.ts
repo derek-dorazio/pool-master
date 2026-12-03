@@ -4738,7 +4738,7 @@ export type ContestTiebreakerDto = {
 };
 
 /**
- * How a contest scores: a participant scoring definition with its settings (a golf to-par total, finish-place points, knockout round points), or CORRECT_PICK (pick'em, survivor) or SQUARES_PERIOD_WIN (squares), which take no settings.
+ * How a contest scores: a participant scoring definition with its settings (a golf to-par total, finish-place points, knockout round points), CORRECT_PICK (a pick'em with its settings, a survivor with none), or SQUARES_PERIOD_WIN (squares), which takes no settings.
  */
 export type ContestScoringDto = {
     scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -4796,6 +4796,19 @@ export type ContestScoringDto = {
     };
 } | {
     scoringDefinition: 'CORRECT_PICK';
+    /**
+     * A pick'em's settings; null for a survivor, which scores survival, not points.
+     */
+    settings: {
+        /**
+         * What a correct pick scores; in a confidence pool, times the pick's confidence.
+         */
+        pointsPerWin: number;
+        /**
+         * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+         */
+        pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+    } | null;
 } | {
     scoringDefinition: 'SQUARES_PERIOD_WIN';
 };
@@ -14161,7 +14174,7 @@ export type ContestConfigurationRequest = {
      */
     maxEntriesPerSquad?: number | null;
     /**
-     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
      */
     scoring?: {
         scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -14216,6 +14229,21 @@ export type ContestConfigurationRequest = {
              * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
              */
             upsetBonusPerSeed: number;
+        };
+    } | {
+        scoringDefinition: 'CORRECT_PICK';
+        /**
+         * Pick'em settings: what a correct pick scores and what it names.
+         */
+        settings: {
+            /**
+             * What a correct pick scores; in a confidence pool, times the pick's confidence.
+             */
+            pointsPerWin: number;
+            /**
+             * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+             */
+            pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
         };
     };
 } | {
@@ -14233,7 +14261,7 @@ export type ContestConfigurationRequest = {
      */
     maxEntriesPerSquad?: number | null;
     /**
-     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
      */
     scoring?: {
         scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -14288,6 +14316,21 @@ export type ContestConfigurationRequest = {
              * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
              */
             upsetBonusPerSeed: number;
+        };
+    } | {
+        scoringDefinition: 'CORRECT_PICK';
+        /**
+         * Pick'em settings: what a correct pick scores and what it names.
+         */
+        settings: {
+            /**
+             * What a correct pick scores; in a confidence pool, times the pick's confidence.
+             */
+            pointsPerWin: number;
+            /**
+             * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+             */
+            pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
         };
     };
 } | {
@@ -14305,7 +14348,7 @@ export type ContestConfigurationRequest = {
      */
     maxEntriesPerSquad?: number | null;
     /**
-     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
      */
     scoring?: {
         scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -14360,6 +14403,21 @@ export type ContestConfigurationRequest = {
              * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
              */
             upsetBonusPerSeed: number;
+        };
+    } | {
+        scoringDefinition: 'CORRECT_PICK';
+        /**
+         * Pick'em settings: what a correct pick scores and what it names.
+         */
+        settings: {
+            /**
+             * What a correct pick scores; in a confidence pool, times the pick's confidence.
+             */
+            pointsPerWin: number;
+            /**
+             * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+             */
+            pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
         };
     };
 } | {
@@ -14369,15 +14427,11 @@ export type ContestConfigurationRequest = {
      */
     mode: 'STRAIGHT_UP' | 'CONFIDENCE';
     /**
-     * Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released.
-     */
-    againstTheSpread: boolean;
-    /**
      * Maximum entries a Squad may create. Null means unlimited.
      */
     maxEntriesPerSquad?: number | null;
     /**
-     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
      */
     scoring?: {
         scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -14432,6 +14486,21 @@ export type ContestConfigurationRequest = {
              * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
              */
             upsetBonusPerSeed: number;
+        };
+    } | {
+        scoringDefinition: 'CORRECT_PICK';
+        /**
+         * Pick'em settings: what a correct pick scores and what it names.
+         */
+        settings: {
+            /**
+             * What a correct pick scores; in a confidence pool, times the pick's confidence.
+             */
+            pointsPerWin: number;
+            /**
+             * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+             */
+            pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
         };
     };
 } | {
@@ -14445,7 +14514,7 @@ export type ContestConfigurationRequest = {
      */
     maxEntriesPerSquad?: number | null;
     /**
-     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
      */
     scoring?: {
         scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -14500,6 +14569,21 @@ export type ContestConfigurationRequest = {
              * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
              */
             upsetBonusPerSeed: number;
+        };
+    } | {
+        scoringDefinition: 'CORRECT_PICK';
+        /**
+         * Pick'em settings: what a correct pick scores and what it names.
+         */
+        settings: {
+            /**
+             * What a correct pick scores; in a confidence pool, times the pick's confidence.
+             */
+            pointsPerWin: number;
+            /**
+             * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+             */
+            pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
         };
     };
 } | {
@@ -14517,7 +14601,7 @@ export type ContestConfigurationRequest = {
      */
     maxEntriesPerSquad?: number | null;
     /**
-     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
      */
     scoring?: {
         scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -14572,6 +14656,21 @@ export type ContestConfigurationRequest = {
              * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
              */
             upsetBonusPerSeed: number;
+        };
+    } | {
+        scoringDefinition: 'CORRECT_PICK';
+        /**
+         * Pick'em settings: what a correct pick scores and what it names.
+         */
+        settings: {
+            /**
+             * What a correct pick scores; in a confidence pool, times the pick's confidence.
+             */
+            pointsPerWin: number;
+            /**
+             * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+             */
+            pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
         };
     };
 } | {
@@ -14581,7 +14680,7 @@ export type ContestConfigurationRequest = {
      */
     maxEntriesPerSquad?: number | null;
     /**
-     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
      */
     scoring?: {
         scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -14636,6 +14735,21 @@ export type ContestConfigurationRequest = {
              * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
              */
             upsetBonusPerSeed: number;
+        };
+    } | {
+        scoringDefinition: 'CORRECT_PICK';
+        /**
+         * Pick'em settings: what a correct pick scores and what it names.
+         */
+        settings: {
+            /**
+             * What a correct pick scores; in a confidence pool, times the pick's confidence.
+             */
+            pointsPerWin: number;
+            /**
+             * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+             */
+            pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
         };
     };
 };
@@ -14889,10 +15003,6 @@ export type ContestManagementDetailDto = {
          */
         mode: 'STRAIGHT_UP' | 'CONFIDENCE';
         /**
-         * Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released.
-         */
-        againstTheSpread: boolean;
-        /**
          * Contest-configuration identifier.
          */
         id: string;
@@ -15043,6 +15153,19 @@ export type ContestManagementDetailDto = {
         };
     } | {
         scoringDefinition: 'CORRECT_PICK';
+        /**
+         * A pick'em's settings; null for a survivor, which scores survival, not points.
+         */
+        settings: {
+            /**
+             * What a correct pick scores; in a confidence pool, times the pick's confidence.
+             */
+            pointsPerWin: number;
+            /**
+             * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+             */
+            pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+        } | null;
     } | {
         scoringDefinition: 'SQUARES_PERIOD_WIN';
     };
@@ -15376,10 +15499,6 @@ export type ContestConfigTemplateDto = {
          */
         mode: 'STRAIGHT_UP' | 'CONFIDENCE';
         /**
-         * Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released.
-         */
-        againstTheSpread: boolean;
-        /**
          * Maximum entries a Squad may create. Null means unlimited.
          */
         maxEntriesPerSquad?: number | null;
@@ -15498,6 +15617,19 @@ export type ContestConfigTemplateDto = {
         };
     } | {
         scoringDefinition: 'CORRECT_PICK';
+        /**
+         * A pick'em's settings; null for a survivor, which scores survival, not points.
+         */
+        settings: {
+            /**
+             * What a correct pick scores; in a confidence pool, times the pick's confidence.
+             */
+            pointsPerWin: number;
+            /**
+             * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+             */
+            pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+        } | null;
     } | {
         scoringDefinition: 'SQUARES_PERIOD_WIN';
     };
@@ -15773,10 +15905,6 @@ export type ContestManagementResponse = {
              */
             mode: 'STRAIGHT_UP' | 'CONFIDENCE';
             /**
-             * Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released.
-             */
-            againstTheSpread: boolean;
-            /**
              * Contest-configuration identifier.
              */
             id: string;
@@ -15927,6 +16055,19 @@ export type ContestManagementResponse = {
             };
         } | {
             scoringDefinition: 'CORRECT_PICK';
+            /**
+             * A pick'em's settings; null for a survivor, which scores survival, not points.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+            } | null;
         } | {
             scoringDefinition: 'SQUARES_PERIOD_WIN';
         };
@@ -16234,10 +16375,6 @@ export type ContestConfigTemplateListResponse = {
              */
             mode: 'STRAIGHT_UP' | 'CONFIDENCE';
             /**
-             * Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released.
-             */
-            againstTheSpread: boolean;
-            /**
              * Maximum entries a Squad may create. Null means unlimited.
              */
             maxEntriesPerSquad?: number | null;
@@ -16356,6 +16493,19 @@ export type ContestConfigTemplateListResponse = {
             };
         } | {
             scoringDefinition: 'CORRECT_PICK';
+            /**
+             * A pick'em's settings; null for a survivor, which scores survival, not points.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+            } | null;
         } | {
             scoringDefinition: 'SQUARES_PERIOD_WIN';
         };
@@ -16517,7 +16667,7 @@ export type UpdateContestConfigTemplateRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
         scoring?: {
             scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -16572,6 +16722,21 @@ export type UpdateContestConfigTemplateRequest = {
                  * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
                  */
                 upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * Pick'em settings: what a correct pick scores and what it names.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
             };
         };
     } | {
@@ -16589,7 +16754,7 @@ export type UpdateContestConfigTemplateRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
         scoring?: {
             scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -16644,6 +16809,21 @@ export type UpdateContestConfigTemplateRequest = {
                  * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
                  */
                 upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * Pick'em settings: what a correct pick scores and what it names.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
             };
         };
     } | {
@@ -16661,7 +16841,7 @@ export type UpdateContestConfigTemplateRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
         scoring?: {
             scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -16716,6 +16896,21 @@ export type UpdateContestConfigTemplateRequest = {
                  * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
                  */
                 upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * Pick'em settings: what a correct pick scores and what it names.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
             };
         };
     } | {
@@ -16725,15 +16920,11 @@ export type UpdateContestConfigTemplateRequest = {
          */
         mode: 'STRAIGHT_UP' | 'CONFIDENCE';
         /**
-         * Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released.
-         */
-        againstTheSpread: boolean;
-        /**
          * Maximum entries a Squad may create. Null means unlimited.
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
         scoring?: {
             scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -16788,6 +16979,21 @@ export type UpdateContestConfigTemplateRequest = {
                  * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
                  */
                 upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * Pick'em settings: what a correct pick scores and what it names.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
             };
         };
     } | {
@@ -16801,7 +17007,7 @@ export type UpdateContestConfigTemplateRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
         scoring?: {
             scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -16856,6 +17062,21 @@ export type UpdateContestConfigTemplateRequest = {
                  * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
                  */
                 upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * Pick'em settings: what a correct pick scores and what it names.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
             };
         };
     } | {
@@ -16873,7 +17094,7 @@ export type UpdateContestConfigTemplateRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
         scoring?: {
             scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -16928,6 +17149,21 @@ export type UpdateContestConfigTemplateRequest = {
                  * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
                  */
                 upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * Pick'em settings: what a correct pick scores and what it names.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
             };
         };
     } | {
@@ -16937,7 +17173,7 @@ export type UpdateContestConfigTemplateRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
         scoring?: {
             scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -16992,6 +17228,21 @@ export type UpdateContestConfigTemplateRequest = {
                  * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
                  */
                 upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * Pick'em settings: what a correct pick scores and what it names.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
             };
         };
     };
@@ -17154,10 +17405,6 @@ export type ContestConfigTemplateResponse = {
              */
             mode: 'STRAIGHT_UP' | 'CONFIDENCE';
             /**
-             * Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released.
-             */
-            againstTheSpread: boolean;
-            /**
              * Maximum entries a Squad may create. Null means unlimited.
              */
             maxEntriesPerSquad?: number | null;
@@ -17276,6 +17523,19 @@ export type ContestConfigTemplateResponse = {
             };
         } | {
             scoringDefinition: 'CORRECT_PICK';
+            /**
+             * A pick'em's settings; null for a survivor, which scores survival, not points.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+            } | null;
         } | {
             scoringDefinition: 'SQUARES_PERIOD_WIN';
         };
@@ -17433,7 +17693,7 @@ export type CreateContestRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
         scoring?: {
             scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -17488,6 +17748,21 @@ export type CreateContestRequest = {
                  * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
                  */
                 upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * Pick'em settings: what a correct pick scores and what it names.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
             };
         };
     } | {
@@ -17505,7 +17780,7 @@ export type CreateContestRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
         scoring?: {
             scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -17560,6 +17835,21 @@ export type CreateContestRequest = {
                  * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
                  */
                 upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * Pick'em settings: what a correct pick scores and what it names.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
             };
         };
     } | {
@@ -17577,7 +17867,7 @@ export type CreateContestRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
         scoring?: {
             scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -17632,6 +17922,21 @@ export type CreateContestRequest = {
                  * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
                  */
                 upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * Pick'em settings: what a correct pick scores and what it names.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
             };
         };
     } | {
@@ -17641,15 +17946,11 @@ export type CreateContestRequest = {
          */
         mode: 'STRAIGHT_UP' | 'CONFIDENCE';
         /**
-         * Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released.
-         */
-        againstTheSpread: boolean;
-        /**
          * Maximum entries a Squad may create. Null means unlimited.
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
         scoring?: {
             scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -17704,6 +18005,21 @@ export type CreateContestRequest = {
                  * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
                  */
                 upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * Pick'em settings: what a correct pick scores and what it names.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
             };
         };
     } | {
@@ -17717,7 +18033,7 @@ export type CreateContestRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
         scoring?: {
             scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -17772,6 +18088,21 @@ export type CreateContestRequest = {
                  * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
                  */
                 upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * Pick'em settings: what a correct pick scores and what it names.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
             };
         };
     } | {
@@ -17789,7 +18120,7 @@ export type CreateContestRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
         scoring?: {
             scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -17844,6 +18175,21 @@ export type CreateContestRequest = {
                  * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
                  */
                 upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * Pick'em settings: what a correct pick scores and what it names.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
             };
         };
     } | {
@@ -17853,7 +18199,7 @@ export type CreateContestRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
         scoring?: {
             scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -17908,6 +18254,21 @@ export type CreateContestRequest = {
                  * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
                  */
                 upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * Pick'em settings: what a correct pick scores and what it names.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
             };
         };
     };
@@ -20967,10 +21328,6 @@ export type GamePickPreviewRequest = {
          * STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.
          */
         mode: 'STRAIGHT_UP' | 'CONFIDENCE';
-        /**
-         * Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released.
-         */
-        againstTheSpread: boolean;
     } | {
         contestType: 'SURVIVOR';
         /**
@@ -21005,6 +21362,10 @@ export type GamePickPreviewRequest = {
          */
         confidence?: number | null;
     }>;
+    /**
+     * A pick'em setup's pick basis, from its template's scoring settings (#2018): against the spread shows each game's line. Left out for straight up, and for a bracket or survivor setup, whose picks are always straight up.
+     */
+    pickBasis?: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
 };
 
 /**
@@ -30369,10 +30730,6 @@ export type EventPageOfferDto = {
              */
             mode: 'STRAIGHT_UP' | 'CONFIDENCE';
             /**
-             * Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released.
-             */
-            againstTheSpread: boolean;
-            /**
              * Maximum entries a Squad may create. Null means unlimited.
              */
             maxEntriesPerSquad?: number | null;
@@ -30491,6 +30848,19 @@ export type EventPageOfferDto = {
             };
         } | {
             scoringDefinition: 'CORRECT_PICK';
+            /**
+             * A pick'em's settings; null for a survivor, which scores survival, not points.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+            } | null;
         } | {
             scoringDefinition: 'SQUARES_PERIOD_WIN';
         };
@@ -30875,10 +31245,6 @@ export type EventPageDto = {
                  */
                 mode: 'STRAIGHT_UP' | 'CONFIDENCE';
                 /**
-                 * Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released.
-                 */
-                againstTheSpread: boolean;
-                /**
                  * Maximum entries a Squad may create. Null means unlimited.
                  */
                 maxEntriesPerSquad?: number | null;
@@ -30997,6 +31363,19 @@ export type EventPageDto = {
                 };
             } | {
                 scoringDefinition: 'CORRECT_PICK';
+                /**
+                 * A pick'em's settings; null for a survivor, which scores survival, not points.
+                 */
+                settings: {
+                    /**
+                     * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                     */
+                    pointsPerWin: number;
+                    /**
+                     * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                     */
+                    pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+                } | null;
             } | {
                 scoringDefinition: 'SQUARES_PERIOD_WIN';
             };
@@ -31386,10 +31765,6 @@ export type EventPageResponse = {
                      */
                     mode: 'STRAIGHT_UP' | 'CONFIDENCE';
                     /**
-                     * Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released.
-                     */
-                    againstTheSpread: boolean;
-                    /**
                      * Maximum entries a Squad may create. Null means unlimited.
                      */
                     maxEntriesPerSquad?: number | null;
@@ -31508,6 +31883,19 @@ export type EventPageResponse = {
                     };
                 } | {
                     scoringDefinition: 'CORRECT_PICK';
+                    /**
+                     * A pick'em's settings; null for a survivor, which scores survival, not points.
+                     */
+                    settings: {
+                        /**
+                         * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                         */
+                        pointsPerWin: number;
+                        /**
+                         * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                         */
+                        pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+                    } | null;
                 } | {
                     scoringDefinition: 'SQUARES_PERIOD_WIN';
                 };
@@ -31912,10 +32300,6 @@ export type EventPageListResponse = {
                      */
                     mode: 'STRAIGHT_UP' | 'CONFIDENCE';
                     /**
-                     * Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released.
-                     */
-                    againstTheSpread: boolean;
-                    /**
                      * Maximum entries a Squad may create. Null means unlimited.
                      */
                     maxEntriesPerSquad?: number | null;
@@ -32034,6 +32418,19 @@ export type EventPageListResponse = {
                     };
                 } | {
                     scoringDefinition: 'CORRECT_PICK';
+                    /**
+                     * A pick'em's settings; null for a survivor, which scores survival, not points.
+                     */
+                    settings: {
+                        /**
+                         * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                         */
+                        pointsPerWin: number;
+                        /**
+                         * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                         */
+                        pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+                    } | null;
                 } | {
                     scoringDefinition: 'SQUARES_PERIOD_WIN';
                 };

@@ -19,7 +19,7 @@ import { WEEK_SLOT_ID, openingsUnderWay, sportSlotId, templateSlotFixture, withE
 /** How the templates here score (#2018), as the API sends a template's `scoring`. */
 const GOLF_SCORING = { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } } as const;
 const DOUBLING_SCORING = { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } } as const;
-const CORRECT_PICK_SCORING = { scoringDefinition: 'CORRECT_PICK' } as const;
+const CORRECT_PICK_SCORING = { scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 1, pickBasis: 'STRAIGHT_UP' } } as const;
 const SQUARES_SCORING = { scoringDefinition: 'SQUARES_PERIOD_WIN' } as const;
 
 /**
@@ -391,7 +391,7 @@ function basketballPresets(): Array<Record<string, unknown>> {
     configuration: { contestType, maxEntriesPerSquad: 1, ...configuration },
   });
   return [
-    preset(BASKETBALL_PICK_EM_TEMPLATE_ID, 'PICK_EM', 'PREDICTION', { mode: 'STRAIGHT_UP', againstTheSpread: false }),
+    preset(BASKETBALL_PICK_EM_TEMPLATE_ID, 'PICK_EM', 'PREDICTION', { mode: 'STRAIGHT_UP' }),
     preset(BASKETBALL_BRACKET_TEMPLATE_ID, 'BRACKET', 'PREDICTION', {}),
   ];
 }
@@ -782,7 +782,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
       sportEventIds: ['week-1'],
       contestType: 'PICK_EM',
       templateId: BASKETBALL_PICK_EM_TEMPLATE_ID,
-      configuration: { contestType: 'PICK_EM', mode: 'CONFIDENCE', againstTheSpread: false, maxEntriesPerSquad: 1 },
+      configuration: { contestType: 'PICK_EM', mode: 'CONFIDENCE', maxEntriesPerSquad: 1 },
     });
   });
 
@@ -1810,7 +1810,7 @@ describe('Commissioner tools › Contests › Create contest › templates by na
       description: 'Pick the winner of every game each week. Every right pick scores a point.',
       sortOrder: 1,
       isDefault: true,
-      configuration: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', againstTheSpread: false, maxEntriesPerSquad: 1 },
+      configuration: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', maxEntriesPerSquad: 1 },
     }),
     nflTemplate({
       id: '80200000-0000-4000-8000-000000000002',

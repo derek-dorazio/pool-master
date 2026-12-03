@@ -10011,10 +10011,39 @@
                 "enum": [
                   "CORRECT_PICK"
                 ]
+              },
+              "settings": {
+                "description": "A pick'em's settings; null for a survivor, which scores survival, not points.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "pointsPerWin": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000,
+                    "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                  },
+                  "pickBasis": {
+                    "type": "string",
+                    "enum": [
+                      "STRAIGHT_UP",
+                      "AGAINST_THE_SPREAD"
+                    ],
+                    "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                  }
+                },
+                "required": [
+                  "pointsPerWin",
+                  "pickBasis"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
-              "scoringDefinition"
+              "scoringDefinition",
+              "settings"
             ],
             "additionalProperties": false
           },
@@ -10034,7 +10063,7 @@
             "additionalProperties": false
           }
         ],
-        "description": "How a contest scores: a participant scoring definition with its settings (a golf to-par total, finish-place points, knockout round points), or CORRECT_PICK (pick'em, survivor) or SQUARES_PERIOD_WIN (squares), which take no settings."
+        "description": "How a contest scores: a participant scoring definition with its settings (a golf to-par total, finish-place points, knockout round points), CORRECT_PICK (a pick'em with its settings, a survivor with none), or SQUARES_PERIOD_WIN (squares), which takes no settings."
       },
       "ContestScoringBoundsDto": {
         "type": "object",
@@ -30880,7 +30909,7 @@
                 "maximum": 9007199254740991
               },
               "scoring": {
-                "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.",
+                "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.",
                 "anyOf": [
                   {
                     "type": "object",
@@ -31021,6 +31050,48 @@
                       "settings"
                     ],
                     "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "scoringDefinition": {
+                        "type": "string",
+                        "enum": [
+                          "CORRECT_PICK"
+                        ]
+                      },
+                      "settings": {
+                        "type": "object",
+                        "properties": {
+                          "pointsPerWin": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000,
+                            "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                          },
+                          "pickBasis": {
+                            "type": "string",
+                            "enum": [
+                              "STRAIGHT_UP",
+                              "AGAINST_THE_SPREAD"
+                            ],
+                            "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                          }
+                        },
+                        "required": [
+                          "pointsPerWin",
+                          "pickBasis"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Pick'em settings: what a correct pick scores and what it names."
+                      }
+                    },
+                    "required": [
+                      "scoringDefinition",
+                      "settings"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A pick'em's scoring: correct picks, with what one scores and names."
                   }
                 ]
               }
@@ -31064,7 +31135,7 @@
                 "maximum": 9007199254740991
               },
               "scoring": {
-                "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.",
+                "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.",
                 "anyOf": [
                   {
                     "type": "object",
@@ -31205,6 +31276,48 @@
                       "settings"
                     ],
                     "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "scoringDefinition": {
+                        "type": "string",
+                        "enum": [
+                          "CORRECT_PICK"
+                        ]
+                      },
+                      "settings": {
+                        "type": "object",
+                        "properties": {
+                          "pointsPerWin": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000,
+                            "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                          },
+                          "pickBasis": {
+                            "type": "string",
+                            "enum": [
+                              "STRAIGHT_UP",
+                              "AGAINST_THE_SPREAD"
+                            ],
+                            "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                          }
+                        },
+                        "required": [
+                          "pointsPerWin",
+                          "pickBasis"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Pick'em settings: what a correct pick scores and what it names."
+                      }
+                    },
+                    "required": [
+                      "scoringDefinition",
+                      "settings"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A pick'em's scoring: correct picks, with what one scores and names."
                   }
                 ]
               }
@@ -31248,7 +31361,7 @@
                 "maximum": 9007199254740991
               },
               "scoring": {
-                "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.",
+                "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.",
                 "anyOf": [
                   {
                     "type": "object",
@@ -31389,6 +31502,48 @@
                       "settings"
                     ],
                     "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "scoringDefinition": {
+                        "type": "string",
+                        "enum": [
+                          "CORRECT_PICK"
+                        ]
+                      },
+                      "settings": {
+                        "type": "object",
+                        "properties": {
+                          "pointsPerWin": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000,
+                            "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                          },
+                          "pickBasis": {
+                            "type": "string",
+                            "enum": [
+                              "STRAIGHT_UP",
+                              "AGAINST_THE_SPREAD"
+                            ],
+                            "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                          }
+                        },
+                        "required": [
+                          "pointsPerWin",
+                          "pickBasis"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Pick'em settings: what a correct pick scores and what it names."
+                      }
+                    },
+                    "required": [
+                      "scoringDefinition",
+                      "settings"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A pick'em's scoring: correct picks, with what one scores and names."
                   }
                 ]
               }
@@ -31418,10 +31573,6 @@
                 ],
                 "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
               },
-              "againstTheSpread": {
-                "type": "boolean",
-                "description": "Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released."
-              },
               "maxEntriesPerSquad": {
                 "description": "Maximum entries a Squad may create. Null means unlimited.",
                 "type": [
@@ -31432,7 +31583,7 @@
                 "maximum": 9007199254740991
               },
               "scoring": {
-                "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.",
+                "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.",
                 "anyOf": [
                   {
                     "type": "object",
@@ -31573,17 +31724,58 @@
                       "settings"
                     ],
                     "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "scoringDefinition": {
+                        "type": "string",
+                        "enum": [
+                          "CORRECT_PICK"
+                        ]
+                      },
+                      "settings": {
+                        "type": "object",
+                        "properties": {
+                          "pointsPerWin": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000,
+                            "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                          },
+                          "pickBasis": {
+                            "type": "string",
+                            "enum": [
+                              "STRAIGHT_UP",
+                              "AGAINST_THE_SPREAD"
+                            ],
+                            "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                          }
+                        },
+                        "required": [
+                          "pointsPerWin",
+                          "pickBasis"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Pick'em settings: what a correct pick scores and what it names."
+                      }
+                    },
+                    "required": [
+                      "scoringDefinition",
+                      "settings"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A pick'em's scoring: correct picks, with what one scores and names."
                   }
                 ]
               }
             },
             "required": [
               "contestType",
-              "mode",
-              "againstTheSpread"
+              "mode"
             ],
             "additionalProperties": false,
-            "description": "Pick'em rules: pick the winner of every game of each event, or the team that covers when scored against the spread."
+            "description": "Pick'em rules: pick a team in every game of each event, by its mode. What a correct pick names, the winner or the team that covers the spread, is a scoring setting (#2018)."
           },
           {
             "type": "object",
@@ -31610,7 +31802,7 @@
                 "maximum": 9007199254740991
               },
               "scoring": {
-                "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.",
+                "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.",
                 "anyOf": [
                   {
                     "type": "object",
@@ -31751,6 +31943,48 @@
                       "settings"
                     ],
                     "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "scoringDefinition": {
+                        "type": "string",
+                        "enum": [
+                          "CORRECT_PICK"
+                        ]
+                      },
+                      "settings": {
+                        "type": "object",
+                        "properties": {
+                          "pointsPerWin": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000,
+                            "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                          },
+                          "pickBasis": {
+                            "type": "string",
+                            "enum": [
+                              "STRAIGHT_UP",
+                              "AGAINST_THE_SPREAD"
+                            ],
+                            "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                          }
+                        },
+                        "required": [
+                          "pointsPerWin",
+                          "pickBasis"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Pick'em settings: what a correct pick scores and what it names."
+                      }
+                    },
+                    "required": [
+                      "scoringDefinition",
+                      "settings"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A pick'em's scoring: correct picks, with what one scores and names."
                   }
                 ]
               }
@@ -31791,7 +32025,7 @@
                 "maximum": 9007199254740991
               },
               "scoring": {
-                "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.",
+                "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.",
                 "anyOf": [
                   {
                     "type": "object",
@@ -31932,6 +32166,48 @@
                       "settings"
                     ],
                     "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "scoringDefinition": {
+                        "type": "string",
+                        "enum": [
+                          "CORRECT_PICK"
+                        ]
+                      },
+                      "settings": {
+                        "type": "object",
+                        "properties": {
+                          "pointsPerWin": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000,
+                            "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                          },
+                          "pickBasis": {
+                            "type": "string",
+                            "enum": [
+                              "STRAIGHT_UP",
+                              "AGAINST_THE_SPREAD"
+                            ],
+                            "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                          }
+                        },
+                        "required": [
+                          "pointsPerWin",
+                          "pickBasis"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Pick'em settings: what a correct pick scores and what it names."
+                      }
+                    },
+                    "required": [
+                      "scoringDefinition",
+                      "settings"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A pick'em's scoring: correct picks, with what one scores and names."
                   }
                 ]
               }
@@ -31961,7 +32237,7 @@
                 "maximum": 9007199254740991
               },
               "scoring": {
-                "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.",
+                "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.",
                 "anyOf": [
                   {
                     "type": "object",
@@ -32102,6 +32378,48 @@
                       "settings"
                     ],
                     "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "scoringDefinition": {
+                        "type": "string",
+                        "enum": [
+                          "CORRECT_PICK"
+                        ]
+                      },
+                      "settings": {
+                        "type": "object",
+                        "properties": {
+                          "pointsPerWin": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000,
+                            "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                          },
+                          "pickBasis": {
+                            "type": "string",
+                            "enum": [
+                              "STRAIGHT_UP",
+                              "AGAINST_THE_SPREAD"
+                            ],
+                            "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                          }
+                        },
+                        "required": [
+                          "pointsPerWin",
+                          "pickBasis"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Pick'em settings: what a correct pick scores and what it names."
+                      }
+                    },
+                    "required": [
+                      "scoringDefinition",
+                      "settings"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A pick'em's scoring: correct picks, with what one scores and names."
                   }
                 ]
               }
@@ -32607,10 +32925,6 @@
                     ],
                     "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                   },
-                  "againstTheSpread": {
-                    "type": "boolean",
-                    "description": "Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released."
-                  },
                   "id": {
                     "type": "string",
                     "description": "Contest-configuration identifier."
@@ -32632,12 +32946,11 @@
                 "required": [
                   "contestType",
                   "mode",
-                  "againstTheSpread",
                   "id",
                   "contestId"
                 ],
                 "additionalProperties": false,
-                "description": "Pick'em rules: pick the winner of every game of each event, or the team that covers when scored against the spread."
+                "description": "Pick'em rules: pick a team in every game of each event, by its mode. What a correct pick names, the winner or the team that covers the spread, is a scoring setting (#2018)."
               },
               {
                 "type": "object",
@@ -32962,10 +33275,39 @@
                     "enum": [
                       "CORRECT_PICK"
                     ]
+                  },
+                  "settings": {
+                    "description": "A pick'em's settings; null for a survivor, which scores survival, not points.",
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "pointsPerWin": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000,
+                        "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                      },
+                      "pickBasis": {
+                        "type": "string",
+                        "enum": [
+                          "STRAIGHT_UP",
+                          "AGAINST_THE_SPREAD"
+                        ],
+                        "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                      }
+                    },
+                    "required": [
+                      "pointsPerWin",
+                      "pickBasis"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
-                  "scoringDefinition"
+                  "scoringDefinition",
+                  "settings"
                 ],
                 "additionalProperties": false
               },
@@ -33667,10 +34009,6 @@
                     ],
                     "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                   },
-                  "againstTheSpread": {
-                    "type": "boolean",
-                    "description": "Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released."
-                  },
                   "maxEntriesPerSquad": {
                     "description": "Maximum entries a Squad may create. Null means unlimited.",
                     "type": [
@@ -33683,11 +34021,10 @@
                 },
                 "required": [
                   "contestType",
-                  "mode",
-                  "againstTheSpread"
+                  "mode"
                 ],
                 "additionalProperties": false,
-                "description": "Pick'em rules: pick the winner of every game of each event, or the team that covers when scored against the spread."
+                "description": "Pick'em rules: pick a team in every game of each event, by its mode. What a correct pick names, the winner or the team that covers the spread, is a scoring setting (#2018)."
               },
               {
                 "type": "object",
@@ -33982,10 +34319,39 @@
                     "enum": [
                       "CORRECT_PICK"
                     ]
+                  },
+                  "settings": {
+                    "description": "A pick'em's settings; null for a survivor, which scores survival, not points.",
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "pointsPerWin": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000,
+                        "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                      },
+                      "pickBasis": {
+                        "type": "string",
+                        "enum": [
+                          "STRAIGHT_UP",
+                          "AGAINST_THE_SPREAD"
+                        ],
+                        "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                      }
+                    },
+                    "required": [
+                      "pointsPerWin",
+                      "pickBasis"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
-                  "scoringDefinition"
+                  "scoringDefinition",
+                  "settings"
                 ],
                 "additionalProperties": false
               },
@@ -34558,10 +34924,6 @@
                         ],
                         "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                       },
-                      "againstTheSpread": {
-                        "type": "boolean",
-                        "description": "Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released."
-                      },
                       "id": {
                         "type": "string",
                         "description": "Contest-configuration identifier."
@@ -34583,12 +34945,11 @@
                     "required": [
                       "contestType",
                       "mode",
-                      "againstTheSpread",
                       "id",
                       "contestId"
                     ],
                     "additionalProperties": false,
-                    "description": "Pick'em rules: pick the winner of every game of each event, or the team that covers when scored against the spread."
+                    "description": "Pick'em rules: pick a team in every game of each event, by its mode. What a correct pick names, the winner or the team that covers the spread, is a scoring setting (#2018)."
                   },
                   {
                     "type": "object",
@@ -34913,10 +35274,39 @@
                         "enum": [
                           "CORRECT_PICK"
                         ]
+                      },
+                      "settings": {
+                        "description": "A pick'em's settings; null for a survivor, which scores survival, not points.",
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "pointsPerWin": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000,
+                            "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                          },
+                          "pickBasis": {
+                            "type": "string",
+                            "enum": [
+                              "STRAIGHT_UP",
+                              "AGAINST_THE_SPREAD"
+                            ],
+                            "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                          }
+                        },
+                        "required": [
+                          "pointsPerWin",
+                          "pickBasis"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
-                      "scoringDefinition"
+                      "scoringDefinition",
+                      "settings"
                     ],
                     "additionalProperties": false
                   },
@@ -35561,10 +35951,6 @@
                           ],
                           "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                         },
-                        "againstTheSpread": {
-                          "type": "boolean",
-                          "description": "Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released."
-                        },
                         "maxEntriesPerSquad": {
                           "description": "Maximum entries a Squad may create. Null means unlimited.",
                           "type": [
@@ -35577,11 +35963,10 @@
                       },
                       "required": [
                         "contestType",
-                        "mode",
-                        "againstTheSpread"
+                        "mode"
                       ],
                       "additionalProperties": false,
-                      "description": "Pick'em rules: pick the winner of every game of each event, or the team that covers when scored against the spread."
+                      "description": "Pick'em rules: pick a team in every game of each event, by its mode. What a correct pick names, the winner or the team that covers the spread, is a scoring setting (#2018)."
                     },
                     {
                       "type": "object",
@@ -35876,10 +36261,39 @@
                           "enum": [
                             "CORRECT_PICK"
                           ]
+                        },
+                        "settings": {
+                          "description": "A pick'em's settings; null for a survivor, which scores survival, not points.",
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "pointsPerWin": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 1000,
+                              "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                            },
+                            "pickBasis": {
+                              "type": "string",
+                              "enum": [
+                                "STRAIGHT_UP",
+                                "AGAINST_THE_SPREAD"
+                              ],
+                              "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                            }
+                          },
+                          "required": [
+                            "pointsPerWin",
+                            "pickBasis"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
-                        "scoringDefinition"
+                        "scoringDefinition",
+                        "settings"
                       ],
                       "additionalProperties": false
                     },
@@ -36207,7 +36621,7 @@
                     "maximum": 9007199254740991
                   },
                   "scoring": {
-                    "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.",
+                    "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.",
                     "anyOf": [
                       {
                         "type": "object",
@@ -36348,6 +36762,48 @@
                           "settings"
                         ],
                         "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "CORRECT_PICK"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {
+                              "pointsPerWin": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1000,
+                                "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                              },
+                              "pickBasis": {
+                                "type": "string",
+                                "enum": [
+                                  "STRAIGHT_UP",
+                                  "AGAINST_THE_SPREAD"
+                                ],
+                                "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                              }
+                            },
+                            "required": [
+                              "pointsPerWin",
+                              "pickBasis"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Pick'em settings: what a correct pick scores and what it names."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A pick'em's scoring: correct picks, with what one scores and names."
                       }
                     ]
                   }
@@ -36391,7 +36847,7 @@
                     "maximum": 9007199254740991
                   },
                   "scoring": {
-                    "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.",
+                    "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.",
                     "anyOf": [
                       {
                         "type": "object",
@@ -36532,6 +36988,48 @@
                           "settings"
                         ],
                         "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "CORRECT_PICK"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {
+                              "pointsPerWin": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1000,
+                                "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                              },
+                              "pickBasis": {
+                                "type": "string",
+                                "enum": [
+                                  "STRAIGHT_UP",
+                                  "AGAINST_THE_SPREAD"
+                                ],
+                                "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                              }
+                            },
+                            "required": [
+                              "pointsPerWin",
+                              "pickBasis"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Pick'em settings: what a correct pick scores and what it names."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A pick'em's scoring: correct picks, with what one scores and names."
                       }
                     ]
                   }
@@ -36575,7 +37073,7 @@
                     "maximum": 9007199254740991
                   },
                   "scoring": {
-                    "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.",
+                    "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.",
                     "anyOf": [
                       {
                         "type": "object",
@@ -36716,6 +37214,48 @@
                           "settings"
                         ],
                         "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "CORRECT_PICK"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {
+                              "pointsPerWin": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1000,
+                                "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                              },
+                              "pickBasis": {
+                                "type": "string",
+                                "enum": [
+                                  "STRAIGHT_UP",
+                                  "AGAINST_THE_SPREAD"
+                                ],
+                                "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                              }
+                            },
+                            "required": [
+                              "pointsPerWin",
+                              "pickBasis"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Pick'em settings: what a correct pick scores and what it names."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A pick'em's scoring: correct picks, with what one scores and names."
                       }
                     ]
                   }
@@ -36745,10 +37285,6 @@
                     ],
                     "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                   },
-                  "againstTheSpread": {
-                    "type": "boolean",
-                    "description": "Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released."
-                  },
                   "maxEntriesPerSquad": {
                     "description": "Maximum entries a Squad may create. Null means unlimited.",
                     "type": [
@@ -36759,7 +37295,7 @@
                     "maximum": 9007199254740991
                   },
                   "scoring": {
-                    "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.",
+                    "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.",
                     "anyOf": [
                       {
                         "type": "object",
@@ -36900,17 +37436,58 @@
                           "settings"
                         ],
                         "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "CORRECT_PICK"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {
+                              "pointsPerWin": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1000,
+                                "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                              },
+                              "pickBasis": {
+                                "type": "string",
+                                "enum": [
+                                  "STRAIGHT_UP",
+                                  "AGAINST_THE_SPREAD"
+                                ],
+                                "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                              }
+                            },
+                            "required": [
+                              "pointsPerWin",
+                              "pickBasis"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Pick'em settings: what a correct pick scores and what it names."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A pick'em's scoring: correct picks, with what one scores and names."
                       }
                     ]
                   }
                 },
                 "required": [
                   "contestType",
-                  "mode",
-                  "againstTheSpread"
+                  "mode"
                 ],
                 "additionalProperties": false,
-                "description": "Pick'em rules: pick the winner of every game of each event, or the team that covers when scored against the spread."
+                "description": "Pick'em rules: pick a team in every game of each event, by its mode. What a correct pick names, the winner or the team that covers the spread, is a scoring setting (#2018)."
               },
               {
                 "type": "object",
@@ -36937,7 +37514,7 @@
                     "maximum": 9007199254740991
                   },
                   "scoring": {
-                    "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.",
+                    "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.",
                     "anyOf": [
                       {
                         "type": "object",
@@ -37078,6 +37655,48 @@
                           "settings"
                         ],
                         "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "CORRECT_PICK"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {
+                              "pointsPerWin": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1000,
+                                "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                              },
+                              "pickBasis": {
+                                "type": "string",
+                                "enum": [
+                                  "STRAIGHT_UP",
+                                  "AGAINST_THE_SPREAD"
+                                ],
+                                "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                              }
+                            },
+                            "required": [
+                              "pointsPerWin",
+                              "pickBasis"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Pick'em settings: what a correct pick scores and what it names."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A pick'em's scoring: correct picks, with what one scores and names."
                       }
                     ]
                   }
@@ -37118,7 +37737,7 @@
                     "maximum": 9007199254740991
                   },
                   "scoring": {
-                    "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.",
+                    "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.",
                     "anyOf": [
                       {
                         "type": "object",
@@ -37259,6 +37878,48 @@
                           "settings"
                         ],
                         "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "CORRECT_PICK"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {
+                              "pointsPerWin": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1000,
+                                "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                              },
+                              "pickBasis": {
+                                "type": "string",
+                                "enum": [
+                                  "STRAIGHT_UP",
+                                  "AGAINST_THE_SPREAD"
+                                ],
+                                "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                              }
+                            },
+                            "required": [
+                              "pointsPerWin",
+                              "pickBasis"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Pick'em settings: what a correct pick scores and what it names."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A pick'em's scoring: correct picks, with what one scores and names."
                       }
                     ]
                   }
@@ -37288,7 +37949,7 @@
                     "maximum": 9007199254740991
                   },
                   "scoring": {
-                    "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.",
+                    "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.",
                     "anyOf": [
                       {
                         "type": "object",
@@ -37429,6 +38090,48 @@
                           "settings"
                         ],
                         "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "CORRECT_PICK"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {
+                              "pointsPerWin": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1000,
+                                "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                              },
+                              "pickBasis": {
+                                "type": "string",
+                                "enum": [
+                                  "STRAIGHT_UP",
+                                  "AGAINST_THE_SPREAD"
+                                ],
+                                "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                              }
+                            },
+                            "required": [
+                              "pointsPerWin",
+                              "pickBasis"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Pick'em settings: what a correct pick scores and what it names."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A pick'em's scoring: correct picks, with what one scores and names."
                       }
                     ]
                   }
@@ -37771,10 +38474,6 @@
                         ],
                         "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                       },
-                      "againstTheSpread": {
-                        "type": "boolean",
-                        "description": "Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released."
-                      },
                       "maxEntriesPerSquad": {
                         "description": "Maximum entries a Squad may create. Null means unlimited.",
                         "type": [
@@ -37787,11 +38486,10 @@
                     },
                     "required": [
                       "contestType",
-                      "mode",
-                      "againstTheSpread"
+                      "mode"
                     ],
                     "additionalProperties": false,
-                    "description": "Pick'em rules: pick the winner of every game of each event, or the team that covers when scored against the spread."
+                    "description": "Pick'em rules: pick a team in every game of each event, by its mode. What a correct pick names, the winner or the team that covers the spread, is a scoring setting (#2018)."
                   },
                   {
                     "type": "object",
@@ -38086,10 +38784,39 @@
                         "enum": [
                           "CORRECT_PICK"
                         ]
+                      },
+                      "settings": {
+                        "description": "A pick'em's settings; null for a survivor, which scores survival, not points.",
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "pointsPerWin": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000,
+                            "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                          },
+                          "pickBasis": {
+                            "type": "string",
+                            "enum": [
+                              "STRAIGHT_UP",
+                              "AGAINST_THE_SPREAD"
+                            ],
+                            "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                          }
+                        },
+                        "required": [
+                          "pointsPerWin",
+                          "pickBasis"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
-                      "scoringDefinition"
+                      "scoringDefinition",
+                      "settings"
                     ],
                     "additionalProperties": false
                   },
@@ -38424,7 +39151,7 @@
                     "maximum": 9007199254740991
                   },
                   "scoring": {
-                    "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.",
+                    "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.",
                     "anyOf": [
                       {
                         "type": "object",
@@ -38565,6 +39292,48 @@
                           "settings"
                         ],
                         "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "CORRECT_PICK"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {
+                              "pointsPerWin": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1000,
+                                "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                              },
+                              "pickBasis": {
+                                "type": "string",
+                                "enum": [
+                                  "STRAIGHT_UP",
+                                  "AGAINST_THE_SPREAD"
+                                ],
+                                "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                              }
+                            },
+                            "required": [
+                              "pointsPerWin",
+                              "pickBasis"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Pick'em settings: what a correct pick scores and what it names."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A pick'em's scoring: correct picks, with what one scores and names."
                       }
                     ]
                   }
@@ -38608,7 +39377,7 @@
                     "maximum": 9007199254740991
                   },
                   "scoring": {
-                    "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.",
+                    "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.",
                     "anyOf": [
                       {
                         "type": "object",
@@ -38749,6 +39518,48 @@
                           "settings"
                         ],
                         "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "CORRECT_PICK"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {
+                              "pointsPerWin": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1000,
+                                "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                              },
+                              "pickBasis": {
+                                "type": "string",
+                                "enum": [
+                                  "STRAIGHT_UP",
+                                  "AGAINST_THE_SPREAD"
+                                ],
+                                "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                              }
+                            },
+                            "required": [
+                              "pointsPerWin",
+                              "pickBasis"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Pick'em settings: what a correct pick scores and what it names."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A pick'em's scoring: correct picks, with what one scores and names."
                       }
                     ]
                   }
@@ -38792,7 +39603,7 @@
                     "maximum": 9007199254740991
                   },
                   "scoring": {
-                    "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.",
+                    "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.",
                     "anyOf": [
                       {
                         "type": "object",
@@ -38933,6 +39744,48 @@
                           "settings"
                         ],
                         "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "CORRECT_PICK"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {
+                              "pointsPerWin": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1000,
+                                "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                              },
+                              "pickBasis": {
+                                "type": "string",
+                                "enum": [
+                                  "STRAIGHT_UP",
+                                  "AGAINST_THE_SPREAD"
+                                ],
+                                "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                              }
+                            },
+                            "required": [
+                              "pointsPerWin",
+                              "pickBasis"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Pick'em settings: what a correct pick scores and what it names."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A pick'em's scoring: correct picks, with what one scores and names."
                       }
                     ]
                   }
@@ -38962,10 +39815,6 @@
                     ],
                     "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                   },
-                  "againstTheSpread": {
-                    "type": "boolean",
-                    "description": "Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released."
-                  },
                   "maxEntriesPerSquad": {
                     "description": "Maximum entries a Squad may create. Null means unlimited.",
                     "type": [
@@ -38976,7 +39825,7 @@
                     "maximum": 9007199254740991
                   },
                   "scoring": {
-                    "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.",
+                    "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.",
                     "anyOf": [
                       {
                         "type": "object",
@@ -39117,17 +39966,58 @@
                           "settings"
                         ],
                         "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "CORRECT_PICK"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {
+                              "pointsPerWin": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1000,
+                                "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                              },
+                              "pickBasis": {
+                                "type": "string",
+                                "enum": [
+                                  "STRAIGHT_UP",
+                                  "AGAINST_THE_SPREAD"
+                                ],
+                                "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                              }
+                            },
+                            "required": [
+                              "pointsPerWin",
+                              "pickBasis"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Pick'em settings: what a correct pick scores and what it names."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A pick'em's scoring: correct picks, with what one scores and names."
                       }
                     ]
                   }
                 },
                 "required": [
                   "contestType",
-                  "mode",
-                  "againstTheSpread"
+                  "mode"
                 ],
                 "additionalProperties": false,
-                "description": "Pick'em rules: pick the winner of every game of each event, or the team that covers when scored against the spread."
+                "description": "Pick'em rules: pick a team in every game of each event, by its mode. What a correct pick names, the winner or the team that covers the spread, is a scoring setting (#2018)."
               },
               {
                 "type": "object",
@@ -39154,7 +40044,7 @@
                     "maximum": 9007199254740991
                   },
                   "scoring": {
-                    "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.",
+                    "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.",
                     "anyOf": [
                       {
                         "type": "object",
@@ -39295,6 +40185,48 @@
                           "settings"
                         ],
                         "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "CORRECT_PICK"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {
+                              "pointsPerWin": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1000,
+                                "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                              },
+                              "pickBasis": {
+                                "type": "string",
+                                "enum": [
+                                  "STRAIGHT_UP",
+                                  "AGAINST_THE_SPREAD"
+                                ],
+                                "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                              }
+                            },
+                            "required": [
+                              "pointsPerWin",
+                              "pickBasis"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Pick'em settings: what a correct pick scores and what it names."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A pick'em's scoring: correct picks, with what one scores and names."
                       }
                     ]
                   }
@@ -39335,7 +40267,7 @@
                     "maximum": 9007199254740991
                   },
                   "scoring": {
-                    "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.",
+                    "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.",
                     "anyOf": [
                       {
                         "type": "object",
@@ -39476,6 +40408,48 @@
                           "settings"
                         ],
                         "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "CORRECT_PICK"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {
+                              "pointsPerWin": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1000,
+                                "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                              },
+                              "pickBasis": {
+                                "type": "string",
+                                "enum": [
+                                  "STRAIGHT_UP",
+                                  "AGAINST_THE_SPREAD"
+                                ],
+                                "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                              }
+                            },
+                            "required": [
+                              "pointsPerWin",
+                              "pickBasis"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Pick'em settings: what a correct pick scores and what it names."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A pick'em's scoring: correct picks, with what one scores and names."
                       }
                     ]
                   }
@@ -39505,7 +40479,7 @@
                     "maximum": 9007199254740991
                   },
                   "scoring": {
-                    "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.",
+                    "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.",
                     "anyOf": [
                       {
                         "type": "object",
@@ -39646,6 +40620,48 @@
                           "settings"
                         ],
                         "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "CORRECT_PICK"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {
+                              "pointsPerWin": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1000,
+                                "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                              },
+                              "pickBasis": {
+                                "type": "string",
+                                "enum": [
+                                  "STRAIGHT_UP",
+                                  "AGAINST_THE_SPREAD"
+                                ],
+                                "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                              }
+                            },
+                            "required": [
+                              "pointsPerWin",
+                              "pickBasis"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Pick'em settings: what a correct pick scores and what it names."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A pick'em's scoring: correct picks, with what one scores and names."
                       }
                     ]
                   }
@@ -46410,19 +47426,14 @@
                       "CONFIDENCE"
                     ],
                     "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
-                  },
-                  "againstTheSpread": {
-                    "type": "boolean",
-                    "description": "Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released."
                   }
                 },
                 "required": [
                   "contestType",
-                  "mode",
-                  "againstTheSpread"
+                  "mode"
                 ],
                 "additionalProperties": false,
-                "description": "Pick'em rules: pick the winner of every game of each event, or the team that covers when scored against the spread."
+                "description": "Pick'em rules: pick a team in every game of each event, by its mode. What a correct pick names, the winner or the team that covers the spread, is a scoring setting (#2018)."
               },
               {
                 "type": "object",
@@ -46512,6 +47523,14 @@
               "description": "One game's pick as it is saved: a team, or in a bracket a play-in-fed seat."
             },
             "description": "The picks the commissioner has tapped so far, one per game, as an entry's would be. Empty for the screen as a member first sees it."
+          },
+          "pickBasis": {
+            "description": "A pick'em setup's pick basis, from its template's scoring settings (#2018): against the spread shows each game's line. Left out for straight up, and for a bracket or survivor setup, whose picks are always straight up.",
+            "type": "string",
+            "enum": [
+              "STRAIGHT_UP",
+              "AGAINST_THE_SPREAD"
+            ]
           }
         },
         "required": [
@@ -66789,10 +67808,6 @@
                         ],
                         "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                       },
-                      "againstTheSpread": {
-                        "type": "boolean",
-                        "description": "Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released."
-                      },
                       "maxEntriesPerSquad": {
                         "description": "Maximum entries a Squad may create. Null means unlimited.",
                         "type": [
@@ -66805,11 +67820,10 @@
                     },
                     "required": [
                       "contestType",
-                      "mode",
-                      "againstTheSpread"
+                      "mode"
                     ],
                     "additionalProperties": false,
-                    "description": "Pick'em rules: pick the winner of every game of each event, or the team that covers when scored against the spread."
+                    "description": "Pick'em rules: pick a team in every game of each event, by its mode. What a correct pick names, the winner or the team that covers the spread, is a scoring setting (#2018)."
                   },
                   {
                     "type": "object",
@@ -67104,10 +68118,39 @@
                         "enum": [
                           "CORRECT_PICK"
                         ]
+                      },
+                      "settings": {
+                        "description": "A pick'em's settings; null for a survivor, which scores survival, not points.",
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "pointsPerWin": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000,
+                            "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                          },
+                          "pickBasis": {
+                            "type": "string",
+                            "enum": [
+                              "STRAIGHT_UP",
+                              "AGAINST_THE_SPREAD"
+                            ],
+                            "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                          }
+                        },
+                        "required": [
+                          "pointsPerWin",
+                          "pickBasis"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
-                      "scoringDefinition"
+                      "scoringDefinition",
+                      "settings"
                     ],
                     "additionalProperties": false
                   },
@@ -67891,10 +68934,6 @@
                               ],
                               "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                             },
-                            "againstTheSpread": {
-                              "type": "boolean",
-                              "description": "Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released."
-                            },
                             "maxEntriesPerSquad": {
                               "description": "Maximum entries a Squad may create. Null means unlimited.",
                               "type": [
@@ -67907,11 +68946,10 @@
                           },
                           "required": [
                             "contestType",
-                            "mode",
-                            "againstTheSpread"
+                            "mode"
                           ],
                           "additionalProperties": false,
-                          "description": "Pick'em rules: pick the winner of every game of each event, or the team that covers when scored against the spread."
+                          "description": "Pick'em rules: pick a team in every game of each event, by its mode. What a correct pick names, the winner or the team that covers the spread, is a scoring setting (#2018)."
                         },
                         {
                           "type": "object",
@@ -68206,10 +69244,39 @@
                               "enum": [
                                 "CORRECT_PICK"
                               ]
+                            },
+                            "settings": {
+                              "description": "A pick'em's settings; null for a survivor, which scores survival, not points.",
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "pointsPerWin": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 1000,
+                                  "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                                },
+                                "pickBasis": {
+                                  "type": "string",
+                                  "enum": [
+                                    "STRAIGHT_UP",
+                                    "AGAINST_THE_SPREAD"
+                                  ],
+                                  "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                                }
+                              },
+                              "required": [
+                                "pointsPerWin",
+                                "pickBasis"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
-                            "scoringDefinition"
+                            "scoringDefinition",
+                            "settings"
                           ],
                           "additionalProperties": false
                         },
@@ -69017,10 +70084,6 @@
                                   ],
                                   "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                                 },
-                                "againstTheSpread": {
-                                  "type": "boolean",
-                                  "description": "Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released."
-                                },
                                 "maxEntriesPerSquad": {
                                   "description": "Maximum entries a Squad may create. Null means unlimited.",
                                   "type": [
@@ -69033,11 +70096,10 @@
                               },
                               "required": [
                                 "contestType",
-                                "mode",
-                                "againstTheSpread"
+                                "mode"
                               ],
                               "additionalProperties": false,
-                              "description": "Pick'em rules: pick the winner of every game of each event, or the team that covers when scored against the spread."
+                              "description": "Pick'em rules: pick a team in every game of each event, by its mode. What a correct pick names, the winner or the team that covers the spread, is a scoring setting (#2018)."
                             },
                             {
                               "type": "object",
@@ -69332,10 +70394,39 @@
                                   "enum": [
                                     "CORRECT_PICK"
                                   ]
+                                },
+                                "settings": {
+                                  "description": "A pick'em's settings; null for a survivor, which scores survival, not points.",
+                                  "type": [
+                                    "object",
+                                    "null"
+                                  ],
+                                  "properties": {
+                                    "pointsPerWin": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 1000,
+                                      "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                                    },
+                                    "pickBasis": {
+                                      "type": "string",
+                                      "enum": [
+                                        "STRAIGHT_UP",
+                                        "AGAINST_THE_SPREAD"
+                                      ],
+                                      "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                                    }
+                                  },
+                                  "required": [
+                                    "pointsPerWin",
+                                    "pickBasis"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               },
                               "required": [
-                                "scoringDefinition"
+                                "scoringDefinition",
+                                "settings"
                               ],
                               "additionalProperties": false
                             },
@@ -70180,10 +71271,6 @@
                                     ],
                                     "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                                   },
-                                  "againstTheSpread": {
-                                    "type": "boolean",
-                                    "description": "Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released."
-                                  },
                                   "maxEntriesPerSquad": {
                                     "description": "Maximum entries a Squad may create. Null means unlimited.",
                                     "type": [
@@ -70196,11 +71283,10 @@
                                 },
                                 "required": [
                                   "contestType",
-                                  "mode",
-                                  "againstTheSpread"
+                                  "mode"
                                 ],
                                 "additionalProperties": false,
-                                "description": "Pick'em rules: pick the winner of every game of each event, or the team that covers when scored against the spread."
+                                "description": "Pick'em rules: pick a team in every game of each event, by its mode. What a correct pick names, the winner or the team that covers the spread, is a scoring setting (#2018)."
                               },
                               {
                                 "type": "object",
@@ -70495,10 +71581,39 @@
                                     "enum": [
                                       "CORRECT_PICK"
                                     ]
+                                  },
+                                  "settings": {
+                                    "description": "A pick'em's settings; null for a survivor, which scores survival, not points.",
+                                    "type": [
+                                      "object",
+                                      "null"
+                                    ],
+                                    "properties": {
+                                      "pointsPerWin": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 1000,
+                                        "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                                      },
+                                      "pickBasis": {
+                                        "type": "string",
+                                        "enum": [
+                                          "STRAIGHT_UP",
+                                          "AGAINST_THE_SPREAD"
+                                        ],
+                                        "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                                      }
+                                    },
+                                    "required": [
+                                      "pointsPerWin",
+                                      "pickBasis"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [
-                                  "scoringDefinition"
+                                  "scoringDefinition",
+                                  "settings"
                                 ],
                                 "additionalProperties": false
                               },

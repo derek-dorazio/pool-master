@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { PickEmMode, ContestType } from './enums';
-import { ContestScoringSettingsSchema } from './contest-scoring';
+import { ContestScoringRequestSchema } from './contest-scoring';
 
 /**
  * A contest's rules (#93): one shape per contest type, told apart by `contestType`, which
@@ -65,9 +65,7 @@ export const PickEmContestRulesSchema = z.object({
   contestType: z.literal(ContestType.PICK_EM),
   mode: z.enum(PickEmMode)
     .describe('STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.'),
-  againstTheSpread: z.boolean()
-    .describe('Picks are scored against each game\'s spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released.'),
-}).describe("Pick'em rules: pick the winner of every game of each event, or the team that covers when scored against the spread.");
+}).describe("Pick'em rules: pick a team in every game of each event, by its mode. What a correct pick names, the winner or the team that covers the spread, is a scoring setting (#2018).");
 export type PickEmContestRules = z.infer<typeof PickEmContestRulesSchema>;
 
 export const BracketContestRulesSchema = z.object({
@@ -175,8 +173,8 @@ export const ContestRulesWithEntryLimitSchema = z.discriminatedUnion('contestTyp
 ]);
 export type ContestRulesWithEntryLimit = z.infer<typeof ContestRulesWithEntryLimitSchema>;
 
-const scoringSchema = ContestScoringSettingsSchema.optional()
-  .describe("The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.");
+const scoringSchema = ContestScoringRequestSchema.optional()
+  .describe("The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.");
 
 const withEntryLimitAndScoring = { maxEntriesPerSquad: maxEntriesPerSquadSchema, scoring: scoringSchema };
 

@@ -80,6 +80,7 @@ import {
   standingPicks,
   tiebreakerGuessIssue,
   formatTiebreakerGuess,
+  GamePickBasis,
 } from '@poolmaster/shared/domain';
 import {
   CONTEST_EVENT_NOT_IN_CONTEST,
@@ -1465,7 +1466,7 @@ export class ContestService {
       contestId,
       currentWeekId: currentWeek?.weekId ?? null,
       mode: scoring.mode,
-      againstTheSpread: scoring.againstTheSpread,
+      againstTheSpread: scoring.pickBasis === GamePickBasis.AGAINST_THE_SPREAD,
       weeks: weeks.map(({ weekId, event, name, startDate, games, started, settled, cells, winnerEntryIds }) => ({
         contestSeasonSlotId: weekId,
         sportEventId: event.id,

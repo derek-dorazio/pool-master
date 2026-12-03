@@ -6,13 +6,16 @@
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 import { ScoringDefinition } from '../domain/enums';
-import { ContestScoringSettingsSchema } from '../domain/contest-scoring';
+import { ContestScoringSettingsSchema, CorrectPickSettingsSchema } from '../domain/contest-scoring';
 
 export const ContestScoringDtoSchema = z.union([
   ContestScoringSettingsSchema,
-  z.object({ scoringDefinition: z.literal(ScoringDefinition.CORRECT_PICK) }),
+  z.object({
+    scoringDefinition: z.literal(ScoringDefinition.CORRECT_PICK),
+    settings: CorrectPickSettingsSchema.nullable().describe('A pick\'em\'s settings; null for a survivor, which scores survival, not points.'),
+  }),
   z.object({ scoringDefinition: z.literal(ScoringDefinition.SQUARES_PERIOD_WIN) }),
-]).describe('How a contest scores: a participant scoring definition with its settings (a golf to-par total, finish-place points, knockout round points), or CORRECT_PICK (pick\'em, survivor) or SQUARES_PERIOD_WIN (squares), which take no settings.');
+]).describe('How a contest scores: a participant scoring definition with its settings (a golf to-par total, finish-place points, knockout round points), CORRECT_PICK (a pick\'em with its settings, a survivor with none), or SQUARES_PERIOD_WIN (squares), which takes no settings.');
 export type ContestScoringDto = z.infer<typeof ContestScoringDtoSchema>;
 
 const boundsSchema = (what: string) => z.object({

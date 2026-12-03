@@ -885,7 +885,7 @@ describe('ContestConfigurationRepository', () => {
     const notAsked = await createContest(league.id, event.id, 'Not asked', ContestStatus.OPEN);
     for (const [contest, configJson] of [
       [tiered, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }],
-      [pickEm, { contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP', againstTheSpread: false }],
+      [pickEm, { contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP' }],
       [notAsked, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }],
     ] as const) {
       await getPrisma().contestConfiguration.create({
@@ -967,7 +967,7 @@ describe('ContestConfigurationRepository scoring (#2018)', () => {
 
     const { scoringConfigurationId } = await getPrisma().contestConfiguration.findUniqueOrThrow({ where: { id: created.id }, select: { scoringConfigurationId: true } });
     await expect(getPrisma().contestScoringGamePoints.create({
-      data: { configurationId: scoringConfigurationId, scoringDefinition: 'KNOCKOUT_ROUND_POINTS', pointsPerWin: 1, roundMultiplier: 1, upsetBonusPerSeed: 0 },
+      data: { configurationId: scoringConfigurationId, scoringDefinition: 'KNOCKOUT_ROUND_POINTS', pointsPerWin: 1, roundMultiplier: 1, upsetBonusPerSeed: 0, pickBasis: 'STRAIGHT_UP' },
     })).rejects.toThrow();
   });
 });

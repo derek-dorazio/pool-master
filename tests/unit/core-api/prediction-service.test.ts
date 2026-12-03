@@ -77,7 +77,7 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
     sportEventIds: [sportEvent.id],
   });
   world.addConfiguration(contest.id, contestType === ContestType.PICK_EM
-    ? { configJson: { contestType: ContestType.PICK_EM, mode, againstTheSpread: false }, tiebreaker: options.tiebreaker === undefined ? GAME_TOTAL_TIEBREAKER : options.tiebreaker }
+    ? { configJson: { contestType: ContestType.PICK_EM, mode }, tiebreaker: options.tiebreaker === undefined ? GAME_TOTAL_TIEBREAKER : options.tiebreaker }
     : {});
   // The week's entry slot (#2016): the covered slot its status and tiebreaker are kept on.
   const entrySlotId = expectDefined(entrySlotOfEventInFixture(contest, sportEvent.id) ?? undefined);
@@ -816,7 +816,7 @@ describe('PredictionService.getGamePicks — what each viewer sees', () => {
 
     const view = await context.service.getGamePicks(context.input);
 
-    expect(view).toMatchObject({ contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, againstTheSpread: false, tiebreakerValue: 41, points: 0, maxPossiblePoints: 6 });
+    expect(view).toMatchObject({ contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, tiebreakerValue: 41, points: 0, maxPossiblePoints: 6 });
     const thursday = expectDefined(view.games.find((game) => game.match.id === context.games.thursday.id));
     expect(thursday.sides.map((side) => side.predictedTeam)).toEqual(thursday.sides.map((side) => side.team));
     expect(thursday.pickScore).toEqual({ outcome: 'PENDING', points: null });
@@ -888,7 +888,7 @@ describe('PredictionService.getGamePicks — what each viewer sees', () => {
 });
 
 describe('PredictionService.previewGames on a pick\'em setup, before it is saved', () => {
-  const CONFIDENCE = { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, againstTheSpread: false } as const;
+  const CONFIDENCE = { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE } as const;
 
   it('lists the week\'s games without the cancelled one, with the trial picks and the setup\'s mode', async () => {
     const context = setup();
@@ -912,7 +912,7 @@ describe('PredictionService.previewGames on a pick\'em setup, before it is saved
 
     const preview = await context.service.previewGames({
       sportEventId: context.sportEvent.id,
-      rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
+      rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP },
       picks: [context.pick(context.games.thursday, 3)],
     });
 

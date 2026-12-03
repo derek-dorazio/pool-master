@@ -61,6 +61,8 @@ import type {
   ContestRoundCoverage,
   ContestScoring,
   ContestScoringSettings,
+  ContestScoringRequest,
+  PickEmScoring,
   ContestRules,
   ParticipantType,
   ScoringFamily,
@@ -93,6 +95,9 @@ import {
   ScoringDefinition,
   contestScoringBounds,
   isParticipantScoring,
+  contestPickBasis,
+  isPickEmScoring,
+  GamePickBasis,
   isOverSportLeagueCap,
   PlanCap,
   survivorLivesOf,
@@ -281,12 +286,11 @@ const ONE_EVENT_REFUSALS: Readonly<Record<OneEventContestType, { message: string
 };
 
 /**
- * Whether a template's setup offers a spread (#2016, plan §9c): a pick'em setup whose config is
- * scored against the spread. A league's templates say it, never its sport.
+ * Whether a template's setup offers a spread (#2016, plan §9c): a pick'em setup whose scoring
+ * picks against the spread (#2018). A league's templates say it, never its sport.
  */
-function templateOffersSpread(template: Pick<ContestConfigTemplate, 'configJson'>): boolean {
-  const { configJson } = template;
-  return configJson.contestType === ContestType.PICK_EM && configJson.againstTheSpread;
+function templateOffersSpread(template: Pick<ContestConfigTemplate, 'scoring'>): boolean {
+  return contestPickBasis(template.scoring) === GamePickBasis.AGAINST_THE_SPREAD;
 }
 
 /**
@@ -1113,10 +1117,11 @@ export class ContestManagementService {
     sportEvents: readonly ContestCreateSportEventState[],
     rules: ContestRules,
     /**
-     * The template the contest is made from: whether its setup offers a spread is its config
-     * (#2016). Read only for a pool against the spread, so the other contests pay no read for it.
+     * The template the contest is made from: whether its setup offers a spread is its scoring's
+     * pick basis (#2016, #2018). Read only for a pool against the spread, so the other contests
+     * pay no read for it.
      */
-    template: () => Promise<Pick<ContestConfigTemplate, 'configJson'>>,
+    template: () => Promise<Pick<ContestConfigTemplate, 'scoring'>>,
     scoringInput: ContestScoringInput,
     coverage: ContestRoundCoverage,
   ): Promise<{ configJson: ContestRules; scoring: ContestScoring }> {
@@ -1136,9 +1141,11 @@ export class ContestManagementService {
       );
     }
     if (rules.contestType === ContestType.PICK_EM) {
+      const scoring = this.resolveCorrectPickScoring(sportEvent, scoringInput);
+      const againstTheSpread = scoring.settings.pickBasis === GamePickBasis.AGAINST_THE_SPREAD;
       // A pool is scored against the spread only where its template's setup offers it (#792, #2016):
       // the league's templates say which setups have a spread, never the sport.
-      if (rules.againstTheSpread && !templateOffersSpread(await template())) {
+      if (againstTheSpread && !templateOffersSpread(await template())) {
         this.logger.warn({ sportEventId: sportEvent.id, sport: sportEvent.sport }, 'contest management rules refused against-the-spread picks on a template that offers no spread');
         throw new ContestManagementError(
           'This contest setup isn\'t scored against the spread.',
@@ -1150,13 +1157,13 @@ export class ContestManagementService {
         await this.assertEventHasGames(each.id);
         await this.assertEventGamesDecided(each.id);
         // Picks against the spread need every game's spread before the week joins the contest (#720).
-        if (rules.againstTheSpread) {
+        if (againstTheSpread) {
           await this.assertEventGamesSpread(each.id);
         }
       }
       return {
-        configJson: { contestType: rules.contestType, mode: rules.mode, againstTheSpread: rules.againstTheSpread },
-        scoring: this.resolveFixedScoring(sportEvent, scoringInput),
+        configJson: { contestType: rules.contestType, mode: rules.mode },
+        scoring,
       };
     }
     if (rules.contestType === ContestType.SURVIVOR) {
@@ -1313,32 +1320,51 @@ export class ContestManagementService {
     if (requested === undefined) {
       return base;
     }
-    this.assertScoringDefinitionKept(sportEvent, requested, base);
+    if (!isParticipantScoring(requested) || requested.scoringDefinition !== base.scoringDefinition) {
+      throw this.scoringDefinitionNotAllowed(sportEvent, requested, base);
+    }
     return requested;
   }
-
   /**
-   * A contest whose definition scores by correct picks or by the game's score (pick'em, survivor,
-   * squares) has no settings to send in 18b.2a: it keeps the scoring it starts from, and a sent
-   * scoring is refused (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED).
+   * A survivor's or squares contest's scoring: its setup's, which takes no settings, so a sent
+   * scoring is refused (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED) whatever its definition.
    */
   private resolveFixedScoring(sportEvent: ContestCreateSportEventState, { requested, base }: ContestScoringInput): ContestScoring {
     if (requested !== undefined) {
-      this.assertScoringDefinitionKept(sportEvent, requested, base);
+      this.logger.warn({ sportEventId: sportEvent.id, requested: requested.scoringDefinition, setup: base.scoringDefinition }, 'contest management scoring refused for a contest whose scoring takes no settings');
+      throw new ContestManagementError(
+        `This contest is scored by ${base.scoringDefinition}, which takes no settings.`,
+        CONTEST_SCORING_DEFINITION_NOT_ALLOWED,
+      );
     }
     return base;
   }
 
-  private assertScoringDefinitionKept(sportEvent: ContestCreateSportEventState, requested: ContestScoringSettings, base: ContestScoring): void {
-    if (requested.scoringDefinition === base.scoringDefinition) {
-      return;
+  /**
+   * A pick'em's scoring (#2018): the settings it was sent, else the ones it starts from. Every
+   * pick'em setup has its settings: its migration and every write give it them.
+   */
+  private resolveCorrectPickScoring(sportEvent: ContestCreateSportEventState, { requested, base }: ContestScoringInput): PickEmScoring {
+    if (!isPickEmScoring(base)) {
+      throw new Error(`A ${sportEvent.sport} pick'em setup scores by ${base.scoringDefinition} with no pick'em settings`);
     }
+    if (requested === undefined) {
+      return base;
+    }
+    if (requested.scoringDefinition !== ScoringDefinition.CORRECT_PICK) {
+      throw this.scoringDefinitionNotAllowed(sportEvent, requested, base);
+    }
+    return requested;
+  }
+
+  /** 422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED: a request may change its setup's settings, never which definition scores it. */
+  private scoringDefinitionNotAllowed(sportEvent: ContestCreateSportEventState, requested: ContestScoringRequest, base: ContestScoring): ContestManagementError {
     this.logger.warn({
       sportEventId: sportEvent.id,
       requested: requested.scoringDefinition,
       setup: base.scoringDefinition,
     }, 'contest management scoring refused for a definition other than its setup\'s');
-    throw new ContestManagementError(
+    return new ContestManagementError(
       `This contest is scored by ${base.scoringDefinition}, so it can't be scored by ${requested.scoringDefinition}.`,
       CONTEST_SCORING_DEFINITION_NOT_ALLOWED,
     );
@@ -1524,7 +1550,7 @@ function assertRulesMatchContestType(rules: ContestRules, contestType: ContestTy
  * starts from: its template's at create, its own afterwards.
  */
 interface ContestScoringInput {
-  requested?: ContestScoringSettings;
+  requested?: ContestScoringRequest;
   base: ContestScoring;
 }
 
@@ -1610,7 +1636,7 @@ async function resolveCreateConfiguration(
 ): Promise<{
   template: ContestConfigTemplate;
   configuration: ContestConfigurationRequest;
-  scoring?: ContestScoringSettings;
+  scoring?: ContestScoringRequest;
 }> {
   // Every contest is made from a template (#2014): its slots are what the contest covers.
   if (input.templateId === undefined) {

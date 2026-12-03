@@ -1,6 +1,8 @@
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import {
+  GamePickBasis,
   PickEmMode,
+  ScoringDefinition,
   ContestType,
   describeKnockoutRoundPoints,
   formatContestRules,
@@ -24,12 +26,12 @@ const tiered = (picksPerTier: number, countedScores: number) =>
 
 describe('formatContestRules — tiered', () => {
   it('reads an event with no tiers yet by its tiers', () => {
-    expect(formatContestRules(tiered(1, 4), 0, golfer)).toBe('Pick 1 golfer from each of the event\'s tiers. The best 4 scores count.');
+    expect(formatContestRules(tiered(1, 4), 0, golfer, null, null)).toBe('Pick 1 golfer from each of the event\'s tiers. The best 4 scores count.');
   });
 
   it('names every tier of the event, and the one tier of a one-tier event', () => {
-    expect(formatContestRules(tiered(3, 2), 1, golfer)).toBe('Pick 3 golfers from the event\'s one tier. The best 2 scores count.');
-    expect(formatContestRules(tiered(1, 4), 6, golfer)).toBe('Pick 1 golfer from each of 6 tiers. The best 4 scores count.');
+    expect(formatContestRules(tiered(3, 2), 1, golfer, null, null)).toBe('Pick 3 golfers from the event\'s one tier. The best 2 scores count.');
+    expect(formatContestRules(tiered(1, 4), 6, golfer, null, null)).toBe('Pick 1 golfer from each of 6 tiers. The best 4 scores count.');
   });
 });
 
@@ -37,39 +39,49 @@ describe('formatContestRules — the other contest types', () => {
   it('names the salary cap of a budget contest when the event has one, and the salary cap alone when not', () => {
     const budget = rules({ contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 });
 
-    expect(formatContestRules(budget, 0, golfer, 50_000)).toBe('Pick 6 golfers whose prices fit under the $50,000 salary cap. The best 4 scores count.');
-    expect(formatContestRules(budget, 0, golfer)).toBe('Pick 6 golfers whose prices fit under the salary cap. The best 4 scores count.');
+    expect(formatContestRules(budget, 0, golfer, 50_000, null)).toBe('Pick 6 golfers whose prices fit under the $50,000 salary cap. The best 4 scores count.');
+    expect(formatContestRules(budget, 0, golfer, null, null)).toBe('Pick 6 golfers whose prices fit under the salary cap. The best 4 scores count.');
   });
 
   it('deals a sweepstakes entry its participants at random', () => {
     const draw = rules({ contestType: ContestType.RANDOM_DRAW, picksPerEntry: 3, countedScores: 3 });
-    expect(formatContestRules(draw, 0, golfer)).toBe('The draw deals each entry 3 golfers at random. Every score counts.');
+    expect(formatContestRules(draw, 0, golfer, null, null)).toBe('The draw deals each entry 3 golfers at random. Every score counts.');
   });
 
-  it('reads pick\'em against the spread straight up and by confidence, and a confidence pool without the spread', () => {
-    const pickEm = (mode: PickEmMode, againstTheSpread: boolean) => formatContestRules(rules({ contestType: ContestType.PICK_EM, mode, againstTheSpread }), 0, golfer);
+  it('reads pick\'em against the spread straight up and by confidence from its scoring\'s pick basis, and a confidence pool without the spread', () => {
+    const pickEm = (mode: PickEmMode, pickBasis: GamePickBasis) => formatContestRules(
+      rules({ contestType: ContestType.PICK_EM, mode }),
+      0,
+      golfer,
+      null,
+      { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 1, pickBasis } },
+    );
 
-    expect(pickEm(PickEmMode.STRAIGHT_UP, true)).toBe('Pick the team that covers the spread in every game. A game that lands exactly on the spread scores nothing.');
-    expect(pickEm(PickEmMode.CONFIDENCE, true)).toBe('Pick the team that covers the spread in every game, then rank each week’s picks by confidence. A game that lands exactly on the spread scores nothing.');
-    expect(pickEm(PickEmMode.CONFIDENCE, false)).toBe('Pick the winner of every game, then rank each week’s picks by confidence.');
+    expect(pickEm(PickEmMode.STRAIGHT_UP, GamePickBasis.AGAINST_THE_SPREAD)).toBe('Pick the team that covers the spread in every game. A game that lands exactly on the spread scores nothing.');
+    expect(pickEm(PickEmMode.CONFIDENCE, GamePickBasis.AGAINST_THE_SPREAD)).toBe('Pick the team that covers the spread in every game, then rank each week’s picks by confidence. A game that lands exactly on the spread scores nothing.');
+    expect(pickEm(PickEmMode.CONFIDENCE, GamePickBasis.STRAIGHT_UP)).toBe('Pick the winner of every game, then rank each week’s picks by confidence.');
+  });
+
+  it('reads a pick\'em with no scoring yet as picking every game\'s winner', () => {
+    expect(formatContestRules(rules({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP }), 0, golfer, null, null)).toBe('Pick the winner of every game.');
   });
 
   it('reads a bracket as the whole bracket filled in before the first game', () => {
-    expect(formatContestRules(rules({ contestType: ContestType.BRACKET }), 0, golfer)).toBe('Fill in the whole bracket before the first game: pick the winner of every game, all the way to the final.');
+    expect(formatContestRules(rules({ contestType: ContestType.BRACKET }), 0, golfer, null, null)).toBe('Fill in the whole bracket before the first game: pick the winner of every game, all the way to the final.');
   });
 
   it('reads survivor team reuse as on unless the contest turns it off, and a squares limit in boxes', () => {
-    const survivor = (reuseTeamsOnceAllUsed: boolean | undefined) => formatContestRules(rules({ contestType: ContestType.SURVIVOR, reuseTeamsOnceAllUsed }), 0, golfer);
+    const survivor = (reuseTeamsOnceAllUsed: boolean | undefined) => formatContestRules(rules({ contestType: ContestType.SURVIVOR, reuseTeamsOnceAllUsed }), 0, golfer, null, null);
 
     expect(survivor(undefined)).toContain('never the same team twice until every team has been picked');
     expect(survivor(false)).toContain('Pick one team to win each week, and never the same team twice. A loss');
     expect(survivor(undefined)).not.toContain('lose once');
-    expect(formatContestRules(rules({ contestType: ContestType.SURVIVOR, lives: 2 }), 0, golfer)).toContain('You can lose once and stay in; a second loss puts you out.');
-    expect(formatContestRules(rules({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 1 }), 0, golfer)).toMatch(/^Claim up to 1 box on a 10x10 grid/);
+    expect(formatContestRules(rules({ contestType: ContestType.SURVIVOR, lives: 2 }), 0, golfer, null, null)).toContain('You can lose once and stay in; a second loss puts you out.');
+    expect(formatContestRules(rules({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 1 }), 0, golfer, null, null)).toMatch(/^Claim up to 1 box on a 10x10 grid/);
   });
 
   it('says a squares contest\'s numbers are drawn when the grid fills or 5 minutes before kickoff', () => {
-    expect(formatContestRules(rules({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }), 0, golfer))
+    expect(formatContestRules(rules({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }), 0, golfer, null, null))
       .toContain('The numbers are drawn when the grid fills or 5 minutes before kickoff');
   });
 });

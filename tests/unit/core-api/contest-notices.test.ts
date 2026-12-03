@@ -271,7 +271,7 @@ describe('ContestNotices', () => {
       const week = world.addSportEvent({ name: 'NFL Week 1', sport: Sport.FOOTBALL, startDate: STARTS_AT });
       const contest = world.addContest(league.id, { name: 'Week 1 Pick\'em', contestType: ContestType.PICK_EM, sportEventIds: [week.id] });
       world.addConfiguration(contest.id, {
-        configJson: { contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP', againstTheSpread: false },
+        configJson: { contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP' },
       });
       matches = [1, 2].map((matchNumber) => legacyMatch({ id: `game-${String(matchNumber)}`, sportEventId: week.id, matchNumber }));
       const entrant = member(league.id, 'Sam');

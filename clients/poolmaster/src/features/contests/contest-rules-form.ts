@@ -36,7 +36,6 @@ export type ContestRulesValues = {
   countedScores: string;
   maxEntriesPerTeam: string;
   /** A pick'em contest scored against each game's spread (#720). */
-  pickEmAgainstTheSpread: boolean;
   pickEmMode: PickEmMode;
   picksPerEntry: string;
   picksPerTier: string;
@@ -55,7 +54,6 @@ export const CONTEST_RULES_FORM_SHAPE = {
   countedScores: z.string(),
   maxEntriesPerTeam: z.string(),
   maxSquaresPerEntry: z.string(),
-  pickEmAgainstTheSpread: z.boolean(),
   pickEmMode: z.enum(PickEmMode),
   picksPerEntry: z.string(),
   picksPerTier: z.string(),
@@ -137,12 +135,11 @@ function parseRandomDrawRules(values: ContestRulesValues, limits: ContestRulesLi
   return withEntryLimit(values, { contestType: ContestType.RANDOM_DRAW, picksPerEntry, countedScores });
 }
 
-/** The pick'em rules (#716): the mode, straight up or confidence, and whether against the spread (#720). */
+/** The pick'em rules (#716): the mode, straight up or confidence. Against the spread is the scoring's pick basis (#2018), its template's. */
 function parsePickEmRules(values: ContestRulesValues): RulesResult {
   return withEntryLimit(values, {
     contestType: ContestType.PICK_EM,
     mode: values.pickEmMode,
-    againstTheSpread: values.pickEmAgainstTheSpread,
   });
 }
 
@@ -217,7 +214,6 @@ export function toContestRulesValues(
   const rules: ContestRulesValues = {
     countedScores: current.countedScores,
     maxEntriesPerTeam: current.maxEntriesPerTeam,
-    pickEmAgainstTheSpread: current.pickEmAgainstTheSpread,
     pickEmMode: current.pickEmMode,
     picksPerEntry: current.picksPerEntry,
     picksPerTier: current.picksPerTier,
@@ -239,7 +235,7 @@ export function toContestRulesValues(
     case ContestType.RANDOM_DRAW:
       return { ...rules, ...entryLimit, countedScores: String(configuration.countedScores), picksPerEntry: String(configuration.picksPerEntry) };
     case ContestType.PICK_EM:
-      return { ...rules, ...entryLimit, pickEmMode: configuration.mode, pickEmAgainstTheSpread: configuration.againstTheSpread };
+      return { ...rules, ...entryLimit, pickEmMode: configuration.mode };
     case ContestType.BRACKET:
       return { ...rules, ...entryLimit };
     case ContestType.SURVIVOR:
@@ -253,7 +249,6 @@ export function toContestRulesValues(
 export const DEFAULT_CONTEST_RULES: ContestRulesValues = {
   countedScores: '4',
   maxEntriesPerTeam: '1',
-  pickEmAgainstTheSpread: false,
   pickEmMode: PickEmMode.STRAIGHT_UP,
   picksPerEntry: '4',
   picksPerTier: '1',

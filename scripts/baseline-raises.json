@@ -2050,7 +2050,10 @@
       "file": "scripts/retired-names.json",
       "key": "assertScoringFitsEvent",
       "now": 0,
-      "reason": "retired by #2018",
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "playoffsScopeId",
       "now": 0,
       "reason": "retired by #2182"
@@ -2096,6 +2099,24 @@
       "key": "NCAA_TOURNAMENT_LEAGUES",
       "now": 0,
       "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "pickEmAgainstTheSpread",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "AGAINST_THE_SPREAD_HINT",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "assertScoringDefinitionKept",
+      "now": 0,
+      "reason": "retired by #2018"
     }
   ]
 }
