@@ -3,7 +3,7 @@
  * cup name, the unfinished contest count, the completed
  * contests and the one-event ones with their series (#874), held in plain fields so a service test can settle contests and read a year back.
  */
-import type { ChampionshipRepository, ClosedChampionshipYear, ContestEntrySquad, FinalContest, FinalContestFilter, SeriesContest } from '@poolmaster/shared/db';
+import type { ChampionshipRepository, ClosedChampionshipYear, FinalContest, FinalContestFilter, SeriesContest } from '@poolmaster/shared/db';
 import { CupWeight, type ContestSquadFinish, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
 
 export class InMemoryChampionship implements ChampionshipRepository {
@@ -21,7 +21,7 @@ export class InMemoryChampionship implements ChampionshipRepository {
   readonly finalContests: Array<{ leagueId: string; contest: FinalContest }> = [];
   readonly seriesContests: Array<{ leagueId: string; contest: SeriesContest }> = [];
   /** Every entry in the final contests, by its squad: who entered each one. */
-  readonly entrySquads: ContestEntrySquad[] = [];
+  readonly entrySquads: Array<{ contestId: string; squadId: string }> = [];
 
   async insertContestFinishes(finishes: readonly ContestSquadFinish[]): Promise<number> {
     const fresh = finishes.filter((finish) => !this.finishes.some((kept) =>
@@ -80,8 +80,16 @@ export class InMemoryChampionship implements ChampionshipRepository {
       .map((row) => row.contest);
   }
 
-  async findContestEntrySquads(contestIds: readonly string[]): Promise<ContestEntrySquad[]> {
-    return this.entrySquads.filter((entry) => contestIds.includes(entry.contestId));
+  async countContestEntries(contestIds: readonly string[]): Promise<ReadonlyMap<string, number>> {
+    const counts = new Map<string, number>();
+    for (const entry of this.entrySquads.filter((row) => contestIds.includes(row.contestId))) {
+      counts.set(entry.contestId, (counts.get(entry.contestId) ?? 0) + 1);
+    }
+    return counts;
+  }
+
+  async findEnteredContestIds(squadId: string, contestIds: readonly string[]): Promise<string[]> {
+    return [...new Set(this.entrySquads.filter((row) => row.squadId === squadId && contestIds.includes(row.contestId)).map((row) => row.contestId))];
   }
 
   async findSeriesContests(leagueId: string): Promise<SeriesContest[]> {

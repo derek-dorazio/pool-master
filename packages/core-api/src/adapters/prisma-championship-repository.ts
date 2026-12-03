@@ -3,7 +3,7 @@
  */
 
 import type { PrismaClient } from '@prisma/client';
-import type { ChampionshipRepository, ContestEntrySquad, FinalContest, FinalContestFilter, SeriesContest } from '@poolmaster/shared/db';
+import type { ChampionshipRepository, FinalContest, FinalContestFilter, SeriesContest } from '@poolmaster/shared/db';
 import { compareCoveredSlots, ContestStatus, CupWeight, type ContestSquadFinish, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 
@@ -122,11 +122,22 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
     }));
   }
 
-  async findContestEntrySquads(contestIds: readonly string[]): Promise<ContestEntrySquad[]> {
-    return this.prisma.contestEntry.findMany({
+  async countContestEntries(contestIds: readonly string[]): Promise<ReadonlyMap<string, number>> {
+    const rows = await this.prisma.contestEntry.groupBy({
+      by: ['contestId'],
       where: { contestId: { in: [...contestIds] } },
-      select: { contestId: true, squadId: true },
+      _count: { _all: true },
     });
+    return new Map(rows.map((row) => [row.contestId, row._count._all]));
+  }
+
+  async findEnteredContestIds(squadId: string, contestIds: readonly string[]): Promise<string[]> {
+    const rows = await this.prisma.contestEntry.findMany({
+      where: { squadId, contestId: { in: [...contestIds] } },
+      distinct: ['contestId'],
+      select: { contestId: true },
+    });
+    return rows.map((row) => row.contestId);
   }
 
   async findSeriesContests(leagueId: string): Promise<SeriesContest[]> {

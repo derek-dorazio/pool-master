@@ -191,7 +191,7 @@ export interface PerpetualTrophyView extends Omit<PerpetualTrophy, 'plates'> {
 }
 
 export interface HistoryServiceDeps {
-  finishes: Pick<ChampionshipRepository, 'findByLeague' | 'findByLeagueYear' | 'findFinalContests' | 'findSeriesContests' | 'findSquadPlaces' | 'findContestEntrySquads'>;
+  finishes: Pick<ChampionshipRepository, 'findByLeague' | 'findByLeagueYear' | 'findFinalContests' | 'findSeriesContests' | 'findSquadPlaces' | 'countContestEntries' | 'findEnteredContestIds'>;
   squads: Pick<SquadRepository, 'findById' | 'findByLeague'>;
   leagues: Pick<LeagueRepository, 'findById'>;
   championship: Pick<ChampionshipService, 'getAllYears' | 'getYear' | 'listYears'>;
@@ -425,14 +425,12 @@ export class HistoryService {
     // entry count and nothing more; its own page shows the winning boxes. `finishOf`'s team lists
     // every contest it entered, placed or not (its Past contests).
     const squaresIds = contests.filter((contest) => contest.contestType === ContestType.SQUARES).map((contest) => contest.id);
-    const entryContestIds = finishOf === undefined ? squaresIds : contests.map((contest) => contest.id);
-    const entries = entryContestIds.length === 0 ? [] : await this.deps.finishes.findContestEntrySquads(entryContestIds);
-    const entryCounts = new Map<string, number>();
-    const enteredByFinishOf = new Set<string>();
-    for (const entry of entries) {
-      entryCounts.set(entry.contestId, (entryCounts.get(entry.contestId) ?? 0) + 1);
-      if (entry.squadId === finishOf) enteredByFinishOf.add(entry.contestId);
-    }
+    const contestIds = contests.map((contest) => contest.id);
+    const [entryCounts, entered] = await Promise.all([
+      squaresIds.length === 0 ? new Map<string, number>() : this.deps.finishes.countContestEntries(squaresIds),
+      finishOf === undefined || contestIds.length === 0 ? [] : this.deps.finishes.findEnteredContestIds(finishOf, contestIds),
+    ]);
+    const enteredByFinishOf = new Set(entered);
 
     const views = contests.flatMap((contest): ContestResultView[] => {
       if (squadId !== undefined && !squadRows.has(contest.id)) return [];

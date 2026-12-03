@@ -13,15 +13,6 @@ export interface FinalContest {
   championshipYear: number;
 }
 
-/**
- * One entry in a final contest, by its squad (#2022): which teams entered a contest, whether or not
- * it placed them. A squares contest writes no finishes, so its entries are how History lists it.
- */
-export interface ContestEntrySquad {
-  contestId: string;
-  squadId: string;
-}
-
 /** Which final contests to read (#2021): one championship year's, or those named. */
 /**
  * Which final contests to read: a championship year's, optionally only those that went final at
@@ -74,8 +65,10 @@ export interface ChampionshipRepository {
   countUnfinishedContestsByYear(leagueId: string): Promise<ReadonlyMap<number, number>>;
   /** The league's completed contests of one championship year, or those named (#837, #2021). */
   findFinalContests(leagueId: string, filter: FinalContestFilter): Promise<FinalContest[]>;
-  /** Every entry in the contests named, by its squad (#2022), one row per entry, in no order. */
-  findContestEntrySquads(contestIds: readonly string[]): Promise<ContestEntrySquad[]>;
+  /** How many entries each contest named has (#2022), keyed by contest id; a contest with none is left out. */
+  countContestEntries(contestIds: readonly string[]): Promise<ReadonlyMap<string, number>>;
+  /** The contests named that the squad has an entry in, placed or not (#2022: a team's Past contests), each once. */
+  findEnteredContestIds(squadId: string, contestIds: readonly string[]): Promise<string[]>;
   /** The league's completed contests of exactly one event, with the slot definitions it covers (#874, #2010). */
   findSeriesContests(leagueId: string): Promise<SeriesContest[]>;
 }
