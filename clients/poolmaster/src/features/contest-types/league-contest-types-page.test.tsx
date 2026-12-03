@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { everySportContestTypes } from '@/test/sport-play';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -92,7 +93,7 @@ function primeMocks(role: 'COMMISSIONER' | 'MEMBER', { isActive = true }: { isAc
     },
   });
   listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: TEMPLATES } });
-  listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: [sportLeagueFixture({ id: NFL, name: 'NFL', sport: 'FOOTBALL' }), sportLeagueFixture({ id: NBA, name: 'NBA', sport: 'BASKETBALL' })] } });
+  listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: [sportLeagueFixture({ id: NFL, name: 'NFL', sport: 'FOOTBALL' }), sportLeagueFixture({ id: NBA, name: 'NBA', sport: 'BASKETBALL' })], sports: everySportContestTypes() } });
   listEventsMock.mockImplementation((options: { query?: { sport?: string } }) => Promise.resolve({
     data: { events: options.query?.sport === 'FOOTBALL' ? [NFL_WEEK] : [] },
   }));
@@ -161,7 +162,7 @@ describe('League › Contest types', () => {
     function primeGolf(role: 'COMMISSIONER' | 'MEMBER') {
       primeMocks(role);
       listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: GOLF_TEMPLATES } });
-      listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: GOLF_LEAGUES } });
+      listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: GOLF_LEAGUES, sports: everySportContestTypes() } });
       listEventsMock.mockImplementation((options: { query?: { sport?: string } }) => Promise.resolve({
         data: { events: options.query?.sport === 'GOLF' ? [PGA_EVENT] : [] },
       }));
@@ -324,7 +325,7 @@ describe('League › Contest types', () => {
     function primeBrackets(event: Record<string, unknown>) {
       primeMocks('COMMISSIONER');
       listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: BRACKETS } });
-      listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: [sportLeagueFixture({ id: NCAA_MEN, name: 'NCAA Men', sport: 'BASKETBALL' })] } });
+      listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: [sportLeagueFixture({ id: NCAA_MEN, name: 'NCAA Men', sport: 'BASKETBALL' })], sports: everySportContestTypes() } });
       listEventsMock.mockImplementation((options: { query?: { sport?: string } }) => Promise.resolve({
         data: { events: options.query?.sport === 'BASKETBALL' ? [event] : [] },
       }));

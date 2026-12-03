@@ -297,6 +297,8 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
   };
 
   const membershipRepo: LeagueMembershipRepository = {
+    // One test at a time here: there is no other writer to wait for.
+    lockLeague: async () => undefined,
     findByLeague: async (leagueId) =>
       memberships.where((row) => row.leagueId === leagueId && isActiveMembership(row))
         .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime()),

@@ -1,5 +1,5 @@
 import type { ContestType, Sport } from '@poolmaster/shared/domain';
-import type { ContestConfigTemplateDto, SportLeagueDto } from '@/lib/api';
+import type { ContestConfigTemplateDto, SportLeagueDto, SportLeagueListResponse } from '@/lib/api';
 
 /**
  * One contest type on the contest types pages (#803): a format as one sport league offers it. It
@@ -71,8 +71,8 @@ export function contestTypeCount(leagues: readonly Pick<ContestCatalogLeague, 't
 }
 
 /**
- * Each sport with an active sport league, as its first such league carries it (its URL segment,
- * name and formats), in the sports' display order (SportDto.displayOrder, which each league
+ * Each sport with an active sport league, as its first such league carries it (its URL segment and
+ * name), in the sports' display order (SportDto.displayOrder, which each league
  * carries), the NFL's sport first: the order both catalogs list sports in.
  */
 function sportsInDisplayOrder(sportLeagues: readonly SportLeagueDto[]): SportLeagueDto[] {
@@ -167,8 +167,11 @@ function offeredIn(sportLeague: SportLeagueDto, templates: readonly ContestConfi
 export function buildPublicContestCatalog(
   templates: readonly ContestConfigTemplateDto[],
   sportLeagues: readonly SportLeagueDto[],
+  sportContestTypes: readonly SportLeagueListResponse['sports'][number][],
 ): PublicCatalogSport[] {
-  return sportsInDisplayOrder(sportLeagues).flatMap(({ sport, sportUrlSegment: urlSegment, sportName: name, contestTypes }) => {
+  return sportsInDisplayOrder(sportLeagues).flatMap(({ sport, sportUrlSegment: urlSegment, sportName: name }) => {
+    // The sport's formats in the API's order: every format any of its active leagues offers (#2020).
+    const contestTypes = sportContestTypes.find((offer) => offer.sport === sport)?.contestTypes ?? [];
     const activeLeagues = activeSportLeaguesOf(sport, sportLeagues);
     // A template is its league's sport's (#2010), and a switched-off league's own setups (#1812)
     // shape none of its sport's tiles.

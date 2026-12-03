@@ -49,6 +49,31 @@ export interface SportLeagueSummary extends SportLeague {
   contestTypes: ContestType[];
 }
 
+/** The contest types a sport offers (#2020): every type any of its active sport leagues offers. */
+export interface SportContestTypes {
+  sport: Sport;
+  contestTypes: ContestType[];
+}
+
+/**
+ * Each sport among `sportLeagues`, in the sports' display order, with the contest types its active
+ * sport leagues offer: the leagues in their display order (unordered ones after, by name), each
+ * league's types in its own template order, each type once (#2020). A sport whose leagues offer
+ * none, or are all switched off, has an empty list.
+ */
+export function sportContestTypesOf(sportLeagues: readonly SportLeagueSummary[]): SportContestTypes[] {
+  const leagues = [...sportLeagues].sort((left, right) => left.sportDisplayOrder - right.sportDisplayOrder
+    || (left.displayOrder ?? Number.MAX_SAFE_INTEGER) - (right.displayOrder ?? Number.MAX_SAFE_INTEGER)
+    || left.name.localeCompare(right.name));
+  const bySport = new Map<Sport, Set<ContestType>>();
+  for (const sportLeague of leagues) {
+    const offered = bySport.get(sportLeague.sport) ?? new Set<ContestType>();
+    if (sportLeague.isActive) sportLeague.contestTypes.forEach((contestType) => offered.add(contestType));
+    bySport.set(sportLeague.sport, offered);
+  }
+  return [...bySport.entries()].map(([sport, offered]) => ({ sport, contestTypes: [...offered] }));
+}
+
 /**
  * The providers as far as a sport league's event sync needs them (#1997): a provider league by id
  * with its provider (the `ProviderSettingsStore`), and whether that provider is running here and

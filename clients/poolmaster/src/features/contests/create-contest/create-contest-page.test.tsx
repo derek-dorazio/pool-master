@@ -15,6 +15,7 @@ import { eventRoundsResponse, roundSlot, TOURNAMENT_ROUND_SLOTS } from '../test/
 import { homeAwayMatchFixture, type HomeAwayMatchFixture } from '../test/match-fixtures';
 import type { SportEventRoundSlotDto } from '@/lib/api';
 import { WEEK_SLOT_ID, openingsUnderWay, sportSlotId, templateSlotFixture, withEventOpenings } from '../test/contest-admin-fixtures';
+import { everySportContestTypes } from '@/test/sport-play';
 
 /** How the templates here score (#2018), as the API sends a template's `scoring`. */
 const GOLF_SCORING = { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } } as const;
@@ -107,7 +108,7 @@ const ACTIVE_LEAGUE_IN_EVERY_SPORT = [
 ];
 
 beforeEach(() => {
-  listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: ACTIVE_LEAGUE_IN_EVERY_SPORT } });
+  listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: ACTIVE_LEAGUE_IN_EVERY_SPORT, sports: everySportContestTypes() } });
 });
 
 vi.mock('@/features/auth/auth-context', () => ({
@@ -716,7 +717,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
       sportLeagueFixture({ id: 'uci', sport: 'CYCLING', name: 'UCI WorldTour', isActive: false }),
       sportLeagueFixture({ id: 'nascar', sport: 'AUTO_RACING', name: 'NASCAR Cup Series', isActive: false }),
       sportLeagueFixture({ id: 'f1', sport: 'AUTO_RACING', name: 'Formula 1' }),
-    ] } });
+    ], sports: everySportContestTypes() } });
     renderCreateContestPage();
     await waitForStartingChoices();
 

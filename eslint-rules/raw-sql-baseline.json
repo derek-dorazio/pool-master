@@ -6,6 +6,7 @@
   "packages/core-api/src/adapters/prisma-contest-entry-repository.ts": 1,
   "packages/core-api/src/adapters/prisma-contest-repository.ts": 1,
   "packages/core-api/src/adapters/prisma-email-message-repository.ts": 1,
+  "packages/core-api/src/adapters/prisma-league-membership-repository.ts": 1,
   "packages/core-api/src/adapters/prisma-league-repository.ts": 3,
   "packages/core-api/src/adapters/prisma-participant-repository.ts": 2,
   "packages/core-api/src/adapters/prisma-platform-runtime-config-repository.ts": 1,

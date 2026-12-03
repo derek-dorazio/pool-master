@@ -14,6 +14,7 @@ export function CreateContestFormatSection({
   presets,
   selectedTemplateId,
   contestType,
+  offeredContestTypes,
   sportDefinition,
 }: {
   /** The chosen event has no prices yet, so a budget contest cannot run on it. */
@@ -23,6 +24,8 @@ export function CreateContestFormatSection({
   presets: readonly Pick<ContestConfigTemplateDto, 'description' | 'id' | 'name' | 'templateKey'>[];
   selectedTemplateId: string;
   contestType: ContestType;
+  /** The contest types the sport offers, from the API (#2020). */
+  offeredContestTypes: readonly ContestType[];
   sportDefinition: SportDefinition;
 }) {
   const { participant } = sportVocabulary(sportDefinition);
@@ -34,7 +37,7 @@ export function CreateContestFormatSection({
       title="Format"
     >
       <div aria-label="Format" className="grid gap-2 md:grid-cols-2" role="radiogroup">
-        {formatChoicesFor(sportDefinition).map((choice) => {
+        {formatChoicesFor(offeredContestTypes).map((choice) => {
           const isSelected = choice.contestType === contestType;
           // A budget contest needs a priced field; the card says so rather than vanishing.
           const isUnavailable = choice.contestType === ContestType.BUDGET_PICK && isBudgetUnavailable;

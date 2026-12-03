@@ -2924,7 +2924,7 @@ export interface paths {
         };
         /**
          * List sport leagues
-         * @description Every sport league, or one sport's, each with its participant and event counts. The one list that takes a sport: a sport league is where the sport is chosen. Anyone may read it, signed in or not: the public How to Play page names each sport's leagues from it.
+         * @description Every sport league, or one sport's, each with its participant and event counts. The one list that takes a sport: a sport league is where the sport is chosen. Anyone may read it, signed in or not: the public How to Play page names each sport's leagues from it. `sports` covers only the sport leagues listed, so a list filtered by sport or by active answers only those sports' types, not the full catalog.
          */
         get: operations["listSportLeagues"];
         put?: never;
@@ -9697,6 +9697,16 @@ export interface components {
                  * @description ISO 8601 datetime string.
                  */
                 updatedAt: string;
+            }[];
+            /** @description Each sport among the matching sport leagues, in the sports' display order, with the contest types its active ones offer (#2020). */
+            sports: {
+                /**
+                 * @description The sport.
+                 * @enum {string}
+                 */
+                sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
+                /** @description The contest types its listed active sport leagues offer, in the order screens list them: the leagues in their display order, each league's types in its own template order, each type once. Empty when none of them offers one, or every one is switched off. */
+                contestTypes: ("TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD")[];
             }[];
         };
         /** @description One sport league. */
