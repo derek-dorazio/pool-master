@@ -7,7 +7,7 @@
  * endpoint names no paid tier.
  */
 
-import type { DateRange, ProviderParticipant, ProviderPlayoffSeed, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { ProviderParticipant, ProviderPlayoffSeed, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { BalldontlieClient } from './balldontlie-client';
 import { fifaMatchListSchema, fifaStandingListSchema, fifaTeamListSchema, type FifaMatch } from './fifa-world-cup-contract';
 import {
@@ -25,21 +25,13 @@ export class WorldCupReader {
   constructor(private readonly client: BalldontlieClient) {}
 
   /**
-   * One edition's event, when `season` names it by the provider's own id for a Season (#2003: the
-   * events sync asks by its Seasons, never by a year worked out here); otherwise the vendor's
-   * current edition, which the endpoint gives when no edition is named. Either way only an event
-   * starting inside `dateRange`, when one is given.
+   * One edition's event, the edition the events sync asks for by the provider's own id for a
+   * Season (#2003), never a year worked out here. A match the vendor files under another edition
+   * is left out.
    */
-  async upcomingEvents(dateRange?: DateRange, season?: number): Promise<SportEvent[]> {
-    const matches = await this.client.getAllPages(FIFA_WC_MATCHES_PATH, season === undefined ? {} : { 'seasons[]': [season] }, fifaMatchListSchema);
-    const bySeason = new Map<number, FifaMatch[]>();
-    for (const match of matches) {
-      const year = match.season?.year;
-      if (year !== undefined) bySeason.set(year, [...bySeason.get(year) ?? [], match]);
-    }
-    return [...bySeason]
-      .flatMap(([year, edition]) => toWorldCupSeasonEvents(year, edition))
-      .filter((event) => !dateRange || (event.startDate >= dateRange.from && event.startDate <= dateRange.to));
+  async seasonEvents(season: number): Promise<SportEvent[]> {
+    const matches = await this.client.getAllPages(FIFA_WC_MATCHES_PATH, { 'seasons[]': [season] }, fifaMatchListSchema);
+    return toWorldCupSeasonEvents(season, matches.filter((match) => match.season?.year === season));
   }
 
   /**

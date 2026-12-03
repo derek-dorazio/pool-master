@@ -33,6 +33,7 @@ import {
 } from '../helpers';
 import { emailServiceInto } from '../../support/email-service';
 import { anySeasonId } from '../../support/contest-rows';
+import { expectDefined } from '../../support/expect-defined';
 
 // League and squad reads that only the HTTP contract tests reached before (#508): what each
 // query returns from Postgres, and which rows its filters leave out.
@@ -165,7 +166,7 @@ describe('Team-owner invitations', () => {
     const prisma = getPrisma();
     const { league, squad, invitation: pending } = await createInvitation();
     const otherSquad = await prisma.squad.create({
-      data: { leagueId: league.id, createdBy: pending.invitedBy, name: 'Other Invited Team' },
+      data: { leagueId: league.id, createdBy: expectDefined(pending.invitedBy), name: 'Other Invited Team' },
     });
     const invite = (squadId: string, status: SquadOwnerInvitationStatus) => prisma.squadOwnerInvitation.create({
       data: {

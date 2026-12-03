@@ -25,7 +25,7 @@ import { scoringFamilyForEvent } from '../../../packages/core-api/src/modules/sc
 import { feedScopeOf, fixtureTourId, freshEventEdition, mapEventToProvider } from '../../support/event-edition';
 
 /** Publishes scores as a scores job does, for the event the test linked the result's id to. */
-const publishLinked = async (result: LiveScoreResult, deps: LiveScorePublisherDeps) => publishLiveScoreUpdate(result, await feedScopeOf(getPrisma(), { providerId: deps.providerId, externalId: result.externalEventId }), deps);
+const publishLinked = async (result: Extract<LiveScoreResult, { category: 'GOLF' }>, deps: LiveScorePublisherDeps) => publishLiveScoreUpdate(result, await feedScopeOf(getPrisma(), { providerId: deps.providerId, externalId: result.externalEventId }), deps);
 import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { writeGolfRounds } from '../golf-rounds';
 import { sportRowKeys } from '../../support/sport-rows';

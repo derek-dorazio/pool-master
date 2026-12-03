@@ -30,8 +30,9 @@ specified in [`BACKGROUND-JOBS.md`](BACKGROUND-JOBS.md).
   slate's events by Season and slot, and a feed job reads such an event by its Season's provider
   id. An event is **synced** when its league has a sync provider and it is not a test event;
   whether it holds a mapping row does not decide it. Every
-  other league's external id is still a *scope id* the adapter invents (`nba-2025-postseason`),
-  on its way out (#2182). A field or scores job for a game
+  other game league's event is its Season's slate too (the NBA's postseason, an NCAA tournament,
+  the college football season); golf's tournaments and Formula 1's weekends keep the vendor's own
+  event id (`EVENT`). No id is built from a league's code (#2182). A field or scores job for a game
   league's event now asks by where the event is in the schedule, its **feed scope**
   (`findFeedScope`): the provider league's code, the Season's provider id, and the provider codes
   of the event's Season slots (`REG:12`), with how its competition groups its slots. An event of
@@ -42,8 +43,9 @@ specified in [`BACKGROUND-JOBS.md`](BACKGROUND-JOBS.md).
   from the row's season-type field and spelling and its place field, and compares it whole,
   never taking it apart. The import codes its plays with the same builder. A league adds a row,
   not a reader. The row's mapping reads an event of postseason games (the vendor's own flag) as a
-  postseason: the NFL's takes its field from the standings' seeds, a round per slot. Every other
-  league's event is still read by its id until it moves onto its Season's slate (10h.2c, 10h.2d). The import links an id only to the league's own events
+  postseason: the NFL's takes its field from the standings' seeds, a round per slot. Every read
+  names its league: an event is read only under the league its feed scope names, and a league's
+  schedule only for a Season, never a date range (#2182). The import links an id only to the league's own events
   (`findByProviderRefs` takes the sport league).
 - **An event covers Season slots by `sport_event_slots` rows** (#2004): each slot at most one
   event's, in the event's own Season, and an event with slots takes its dates from them. Only a
@@ -53,7 +55,7 @@ specified in [`BACKGROUND-JOBS.md`](BACKGROUND-JOBS.md).
   slot (`isTestData` on the event).
 - **A participant links by feed id only**, within its event's sport league. Names are never
   compared. Test data shares a row with the sync by carrying the same feed id.
-- **Each league adds a reader, not a pipeline**: a scope id format, a few vendor reads, and a
+- **Each league adds a reader, not a pipeline**: a few vendor reads by Season, and a
   mapping into one of two shared shapes (`GOLF`, `GAME`).
 
 ```mermaid
@@ -72,7 +74,7 @@ flowchart LR
     L[provider_sync_runs]
   end
   subgraph Adapter["adapters/balldontlie"]
-    A[BalldontlieAdapter<br/>routes by scope id]
+    A[BalldontlieAdapter<br/>routes by feed scope's league]
     RD[League readers]
     C[BalldontlieClient<br/>one attempt, Zod]
     CP[ProviderCallPolicy<br/>pacing, cockatiel retry, breaker]
@@ -764,7 +766,7 @@ sequenceDiagram
   participant P as publishLiveScoreUpdate
   participant F as Scoring family writer
   S->>A: getLiveScores(externalId)
-  A->>A: route by scope id to the league reader
+  A->>A: route to the reader of the league the feed scope names
   A-->>S: LiveScoreResult {GOLF | GAME | RACE}
   S->>P: onLiveScores(result, { sportEventId, providerId })
   P->>P: Zod-validate; read the job's event by our id; skip unless SCHEDULED or IN_PROGRESS
@@ -822,19 +824,19 @@ All files are under `packages/core-api/src/modules/ingestion/adapters/balldontli
 has a vendored OpenAPI document and fixtures under `tests/fixtures/balldontlie/`. The adapter
 keeps only the vendor's league code mapped to the reader for its endpoints; which leagues it
 reads, their sport and their name are the Provider's league rows (#1997). An event's details and
-scores go to the enabled league whose reader knows the id; an id no enabled league knows reads
-nothing (#2005).
+scores go to the enabled league its feed scope names; an event with no scope, or under a league
+that is not enabled, reads nothing (#2182).
 
 | League | Vendor code | External id | Participants | Category | Files |
 |---|---|---|---|---|---|
 | PGA TOUR | `pga` | vendor tournament id | bare player id | `GOLF` | `pga-*` |
 | NFL | `nfl` | `<season>` (regular season and postseason, each event read by its slots' codes) | raw team id | `GAME` | `nfl-*` |
-| College Football Playoff | `ncaaf` | `ncaaf-<season>-cfp` | raw team id | `GAME` | `ncaaf-*` |
-| NCAA men / women | `ncaab` / `ncaaw` | `ncaab-<season>-tournament`, `ncaaw-…` | raw team id | `GAME` | `ncaa-tournament-*` |
-| NBA / NHL / MLB / WNBA playoffs | `nba` / `nhl` / `mlb` / `wnba` | `<league>-<season>-postseason` | raw team id | `GAME`, as series | `<league>-*`, `series-playoffs*.ts` |
+| College Football Playoff | `ncaaf` | `<season>` (the season's slate, games placed by date window) | raw team id | `GAME` | `ncaaf-*` |
+| NCAA men / women | `ncaab` / `ncaaw` | `<season>` (the tournament's slate) | raw team id | `GAME` | `ncaa-tournament-*` |
+| NBA / NHL / MLB / WNBA playoffs | `nba` / `nhl` / `mlb` / `wnba` | `<season>` (the postseason's slate, series placed by bracket seat) | raw team id | `GAME`, as series | `<league>-*`, `series-playoffs*.ts` |
 | Premier League | `epl` | `<season>` (matchweeks by slot code) | raw team id | `GAME` (draws allowed) | `epl-*`, `soccer-contract.ts` |
 | FIFA World Cup | `worldcup` | `<season>` (the edition, read by its slots' codes) | raw team id | `GAME` with shoot-outs | `fifa-world-cup-*` |
-| Formula 1 | `f1` | `f1-<vendor event id>` | raw driver id | `RACE` | `f1-*` |
+| Formula 1 | `f1` | vendor event id | raw driver id | `RACE` | `f1-*` |
 
 A participant id is the provider's raw feed id, never prefixed (#2040). The same raw id can name a
 team in two leagues, or a team and a player in one: the participant's provider mapping tells them
@@ -899,12 +901,12 @@ A new league usually touches only these:
 1. **Spec and fixtures**: `tests/fixtures/balldontlie/openapi/<league>.yml`, fixtures, and a
    contract test comparing the Zod schemas with the vendor's.
 2. **Contract**: `<league>-contract.ts`, Zod schemas for exactly the fields read.
-3. **Mapping**: a scope id whose `parse…Scope` cannot claim another league's ids, a prefixed
-   participant id, events stamped with the league's `providerLeagueCode`, states through `competition-status.ts`.
+3. **Mapping**: a Season slate under the provider's season id (`SEASON_SLATE`), or the vendor's
+   own event id (`EVENT`), never an id built from the league's code; a raw participant id, events stamped with the league's `providerLeagueCode`, states through `competition-status.ts`.
 4. **Reader**: reads through `BalldontlieClient` only (its call policy's pacing and retries, payload capture). A series
    league supplies a `PlayoffsSource` instead.
-5. **Adapter routing**: a branch in `getEventDetails` and `getLiveScores` ahead of the PGA
-   fallback, and the league in the `leagues` map.
+5. **Adapter routing**: the league's reader in the `leagues` map, keyed by its code; no branch.
+   `check-balldontlie-league-names.mjs` fails a new league or sport name in an adapter file.
 6. **Migration**: the `provider_league` row (code, sport, webhook event set, `quiet_after_minutes`,
    `typical_game_minutes`) and the sport league's mapping to it; `round_series_lengths` for a
    series league.

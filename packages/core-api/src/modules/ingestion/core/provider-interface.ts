@@ -150,9 +150,28 @@ export interface ProviderEventListOptions {
   /**
    * The provider's own id for one Season (a SportLeagueSeasonProviderMapping's `providerSeasonId`,
    * #2003), when that Season's whole schedule is wanted rather than a date range. A provider that
-   * reads by season reads that one; one that does not ignores it.
+   * reads by season reads that one; one that does not ignores it. BALLDONTLIE reads a schedule only
+   * by Season (#2182), so it refuses a read without one (`ProviderSeasonNotNamedError`).
    */
   providerSeasonId?: string;
+}
+
+/**
+ * A provider that reads a league's schedule only by Season was asked for one with no Season named
+ * (#2182): nothing is read. Working a Season out from a date range or the clock would guess at the
+ * Season the model already names.
+ */
+export class ProviderSeasonNotNamedError extends Error {
+  /** Activity's Error column (#1861): the read was asked for wrongly. */
+  readonly jobErrorType = JobErrorType.OTHER;
+
+  constructor(
+    readonly providerName: string,
+    readonly league: string,
+  ) {
+    super(`${providerName} reads ${league}'s schedule by Season, and none was named.`);
+    this.name = 'ProviderSeasonNotNamedError';
+  }
 }
 
 /**

@@ -16,20 +16,12 @@ import { type PlayoffGame, type PlayoffsLeague, type PlayoffTeam } from './serie
 import type { PlayoffsSource } from './series-playoffs-reader';
 import { teamConference } from './team-conference';
 
+// poolmaster-allow-test-export: its mapping test maps the league's games through it until the per-league files fold into the one path
 export const MLB_POSTSEASON: PlayoffsLeague = {
   key: 'mlb',
   sport: Sport.BASEBALL,
   eventName: 'MLB Postseason',
   // The four top seeds' byes are no series, so a seed's first series is the Division Series.
-  rounds: [
-    { name: 'MLB Wild Card Series', seriesLength: 3, seriesCount: 4 },
-    { name: 'MLB Division Series', seriesLength: 5, seriesCount: 4 },
-    { name: 'MLB League Championship Series', seriesLength: 7, seriesCount: 2 },
-    { name: 'World Series', seriesLength: 7, seriesCount: 1 },
-  ],
-  // The 2026 season's postseason is played in October 2026.
-  playoffYearOffset: 0,
-  // March, when spring training gives way to the new season.
 };
 
 const GAMES_PATH = '/mlb/v1/games';

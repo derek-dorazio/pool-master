@@ -6499,8 +6499,11 @@
             "description": "How many times the invitation has already been accepted."
           },
           "invitedBy": {
-            "type": "string",
-            "description": "User ID of the commissioner or actor that issued the invite."
+            "description": "User ID of the commissioner or actor that issued the invite; null once that account is deleted.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "expiresAt": {
             "description": "When the invite stops being valid, if it expires.",
@@ -8204,8 +8207,11 @@
                   "description": "How many times the invitation has already been accepted."
                 },
                 "invitedBy": {
-                  "type": "string",
-                  "description": "User ID of the commissioner or actor that issued the invite."
+                  "description": "User ID of the commissioner or actor that issued the invite; null once that account is deleted.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "expiresAt": {
                   "description": "When the invite stops being valid, if it expires.",
@@ -8373,8 +8379,11 @@
                 "description": "How many times the invitation has already been accepted."
               },
               "invitedBy": {
-                "type": "string",
-                "description": "User ID of the commissioner or actor that issued the invite."
+                "description": "User ID of the commissioner or actor that issued the invite; null once that account is deleted.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "expiresAt": {
                 "description": "When the invite stops being valid, if it expires.",
@@ -8526,8 +8535,11 @@
                   "description": "How many times the invitation has already been accepted."
                 },
                 "invitedBy": {
-                  "type": "string",
-                  "description": "User ID of the commissioner or actor that issued the invite."
+                  "description": "User ID of the commissioner or actor that issued the invite; null once that account is deleted.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "expiresAt": {
                   "description": "When the invite stops being valid, if it expires.",
@@ -8679,8 +8691,11 @@
                 "description": "How many times the invitation has already been accepted."
               },
               "invitedBy": {
-                "type": "string",
-                "description": "User ID of the commissioner or actor that issued the invite."
+                "description": "User ID of the commissioner or actor that issued the invite; null once that account is deleted.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "expiresAt": {
                 "description": "When the invite stops being valid, if it expires.",
@@ -8978,7 +8993,11 @@
             ]
           },
           "invitedBy": {
-            "type": "string",
+            "description": "Who sent it; null once that account is deleted.",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "acceptedBy": {
@@ -9195,7 +9214,11 @@
                 ]
               },
               "invitedBy": {
-                "type": "string",
+                "description": "Who sent it; null once that account is deleted.",
+                "type": [
+                  "string",
+                  "null"
+                ],
                 "format": "uuid"
               },
               "acceptedBy": {
@@ -9421,7 +9444,11 @@
                   ]
                 },
                 "invitedBy": {
-                  "type": "string",
+                  "description": "Who sent it; null once that account is deleted.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
                   "format": "uuid"
                 },
                 "acceptedBy": {
