@@ -27,6 +27,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { sportRowKeys } from '../../support/sport-rows';
 import { oneEventSlotId } from '../../support/test-slots';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate, standingSlotOfEventRow } from '../../support/contest-rows';
+import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 
 /** When the fixtures' events end, and their contests settle. */
 const EVENT_END = new Date('2026-05-31T22:00:00.000Z');
@@ -524,6 +525,7 @@ describe('golf contest settlement — unplayed rounds score 80 strokes', () => {
     });
     await prisma.contestConfiguration.create({
       data: {
+        scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
         configJson: { contestType: 'TIERED', picksPerTier: 1, countedScores: 2 },
@@ -626,6 +628,7 @@ async function createSettlementContest(input: {
   });
   await prisma.contestConfiguration.create({
     data: {
+      scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
       configJson: { contestType: 'TIERED', picksPerTier: 1, countedScores: 2 },

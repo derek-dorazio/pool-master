@@ -42,6 +42,7 @@ import { sportLeagueRowDefaults } from '../support/league-profiles';
 import { sportPlay } from '../support/sport-play';
 import { sportRowKeys } from '../support/sport-rows';
 import { applySlotTiebreakerRule } from './slot-tiebreakers';
+import { templateScoringConfigurationId } from '../support/scoring-configuration';
 
 const HOUR = 60 * 60 * 1000;
 export const GAMES_PER_WEEK = 2;
@@ -133,6 +134,7 @@ export async function seedSeasonOfTwoWeeks() {
   });
   await prisma.contestConfiguration.create({
     data: {
+      scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, created.id)),
       contestId: created.id,
       templateId: await contestTemplateId(prisma, created.id),
       configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },

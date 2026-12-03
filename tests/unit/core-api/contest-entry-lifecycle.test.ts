@@ -20,6 +20,7 @@ import {
   LeagueRole,
   ContestType,
   SquadMembershipStatus,
+  TiebreakerKind,
 } from '@poolmaster/shared/domain';
 import type { MailDeliveryProvider } from '../../../packages/core-api/src/modules/email/mail-delivery';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
@@ -42,7 +43,8 @@ function setup(options: { mailDelivery?: MailDeliveryProvider } = {}) {
   // One upcoming event covered: the roster entry's one slot row holds its status and tiebreaker (#2016).
   const upcoming = world.addSportEvent({ startDate: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000) });
   const contest = world.addContest(league.id, { status: ContestStatus.OPEN, ...world.coverageOfEvents([upcoming.id]) });
-  world.addConfiguration(contest.id);
+  // The golf contest's tiebreaker, as its template seeds it: the winning score to par (#2018).
+  world.addConfiguration(contest.id, { tiebreaker: { kind: TiebreakerKind.WINNING_SCORE_TO_PAR, min: -30, max: 10 } });
   const service = new ContestService(world.contestServiceDeps({ email: options.mailDelivery ? emailServiceOver(options.mailDelivery) : undefined }));
   return { world, league, commissioner, owner, squad, rival, rivalSquad, contest, service };
 }

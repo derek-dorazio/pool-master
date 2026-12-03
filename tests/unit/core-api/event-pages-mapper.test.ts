@@ -19,6 +19,7 @@ const OFFER: EventPageOffer = {
   template: {
     id: 'cw-tiered',
     coverageMode: TemplateCoverageMode.ONE_SLOT,
+    tiebreaker: null,
     slots: [],
     sportLeagueId: 'cw',
     contestType: ContestType.TIERED,

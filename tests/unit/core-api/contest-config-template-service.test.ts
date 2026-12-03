@@ -26,6 +26,7 @@ function template(overrides: Partial<ContestConfigTemplate>): ContestConfigTempl
     id: 'template',
     sportLeagueId: 'pga-league',
     coverageMode: TemplateCoverageMode.ONE_SLOT,
+    tiebreaker: null,
     slots: [slot({ id: 'masters' })],
     contestType: ContestType.TIERED,
     templateKey: 'golf-tiered',

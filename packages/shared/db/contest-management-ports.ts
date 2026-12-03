@@ -5,6 +5,7 @@ import type {
   ContestConfigurationWrite,
   ContestEntryPick,
   ContestTemplateSlot,
+  ContestTiebreaker,
   ParticipantContestScoringRule,
   ParticipantContestScoringRuleCreate,
   SportEventParticipantStatus,
@@ -14,7 +15,8 @@ export interface ContestConfigurationRepository {
   findByContest(contestId: string): Promise<ContestConfiguration | null>;
   /** Several contests' configurations in one read; a contest with none is left out. */
   findByContests(contestIds: readonly string[]): Promise<ContestConfiguration[]>;
-  create(configuration: ContestConfigurationWrite): Promise<ContestConfiguration>;
+  /** Writes a contest's configuration with its own scoring row; `tiebreaker` is the template's, copied (#2018). */
+  create(configuration: ContestConfigurationWrite, tiebreaker: ContestTiebreaker | null): Promise<ContestConfiguration>;
   update(
     id: string,
     updates: Partial<ContestConfigurationWrite>,

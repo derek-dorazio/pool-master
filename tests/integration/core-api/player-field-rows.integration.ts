@@ -21,6 +21,7 @@ import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrat
 import { get, okBody } from '../list-route-seeds';
 import { expectConstantQueries, expectSameStatementCount } from '../query-scaling';
 import { seasonTeamIdOf } from '../../support/season-team';
+import { newScoringConfigurationId } from '../../support/scoring-configuration';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -42,6 +43,7 @@ async function playerLeague({ template = true, active = true }: { template?: boo
     // The covering key, so the template goes with its league at cleanup.
     await prisma.contestConfigTemplate.create({
       data: {
+        scoringConfigurationId: await newScoringConfigurationId(prisma),
         sportLeagueId: league.id, contestType: ContestType.CLUTCH_CARD, templateKey: COVERING_TEMPLATE_KEY, name: 'Clutch Card',
         description: 'A test Clutch Card setup.', sortOrder: 1, configJson: {}, coverageMode: 'ONE_SLOT', active,
       },

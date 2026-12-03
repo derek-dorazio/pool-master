@@ -43,6 +43,7 @@ import {
 } from '../helpers';
 import { seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { expectSameStatementCount } from '../query-scaling';
+import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 
 /** Two weeks of one season far ahead, so no pick has locked. */
 const WEEK_1 = new Date('2099-10-04T17:00:00.000Z');
@@ -101,6 +102,7 @@ async function enteredContest(contestType: typeof ContestType.PICK_EM | typeof C
   });
   await prisma.contestConfiguration.create({
     data: {
+      scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
       configJson: contestType === ContestType.PICK_EM

@@ -14,6 +14,7 @@ import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardo
 import { createSportEventRow } from '../../support/sport-event-rows';
 import { eventRoundSlots, freshEventEdition } from '../../support/event-edition';
 import { asBeforeContestTypeRename } from '../../support/put-back-sql';
+import { newScoringConfigurationId } from '../../support/scoring-configuration';
 
 beforeAll(async () => {
   await setupIntegrationTests();
@@ -54,6 +55,7 @@ describe('tier sets on listed slots migration (#2044)', () => {
     const tiersBySlot = await prisma.$transaction(async (tx) => {
       await tx.contestConfigTemplate.create({
         data: {
+          scoringConfigurationId: await newScoringConfigurationId(tx),
           sportLeagueId: event.sportLeagueId, coverageMode: 'ONE_SLOT', contestType: 'TIERED', name: 'Pick 4', description: 'Pick 4',
           sortOrder: 1, configJson: {}, templateKey: `listed-${randomUUID()}`, slots: { create: listed.map((sportLeagueCompetitionSlotId) => ({ sportLeagueCompetitionSlotId })) },
         },
@@ -98,10 +100,10 @@ describe('tier sets on listed slots migration (#2044)', () => {
 
     const tiersBySlot = await prisma.$transaction(async (tx) => {
       await tx.contestConfigTemplate.create({
-        data: { ...template, coverageMode: 'ALL_LISTED', templateKey: `whole-${randomUUID()}`, slots: { create: definitions.map((sportLeagueCompetitionSlotId) => ({ sportLeagueCompetitionSlotId })) } },
+        data: { scoringConfigurationId: await newScoringConfigurationId(tx), ...template, coverageMode: 'ALL_LISTED', templateKey: `whole-${randomUUID()}`, slots: { create: definitions.map((sportLeagueCompetitionSlotId) => ({ sportLeagueCompetitionSlotId })) } },
       });
       await tx.contestConfigTemplate.create({
-        data: { ...template, coverageMode: 'ONE_SLOT', templateKey: `final-${randomUUID()}`, slots: { create: { sportLeagueCompetitionSlotId: definitions[3] ?? '' } } },
+        data: { scoringConfigurationId: await newScoringConfigurationId(tx), ...template, coverageMode: 'ONE_SLOT', templateKey: `final-${randomUUID()}`, slots: { create: { sportLeagueCompetitionSlotId: definitions[3] ?? '' } } },
       });
       await tx.sportEventSlotTier.createMany({
         data: [1, 2, 3].map((tierNumber) => ({ sportEventSlotId: roundOf16SlotId, tierKey: `tier-${String(tierNumber)}`, tierNumber })),

@@ -27,6 +27,7 @@ function template(id: string, configJson: ContestConfigTemplate['configJson']): 
     id,
     sportLeagueId: 'nfl',
     coverageMode: TemplateCoverageMode.ONE_SLOT,
+    tiebreaker: null,
     slots: [],
     contestType: configJson.contestType,
     templateKey: id,

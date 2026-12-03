@@ -824,7 +824,7 @@ describe('SDK Functional: Contests and Entries', () => {
     });
   });
 
-  it('updates a contest-entry tiebreaker value through the generated SDK', async () => {
+  it('saves a golf contest entry\'s winning-score guess through the generated SDK and reads it back', async () => {
     const { commissioner, league } = await buildLeagueWithCommissioner({
       displayName: 'Tiebreaker Commissioner',
       leagueName: 'Tiebreaker Functional League',
@@ -845,6 +845,14 @@ describe('SDK Functional: Contests and Entries', () => {
       data: {
         status: ContestStatus.OPEN,
       },
+    });
+    // The contest guesses the winning score to par, as a stroke-play roster contest's template seeds it.
+    const { scoringConfigurationId } = await prisma.contestConfiguration.findUniqueOrThrow({ where: { contestId }, select: { scoringConfigurationId: true } });
+    const golfTiebreaker = { kind: 'WINNING_SCORE_TO_PAR' as const, min: -40, max: 10 };
+    await prisma.contestScoringTiebreaker.upsert({
+      where: { configurationId: scoringConfigurationId },
+      create: { configurationId: scoringConfigurationId, ...golfTiebreaker },
+      update: golfTiebreaker,
     });
 
     const entryResponse = await enterContest({
@@ -875,12 +883,12 @@ describe('SDK Functional: Contests and Entries', () => {
         entryId: entryResponse.data?.entry.id as string,
       },
       body: {
-        tiebreakerValue: 271,
+        tiebreakerValue: -12,
       },
     });
 
     expect(updateResponse.data?.entry.id).toBe(entryResponse.data?.entry.id);
-    expect(updateResponse.data?.entry.tiebreakerValue).toBe(271);
+    expect(updateResponse.data?.entry.tiebreakerValue).toBe(-12);
 
     const refreshedEntryResponse = await getContestEntry({
       client: commissioner.client,
@@ -890,7 +898,7 @@ describe('SDK Functional: Contests and Entries', () => {
       },
     });
 
-    expect(refreshedEntryResponse.data?.entry.tiebreakerValue).toBe(271);
+    expect(refreshedEntryResponse.data?.entry.tiebreakerValue).toBe(-12);
   });
 
   // pool-master-eux.5: contest-entry detail keeps picks as pointers after legacy score fields are removed.

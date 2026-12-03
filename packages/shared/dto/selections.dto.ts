@@ -4,6 +4,7 @@
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 import { ContestEntryStatus, SelectionStatus, ContestType } from '../domain/enums';
+import { ContestTiebreakerDtoSchema } from './contest-tiebreaker.dto';
 
 // --- Requests ---
 
@@ -106,6 +107,7 @@ export const SelectionStateResponseSchema = z.object({
   selectedEntryId: z.string().nullable().optional(),
   selectedEntryName: z.string().nullable().optional(),
   tiebreakerValue: z.number().nullable().optional(),
+  tiebreaker: ContestTiebreakerDtoSchema.nullable().describe('The contest\'s tiebreaker (#368): what the viewed entry guesses and the range a save takes; null when the contest has none, and its entries guess nothing.'),
   selectionGroups: z.array(SelectionGroupDtoSchema).optional(),
   isComplete: z.boolean(),
   lineupSummary: SelectionBudgetLineupSummaryDtoSchema.nullable().optional().describe('The viewed entry\'s lineup summary, tagged by contest type: only budget contests carry one today. Null when there is no viewed entry or the type has none.'),

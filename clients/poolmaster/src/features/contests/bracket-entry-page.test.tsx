@@ -295,8 +295,8 @@ describe('Bracket contest entry page', () => {
     expect(screen.getByTestId('bracket-finish')).not.toHaveTextContent(/\bteams?\b|\bgames?\b/);
   });
 
-  it('refuses a tiebreaker above the most the picks read says the server takes, at the field and without saving it', async () => {
-    primeMocks({ gamePicks: gamePicksFixture({ games: filledBracketGames(), tiebreakerMax: 250 }) });
+  it('refuses a tiebreaker above the highest guess the contest\'s tiebreaker takes, at the field and without saving it', async () => {
+    primeMocks({ gamePicks: gamePicksFixture({ games: filledBracketGames(), tiebreaker: { kind: 'GAME_TOTAL_POINTS', min: 0, max: 250 } }) });
     renderBracketEntry();
 
     fireEvent.change(await screen.findByTestId('bracket-tiebreaker-input'), { target: { value: '251' } });

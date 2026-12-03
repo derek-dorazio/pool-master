@@ -198,6 +198,7 @@ export function buildManagedContest(
   const id = overrides.id ?? 'contest-1';
   return {
     id,
+    tiebreaker: null,
     leagueId: 'league-1',
     sportEvents: [
       {
@@ -245,6 +246,7 @@ export function buildContestEntry(overrides: Partial<ContestEntryDto> = {}): Con
 /** A contest's room as the commissioner reads it, no entry named: what the draw state comes from. */
 export function buildSelectionState(overrides: Partial<SelectionStateResponse> = {}): SelectionStateResponse {
   return {
+    tiebreaker: null,
     contestId: 'contest-1',
     contestName: 'Masters Sweepstake',
     sportEventId: 'event-1',

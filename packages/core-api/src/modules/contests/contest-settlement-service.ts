@@ -25,7 +25,7 @@ import {
   isSlotStatusSettled,
 } from '@poolmaster/shared/domain';
 import { loadPickEmScoring, loadPickEmWeekStandings, PickEmRulesMissingError } from './pick-em-standings';
-import type { GamePickScoring } from '../scoring-families/head-to-head/game-picks';
+import type { PickEmScoring } from './pick-em-standings';
 import { loadSurvivorSeason, type SurvivorStandingsReadDeps } from './survivor-standings';
 import {
   BracketScoringUnavailableError,
@@ -34,6 +34,7 @@ import {
 } from './bracket-standings';
 import {
   rankContestTotals,
+  oneSlotPlaces,
   type ContestEntryTotal,
   resolveContestCountingRule,
   resolveContestScoringDefinition,
@@ -482,6 +483,7 @@ export class ContestSettlementService {
       const entries = await loadContestLeaderboardEntries(this.deps, contest, sportEvent.id);
       const { rows: rankedEntries, scores: participants } = rankContestEvent({
         field, event: sportEvent, scoring: scoring.scoring, coverage: scoring.coverage, countingRule, direction: scoring.definition.direction, submitted: entries,
+        tiebreaker: configuration?.tiebreaker ?? null,
       });
       const asOf = resolveContestStandingAsOf(participants, settleAt);
       slotsSettled = await this.freezeOnlyEntrySlot(run, sportEvent, rankedEntries.map((entry) => ({
@@ -526,7 +528,7 @@ export class ContestSettlementService {
    */
   private async settlePickEmWeeks(run: ContestSettlementRun): Promise<SlotSettlement | null> {
     const { contest, reads, settleAt } = run;
-    let scoring: GamePickScoring;
+    let scoring: PickEmScoring;
     try {
       scoring = await loadPickEmScoring(this.deps, contest.id);
     } catch (error) {
@@ -677,6 +679,7 @@ export class ContestSettlementService {
         scoredPickCount: standing.scoredPickCount,
       })),
       direction,
+      oneSlotPlaces(contest, slotStandings.map((standing) => ({ entryId: standing.contestEntryId, position: standing.position }))),
     );
     const asOf = slotStandings
       .map((standing) => standing.asOf)

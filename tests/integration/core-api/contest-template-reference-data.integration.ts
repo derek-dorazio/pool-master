@@ -43,6 +43,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { roundSlot } from '../../support/round-slots';
 import { legacyMatch } from '../../support/match-sides';
+import { newScoringConfigurationId } from '../../support/scoring-configuration';
 
 /** A seeded league's knockout slot definitions, in play order: each one's name (null for its kind's word), kind and pairing (#2006). */
 async function knockoutDefinitions(sportLeagueName: string): Promise<Array<[string | null, string, string]>> {
@@ -1271,6 +1272,7 @@ describe('Seeded template coverage (#2010)', () => {
 
     await expect(prisma.contestConfigTemplate.create({
       data: {
+        scoringConfigurationId: await newScoringConfigurationId(prisma),
         sportLeagueId: seeded.sportLeagueId, coverageMode: seeded.coverageMode, contestType: seeded.contestType,
         templateKey: `second-default-${seeded.id}`, name: 'Second default', description: 'Refused', sortOrder: 99, isDefault: true, configJson: seeded.configJson ?? {},
       },
@@ -1280,8 +1282,9 @@ describe('Seeded template coverage (#2010)', () => {
   it('refuses a second template with the same key and contest type in one sport league, and takes that key for another contest type', async () => {
     const prisma = getPrisma();
     const seeded = await prisma.contestConfigTemplate.findFirstOrThrow({ where: { active: true } });
-    const copyOf = (contestType: typeof seeded.contestType) => prisma.contestConfigTemplate.create({
+    const copyOf = async (contestType: typeof seeded.contestType) => prisma.contestConfigTemplate.create({
       data: {
+        scoringConfigurationId: await newScoringConfigurationId(prisma),
         sportLeagueId: seeded.sportLeagueId, coverageMode: seeded.coverageMode, contestType, templateKey: seeded.templateKey,
         name: 'Same key', description: 'Copy', sortOrder: 99, isDefault: false, configJson: seeded.configJson ?? {},
       },

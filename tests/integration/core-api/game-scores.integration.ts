@@ -31,6 +31,7 @@ import { sportPlay } from '../../support/sport-play';
 import { AWAY_SIDE, HOME_SIDE, homeAwayOf } from '../../support/match-sides';
 import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
 import { squaresGameCreate } from '../../support/squares-game-row';
+import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 
 // A provider's game scores written into a linked bracket against real Postgres (#1496): the
 // head-to-head family's GAME writer, through the admin's result path, with the teams' provider
@@ -200,7 +201,7 @@ async function squaresContestOn(sportEventId: string, sportEventRoundMatchId: st
     },
   });
   await prisma.contestConfiguration.create({
-    data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 } },
+    data: { scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)), contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 } },
   });
   return contest.id;
 }

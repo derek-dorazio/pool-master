@@ -7,11 +7,12 @@
 import type { PrismaClient } from '@prisma/client';
 import { LEAGUE_PLAY_BY_SCORING_FAMILY } from '@poolmaster/shared/domain';
 import { competitionFor, seasonCompetitionFor } from './competitions';
+import { newScoringConfigurationId } from './scoring-configuration';
 
 type Db = Pick<PrismaClient,
   'sportLeague' | 'sportLeaguePhase' | 'sportLeagueCompetition' | 'sportLeagueCompetitionSlot' | 'sportLeagueCompetitionSlotProviderMapping' | 'sportLeagueSeasonPhase'
   | 'sportLeagueSeasonCompetition'
-  | 'sportLeagueSeasonCompetitionSlot' | 'contestConfigTemplate' | 'contestConfigTemplateSlot'>;
+  | 'sportLeagueSeasonCompetitionSlot' | 'contestConfigTemplate' | 'contestConfigTemplateSlot' | 'contestScoringConfiguration'>;
 
 let definitionCount = 0;
 
@@ -116,6 +117,7 @@ async function slotDefinitionFor(
     const template = await prisma.contestConfigTemplate.upsert({
       where: { sportLeagueId_contestType_templateKey: { sportLeagueId, contestType: 'TIERED', templateKey: COVERING_TEMPLATE_KEY } },
       create: {
+        scoringConfigurationId: await newScoringConfigurationId(prisma),
         sportLeagueId,
         contestType: 'TIERED',
         templateKey: COVERING_TEMPLATE_KEY,

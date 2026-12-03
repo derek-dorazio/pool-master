@@ -183,6 +183,7 @@ describe('toContestLeaderboardResponse', () => {
         displayPosition: '1',
         countingPickLimit: 3,
         scoredPickCount: 2,
+        tiebreakerValue: null,
         events: [{ sportEventId: 'event-1', score: 8, position: 1, displayPosition: '1' }],
         picks: [{
           pickId: 'pick-1',
@@ -233,6 +234,7 @@ describe('toContestLeaderboardResponse per-sport pick detail', () => {
       displayPosition: '1',
       countingPickLimit: 4,
       scoredPickCount: 1,
+      tiebreakerValue: null,
       events: [],
       picks: [{
         pickId: 'pick-1',
@@ -246,7 +248,7 @@ describe('toContestLeaderboardResponse per-sport pick detail', () => {
     asOf,
   });
 
-  it('publishes a golf pick\'s score to par and unplayed rounds on the golf block, the others null, and the board\'s as-of time', () => {
+  it('publishes a golf pick\'s score to par and unplayed rounds on the golf block, the others null and the board\'s as-of time', () => {
     const response = board(Sport.GOLF, {
       sportEventParticipantId: 'sep-1',
       name: 'Scottie',

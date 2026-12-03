@@ -23,6 +23,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { createMatchRow } from '../../support/match-rows';
 import { oneEventSlotId } from '../../support/test-slots';
+import { newScoringConfigurationId } from '../../support/scoring-configuration';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -112,6 +113,7 @@ describe('Event page offers', () => {
     const template = seeded.template;
     const copy = await prisma.contestConfigTemplate.create({
       data: {
+        scoringConfigurationId: await newScoringConfigurationId(prisma),
         sportLeagueId: template.sportLeagueId,
         contestType: template.contestType,
         templateKey: `event-page-${randomUUID()}`,

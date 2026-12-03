@@ -17,7 +17,7 @@ import type {
 } from '@poolmaster/shared/domain';
 import { ACTIVE_LEAGUE_CONTEST_STATUSES, CupPointsScale, LeagueIconKey, LeagueMembershipStatus, LeagueRole, PlanFeature } from '@poolmaster/shared/domain';
 import { PlanFeatureNotIncludedError } from '../plans/plan-feature-error';
-import { lockContestRows } from '../../adapters';
+import { deleteContestConfigurations, lockContestRows } from '../../adapters';
 import { ensureDefaultSquadForLeagueMember } from '../squads/default-squad';
 import { RESERVED_LEAGUE_CODES } from '../email';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
@@ -504,12 +504,7 @@ export class LeagueService {
       await tx.contestEntry.deleteMany({
         where: { contest: { leagueId } },
       });
-      await tx.participantContestScoringRule.deleteMany({
-        where: { contestConfiguration: { contest: { leagueId } } },
-      });
-      await tx.contestConfiguration.deleteMany({
-        where: { contest: { leagueId } },
-      });
+      await deleteContestConfigurations(tx, { contest: { leagueId } });
       await tx.contest.deleteMany({
         where: { leagueId },
       });

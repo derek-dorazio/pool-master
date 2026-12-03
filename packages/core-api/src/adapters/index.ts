@@ -42,6 +42,7 @@ export {
 export { PrismaSportEventRoundMatchGameRepository, PrismaSportEventRoundMatchRepository } from './prisma-match-repositories';
 export { PrismaFieldGameRepository } from './prisma-field-game-repositories';
 export { lockContestEntryRow, lockContestRow, lockContestRows } from './contest-row-lock';
+export { deleteContestConfigurations } from './contest-configuration-delete';
 export { lockMemberRow } from './member-row-lock';
 export { PrismaSquaresRepository } from './prisma-squares-repository';
 export { PrismaCupRepository } from './prisma-cup-repository';

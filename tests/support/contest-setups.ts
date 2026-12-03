@@ -5,9 +5,10 @@
  * deletes the league: a league with setups cannot be deleted.
  */
 import type { PrismaClient } from '@prisma/client';
+import { copiedScoringConfigurationId } from './scoring-configuration';
 
 export async function copyContestSetups(
-  db: Pick<PrismaClient, 'sportLeague' | 'contestConfigTemplate'>,
+  db: Pick<PrismaClient, 'sportLeague' | 'contestConfigTemplate' | 'contestScoringConfiguration' | 'contestScoringTiebreaker'>,
   input: { fromSportLeagueName: string; toSportLeagueId: string },
 ): Promise<void> {
   const to = await db.sportLeague.findUniqueOrThrow({ where: { id: input.toSportLeagueId }, select: { sportId: true } });
@@ -15,11 +16,17 @@ export async function copyContestSetups(
     where: { sportId_name: { sportId: to.sportId, name: input.fromSportLeagueName } },
     select: { contestConfigTemplates: true },
   });
+  // Each copy points at a scoring configuration of its own holding the same tiebreaker (#2018).
+  const scoringConfigurationIds = new Map<string, string>();
+  for (const template of from.contestConfigTemplates) {
+    scoringConfigurationIds.set(template.id, await copiedScoringConfigurationId(db, template.scoringConfigurationId));
+  }
   await db.contestConfigTemplate.createMany({
-    data: from.contestConfigTemplates.map(({ id: _id, createdAt: _createdAt, updatedAt: _updatedAt, configJson, ...template }) => ({
+    data: from.contestConfigTemplates.map(({ id, createdAt: _createdAt, updatedAt: _updatedAt, configJson, scoringConfigurationId: _scoringConfigurationId, ...template }) => ({
       ...template,
       configJson: configJson ?? {},
       sportLeagueId: input.toSportLeagueId,
+      scoringConfigurationId: scoringConfigurationIds.get(id) as string,
     })),
   });
 }

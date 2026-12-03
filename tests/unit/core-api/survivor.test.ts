@@ -376,7 +376,6 @@ describe('survivorPredictionEngine', () => {
         configuration: { contestType: ContestType.SURVIVOR },
         gameMatchIds: ['a', 'b'],
         predictions: predictions.map((prediction) => ({ ...prediction, fedSeasonSeatId: null, confidence: null })),
-        tiebreakerValue: null,
         season: { ...season, eliminatedInWeek },
       }).map((issue) => issue.kind);
 
