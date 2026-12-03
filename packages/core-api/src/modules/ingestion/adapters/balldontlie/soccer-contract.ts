@@ -18,6 +18,7 @@ import { z } from 'zod';
 import { balldontliePaginationSchema } from './balldontlie-client';
 import { competitionStatusStateSchema } from './competition-status';
 import type { GamesEndpoint } from './provider-slot-codes';
+import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 
 /** `SoccerTeam`, from a season's teams list. A match names its teams by id alone. */
 export const soccerTeamSchema = z.object({
@@ -55,7 +56,7 @@ export const soccerMatchListSchema = z.object({
  * no round filter, so a season is read whole.
  */
 export const EPL_MATCHES_ENDPOINT: GamesEndpoint<SoccerMatch> = {
-  path: '/epl/v2/matches',
+  path: BALLDONTLIE_PATHS.epl.games,
   schema: soccerMatchListSchema,
   season: { param: 'season', list: false },
   query: {},

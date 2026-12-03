@@ -217,13 +217,32 @@ export interface DateRange {
   to: Date;
 }
 
-export interface SportEvent {
+/**
+ * A provider's event, discriminated on what its id names (#2338, #2442): one of our events (a
+ * tournament, a Grand Prix weekend) carries the feed's own name for it, a stated feed value; a
+ * Season's slate carries none, since its events are named by their competitions
+ * (`SportLeagueCompetition.name`) or their slots' plays.
+ */
+export type SportEvent = ProviderOwnEvent | ProviderSeasonSlate;
+
+/** A provider event that is one of our events: the feed names it. */
+export interface ProviderOwnEvent extends SportEventCommon {
+  idKind: typeof ProviderEventIdKind.EVENT;
+  name: string;
+}
+
+/** A provider event that is a Season's slate of games: the feed names none of our events by it. */
+export interface ProviderSeasonSlate extends SportEventCommon {
+  idKind: typeof ProviderEventIdKind.SEASON_SLATE;
+  name?: never;
+}
+
+interface SportEventCommon {
   externalId: string;
   /** What `externalId` names (#2338): one of our events, or a Season's slate of games. */
   idKind: ProviderEventIdKind;
   providerId: string;
   sport: Sport;
-  name: string;
   venue?: string;
   location?: string;
   startDate: Date;
@@ -257,7 +276,9 @@ export interface SportEvent {
   format?: CompetitionFormat;
 }
 
-export interface SportEventDetail extends SportEvent {
+export type SportEventDetail = SportEvent & SportEventDetailParts;
+
+interface SportEventDetailParts {
   participants: ProviderParticipant[];
   /**
    * The event's games as the provider schedules them, for an event whose games the provider lists
@@ -278,14 +299,11 @@ export interface ProviderScheduledGame {
    */
   games: ProviderScheduledGameId[];
   /**
-   * The round the feed names for the match; absent where it names none (a series playoffs',
-   * #2182): the match is then the stored one its two teams hold, never a round worked out.
-   */
-  roundNumber?: number;
-  /**
    * The provider's own code for the place the game is in (`POST:3`, #2341), where the feed names
    * one: the match is then in the event's round whose Season slot that code maps to, never a round
-   * counted from the games. A game whose code maps none of the event's slots is left out.
+   * counted from the games. A game whose code maps none of the event's slots is left out. Absent
+   * where the feed names no place (#2442): the match is in the round of the slot a root admin
+   * confirmed the game on, else the stored one its two teams hold, never a round worked out.
    */
   slotCode?: string;
   homeTeamExternalId: string;

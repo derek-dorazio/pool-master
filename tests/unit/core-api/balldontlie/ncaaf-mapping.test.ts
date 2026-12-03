@@ -16,13 +16,12 @@ const season2025 = gamesIn('games-2025-season.json');
 const season2026 = gamesIn('games-2026-season-partial.json');
 describe('a college football season as one provider event', () => {
   it('is the Season\'s slate under the vendor\'s season id, never an id built for it, carrying every game of its season as a play with no code with its two teams\' feed ids and its own feed id, spanning its first game to its last', () => {
-    const event = toNcaafSeasonEvent(2025, season2025);
+    const event = toNcaafSeasonEvent(Sport.FOOTBALL, 2025, season2025);
     expect(event).toEqual({
       externalId: '2025',
       idKind: ProviderEventIdKind.SEASON_SLATE,
       providerId: 'balldontlie',
       sport: Sport.FOOTBALL,
-      name: 'College football 2025 season',
       startDate: new Date('2025-11-29T17:00:00.000Z'),
       endDate: new Date('2026-01-20T00:30:00.000Z'),
       providerSlots: season2025.map((game) => ({
@@ -31,12 +30,11 @@ describe('a college football season as one provider event', () => {
     });
   });
 
-  it('lists every game as a one-game match of round 1, home side as the feed names it, by the game\'s own feed id, for a bowl or title-game event to make its Matches from (#2154)', () => {
+  it('lists every game as a one-game match naming no place or round (its round is that of the slot a root admin confirms it on), home side as the feed names it, by the game\'s own feed id, for a bowl or title-game event to make its Matches from (#2154)', () => {
     const [first] = season2025;
     expect(toNcaafScheduledGames(season2025)).toHaveLength(season2025.length);
     expect(toNcaafScheduledGames([first])).toEqual([{
       games: [{ providerGameId: String(first.id), gameNumber: 1 }],
-      roundNumber: 1,
       homeTeamExternalId: String(first.home_team?.id),
       awayTeamExternalId: String(first.visitor_team?.id),
       scheduledAt: new Date(first.date as string),
@@ -46,11 +44,11 @@ describe('a college football season as one provider event', () => {
   it('refuses a game with no date, since it cannot be placed in any window', () => {
     const [undated] = gamesIn('games-2025-season.json');
     delete undated.date;
-    expect(() => toNcaafSeasonEvent(2025, [undated])).toThrow(BalldontlieContractError);
+    expect(() => toNcaafSeasonEvent(Sport.FOOTBALL, 2025, [undated])).toThrow(BalldontlieContractError);
   });
 
   it('names each team its games have once, by the feed\'s raw id, with no status the feed does not state', () => {
-    const teams = teamsOfGames(season2025);
+    const teams = teamsOfGames(Sport.FOOTBALL, season2025);
     expect(new Set(teams.map((team) => team.externalId)).size).toBe(teams.length);
     expect(teams.find((team) => team.externalId === '93')).toEqual({
       externalId: '93',
@@ -64,12 +62,12 @@ describe('a college football season as one provider event', () => {
   });
 
   it('refuses a team with no id or no full name', () => {
-    expect(() => toNcaafTeamParticipant({ full_name: 'Indiana Hoosiers' }, '/ncaaf/v1/teams')).toThrow('a team has no id');
-    expect(() => toNcaafTeamParticipant({ id: 64 }, '/ncaaf/v1/teams')).toThrow('team 64 has no full_name');
+    expect(() => toNcaafTeamParticipant(Sport.FOOTBALL, { full_name: 'Indiana Hoosiers' }, '/ncaaf/v1/teams')).toThrow('a team has no id');
+    expect(() => toNcaafTeamParticipant(Sport.FOOTBALL, { id: 64 }, '/ncaaf/v1/teams')).toThrow('team 64 has no full_name');
   });
 
   it('carries no abbreviation or conference the vendor leaves out', () => {
-    const team = toNcaafTeamParticipant({ id: 64, full_name: 'Indiana Hoosiers' }, '/ncaaf/v1/teams');
+    const team = toNcaafTeamParticipant(Sport.FOOTBALL, { id: 64, full_name: 'Indiana Hoosiers' }, '/ncaaf/v1/teams');
     expect([team.abbreviation, team.conference]).toEqual([undefined, undefined]);
   });
 });

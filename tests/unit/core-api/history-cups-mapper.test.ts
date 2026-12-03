@@ -90,7 +90,7 @@ const eaglesChampionshipRow: ChampionshipStandingView = {
   points: 900,
   finishes: [2, 1, 0],
   podiums: 3,
-  topTens: 5,
+  medals: { firsts: 2, seconds: 1, thirds: 0, topTens: 5 },
   played: 6,
   movement: null,
 };
@@ -323,7 +323,7 @@ describe('history mappers', () => {
   it('shelves a championship trophy by its championship name with no cup, and a cup trophy by its cup name and ids', () => {
     const view: SquadHistoryView = {
       squad: eagles,
-      medals: { firsts: 3, seconds: 1, thirds: 0 },
+      medals: { firsts: 3, seconds: 1, thirds: 0, topTens: 6 },
       trophies: [
         { kind: TrophyKind.CHAMPIONSHIP, year: 2025, trophy: CupTrophy.RUNNER_UP, cupName: "Derek's Pool Cup" },
         { kind: TrophyKind.CUP, year: 2026, trophy: CupTrophy.CHAMPION, cup: pgaCupView },
@@ -333,7 +333,7 @@ describe('history mappers', () => {
 
     expect(toSquadHistoryDto(view)).toEqual({
       squadId: 'squad-eagles',
-      medals: { firsts: 3, seconds: 1, thirds: 0 },
+      medals: { firsts: 3, seconds: 1, thirds: 0, topTens: 6 },
       trophies: [
         { kind: TrophyKind.CHAMPIONSHIP, year: 2025, trophy: CupTrophy.RUNNER_UP, name: "2025 Derek's Pool Cup", cupId: null, sportLeagueId: null },
         { kind: TrophyKind.CUP, year: 2026, trophy: CupTrophy.CHAMPION, name: '2026 PGA Tour Cup', cupId: 'cup-pga', sportLeagueId: 'pga' },

@@ -11,7 +11,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { ChampionshipRepository, LeagueChampionshipYearRepository, LeagueRepository, LeagueYearReviewRepository, SquadMembershipRepository, UserRepository } from '@poolmaster/shared/db';
-import { YearReviewStatus, trophyForPlace, type User } from '@poolmaster/shared/domain';
+import { YearReviewStatus, medalsOf, trophyForPlace, type User } from '@poolmaster/shared/domain';
 import { championshipName } from '../../mappers/championship.mapper';
 import { cupName } from '../../mappers/cups.mapper';
 import {
@@ -178,12 +178,7 @@ function yearInReviewData(squadYear: SquadYearView): Omit<YearInReviewEmailData,
       points: formatTenthsOfPoints(placed.standing.points),
       trophy: placed.isOver ? trophyForPlace(placed.standing.position, placed.standing.points) : null,
     },
-    medals: {
-      firsts: placed?.standing.finishes[0] ?? 0,
-      seconds: placed?.standing.finishes[1] ?? 0,
-      thirds: placed?.standing.finishes[2] ?? 0,
-      played: placed?.standing.played ?? 0,
-    },
+    medals: { ...(placed?.standing.medals ?? medalsOf([])), played: placed?.standing.played ?? 0 },
     cups,
   };
 }
