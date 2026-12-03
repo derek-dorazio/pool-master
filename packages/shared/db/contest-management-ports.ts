@@ -6,6 +6,7 @@ import type {
   ContestEntryPick,
   ContestTemplateSlot,
   ContestTiebreaker,
+  ContestType,
   SportEventParticipantStatus,
 } from '../domain';
 
@@ -24,6 +25,12 @@ export interface ContestConfigurationRepository {
 
 export interface ContestConfigTemplateRepository {
   findById(id: string): Promise<ContestConfigTemplate | null>;
+  /**
+   * The contest types each sport league offers (#2020): those of its active templates, in the
+   * league's own order (each type's first template by sort order, then name). A league with no
+   * active template has no entry. One read, however many leagues.
+   */
+  findOfferedContestTypes(sportLeagueIds: readonly string[]): Promise<Map<string, ContestType[]>>;
   /**
    * Ordered by sport league, format, sort order, name. `slotDefinitionIds` narrows to the
    * templates covering one of those slot definitions (#2010); `sportLeagueId` narrows to that

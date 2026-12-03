@@ -39,6 +39,7 @@ export function mapSportEventToDto({
   adminCounts,
   releaseChecks,
   slots,
+  offeredContestTypes,
 }: SportEventSummary): SportEventDto {
   const now = new Date();
   const operationalState = evaluateEventOperationalState({
@@ -67,7 +68,7 @@ export function mapSportEventToDto({
     readinessStatus: operationalState.readinessStatus,
     readinessReasons: operationalState.readinessReasons,
     contestEligible: operationalState.contestEligible,
-    contestOpenings: eventContestOpenings({ ...event, participantCount }, now),
+    contestOpenings: eventContestOpenings({ ...event, participantCount }, offeredContestTypes, now),
     // An event covering no slot has no set to edit.
     tiersLocked: tierSetSlot === null || !isTierSetEditable(event, tierSetSlot),
     tierSets: tierSets.map(({ slot, tierCount: count }) => ({

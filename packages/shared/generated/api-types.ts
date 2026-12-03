@@ -1375,6 +1375,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/leagues/{id}/contest-management/offerings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what a contest can be made of now
+         * @description Every active template, of one sport league or all, with the Season slots of its league's current Season a contest made from it would cover now (#2020): its label, suggested name, dates, whether it can open now, and its default scoring. Create contest sends an offering's templateId, contestType, sportEventId and startingSlotId. An offering that can no longer open is left out. Commissioner only. Three reads, however many templates, slots and events.
+         */
+        get: operations["listContestOfferings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/leagues/{id}/contest-management/contests/{contestId}": {
         parameters: {
             query?: never;
@@ -9434,7 +9454,7 @@ export interface components {
             sportDisplayOrder: number;
             /** @description Its sport's name, such as "Football", as screens title the sport (#2107). */
             sportName: string;
-            /** @description The ways of picking a contest in the sport league may use, in the order screens list them (#2107): its sport's formats. */
+            /** @description The ways of picking a contest in the sport league may use, in the order screens list them (#2107): the contest types of its active templates, in its own template order (#2020). Empty for a league with no active template. */
             contestTypes: ("TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD")[];
             /** @description Sport league name, e.g. "PGA Tour". */
             name: string;
@@ -9576,7 +9596,7 @@ export interface components {
                 sportDisplayOrder: number;
                 /** @description Its sport's name, such as "Football", as screens title the sport (#2107). */
                 sportName: string;
-                /** @description The ways of picking a contest in the sport league may use, in the order screens list them (#2107): its sport's formats. */
+                /** @description The ways of picking a contest in the sport league may use, in the order screens list them (#2107): the contest types of its active templates, in its own template order (#2020). Empty for a league with no active template. */
                 contestTypes: ("TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD")[];
                 /** @description Sport league name, e.g. "PGA Tour". */
                 name: string;
@@ -9704,7 +9724,7 @@ export interface components {
                 sportDisplayOrder: number;
                 /** @description Its sport's name, such as "Football", as screens title the sport (#2107). */
                 sportName: string;
-                /** @description The ways of picking a contest in the sport league may use, in the order screens list them (#2107): its sport's formats. */
+                /** @description The ways of picking a contest in the sport league may use, in the order screens list them (#2107): the contest types of its active templates, in its own template order (#2020). Empty for a league with no active template. */
                 contestTypes: ("TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD")[];
                 /** @description Sport league name, e.g. "PGA Tour". */
                 name: string;
@@ -15595,6 +15615,241 @@ export interface components {
                     pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
                 };
             };
+        };
+        /** @description A template plus the Season slots a contest made from it would cover now (#2020). Computed on each read, never stored. */
+        ContestOfferingDto: {
+            /**
+             * Format: uuid
+             * @description The template (ContestConfigTemplateDto) a contest of the offering is made from.
+             */
+            templateId: string;
+            /**
+             * @description How an entry in a contest of the offering picks: the template's.
+             * @enum {string}
+             */
+            contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
+            /**
+             * Format: uuid
+             * @description The sport league whose template and Season it is.
+             */
+            sportLeagueId: string;
+            /**
+             * Format: uuid
+             * @description The Season whose slots it covers: its sport league's current Season.
+             */
+            sportLeagueSeasonId: string;
+            /**
+             * Format: uuid
+             * @description The event a contest of the offering is made on (createContest's sportEventIds): its first covered slot's.
+             */
+            sportEventId: string;
+            /**
+             * Format: uuid
+             * @description The Season slot it starts at, which createContest takes as startingSlotId.
+             */
+            startingSlotId: string;
+            /** @description The Season slots a contest of the offering covers, in play order: the ones createContest would cover now. */
+            seasonSlotIds: string[];
+            /** @description What it covers, built from the covered slots' names: "Super Bowl", "Weeks 1–18", "Wild Card to Super Bowl". A test slot adds its label. */
+            label: string;
+            /** @description The contest name Create contest starts from: the label, then the contest type ("Super Bowl Bracket"). */
+            suggestedName: string;
+            /**
+             * Format: date-time
+             * @description The covered slots' earliest start; null until one has its games.
+             */
+            startsAt: string | null;
+            /**
+             * Format: date-time
+             * @description The covered slots' latest end; null until one has its games.
+             */
+            endsAt: string | null;
+            /**
+             * @description OPEN: a contest of the offering can be created now. NOT_YET: its event is not released or its field is not loaded. An offering that can no longer open is left out.
+             * @enum {string}
+             */
+            opening: "OPEN" | "NOT_YET";
+            /**
+             * @description Why it is NOT_YET (EVENT_NOT_RELEASED or FIELD_NOT_LOADED); null when OPEN.
+             * @enum {string|null}
+             */
+            openingReason: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
+            /** @description The template's scoring, which a contest made from the offering starts with (#2018). */
+            defaultScoring: ({
+                /** @enum {string} */
+                scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                /** @description To-par total settings: what an unplayed round scores against par. */
+                settings: {
+                    /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                    unplayedRoundToPar: number;
+                };
+            } | {
+                /** @enum {string} */
+                scoringDefinition: "FINISH_POSITION_POINTS";
+                /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                settings: {
+                    /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                    places: {
+                        /** @description The finishing place, 1 the winner. */
+                        place: number;
+                        /** @description What that place scores. */
+                        points: number;
+                    }[];
+                    /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                    didNotFinishPoints: number;
+                };
+            } | {
+                /** @enum {string} */
+                scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                settings: {
+                    /** @description What a win in the contest's first covered round scores. */
+                    pointsPerWin: number;
+                    /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                    roundMultiplier: number;
+                    /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                    upsetBonusPerSeed: number;
+                };
+            }) | {
+                /** @enum {string} */
+                scoringDefinition: "CORRECT_PICK";
+                /** @description A pick'em's settings; null for a survivor, which scores survival, not points. */
+                settings: {
+                    /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
+                    pointsPerWin: number;
+                    /**
+                     * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                     * @enum {string}
+                     */
+                    pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
+                } | null;
+            } | {
+                /** @enum {string} */
+                scoringDefinition: "SQUARES_PERIOD_WIN";
+            };
+        };
+        /** @description Narrows a league's offerings. */
+        ListContestOfferingsQuery: {
+            /**
+             * Format: uuid
+             * @description Only this sport league's offerings; omitted, every sport league's.
+             */
+            sportLeagueId?: string;
+        };
+        /** @description What a commissioner can make a contest of (#2020). */
+        ContestOfferingListResponse: {
+            /** @description Every offering that can open now or later, soonest first, then in each league's template order. */
+            offerings: {
+                /**
+                 * Format: uuid
+                 * @description The template (ContestConfigTemplateDto) a contest of the offering is made from.
+                 */
+                templateId: string;
+                /**
+                 * @description How an entry in a contest of the offering picks: the template's.
+                 * @enum {string}
+                 */
+                contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
+                /**
+                 * Format: uuid
+                 * @description The sport league whose template and Season it is.
+                 */
+                sportLeagueId: string;
+                /**
+                 * Format: uuid
+                 * @description The Season whose slots it covers: its sport league's current Season.
+                 */
+                sportLeagueSeasonId: string;
+                /**
+                 * Format: uuid
+                 * @description The event a contest of the offering is made on (createContest's sportEventIds): its first covered slot's.
+                 */
+                sportEventId: string;
+                /**
+                 * Format: uuid
+                 * @description The Season slot it starts at, which createContest takes as startingSlotId.
+                 */
+                startingSlotId: string;
+                /** @description The Season slots a contest of the offering covers, in play order: the ones createContest would cover now. */
+                seasonSlotIds: string[];
+                /** @description What it covers, built from the covered slots' names: "Super Bowl", "Weeks 1–18", "Wild Card to Super Bowl". A test slot adds its label. */
+                label: string;
+                /** @description The contest name Create contest starts from: the label, then the contest type ("Super Bowl Bracket"). */
+                suggestedName: string;
+                /**
+                 * Format: date-time
+                 * @description The covered slots' earliest start; null until one has its games.
+                 */
+                startsAt: string | null;
+                /**
+                 * Format: date-time
+                 * @description The covered slots' latest end; null until one has its games.
+                 */
+                endsAt: string | null;
+                /**
+                 * @description OPEN: a contest of the offering can be created now. NOT_YET: its event is not released or its field is not loaded. An offering that can no longer open is left out.
+                 * @enum {string}
+                 */
+                opening: "OPEN" | "NOT_YET";
+                /**
+                 * @description Why it is NOT_YET (EVENT_NOT_RELEASED or FIELD_NOT_LOADED); null when OPEN.
+                 * @enum {string|null}
+                 */
+                openingReason: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
+                /** @description The template's scoring, which a contest made from the offering starts with (#2018). */
+                defaultScoring: ({
+                    /** @enum {string} */
+                    scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                    /** @description To-par total settings: what an unplayed round scores against par. */
+                    settings: {
+                        /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                        unplayedRoundToPar: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "FINISH_POSITION_POINTS";
+                    /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                    settings: {
+                        /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                        places: {
+                            /** @description The finishing place, 1 the winner. */
+                            place: number;
+                            /** @description What that place scores. */
+                            points: number;
+                        }[];
+                        /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                        didNotFinishPoints: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                    /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                    settings: {
+                        /** @description What a win in the contest's first covered round scores. */
+                        pointsPerWin: number;
+                        /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                        roundMultiplier: number;
+                        /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                        upsetBonusPerSeed: number;
+                    };
+                }) | {
+                    /** @enum {string} */
+                    scoringDefinition: "CORRECT_PICK";
+                    /** @description A pick'em's settings; null for a survivor, which scores survival, not points. */
+                    settings: {
+                        /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
+                        pointsPerWin: number;
+                        /**
+                         * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                         * @enum {string}
+                         */
+                        pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
+                    } | null;
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "SQUARES_PERIOD_WIN";
+                };
+            }[];
         };
         /** @description One inherited event tier and its participant assignments. */
         EffectiveTierDto: {
@@ -35542,7 +35797,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description The event, format or template cannot make this contest. The event: SPORT_EVENT_NOT_FOUND, SPORT_EVENT_NOT_RELEASED, SPORT_EVENT_FIELD_NOT_LOADED. The cutoff, one code per kind: CONTEST_FIRST_GAME_STARTED (the event has started) or CONTEST_SQUARES_GAME_STARTED (the squares game has kicked off). The format, which follows from the contest type: CONTEST_FORMAT_NOT_ALLOWED (the event does not allow it). The games of a pick'em or survivor contest: CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED, or CONTEST_EVENT_SPREAD_MISSING (a pick'em pool against the spread on a week with a game lacking its spread). CONTEST_SPREAD_NOT_OFFERED: a pick'em pool against the spread from a template whose setup offers no spread (#792, #2016). The contest type: CONTEST_TYPE_NOT_ALLOWED (the event's sport does not offer it). The coverage: CONTEST_COVERAGE_NO_LISTED_SLOT (the events hold none of the slots the template lists), CONTEST_COVERAGE_SLOT_NOT_CHOSEN (a one-slot template lists several of them and no `startingSlotId` chooses one), CONTEST_COVERAGE_SLOT_NOT_COVERABLE (`startingSlotId` is not a listed slot of the events). The configuration: CONTEST_RULES_CONTEST_TYPE_MISMATCH (rules of another contest type than the contest's), CONTEST_TIER_FIELD_OUT_OF_RANGE, CONTEST_BUDGET_FIELD_OUT_OF_RANGE (counted scores above the roster size), CONTEST_CONFIGURATION_INVALID (template missing, inactive, or for another contest type), or CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH (the template is one sport league's own preset and the event belongs to another league; a template with no sport league is offered for every league of its sport). */
+            /** @description The event, format or template cannot make this contest. The event: SPORT_EVENT_NOT_FOUND, SPORT_EVENT_NOT_RELEASED, SPORT_EVENT_FIELD_NOT_LOADED. The cutoff, one code per kind: CONTEST_FIRST_GAME_STARTED (the event has started) or CONTEST_SQUARES_GAME_STARTED (the squares game has kicked off). The format, which follows from the contest type: CONTEST_FORMAT_NOT_ALLOWED (the event does not allow it). The games of a pick'em or survivor contest: CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED, or CONTEST_EVENT_SPREAD_MISSING (a pick'em pool against the spread on a week with a game lacking its spread). CONTEST_SPREAD_NOT_OFFERED: a pick'em pool against the spread from a template whose setup offers no spread (#792, #2016). The coverage: CONTEST_COVERAGE_NO_LISTED_SLOT (the events hold none of the slots the template lists), CONTEST_COVERAGE_SLOT_NOT_CHOSEN (a one-slot template lists several of them and no `startingSlotId` chooses one), CONTEST_COVERAGE_SLOT_NOT_COVERABLE (`startingSlotId` is not a listed slot of the events). The configuration: CONTEST_RULES_CONTEST_TYPE_MISMATCH (rules of another contest type than the contest's), CONTEST_TIER_FIELD_OUT_OF_RANGE, CONTEST_BUDGET_FIELD_OUT_OF_RANGE (counted scores above the roster size), CONTEST_CONFIGURATION_INVALID (template missing, inactive, or for another contest type), or CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH (the template is one sport league's own preset and the event belongs to another league; a template with no sport league is offered for every league of its sport). */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -35705,6 +35960,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LeaguePlanUsageResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listContestOfferings: {
+        parameters: {
+            query?: {
+                /** @description Only this sport league's offerings; omitted, every sport league's. */
+                sportLeagueId?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What a commissioner can make a contest of (#2020). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContestOfferingListResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
             /** @description Standard API error envelope. */
@@ -35933,7 +36240,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description CONTEST_TIER_FIELD_OUT_OF_RANGE — the stored configuration no longer fits the event's tiers; edit the draft first. CONTEST_RULES_CONTEST_TYPE_MISMATCH or CONTEST_BUDGET_FIELD_OUT_OF_RANGE — stored rules that break their contest type's checks. CONTEST_TYPE_NOT_ALLOWED — the event's sport no longer offers the contest's type. */
+            /** @description CONTEST_TIER_FIELD_OUT_OF_RANGE — the stored configuration no longer fits the event's tiers; edit the draft first. CONTEST_RULES_CONTEST_TYPE_MISMATCH or CONTEST_BUDGET_FIELD_OUT_OF_RANGE — stored rules that break their contest type's checks. */
             422: {
                 headers: {
                     [name: string]: unknown;
