@@ -30,7 +30,7 @@ import {
   requireProviderCodeOfSourceId,
   matchIsNeutralSite,
 } from '@poolmaster/shared/domain';
-import type { ProviderBracketMatch, ProviderScheduledGame } from '../ingestion/core/provider-interface';
+import type { ProviderScheduledGame } from '../ingestion/core/provider-interface';
 import { reseededRounds, roundPlacementBlocker } from './bracket-reseed';
 import type { BracketSeatService } from './bracket-seat-service';
 import type { BracketMatchInput, BracketSideInput, SportEventBracketService } from './sport-event-bracket-service';
@@ -85,7 +85,6 @@ export interface ProviderGameSlateInput {
   providerId: string;
   externalId: string;
   games: readonly ProviderScheduledGame[];
-  bracket?: readonly ProviderBracketMatch[];
 }
 
 /**
@@ -100,9 +99,9 @@ export interface ProviderGameSlateInput {
  * only where each side plays Game 1 (`homeAway`), never the sides. Once the event is released its
  * pairings are fixed: a pairing the provider changes after release is logged for an admin.
  *
- * A playoff whose shape is fixed (the NFL postseason) comes with its whole bracket: a draft loads
- * it, every match from the first round to the final, whenever its shape or teams differ from the
- * stored one; the games then keep its kickoffs current. Once released, a reseeded round whose
+ * A seated postseason's draft loads its bracket from its Season seats (#2182), every match from the
+ * first round to the final, whenever its shape or teams differ from the stored one; the games then
+ * keep its kickoffs current. Once released, a reseeded round whose
  * teams the provider's games name is placed by the server's own reseed (`proposeRoundMatchups`)
  * when the provider pairs the teams the same way; a different pairing is logged for an admin.
  *
@@ -126,10 +125,10 @@ export class ProviderGameSlateService {
    * written either way, so a refused slate is logged, not thrown, and the next field load tries
    * again. Null when the provider listed no games.
    */
-  async afterFieldLoad(detail: { sportEventId: string; providerId: string; externalId: string; games?: readonly ProviderScheduledGame[]; bracket?: readonly ProviderBracketMatch[] }): Promise<ProviderGameSlateOutcome | null> {
-    if (detail.games === undefined && detail.bracket === undefined) return null;
+  async afterFieldLoad(detail: { sportEventId: string; providerId: string; externalId: string; games?: readonly ProviderScheduledGame[] }): Promise<ProviderGameSlateOutcome | null> {
+    if (detail.games === undefined) return null;
     try {
-      const slate = await this.syncGames({ sportEventId: detail.sportEventId, providerId: detail.providerId, externalId: detail.externalId, games: detail.games ?? [], bracket: detail.bracket });
+      const slate = await this.syncGames({ sportEventId: detail.sportEventId, providerId: detail.providerId, externalId: detail.externalId, games: detail.games });
       this.deps.logger?.info({ providerId: detail.providerId, externalId: detail.externalId, slate }, 'Synced event games from provider');
       return slate;
     } catch (error) {
@@ -148,14 +147,11 @@ export class ProviderGameSlateService {
       return { outcome: 'SKIPPED', reason: skipped ?? 'NO_EVENT' };
     }
 
-    // Only a draft loads the bracket, so a released event reads none: a side it names may have left
-    // the field since, and must not hold up the games.
-    const sync = event.status === SportEventStatus.DRAFT ? input : { ...input, bracket: undefined };
-    const [fieldRowOf, rounds] = await Promise.all([this.fieldRows(event, sync), this.eventRounds(event.id, sync)]);
+    const [fieldRowOf, rounds] = await Promise.all([this.fieldRows(event, input), this.eventRounds(event.id, input)]);
     if (fieldRowOf === null) {
       return { outcome: 'SKIPPED', reason: 'TEAMS_NOT_IN_FIELD' };
     }
-    const outcome = await this.syncMatches(event, sync, fieldRowOf, rounds);
+    const outcome = await this.syncMatches(event, input, fieldRowOf, rounds);
     if (outcome.outcome !== 'UNCHANGED') await this.dateRoundsByKickoff(event.id);
     await this.mapProviderGames(event, input, fieldRowOf);
     return outcome;
@@ -232,15 +228,13 @@ export class ProviderGameSlateService {
     const slate = slateOf(input.games, fieldRowOf, { neutralRounds, roundOfCode }, stored);
     const draft = event.status === SportEventStatus.DRAFT;
     if (draft) {
-      // A seated postseason's bracket is its seats' (#2182), never the provider's. Games with no
-      // bracket load only into a one-round event (a game week): on a longer event they are one
-      // round's games, and loading them would wipe the bracket an admin built.
+      // A seated postseason's bracket is its seats' (#2182), never the provider's. Otherwise games
+      // load only into a one-round event (a game week): on a longer event they are one round's
+      // games, and loading them would wipe the bracket an admin built.
       const seeded = await this.deps.seats.seatedBracket(event, neutralRounds);
       const load = seeded.kind === 'SEATED' ? seeded.bracket
-        : seeded.kind === 'UNREADABLE' ? null
-          : input.bracket !== undefined ? bracketOf(input.bracket, fieldRowOf, neutralRounds) : event.roundCount === 1 ? slate : null;
-      const whole = seeded.kind === 'SEATED' || input.bracket !== undefined;
-      const same = load === null || (whole ? sameBracket(stored, load) : samePairings(stored, load));
+        : seeded.kind === 'UNREADABLE' || event.roundCount !== 1 ? null : slate;
+      const same = load === null || (seeded.kind === 'SEATED' ? sameBracket(stored, load) : samePairings(stored, load));
       if (!same) {
         await this.deps.bracket.loadBracket(event.id, load);
         if (seeded.kind === 'SEATED') await this.deps.seats.followLoadedBracket(event.id, seeded);
@@ -276,14 +270,11 @@ export class ProviderGameSlateService {
   }
 
   /**
-   * Each provider team's field row, by the provider's id for it; null when a team of the games or
-   * the bracket is not in the event's field yet.
+   * Each provider team's field row, by the provider's id for it; null when a team of the games is
+   * not in the event's field yet.
    */
   private async fieldRows(event: SportEvent, input: ProviderGameSlateInput): Promise<((teamExternalId: string) => string) | null> {
-    const teamIds = [...new Set([
-      ...input.games.flatMap((game) => [game.homeTeamExternalId, game.awayTeamExternalId]),
-      ...(input.bracket ?? []).flatMap((match) => [match.homeTeamExternalId, match.awayTeamExternalId]).filter((team) => team !== null),
-    ])];
+    const teamIds = [...new Set(input.games.flatMap((game) => [game.homeTeamExternalId, game.awayTeamExternalId]))];
     const [mappings, field] = await Promise.all([
       this.deps.mappings.findByProviderExternalIds(requireProviderCodeOfSourceId(input.providerId), { sportEventId: event.id }, teamIds),
       this.deps.field.findBySportEvent(event.id),
@@ -428,26 +419,6 @@ function slateOf(
         advancesTo: null,
       };
     });
-}
-
-/** The provider's bracket as the event's, each named side its team's field row. */
-function bracketOf(bracket: readonly ProviderBracketMatch[], fieldRowOf: (teamExternalId: string) => string, neutralRounds: ReadonlySet<number>): BracketMatchInput[] {
-  return bracket.map((match) => ({
-    matchNumber: match.matchNumber,
-    roundNumber: match.roundNumber,
-    sides: sidesOfProviderGame(
-      match.homeTeamExternalId === null ? null : fieldRowOf(match.homeTeamExternalId),
-      match.awayTeamExternalId === null ? null : fieldRowOf(match.awayTeamExternalId),
-      neutralRounds.has(match.roundNumber),
-    ),
-    isNeutralSite: neutralRounds.has(match.roundNumber),
-    scheduledDate: match.scheduledAt,
-    advancesTo: match.advancesTo === null ? null : {
-      roundNumber: match.advancesTo.roundNumber,
-      matchNumber: match.advancesTo.matchNumber,
-      sideNumber: sideNumberOfMatchSide(match.advancesTo.side),
-    },
-  }));
 }
 
 function byRoundThenKickoff(left: { game: ProviderScheduledGame; roundNumber: number }, right: { game: ProviderScheduledGame; roundNumber: number }): number {

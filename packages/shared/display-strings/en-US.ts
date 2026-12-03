@@ -248,6 +248,10 @@ export const enUS = {
       ALL_LISTED: 'All of these',
       FROM_SLOT: 'From one of these on',
     },
+    GamePickBasis: {
+      STRAIGHT_UP: 'Straight up',
+      AGAINST_THE_SPREAD: 'Against the spread',
+    },
     PickEmMode: {
       STRAIGHT_UP: 'Straight up',
       CONFIDENCE: 'Confidence',

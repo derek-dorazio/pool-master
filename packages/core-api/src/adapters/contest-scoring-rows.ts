@@ -5,6 +5,7 @@
  */
 import type { Prisma } from '@prisma/client';
 import {
+  GamePickBasis,
   ScoringDefinition,
   type ContestScoring,
   type ContestTiebreaker,
@@ -16,7 +17,7 @@ export const SCORING_CONFIGURATION_INCLUDE = {
   tiebreaker: { select: { kind: true, min: true, max: true } },
   strokesToPar: { select: { unplayedRoundToPar: true } },
   finishPoints: { select: { didNotFinishPoints: true, places: { select: { place: true, points: true }, orderBy: { place: 'asc' } } } },
-  gamePoints: { select: { pointsPerWin: true, roundMultiplier: true, upsetBonusPerSeed: true } },
+  gamePoints: { select: { pointsPerWin: true, roundMultiplier: true, upsetBonusPerSeed: true, pickBasis: true } },
 } as const satisfies Prisma.ContestScoringConfigurationInclude;
 
 /** A scoring configuration row read with `SCORING_CONFIGURATION_INCLUDE`. */
@@ -26,7 +27,7 @@ export interface ScoringConfigurationRow {
   tiebreaker: { kind: TiebreakerKind; min: number; max: number } | null;
   strokesToPar: { unplayedRoundToPar: number } | null;
   finishPoints: { didNotFinishPoints: number; places: Array<{ place: number; points: number }> } | null;
-  gamePoints: { pointsPerWin: number; roundMultiplier: number; upsetBonusPerSeed: number } | null;
+  gamePoints: { pointsPerWin: number; roundMultiplier: number; upsetBonusPerSeed: number; pickBasis: GamePickBasis } | null;
 }
 
 /** The configuration's tiebreaker; null when it has none. */
@@ -60,6 +61,11 @@ export function mapScoring(row: ScoringConfigurationRow): ContestScoring {
       };
     }
     case ScoringDefinition.CORRECT_PICK:
+      // A pick'em's row holds its settings; a survivor has none, scoring survival, not points.
+      return {
+        scoringDefinition: row.scoringDefinition,
+        settings: row.gamePoints === null ? null : { pointsPerWin: row.gamePoints.pointsPerWin, pickBasis: row.gamePoints.pickBasis },
+      };
     case ScoringDefinition.SQUARES_PERIOD_WIN:
       return { scoringDefinition: row.scoringDefinition };
   }
@@ -80,8 +86,13 @@ function settingsCreate(scoring: ContestScoring): Omit<Prisma.ContestScoringConf
         },
       };
     case ScoringDefinition.KNOCKOUT_ROUND_POINTS:
-      return { gamePoints: { create: { ...scoring.settings } } };
+      // A knockout always picks straight up (database check).
+      return { gamePoints: { create: { ...scoring.settings, pickBasis: GamePickBasis.STRAIGHT_UP } } };
     case ScoringDefinition.CORRECT_PICK:
+      // A correct pick has no round multiplier and no upset bonus (database check).
+      return scoring.settings === null
+        ? {}
+        : { gamePoints: { create: { pointsPerWin: scoring.settings.pointsPerWin, roundMultiplier: 1, upsetBonusPerSeed: 0, pickBasis: scoring.settings.pickBasis } } };
     case ScoringDefinition.SQUARES_PERIOD_WIN:
       return {};
   }

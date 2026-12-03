@@ -10,7 +10,7 @@
  * result with Zod and persists it through the event's scoring family.
  */
 
-import type { CompetitionFormat, MatchSide, ProviderCode, ProviderEventIdKind, ProviderEventScope, SportEventParticipantStatus, ProviderSlotPlay, ProviderSession, Sport, SportStat } from '@poolmaster/shared/domain';
+import type { CompetitionFormat, ProviderCode, ProviderEventIdKind, ProviderEventScope, SportEventParticipantStatus, ProviderSlotPlay, ProviderSession, Sport, SportStat } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import { JobErrorType } from '@poolmaster/shared/domain';
 
@@ -265,24 +265,6 @@ export interface SportEventDetail extends SportEvent {
    * matches from them (`ProviderGameSlateService`).
    */
   games?: ProviderScheduledGame[];
-  /**
-   * The event's whole bracket, for a playoff whose shape is fixed (the NFL postseason, #1728):
-   * every match from the first round to the final, each side the team the seeds place there or
-   * null while a result or a reseed decides it. Left out until the provider's seeds fill the first
-   * round. A synced league's draft event loads it as its bracket; `games` then keeps it current.
-   */
-  bracket?: ProviderBracketMatch[];
-}
-
-/** One match of a provider's fixed-shape bracket, numbered within its round and linked as the event's bracket is (#2161). */
-export interface ProviderBracketMatch {
-  roundNumber: number;
-  matchNumber: number;
-  homeTeamExternalId: string | null;
-  awayTeamExternalId: string | null;
-  scheduledAt: Date | null;
-  /** The match and side its winner goes to; null for the final, and for a match before a reseed. */
-  advancesTo: { roundNumber: number; matchNumber: number; side: MatchSide } | null;
 }
 
 /**

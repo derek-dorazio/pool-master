@@ -3,7 +3,7 @@
  * is refused before it reaches the room.
  */
 import { expect } from '@jest/globals';
-import { PickEmMode, ContestType } from '@poolmaster/shared/domain';
+import { GamePickBasis, PickEmMode, ContestType } from '@poolmaster/shared/domain';
 import { GamePickPreviewRequestSchema, RosterPickPreviewRequestSchema } from '@poolmaster/shared/dto';
 
 const EVENT = '00000000-0000-4000-8000-000000000001';
@@ -20,10 +20,17 @@ describe('RosterPickPreviewRequestSchema', () => {
 });
 
 describe('GamePickPreviewRequestSchema', () => {
-  const rules = { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false };
+  const rules = { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP };
 
   it('takes one pick a game and refuses two on the same game', () => {
     expect(GamePickPreviewRequestSchema.safeParse({ sportEventId: EVENT, rules, picks: [pick(OTHER_ROW)] }).success).toBe(true);
     expect(GamePickPreviewRequestSchema.safeParse({ sportEventId: EVENT, rules, picks: [pick(OTHER_ROW), pick(OTHER_ROW)] }).success).toBe(false);
+  });
+
+  it('takes a pick\'em setup\'s pick basis against the spread, and refuses it for a bracket or survivor setup, whose picks are straight up', () => {
+    expect(GamePickPreviewRequestSchema.safeParse({ sportEventId: EVENT, rules, picks: [], pickBasis: GamePickBasis.AGAINST_THE_SPREAD }).success).toBe(true);
+    expect(GamePickPreviewRequestSchema.safeParse({ sportEventId: EVENT, rules: { contestType: ContestType.BRACKET }, picks: [], pickBasis: GamePickBasis.STRAIGHT_UP }).success).toBe(true);
+    expect(GamePickPreviewRequestSchema.safeParse({ sportEventId: EVENT, rules: { contestType: ContestType.BRACKET }, picks: [], pickBasis: GamePickBasis.AGAINST_THE_SPREAD }).success).toBe(false);
+    expect(GamePickPreviewRequestSchema.safeParse({ sportEventId: EVENT, rules: { contestType: ContestType.SURVIVOR }, picks: [], pickBasis: GamePickBasis.AGAINST_THE_SPREAD }).success).toBe(false);
   });
 });

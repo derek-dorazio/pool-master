@@ -4,7 +4,9 @@ import {
   formatEntriesPerTeam,
   formatEntriesPerTeamSentence,
   formatContestTypeName,
+  GamePickBasis,
   PickEmMode,
+  ScoringDefinition,
   ContestType,
   Sport,
   sportVocabulary,
@@ -23,9 +25,9 @@ const HORSE = sportVocabulary(Sport.HORSE_RACING).participant;
 
 describe('contest rules sentence', () => {
   it('names the picks in the event sport\'s words, so a horse racing contest reads horses, not golfers', () => {
-    expect(formatContestRules({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 3 }, 3, HORSE))
+    expect(formatContestRules({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 3 }, 3, HORSE, null, null))
       .toBe('Pick 1 horse from each of 3 tiers. Every score counts.');
-    expect(formatContestRules({ contestType: ContestType.RANDOM_DRAW, picksPerEntry: 2, countedScores: 1 }, 3, HORSE))
+    expect(formatContestRules({ contestType: ContestType.RANDOM_DRAW, picksPerEntry: 2, countedScores: 1 }, 3, HORSE, null, null))
       .toBe('The draw deals each entry 2 horses at random. The best score counts.');
     expect(parseContestRules({ ...DEFAULT_CONTEST_RULES, rosterSize: '13' }, ContestType.BUDGET_PICK, NO_TIERS, HORSE).error)
       .toMatch(/^Horses per entry must be between 1 and/);
@@ -39,31 +41,31 @@ describe('contest rules sentence', () => {
   });
 
   it('reads a tiered contest as picks per tier across the event\'s tiers and the best scores that count', () => {
-    expect(formatContestRules({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }, 6, GOLFER))
+    expect(formatContestRules({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }, 6, GOLFER, null, null))
       .toBe('Pick 1 golfer from each of 6 tiers. The best 4 scores count.');
-    expect(formatContestRules({ contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 1 }, 6, GOLFER))
+    expect(formatContestRules({ contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 1 }, 6, GOLFER, null, null))
       .toBe('Pick 2 golfers from each of 6 tiers. The best score counts.');
   });
 
   it('says every score counts when the counted scores cover the whole roster', () => {
-    expect(formatContestRules({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 6 }, 6, GOLFER))
+    expect(formatContestRules({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 6 }, 6, GOLFER, null, null))
       .toBe('Pick 1 golfer from each of 6 tiers. Every score counts.');
   });
 
   it('still reads sensibly before the event has tiers', () => {
-    expect(formatContestRules({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }, 0, GOLFER))
+    expect(formatContestRules({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }, 0, GOLFER, null, null))
       .toBe("Pick 1 golfer from each of the event's tiers. The best 4 scores count.");
   });
 
   it('reads a budget contest as a roster under the salary cap and the best scores that count', () => {
-    expect(formatContestRules({ contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 }, 6, GOLFER))
+    expect(formatContestRules({ contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 }, 6, GOLFER, null, null))
       .toBe('Pick 6 golfers whose prices fit under the salary cap. The best 4 scores count.');
-    expect(formatContestRules({ contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 6 }, 0, GOLFER))
+    expect(formatContestRules({ contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 6 }, 0, GOLFER, null, null))
       .toBe('Pick 6 golfers whose prices fit under the salary cap. Every score counts.');
   });
 
   it('names the event\'s salary cap in a budget sentence once it is known', () => {
-    expect(formatContestRules({ contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 }, 0, GOLFER, 50_000))
+    expect(formatContestRules({ contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 }, 0, GOLFER, 50_000, null))
       .toBe('Pick 6 golfers whose prices fit under the $50,000 salary cap. The best 4 scores count.');
   });
 
@@ -147,24 +149,18 @@ describe('pick\'em rules', () => {
   });
 
   it('reads a straight-up contest as picking every game\'s winner, and a confidence one as also ranking each week\'s picks', () => {
-    expect(formatContestRules({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false }, 0, TEAM))
+    expect(formatContestRules({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP }, 0, TEAM, null, null))
       .toBe('Pick the winner of every game.');
-    expect(formatContestRules({ contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, againstTheSpread: false }, 0, TEAM))
+    expect(formatContestRules({ contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE }, 0, TEAM, null, null))
       .toBe('Pick the winner of every game, then rank each week’s picks by confidence.');
   });
 
   it('reads a pool scored against the spread as picking the team that covers, with a game on the spread scoring nothing', () => {
-    expect(formatContestRules({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: true }, 0, TEAM))
+    const againstTheSpread = { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 1, pickBasis: GamePickBasis.AGAINST_THE_SPREAD } } as const;
+    expect(formatContestRules({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP }, 0, TEAM, null, againstTheSpread))
       .toBe('Pick the team that covers the spread in every game. A game that lands exactly on the spread scores nothing.');
-    expect(formatContestRules({ contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, againstTheSpread: true }, 0, TEAM))
+    expect(formatContestRules({ contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE }, 0, TEAM, null, againstTheSpread))
       .toBe('Pick the team that covers the spread in every game, then rank each week’s picks by confidence. A game that lands exactly on the spread scores nothing.');
-  });
-
-  it('turns the against-the-spread box into the pick\'em rules and back', () => {
-    expect(parseContestRules({ ...DEFAULT_CONTEST_RULES, pickEmAgainstTheSpread: true }, ContestType.PICK_EM, NO_TIERS, TEAM).configuration)
-      .toMatchObject({ contestType: ContestType.PICK_EM, againstTheSpread: true });
-    expect(toContestRulesValues({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: true, maxEntriesPerSquad: 1 }, DEFAULT_CONTEST_RULES))
-      .toMatchObject({ pickEmAgainstTheSpread: true });
   });
 
   it('suggests a pick\'em name from the event', () => {
@@ -173,12 +169,12 @@ describe('pick\'em rules', () => {
 
   it('turns the mode field into pick\'em rules with no roster size or scores that count', () => {
     expect(parseContestRules({ ...DEFAULT_CONTEST_RULES, pickEmMode: PickEmMode.CONFIDENCE }, ContestType.PICK_EM, NO_TIERS, TEAM))
-      .toEqual({ configuration: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, againstTheSpread: false, maxEntriesPerSquad: 1 }, error: null });
+      .toEqual({ configuration: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, maxEntriesPerSquad: 1 }, error: null });
   });
 
   it('fills only the mode and entry limit from saved pick\'em rules, keeping the roster fields as they were', () => {
     const current = { ...DEFAULT_CONTEST_RULES, countedScores: '5', rosterSize: '8' };
-    expect(toContestRulesValues({ contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, againstTheSpread: false, maxEntriesPerSquad: 2 }, current))
+    expect(toContestRulesValues({ contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, maxEntriesPerSquad: 2 }, current))
       .toEqual({ ...current, pickEmMode: PickEmMode.CONFIDENCE, maxEntriesPerTeam: '2', unlimitedEntries: false });
   });
 });
@@ -188,10 +184,10 @@ describe('survivor rules', () => {
 
   it('names survivor and reads its rules as one winner a week, each team once until all are picked (unless set otherwise), out after a loss', () => {
     expect(formatContestTypeName(ContestType.SURVIVOR)).toBe('Survivor');
-    expect(formatContestRules({ contestType: ContestType.SURVIVOR }, 0, TEAM)).toBe(
+    expect(formatContestRules({ contestType: ContestType.SURVIVOR }, 0, TEAM, null, null)).toBe(
       'Pick one team to win each week, and never the same team twice until every team has been picked. A loss, a tie or a week not submitted by its first kickoff puts the entry out; the last entries standing win.',
     );
-    expect(formatContestRules({ contestType: ContestType.SURVIVOR, reuseTeamsOnceAllUsed: false }, 0, TEAM)).toBe(
+    expect(formatContestRules({ contestType: ContestType.SURVIVOR, reuseTeamsOnceAllUsed: false }, 0, TEAM, null, null)).toBe(
       'Pick one team to win each week, and never the same team twice. A loss, a tie or a week not submitted by its first kickoff puts the entry out; the last entries standing win.',
     );
     expect(describeSurvivorRules(null)).toBe(
@@ -201,11 +197,11 @@ describe('survivor rules', () => {
   });
 
   it('mentions the second life only in a two-life survivor contest, where a loss costs a life and a second puts the entry out', () => {
-    expect(formatContestRules({ contestType: ContestType.SURVIVOR, lives: 2 }, 0, TEAM)).toBe(
+    expect(formatContestRules({ contestType: ContestType.SURVIVOR, lives: 2 }, 0, TEAM, null, null)).toBe(
       'Pick one team to win each week, and never the same team twice until every team has been picked. A loss, a tie or a week not submitted by its first kickoff costs a life. You can lose once and stay in; a second loss puts you out. The last entries standing win.',
     );
-    expect(formatContestRules({ contestType: ContestType.SURVIVOR, lives: 1 }, 0, TEAM))
-      .toBe(formatContestRules({ contestType: ContestType.SURVIVOR }, 0, TEAM));
+    expect(formatContestRules({ contestType: ContestType.SURVIVOR, lives: 1 }, 0, TEAM, null, null))
+      .toBe(formatContestRules({ contestType: ContestType.SURVIVOR }, 0, TEAM, null, null));
   });
 
   it('turns the Lives choice into the survivor rules\' lives, leaving them to the API\'s default until one is chosen, and fills it back', () => {
@@ -235,7 +231,7 @@ describe('squares rules', () => {
   it('names squares and its suggested name, and reads its rules as boxes on a grid won by last digits', () => {
     expect(formatContestTypeName(ContestType.SQUARES)).toBe('Squares');
     expect(suggestContestName('Super Bowl LXI', ContestType.SQUARES, null, 0)).toBe('Super Bowl LXI Squares');
-    expect(formatContestRules({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, 0, TEAM)).toBe(
+    expect(formatContestRules({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, 0, TEAM, null, null)).toBe(
       'Claim up to 10 boxes on a 10x10 grid. The numbers are drawn when the grid fills or 5 minutes before kickoff, and the box matching the last digit of each team\'s score wins each quarter and the final score.',
     );
   });
@@ -255,7 +251,7 @@ describe('bracket rules', () => {
 
   it('names a full bracket contest Bracket and reads its rules as every game picked to the final before the first game', () => {
     expect(formatContestTypeName(ContestType.BRACKET)).toBe('Bracket');
-    expect(formatContestRules({ contestType: ContestType.BRACKET }, 4, TEAM))
+    expect(formatContestRules({ contestType: ContestType.BRACKET }, 4, TEAM, null, null))
       .toBe('Fill in the whole bracket before the first game: pick the winner of every game, all the way to the final.');
   });
 

@@ -452,7 +452,7 @@ describe('Contest management integration', () => {
         sportEventIds: [sportEventId],
         contestType: 'PICK_EM',
         templateId: templateIds.TIERED,
-        configuration: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', againstTheSpread: false },
+        configuration: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP' },
       },
     });
 

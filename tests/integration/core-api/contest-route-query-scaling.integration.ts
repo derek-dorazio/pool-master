@@ -318,7 +318,7 @@ const SCALING_TEMPLATE_KEY = 'query-scaling';
 type PredictionType = typeof ContestType.PICK_EM | typeof ContestType.SURVIVOR;
 
 const RULES_OF: Record<PredictionType, object> = {
-  [ContestType.PICK_EM]: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
+  [ContestType.PICK_EM]: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP },
   [ContestType.SURVIVOR]: { contestType: ContestType.SURVIVOR },
 };
 

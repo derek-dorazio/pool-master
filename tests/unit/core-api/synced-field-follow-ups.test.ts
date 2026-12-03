@@ -52,13 +52,12 @@ describe('SyncedFieldFollowUps, a field sync\'s follow-up job', () => {
     expect(valuation.afterFieldLoad).toHaveBeenCalledWith({ sportEventId: 'sport-event-1', providerId: 'balldontlie', externalId: 'week-2' });
   });
 
-  it('passes a bracket with no kickoff yet as null, and lists no games when the provider listed none', async () => {
+  it('lists no games when the provider listed none', async () => {
     const { providerGames, service } = followUps();
-    const bracket = [{ matchNumber: 1, roundNumber: 1, homeTeamExternalId: null, awayTeamExternalId: 'lions', scheduledAt: null, advancesTo: { roundNumber: 2, matchNumber: 1, side: 'HOME' as const } }];
 
-    await service.run({ sportEventId: 'sport-event-1', providerId: 'balldontlie', externalId: 'postseason', bracket });
+    await service.run({ sportEventId: 'sport-event-1', providerId: 'balldontlie', externalId: 'postseason' });
 
-    expect(providerGames.afterFieldLoad).toHaveBeenCalledWith({ sportEventId: 'sport-event-1', providerId: 'balldontlie', externalId: 'postseason', bracket });
+    expect(providerGames.afterFieldLoad).toHaveBeenCalledWith({ sportEventId: 'sport-event-1', providerId: 'balldontlie', externalId: 'postseason' });
   });
 
   it('reports the games it loaded and the tiers and prices it made, with the run\'s stats, as the job\'s result', async () => {
