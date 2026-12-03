@@ -1096,7 +1096,7 @@ export interface paths {
         };
         /**
          * List co-owner invitations for a league
-         * @description Returns pending and historical co-owner invitations visible to the current commissioner, active squad owner, or root admin.
+         * @description Returns pending and historical co-owner invitations: every team's to a league commissioner or root admin, and an active squad owner their own team's. 403 `SQUAD_OWNER_REQUIRED` for a league member who owns no active squad.
          */
         get: operations["listSquadOwnerInvitations"];
         put?: never;
@@ -1159,7 +1159,7 @@ export interface paths {
         post?: never;
         /**
          * Revoke a pending co-owner invitation
-         * @description Revokes a pending co-owner invitation so it can no longer be accepted. Active squad owners, league commissioners, and root admins may revoke invitations in their allowed scope.
+         * @description Revokes a pending co-owner invitation so it can no longer be accepted. A league commissioner or root admin may revoke any of the league's; an active squad owner only their own team's (403 `SQUAD_OWNER_SCOPE_FORBIDDEN` for another team's, 404 `SQUAD_OWNER_INVITATION_NOT_FOUND` for one not in the league).
          */
         delete: operations["revokeSquadOwnerInvitation"];
         options?: never;

@@ -10,9 +10,12 @@ import {
   leagueFromPath,
   leagueOfContest,
   requireMemberOfLeague,
+  requireManagerOfInvitationSquad,
   requireMemberOfSquad,
   requireOwnSquad,
+  requireSquadActorInLeague,
 } from '../../../packages/core-api/src/modules/leagues/permissions';
+import { commissionerActor, ownerActor, rootAdminActor } from '../../support/squad-actors';
 import { buildContest, buildLeague, buildMembership } from '../../factories';
 import {
   fakeContestRepo,
@@ -389,31 +392,30 @@ describe('requireMemberOfSquad (#292)', () => {
     const authUser = options.authUser === undefined
       ? { userId: 'user-1', isRootAdmin: false }
       : options.authUser;
-    await hook.call(
-      {} as never,
-      {
-        authUser: authUser
-          ? { ...authUser, email: `${authUser.userId}@integration.test`, sessionId: null }
-          : undefined,
-        params: { id: 'league-1', squadId: 'squad-1' },
-        log: fakeLogger(),
-      } as never,
-      reply as never,
-    );
-    return { reply, findById, findBySquadAndUser, findByLeagueAndUser };
+    const request: { squadActor?: unknown } & Record<string, unknown> = {
+      authUser: authUser
+        ? { ...authUser, email: `${authUser.userId}@integration.test`, sessionId: null }
+        : undefined,
+      params: { id: 'league-1', squadId: 'squad-1' },
+      log: fakeLogger(),
+    };
+    await hook.call({} as never, request as never, reply as never);
+    return { reply, request, findById, findBySquadAndUser, findByLeagueAndUser };
   }
 
-  it('admits an active owner of the squad who is an active league member', async () => {
-    const { reply, findBySquadAndUser } = await runSquadGate({ squadMembershipStatus: SquadMembershipStatus.ACTIVE });
+  it('admits an active owner of the squad who is an active league member, handing on an OWNER actor for that squad', async () => {
+    const { reply, request, findBySquadAndUser } = await runSquadGate({ squadMembershipStatus: SquadMembershipStatus.ACTIVE });
     expect(reply.statusCode).toBe(200);
     expect(reply.payload).toBeUndefined();
     expect(findBySquadAndUser).toHaveBeenCalledWith('squad-1', 'user-1');
+    expect(request.squadActor).toEqual(ownerActor('user-1', 'squad-1'));
   });
 
-  it('refuses a league member who does not own the squad with 403 SQUAD_OWNER_REQUIRED', async () => {
-    const { reply } = await runSquadGate({ squadMembershipStatus: null });
+  it('refuses a league member who does not own the squad with 403 SQUAD_OWNER_REQUIRED, handing on no actor', async () => {
+    const { reply, request } = await runSquadGate({ squadMembershipStatus: null });
     expect(reply.statusCode).toBe(403);
     expectReplyError(reply, 'SQUAD_OWNER_REQUIRED', 'Only an active owner can do this');
+    expect(request.squadActor).toBeUndefined();
   });
 
   it('refuses a former owner whose squad membership is inactive with 403', async () => {
@@ -442,18 +444,20 @@ describe('requireMemberOfSquad (#292)', () => {
     );
   });
 
-  it('admits the league commissioner acting for a squad they do not own (access rule A7)', async () => {
-    const { reply, findBySquadAndUser } = await runSquadGate({
+  it('admits the league commissioner acting for a squad they do not own (access rule A7), handing on a COMMISSIONER actor', async () => {
+    const { reply, request, findBySquadAndUser } = await runSquadGate({
       leagueMembership: buildMembership({ role: LeagueRole.COMMISSIONER }),
     });
     expect(reply.statusCode).toBe(200);
     expect(findBySquadAndUser).not.toHaveBeenCalled();
+    expect(request.squadActor).toEqual(commissionerActor('user-1'));
   });
 
-  it('admits a root admin without any membership (access rule A10)', async () => {
-    const { reply, findByLeagueAndUser } = await runSquadGate({ authUser: { userId: 'admin-1', isRootAdmin: true } });
+  it('admits a root admin without any membership (access rule A10), handing on a ROOT_ADMIN actor', async () => {
+    const { reply, request, findByLeagueAndUser } = await runSquadGate({ authUser: { userId: 'admin-1', isRootAdmin: true } });
     expect(reply.statusCode).toBe(200);
     expect(findByLeagueAndUser).not.toHaveBeenCalled();
+    expect(request.squadActor).toEqual(rootAdminActor('admin-1'));
   });
 
   it('answers 404 for a squad in another league, so a path cannot pair one league with another\'s squad', async () => {
@@ -473,6 +477,96 @@ describe('requireMemberOfSquad (#292)', () => {
     expect(reply.statusCode).toBe(401);
     expectReplyError(reply, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
     expect(findById).not.toHaveBeenCalled();
+  });
+});
+
+describe('requireSquadActorInLeague and requireManagerOfInvitationSquad (#2410)', () => {
+  async function runGate(options: {
+    gate: 'league' | 'invitation';
+    role?: LeagueRole | null;
+    ownSquad?: { squadId: string; status: SquadMembershipStatus } | null;
+    invitation?: { leagueId: string; squadId: string } | null;
+    isRootAdmin?: boolean;
+  }) {
+    const findByLeagueAndUser = jest.fn().mockResolvedValue(
+      options.role === null ? null : buildMembership({ role: options.role ?? LeagueRole.MEMBER }),
+    );
+    const findSquadMembership = jest.fn().mockResolvedValue(
+      options.ownSquad === null ? null : { leagueId: 'league-1', userId: 'user-1', ...(options.ownSquad ?? { squadId: 'squad-1', status: SquadMembershipStatus.ACTIVE }) },
+    );
+    const findInvitation = jest.fn().mockResolvedValue(
+      options.invitation === null ? null : { id: 'invitation-1', ...(options.invitation ?? { leagueId: 'league-1', squadId: 'squad-1' }) },
+    );
+    const squadMemberships = fakeSquadMembershipRepo({ findByLeagueAndUser: findSquadMembership });
+    const memberships = fakeLeagueMembershipRepo({ findByLeagueAndUser });
+    const hook = options.gate === 'league'
+      ? requireSquadActorInLeague(squadMemberships, memberships)
+      : requireManagerOfInvitationSquad({ findById: findInvitation }, squadMemberships, memberships);
+    const reply = createReply();
+    const request: { squadActor?: unknown } & Record<string, unknown> = {
+      authUser: { userId: 'user-1', email: 'user-1@integration.test', isRootAdmin: options.isRootAdmin ?? false, sessionId: null },
+      params: { id: 'league-1', invitationId: 'invitation-1' },
+      log: fakeLogger(),
+    };
+    await hook.call({} as never, request as never, reply as never);
+    return { reply, request, findByLeagueAndUser, findSquadMembership };
+  }
+
+  it('hands on an OWNER actor for the member\'s own active team where the path names no team', async () => {
+    const { reply, request } = await runGate({ gate: 'league', ownSquad: { squadId: 'squad-7', status: SquadMembershipStatus.ACTIVE } });
+    expect(reply.statusCode).toBe(200);
+    expect(request.squadActor).toEqual(ownerActor('user-1', 'squad-7'));
+  });
+
+  it('hands on a COMMISSIONER actor without reading any team membership, and a ROOT_ADMIN actor without reading any membership', async () => {
+    const commissioner = await runGate({ gate: 'league', role: LeagueRole.COMMISSIONER });
+    const admin = await runGate({ gate: 'league', isRootAdmin: true });
+    expect(commissioner.request.squadActor).toEqual(commissionerActor('user-1'));
+    expect(commissioner.findSquadMembership).not.toHaveBeenCalled();
+    expect(admin.request.squadActor).toEqual(rootAdminActor('user-1'));
+    expect(admin.findByLeagueAndUser).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['owns no team', null],
+    ['whose team membership has ended', { squadId: 'squad-1', status: SquadMembershipStatus.INACTIVE }],
+  ])('refuses a member who %s with 403 SQUAD_OWNER_REQUIRED, handing on no actor', async (_case, ownSquad) => {
+    const { reply, request } = await runGate({ gate: 'league', ownSquad });
+    expect(reply.statusCode).toBe(403);
+    expectReplyError(reply, 'SQUAD_OWNER_REQUIRED', 'You must be an active owner to manage co-owners');
+    expect(request.squadActor).toBeUndefined();
+  });
+
+  it('refuses someone outside the league with 403 LEAGUE_MEMBERSHIP_REQUIRED', async () => {
+    const { reply } = await runGate({ gate: 'league', role: null });
+    expect(reply.statusCode).toBe(403);
+    expectReplyError(reply, 'LEAGUE_MEMBERSHIP_REQUIRED', 'You must be an active member of this league to perform this action');
+  });
+
+  it('admits an owner to their own team\'s invitation and refuses another team\'s with 403 SQUAD_OWNER_SCOPE_FORBIDDEN', async () => {
+    const own = await runGate({ gate: 'invitation' });
+    const other = await runGate({ gate: 'invitation', invitation: { leagueId: 'league-1', squadId: 'squad-2' } });
+    expect(own.reply.statusCode).toBe(200);
+    expect(own.request.squadActor).toEqual(ownerActor('user-1', 'squad-1'));
+    expect(other.reply.statusCode).toBe(403);
+    expectReplyError(other.reply, 'SQUAD_OWNER_SCOPE_FORBIDDEN', 'You may only manage your own co-owners');
+    expect(other.request.squadActor).toBeUndefined();
+  });
+
+  it('admits a commissioner to any team\'s invitation in their league', async () => {
+    const { reply, request } = await runGate({ gate: 'invitation', role: LeagueRole.COMMISSIONER, invitation: { leagueId: 'league-1', squadId: 'squad-2' } });
+    expect(reply.statusCode).toBe(200);
+    expect(request.squadActor).toEqual(commissionerActor('user-1'));
+  });
+
+  it.each([
+    ['does not exist', null],
+    ['belongs to another league', { leagueId: 'league-2', squadId: 'squad-1' }],
+  ])('answers 404 for an invitation that %s, before reading any membership, even for a root admin', async (_case, invitation) => {
+    const { reply, findByLeagueAndUser } = await runGate({ gate: 'invitation', invitation, isRootAdmin: true });
+    expect(reply.statusCode).toBe(404);
+    expectReplyError(reply, 'SQUAD_OWNER_INVITATION_NOT_FOUND', 'Co-owner invitation not found: invitation-1');
+    expect(findByLeagueAndUser).not.toHaveBeenCalled();
   });
 });
 

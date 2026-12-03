@@ -806,7 +806,7 @@ export const removeSquadOwner = <ThrowOnError extends boolean = false>(options: 
 /**
  * List co-owner invitations for a league
  *
- * Returns pending and historical co-owner invitations visible to the current commissioner, active squad owner, or root admin.
+ * Returns pending and historical co-owner invitations: every team's to a league commissioner or root admin, and an active squad owner their own team's. 403 `SQUAD_OWNER_REQUIRED` for a league member who owns no active squad.
  */
 export const listSquadOwnerInvitations = <ThrowOnError extends boolean = false>(options: Options<ListSquadOwnerInvitationsData, ThrowOnError>): RequestResult<ListSquadOwnerInvitationsResponses, ListSquadOwnerInvitationsErrors, ThrowOnError> => (options.client ?? client).get<ListSquadOwnerInvitationsResponses, ListSquadOwnerInvitationsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -847,7 +847,7 @@ export const replaceSquadOwner = <ThrowOnError extends boolean = false>(options:
 /**
  * Revoke a pending co-owner invitation
  *
- * Revokes a pending co-owner invitation so it can no longer be accepted. Active squad owners, league commissioners, and root admins may revoke invitations in their allowed scope.
+ * Revokes a pending co-owner invitation so it can no longer be accepted. A league commissioner or root admin may revoke any of the league's; an active squad owner only their own team's (403 `SQUAD_OWNER_SCOPE_FORBIDDEN` for another team's, 404 `SQUAD_OWNER_INVITATION_NOT_FOUND` for one not in the league).
  */
 export const revokeSquadOwnerInvitation = <ThrowOnError extends boolean = false>(options: Options<RevokeSquadOwnerInvitationData, ThrowOnError>): RequestResult<RevokeSquadOwnerInvitationResponses, RevokeSquadOwnerInvitationErrors, ThrowOnError> => (options.client ?? client).delete<RevokeSquadOwnerInvitationResponses, RevokeSquadOwnerInvitationErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
