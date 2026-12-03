@@ -973,11 +973,12 @@ export interface SportLeagueSeasonRepository {
    */
   findCurrentSeasonSlots(slotDefinitionIds: readonly string[]): Promise<CurrentSeasonSlot[]>;
   /**
-   * The teams seated in each Season slot's games (#2020), by the slot's id: each team once, in
-   * round, game and side order; a game still waiting on a side adds only the side it has. A slot
-   * with no seated team, such as a golf round, maps to an empty list. One read.
+   * The teams seated in the games of the events' Season slots (#2020), by the Season slot's id:
+   * each team once, in round, game and side order; a game still waiting on a side adds only the side
+   * it has. A slot with no seated team, such as a golf round, is not in the map. One read of the
+   * events' rounds, games and sides, however many events.
    */
-  findSeasonSlotTeams(seasonSlotIds: readonly string[]): Promise<Map<string, SeasonSlotTeam[]>>;
+  findEventSlotTeams(sportEventIds: readonly string[]): Promise<Map<string, SeasonSlotTeam[]>>;
   /** Season slots by id, each with its Season and the event on it, in one read; an unknown id is left out (#2006). */
   findSlotsByIds(seasonSlotIds: readonly string[]): Promise<SeasonSlotWithEvent[]>;
   /**

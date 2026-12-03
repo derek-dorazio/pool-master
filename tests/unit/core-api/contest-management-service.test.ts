@@ -212,10 +212,10 @@ const PICK_EM_ATS_TEMPLATE_ID = 'template-pick_em-against-the-spread';
  * The Season slots a test contest's coverage resolves from: one per definition asked for, on the
  * test event (every event the reader answers is that one).
  */
-function coverableSeasons(): Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots' | 'findSeasonSlotTeams'> {
+function coverableSeasons(): Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots' | 'findEventSlotTeams'> {
   return {
     findCurrentSeasonSlots: jest.fn(async () => []),
-    findSeasonSlotTeams: jest.fn(async () => new Map()),
+    findEventSlotTeams: jest.fn(async () => new Map()),
     findCoverableSlots: jest.fn(async (_seasonId: string, slotDefinitionIds: readonly string[]) => slotDefinitionIds.map((slotDefinitionId) => ({
       id: `season-slot-${slotDefinitionId}`,
       slotDefinitionId,
@@ -2334,9 +2334,9 @@ describe('ContestManagementService — a contest of several events', () => {
   /** Each event's one Season slot. */
   const slotOf = (sportEventId: string) => `season-slot-${sportEventId}`;
   /** Every event's Season slot, playing the definition the template lists. */
-  const eachEventsSlot = (): Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots' | 'findSeasonSlotTeams'> => ({
+  const eachEventsSlot = (): Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots' | 'findEventSlotTeams'> => ({
     findCurrentSeasonSlots: jest.fn(async () => []),
-    findSeasonSlotTeams: jest.fn(async () => new Map()),
+    findEventSlotTeams: jest.fn(async () => new Map()),
     findCoverableSlots: jest.fn(async (_seasonId: string, slotDefinitionIds: readonly string[]) => [MASTERS, PGA, US_OPEN, LPGA_MAJOR, NEXT_MASTERS]
       .flatMap((sportEventId) => slotDefinitionIds.map((slotDefinitionId) => ({
         id: slotOf(sportEventId), slotDefinitionId, seasonCompetitionId: 'season-competition-regular', sportEventId, isTestData: false,
@@ -2368,7 +2368,7 @@ describe('ContestManagementService — a contest of several events', () => {
     /** Each event's salary cap, its covered slot's pricing (#2050). */
     salaryCaps?: Readonly<Record<string, number | null>>;
     configTemplates?: ContestManagementServiceDeps['configTemplates'];
-    seasons?: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots' | 'findSeasonSlotTeams'>;
+    seasons?: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots' | 'findEventSlotTeams'>;
   } = {}) {
     const contestRepo = createContestRepo();
     const cupsAsked: CupKey[] = [];
@@ -2455,7 +2455,7 @@ describe('ContestManagementService — a contest of several events', () => {
 
   it('refuses a contest on an event holding no slot its template lists with 422 CONTEST_COVERAGE_NO_LISTED_SLOT, creating nothing', async () => {
     const { service, contestRepo } = build({ seasons: { findCurrentSeasonSlots: jest.fn(async () => []),
-    findSeasonSlotTeams: jest.fn(async () => new Map()), findCoverableSlots: jest.fn().mockResolvedValue([]) } });
+    findEventSlotTeams: jest.fn(async () => new Map()), findCoverableSlots: jest.fn().mockResolvedValue([]) } });
 
     await expect(service.createContest({ leagueId: 'league-1' }, tiered([MASTERS])))
       .rejects.toMatchObject({ code: 'CONTEST_COVERAGE_NO_LISTED_SLOT', statusCode: 422 });

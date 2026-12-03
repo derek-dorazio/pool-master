@@ -193,7 +193,7 @@ export interface ContestManagementServiceDeps {
   tiers: SportEventTierService;
   sportEventReader: ContestCreateSportEventReader;
   /** The Season slots a new contest's coverage is resolved from (#2014), and a league's offerings (#2020). */
-  seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots' | 'findSeasonSlotTeams'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots' | 'findEventSlotTeams'>;
   /** Makes the cup a new contest counts toward, when its league has none yet (#841). */
   cups: Pick<CupService, 'ensureCup'>;
   /** The league's plan caps (#947): how many sports leagues a year its contests may use. */
@@ -304,7 +304,7 @@ export class ContestManagementService {
   private readonly contestConfigurationRepo: ContestConfigurationRepository;
   private readonly sportEventTierService: SportEventTierService;
   private readonly sportEventReader: ContestCreateSportEventReader;
-  private readonly seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots' | 'findSeasonSlotTeams'>;
+  private readonly seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots' | 'findEventSlotTeams'>;
   private readonly cups: Pick<CupService, 'ensureCup'>;
   private readonly planEntitlements: Pick<PlanEntitlementsService, 'forLeague'>;
   private readonly championshipYears: Pick<LeagueChampionshipYearRepository, 'isClosed' | 'findClosedYears'>;
@@ -344,7 +344,7 @@ export class ContestManagementService {
     const sportEventIds = [...new Set(seasonSlots.flatMap((row) => (row.sportEventId === null ? [] : [row.sportEventId])))];
     const events = sportEventIds.length === 0 ? [] : await this.sportEventReader.findByIds(sportEventIds);
     const eventSlots = sportEventIds.length === 0 ? new Map<string, SportLeagueSeasonSlot[]>() : await this.sportEventReader.findSlots(sportEventIds);
-    const teams = await this.seasons.findSeasonSlotTeams(seasonSlots.flatMap((row) => (row.sportEventId === null ? [] : [row.slot.id])));
+    const teams = await this.seasons.findEventSlotTeams(sportEventIds);
     const eventsById = new Map(events.map((event) => [event.id, event]));
     const now = this.now();
     const offerings = offeringsOf(templates, seasonSlots, eventsById, teams, now);

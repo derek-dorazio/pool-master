@@ -119,25 +119,34 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     return rows.map(({ sportLeagueSeasonCompetitionId, ...row }) => ({ ...toSlotWithEvent(row), seasonCompetitionId: sportLeagueSeasonCompetitionId }));
   }
 
-  async findSeasonSlotTeams(seasonSlotIds: readonly string[]): Promise<Map<string, SeasonSlotTeam[]>> {
-    const teams = new Map(seasonSlotIds.map((id): [string, SeasonSlotTeam[]] => [id, []]));
-    if (seasonSlotIds.length === 0) return teams;
-    const sides = await this.prisma.sportEventRoundMatchSide.findMany({
-      where: {
-        sportEventParticipantId: { not: null },
-        match: { sportEventRound: { eventSlot: { sportLeagueSeasonCompetitionSlotId: { in: [...seasonSlotIds] } } } },
-      },
-      orderBy: [{ match: { sportEventRound: { roundNumber: 'asc' } } }, { match: { matchNumber: 'asc' } }, { sideNumber: 'asc' }],
+  async findEventSlotTeams(sportEventIds: readonly string[]): Promise<Map<string, SeasonSlotTeam[]>> {
+    const teams = new Map<string, SeasonSlotTeam[]>();
+    if (sportEventIds.length === 0) return teams;
+    // Read from the events down (rounds, their games, the games' sides), each step by the key it
+    // leads on; a slot with no seated team is not in the map.
+    const rounds = await this.prisma.sportEventRound.findMany({
+      where: { sportEventId: { in: [...sportEventIds] } },
+      orderBy: [{ sportEventId: 'asc' }, { roundNumber: 'asc' }],
       select: {
-        sportEventParticipant: { select: { participant: { select: { id: true, name: true } } } },
-        match: { select: { sportEventRound: { select: { eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } } } } } },
+        eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } },
+        matches: {
+          orderBy: { matchNumber: 'asc' },
+          select: {
+            sides: {
+              where: { sportEventParticipantId: { not: null } },
+              orderBy: { sideNumber: 'asc' },
+              select: { sportEventParticipant: { select: { participant: { select: { id: true, name: true } } } } },
+            },
+          },
+        },
       },
     });
-    for (const side of sides) {
-      const participant = side.sportEventParticipant?.participant;
-      const slotTeams = teams.get(side.match.sportEventRound.eventSlot.sportLeagueSeasonCompetitionSlotId);
-      if (participant === undefined || slotTeams === undefined || slotTeams.some((team) => team.participantId === participant.id)) continue;
-      slotTeams.push({ participantId: participant.id, name: participant.name });
+    for (const round of rounds) {
+      const slotTeams = teams.get(round.eventSlot.sportLeagueSeasonCompetitionSlotId) ?? [];
+      for (const participant of round.matches.flatMap((match) => match.sides.flatMap((side) => (side.sportEventParticipant === null ? [] : [side.sportEventParticipant.participant])))) {
+        if (!slotTeams.some((team) => team.participantId === participant.id)) slotTeams.push({ participantId: participant.id, name: participant.name });
+      }
+      teams.set(round.eventSlot.sportLeagueSeasonCompetitionSlotId, slotTeams);
     }
     return teams;
   }
