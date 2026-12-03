@@ -43,7 +43,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
-import { chooseTierSetSlot, chooseTierSetSlots, EventGrouping, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, findSportRow, isTestEvent, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, HomeAway, isMatchDecided, isMatchUnplayed, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { type CompetitionFormat, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, findSportRow, isTestEvent, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, HomeAway, isMatchDecided, isMatchUnplayed, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -253,14 +253,19 @@ export class InMemorySportEvents {
 
   /** The session types each league provider mapping plays as Rounds (#2045), by the mapping's id. */
   readonly sessionTypesByMapping = new Map<string, string[]>();
+  /** The formats a provider mapping scores (#2430), by mapping id; a mapping with none scores none. */
+  readonly scoredFormatsByMapping = new Map<string, CompetitionFormat[]>();
+  /** The formats a sport league's selected provider scores (#2430), as a release reads them, by sport league id. */
+  readonly scoredFormatsByLeague = new Map<string, CompetitionFormat[]>();
   /** A Season slot's definition's match format, where a test states one; else by its kind. */
   readonly slotMatchFormats = new Map<string, MatchFormat>();
 
   /** The Season slot reads an event create makes, and the events sync's slot reads and writes. */
-  seasonRepo(): Pick<SportLeagueSeasonRepository, 'findSlot' | 'findSlotsByIds' | 'findSyncSlots' | 'findSlotNamePatterns' | 'findSessionTypes' | 'linkNameMatchedSlots' | 'recordSyncedSlots' | 'setSlotGames'> {
+  seasonRepo(): Pick<SportLeagueSeasonRepository, 'findSlot' | 'findSlotsByIds' | 'findSyncSlots' | 'findSlotNamePatterns' | 'findSessionTypes' | 'findScoredFormats' | 'linkNameMatchedSlots' | 'recordSyncedSlots' | 'setSlotGames'> {
     const ownerOf = (slotId: string) => [...this.slotsByEvent.entries()].find(([, slots]) => slots.some((each) => each.id === slotId))?.[0] ?? null;
     return {
       findSessionTypes: async (sportLeagueProviderMappingId) => [...(this.sessionTypesByMapping.get(sportLeagueProviderMappingId) ?? [])].sort(),
+      findScoredFormats: async (sportLeagueProviderMappingId) => [...(this.scoredFormatsByMapping.get(sportLeagueProviderMappingId) ?? [])],
       findSyncSlots: async (sportLeagueSeasonId) => this.seasonSlots
         .filter((slot) => slot.sportLeagueSeasonId === sportLeagueSeasonId && !slot.isTestData)
         .map((slot) => ({
@@ -809,6 +814,7 @@ export class InMemorySportEvents {
           : 0,
         emptySeatCount: this.emptySeatCounts.get(event.id) ?? null,
         unnamedSeedGroups: [],
+        formatScored: event.format === null ? null : (this.scoredFormatsByLeague.get(event.sportLeagueId) ?? []).includes(event.format),
       }),
       // An event is a candidate by its next slot to start (#2049), as the adapter narrows it.
       findAutoReleaseCandidates: async (now, horizon) => this.events.flatMap((row) => {

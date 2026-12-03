@@ -8,6 +8,7 @@
 
 import {
   assertNever,
+  type CompetitionFormat,
   isWithinAutoReleaseWindow,
   ReleaseCheckHold,
   releaseCheckHoldOf,
@@ -16,7 +17,7 @@ import {
   type SportNoun,
   type WindowedReleaseCheckKey,
 } from '@poolmaster/shared/domain';
-import { tierLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, tierLabel } from '@poolmaster/shared/display-strings';
 
 /** What the checks are judged on: the event's admin counts and its release facts. */
 export interface ReleaseCheckInputs {
@@ -47,6 +48,8 @@ export interface ReleaseCheckInputs {
   emptySeatCount: number | null;
   /** Its seed groups that take a Season name and have none this Season (10h.2f), by the group's own name. */
   unnamedSeedGroups: readonly string[];
+  /** How the feed says the event is decided (#2430), and whether its provider scores that; null when the feed names none. */
+  format: { format: CompetitionFormat; scored: boolean } | null;
 }
 
 type CheckOf<K extends ReleaseCheck['key']> = Extract<ReleaseCheck, { key: K }>;
@@ -96,6 +99,7 @@ export function evaluateReleaseChecks(inputs: ReleaseCheckInputs): ReleaseCheck[
     });
   }
   checks.push(check(ReleaseCheckKey.CONTEST_SETUPS_ON, inputs.contestSetupCount > 0, inputs.contestSetupCount));
+  if (inputs.format !== null) checks.push(check(ReleaseCheckKey.FORMAT_SCORED, inputs.format.scored, inputs.format.format));
   return checks;
 }
 
@@ -147,6 +151,8 @@ export function describeFailedReleaseCheck(check: ReleaseCheck, participant: Spo
       ];
     case ReleaseCheckKey.CONTEST_SETUPS_ON:
       return ['its sport league has no active contest setup'];
+    case ReleaseCheckKey.FORMAT_SCORED:
+      return [`its provider does not score ${enumLabel('CompetitionFormat', check.value).toLowerCase()}`];
     default:
       return assertNever(check);
   }

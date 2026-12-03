@@ -15330,7 +15330,8 @@
                                 "BRACKET_COMPLETE",
                                 "SEEDS_PRESENT",
                                 "SEATS_FILLED",
-                                "CONTEST_SETUPS_ON"
+                                "CONTEST_SETUPS_ON",
+                                "FORMAT_SCORED"
                               ]
                             },
                             "description": "The ready checks that held it, in check order."
@@ -15697,7 +15698,8 @@
                                       "BRACKET_COMPLETE",
                                       "SEEDS_PRESENT",
                                       "SEATS_FILLED",
-                                      "CONTEST_SETUPS_ON"
+                                      "CONTEST_SETUPS_ON",
+                                      "FORMAT_SCORED"
                                     ]
                                   },
                                   "description": "The ready checks that held it, in check order."
@@ -16113,7 +16115,8 @@
                     "BRACKET_COMPLETE",
                     "SEEDS_PRESENT",
                     "SEATS_FILLED",
-                    "CONTEST_SETUPS_ON"
+                    "CONTEST_SETUPS_ON",
+                    "FORMAT_SCORED"
                   ]
                 },
                 "description": "The ready checks that held it, in check order; empty when released."
@@ -16346,7 +16349,8 @@
                                 "BRACKET_COMPLETE",
                                 "SEEDS_PRESENT",
                                 "SEATS_FILLED",
-                                "CONTEST_SETUPS_ON"
+                                "CONTEST_SETUPS_ON",
+                                "FORMAT_SCORED"
                               ]
                             },
                             "description": "The ready checks that held it, in check order."
@@ -16506,7 +16510,8 @@
                           "BRACKET_COMPLETE",
                           "SEEDS_PRESENT",
                           "SEATS_FILLED",
-                          "CONTEST_SETUPS_ON"
+                          "CONTEST_SETUPS_ON",
+                          "FORMAT_SCORED"
                         ]
                       },
                       "description": "The ready checks that held it, in check order; empty when released."
@@ -16739,7 +16744,8 @@
                                       "BRACKET_COMPLETE",
                                       "SEEDS_PRESENT",
                                       "SEATS_FILLED",
-                                      "CONTEST_SETUPS_ON"
+                                      "CONTEST_SETUPS_ON",
+                                      "FORMAT_SCORED"
                                     ]
                                   },
                                   "description": "The ready checks that held it, in check order."
@@ -17169,7 +17175,8 @@
                                 "BRACKET_COMPLETE",
                                 "SEEDS_PRESENT",
                                 "SEATS_FILLED",
-                                "CONTEST_SETUPS_ON"
+                                "CONTEST_SETUPS_ON",
+                                "FORMAT_SCORED"
                               ]
                             },
                             "description": "The ready checks that held it, in check order."
@@ -17653,7 +17660,8 @@
                                     "BRACKET_COMPLETE",
                                     "SEEDS_PRESENT",
                                     "SEATS_FILLED",
-                                    "CONTEST_SETUPS_ON"
+                                    "CONTEST_SETUPS_ON",
+                                    "FORMAT_SCORED"
                                   ]
                                 },
                                 "description": "The ready checks that held it, in check order."
@@ -22563,6 +22571,48 @@
               "value"
             ],
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "enum": [
+                  "FORMAT_SCORED"
+                ]
+              },
+              "passed": {
+                "type": "boolean",
+                "description": "Whether the check passed."
+              },
+              "holds": {
+                "type": "string",
+                "enum": [
+                  "EVERY_RELEASE",
+                  "AUTOMATIC_RELEASE",
+                  "NOTHING"
+                ],
+                "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+              },
+              "value": {
+                "type": "string",
+                "enum": [
+                  "INDIVIDUAL_SCORE",
+                  "INDIVIDUAL_MATCH",
+                  "TEAM_SCORE",
+                  "TEAM_MATCH",
+                  "OTHER"
+                ],
+                "description": "FORMAT_SCORED, only on an event whose feed names how it is decided: that format; it passes when the sport league's provider scores it. It holds every release: an event we cannot score is never released."
+              }
+            },
+            "required": [
+              "key",
+              "passed",
+              "holds",
+              "value"
+            ],
+            "additionalProperties": false
           }
         ]
       },
@@ -22646,7 +22696,8 @@
                 "BRACKET_COMPLETE",
                 "SEEDS_PRESENT",
                 "SEATS_FILLED",
-                "CONTEST_SETUPS_ON"
+                "CONTEST_SETUPS_ON",
+                "FORMAT_SCORED"
               ]
             },
             "description": "The ready checks that held it, in check order; empty when RELEASED."
@@ -24145,6 +24196,48 @@
                     "value"
                   ],
                   "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "enum": [
+                        "FORMAT_SCORED"
+                      ]
+                    },
+                    "passed": {
+                      "type": "boolean",
+                      "description": "Whether the check passed."
+                    },
+                    "holds": {
+                      "type": "string",
+                      "enum": [
+                        "EVERY_RELEASE",
+                        "AUTOMATIC_RELEASE",
+                        "NOTHING"
+                      ],
+                      "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+                    },
+                    "value": {
+                      "type": "string",
+                      "enum": [
+                        "INDIVIDUAL_SCORE",
+                        "INDIVIDUAL_MATCH",
+                        "TEAM_SCORE",
+                        "TEAM_MATCH",
+                        "OTHER"
+                      ],
+                      "description": "FORMAT_SCORED, only on an event whose feed names how it is decided: that format; it passes when the sport league's provider scores it. It holds every release: an event we cannot score is never released."
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "passed",
+                    "holds",
+                    "value"
+                  ],
+                  "additionalProperties": false
                 }
               ]
             }
@@ -24182,7 +24275,8 @@
                     "BRACKET_COMPLETE",
                     "SEEDS_PRESENT",
                     "SEATS_FILLED",
-                    "CONTEST_SETUPS_ON"
+                    "CONTEST_SETUPS_ON",
+                    "FORMAT_SCORED"
                   ]
                 },
                 "description": "The ready checks that held it, in check order; empty when RELEASED."
@@ -25607,6 +25701,48 @@
                           "value"
                         ],
                         "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "enum": [
+                              "FORMAT_SCORED"
+                            ]
+                          },
+                          "passed": {
+                            "type": "boolean",
+                            "description": "Whether the check passed."
+                          },
+                          "holds": {
+                            "type": "string",
+                            "enum": [
+                              "EVERY_RELEASE",
+                              "AUTOMATIC_RELEASE",
+                              "NOTHING"
+                            ],
+                            "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+                          },
+                          "value": {
+                            "type": "string",
+                            "enum": [
+                              "INDIVIDUAL_SCORE",
+                              "INDIVIDUAL_MATCH",
+                              "TEAM_SCORE",
+                              "TEAM_MATCH",
+                              "OTHER"
+                            ],
+                            "description": "FORMAT_SCORED, only on an event whose feed names how it is decided: that format; it passes when the sport league's provider scores it. It holds every release: an event we cannot score is never released."
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "passed",
+                          "holds",
+                          "value"
+                        ],
+                        "additionalProperties": false
                       }
                     ]
                   }
@@ -25644,7 +25780,8 @@
                           "BRACKET_COMPLETE",
                           "SEEDS_PRESENT",
                           "SEATS_FILLED",
-                          "CONTEST_SETUPS_ON"
+                          "CONTEST_SETUPS_ON",
+                          "FORMAT_SCORED"
                         ]
                       },
                       "description": "The ready checks that held it, in check order; empty when RELEASED."
@@ -27024,6 +27161,48 @@
                         "value"
                       ],
                       "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "enum": [
+                            "FORMAT_SCORED"
+                          ]
+                        },
+                        "passed": {
+                          "type": "boolean",
+                          "description": "Whether the check passed."
+                        },
+                        "holds": {
+                          "type": "string",
+                          "enum": [
+                            "EVERY_RELEASE",
+                            "AUTOMATIC_RELEASE",
+                            "NOTHING"
+                          ],
+                          "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+                        },
+                        "value": {
+                          "type": "string",
+                          "enum": [
+                            "INDIVIDUAL_SCORE",
+                            "INDIVIDUAL_MATCH",
+                            "TEAM_SCORE",
+                            "TEAM_MATCH",
+                            "OTHER"
+                          ],
+                          "description": "FORMAT_SCORED, only on an event whose feed names how it is decided: that format; it passes when the sport league's provider scores it. It holds every release: an event we cannot score is never released."
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "passed",
+                        "holds",
+                        "value"
+                      ],
+                      "additionalProperties": false
                     }
                   ]
                 }
@@ -27061,7 +27240,8 @@
                         "BRACKET_COMPLETE",
                         "SEEDS_PRESENT",
                         "SEATS_FILLED",
-                        "CONTEST_SETUPS_ON"
+                        "CONTEST_SETUPS_ON",
+                        "FORMAT_SCORED"
                       ]
                     },
                     "description": "The ready checks that held it, in check order; empty when RELEASED."
@@ -85613,7 +85793,8 @@
               "GAME_MATCH_AMBIGUOUS",
               "RESULT_CHANGED_AFTER_SETTLEMENT",
               "EVENT_ROUNDS_UNLISTED",
-              "SLOT_HAS_NO_GAMES"
+              "SLOT_HAS_NO_GAMES",
+              "EVENT_FORMAT_NOT_SCORED"
             ],
             "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
           },
@@ -86121,7 +86302,8 @@
                     "GAME_MATCH_AMBIGUOUS",
                     "RESULT_CHANGED_AFTER_SETTLEMENT",
                     "EVENT_ROUNDS_UNLISTED",
-                    "SLOT_HAS_NO_GAMES"
+                    "SLOT_HAS_NO_GAMES",
+                    "EVENT_FORMAT_NOT_SCORED"
                   ],
                   "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
                 },
@@ -86482,7 +86664,8 @@
                   "GAME_MATCH_AMBIGUOUS",
                   "RESULT_CHANGED_AFTER_SETTLEMENT",
                   "EVENT_ROUNDS_UNLISTED",
-                  "SLOT_HAS_NO_GAMES"
+                  "SLOT_HAS_NO_GAMES",
+                  "EVENT_FORMAT_NOT_SCORED"
                 ],
                 "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
               },

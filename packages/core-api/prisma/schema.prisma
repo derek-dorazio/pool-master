@@ -617,6 +617,7 @@ enum PrismaProviderSyncFindingKind {
   RESULT_CHANGED_AFTER_SETTLEMENT
   EVENT_ROUNDS_UNLISTED
   SLOT_HAS_NO_GAMES
+  EVENT_FORMAT_NOT_SCORED
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -659,6 +660,7 @@ enum PrismaReleaseCheckKey {
   SEEDS_PRESENT
   SEATS_FILLED
   CONTEST_SETUPS_ON
+  FORMAT_SCORED
 }
 
 /// What started a background job or a provider sync run (#1861; sync runs since #1819). A sync
@@ -2940,6 +2942,13 @@ model SportEvent {
   endDate                 DateTime?                      @map("end_date") @db.Timestamptz
   /// Source: SYSTEM (the lifecycle scheduler and the automatic release) | ADMIN (release, status edit). Write: UPDATED.
   status                  PrismaSportEventStatus         @default(SCHEDULED)
+  /// How the event is decided, as its provider's feed names it (#2430): individuals or teams, on
+  /// a score or in matches. Null where the feed sends no format (most leagues): then nothing is
+  /// judged on it. Release is held while it is not one its provider mapping scores
+  /// (`SportLeagueProviderMappingScoredFormat`). A value the feed sends replaces it; a feed that
+  /// omits it keeps it.
+  /// Source: FEED (the provider event's format). Write: SYNCED.
+  format                  PrismaCompetitionFormat?
   /// The event's sport league (#2010): its Season is one of this league's, by a composite key.
   /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId           String                         @map("sport_league_id") @db.Uuid
@@ -3808,6 +3817,7 @@ model SportLeagueProviderMapping {
   eventMappings   SportEventProviderMapping[]
   seasonSlotLinks SportLeagueSeasonCompetitionSlotProviderMapping[]
   placedGames     SportLeagueSeasonCompetitionSlotGameProviderMapping[]
+  scoredFormats   SportLeagueProviderMappingScoredFormat[]
   seedGroupValues SportLeagueCompetitionSeedGroupProviderMapping[]
 
   @@unique([sportLeagueId, providerLeagueId])
@@ -4017,6 +4027,30 @@ model SportLeagueConferenceDivisionProviderMapping {
   @@map("sport_league_division_provider_mappings")
 }
 
+/// A competition format a sport league's provider scores (#2430): PGA TOUR's BALLDONTLIE mapping
+/// scores individual stroke play, so a team stroke play tournament (the Zurich Classic) is
+/// neither offered by the events sync nor released. Inclusion only: an event whose feed names a
+/// format with no row here is not scored. An event whose feed names no format is judged on none.
+/// Set by migration.
+/// Definitive for: which competition formats a sport league's provider scores.
+model SportLeagueProviderMappingScoredFormat {
+  id                           String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
+  sportLeagueId                String                  @map("sport_league_id") @db.Uuid
+  /// Source: FK (SportLeagueProviderMapping). Write: ONCE.
+  sportLeagueProviderMappingId String                  @map("sport_league_provider_mapping_id") @db.Uuid
+  /// Source: MIGRATION. Write: ONCE.
+  format                       PrismaCompetitionFormat
+  createdAt                    DateTime                @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                    DateTime                @updatedAt @map("updated_at") @db.Timestamptz
+
+  sportLeagueProviderMapping SportLeagueProviderMapping @relation(fields: [sportLeagueId, sportLeagueProviderMappingId], references: [sportLeagueId, id], onDelete: Cascade, map: "provider_scored_formats_provider_mapping_fkey")
+
+  @@unique([sportLeagueProviderMappingId, format], map: "provider_scored_formats_value_key")
+  @@index([sportLeagueId, sportLeagueProviderMappingId], map: "provider_scored_formats_provider_mapping_idx")
+  @@map("sport_league_provider_mapping_scored_formats")
+}
+
 /// A provider's session type a sport league's events play as Rounds (#2045, plan §3): BALLDONTLIE's
 /// F1 `Race`, so a Grand Prix's one Round is its race and its practice, qualifying and sprint are
 /// not synced. Inclusion only: a session of a type with no row is not played. A league whose feed
@@ -4081,6 +4115,16 @@ enum PrismaSeriesFormat {
   SINGLE_GAME
   BEST_OF
   AGGREGATE
+}
+
+/// How a competition is decided (#2430): individuals or teams, on a score or in matches.
+/// Mirrors the domain `CompetitionFormat`.
+enum PrismaCompetitionFormat {
+  INDIVIDUAL_SCORE
+  INDIVIDUAL_MATCH
+  TEAM_SCORE
+  TEAM_MATCH
+  OTHER
 }
 
 /// How a slot's winners meet in the next slot (#2002): by the bracket's fixed links, or reseeded

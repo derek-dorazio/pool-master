@@ -1,6 +1,7 @@
 import { expect } from '@jest/globals';
 import {
   autoReleaseHorizon,
+  CompetitionFormat,
   autoReleaseWindowOpensAt,
   AUTO_RELEASE_DAYS_RANGE,
   hasSeasonSlotStarted,
@@ -36,6 +37,7 @@ const READY = {
   unseededParticipantCount: 0,
   emptySeatCount: null,
   unnamedSeedGroups: [],
+  format: null,
 };
 
 describe('evaluateReleaseChecks (#1823, #2049)', () => {
@@ -162,6 +164,25 @@ describe('the bracket seats check (#2182)', () => {
   });
 });
 
+describe('the format check (#2430)', () => {
+  it('leaves the format check out of an event whose feed names no format', () => {
+    expect(evaluateReleaseChecks(READY).map((check) => check.key)).not.toContain(ReleaseCheckKey.FORMAT_SCORED);
+  });
+
+  it('passes an event whose feed names a format its provider scores, judged on that format', () => {
+    const checks = evaluateReleaseChecks({ ...READY, format: { format: CompetitionFormat.INDIVIDUAL_SCORE, scored: true } });
+
+    expect(checks.at(-1)).toEqual({ key: ReleaseCheckKey.FORMAT_SCORED, passed: true, holds: ReleaseCheckHold.EVERY_RELEASE, value: CompetitionFormat.INDIVIDUAL_SCORE });
+    expect(failedReleaseChecks(checks)).toEqual([]);
+  });
+
+  it('fails an event of a format its provider does not score, holding a root admin\'s release too, whatever the window', () => {
+    const checks = evaluateReleaseChecks({ ...READY, nextSlotStart: new Date(NOW.getTime() + 60 * DAY), format: { format: CompetitionFormat.TEAM_SCORE, scored: false } });
+
+    expect(manualReleaseBlockers(checks)).toEqual([{ key: ReleaseCheckKey.FORMAT_SCORED, passed: false, holds: ReleaseCheckHold.EVERY_RELEASE, value: CompetitionFormat.TEAM_SCORE }]);
+  });
+});
+
 describe('describeFailedReleaseCheck (#1823)', () => {
   const words = (check: ReleaseCheck) => describeFailedReleaseCheck(check, GOLFER);
   const held = ReleaseCheckHold.EVERY_RELEASE;
@@ -178,6 +199,7 @@ describe('describeFailedReleaseCheck (#1823)', () => {
     expect(words({ key: ReleaseCheckKey.SEATS_FILLED, passed: false, holds: held, value: { emptySeats: 3, unnamedSeedGroups: [] } })).toEqual(['3 bracket seat(s) have no team']);
     expect(words({ key: ReleaseCheckKey.SEATS_FILLED, passed: false, holds: held, value: { emptySeats: 0, unnamedSeedGroups: ['Region 2'] } })).toEqual(['Region 2 has no name this season']);
     expect(words({ key: ReleaseCheckKey.CONTEST_SETUPS_ON, passed: false, holds: held, value: 0 })).toEqual(['its sport league has no active contest setup']);
+    expect(words({ key: ReleaseCheckKey.FORMAT_SCORED, passed: false, holds: held, value: CompetitionFormat.TEAM_SCORE })).toEqual(['its provider does not score team stroke play']);
   });
 });
 
