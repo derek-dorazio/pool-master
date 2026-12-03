@@ -2,6 +2,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { AuthUser } from '../../packages/core-api/src/plugins/auth-guard';
 import { asFastifyReply, asFastifyRequest } from './fastify-doubles';
 import { fakeLogger } from './fake-logger';
+import type { SquadActor } from '../../packages/core-api/src/modules/squads/squad-actor';
 
 /**
  * Calling a route handler with no Fastify app (#1482): a stub request carrying only the fields
@@ -59,6 +60,8 @@ export interface StubRequest {
   headers?: Record<string, string | undefined>;
   ip?: string;
   authUser?: AuthUser;
+  /** The team actor a team gate resolved (#2410), on a request to a team route. */
+  squadActor?: SquadActor;
   /** False for a request the context logger plugin has not decorated; handlers then log on `request.log`. */
   contextLogger?: false;
 }

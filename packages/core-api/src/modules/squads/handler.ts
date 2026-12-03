@@ -4,6 +4,7 @@ import { SquadNotFoundError, SquadOperationError } from './errors';
 import type { SquadService } from './service';
 import { sendError } from '../../core/error-handler';
 import { requireAuthUser } from '../../plugins/auth-guard';
+import { requireSquadActor } from '../leagues/permissions';
 
 /** The squad route handlers; each calls `SquadService`. */
 export function createSquadHandlers(service: SquadService) {
@@ -22,7 +23,6 @@ export function createSquadHandlers(service: SquadService) {
         const squads = await service.listSquads(
           request.params.id,
           userId,
-          request.authUser?.isRootAdmin === true,
         );
         logger.info({
           action: 'squadRoute.list.success',
@@ -50,7 +50,6 @@ export function createSquadHandlers(service: SquadService) {
           request.params.id,
           request.params.squadId,
           userId,
-          request.authUser?.isRootAdmin === true,
         );
         logger.info({
           action: 'squadRoute.get.success',
@@ -120,16 +119,16 @@ export function createSquadHandlers(service: SquadService) {
         },
       }, 'Handling update squad request');
       try {
-        const userId = requireAuthUser(request).userId;
+        const actor = requireSquadActor(request);
+        const { userId } = actor;
         const squad = await service.updateSquad(
           request.params.id,
           request.params.squadId,
-          userId,
+          actor,
           {
             name: request.body.name,
             iconKey: request.body.iconKey as TeamIconKey | undefined,
           },
-          request.authUser?.isRootAdmin === true,
         );
         logger.info({
           action: 'squadRoute.update.success',
@@ -161,7 +160,6 @@ export function createSquadHandlers(service: SquadService) {
           request.params.id,
           request.params.squadId,
           userId,
-          request.authUser?.isRootAdmin === true,
         );
         logger.info({
           action: 'squadRoute.inactivate.success',
@@ -226,13 +224,13 @@ export function createSquadHandlers(service: SquadService) {
         },
       }, 'Handling add squad owner request');
       try {
-        const userId = requireAuthUser(request).userId;
+        const actor = requireSquadActor(request);
+        const { userId } = actor;
         const membership = await service.addOwner(
           request.params.id,
           request.params.squadId,
-          userId,
+          actor,
           request.body.userId,
-          request.authUser?.isRootAdmin === true,
         );
         logger.info({
           action: 'squadRoute.addOwner.success',
@@ -265,13 +263,13 @@ export function createSquadHandlers(service: SquadService) {
         },
       }, 'Handling remove squad owner request');
       try {
-        const actorUserId = requireAuthUser(request).userId;
+        const actor = requireSquadActor(request);
+        const actorUserId = actor.userId;
         const membership = await service.removeOwner(
           request.params.id,
           request.params.squadId,
-          actorUserId,
+          actor,
           request.params.userId,
-          request.authUser?.isRootAdmin === true,
         );
         logger.info({
           action: 'squadRoute.removeOwner.success',
