@@ -98,7 +98,7 @@ The first things to check once a key exists, each read by `npm run balldontlie:c
 - `format_type` is served only when `include_format=true` is sent, which every tournament read
   does (the fake drops it otherwise).
 - NFL: `season_types[]=3` returns the 13 playoff games and nothing else (no Pro Bowl), since a
-  postseason is called complete only once it has 13 games done. `--game-event nfl-2025-postseason`
+  postseason is called complete only once it has 13 games done. `--game-league nfl --season 2025 --slot-codes <the postseason slots' codes>`
   prints the count.
 - NFL: a game's `id`, `season`, `week`, `postseason`, `date` and both teams' `id` and
   `full_name` are always sent, though the document requires none of them; a game missing one
@@ -110,7 +110,7 @@ The first things to check once a key exists, each read by `npm run balldontlie:c
   reads a season's College Football Playoff as every game from noon UTC on the day after the
   first Saturday of December through January 31 (`CFP_LEAGUE` in `ncaaf-mapping.ts`), and keeps
   only those in the window whatever the date filter let through (its time zone is not
-  documented). `--game-event ncaaf-2025-cfp` prints the game count: the bowls and the
+  documented). `--game-league ncaaf --season 2025` prints the game count: the bowls and the
   playoff's eleven games together. If a game turns out to carry a playoff or postseason marker,
   replace the window with it (Derek, 2026-11-13).
 - NCAAF: how the vendor numbers a January game's `season` and `week` is not documented; the
@@ -124,12 +124,12 @@ The first things to check once a key exists, each read by `npm run balldontlie:c
 - NCAAB: `/ncaab/v1/bracket?season=<s>` lists the whole tournament, every round, from Selection
   Sunday on, with later rounds' sides null until they are decided. A tournament is called
   complete once its championship (round 7) is listed and every listed game is done.
-  `--game-event ncaab-2025-tournament` prints the game count: a full tournament has 67.
+  `--game-league ncaab --season 2025` prints the game count: a full tournament has 67.
 - NCAAB: `/ncaab/v1/teams` returns every Division I team (about 360) in one response, as the
   document shows it with no paging. A cut-off list fails no check here, so count the teams
   `npm run balldontlie:contract-check` prints against the real number.
 - NCAAW: `/ncaaw/v1/bracket` works as the men's does, but numbers the First Four round 0 and the
-  championship round 6 (the document's own description). `--game-event ncaaw-2025-tournament`
+  championship round 6 (the document's own description). `--game-league ncaaw --season 2025`
   prints the game count: a full tournament has 67.
 - NCAAW: `/ncaaw/v1/teams` returns every Division I women's team in one response, as the men's
   does.
@@ -143,7 +143,7 @@ The first things to check once a key exists, each read by `npm run balldontlie:c
   document lists `playin` as its own type, which the adapter reads as the PLAY_IN slot's games,
   #2369; check how a real play-in game is marked `postseason`, which the reader ignores), since playoffs are called complete only once the
   games pair one team fewer than they hold and a side has won four of the last series.
-  `--game-event nba-2025-postseason` prints the game count: a full playoffs has 15 series of 4
+  `--game-league nba --season 2025` prints the game count: a full playoffs has 15 series of 4
   to 7 games.
 - NBA: `season` is the year a season starts (2025 for 2025-26, whose playoffs run in 2026), and
   `datetime` is a game's tip-off, null until the league sets it; the adapter then takes `date`.
@@ -165,15 +165,14 @@ The first things to check once a key exists, each read by `npm run balldontlie:c
   season's games are all read (about three pages) and the playoffs picked out by `postseason`,
   which every game is assumed to send; a game without it fails the sync. If `season_type`
   turns out to take a playoffs value, read with it instead and save the pages.
-  `--game-event wnba-2025-postseason` prints the game count: a full playoffs has 7 series.
+  `--game-league wnba --season 2025` prints the game count: a full playoffs has 7 series.
 - WNBA: a game's `id`, `season`, `date` and both teams' `id` and `full_name` are always sent,
   as the NBA's are. A team's `full_name` is the name the site's WNBA teams are loaded under
   ("Las Vegas Aces"). `/wnba/v1/teams` may keep folded franchises (the Houston Comets, say); the
   adapter keeps only teams with a conference. Count the teams the contract check prints: 15.
 
 - EPL: a match's `round_number` is its matchweek (1 to 38). The document does not say so; the
-  adapter groups a season's matches into matchweek events by it, and leaves out a match with
-  none. `--game-event epl-2026-matchweek-11` prints the match count: a full matchweek has 10.
+  adapter codes each match by it for its Season slot, and leaves out a match with none. `--game-league epl --season 2026 --slot-codes <matchweek 11's code>` prints the match count: a full matchweek has 10.
 - EPL: `season` is the year a season starts (2026 for 2026-27), as the NCAA documents number
   theirs.
 - EPL: a team's `name` is the name the site's Premier League teams are loaded under
@@ -195,7 +194,7 @@ The first things to check once a key exists, each read by `npm run balldontlie:c
 - NHL: `/nhl/v1/games` takes its season filter as `seasons`, as the document declares it, not
   `seasons[]` as the other leagues' documents do; `postseason=true` returns the playoffs and
   nothing else. The shared reader also keeps only games marked as that season's postseason, so a
-  filter the API ignores costs requests, not a wrong event. `--game-event nhl-2024-postseason` prints the game count (a full NHL postseason
+  filter the API ignores costs requests, not a wrong event. `--game-league nhl --season 2024` prints the game count (a full NHL postseason
   has 15 series, about 85 games), and a postseason is called complete only once its final
   series has a side at four wins.
 - NHL: a game's `id`, `season`, `game_date` and both teams' `id` and `full_name` are always
@@ -208,7 +207,7 @@ The first things to check once a key exists, each read by `npm run balldontlie:c
   Panthers"); one the vendor names otherwise ("Montréal Canadiens" with its accent, say) is
   added beside the site's: rename one of them once seen.
 - MLB: `postseason=true` returns the Wild Card Series to the World Series and nothing else (no
-  tiebreaker game); the shared reader also keeps only games marked as that season's postseason. `--game-event mlb-2025-postseason` prints the game count (11 series, 30 to
+  tiebreaker game); the shared reader also keeps only games marked as that season's postseason. `--game-league mlb --season 2025` prints the game count (11 series, 30 to
   53 games), and a postseason is called complete only once its World Series has a side at four
   wins.
 - MLB: a game's `id`, `season`, `date` and both teams' `id` and `display_name` are always sent,

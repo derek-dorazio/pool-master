@@ -1,53 +1,25 @@
 /**
  * BalldontlieAdapter — the BALLDONTLIE provider behind the `SportDataProvider` port (#1495).
  *
- * PGA TOUR: the tournament schedule for the events sync, a
- * tournament's field with each golfer's world ranking, and live round scores in the GOLF
- * category. Plan tiers, as the vendor documents them: tournaments and players are free,
- * tournament results need ALL-STAR, the field (`tournament_competitors`) needs GOAT.
+ * One path for every league (#2182). Each read names its league: a league's schedule is read
+ * only for a Season (`getUpcomingEvents` refuses a read that names none), and an event's details
+ * or scores only under the league its feed scope names (`findFeedScope`); an event with no scope,
+ * or under a league that is not enabled, reads nothing. No id is built from a league's code or
+ * taken apart. Which leagues it reads, their sport and their name are the Provider's league rows
+ * (#1997); the adapter keeps only the vendor's league code mapped to the reader for its endpoints.
  *
- * NFL (#1496, `nfl-reader.ts`): regular season weeks and the postseason as events, their teams
- * (the postseason's seeded from the standings), their games, the postseason's bracket (#1728),
- * and their games' scores in the GAME category. An event id that names an NFL scope
- * (`nfl-2026-week-12`) is read as one. Its roster is the active players, each with their team and
+ * A game league's event is its Season's slate (`SEASON_SLATE`): one event under the provider's
+ * own season id, found by its Season. The NFL, the Premier League and the FIFA World Cup read an
+ * event's games by its Season slots' codes (`readSlotGames`, the games endpoint table). College
+ * football, the NCAA tournaments and the series playoffs (NBA, NHL, MLB, WNBA, through
+ * `seasonSlateReader`) read the Season's games, and the events sync places them on the Season's
+ * slots (by date window, by bracket seat). Golf's tournaments and Formula 1's Grand Prix weekends
+ * keep the vendor's own event id (`EVENT`), read by `vendorEventIdOf`.
+ *
+ * Plan tiers, as the vendor documents them: PGA tournaments and players are free, tournament
+ * results need ALL-STAR, the field (`tournament_competitors`) needs GOAT; the NCAA bracket and the
+ * World Cup's matches need GOAT. An NFL roster is the active players, each with their team and
  * position code (#2025).
- *
- * College football (#1496, `ncaaf-reader.ts`): each season's slate as an event named by the
- * season's id, read by its scope's season (`seasonReads`, 10h.2d), carrying the season's games, and
- * the scores of the games around now in the GAME category. The vendor marks no college game as a
- * playoff game, so the events sync places the games (#2372) and the CFP's field is its seated teams. Football's events and teams are the NFL's and college
- * football's, each league read on its own (#1797).
- *
- * NCAA basketball, men's and women's (#1496, `ncaa-tournament-reader.ts`): each season's
- * tournament as an event (`ncaab-2025-tournament`, `ncaaw-2025-tournament`), from the vendor's
- * bracket (GOAT tier), its teams with their seeds, its First Four as round 1, its games, the men's
- * whole bracket (#1728), and its games' scores in the GAME category.
- *
- * NBA (#1496, `nba-mapping.ts` through the shared `series-playoffs-reader.ts`): each season's
- * playoffs as an event (`nba-2025-postseason`), its teams, and every playoff game's score in the
- * GAME category, from which the GAME writer counts each best-of-seven series' wins (#1545).
- * Basketball's events and teams are the NCAA tournaments', the NBA's and the WNBA's, each read on
- * its own.
- *
- * NHL (#1496, `nhl-mapping.ts` through the same shared reader): each season's playoffs as an
- * event (`nhl-2025-postseason`), its teams, and every playoff game's score in the GAME category,
- * each round a best of seven.
- *
- * MLB (#1496, `mlb-mapping.ts` through the same shared reader): each season's postseason as an
- * event (`mlb-2026-postseason`), its teams, and every postseason game's score in the GAME
- * category, from the best-of-three Wild Card Series to the World Series.
- *
- * WNBA (#1496, `wnba-mapping.ts` through the same shared reader): each season's playoffs as an
- * event (`wnba-2026-postseason`), its teams, and every playoff game's score in the GAME category.
- *
- * Premier League (#1496, `epl-reader.ts`): each season's matchweeks as events
- * (`epl-2026-matchweek-11`), their teams, and their matches' scores in the GAME category.
- *
- * FIFA World Cup (#1496, `fifa-world-cup-reader.ts`): each edition as one event under its season id,
- * its matches read by its Season slots' codes (10h.3a, GOAT tier) with the edition's teams as the
- * field, its group standings as its seeds, and its matches' scores in the GAME category, with a
- * shoot-out's scores (#1532). Its bracket is its Season's seats. Soccer's events and teams are both leagues', each read on its
- * own, the Premier League's first. Any other event id is a PGA TOUR tournament id.
  *
  * Box scores (#2026, `box-score-reader.ts`): each game league's players' stats in the games asked
  * for, from its per-game player stats endpoint (`box-score-contract.ts`), every one on a paid plan.
