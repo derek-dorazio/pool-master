@@ -9,6 +9,28 @@ import type { ContestSquadFinish } from './types';
 /** The finish matrix's columns: 1st to 10th. */
 export const CHAMPIONSHIP_MATRIX_PLACES = 10;
 
+/**
+ * A squad's medals over some finishes: its 1sts, 2nds and 3rds, and its finishes in the top ten
+ * (#2022). Every medal count is this one, over whichever finishes the reader counts.
+ */
+export interface Medals {
+  firsts: number;
+  seconds: number;
+  thirds: number;
+  topTens: number;
+}
+
+/** The medals of finishes in these places, 1 best. */
+export function medalsOf(places: readonly number[]): Medals {
+  const inPlace = (place: number) => places.filter((each) => each === place).length;
+  return {
+    firsts: inPlace(1),
+    seconds: inPlace(2),
+    thirds: inPlace(3),
+    topTens: places.filter((place) => place <= CHAMPIONSHIP_MATRIX_PLACES).length,
+  };
+}
+
 /** A squad's championship year: its points and how often it finished in each place. */
 export interface ChampionshipTally {
   squadId: string;
@@ -18,8 +40,8 @@ export interface ChampionshipTally {
   finishes: number[];
   /** Finishes in 1st, 2nd or 3rd. */
   podiums: number;
-  /** Finishes in the top ten. */
-  topTens: number;
+  /** Its medals over the year's counted finishes. */
+  medals: Medals;
   /** Counted contests the squad placed in. */
   played: number;
 }
@@ -32,26 +54,25 @@ export function tallyChampionship(
   squadIds: readonly string[],
   finishes: readonly Pick<ContestSquadFinish, 'squadId' | 'place' | 'points' | 'weight'>[],
 ): ChampionshipTally[] {
-  const tallies = new Map<string, ChampionshipTally>(squadIds.map((squadId) => [squadId, {
+  const tallies = new Map<string, ChampionshipTally & { places: number[] }>(squadIds.map((squadId) => [squadId, {
     squadId,
     points: 0,
     finishes: Array.from({ length: CHAMPIONSHIP_MATRIX_PLACES }, () => 0),
     podiums: 0,
-    topTens: 0,
+    medals: medalsOf([]),
     played: 0,
+    places: [],
   }]));
   for (const finish of finishes) {
     const tally = tallies.get(finish.squadId);
     if (!tally || finish.weight === CupWeight.NOT_COUNTED) continue;
     tally.points += finish.points;
     tally.played += 1;
-    if (finish.place <= CHAMPIONSHIP_MATRIX_PLACES) {
-      tally.finishes[finish.place - 1] += 1;
-      tally.topTens += 1;
-    }
+    tally.places.push(finish.place);
+    if (finish.place <= CHAMPIONSHIP_MATRIX_PLACES) tally.finishes[finish.place - 1] += 1;
     if (finish.place <= 3) tally.podiums += 1;
   }
-  return [...tallies.values()];
+  return [...tallies.values()].map(({ places, ...tally }) => ({ ...tally, medals: medalsOf(places) }));
 }
 
 /** Ranks a championship year: more points, then more 1sts, then more 2nds; squads equal on all three share the place. */
@@ -71,11 +92,11 @@ export interface ChampionshipTileLeader {
 }
 
 const TILE_COUNTS: Record<ChampionshipTile, (tally: ChampionshipTally) => number> = {
-  [ChampionshipTile.MOST_FIRSTS]: (tally) => tally.finishes[0],
-  [ChampionshipTile.MOST_SECONDS]: (tally) => tally.finishes[1],
-  [ChampionshipTile.MOST_THIRDS]: (tally) => tally.finishes[2],
+  [ChampionshipTile.MOST_FIRSTS]: (tally) => tally.medals.firsts,
+  [ChampionshipTile.MOST_SECONDS]: (tally) => tally.medals.seconds,
+  [ChampionshipTile.MOST_THIRDS]: (tally) => tally.medals.thirds,
   [ChampionshipTile.MOST_PODIUMS]: (tally) => tally.podiums,
-  [ChampionshipTile.MOST_TOP_TENS]: (tally) => tally.topTens,
+  [ChampionshipTile.MOST_TOP_TENS]: (tally) => tally.medals.topTens,
   [ChampionshipTile.MOST_PLAYED]: (tally) => tally.played,
 };
 

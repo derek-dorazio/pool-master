@@ -240,7 +240,7 @@ export function buildSquadYear(overrides: Partial<SquadYearDto> = {}): SquadYear
 export function buildSquadHistory(overrides: Partial<SquadHistoryDto> = {}): SquadHistoryDto {
   return {
     squadId: 'team-1',
-    medals: { firsts: 4, seconds: 2, thirds: 1 },
+    medals: { firsts: 4, seconds: 2, thirds: 1, topTens: 9 },
     trophies: [
       { kind: 'CHAMPIONSHIP', year: 2025, trophy: 'RUNNER_UP', name: '2025 Derek\'s Pool Cup', cupId: null, sportLeagueId: null },
       { kind: 'CUP', year: 2025, trophy: 'CHAMPION', name: '2025 NFL Cup', cupId: 'cup-nfl', sportLeagueId: 'nfl' },

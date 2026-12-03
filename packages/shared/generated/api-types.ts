@@ -28821,14 +28821,16 @@ export interface components {
                 }[];
             };
         };
-        /** @description A squad's contest medals, all time. */
+        /** @description A squad's medals over every contest it placed in, counted toward the championship or not ("All contests"), all time. */
         SquadMedalsDto: {
-            /** @description Counted contests the squad finished 1st in, every year. */
+            /** @description Contests the squad finished 1st in, every year, counted or not. */
             firsts: number;
-            /** @description Counted contests it finished 2nd in, every year. */
+            /** @description Contests it finished 2nd in, every year, counted or not. */
             seconds: number;
-            /** @description Counted contests it finished 3rd in, every year. */
+            /** @description Contests it finished 3rd in, every year, counted or not. */
             thirds: number;
+            /** @description Contests it finished in the top ten in, every year, counted or not. */
+            topTens: number;
         };
         /** @description One trophy on a squad's shelf. */
         SquadTrophyDto: {
@@ -28860,14 +28862,16 @@ export interface components {
         SquadHistoryDto: {
             /** Format: uuid */
             squadId: string;
-            /** @description A squad's contest medals, all time. */
+            /** @description A squad's medals over every contest it placed in, counted toward the championship or not ("All contests"), all time. */
             medals: {
-                /** @description Counted contests the squad finished 1st in, every year. */
+                /** @description Contests the squad finished 1st in, every year, counted or not. */
                 firsts: number;
-                /** @description Counted contests it finished 2nd in, every year. */
+                /** @description Contests it finished 2nd in, every year, counted or not. */
                 seconds: number;
-                /** @description Counted contests it finished 3rd in, every year. */
+                /** @description Contests it finished 3rd in, every year, counted or not. */
                 thirds: number;
+                /** @description Contests it finished in the top ten in, every year, counted or not. */
+                topTens: number;
             };
             /** @description Newest year first; within a year the championship first, then cups by sports league name. */
             trophies: {
@@ -29005,14 +29009,16 @@ export interface components {
             squadHistory: {
                 /** Format: uuid */
                 squadId: string;
-                /** @description A squad's contest medals, all time. */
+                /** @description A squad's medals over every contest it placed in, counted toward the championship or not ("All contests"), all time. */
                 medals: {
-                    /** @description Counted contests the squad finished 1st in, every year. */
+                    /** @description Contests the squad finished 1st in, every year, counted or not. */
                     firsts: number;
-                    /** @description Counted contests it finished 2nd in, every year. */
+                    /** @description Contests it finished 2nd in, every year, counted or not. */
                     seconds: number;
-                    /** @description Counted contests it finished 3rd in, every year. */
+                    /** @description Contests it finished 3rd in, every year, counted or not. */
                     thirds: number;
+                    /** @description Contests it finished in the top ten in, every year, counted or not. */
+                    topTens: number;
                 };
                 /** @description Newest year first; within a year the championship first, then cups by sports league name. */
                 trophies: {

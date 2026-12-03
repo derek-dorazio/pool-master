@@ -482,7 +482,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       path: { id: league.id, squadId: memberSquadId },
     })).data)).squadHistory;
     expect(history.years.map((row) => row.year)).toEqual([SEASON]);
-    expect(history.medals).toEqual({ firsts: 1, seconds: 1, thirds: 0 });
+    expect(history.medals).toEqual({ firsts: 1, seconds: 1, thirds: 0, topTens: 2 });
     // The shared crowned cup is on the shelf; this year's running championship is not.
     expect(history.trophies.map((row) => [row.kind, row.year, row.trophy, row.name])).toEqual([
       [TrophyKind.CUP, SEASON, CupTrophy.CHAMPION, `${SEASON} World Marathon Majors (men) Cup`],

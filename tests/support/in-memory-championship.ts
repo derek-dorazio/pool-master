@@ -52,6 +52,10 @@ export class InMemoryChampionship implements ChampionshipRepository {
     return this.lastSettledAt;
   }
 
+  async findSquadPlaces(leagueId: string, squadId: string): Promise<number[]> {
+    return this.finishes.filter((finish) => finish.leagueId === leagueId && finish.squadId === squadId).map((finish) => finish.place);
+  }
+
   async hasCountedFinish(leagueId: string, year: number): Promise<boolean> {
     return this.finishes.some((finish) => finish.leagueId === leagueId && finish.championshipYear === year && finish.weight !== CupWeight.NOT_COUNTED);
   }

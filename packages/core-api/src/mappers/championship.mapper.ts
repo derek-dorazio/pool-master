@@ -22,7 +22,7 @@ export function toChampionshipStandingRowDto(row: ChampionshipStandingView): Cha
     points: row.points,
     finishes: row.finishes,
     podiums: row.podiums,
-    topTens: row.topTens,
+    topTens: row.medals.topTens,
     played: row.played,
     movement: row.movement,
   };

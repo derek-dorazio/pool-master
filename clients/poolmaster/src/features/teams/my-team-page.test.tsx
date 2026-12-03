@@ -162,7 +162,7 @@ function primeTeam({
   getSquadYearMock.mockResolvedValue(apiSuccess({ squadYear: buildSquadYear({ championship: null, cups: [] }) }));
   getChampionshipCalendarMock.mockResolvedValue(apiSuccess(buildChampionshipCalendar()));
   listContestResultsMock.mockResolvedValue(apiSuccess({ contests: [] }));
-  getSquadHistoryMock.mockResolvedValue(apiSuccess({ squadHistory: buildSquadHistory({ medals: { firsts: 0, seconds: 0, thirds: 0 }, trophies: [], years: [] }) }));
+  getSquadHistoryMock.mockResolvedValue(apiSuccess({ squadHistory: buildSquadHistory({ medals: { firsts: 0, seconds: 0, thirds: 0, topTens: 0 }, trophies: [], years: [] }) }));
   listRecordsMock.mockResolvedValue(apiSuccess({ records: [] }));
   listPerpetualTrophiesMock.mockResolvedValue(apiSuccess({ trophies: [] }));
   listContestsMock.mockResolvedValue(apiSuccess({ contests: [] }));

@@ -33601,21 +33601,25 @@ export type SquadYearResponse = {
 };
 
 /**
- * A squad's contest medals, all time.
+ * A squad's medals over every contest it placed in, counted toward the championship or not ("All contests"), all time.
  */
 export type SquadMedalsDto = {
     /**
-     * Counted contests the squad finished 1st in, every year.
+     * Contests the squad finished 1st in, every year, counted or not.
      */
     firsts: number;
     /**
-     * Counted contests it finished 2nd in, every year.
+     * Contests it finished 2nd in, every year, counted or not.
      */
     seconds: number;
     /**
-     * Counted contests it finished 3rd in, every year.
+     * Contests it finished 3rd in, every year, counted or not.
      */
     thirds: number;
+    /**
+     * Contests it finished in the top ten in, every year, counted or not.
+     */
+    topTens: number;
 };
 
 /**
@@ -33651,21 +33655,25 @@ export type SquadTrophyDto = {
 export type SquadHistoryDto = {
     squadId: string;
     /**
-     * A squad's contest medals, all time.
+     * A squad's medals over every contest it placed in, counted toward the championship or not ("All contests"), all time.
      */
     medals: {
         /**
-         * Counted contests the squad finished 1st in, every year.
+         * Contests the squad finished 1st in, every year, counted or not.
          */
         firsts: number;
         /**
-         * Counted contests it finished 2nd in, every year.
+         * Contests it finished 2nd in, every year, counted or not.
          */
         seconds: number;
         /**
-         * Counted contests it finished 3rd in, every year.
+         * Contests it finished 3rd in, every year, counted or not.
          */
         thirds: number;
+        /**
+         * Contests it finished in the top ten in, every year, counted or not.
+         */
+        topTens: number;
     };
     /**
      * Newest year first; within a year the championship first, then cups by sports league name.
@@ -33880,21 +33888,25 @@ export type SquadHistoryResponse = {
     squadHistory: {
         squadId: string;
         /**
-         * A squad's contest medals, all time.
+         * A squad's medals over every contest it placed in, counted toward the championship or not ("All contests"), all time.
          */
         medals: {
             /**
-             * Counted contests the squad finished 1st in, every year.
+             * Contests the squad finished 1st in, every year, counted or not.
              */
             firsts: number;
             /**
-             * Counted contests it finished 2nd in, every year.
+             * Contests it finished 2nd in, every year, counted or not.
              */
             seconds: number;
             /**
-             * Counted contests it finished 3rd in, every year.
+             * Contests it finished 3rd in, every year, counted or not.
              */
             thirds: number;
+            /**
+             * Contests it finished in the top ten in, every year, counted or not.
+             */
+            topTens: number;
         };
         /**
          * Newest year first; within a year the championship first, then cups by sports league name.
