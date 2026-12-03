@@ -54,6 +54,7 @@ function leaderboardFixture(entries: LeaderboardEntry[]): ContestLeaderboardResp
     sport: 'GOLF',
     participantType: 'INDIVIDUAL',
     scoringFamily: 'STROKE_PLAY',
+    boardLayout: 'FIELD',
     scoringDefinitionId: 'STROKES_TO_PAR_TOTAL',
     countingRule: { type: 'BEST_N', count: 4, pickCount: 6 },
     upsetBonus: false,

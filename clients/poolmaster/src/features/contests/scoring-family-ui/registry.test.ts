@@ -81,6 +81,7 @@ const golfLeaderboard: ContestLeaderboardResponse = {
   sport: 'GOLF',
   participantType: 'INDIVIDUAL',
   scoringFamily: 'STROKE_PLAY',
+  boardLayout: 'FIELD',
   scoringDefinitionId: 'STROKES_TO_PAR_TOTAL',
   countingRule: { type: 'BEST_N', count: 1, pickCount: 6 },
   upsetBonus: false,
