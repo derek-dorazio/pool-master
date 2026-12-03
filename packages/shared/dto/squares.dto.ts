@@ -1,7 +1,8 @@
 /**
- * A squares contest's contract (#711, plans/super-bowl-squares.md §4.1): the grid with its claimed
- * boxes, the digits once drawn, the game and its scores, and each scoring moment's winning box.
- * One read serves the claim screen and the live and Final board.
+ * A squares contest's contract (#711): the grid with its claimed boxes, the digits once drawn, the
+ * Game it is played on and its score by period, and each scoring moment's winning box. Rows are
+ * side 1's and columns side 2's (#2019). One read serves the claim screen and the live and Final
+ * board, and the API computes every score it shows.
  */
 import { z } from 'zod';
 import { ContestStatus, SQUARES_GRID_SIZE, SQUARES_PER_ENTRY_MAX } from '@poolmaster/shared/domain';
@@ -39,15 +40,36 @@ export const SquaresDigitsDtoSchema = z.object({
 export type SquaresDigitsDto = z.infer<typeof SquaresDigitsDtoSchema>;
 
 export const SquaresWinnerDtoSchema = z.object({
-  periodNumber: z.number().int().min(1).describe('The scoring moment: 1 to the game\'s period count, the last being the final score, overtime included.'),
-  rowScore: z.number().int().min(0).describe('Side 1\'s score at that moment, whose last digit picks the row.'),
-  columnScore: z.number().int().min(0).describe('Side 2\'s score at that moment, whose last digit picks the column.'),
+  periodNumber: z.number().int().min(1).describe('The scoring moment: 1 to the Game\'s period count, the last being the final score, overtime included.'),
+  isFinal: z.boolean().describe('Whether the moment is the final score, overtime included, rather than a period\'s end.'),
+  rowScore: z.number().int().min(0).nullable().describe('Side 1\'s score at that moment, as the Game has it now, whose last digit picks the row; null when a correction since has taken the moment\'s score away.'),
+  columnScore: z.number().int().min(0).nullable().describe('Side 2\'s score at that moment, as `rowScore`.'),
   rowIndex: gridIndex.describe('The winning box\'s row: where side 1\'s last digit is.'),
   columnIndex: gridIndex.describe('The winning box\'s column: where side 2\'s last digit is.'),
   contestEntryId: z.uuid().nullable().describe('The entry holding the winning box; null when nobody claimed it ("No winner").'),
   entryName: z.string().nullable().describe('That entry\'s name; null with no entry.'),
 }).describe('One scoring moment\'s winning box.');
 export type SquaresWinnerDto = z.infer<typeof SquaresWinnerDtoSchema>;
+
+const SquaresScoreLineDtoSchema = z.object({
+  periods: z.array(z.number().int().min(0).nullable()).describe('The side\'s points in each period, first to last; null for a period not started. The last includes overtime.'),
+  total: z.number().int().min(0).nullable().describe('The side\'s score so far; null before kickoff.'),
+}).describe('One side\'s points by period in the contest\'s Game.');
+export type SquaresScoreLineDto = z.infer<typeof SquaresScoreLineDtoSchema>;
+
+const SquaresScoreLinesDtoSchema = z.object({
+  row: SquaresScoreLineDtoSchema.describe('Side 1\'s line, the side down the rows.'),
+  column: SquaresScoreLineDtoSchema.describe('Side 2\'s line, the side across the columns.'),
+  livePeriodNumber: z.number().int().min(1).nullable().describe('The period being played while the Game is live; null before kickoff and once it is over.'),
+}).describe('The contest\'s Game\'s score by period.');
+export type SquaresScoreLinesDto = z.infer<typeof SquaresScoreLinesDtoSchema>;
+
+const SquaresLiveBoxDtoSchema = z.object({
+  periodNumber: z.number().int().min(1).describe('The period being played.'),
+  rowIndex: gridIndex.describe('The row of side 1\'s score now.'),
+  columnIndex: gridIndex.describe('The column of side 2\'s score now.'),
+}).describe('The box that would win the period being played if it ended now.');
+export type SquaresLiveBoxDto = z.infer<typeof SquaresLiveBoxDtoSchema>;
 
 export const SquaresEntryDtoSchema = z.object({
   contestEntryId: z.uuid(),
@@ -64,7 +86,10 @@ export const SquaresBoardResponseSchema = z.object({
   contestStatus: z.enum(ContestStatus),
   maxSquaresPerEntry: z.number().int().min(1).max(SQUARES_PER_ENTRY_MAX).describe('How many boxes one entry may claim.'),
   periods: SlotPeriodsDtoSchema.describe('The periods the game is played in, its slot\'s (four quarters, or two halves in men\'s college basketball): a scoring moment ends each period, the last being the final score.'),
-  game: SportEventRoundMatchDtoSchema.describe('The game the contest is played on, with its score at the end of each period and its final result.'),
+  game: SportEventRoundMatchDtoSchema.describe('The match the contest\'s Game is a Game of, with its sides and every Game.'),
+  sportEventRoundMatchGameId: z.uuid().describe('The Game the contest is played on: one of `game.games`.'),
+  scoreLines: SquaresScoreLinesDtoSchema.describe('The Game\'s score by period, computed from its period scores.'),
+  liveBox: SquaresLiveBoxDtoSchema.nullable().describe('The box winning the period being played by the score now; null unless the digits are drawn and the Game is live with a score.'),
   rowTeamName: z.string().nullable().describe('Side 1\'s team, down the side; null until it is known.'),
   columnTeamName: z.string().nullable().describe('Side 2\'s team, across the top; null until it is known.'),
   claimsOpen: z.boolean().describe('Whether boxes can be claimed and cleared now: the contest is OPEN, its digits are not drawn and the game has not kicked off.'),
@@ -84,6 +109,9 @@ export type ClaimSquaresBoxRequest = z.infer<typeof ClaimSquaresBoxRequestSchema
 registerSchema('SquaresBoxDto', SquaresBoxDtoSchema);
 registerSchema('SquaresDigitsDto', SquaresDigitsDtoSchema);
 registerSchema('SquaresWinnerDto', SquaresWinnerDtoSchema);
+registerSchema('SquaresScoreLineDto', SquaresScoreLineDtoSchema);
+registerSchema('SquaresScoreLinesDto', SquaresScoreLinesDtoSchema);
+registerSchema('SquaresLiveBoxDto', SquaresLiveBoxDtoSchema);
 registerSchema('SquaresEntryDto', SquaresEntryDtoSchema);
 registerSchema('SquaresBoardResponse', SquaresBoardResponseSchema);
 registerSchema('ClaimSquaresBoxRequest', ClaimSquaresBoxRequestSchema);

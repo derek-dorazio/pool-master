@@ -97,7 +97,7 @@ const CONTEST_INCLUDE = {
     orderBy: COVERED_SLOT_ORDER,
   },
   draw: { select: { drawnAt: true } },
-  squaresGame: { select: { sportEventRoundMatchGameId: true, game: { select: { sportEventRoundMatchId: true } } } },
+  squaresGame: { select: { sportEventRoundMatchGameId: true } },
   squaresDraw: { select: { drawnAt: true } },
 } as const;
 
@@ -222,6 +222,24 @@ export class PrismaContestRepository implements ContestRepository {
     const rows = await this.prisma.contest.findMany({
       where: {
         ...coversEventWhere(sportEventId),
+        ...((filter?.statuses || filter?.excludeStatuses?.length) && {
+          status: {
+            ...(filter.statuses && { in: [...filter.statuses] }),
+            ...(filter.excludeStatuses?.length && { notIn: [...filter.excludeStatuses] }),
+          },
+        }),
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      include: CONTEST_INCLUDE,
+    });
+    return rows.map(mapToContest);
+  }
+
+  async findSquaresOnGames(gameIds: readonly string[], filter?: ContestStatusFilter): Promise<Contest[]> {
+    if (gameIds.length === 0) return [];
+    const rows = await this.prisma.contest.findMany({
+      where: {
+        squaresGame: { sportEventRoundMatchGameId: { in: [...gameIds] } },
         ...((filter?.statuses || filter?.excludeStatuses?.length) && {
           status: {
             ...(filter.statuses && { in: [...filter.statuses] }),
@@ -551,7 +569,7 @@ function mapToContest(row: {
   status: ContestStatus;
   contestType: ContestType;
   draw?: { drawnAt: Date } | null;
-  squaresGame?: { sportEventRoundMatchGameId: string; game: { sportEventRoundMatchId: string } } | null;
+  squaresGame?: { sportEventRoundMatchGameId: string } | null;
   squaresDraw?: { drawnAt: Date } | null;
   openedAt: Date | null;
   endsAt: Date | null;
@@ -577,9 +595,7 @@ function mapToContest(row: {
     endsAt: row.endsAt ?? undefined,
     // A contest has at most one of the two draws: a random draw's deal or squares' digits.
     drawnAt: row.draw?.drawnAt ?? row.squaresDraw?.drawnAt ?? undefined,
-    squaresGame: row.squaresGame
-      ? { sportEventRoundMatchGameId: row.squaresGame.sportEventRoundMatchGameId, sportEventRoundMatchId: row.squaresGame.game.sportEventRoundMatchId }
-      : undefined,
+    squaresGame: row.squaresGame ? { sportEventRoundMatchGameId: row.squaresGame.sportEventRoundMatchGameId } : undefined,
     sportLeagueSeasonId: row.sportLeagueSeasonId,
     championshipYear: row.championshipYear,
     createdAt: row.createdAt,

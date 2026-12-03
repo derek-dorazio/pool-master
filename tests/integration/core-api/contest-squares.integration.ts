@@ -16,6 +16,7 @@ import { ParticipantType, Sport } from '@poolmaster/shared/domain';
 import {
   PrismaContestEntryRepository,
   PrismaContestRepository,
+  PrismaSportEventRoundMatchRepository,
   PrismaSquaresRepository,
 } from '../../../packages/core-api/src/adapters';
 import { freshEventEdition } from '../../support/event-edition';
@@ -24,6 +25,7 @@ import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { oneEventSlotId } from '../../support/test-slots';
 import { createMatchRow } from '../../support/match-rows';
+import { PrismaContestResettleRepository } from '../../../packages/core-api/src/adapters/prisma-contest-resettle-repository';
 import { contestOnEvents, entrySlotIdsOfRow, entrySlotsCreate } from '../../support/contest-rows';
 
 beforeAll(() => setupIntegrationTests());
@@ -31,6 +33,12 @@ afterAll(async () => {
   await cleanupTestData();
   await teardownIntegrationTests();
 });
+
+/** A covered slot row, which every fixture contest has. */
+function expectSlot<T>(row: T | null): T {
+  if (row === null) throw new Error('The fixture contest covers no slot');
+  return row;
+}
 
 const IN_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 const DRAWN_AT = new Date('2030-02-01T12:00:00.000Z');
@@ -113,16 +121,73 @@ const drawOf = (fixture: SquaresFixture) => ({
 });
 
 describe('PrismaContestRepository on a squares contest', () => {
-  it('reads the contest\'s Game with its match, and reads it as drawn once its digits are drawn', async () => {
+  it('reads the contest\'s Game by its id alone, and reads it as drawn once its digits are drawn', async () => {
     const fixture = await seedSquaresContest();
     const contests = new PrismaContestRepository(getAppPrisma());
 
-    expect(await contests.findById(fixture.contestId)).toMatchObject({ squaresGame: { sportEventRoundMatchGameId: fixture.gameOneId, sportEventRoundMatchId: fixture.gameId } });
+    expect((await contests.findById(fixture.contestId))?.squaresGame).toEqual({ sportEventRoundMatchGameId: fixture.gameOneId });
     expect((await contests.findById(fixture.contestId))?.drawnAt).toBeUndefined();
 
     await new PrismaSquaresRepository(getAppPrisma()).recordDraw(drawOf(fixture));
 
     expect((await contests.findById(fixture.contestId))?.drawnAt).toEqual(DRAWN_AT);
+  });
+});
+
+describe('the slots squares are played on', () => {
+  it('refuses a series slot or a regular-season week made squares-eligible in the database: squares are played on single postseason games only', async () => {
+    const prisma = getPrisma();
+    const series = await prisma.sportLeagueCompetitionSlot.findFirstOrThrow({ where: { seriesFormat: 'BEST_OF' }, select: { id: true } });
+    const week = await prisma.sportLeagueCompetitionSlot.findFirstOrThrow({ where: { slotKind: 'WEEK', seriesFormat: 'SINGLE_GAME' }, select: { id: true } });
+
+    for (const { id } of [series, week]) {
+      // poolmaster-allow-query-in-loop: one refused write per slot shape
+      await expect(prisma.sportLeagueCompetitionSlot.update({ where: { id }, data: { squaresEligible: true } }))
+        .rejects.toThrow(/sport_league_competition_slots_squares_single_game_check/);
+    }
+  });
+
+  it('offers squares on no regular-season week: no week is squares-eligible and no squares template covers one', async () => {
+    const prisma = getPrisma();
+
+    await expect(prisma.sportLeagueCompetitionSlot.count({ where: { slotKind: 'WEEK', squaresEligible: true } })).resolves.toBe(0);
+    await expect(prisma.contestConfigTemplateSlot.count({ where: { template: { contestType: 'SQUARES' }, definition: { slotKind: 'WEEK' } } })).resolves.toBe(0);
+  });
+});
+
+describe('the squares contests played on a Game', () => {
+  it('finds the squares contests on the named Games, kept to the statuses asked for, and none on another Game', async () => {
+    const open = await seedSquaresContest();
+    const settled = await seedSquaresContest();
+    const prisma = getPrisma();
+    await prisma.contest.update({ where: { id: settled.contestId }, data: { status: 'COMPLETED' } });
+    const contests = new PrismaContestRepository(getAppPrisma());
+    const ids = async (gameIds: string[], filter?: Parameters<PrismaContestRepository['findSquaresOnGames']>[1]) =>
+      (await contests.findSquaresOnGames(gameIds, filter)).map((contest) => contest.id).sort();
+
+    expect(await ids([open.gameOneId, settled.gameOneId])).toEqual([open.contestId, settled.contestId].sort());
+    expect(await ids([open.gameOneId, settled.gameOneId], { statuses: ['COMPLETED'] })).toEqual([settled.contestId]);
+    expect(await ids([open.gameOneId, settled.gameOneId], { excludeStatuses: ['COMPLETED'] })).toEqual([open.contestId]);
+    expect(await ids([randomUUID()])).toEqual([]);
+  });
+
+  it('narrows a slot\'s Re-settle candidates to its Final squares contests when asked, for a slot still being played', async () => {
+    const settled = await seedSquaresContest();
+    const prisma = getPrisma();
+    await prisma.contest.update({ where: { id: settled.contestId }, data: { status: 'COMPLETED' } });
+    const seasonSlotId = expectSlot(await prisma.contestSeasonSlot.findFirst({ where: { contestId: settled.contestId }, select: { sportLeagueSeasonCompetitionSlotId: true } })).sportLeagueSeasonCompetitionSlotId;
+    const resettles = new PrismaContestResettleRepository(getAppPrisma());
+
+    expect((await resettles.findCandidates(seasonSlotId, { contestType: 'SQUARES', status: 'COMPLETED' })).map((candidate) => candidate.contestId)).toEqual([settled.contestId]);
+    expect(await resettles.findCandidates(seasonSlotId, { contestType: 'PICK_EM', status: 'COMPLETED' })).toEqual([]);
+  });
+
+  it('reads a Game\'s match by the Game\'s id, and none for an id no Game has', async () => {
+    const fixture = await seedSquaresContest();
+    const matches = new PrismaSportEventRoundMatchRepository(getAppPrisma());
+
+    expect((await matches.findByGameId(fixture.gameOneId))?.id).toBe(fixture.gameId);
+    expect(await matches.findByGameId(randomUUID())).toBeNull();
   });
 });
 
@@ -360,11 +425,11 @@ describe('PrismaSquaresRepository frozen winners', () => {
     const squares = new PrismaSquaresRepository(getAppPrisma());
     const [first, second] = fixture.entryIds;
     const winner = (periodNumber: number, contestEntryId: string | null) => ({
-      contestId: fixture.contestId, periodNumber, homeScore: periodNumber * 7, awayScore: 3, rowIndex: 3, columnIndex: periodNumber, contestEntryId, settledAt: DRAWN_AT,
+      contestId: fixture.contestId, periodNumber, isFinal: periodNumber === 4, rowIndex: 3, columnIndex: periodNumber, contestEntryId, settledAt: DRAWN_AT,
     });
     await squares.replaceWinners(fixture.contestId, [winner(2, first), winner(1, second)]);
     await squares.replaceWinners(fixture.contestId, [winner(4, null), winner(1, first)]);
 
-    expect((await squares.findWinners(fixture.contestId)).map((each) => [each.periodNumber, each.contestEntryId])).toEqual([[1, first], [4, null]]);
+    expect((await squares.findWinners(fixture.contestId)).map((each) => [each.periodNumber, each.isFinal, each.contestEntryId])).toEqual([[1, false, first], [4, true, null]]);
   });
 });

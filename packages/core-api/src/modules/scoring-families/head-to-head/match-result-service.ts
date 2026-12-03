@@ -115,7 +115,7 @@ export interface MatchResultServiceDeps {
    */
   contestActivation: Pick<EventLifecycleService, 'activateContestsPastCutoff'>;
   /** What follows each result and score it writes (#1946): the app's one map. */
-  domainEvents: Pick<DomainEvents, 'collect'>;
+  domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>;
   /** Raises a result corrected on a completed Match whose slot has settled, for a root admin (18.B). */
   settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled'>;
   now?: () => Date;
@@ -333,10 +333,13 @@ export class MatchResultService {
     const loserTeam = match.sides.find((side) => side.sideNumber !== input.winnerSideNumber)?.sportEventParticipantId ?? null;
     const sideFills = input.winnerSideNumber === null ? [] : [this.advance(bracket, match, winnerTeam), loserAdvance(match, loserTeam)].flatMap((fill) => (fill === null ? [] : [fill]));
     // Raised before the write (SettledSlotCorrections says why).
-    if (corrects) await this.deps.settledSlots.raiseIfSettled(sportEvent.id, [match.slot.seasonSlotId]);
+    if (corrects) {
+      const changedGames = result.gameOne === null ? [] : [{ id: result.gameOne.gameId, seasonSlotId: match.slot.seasonSlotId }];
+      await this.deps.settledSlots.raiseIfSettled(sportEvent.id, [match.slot.seasonSlotId], changedGames);
+    }
     // The game is decided: what follows (its squares contests' settling, the boards' rebuild) is
     // written with its result.
-    const jobs = await this.decided(sportEventId, match.id, now);
+    const jobs = await this.decided(sportEventId, match.id, result.gameOne === null ? [] : [result.gameOne.gameId], now);
     const after = await this.write(sportEventId, bracket, result, sideFills, jobs.jobs);
     jobs.queued();
     this.deps.logger?.info({ sportEventId, ...place, winnerSideNumber: input.winnerSideNumber, ending, winnerChanges, corrects }, 'Saved a match result');
@@ -381,9 +384,14 @@ export class MatchResultService {
       );
     }
     // Only an admin cancels a match.
-    const result: MatchResultWrite = { id: match.id, status: MatchStatus.CANCELLED, ending: MatchEnding.PLAYED, completedAt: null, outcomes: pendingOutcomes(match), gameOne: null };
+    // A single game's Game 1 is cancelled with it, with no score (#2019).
+    const gameOne = match.slot.seriesGames === 1 ? gameNumbered(match, 1) : null;
+    const result: MatchResultWrite = {
+      id: match.id, status: MatchStatus.CANCELLED, ending: MatchEnding.PLAYED, completedAt: null, outcomes: pendingOutcomes(match),
+      gameOne: gameOne === null ? null : { gameId: gameOne.id, scores: [] },
+    };
     // A squares contest on the game ends Final with no scores (#711, #743), in a job written with it.
-    const jobs = await this.decided(sportEventId, match.id, this.deps.now?.() ?? new Date());
+    const jobs = await this.decided(sportEventId, match.id, gameOne === null ? [] : [gameOne.id], this.deps.now?.() ?? new Date());
     const after = await this.write(sportEventId, bracket, result, [], jobs.jobs);
     jobs.queued();
     this.deps.logger?.info({ sportEventId, ...place }, 'Cancelled a game');
@@ -421,8 +429,13 @@ export class MatchResultService {
     const now = this.deps.now?.() ?? new Date();
     // A quarter entered after the result may be the last one a squares contest waits for: its
     // settling job is written with the score.
-    const jobs = match.status === MatchStatus.COMPLETED ? await this.decided(sportEventId, match.id, now) : await this.rebuild(sportEventId);
-    await this.deps.matches.saveGamePeriodScores(periodPointsWrite(match, periodNumber, input), jobs.jobs);
+    const write = periodPointsWrite(match, periodNumber, input);
+    // A period score changed after the Game was decided may move a settled squares contest's box (#2019).
+    if (match.status === MatchStatus.COMPLETED) {
+      await this.deps.settledSlots.raiseIfSettled(sportEventId, [], [{ id: write.gameId, seasonSlotId: match.slot.seasonSlotId }]);
+    }
+    const jobs = match.status === MatchStatus.COMPLETED ? await this.decided(sportEventId, match.id, [write.gameId], now) : await this.rebuild(sportEventId);
+    await this.deps.matches.saveGamePeriodScores(write, jobs.jobs);
     jobs.queued();
     this.deps.logger?.info({ sportEventId, ...place, periodNumber }, 'Saved a period score');
     // A scored period means the game is under way: a squares contest on it goes live (#711).
@@ -508,9 +521,15 @@ export class MatchResultService {
     return after;
   }
 
-  /** What follows a game's being decided (#711, #1946), for the write deciding it to carry. */
-  private decided(sportEventId: string, sportEventRoundMatchId: string, decidedAt: Date): Promise<JobsForWrite> {
-    return this.deps.domainEvents.collect({ type: DomainEventType.GAME_DECIDED, sportEventId, sportEventRoundMatchId, decidedAt });
+  /**
+   * What follows a match's being decided (#711, #1946), and each of the Games the write decides
+   * with it (#2019): a single game's Game 1, never a series' Games, which the score sync decides.
+   */
+  private async decided(sportEventId: string, sportEventRoundMatchId: string, gameIds: readonly string[], decidedAt: Date): Promise<JobsForWrite> {
+    return this.deps.domainEvents.collectAll([
+      { type: DomainEventType.GAME_DECIDED, sportEventId, sportEventRoundMatchId, decidedAt },
+      ...gameIds.map((sportEventRoundMatchGameId) => ({ type: DomainEventType.MATCH_GAME_DECIDED, sportEventId, sportEventRoundMatchGameId, decidedAt })),
+    ]);
   }
 
   /** What follows a change to a game that decides nothing: the boards' rebuild (#1466). */

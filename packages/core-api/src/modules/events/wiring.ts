@@ -79,7 +79,7 @@ function createSettledSlotCorrections(
   findings: Pick<ProviderSyncFindingService, 'raise'>,
   logger?: FastifyBaseLogger,
 ): SettledSlotCorrections {
-  return new SettledSlotCorrections({ slots: new PrismaSlotStatusRepository(prisma), findings, logger });
+  return new SettledSlotCorrections({ slots: new PrismaSlotStatusRepository(prisma), contests: new PrismaContestRepository(prisma), findings, logger });
 }
 
 /** Stroke-play round results, from the feed and the test-event admin (#2008). */
@@ -165,7 +165,7 @@ export interface SportEventServices {
 
 export function createMatchResultService(
   prisma: PrismaClient,
-  domainEvents: Pick<DomainEvents, 'collect'>,
+  domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>,
   /** The app's event lifecycle, so a result that passes a contest's cutoff puts it live with its email (#1954). */
   contestActivation: Pick<EventLifecycleService, 'activateContestsPastCutoff'>,
   /** Where a result corrected after its slot completed is raised (18.B). */
@@ -190,7 +190,7 @@ export function createMatchResultService(
 export function createGameScoreWriterDeps(
   prisma: PrismaClient,
   providerId: string,
-  domainEvents: Pick<DomainEvents, 'collect'>,
+  domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>,
   contestActivation: Pick<EventLifecycleService, 'activateContestsPastCutoff'>,
   findings: Pick<ProviderSyncFindingService, 'raise'>,
   logger?: FastifyBaseLogger,
@@ -251,7 +251,7 @@ export function createSportEventServices(
   logger: FastifyBaseLogger | undefined,
   lifecycle: EventLifecycleService,
   /** What follows each results, field or game write (#1946): the app's one map, built in index.ts. */
-  domainEvents: Pick<DomainEvents, 'collect'>,
+  domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>,
   /** Where an event's bracket seat findings are raised (#2182): the app's one findings service. */
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveLeagueValuesOfProvider'>,
   /**
@@ -357,7 +357,7 @@ export function createEventLifecycleService(
   prisma: PrismaClient,
   options: {
     /** What follows a status change or a moved start (#1946): the app's one map, built in index.ts. */
-    domainEvents: Pick<DomainEvents, 'collect' | 'collectEach'>;
+    domainEvents: Pick<DomainEvents, 'collect' | 'collectEach' | 'collectAll'>;
     logger?: FastifyBaseLogger;
     contestSettlement: FinishedSportEventSettlement;
     /** Where a finished slot's job queues a settle job per contest covering it (18.A). */

@@ -413,7 +413,11 @@
     "SetContestCupWeightRequest": "#2023 (20c): cup weights removed; every contest counts x1",
     "setContestCupWeight": "#2023 (20c): cup weights removed; every contest counts x1",
     "EditContestCupWeightPage": "#2023 (20c): cup weights removed; every contest counts x1",
-    "buildLeagueAdminContestCupWeightPath": "#2023 (20c): cup weights removed; every contest counts x1"
+    "buildLeagueAdminContestCupWeightPath": "#2023 (20c): cup weights removed; every contest counts x1",
+    "squaresScoreByPeriod": "#2019 (18c): SquaresBoardDto.scoreLines, read from the Game by the API",
+    "SquaresScoreByPeriod": "#2019 (18c): SquaresScoreLinesDto",
+    "SquaresPeriodScoreLine": "#2019 (18c): SquaresScoreLineDto",
+    "regulationPeriodScores": "#2019 (18c): squaresScoringMoments / squaresScoreLines in the shared domain"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -519,8 +523,8 @@
   "homeSpread": 0,
   "predictedHome": 0,
   "predictedAway": 0,
-  "MatchSide": 21,
-  "sideNumberOfMatchSide": 10,
+  "MatchSide": 16,
+  "sideNumberOfMatchSide": 5,
   "matchSideOfSideNumber": 0,
   "teamOnMatchSide": 0,
   "SportEventParticipantRound": 0,
@@ -827,5 +831,9 @@
   "SetContestCupWeightRequest": 0,
   "setContestCupWeight": 0,
   "EditContestCupWeightPage": 0,
-  "buildLeagueAdminContestCupWeightPath": 0
+  "buildLeagueAdminContestCupWeightPath": 0,
+  "squaresScoreByPeriod": 0,
+  "SquaresScoreByPeriod": 0,
+  "SquaresPeriodScoreLine": 0,
+  "regulationPeriodScores": 0
 }

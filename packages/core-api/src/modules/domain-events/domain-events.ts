@@ -38,6 +38,13 @@ export class DomainEvents {
     return this.forWrite(await this.jobsOf(event));
   }
 
+  /** The jobs that follow several events one write describes, in order, with one wake once it has committed. */
+  async collectAll(events: readonly DomainEvent[]): Promise<JobsForWrite> {
+    const jobs: BackgroundJobRequest[] = [];
+    for (const event of events) jobs.push(...await this.jobsOf(event));
+    return this.forWrite(jobs);
+  }
+
   /**
    * The jobs of several events for one guarded batch write, by the subject each event is about
    * (`subjectOf`, a contest's id for a contest's change): collected before the write, and handed

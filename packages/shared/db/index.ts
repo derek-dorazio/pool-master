@@ -265,4 +265,4 @@ export type {
   RatingWindowSide,
   RatingWrite,
 } from './player-rating-ports';
-export type { ContestResettleRepository, ResettleCandidate } from './contest-resettle-ports';
+export type { ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter } from './contest-resettle-ports';

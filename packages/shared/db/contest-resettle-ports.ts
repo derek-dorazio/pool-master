@@ -4,7 +4,7 @@
  * of its own: its jobs' rows are its record, and `Contest.resettledAt` is when each contest was
  * last settled again.
  */
-import type { BackgroundJobRequest, ContestType } from '../domain';
+import type { BackgroundJobRequest, ContestStatus, ContestType } from '../domain';
 
 /** A contest covering the slot, as Re-settle lists it: every one but a DRAFT, which never settled. */
 export interface ResettleCandidate {
@@ -20,9 +20,19 @@ export interface ResettleCandidate {
   resettledAt: Date | null;
 }
 
+/** The one type and status a Re-settle's candidates are narrowed to. */
+export interface ResettleCandidateFilter {
+  contestType: ContestType;
+  status: ContestStatus;
+}
+
 export interface ContestResettleRepository {
-  /** The contests covering the slot that a Re-settle would reach, with whether each one's year closed. */
-  findCandidates(seasonSlotId: string): Promise<ResettleCandidate[]>;
+  /**
+   * The contests covering the slot that a Re-settle would reach, with whether each one's year
+   * closed, optionally only those of one type in one status: a slot still in play reaches only its
+   * COMPLETED squares contests, which settled with their Game (#2019).
+   */
+  findCandidates(seasonSlotId: string, only?: ResettleCandidateFilter): Promise<ResettleCandidate[]>;
   /** When a Re-settle last settled the contest again; null for one never re-settled or gone. */
   findResettledAt(contestId: string): Promise<Date | null>;
   /** Records that a Re-settle settled the contest again at `resettledAt`, with the jobs that follow, all or none. */

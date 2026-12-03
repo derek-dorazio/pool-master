@@ -5,7 +5,7 @@
  */
 import { expect, jest } from '@jest/globals';
 import type { ContestResettleRepository, ResettleCandidate, SlotStatusState } from '@poolmaster/shared/db';
-import { BackgroundJobType, ContestType, SeasonSlotStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, ContestType, SeasonSlotStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { SlotResettleService } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
@@ -78,12 +78,34 @@ describe('a root admin\'s Re-settle of a slot', () => {
     expect(queuedJobs(enqueueAll).map((job) => [job.type, job.payload])).toEqual([[BackgroundJobType.RESETTLE_SLOT_CONTESTS, slotPayload]]);
   });
 
-  it('refuses a slot the event does not cover with 404 SEASON_SLOT_NOT_FOUND, and one not COMPLETED with 409 SEASON_SLOT_NOT_COMPLETED, queueing nothing', async () => {
-    const live = setup({ status: SeasonSlotStatus.IN_PROGRESS });
+  it('refuses a slot the event does not cover with 404 SEASON_SLOT_NOT_FOUND, and one not COMPLETED with no settled squares contest with 409 SEASON_SLOT_NOT_COMPLETED, queueing nothing', async () => {
+    const live = setup({ status: SeasonSlotStatus.IN_PROGRESS, candidates: [] });
 
     await expect(live.service.resettle({ sportEventId: EVENT, seasonSlotId: 'other-slot', actorUserId: ADMIN })).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND', statusCode: 404 });
     await expect(live.service.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN })).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_COMPLETED', statusCode: 409 });
     expect(live.enqueueAll).not.toHaveBeenCalled();
+  });
+
+  it('re-settles a slot still in play that has a COMPLETED squares contest on one of its Games, reaching only those contests, never a pick\'em still being played', async () => {
+    const squares = { ...candidate('squares-a'), contestType: ContestType.SQUARES };
+    const live = setup({ status: SeasonSlotStatus.IN_PROGRESS, candidates: [squares] });
+
+    const plan = await live.service.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN });
+    await live.service.resettleSlotContests(slotPayload);
+
+    expect(plan.contests.map((contest) => contest.contestId)).toEqual(['squares-a']);
+    expect(live.resettles.findCandidates.mock.calls).toEqual([
+      [SLOT, { contestType: ContestType.SQUARES, status: ContestStatus.COMPLETED }],
+      [SLOT, { contestType: ContestType.SQUARES, status: ContestStatus.COMPLETED }],
+    ]);
+  });
+
+  it('reaches every contest covering a COMPLETED slot, unnarrowed', async () => {
+    const done = setup();
+
+    await done.service.preview(EVENT, SLOT);
+
+    expect(done.resettles.findCandidates.mock.calls).toEqual([[SLOT]]);
   });
 
   it('refuses with 409 CHAMPIONSHIP_YEAR_CLOSED when every contest covering the slot is in a closed year, but re-settles a slot no contest covers', async () => {

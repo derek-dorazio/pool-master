@@ -506,6 +506,11 @@ export class InMemoryContestWorld {
           contest.sportEventIds.includes(sportEventId)
           && (!filter?.statuses || filter.statuses.includes(contest.status))
           && (!filter?.excludeStatuses || !filter.excludeStatuses.includes(contest.status))),
+      findSquaresOnGames: async (gameIds, filter) =>
+        [...this.contests.values()].filter((contest) =>
+          contest.squaresGame !== undefined && gameIds.includes(contest.squaresGame.sportEventRoundMatchGameId)
+          && (!filter?.statuses || filter.statuses.includes(contest.status))
+          && (!filter?.excludeStatuses || !filter.excludeStatuses.includes(contest.status))),
       findIdsCoveringSeasonSlot: async (seasonSlotId, filter) =>
         [...this.contests.values()].filter((contest) =>
           contest.coveredSlots.some((slot) => slot.seasonSlotId === seasonSlotId)

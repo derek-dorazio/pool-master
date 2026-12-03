@@ -1,10 +1,13 @@
 /**
  * The one step every result writer takes before changing a result (18.B): a change in a Season
- * slot that has COMPLETED raises RESULT_CHANGED_AFTER_SETTLEMENT for that slot, in one slot read.
+ * slot that has COMPLETED raises RESULT_CHANGED_AFTER_SETTLEMENT for that slot, in one slot read,
+ * and so does a change to a Game a COMPLETED squares contest was played on, whatever its slot's
+ * status (#2019), in one more read of those contests.
  */
 import { expect } from '@jest/globals';
 import { MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus } from '@poolmaster/shared/domain';
 import type { SlotStatusState } from '@poolmaster/shared/db';
+import type { Contest } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
 import { fakeLogger } from '../../support/fake-logger';
 import { SettledSlotCorrections } from '../../../packages/core-api/src/modules/scoring-families/settled-slot-corrections';
@@ -13,12 +16,18 @@ const slot = (seasonSlotId: string, status: SeasonSlotStatus): SlotStatusState =
   seasonSlotId, seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED],
 });
 
-function setup(slots: SlotStatusState[]) {
+function setup(slots: SlotStatusState[], settledSquaresGameIds: readonly string[] = []) {
   const reads: string[] = [];
   const raised: ProviderSyncFindingRaise[] = [];
   const logger = fakeLogger();
   const step = new SettledSlotCorrections({
     logger,
+    contests: {
+      findSquaresOnGames: (gameIds, filter) => {
+        reads.push(`squares:${gameIds.join(',')}:${filter?.statuses?.join(',') ?? ''}`);
+        return Promise.resolve(gameIds.filter((id) => settledSquaresGameIds.includes(id)).map((id) => ({ id: `contest-on-${id}`, squaresGame: { sportEventRoundMatchGameId: id } }) as Contest));
+      },
+    },
     slots: { findBySportEvent: (sportEventId) => { reads.push(sportEventId); return Promise.resolve(slots); } },
     findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } },
   });
@@ -54,6 +63,24 @@ describe('SettledSlotCorrections', () => {
     expect(raised).toEqual([]);
   });
 
+  it('raises for the slot of a changed Game a COMPLETED squares contest was played on while the slot is still being played, in one read of the Games\' contests', async () => {
+    const { step, reads, raised } = setup([slot('finals', SeasonSlotStatus.IN_PROGRESS)], ['game-3']);
+
+    await step.raiseIfSettled('event-1', [], [{ id: 'game-3', seasonSlotId: 'finals' }, { id: 'game-4', seasonSlotId: 'finals' }]);
+
+    expect(reads).toEqual(['squares:game-3,game-4:COMPLETED', 'event-1']);
+    expect(raised).toEqual([expect.objectContaining({ kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT, seasonSlotId: 'finals' })]);
+  });
+
+  it('raises nothing, and reads no slot, for a changed Game no settled squares contest was played on in a slot still being played', async () => {
+    const { step, reads, raised } = setup([slot('finals', SeasonSlotStatus.IN_PROGRESS)]);
+
+    await step.raiseIfSettled('event-1', [], [{ id: 'game-3', seasonSlotId: 'finals' }]);
+
+    expect(reads).toEqual(['squares:game-3:COMPLETED']);
+    expect(raised).toEqual([]);
+  });
+
   it('reads no slot and raises nothing when no result changed', async () => {
     const { step, reads, raised } = setup([slot('week-1', SeasonSlotStatus.COMPLETED)]);
 
@@ -65,6 +92,7 @@ describe('SettledSlotCorrections', () => {
 
   it('stops before the write when the raise fails, so the failure reaches the writer', async () => {
     const step = new SettledSlotCorrections({
+      contests: { findSquaresOnGames: () => Promise.resolve([]) },
       slots: { findBySportEvent: () => Promise.resolve([slot('week-1', SeasonSlotStatus.COMPLETED)]) },
       findings: { raise: () => Promise.reject(new Error('findings write failed')) },
     });
