@@ -5,7 +5,7 @@
 import { Prisma, type LeagueInvitation as PrismaLeagueInvitation, type PrismaClient } from '@prisma/client';
 import type { LeagueInvitationRepository } from '@poolmaster/shared/db';
 import type { LeagueInvitation } from '@poolmaster/shared/domain';
-import { InvitationStatus as SharedInvitationStatus, InviteType as SharedInviteType } from '@poolmaster/shared/domain';
+import { InvitationStatus as SharedInvitationStatus } from '@poolmaster/shared/domain';
 
 export class PrismaLeagueInvitationRepository implements LeagueInvitationRepository {
   constructor(private readonly prisma: PrismaClient | Prisma.TransactionClient) {}
@@ -19,10 +19,7 @@ export class PrismaLeagueInvitationRepository implements LeagueInvitationReposit
     const rows = await this.prisma.leagueInvitation.findMany({
       where: {
         leagueId,
-        OR: [
-          { status: SharedInvitationStatus.PENDING },
-          { status: SharedInvitationStatus.EXPIRED, inviteType: SharedInviteType.EMAIL },
-        ],
+        status: SharedInvitationStatus.PENDING,
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -82,7 +79,10 @@ export class PrismaLeagueInvitationRepository implements LeagueInvitationReposit
     return mapToInvitation(row);
   }
 
-  async recordUse(invitation: LeagueInvitation, use: { acceptedBy: string; acceptedAt: Date }): Promise<LeagueInvitation | null> {
+  async recordUse(
+    invitation: LeagueInvitation,
+    acceptance: { acceptedBy: string; acceptedAt: Date } | null,
+  ): Promise<LeagueInvitation | null> {
     // Counted against the row as last seen, in one statement that also marks the last use: a
     // second taker whose count is stale waits on the first's row, finds no match, reads it again
     // and tries once more, so a used-up invitation refuses it and an open one counts it too.
@@ -101,8 +101,7 @@ export class PrismaLeagueInvitationRepository implements LeagueInvitationReposit
           where: { id: invitation.id, status: SharedInvitationStatus.PENDING, maxUses: seen.maxUses, currentUses: seen.currentUses },
           data: {
             currentUses,
-            acceptedAt: use.acceptedAt,
-            acceptedBy: use.acceptedBy,
+            ...(acceptance ?? {}),
             ...(limited && currentUses >= seen.maxUses ? { status: SharedInvitationStatus.ACCEPTED } : {}),
           },
         }));

@@ -81,6 +81,7 @@ are covered by the `sports/` row, not one row each.
 | The product's name | `brand.ts` | `PRODUCT_NAME` |
 | Root admin page shapes (Customers, Sports, League page) | `customers.ts`, `sport-league-overview.ts`, `sport-league-page.ts` | |
 | Participant catalog search | `platform-search.ts` | `isPlatformSearchTerm` |
+| Where a league or team-owner invitation stands (pending, accepted, expired, revoked) | `invitation-state.ts` | `invitationStateOf`; expiry is never stored, and the web app shows the API's answer |
 
 ## Stored facts and their one writer (core-api)
 

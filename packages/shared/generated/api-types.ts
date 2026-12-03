@@ -714,7 +714,7 @@ export interface paths {
         };
         /**
          * List a league's outstanding invitations
-         * @description Lists the league's outstanding invitations, newest first: every PENDING email invite and join link, plus email invites that expired without being accepted, each email invite with where its latest email stands. Accepted and cancelled invitations are not listed. Commissioner only.
+         * @description Lists the league's outstanding invitations, newest first: every email invite and join link not yet accepted or cancelled, each with its status worked out by the API (EXPIRED once past its expiresAt), and each email invite with where its latest email stands. Accepted and cancelled invitations are not listed. Commissioner only.
          */
         get: operations["listLeagueInvitations"];
         put?: never;
@@ -6512,6 +6512,11 @@ export interface components {
          * @enum {string}
          */
         EmailSkipReason: "EMAIL_DISABLED" | "TEMPLATE_DISABLED" | "NOT_ALLOWED_IN_ENVIRONMENT" | "SUPPRESSED" | "OPTED_OUT" | "NOT_IN_PLAN";
+        /**
+         * @description Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
+         * @enum {string}
+         */
+        InvitationState: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
         /** @description Invitation record returned from commissioner invite-management APIs. */
         LeagueInvitationDto: {
             /** @description Invitation record identifier. */
@@ -6528,7 +6533,7 @@ export interface components {
              */
             inviteType: "EMAIL" | "LINK";
             /**
-             * @description Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED.
+             * @description Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
              * @enum {string}
              */
             status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
@@ -6578,7 +6583,7 @@ export interface components {
                 /** @description Invitation code currently being previewed. */
                 inviteCode: string;
                 /**
-                 * @description Current invitation lifecycle state.
+                 * @description Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
                  * @enum {string}
                  */
                 status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
@@ -7219,7 +7224,7 @@ export interface components {
                  */
                 inviteType: "EMAIL" | "LINK";
                 /**
-                 * @description Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED.
+                 * @description Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
                  * @enum {string}
                  */
                 status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
@@ -7285,7 +7290,7 @@ export interface components {
                  */
                 inviteType: "EMAIL" | "LINK";
                 /**
-                 * @description Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED.
+                 * @description Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
                  * @enum {string}
                  */
                 status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
@@ -7331,7 +7336,7 @@ export interface components {
         };
         /** @description Commissioner list of a league's pending invitations. */
         ListLeagueInvitationsResponse: {
-            /** @description The league's outstanding invitations, newest first: every PENDING invitation (email invites not yet accepted, join links not yet cancelled or used up), plus email invites that went EXPIRED without being accepted. An email invite past its expiresAt stays listed until it is accepted or cancelled; Resend Invite renews it. */
+            /** @description The league's outstanding invitations, newest first: every invitation not yet accepted, cancelled or used up, email invite or join link. One past its expiresAt is listed with status EXPIRED until it is accepted or cancelled; Resend Invite renews an email invite. */
             invitations: {
                 /** @description Invitation record identifier. */
                 id: string;
@@ -7347,7 +7352,7 @@ export interface components {
                  */
                 inviteType: "EMAIL" | "LINK";
                 /**
-                 * @description Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED.
+                 * @description Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
                  * @enum {string}
                  */
                 status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
@@ -7409,7 +7414,7 @@ export interface components {
                  */
                 inviteType: "EMAIL" | "LINK";
                 /**
-                 * @description Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED.
+                 * @description Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
                  * @enum {string}
                  */
                 status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
@@ -7518,7 +7523,10 @@ export interface components {
             /** Format: email */
             email: string;
             inviteCode: string;
-            /** @enum {string} */
+            /**
+             * @description Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
+             * @enum {string}
+             */
             status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
             /**
              * Format: uuid
@@ -7570,7 +7578,10 @@ export interface components {
                 /** Format: email */
                 email: string;
                 inviteCode: string;
-                /** @enum {string} */
+                /**
+                 * @description Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
+                 * @enum {string}
+                 */
                 status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
                 /**
                  * Format: uuid
@@ -7622,7 +7633,10 @@ export interface components {
                 /** Format: email */
                 email: string;
                 inviteCode: string;
-                /** @enum {string} */
+                /**
+                 * @description Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
+                 * @enum {string}
+                 */
                 status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
                 /**
                  * Format: uuid
@@ -7666,7 +7680,10 @@ export interface components {
         TeamOwnerInvitationPreviewResponse: {
             invitation: {
                 inviteCode: string;
-                /** @enum {string} */
+                /**
+                 * @description Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
+                 * @enum {string}
+                 */
                 status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
                 league: {
                     /** Format: uuid */

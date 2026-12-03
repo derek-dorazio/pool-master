@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   LeagueMembershipRepository,
@@ -14,10 +13,11 @@ import type {
   LeagueMembership,
   Squad,
   SquadOwnerInvitation,
-  SquadOwnerInvitationStatus,
   User,
 } from '@poolmaster/shared/domain';
 import {
+  assertNever,
+  invitationStateOf,
   LeagueMembershipStatus,
   LeagueRole,
   SquadMembershipStatus,
@@ -42,8 +42,14 @@ import {
 } from '../email';
 import type { MemberJoinedNotices } from '../notifications/member-joined-notices';
 import { errorMessage } from '../../core/error-message';
-
-const DEFAULT_OWNER_INVITE_EXPIRY_DAYS = 7;
+import {
+  acceptRefusalOf,
+  freshInviteTerms,
+  inviteEmailAbout,
+  inviteEmailRefusal,
+  InvitationRefusal,
+  normalizeInviteEmail,
+} from '../invitations/invitation-lifecycle';
 
 interface InviteOwnerInput {
   leagueId: string;
@@ -118,7 +124,7 @@ export class SquadOwnerInvitationService {
   }
 
   async inviteOwner(input: InviteOwnerInput): Promise<TeamOwnerInvitationDto> {
-    const normalizedEmail = normalizeEmail(input.email);
+    const normalizedEmail = normalizeInviteEmail(input.email);
     await this.requireActorCanManageSquad(
       input.leagueId,
       input.squadId,
@@ -149,10 +155,9 @@ export class SquadOwnerInvitationService {
         leagueId: input.leagueId,
         squadId: input.squadId,
         email: normalizedEmail,
-        inviteCode: generateInviteCode(),
+        ...freshInviteTerms(new Date()),
         status: SharedSquadOwnerInvitationStatus.PENDING,
         invitedBy: input.actorUserId,
-        expiresAt: buildDefaultExpiry(),
       });
 
       if (!existingUser) {
@@ -176,7 +181,7 @@ export class SquadOwnerInvitationService {
   }
 
   async replaceOwner(input: ReplaceOwnerInput): Promise<TeamOwnerInvitationDto> {
-    const normalizedEmail = normalizeEmail(input.email);
+    const normalizedEmail = normalizeInviteEmail(input.email);
     const context = await this.requireActorCanManageSquad(
       input.leagueId,
       input.squadId,
@@ -243,10 +248,9 @@ export class SquadOwnerInvitationService {
         leagueId: input.leagueId,
         squadId: input.squadId,
         email: normalizedEmail,
-        inviteCode: generateInviteCode(),
+        ...freshInviteTerms(new Date()),
         status: SharedSquadOwnerInvitationStatus.PENDING,
         invitedBy: input.actorUserId,
-        expiresAt: buildDefaultExpiry(),
         replacementForUserId: input.targetUserId,
       });
 
@@ -330,7 +334,7 @@ export class SquadOwnerInvitationService {
       }
       await this.email.send('SQUAD_OWNER_INVITE', {
         to: { email: invitation.email },
-        about: `${invitation.id}:${invitation.inviteCode}`,
+        about: inviteEmailAbout(invitation),
         league: emailLeague,
         data: {
           recipientEmail: invitation.email,
@@ -398,7 +402,8 @@ export class SquadOwnerInvitationService {
     }
     return {
       inviteCode: invitation.inviteCode,
-      status: invitation.status,
+      // Where it stands as it is read, expiry included (#2411).
+      status: invitationStateOf(invitation, new Date()),
       league: {
         id: league.id,
         leagueCode: league.leagueCode,
@@ -455,20 +460,10 @@ export class SquadOwnerInvitationService {
     if (!invitation) {
       throw new SquadOwnerInvitationNotFoundError(`Co-owner invitation not found: ${inviteCode}`);
     }
-    if (invitation.status !== SharedSquadOwnerInvitationStatus.PENDING) {
-      throw new SquadOwnerInvitationOperationError(
-        `Invitation is ${invitation.status.toLowerCase()}`,
-        mapInvitationStatusCode(invitation.status),
-      );
-    }
-    if (invitation.expiresAt && new Date() > invitation.expiresAt) {
-      const expired = await this.invitationRepo.update(invitation.id, {
-        status: SharedSquadOwnerInvitationStatus.EXPIRED,
-      });
-      throw new SquadOwnerInvitationOperationError(
-        'Invitation has expired',
-        mapInvitationStatusCode(expired.status),
-      );
+    // A co-owner invitation is for one person, so it has no use count to run out of.
+    const refusal = acceptRefusalOf(invitation, new Date());
+    if (refusal) {
+      throw refusedInvitationError(refusal);
     }
     await this.requireActiveLeague(invitation.leagueId);
     const squad = await this.requireActiveSquad(
@@ -486,11 +481,9 @@ export class SquadOwnerInvitationService {
     // The invitation is for the address it was sent to; a forwarded code must not admit someone
     // else. Registration enforces the same by creating the account with the invited email.
     const user = await this.users.findById(userId);
-    if (normalizeEmail(user?.email ?? '') !== normalizeEmail(invitation.email)) {
-      throw new SquadOwnerInvitationOperationError(
-        'This invitation was sent to a different email address. Sign in with that address to accept it.',
-        'SQUAD_OWNER_INVITATION_EMAIL_MISMATCH',
-      );
+    const emailRefusal = inviteEmailRefusal(invitation.email, user?.email);
+    if (emailRefusal) {
+      throw refusedInvitationError(emailRefusal);
     }
     // One transaction, so the user is seated on the team exactly when the invitation is accepted.
     const { accepted, joined } = await this.membershipTransaction.run(async (repos) => ({
@@ -726,7 +719,8 @@ function toInvitationDto(
     squadId: invitation.squadId,
     email: invitation.email,
     inviteCode: invitation.inviteCode,
-    status: invitation.status,
+    // Where it stands as it is read, expiry included (#2411).
+    status: invitationStateOf(invitation, new Date()),
     invitedBy: invitation.invitedBy,
     acceptedBy: invitation.acceptedBy ?? null,
     acceptedAt: invitation.acceptedAt?.toISOString() ?? null,
@@ -742,30 +736,25 @@ function toInvitationDto(
   };
 }
 
-function normalizeEmail(email: string): string {
-  return email.trim().toLowerCase();
-}
-
-function buildDefaultExpiry(): Date {
-  const expiresAt = new Date();
-  expiresAt.setDate(expiresAt.getDate() + DEFAULT_OWNER_INVITE_EXPIRY_DAYS);
-  return expiresAt;
-}
-
-function generateInviteCode(): string {
-  return randomUUID().replace(/-/g, '').slice(0, 12);
-}
-
-function mapInvitationStatusCode(status: SquadOwnerInvitationStatus): ApiErrorCode {
-  switch (status) {
-    case SharedSquadOwnerInvitationStatus.ACCEPTED:
-      return 'SQUAD_OWNER_INVITATION_ALREADY_ACCEPTED';
-    case SharedSquadOwnerInvitationStatus.REVOKED:
-      return 'SQUAD_OWNER_INVITATION_REVOKED';
-    case SharedSquadOwnerInvitationStatus.EXPIRED:
-      return 'SQUAD_OWNER_INVITATION_EXPIRED';
-    case SharedSquadOwnerInvitationStatus.PENDING:
-      return 'SQUAD_OWNER_INVITATION_INVALID';
+/** A refusal from the shared accept guard, as this module's error. */
+function refusedInvitationError(refusal: InvitationRefusal): SquadOwnerInvitationOperationError {
+  switch (refusal) {
+    case InvitationRefusal.ACCEPTED:
+      return new SquadOwnerInvitationOperationError('Invitation is accepted', 'SQUAD_OWNER_INVITATION_ALREADY_ACCEPTED');
+    case InvitationRefusal.REVOKED:
+      return new SquadOwnerInvitationOperationError('Invitation is revoked', 'SQUAD_OWNER_INVITATION_REVOKED');
+    case InvitationRefusal.EXPIRED:
+      return new SquadOwnerInvitationOperationError('Invitation has expired', 'SQUAD_OWNER_INVITATION_EXPIRED');
+    case InvitationRefusal.EMAIL_MISMATCH:
+      return new SquadOwnerInvitationOperationError(
+        'This invitation was sent to a different email address. Sign in with that address to accept it.',
+        'SQUAD_OWNER_INVITATION_EMAIL_MISMATCH',
+      );
+    // A co-owner invitation carries no use count, so the guard never answers EXHAUSTED for one.
+    case InvitationRefusal.EXHAUSTED:
+      return new SquadOwnerInvitationOperationError('Invitation has no uses left', 'SQUAD_OWNER_INVITATION_INVALID');
+    default:
+      return assertNever(refusal, 'invitation refusal');
   }
 }
 

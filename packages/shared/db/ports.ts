@@ -410,12 +410,17 @@ export interface LeagueInvitationRepository {
   createMany(invitations: readonly Omit<LeagueInvitation, 'createdAt' | 'updatedAt'>[]): Promise<LeagueInvitation[]>;
   update(id: string, updates: Partial<LeagueInvitation>): Promise<LeagueInvitation>;
   /**
-   * Counts one use of a PENDING invitation by `acceptedBy` (#2405), in the database and only while
-   * it is under its `maxUses` (0 is unlimited); its last use marks it ACCEPTED. `invitation` is the
-   * row as the caller read it; the count is checked against the row as it stands. Null when it is
-   * no longer PENDING or has no use left, so two people taking a one-use link at once seat one.
+   * Counts one use of a PENDING invitation (#2405), in the database and only while it is under its
+   * `maxUses` (0 is unlimited); its last use marks it ACCEPTED. `invitation` is the row as the
+   * caller read it; the count is checked against the row as it stands. Null when it is no longer
+   * PENDING or has no use left, so two people taking a one-use link at once seat one.
+   * `acceptance` is written for a one-person emailed invite and is null for a shared link, which
+   * keeps no acceptor (#2411).
    */
-  recordUse(invitation: LeagueInvitation, use: { acceptedBy: string; acceptedAt: Date }): Promise<LeagueInvitation | null>;
+  recordUse(
+    invitation: LeagueInvitation,
+    acceptance: { acceptedBy: string; acceptedAt: Date } | null,
+  ): Promise<LeagueInvitation | null>;
 }
 
 /**

@@ -448,16 +448,16 @@ describe('InvitationService — accepting', () => {
     expect(world.squadMembershipOf(league.id, former.id)?.joinedAt.getTime()).toBeGreaterThan(firstJoin.getTime());
   });
 
-  it('marks a past-expiry invitation EXPIRED and refuses it with LEAGUE_INVITATION_EXPIRED, then keeps refusing it', async () => {
+  it('refuses a past-expiry invitation with LEAGUE_INVITATION_EXPIRED every time, and writes nothing to it', async () => {
     const { world, commissioner, league, service } = setup();
     const invitation = seedInvitation(world, league, commissioner, { expiresAt: new Date(Date.now() - 1000) });
     const user = world.addUser();
 
     await expect(service.acceptInvitation(invitation.inviteCode, user.id))
       .rejects.toMatchObject({ code: 'LEAGUE_INVITATION_EXPIRED', message: 'Invitation has expired' });
-    expect(world.tables.leagueInvitations.get(invitation.id)?.status).toBe(InvitationStatus.EXPIRED);
+    expect(world.tables.leagueInvitations.get(invitation.id)?.status).toBe(InvitationStatus.PENDING);
     await expect(service.acceptInvitation(invitation.inviteCode, user.id))
-      .rejects.toMatchObject({ code: 'LEAGUE_INVITATION_EXPIRED', message: 'Invitation is expired' });
+      .rejects.toMatchObject({ code: 'LEAGUE_INVITATION_EXPIRED', message: 'Invitation has expired' });
     expect(world.membershipOf(league.id, user.id)).toBeNull();
   });
 

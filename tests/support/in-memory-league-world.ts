@@ -57,7 +57,6 @@ import {
   LeaguePlan,
   LeaguePlanChangeReason,
   InvitationStatus,
-  InviteType,
   LeagueIconKey,
   LeagueMembershipStatus,
   LeagueRole,
@@ -386,23 +385,21 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
   const leagueInvitationRepo: LeagueInvitationRepository = {
     findById: async (id) => leagueInvitations.get(id),
     findOutstandingByLeague: async (leagueId) => leagueInvitations.where((row) =>
-      row.leagueId === leagueId
-      && (row.status === InvitationStatus.PENDING
-        || (row.status === InvitationStatus.EXPIRED && row.inviteType === InviteType.EMAIL))),
+      row.leagueId === leagueId && row.status === InvitationStatus.PENDING),
     findByCode: async (code) => one(leagueInvitations.where((row) => row.inviteCode === code)),
     findPendingByEmails: async (leagueId, emails) => leagueInvitations.where((row) =>
       row.leagueId === leagueId && row.email !== undefined && emails.includes(row.email) && row.status === InvitationStatus.PENDING),
     create: async (row) => leagueInvitations.insert(row),
     createMany: async (rows) => rows.map(({ id, ...row }) => leagueInvitations.insert(row, id)),
     update: async (id, updates) => leagueInvitations.patch(id, updates),
-    recordUse: async (seen, use) => {
+    recordUse: async (seen, acceptance) => {
       const invitation = leagueInvitations.get(seen.id);
       if (!invitation || invitation.status !== InvitationStatus.PENDING) return null;
       const limited = invitation.maxUses > 0;
       if (limited && invitation.currentUses >= invitation.maxUses) return null;
       const currentUses = invitation.currentUses + 1;
       const lastUse = limited && currentUses >= invitation.maxUses;
-      return leagueInvitations.patch(invitation.id, { ...use, currentUses, ...(lastUse ? { status: InvitationStatus.ACCEPTED } : {}) });
+      return leagueInvitations.patch(invitation.id, { ...(acceptance ?? {}), currentUses, ...(lastUse ? { status: InvitationStatus.ACCEPTED } : {}) });
     },
   };
 
