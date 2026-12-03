@@ -280,6 +280,17 @@ domain event queues the next step's refresh job:
   the event to `sportEventStatusOfSlots` through `EventLifecycleService`, the one writer of an
   event's status, which raises `SPORT_EVENT_STATUS_CHANGED`. A draft stays a draft; releasing one
   (`SPORT_EVENT_STATUS_CHANGED` from `DRAFT`) queues the refresh once.
+- **Season slot → Season competition → Season phase** is `REFRESH_SEASON_COMPETITION_STATUS`,
+  one waiting per competition, then `REFRESH_SEASON_PHASE_STATUS`, one waiting per phase (#2158).
+  `SeasonCompetitionStatusService` is the one writer of both: a competition takes
+  `seasonCompetitionStatusOf` over its real Season slots (a test slot never moves it), and a phase
+  `seasonPhaseStatusOf` over its competitions that have one. Both move either way, as their slots
+  do. A COMPLETED competition's champion is its FINAL slot's winner as the feed states it
+  (`seasonChampionOf`); a `MATCH_STATUS_CHANGED` refreshes the competitions whose FINAL the event
+  plays, so a corrected final moves the champion (`CHAMPION_CHANGED`), and a FINAL naming no single
+  winner leaves it null (`CHAMPION_UNDETERMINED`). Each move raises
+  `SEASON_COMPETITION_STATUS_CHANGED` or `SEASON_PHASE_STATUS_CHANGED`; a phase completing queues
+  the championship year close.
 - **`autoLifecycleEnabled` off holds the slots and the event.** The slot refresh and the event
   refresh both do nothing, so neither moves with its Games. Only a root admin's slot action
   (`setSlotStatus`, `POST /events/:eventId/slots/:seasonSlotId/status`, audited with

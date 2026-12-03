@@ -9,7 +9,7 @@
  * published unchanged if the delivery ever moves out of process.
  */
 
-import type { ContestEntryStatus, ContestStatus, ProviderCode, SeasonSlotStatus, SportEvent, SportEventStatus } from '@poolmaster/shared/domain';
+import type { ContestEntryStatus, ContestStatus, ProviderCode, SeasonCompetitionStatus, SeasonSlotStatus, SportEvent, SportEventStatus } from '@poolmaster/shared/domain';
 import type { ProviderBracketMatch, ProviderScheduledGame } from '../ingestion/core/provider-interface';
 
 export const DomainEventType = {
@@ -67,6 +67,10 @@ export const DomainEventType = {
   SLOT_TIEBREAKER_GAMES_CHANGED: 'SLOT_TIEBREAKER_GAMES_CHANGED',
   /** A Season slot's status moved (#2013), by the slot status refresh's guarded write or a root admin's. */
   SEASON_SLOT_STATUS_CHANGED: 'SEASON_SLOT_STATUS_CHANGED',
+  /** A Season competition's status moved (#2158), by its status refresh's guarded write. */
+  SEASON_COMPETITION_STATUS_CHANGED: 'SEASON_COMPETITION_STATUS_CHANGED',
+  /** A Season phase's status moved (#2158), by its status refresh's guarded write. */
+  SEASON_PHASE_STATUS_CHANGED: 'SEASON_PHASE_STATUS_CHANGED',
   /**
    * The feed moved Season slots that events play to a later start (#2015): the league events
    * sync's write of the slots' dates. A slot moved earlier, or dated for the first time, is not one.
@@ -229,10 +233,36 @@ export interface SeasonSlotStatusChanged {
   isTestSlot: boolean;
   /** The Season slot (`SportLeagueSeasonCompetitionSlot`). */
   seasonSlotId: string;
+  /** The Season competition the slot is in, whose status follows its slots' (#2158). */
+  seasonCompetitionId: string;
   from: SeasonSlotStatus;
   to: SeasonSlotStatus;
   /** When the slot moved: a finished slot's contests settle at it (18.A). */
   changedAt: Date;
+}
+
+/** A Season competition's status moved (#2158). */
+export interface SeasonCompetitionStatusChanged {
+  type: typeof DomainEventType.SEASON_COMPETITION_STATUS_CHANGED;
+  sportLeagueId: string;
+  /** The Season competition (`SportLeagueSeasonCompetition`). */
+  seasonCompetitionId: string;
+  /** Its Season phase, whose status follows its competitions'. */
+  seasonPhaseId: string;
+  from: SeasonCompetitionStatus;
+  to: SeasonCompetitionStatus;
+}
+
+/** A Season phase's status moved (#2158). */
+export interface SeasonPhaseStatusChanged {
+  type: typeof DomainEventType.SEASON_PHASE_STATUS_CHANGED;
+  sportLeagueId: string;
+  /** The Season phase (`SportLeagueSeasonPhase`). */
+  seasonPhaseId: string;
+  /** Its Season, whose championship year a completed phase can close. */
+  sportLeagueSeasonId: string;
+  from: SeasonCompetitionStatus;
+  to: SeasonCompetitionStatus;
 }
 
 export interface SportEventAutoLifecycleSwitchedOn {
@@ -297,7 +327,7 @@ export interface ContestResultsCorrected {
   resettleJobId: string;
 }
 
-export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | SeasonSlotsRescheduled | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected;
+export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | SeasonCompetitionStatusChanged | SeasonPhaseStatusChanged | SeasonSlotsRescheduled | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected;
 
 /** The member of `DomainEvent` whose type is `T`. */
 export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { type: T }>;
