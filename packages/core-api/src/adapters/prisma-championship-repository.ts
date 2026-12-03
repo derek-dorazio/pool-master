@@ -3,7 +3,7 @@
  */
 
 import type { PrismaClient } from '@prisma/client';
-import type { ChampionshipRepository, FinalContest, FinalContestFilter, SeriesContest } from '@poolmaster/shared/db';
+import type { ChampionshipRepository, FinalContest, FinalContestFilter, SeriesContest, SquaresContestResult } from '@poolmaster/shared/db';
 import { compareCoveredSlots, ContestStatus, CupWeight, type ContestSquadFinish, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 
@@ -120,6 +120,27 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
       completedAt: row.endsAt,
       championshipYear: row.championshipYear,
     }));
+  }
+
+  async findSquaresResults(contestIds: readonly string[]): Promise<SquaresContestResult[]> {
+    const [winners, standings] = await Promise.all([
+      this.prisma.contestSquaresWinner.findMany({
+        where: { contestId: { in: [...contestIds] }, contestEntryId: { not: null } },
+        select: { contestId: true, contestEntry: { select: { squadId: true } } },
+      }),
+      this.prisma.contestEntryStanding.findMany({
+        where: { contestId: { in: [...contestIds] }, position: { not: null } },
+        select: { contestId: true, position: true, contestEntry: { select: { squadId: true } } },
+      }),
+    ]);
+    return contestIds.map((contestId) => {
+      const winnerSquadIds = new Set(winners.flatMap((row) => (row.contestId === contestId && row.contestEntry ? [row.contestEntry.squadId] : [])));
+      return {
+        contestId,
+        winnerSquadIds: [...winnerSquadIds],
+        entryPlaces: standings.flatMap((row) => (row.contestId === contestId && row.position !== null ? [{ squadId: row.contestEntry.squadId, position: row.position }] : [])),
+      };
+    });
   }
 
   async findSeriesContests(leagueId: string): Promise<SeriesContest[]> {

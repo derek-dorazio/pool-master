@@ -155,6 +155,44 @@ describe('PrismaChampionshipRepository (#863)', () => {
     await expect(repo.findSquadPlaces(league.id, randomUUID())).resolves.toEqual([]);
   });
 
+  it('reads a squares contest\'s result: each team holding a winning box once, not an unheld box, and every placed entry\'s place with its team; a contest with none has empty lists', async () => {
+    const prisma = getPrisma();
+    const repo = new PrismaChampionshipRepository(getAppPrisma());
+    const { squads, contest } = await seedLeague();
+    const squares = await contest('Squares');
+    const quiet = await contest('Quiet');
+    const entry = (squadId: string, entryNumber: number) => prisma.contestEntry.create({ data: { contestId: squares.id, squadId, name: `Entry ${String(entryNumber)}`, entryNumber } });
+    const eagles1 = await entry(squads.eagles.id, 1);
+    const eagles2 = await entry(squads.eagles.id, 2);
+    const birdies = await entry(squads.birdies.id, 1);
+    const settledAt = new Date('2026-02-09T04:00:00.000Z');
+    await prisma.contestEntryStanding.createMany({
+      data: [
+        { contestId: squares.id, contestEntryId: eagles1.id, position: 1, displayPosition: 'T1', scoredPickCount: 3, settledAt },
+        { contestId: squares.id, contestEntryId: eagles2.id, position: null, displayPosition: null, scoredPickCount: 0, settledAt },
+        { contestId: squares.id, contestEntryId: birdies.id, position: 1, displayPosition: 'T1', scoredPickCount: 2, settledAt },
+      ],
+    });
+    const box = (periodNumber: number, contestEntryId: string | null) => ({ contestId: squares.id, periodNumber, homeScore: 7, awayScore: 3, rowIndex: periodNumber, columnIndex: 0, contestEntryId, settledAt });
+    await prisma.contestSquaresWinner.createMany({ data: [box(1, eagles1.id), box(2, birdies.id), box(3, eagles1.id), box(4, null)] });
+
+    const results = await repo.findSquaresResults([squares.id, quiet.id]);
+
+    const sorted = <T>(values: T[], key: (value: T) => string) => [...values].sort((left, right) => key(left).localeCompare(key(right)));
+    expect(results.map((result) => ({
+      contestId: result.contestId,
+      winnerSquadIds: sorted(result.winnerSquadIds, (id) => id),
+      entryPlaces: sorted(result.entryPlaces, (place) => place.squadId),
+    }))).toEqual([
+      {
+        contestId: squares.id,
+        winnerSquadIds: sorted([squads.eagles.id, squads.birdies.id], (id) => id),
+        entryPlaces: sorted([{ squadId: squads.eagles.id, position: 1 }, { squadId: squads.birdies.id, position: 1 }], (place) => place.squadId),
+      },
+      { contestId: quiet.id, winnerSquadIds: [], entryPlaces: [] },
+    ]);
+  });
+
   it('answers whether the league has a counted finish in a year: not for a year of only NOT_COUNTED finishes, nor another league\'s (#1166)', async () => {
     const repo = new PrismaChampionshipRepository(getAppPrisma());
     const { league, squads, contest } = await seedLeague();

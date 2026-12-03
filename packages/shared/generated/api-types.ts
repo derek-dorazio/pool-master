@@ -28509,11 +28509,11 @@ export interface components {
             /** @description Entries ranked in it; 0 when nobody placed. */
             rankedEntryCount: number;
             /**
-             * @description COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled.
+             * @description COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which has winners but never counts.
              * @enum {string}
              */
-            count: "COUNTED" | "NOT_COUNTED" | "NO_RESULT";
-            /** @description The squads that finished 1st, several on a tie, in name order; empty when nobody placed. */
+            count: "COUNTED" | "NOT_COUNTED" | "NO_RESULT" | "NOT_IN_CHAMPIONSHIP";
+            /** @description The squads that finished 1st, several on a tie, in name order; for a squares contest, the squads holding a winning box. Empty when nobody placed. */
             winners: {
                 /** Format: uuid */
                 squadId: string;
@@ -28556,11 +28556,11 @@ export interface components {
                 /** @description Entries ranked in it; 0 when nobody placed. */
                 rankedEntryCount: number;
                 /**
-                 * @description COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled.
+                 * @description COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which has winners but never counts.
                  * @enum {string}
                  */
-                count: "COUNTED" | "NOT_COUNTED" | "NO_RESULT";
-                /** @description The squads that finished 1st, several on a tie, in name order; empty when nobody placed. */
+                count: "COUNTED" | "NOT_COUNTED" | "NO_RESULT" | "NOT_IN_CHAMPIONSHIP";
+                /** @description The squads that finished 1st, several on a tie, in name order; for a squares contest, the squads holding a winning box. Empty when nobody placed. */
                 winners: {
                     /** Format: uuid */
                     squadId: string;

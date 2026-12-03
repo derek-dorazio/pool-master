@@ -3,7 +3,7 @@
  * cup name, the unfinished contest count, the completed
  * contests and the one-event ones with their series (#874), held in plain fields so a service test can settle contests and read a year back.
  */
-import type { ChampionshipRepository, ClosedChampionshipYear, FinalContest, FinalContestFilter, SeriesContest } from '@poolmaster/shared/db';
+import type { ChampionshipRepository, ClosedChampionshipYear, FinalContest, FinalContestFilter, SeriesContest, SquaresContestResult } from '@poolmaster/shared/db';
 import { CupWeight, type ContestSquadFinish, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
 
 export class InMemoryChampionship implements ChampionshipRepository {
@@ -20,6 +20,8 @@ export class InMemoryChampionship implements ChampionshipRepository {
   readonly closedYears = new Set<number>();
   readonly finalContests: Array<{ leagueId: string; contest: FinalContest }> = [];
   readonly seriesContests: Array<{ leagueId: string; contest: SeriesContest }> = [];
+  /** Each final squares contest's result: the squads holding a winning box and its entries' settled places. */
+  readonly squaresResults: SquaresContestResult[] = [];
 
   async insertContestFinishes(finishes: readonly ContestSquadFinish[]): Promise<number> {
     const fresh = finishes.filter((finish) => !this.finishes.some((kept) =>
@@ -76,6 +78,10 @@ export class InMemoryChampionship implements ChampionshipRepository {
         ? row.contest.championshipYear === filter.championshipYear && wentFinalSince(row.contest, filter.finishedSince)
         : filter.contestIds.includes(row.contest.id)))
       .map((row) => row.contest);
+  }
+
+  async findSquaresResults(contestIds: readonly string[]): Promise<SquaresContestResult[]> {
+    return contestIds.map((contestId) => this.squaresResults.find((result) => result.contestId === contestId) ?? { contestId, winnerSquadIds: [], entryPlaces: [] });
   }
 
   async findSeriesContests(leagueId: string): Promise<SeriesContest[]> {

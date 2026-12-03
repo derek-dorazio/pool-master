@@ -924,6 +924,7 @@ export const enUS = {
       COUNTED: 'Counted',
       NOT_COUNTED: 'Not counted',
       NO_RESULT: 'No result',
+      NOT_IN_CHAMPIONSHIP: 'Not in the Championship',
     },
     CupStatus: {
       OPEN: 'Open',

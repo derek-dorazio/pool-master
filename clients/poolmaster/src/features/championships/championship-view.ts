@@ -104,6 +104,8 @@ export function describeContestResult(contest: ContestResultSummaryDto): Contest
       return { badge: 'Not counted', note: won };
     case ContestResultCount.NO_RESULT:
       return { badge: 'No result', note: 'Every event was cancelled, so nobody placed' };
+    case ContestResultCount.NOT_IN_CHAMPIONSHIP:
+      return { badge: 'Not in the Championship', note: won };
   }
 }
 

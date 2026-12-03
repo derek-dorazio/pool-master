@@ -72921,9 +72921,10 @@
             "enum": [
               "COUNTED",
               "NOT_COUNTED",
-              "NO_RESULT"
+              "NO_RESULT",
+              "NOT_IN_CHAMPIONSHIP"
             ],
-            "description": "COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled."
+            "description": "COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which has winners but never counts."
           },
           "winners": {
             "type": "array",
@@ -73053,7 +73054,7 @@
               "additionalProperties": false,
               "description": "A squad named on the championship: a leader, a champion or a tile holder."
             },
-            "description": "The squads that finished 1st, several on a tie, in name order; empty when nobody placed."
+            "description": "The squads that finished 1st, several on a tie, in name order; for a squares contest, the squads holding a winning box. Empty when nobody placed."
           },
           "squadFinish": {
             "description": "The finish of `finishOf`, else of the squadId filter's squad; null without either, or when that squad did not place in the contest.",
@@ -73154,9 +73155,10 @@
                   "enum": [
                     "COUNTED",
                     "NOT_COUNTED",
-                    "NO_RESULT"
+                    "NO_RESULT",
+                    "NOT_IN_CHAMPIONSHIP"
                   ],
-                  "description": "COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled."
+                  "description": "COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which has winners but never counts."
                 },
                 "winners": {
                   "type": "array",
@@ -73286,7 +73288,7 @@
                     "additionalProperties": false,
                     "description": "A squad named on the championship: a leader, a champion or a tile holder."
                   },
-                  "description": "The squads that finished 1st, several on a tie, in name order; empty when nobody placed."
+                  "description": "The squads that finished 1st, several on a tie, in name order; for a squares contest, the squads holding a winning box. Empty when nobody placed."
                 },
                 "squadFinish": {
                   "description": "The finish of `finishOf`, else of the squadId filter's squad; null without either, or when that squad did not place in the contest.",

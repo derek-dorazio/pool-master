@@ -33038,11 +33038,11 @@ export type ContestResultSummaryDto = {
      */
     rankedEntryCount: number;
     /**
-     * COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled.
+     * COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which has winners but never counts.
      */
-    count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT';
+    count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT' | 'NOT_IN_CHAMPIONSHIP';
     /**
-     * The squads that finished 1st, several on a tie, in name order; empty when nobody placed.
+     * The squads that finished 1st, several on a tie, in name order; for a squares contest, the squads holding a winning box. Empty when nobody placed.
      */
     winners: Array<{
         squadId: string;
@@ -33102,11 +33102,11 @@ export type ContestResultListResponse = {
          */
         rankedEntryCount: number;
         /**
-         * COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled.
+         * COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which has winners but never counts.
          */
-        count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT';
+        count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT' | 'NOT_IN_CHAMPIONSHIP';
         /**
-         * The squads that finished 1st, several on a tie, in name order; empty when nobody placed.
+         * The squads that finished 1st, several on a tie, in name order; for a squares contest, the squads holding a winning box. Empty when nobody placed.
          */
         winners: Array<{
             squadId: string;

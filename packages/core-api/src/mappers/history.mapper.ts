@@ -18,8 +18,8 @@ export function toContestResultSummaryDto(view: ContestResultView): ContestResul
     winners: view.winners.map(toChampionshipSquadDto),
     squadFinish: view.squadFinish === null ? null : {
       place: view.squadFinish.place,
-      tied: view.squadFinish.tiedCount > 1,
-      displayPlace: view.squadFinish.tiedCount > 1 ? `T${view.squadFinish.place}` : String(view.squadFinish.place),
+      tied: view.squadFinish.tied,
+      displayPlace: view.squadFinish.tied ? `T${view.squadFinish.place}` : String(view.squadFinish.place),
       points: view.squadFinish.points,
     },
   };

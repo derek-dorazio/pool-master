@@ -4,7 +4,7 @@
  * every list matches the finish matrix it drills from, and the championship's and cups' own reads.
  */
 import type { FastifyBaseLogger } from 'fastify';
-import type { ChampionshipRepository, FinalContest, LeagueChampionshipYearRepository, LeagueRepository, SquadRepository } from '@poolmaster/shared/db';
+import type { ChampionshipRepository, FinalContest, LeagueChampionshipYearRepository, LeagueRepository, SquadRepository, SquaresContestResult } from '@poolmaster/shared/db';
 import {
   ContestResultCount,
   CupContestCount,
@@ -17,7 +17,8 @@ import {
   trophyForPlace,
   type Medals,
   type RecordType,
-  type ContestType,
+  ContestType,
+  markSharedPlaces,
   type SettledContestSquadFinish,
   type Squad,
 } from '@poolmaster/shared/domain';
@@ -66,7 +67,8 @@ export interface ContestResultFilter {
 
 export interface ContestResultSquadFinishView {
   place: number;
-  tiedCount: number;
+  /** Whether another squad shares the place. */
+  tied: boolean;
   /** Tenths of a point. */
   points: number;
 }
@@ -188,7 +190,7 @@ export interface PerpetualTrophyView extends Omit<PerpetualTrophy, 'plates'> {
 }
 
 export interface HistoryServiceDeps {
-  finishes: Pick<ChampionshipRepository, 'findByLeague' | 'findByLeagueYear' | 'findFinalContests' | 'findSeriesContests' | 'findSquadPlaces'>;
+  finishes: Pick<ChampionshipRepository, 'findByLeague' | 'findByLeagueYear' | 'findFinalContests' | 'findSeriesContests' | 'findSquadPlaces' | 'findSquaresResults'>;
   squads: Pick<SquadRepository, 'findById' | 'findByLeague'>;
   leagues: Pick<LeagueRepository, 'findById'>;
   championship: Pick<ChampionshipService, 'getAllYears' | 'getYear' | 'listYears'>;
@@ -418,8 +420,14 @@ export class HistoryService {
       ? squadRows
       : new Map(finishes.filter((finish) => finish.squadId === finishOf).map((finish) => [finish.contestId, finish]));
 
+    // A squares contest writes no finishes: its winners and places are its squares result's (#2022).
+    const squaresIds = contests.filter((contest) => contest.contestType === ContestType.SQUARES).map((contest) => contest.id);
+    const squaresResults = squaresIds.length === 0 ? [] : await this.deps.finishes.findSquaresResults(squaresIds);
+
     const views = contests.flatMap((contest): ContestResultView[] => {
       if (squadId !== undefined && !squadRows.has(contest.id)) return [];
+      const squares = squaresResults.find((result) => result.contestId === contest.id);
+      if (squares !== undefined && contest.completedAt !== null) return [squaresResultView(contest, contest.completedAt, squares, squadById, finishOf)];
       const rows = byContest.get(contest.id) ?? [];
       const completedAt = contest.completedAt ?? rows.at(0)?.settledAt;
       if (completedAt === undefined || (finishedSince !== undefined && completedAt < finishedSince)) return [];
@@ -436,12 +444,42 @@ export class HistoryService {
           .filter((row) => row.place === 1)
           .flatMap((row) => squadById.get(row.squadId) ?? [])
           .sort((left, right) => left.name.localeCompare(right.name)),
-        squadFinish: squadRow === undefined ? null : { place: squadRow.place, tiedCount: squadRow.tiedCount, points: squadRow.points },
+        squadFinish: squadRow === undefined ? null : { place: squadRow.place, tied: squadRow.tiedCount > 1, points: squadRow.points },
       }];
     }).sort((left, right) => right.completedAt.getTime() - left.completedAt.getTime() || left.name.localeCompare(right.name));
     this.deps.logger?.debug({ action: 'history.contests', data: { leagueId, year, squadId, place, contestCount: views.length } }, 'Listed a year\'s final contests');
     return views;
   }
+}
+
+/**
+ * A final squares contest as the year's list shows it (#2022): never in the Championship, won by
+ * the squads holding a winning box, and `finishOf`'s place its best entry's settled place.
+ */
+function squaresResultView(
+  contest: FinalContest,
+  completedAt: Date,
+  result: SquaresContestResult,
+  squadById: ReadonlyMap<string, Squad>,
+  finishOf: string | undefined,
+): ContestResultView {
+  const bestPlace = new Map<string, number>();
+  for (const { squadId, position } of result.entryPlaces) {
+    bestPlace.set(squadId, Math.min(position, bestPlace.get(squadId) ?? position));
+  }
+  const squadPlaces = markSharedPlaces([...bestPlace].map(([squadId, position]) => ({ squadId, position })));
+  const finish = squadPlaces.find((row) => row.squadId === finishOf);
+  return {
+    contestId: contest.id,
+    name: contest.name,
+    sportLeagueName: contest.sportLeagueName,
+    contestType: contest.contestType,
+    completedAt,
+    rankedEntryCount: result.entryPlaces.length,
+    count: ContestResultCount.NOT_IN_CHAMPIONSHIP,
+    winners: byName(result.winnerSquadIds.flatMap((winnerId) => squadById.get(winnerId) ?? [])),
+    squadFinish: finish === undefined ? null : { place: finish.position, tied: finish.tied, points: 0 },
+  };
 }
 
 function resultCount(rows: readonly SettledContestSquadFinish[]): ContestResultCount {
