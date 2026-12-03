@@ -444,7 +444,7 @@ describe('Player rating handlers (#2028)', () => {
   });
 
   it('a rating run that found Games unscored under the composite queues one scoring per event naming its Games; one that found none queues nothing', async () => {
-    const written = (unscoredGames: { sportEventId: string; sportEventRoundMatchGameIds: string[] }[]) => ({ type: DomainEventType.PLAYER_RATINGS_WRITTEN, sportLeagueId: 'league-1', unscoredGames, missingHistoryProviderCode: null } as const);
+    const written = (unscoredGames: { sportEventId: string; sportEventRoundMatchGameIds: string[] }[]) => ({ type: DomainEventType.PLAYER_RATINGS_WRITTEN, sportLeagueId: 'league-1', unscoredGames, missingHistoryProviderCode: null, asOfSeasonSlotId: null } as const);
 
     expect(scoreUnscored.when?.(written([]))).toBe(false);
     expect(await scoreUnscored.jobs(written([{ sportEventId: 'event-1', sportEventRoundMatchGameIds: ['g2', 'g1'] }, { sportEventId: 'event-2', sportEventRoundMatchGameIds: ['g3'] }]), context()))
@@ -457,7 +457,7 @@ describe('Player rating handlers (#2028)', () => {
 
 describe('The rating box score backfill handler (#2029)', () => {
   const backfillMissing = expectDefined(DOMAIN_EVENT_HANDLERS.PLAYER_RATINGS_WRITTEN.find((handler) => handler.key === 'backfill-rating-box-scores'), 'handler');
-  const written = (missingHistoryProviderCode: ProviderCode | null) => ({ type: DomainEventType.PLAYER_RATINGS_WRITTEN, sportLeagueId: 'league-1', unscoredGames: [], missingHistoryProviderCode } as const);
+  const written = (missingHistoryProviderCode: ProviderCode | null) => ({ type: DomainEventType.PLAYER_RATINGS_WRITTEN, sportLeagueId: 'league-1', unscoredGames: [], missingHistoryProviderCode, asOfSeasonSlotId: null } as const);
 
   it('a rating run missing history in a provider-synced league queues one backfill of its league from that Provider, held to one waiting; one missing nothing queues none', async () => {
     const queue = new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart, providerIdOf: () => 'provider-row-1' });
@@ -478,21 +478,28 @@ describe('The player tier set handlers (#2030)', () => {
   const onRelease = expectDefined(DOMAIN_EVENT_HANDLERS.SPORT_EVENT_STATUS_CHANGED.find((handler) => handler.key === 'build-player-tier-sets-on-release'), 'handler');
   const onRatings = expectDefined(DOMAIN_EVENT_HANDLERS.PLAYER_RATINGS_WRITTEN.find((handler) => handler.key === 'build-player-tier-sets-on-ratings'), 'handler');
   const context = () => ({ queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
-  const build = { type: BackgroundJobType.BUILD_PLAYER_TIER_SETS, payload: { sportLeagueId: 'league-1' }, dedupeKey: 'BUILD_PLAYER_TIER_SETS:league-1' };
 
-  it('an event released queues one build of its league\'s due player sets; no other status move does', async () => {
+  it('an event released queues one build of its league\'s first player sets, from no rating slot; no other status move does', async () => {
     const moved = (from: SportEventStatus, to: SportEventStatus) => ({ type: DomainEventType.SPORT_EVENT_STATUS_CHANGED, sportEvent: { id: 'event-1', sportLeagueId: 'league-1', startDate: START }, from, to } as const);
 
     expect(onRelease.when?.(moved(SportEventStatus.DRAFT, SportEventStatus.SCHEDULED))).toBe(true);
     expect(onRelease.when?.(moved(SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS))).toBe(false);
-    expect(await onRelease.jobs(moved(SportEventStatus.DRAFT, SportEventStatus.SCHEDULED), context())).toEqual([expect.objectContaining(build)]);
+    expect(await onRelease.jobs(moved(SportEventStatus.DRAFT, SportEventStatus.SCHEDULED), context())).toEqual([expect.objectContaining({
+      type: BackgroundJobType.BUILD_PLAYER_TIER_SETS,
+      payload: { sportLeagueId: 'league-1', ratedAsOfSeasonSlotId: null },
+      dedupeKey: 'BUILD_PLAYER_TIER_SETS:league-1:release',
+    })]);
   });
 
-  it('a league\'s players rated again queue one build of its due player sets, held to one waiting per league', async () => {
-    const written = { type: DomainEventType.PLAYER_RATINGS_WRITTEN, sportLeagueId: 'league-1', unscoredGames: [], missingHistoryProviderCode: null } as const;
+  it('a league\'s players rated again queue one build of its due player sets from the slot the ratings are as of, held to one waiting per slot', async () => {
+    const written = { type: DomainEventType.PLAYER_RATINGS_WRITTEN, sportLeagueId: 'league-1', unscoredGames: [], missingHistoryProviderCode: null, asOfSeasonSlotId: 'slot-5' } as const;
 
     expect(onRatings.when).toBeUndefined();
-    expect(await onRatings.jobs(written, context())).toEqual([expect.objectContaining(build)]);
+    expect(await onRatings.jobs(written, context())).toEqual([expect.objectContaining({
+      type: BackgroundJobType.BUILD_PLAYER_TIER_SETS,
+      payload: { sportLeagueId: 'league-1', ratedAsOfSeasonSlotId: 'slot-5' },
+      dedupeKey: 'BUILD_PLAYER_TIER_SETS:league-1:slot-5',
+    })]);
   });
 });
 

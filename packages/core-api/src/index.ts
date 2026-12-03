@@ -594,7 +594,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       },
       BACKFILL_RATING_BOX_SCORES: (payload, context) => ratingBoxScoreBackfill.run(payload, context),
       BUILD_PLAYER_TIER_SETS: async (payload) => {
-        const built = await playerTierSets.buildDue(payload.sportLeagueId);
+        const built = await playerTierSets.buildDue(payload.sportLeagueId, payload.ratedAsOfSeasonSlotId);
         return { changedCount: built.sportEventSlotIds.length, result: { ...built } };
       },
     },

@@ -65,11 +65,11 @@ export class PlayerTierSetService {
 
   /**
    * Builds every due player set (`duePlayerSetSlots`) of the league's released events still to
-   * finish. A league with no player tier profile builds none. The events, their slots and which
+   * finish, from ratings as of `ratedAsOfSeasonSlotId` (null at an event's release). A league with no player tier profile builds none. The events, their slots and which
    * slots hold a set are three reads however many events; each set built reads its event's
    * players, matches, ratings and names once, however many players.
    */
-  async buildDue(sportLeagueId: string): Promise<PlayerTierSetsBuilt> {
+  async buildDue(sportLeagueId: string, ratedAsOfSeasonSlotId: string | null): Promise<PlayerTierSetsBuilt> {
     const league = await this.deps.sportLeagues.findById(sportLeagueId);
     if (league === null || league.playerPlatformTierProfileId === null) return NOTHING_BUILT;
     const [profile, events] = await Promise.all([
@@ -84,7 +84,7 @@ export class PlayerTierSetService {
     const written: string[] = [];
     for (const event of events) {
       const slots = slotsByEvent.get(event.id) ?? [];
-      for (const slot of duePlayerSetSlots(event, slots, built)) {
+      for (const slot of duePlayerSetSlots(event, slots, built, ratedAsOfSeasonSlotId)) {
         // One set per due slot, a few in a playoff round at most.
         if (await this.build(event, slots, slot, profile)) written.push(slot.id);
       }

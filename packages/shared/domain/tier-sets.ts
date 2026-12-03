@@ -159,22 +159,28 @@ export const PLAYER_SET_EVENT_STATUSES: readonly SportEventStatus[] = [SportEven
 
 /**
  * Which of an event's player-set slots (`holdsPlayerSet`), in play order, are due a player set
- * now (#2030, plan §8): the event is released and still to finish, the slot has not started and has
- * no set yet (`built`, the slots that hold one), and the teams still in entering it are known: it is
- * the event's first slot, or the slot just before it has COMPLETED. A set once built is kept as it
- * is, so a slot that holds one is never due again. The one rule for when a player set is built.
+ * now (#2030, plan §7, §8): the event is released and still to finish, the slot has not started and
+ * has no set yet (`built`, the slots that hold one), and the players' ratings are as of the slot
+ * before it. The event's first slot is due on any build, its ratings as of the regular season; a
+ * later slot only once the slot just before it has COMPLETED and the league's ratings are as of
+ * that slot (`ratedAsOfSeasonSlotId`: null at release, which builds first slots only). So one
+ * event's rating run never builds another event's set on ratings that predate its slot before. A
+ * set once built is kept as it is, so a slot that holds one is never due again. The one rule for
+ * when a player set is built.
  */
-export function duePlayerSetSlots<Slot extends Pick<SportEventTierSlot, 'id' | 'holdsPlayerSet' | 'seasonSlotStatus'>>(
+export function duePlayerSetSlots<Slot extends Pick<SportEventTierSlot, 'id' | 'seasonSlotId' | 'holdsPlayerSet' | 'seasonSlotStatus'>>(
   event: { status: SportEventStatus },
   slotsInPlayOrder: readonly Slot[],
   built: ReadonlySet<string>,
+  ratedAsOfSeasonSlotId: string | null,
 ): Slot[] {
   if (!PLAYER_SET_EVENT_STATUSES.includes(event.status)) return [];
   const due: Slot[] = [];
   let before: Slot | undefined;
   for (const slot of slotsInPlayOrder) {
-    const fieldKnown = before === undefined || before.seasonSlotStatus === SeasonSlotStatus.COMPLETED;
-    if (slot.holdsPlayerSet && !built.has(slot.id) && slot.seasonSlotStatus === SeasonSlotStatus.SCHEDULED && fieldKnown) due.push(slot);
+    const ratedForIt = before === undefined
+      || (before.seasonSlotStatus === SeasonSlotStatus.COMPLETED && before.seasonSlotId === ratedAsOfSeasonSlotId);
+    if (slot.holdsPlayerSet && !built.has(slot.id) && slot.seasonSlotStatus === SeasonSlotStatus.SCHEDULED && ratedForIt) due.push(slot);
     before = slot;
   }
   return due;

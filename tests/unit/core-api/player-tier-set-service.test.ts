@@ -102,7 +102,7 @@ describe('PlayerTierSetService.buildDue', () => {
       ratings: { a: 10, b: 30, c: 20, d: 50, e: 40 },
     });
 
-    expect(await service.buildDue('league-1')).toEqual({ sportEventSlotIds: ['wild-card'] });
+    expect(await service.buildDue('league-1', null)).toEqual({ sportEventSlotIds: ['wild-card'] });
     expect(written[0]?.tiers).toEqual([{ tierKey: 'tier-1', tierNumber: 1 }, { tierKey: 'tier-2', tierNumber: 2 }]);
     expect(written[0]?.placements.map(({ sportEventParticipantId, tierNumber, tierOrderIndex }) => [sportEventParticipantId, tierNumber, tierOrderIndex])).toEqual([
       ['row-d', 1, 1],
@@ -124,14 +124,14 @@ describe('PlayerTierSetService.buildDue', () => {
       ratings: { a: 10, c: 20, e: 40 },
     });
 
-    expect(await service.buildDue('league-1')).toEqual({ sportEventSlotIds: ['divisional'] });
+    expect(await service.buildDue('league-1', 'season-wild-card')).toEqual({ sportEventSlotIds: ['divisional'] });
     expect(written[0]?.placements.map((placement) => placement.sportEventParticipantId)).toEqual(['row-e', 'row-a']);
   });
 
   it('builds nothing for a league with no player tier profile', async () => {
     const { service, written } = serviceOver({ profileId: null, players: [player('a', 'team-1')], ratings: { a: 1 } });
 
-    expect(await service.buildDue('league-1')).toEqual({ sportEventSlotIds: [] });
+    expect(await service.buildDue('league-1', null)).toEqual({ sportEventSlotIds: [] });
     expect(written).toEqual([]);
   });
 
@@ -139,27 +139,27 @@ describe('PlayerTierSetService.buildDue', () => {
     const empty = serviceOver();
     const unrated = serviceOver({ players: [player('a', 'team-1')] });
 
-    expect([await empty.service.buildDue('league-1'), await unrated.service.buildDue('league-1')]).toEqual([{ sportEventSlotIds: [] }, { sportEventSlotIds: [] }]);
+    expect([await empty.service.buildDue('league-1', null), await unrated.service.buildDue('league-1', null)]).toEqual([{ sportEventSlotIds: [] }, { sportEventSlotIds: [] }]);
     expect([...empty.written, ...unrated.written]).toEqual([]);
   });
 
   it('reports no set for a slot another run wrote first', async () => {
     const { service, written } = serviceOver({ players: [player('a', 'team-1')], ratings: { a: 1 }, writes: false });
 
-    expect(await service.buildDue('league-1')).toEqual({ sportEventSlotIds: [] });
+    expect(await service.buildDue('league-1', null)).toEqual({ sportEventSlotIds: [] });
     expect(written).toHaveLength(1);
   });
 
   it('fails loudly when the league names a player tier profile that does not exist', async () => {
     const { service } = serviceOver({ profileId: 'profile-gone' });
 
-    await expect(service.buildDue('league-1')).rejects.toThrow('Player tier profile profile-gone of sport league league-1 was not found.');
+    await expect(service.buildDue('league-1', null)).rejects.toThrow('Player tier profile profile-gone of sport league league-1 was not found.');
   });
 
   it('builds nothing for a sport league that is gone', async () => {
     const { service, written } = serviceOver({ league: 'missing' });
 
-    expect(await service.buildDue('league-1')).toEqual({ sportEventSlotIds: [] });
+    expect(await service.buildDue('league-1', null)).toEqual({ sportEventSlotIds: [] });
     expect(written).toEqual([]);
   });
 
@@ -167,7 +167,7 @@ describe('PlayerTierSetService.buildDue', () => {
     const logged: string[] = [];
     const { service, written } = serviceOver({ sources: [FieldOrderBasis.ODDS], players: [player('a', 'team-1')], ratings: { a: 1 }, logged });
 
-    expect(await service.buildDue('league-1')).toEqual({ sportEventSlotIds: [] });
+    expect(await service.buildDue('league-1', null)).toEqual({ sportEventSlotIds: [] });
     expect(written).toEqual([]);
     expect(logged).toEqual(['Built no player tier set: no player of a team still in has a value its profile orders by']);
   });
@@ -175,8 +175,8 @@ describe('PlayerTierSetService.buildDue', () => {
   it('logs each set it builds, and each it leaves to the run that wrote it first', async () => {
     const built: string[] = [];
     const lost: string[] = [];
-    await serviceOver({ players: [player('a', 'team-1')], ratings: { a: 1 }, logged: built }).service.buildDue('league-1');
-    await serviceOver({ players: [player('a', 'team-1')], ratings: { a: 1 }, logged: lost, writes: false }).service.buildDue('league-1');
+    await serviceOver({ players: [player('a', 'team-1')], ratings: { a: 1 }, logged: built }).service.buildDue('league-1', null);
+    await serviceOver({ players: [player('a', 'team-1')], ratings: { a: 1 }, logged: lost, writes: false }).service.buildDue('league-1', null);
 
     expect([built, lost]).toEqual([['Built a player tier set'], ['Left a player tier set another run built first']]);
   });

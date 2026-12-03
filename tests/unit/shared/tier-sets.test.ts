@@ -148,36 +148,43 @@ describe('choosePlayerSetSlots', () => {
 });
 
 describe('duePlayerSetSlots', () => {
-  const playerSetSlot = (id: string, seasonSlotStatus: SeasonSlotStatus, holdsPlayerSet = true) => ({ id, seasonSlotStatus, holdsPlayerSet });
+  const playerSetSlot = (id: string, seasonSlotStatus: SeasonSlotStatus, holdsPlayerSet = true) => ({ id, seasonSlotId: `season-${id}`, seasonSlotStatus, holdsPlayerSet });
   const released = { status: SportEventStatus.SCHEDULED };
 
   it('makes a released event\'s first slot due its set at once: the teams entering it are the whole field', () => {
     const slots = [playerSetSlot('wild-card', SeasonSlotStatus.SCHEDULED), playerSetSlot('divisional', SeasonSlotStatus.SCHEDULED)];
 
-    expect(duePlayerSetSlots(released, slots, new Set())).toEqual([slots[0]]);
+    expect(duePlayerSetSlots(released, slots, new Set(), null)).toEqual([slots[0]]);
   });
 
-  it('makes the slot after a completed one due its set, and not the slot after that, whose entrants are not known yet', () => {
+  it('makes the slot after a completed one due its set once the ratings are as of that slot, and not the slot after that, whose entrants are not known yet', () => {
     const slots = [playerSetSlot('wild-card', SeasonSlotStatus.COMPLETED), playerSetSlot('divisional', SeasonSlotStatus.SCHEDULED), playerSetSlot('conference', SeasonSlotStatus.SCHEDULED)];
 
-    expect(duePlayerSetSlots({ status: SportEventStatus.IN_PROGRESS }, slots, new Set(['wild-card']))).toEqual([slots[1]]);
+    expect(duePlayerSetSlots({ status: SportEventStatus.IN_PROGRESS }, slots, new Set(['wild-card']), 'season-wild-card')).toEqual([slots[1]]);
+  });
+
+  it('leaves the slot after a completed one unbuilt on ratings as of any other slot, or at a release: they predate the slot before', () => {
+    const slots = [playerSetSlot('wild-card', SeasonSlotStatus.COMPLETED), playerSetSlot('divisional', SeasonSlotStatus.SCHEDULED)];
+    const inProgress = { status: SportEventStatus.IN_PROGRESS };
+
+    expect([duePlayerSetSlots(inProgress, slots, new Set(['wild-card']), 'season-week-18'), duePlayerSetSlots(inProgress, slots, new Set(['wild-card']), null)]).toEqual([[], []]);
   });
 
   it('never makes a slot that holds a set due again: a set once built is kept', () => {
     const slots = [playerSetSlot('wild-card', SeasonSlotStatus.SCHEDULED)];
 
-    expect(duePlayerSetSlots(released, slots, new Set(['wild-card']))).toEqual([]);
+    expect(duePlayerSetSlots(released, slots, new Set(['wild-card']), null)).toEqual([]);
   });
 
   it('makes no slot due that has started, or that no player-pick template starts at', () => {
     const slots = [playerSetSlot('wild-card', SeasonSlotStatus.IN_PROGRESS), playerSetSlot('divisional', SeasonSlotStatus.SCHEDULED, false)];
 
-    expect(duePlayerSetSlots(released, slots, new Set())).toEqual([]);
+    expect(duePlayerSetSlots(released, slots, new Set(), null)).toEqual([]);
   });
 
   it('makes no slot due while the event is a draft, or once it has finished or been cancelled', () => {
     const slots = [playerSetSlot('wild-card', SeasonSlotStatus.SCHEDULED)];
 
-    expect([SportEventStatus.DRAFT, SportEventStatus.COMPLETED, SportEventStatus.CANCELLED].map((status) => duePlayerSetSlots({ status }, slots, new Set()))).toEqual([[], [], []]);
+    expect([SportEventStatus.DRAFT, SportEventStatus.COMPLETED, SportEventStatus.CANCELLED].map((status) => duePlayerSetSlots({ status }, slots, new Set(), null))).toEqual([[], [], []]);
   });
 });

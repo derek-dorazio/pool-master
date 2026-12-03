@@ -261,7 +261,7 @@ describe('EventLifecycleService release guard (#431)', () => {
     expect(store.backgroundJobs.map((job) => [job.type, job.payload])).toEqual([
       [BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'EVENT', id: 'sport-event-1' }],
       [BackgroundJobType.REFRESH_EVENT_STATUS, { sportEventId: 'sport-event-1' }],
-      [BackgroundJobType.BUILD_PLAYER_TIER_SETS, { sportLeagueId: event.sportLeagueId }],
+      [BackgroundJobType.BUILD_PLAYER_TIER_SETS, { sportLeagueId: event.sportLeagueId, ratedAsOfSeasonSlotId: null }],
       [BackgroundJobType.ACTIVATE_EVENT_CONTESTS, { sportEventId: 'sport-event-1' }],
       [BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'EVENT', id: 'sport-event-1' }],
     ]);
