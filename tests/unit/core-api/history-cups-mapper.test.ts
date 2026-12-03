@@ -53,6 +53,7 @@ const pgaCup = { id: 'cup-pga', leagueId: 'league-1', seasonYear: 2026, sportLea
 const eaglesCupRow: CupStandingView = {
   squad: eagles,
   position: 1,
+  tied: false,
   displayPosition: '1',
   points: 250,
   wins: 2,
@@ -86,6 +87,7 @@ const pgaCupView = {
 const eaglesChampionshipRow: ChampionshipStandingView = {
   squad: eagles,
   position: 1,
+  tied: true,
   displayPosition: 'T1',
   points: 900,
   finishes: [2, 1, 0],
@@ -122,6 +124,7 @@ describe('championship mappers', () => {
         squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
         squadIsActive: true,
         position: 1,
+        tied: true,
         displayPosition: 'T1',
         points: 900,
         finishes: [2, 1, 0],
@@ -241,7 +244,7 @@ describe('history mappers', () => {
       rankedEntryCount: 12,
       count: ContestResultCount.COUNTED,
       winners: [{ squadId: 'squad-eagles', squadName: 'Eagles', squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }],
-      squadFinish: { place: 2, displayPlace: '2', points: 80 },
+      squadFinish: { place: 2, tied: false, displayPlace: '2', points: 80 },
     });
     expect(toContestResultSummaryDto({ ...result, squadFinish: { place: 2, tiedCount: 3, points: 60 } }).squadFinish?.displayPlace).toBe('T2');
   });

@@ -343,6 +343,7 @@ function cupView(
     standings: rows.map(([standingSquad, position, points, trophy]): CupStandingView => ({
       squad: standingSquad,
       position,
+      tied: false,
       displayPosition: String(position),
       points,
       wins: 0,
@@ -448,6 +449,7 @@ describe('HistoryService squad year (#872)', () => {
     return {
       squad: rowSquad,
       position,
+      tied: false,
       displayPosition: String(position),
       points,
       finishes: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -549,6 +551,7 @@ describe('HistoryService squad history (#872)', () => {
     return {
       squad: rowSquad,
       position,
+      tied: false,
       displayPosition: String(position),
       points,
       finishes,

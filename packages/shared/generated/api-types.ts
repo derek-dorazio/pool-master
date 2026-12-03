@@ -26060,6 +26060,8 @@ export interface components {
             squadIsActive: boolean;
             /** @description Place in the cup, 1 best. Squads equal on points, wins and podiums share it. */
             position: number;
+            /** @description Whether another squad shares this place. */
+            tied: boolean;
             /** @description The place as shown: "T2" for a shared 2nd. */
             displayPosition: string;
             /** @description Points in tenths of a point: 725 is 72.5. Show to one decimal. */
@@ -26163,6 +26165,8 @@ export interface components {
                 squadIsActive: boolean;
                 /** @description Place in the cup, 1 best. Squads equal on points, wins and podiums share it. */
                 position: number;
+                /** @description Whether another squad shares this place. */
+                tied: boolean;
                 /** @description The place as shown: "T2" for a shared 2nd. */
                 displayPosition: string;
                 /** @description Points in tenths of a point: 725 is 72.5. Show to one decimal. */
@@ -26263,6 +26267,8 @@ export interface components {
                     squadIsActive: boolean;
                     /** @description Place in the cup, 1 best. Squads equal on points, wins and podiums share it. */
                     position: number;
+                    /** @description Whether another squad shares this place. */
+                    tied: boolean;
                     /** @description The place as shown: "T2" for a shared 2nd. */
                     displayPosition: string;
                     /** @description Points in tenths of a point: 725 is 72.5. Show to one decimal. */
@@ -26364,6 +26370,8 @@ export interface components {
                     squadIsActive: boolean;
                     /** @description Place in the cup, 1 best. Squads equal on points, wins and podiums share it. */
                     position: number;
+                    /** @description Whether another squad shares this place. */
+                    tied: boolean;
                     /** @description The place as shown: "T2" for a shared 2nd. */
                     displayPosition: string;
                     /** @description Points in tenths of a point: 725 is 72.5. Show to one decimal. */
@@ -26521,6 +26529,8 @@ export interface components {
             squadId: string;
             /** @description Place in the cup if the live contests ended now, 1 best; ties share it as in the standings. */
             position: number;
+            /** @description Whether another squad shares this place. */
+            tied: boolean;
             /** @description The place as shown: "T2" for a shared 2nd. */
             displayPosition: string;
             /** @description Points if the live contests ended now (tenths), the counted contests' included. */
@@ -26562,6 +26572,8 @@ export interface components {
                 squadId: string;
                 /** @description Place in the cup if the live contests ended now, 1 best; ties share it as in the standings. */
                 position: number;
+                /** @description Whether another squad shares this place. */
+                tied: boolean;
                 /** @description The place as shown: "T2" for a shared 2nd. */
                 displayPosition: string;
                 /** @description Points if the live contests ended now (tenths), the counted contests' included. */
@@ -26595,6 +26607,8 @@ export interface components {
                     squadId: string;
                     /** @description Place in the cup if the live contests ended now, 1 best; ties share it as in the standings. */
                     position: number;
+                    /** @description Whether another squad shares this place. */
+                    tied: boolean;
                     /** @description The place as shown: "T2" for a shared 2nd. */
                     displayPosition: string;
                     /** @description Points if the live contests ended now (tenths), the counted contests' included. */
@@ -26633,6 +26647,8 @@ export interface components {
             squadIsActive: boolean;
             /** @description Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it. */
             position: number;
+            /** @description Whether another squad shares this place. */
+            tied: boolean;
             /** @description The place as shown: "T2" for a shared 2nd. */
             displayPosition: string;
             /** @description Points in tenths of a point: 725 is 72.5. Show to one decimal. */
@@ -26701,6 +26717,8 @@ export interface components {
                 squadIsActive: boolean;
                 /** @description Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it. */
                 position: number;
+                /** @description Whether another squad shares this place. */
+                tied: boolean;
                 /** @description The place as shown: "T2" for a shared 2nd. */
                 displayPosition: string;
                 /** @description Points in tenths of a point: 725 is 72.5. Show to one decimal. */
@@ -26772,6 +26790,8 @@ export interface components {
                     squadIsActive: boolean;
                     /** @description Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it. */
                     position: number;
+                    /** @description Whether another squad shares this place. */
+                    tied: boolean;
                     /** @description The place as shown: "T2" for a shared 2nd. */
                     displayPosition: string;
                     /** @description Points in tenths of a point: 725 is 72.5. Show to one decimal. */
@@ -28449,6 +28469,8 @@ export interface components {
         ContestResultSquadFinishDto: {
             /** @description The squad's place from its best entry, 1 best. */
             place: number;
+            /** @description Whether another squad shares this place. */
+            tied: boolean;
             /** @description The place as shown: "T2" for a shared 2nd. */
             displayPlace: string;
             /** @description Championship points in tenths of a point, as earned at settlement: 725 is 72.5. */
@@ -28491,6 +28513,8 @@ export interface components {
             squadFinish: {
                 /** @description The squad's place from its best entry, 1 best. */
                 place: number;
+                /** @description Whether another squad shares this place. */
+                tied: boolean;
                 /** @description The place as shown: "T2" for a shared 2nd. */
                 displayPlace: string;
                 /** @description Championship points in tenths of a point, as earned at settlement: 725 is 72.5. */
@@ -28536,6 +28560,8 @@ export interface components {
                 squadFinish: {
                     /** @description The squad's place from its best entry, 1 best. */
                     place: number;
+                    /** @description Whether another squad shares this place. */
+                    tied: boolean;
                     /** @description The place as shown: "T2" for a shared 2nd. */
                     displayPlace: string;
                     /** @description Championship points in tenths of a point, as earned at settlement: 725 is 72.5. */
@@ -28806,6 +28832,8 @@ export interface components {
                 squadIsActive: boolean;
                 /** @description Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it. */
                 position: number;
+                /** @description Whether another squad shares this place. */
+                tied: boolean;
                 /** @description The place as shown: "T2" for a shared 2nd. */
                 displayPosition: string;
                 /** @description Points in tenths of a point: 725 is 72.5. Show to one decimal. */
@@ -28851,6 +28879,8 @@ export interface components {
                 squadIsActive: boolean;
                 /** @description Place in the cup, 1 best. Squads equal on points, wins and podiums share it. */
                 position: number;
+                /** @description Whether another squad shares this place. */
+                tied: boolean;
                 /** @description The place as shown: "T2" for a shared 2nd. */
                 displayPosition: string;
                 /** @description Points in tenths of a point: 725 is 72.5. Show to one decimal. */
@@ -28908,6 +28938,8 @@ export interface components {
                     squadIsActive: boolean;
                     /** @description Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it. */
                     position: number;
+                    /** @description Whether another squad shares this place. */
+                    tied: boolean;
                     /** @description The place as shown: "T2" for a shared 2nd. */
                     displayPosition: string;
                     /** @description Points in tenths of a point: 725 is 72.5. Show to one decimal. */
@@ -28953,6 +28985,8 @@ export interface components {
                     squadIsActive: boolean;
                     /** @description Place in the cup, 1 best. Squads equal on points, wins and podiums share it. */
                     position: number;
+                    /** @description Whether another squad shares this place. */
+                    tied: boolean;
                     /** @description The place as shown: "T2" for a shared 2nd. */
                     displayPosition: string;
                     /** @description Points in tenths of a point: 725 is 72.5. Show to one decimal. */
@@ -29013,6 +29047,8 @@ export interface components {
                         squadIsActive: boolean;
                         /** @description Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it. */
                         position: number;
+                        /** @description Whether another squad shares this place. */
+                        tied: boolean;
                         /** @description The place as shown: "T2" for a shared 2nd. */
                         displayPosition: string;
                         /** @description Points in tenths of a point: 725 is 72.5. Show to one decimal. */
@@ -29058,6 +29094,8 @@ export interface components {
                         squadIsActive: boolean;
                         /** @description Place in the cup, 1 best. Squads equal on points, wins and podiums share it. */
                         position: number;
+                        /** @description Whether another squad shares this place. */
+                        tied: boolean;
                         /** @description The place as shown: "T2" for a shared 2nd. */
                         displayPosition: string;
                         /** @description Points in tenths of a point: 725 is 72.5. Show to one decimal. */
@@ -29195,6 +29233,8 @@ export interface components {
                         squadIsActive: boolean;
                         /** @description Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it. */
                         position: number;
+                        /** @description Whether another squad shares this place. */
+                        tied: boolean;
                         /** @description The place as shown: "T2" for a shared 2nd. */
                         displayPosition: string;
                         /** @description Points in tenths of a point: 725 is 72.5. Show to one decimal. */
@@ -29240,6 +29280,8 @@ export interface components {
                         squadIsActive: boolean;
                         /** @description Place in the cup, 1 best. Squads equal on points, wins and podiums share it. */
                         position: number;
+                        /** @description Whether another squad shares this place. */
+                        tied: boolean;
                         /** @description The place as shown: "T2" for a shared 2nd. */
                         displayPosition: string;
                         /** @description Points in tenths of a point: 725 is 72.5. Show to one decimal. */
@@ -29342,6 +29384,8 @@ export interface components {
                             squadIsActive: boolean;
                             /** @description Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it. */
                             position: number;
+                            /** @description Whether another squad shares this place. */
+                            tied: boolean;
                             /** @description The place as shown: "T2" for a shared 2nd. */
                             displayPosition: string;
                             /** @description Points in tenths of a point: 725 is 72.5. Show to one decimal. */
@@ -29387,6 +29431,8 @@ export interface components {
                             squadIsActive: boolean;
                             /** @description Place in the cup, 1 best. Squads equal on points, wins and podiums share it. */
                             position: number;
+                            /** @description Whether another squad shares this place. */
+                            tied: boolean;
                             /** @description The place as shown: "T2" for a shared 2nd. */
                             displayPosition: string;
                             /** @description Points in tenths of a point: 725 is 72.5. Show to one decimal. */

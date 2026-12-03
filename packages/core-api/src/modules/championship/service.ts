@@ -39,6 +39,8 @@ export class ChampionshipLeagueNotFoundError extends Error {
 export interface ChampionshipStandingView {
   squad: Squad;
   position: number;
+  /** Whether another squad shares this place. */
+  tied: boolean;
   displayPosition: string;
   /** Tenths of a point. */
   points: number;
@@ -244,6 +246,7 @@ function yearView(
       return squad === undefined ? [] : [{
         squad,
         position: row.position,
+        tied: row.tied,
         displayPosition: row.displayPosition,
         points: row.points,
         finishes: row.finishes,

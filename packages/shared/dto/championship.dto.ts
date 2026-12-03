@@ -27,6 +27,7 @@ export const ChampionshipStandingRowDtoSchema = z.object({
   squadIconKey: z.enum(TeamIconKeyValues).describe('The squad\'s built-in team icon.'),
   squadIsActive: z.boolean().describe('False for an inactive squad, shown because it placed in a counted contest of the year.'),
   position: z.number().int().min(1).describe('Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it.'),
+  tied: z.boolean().describe('Whether another squad shares this place.'),
   displayPosition: z.string().describe('The place as shown: "T2" for a shared 2nd.'),
   points: z.number().int().describe('Points in tenths of a point: 725 is 72.5. Show to one decimal.'),
   finishes: z.array(z.number().int()).length(10).describe('The finish matrix row: how many counted contests the squad finished 1st, 2nd ... 10th in; index 0 counts 1sts.'),
