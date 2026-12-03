@@ -1,16 +1,13 @@
 import type { LucideIcon } from 'lucide-react';
 import { z } from 'zod';
-import type { ContestConfigTemplateDto, SportEventDto } from '@/lib/api';
+import type { ContestConfigTemplateDto } from '@/lib/api';
 import type { CreateContestRequest } from '@poolmaster/shared/dto';
 import {
-  ParticipantScoringDefinitionIdSchema,
   ContestType,
   Sport,
   type SportDefinition,
   type SportNoun,
-  UpsetBonusRule,
-  eventSportDefinition,
-  getSportDefinition,
+  ScoringDefinition,
 } from '@poolmaster/shared/domain';
 import { hasWebEntryScreen, type WebEnterableContestType } from '../contest-entry-screens';
 import { CONTEST_RULES_FORM_SHAPE } from '../contest-rules-form';
@@ -58,12 +55,6 @@ export const FORMAT_CHOICES: Record<CreatableContestType, { describe: (participa
   },
 };
 
-/** The definition of the event the form has chosen, else its sport's (#936). */
-export function definitionOfEvent(sport: Sport, events: readonly SportEventDto[] | undefined, sportEventId: string): SportDefinition {
-  const event = events?.find((candidate) => candidate.id === sportEventId);
-  return event ? eventSportDefinition(event) : getSportDefinition(sport);
-}
-
 /**
  * The formats a sport's contests may use, in its definition's order: those whose entries have a
  * screen to pick on here.
@@ -87,17 +78,18 @@ export const createContestFormSchema = z.object({
   ...CONTEST_RULES_FORM_SHAPE,
   contestName: z.string().trim().min(1, 'Contest name is required.'),
   didNotFinishPoints: z.string(),
-  pointsTable: z.string(),
-  roundValues: z.string(),
-  scoringDefinitionId: ParticipantScoringDefinitionIdSchema,
+  placePoints: z.string(),
+  pointsPerWin: z.string(),
+  roundMultiplier: z.string(),
+  /** The chosen template's scoring definition (its `scoring`); null before a template is chosen. */
+  scoringDefinition: z.enum(ScoringDefinition).nullable(),
   selectedTemplateId: z.string(),
   contestType: z.enum(creatableContestTypes),
   sport: z.enum(Sport),
   sportEventId: z.string().min(1, 'Choose an event for the contest.'),
   /** The game a squares contest is played on (#711); empty for every other format. */
   sportEventRoundMatchGameId: z.string(),
-  upsetBonusMultiplier: z.string(),
-  upsetBonusRule: z.enum(UpsetBonusRule),
+  upsetBonusPerSeed: z.string(),
 });
 
 export type CreateContestFormValues = z.infer<typeof createContestFormSchema>;

@@ -75,13 +75,16 @@ so on purpose.
 | `SPORT_EVENT_FIELD_SYNCED` | `sync-games-then-tier-field` | `SYNC_EVENT_GAMES_AND_TIERS` |
 | `PARTICIPANT_PROVIDER_MAPPED` | `resolve-mapped-participant-findings` | `RESOLVE_MAPPED_PARTICIPANT_FINDINGS` |
 | `MATCH_STATUS_CHANGED` | `refresh-slot-status` | `REFRESH_SLOT_STATUS` |
+| `MATCH_STATUS_CHANGED` | `refresh-final-champion` | `REFRESH_SEASON_COMPETITION_STATUS` |
 | `GAMES_POSTPONED_OR_MOVED` | `void-unplayed-game-picks` | `VOID_UNPLAYED_GAME_PICKS` |
 | `SLOT_TIEBREAKER_GAMES_CHANGED` | `tell-tiebreaker-game-changed` | `CONTEST_EVENT_CHANGED_EMAILS` |
 | `SEASON_SLOT_STATUS_CHANGED` | `refresh-event-status` | `REFRESH_EVENT_STATUS` |
 | `SEASON_SLOT_STATUS_CHANGED` | `activate-slot-contests` | `ACTIVATE_EVENT_CONTESTS` |
 | `SEASON_SLOT_STATUS_CHANGED` | `settle-finished-slot-contests` | `SETTLE_SLOT_CONTESTS` |
-| `SEASON_SLOT_STATUS_CHANGED` | `close-season-championship-years` | `CLOSE_SEASON_CHAMPIONSHIP_YEARS` |
+| `SEASON_SLOT_STATUS_CHANGED` | `refresh-season-competition-status` | `REFRESH_SEASON_COMPETITION_STATUS` |
 | `SEASON_SLOT_STATUS_CHANGED` | `rate-league-on-slot-completed` | `RATE_LEAGUE_PLAYERS` |
+| `SEASON_COMPETITION_STATUS_CHANGED` | `refresh-season-phase-status` | `REFRESH_SEASON_PHASE_STATUS` |
+| `SEASON_PHASE_STATUS_CHANGED` | `close-season-championship-years` | `CLOSE_SEASON_CHAMPIONSHIP_YEARS` |
 | `SEASON_SLOTS_RESCHEDULED` | `reopen-rescheduled-slot-contests` | `REOPEN_EVENT_CONTESTS` |
 | `SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON` | `catch-up-event-status` | `REFRESH_SLOT_STATUS`, `REFRESH_EVENT_STATUS` |
 | `GAME_PLAYER_STATS_CHANGED` | `score-changed-game-players` | `SCORE_GAME_PLAYERS` |

@@ -33,7 +33,7 @@ function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('c
   resettledAt?: Date | null;
   now?: Date;
 } = {}) {
-  const slot: SlotStatusState = { seasonSlotId: SLOT, sportLeagueId: 'nfl', status, isTestData: false, feedFinal: true, matchStatuses: [] };
+  const slot: SlotStatusState = { seasonSlotId: SLOT, seasonCompetitionId: 'competition-1', sportLeagueId: 'nfl', status, isTestData: false, feedFinal: true, matchStatuses: [] };
   const jobRows = inMemoryBackgroundJobs();
   const queue = new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart });
   const enqueueAll = jest.spyOn(queue, 'enqueueAll');

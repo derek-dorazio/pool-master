@@ -5,6 +5,7 @@ import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/in
 import { createFakeBalldontlie, pagedRoute, type FakeBalldontlie, type FakeRoute } from '../../../support/balldontlie-fake-api';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
 import { ProviderLeagueRefusedError, ProviderLeagueUnknownError } from '../../../../packages/core-api/src/modules/ingestion/core/provider-interface';
+import { feedScope } from '../../../support/balldontlie-feed-scope';
 import { BALLDONTLIE_TEST_LEAGUES } from '../../../support/balldontlie-provider-rows';
 
 /**
@@ -78,29 +79,22 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
   afterEach(() => restore?.());
 
   describe('getUpcomingEvents', () => {
-    it('lists each season\'s playoffs starting in the range among basketball\'s events, leaving out regular season games', async () => {
+    it('lists a Season\'s playoffs as one slate under its provider season id, leaving out regular season games', async () => {
       const harness = setup();
       restore = harness.restore;
 
-      const events = await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, { from: new Date('2025-01-01T00:00:00Z'), to: new Date('2026-12-31T23:59:59Z') }, { providerLeagueCode: 'wnba' });
+      const events = await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeagueCode: 'wnba', providerSeasonId: '2026' });
 
-      expect(events.map((event) => [event.externalId, event.name, event.startDate.toISOString()])).toEqual([
-        ['wnba-2025-postseason', 'WNBA Playoffs', '2025-09-14T23:30:00.000Z'],
-        ['wnba-2026-postseason', 'WNBA Playoffs', '2026-09-13T19:00:00.000Z'],
-      ]);
-      expect(requestLine(harness.api)).toEqual([
-        '/wnba/v1/games?seasons[]=2025&per_page=100',
-        '/wnba/v1/games?seasons[]=2026&per_page=100',
-      ]);
+      expect(events.map((event) => [event.externalId, event.name, event.startDate.toISOString()])).toEqual([['2026', undefined, '2026-09-13T19:00:00.000Z']]);
+      expect(requestLine(harness.api)).toEqual(['/wnba/v1/games?seasons[]=2026&per_page=100']);
     });
 
-    it('reads no season when neither a usable range nor a Season is named, rather than guessing one from the clock', async () => {
+    it('refuses a schedule read that names no Season, rather than working one out from a date range or the clock', async () => {
       const harness = setup();
       restore = harness.restore;
 
-      await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeagueCode: 'wnba' });
-
-      expect(seasonsRead(harness.api)).toEqual([]);
+      await expect(harness.adapter.getUpcomingEvents(Sport.BASKETBALL, { from: new Date('2025-01-01T00:00:00Z'), to: new Date('2026-12-31T23:59:59Z') }, { providerLeagueCode: 'wnba' })).rejects.toThrow('by Season');
+      expect(requestLine(harness.api)).toEqual([]);
     });
 
     it('reads only the provider season it is asked for, whatever the clock says', async () => {
@@ -118,9 +112,9 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('wnba-2025-postseason', null);
+      const detail = await harness.adapter.getEventDetails('2025', feedScope('wnba', '2025'));
 
-      expect(detail).toMatchObject({ externalId: 'wnba-2025-postseason', sport: Sport.BASKETBALL });
+      expect(detail).toMatchObject({ externalId: '2025', sport: Sport.BASKETBALL });
       expect(detail?.participants).toHaveLength(8);
       expect(detail?.participants.map((team) => team.externalId)).not.toContain('3');
       expect(detail?.participants[0]).toMatchObject({ externalId: '8', name: 'Minnesota Lynx', abbreviation: 'MIN' });
@@ -131,11 +125,10 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('wnba-2025-postseason', null);
+      const detail = await harness.adapter.getEventDetails('2025', feedScope('wnba', '2025'));
 
       const team = (id: number) => String(id);
       expect(detail?.participants.every((participant) => participant.seed === undefined)).toBe(true);
-      expect(detail?.bracket).toBeUndefined();
       expect(detail).not.toHaveProperty('rounds');
       expect(detail?.games).toHaveLength(7);
       // Las Vegas hosted Game 1 of the Finals; the slate finds the series' match by its two teams, and names no round.
@@ -185,7 +178,7 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
       const harness = setup({ ...defaultRoutes, '/wnba/v1/games': pagedRoute(games.filter((game) => game['postseason'] === false)) });
       restore = harness.restore;
 
-      await expect(harness.adapter.getEventDetails('wnba-2026-postseason', null)).resolves.toBeNull();
+      await expect(harness.adapter.getEventDetails('2026', feedScope('wnba', '2026'))).resolves.toBeNull();
     });
   });
 
@@ -205,9 +198,9 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const result = await harness.adapter.getLiveScores('wnba-2026-postseason', null);
+    const result = await harness.adapter.getLiveScores('2026', feedScope('wnba', '2026'));
 
-    expect(result).toMatchObject({ category: 'GAME', externalEventId: 'wnba-2026-postseason' });
+    expect(result).toMatchObject({ category: 'GAME' });
     expect(result.category === 'GAME' ? result.games.map((game) => [game.providerGameId, game.homeTeamExternalId, game.state, game.homeScore, game.awayScore]) : []).toEqual([
       ['4262001', '8', ProviderGameState.FINAL, 91, 80],
       ['4262002', '7', ProviderGameState.IN_PROGRESS, 44, 40],
@@ -220,7 +213,7 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
     const harness = setup({ ...defaultRoutes, '/wnba/v1/games': pagedRoute(many) });
     restore = harness.restore;
 
-    const result = await harness.adapter.getLiveScores('wnba-2026-postseason', null);
+    const result = await harness.adapter.getLiveScores('2026', feedScope('wnba', '2026'));
 
     expect(result.category === 'GAME' ? result.games : []).toHaveLength(101);
     expect(harness.api.requests).toHaveLength(2);

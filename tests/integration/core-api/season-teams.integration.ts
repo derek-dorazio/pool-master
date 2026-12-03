@@ -5,6 +5,7 @@
  * Season row, in its conference by the feed's codes where the league has conferences. Only the
  * provider is stood in for.
  */
+import { ownEventName } from '../../support/provider-own-event';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
@@ -337,7 +338,7 @@ describe('a team\'s Season row is set by the first sync that writes it', () => {
       participants: [feedTeam(`${suffix}-1`, conference, division)],
     });
     const first = detail('AFC', 'EAST');
-    await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId: first.externalId, name: first.name, startDate: first.startDate, sportLeagueId });
+    await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId: first.externalId, name: ownEventName(first), startDate: first.startDate, sportLeagueId });
     const persistence = new IngestionPersistence(getAppPrisma(), testDomainEvents(), undefined, undefined, undefined, { checkEventParticipantsOfSource: jest.fn(async () => undefined), raiseOfSource: jest.fn(async (..._input: unknown[]) => undefined) });
     await persistLinked(persistence, first);
     const before = await prisma.sportLeagueSeasonTeam.findFirstOrThrow({ where: { sportLeagueId }, select: { id: true, conferenceId: true, divisionId: true } });

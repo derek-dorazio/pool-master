@@ -53,6 +53,7 @@ const pgaCup = { id: 'cup-pga', leagueId: 'league-1', seasonYear: 2026, sportLea
 const eaglesCupRow: CupStandingView = {
   squad: eagles,
   position: 1,
+  tied: false,
   displayPosition: '1',
   points: 250,
   wins: 2,
@@ -86,11 +87,12 @@ const pgaCupView = {
 const eaglesChampionshipRow: ChampionshipStandingView = {
   squad: eagles,
   position: 1,
+  tied: true,
   displayPosition: 'T1',
   points: 900,
   finishes: [2, 1, 0],
   podiums: 3,
-  topTens: 5,
+  medals: { firsts: 2, seconds: 1, thirds: 0, topTens: 5 },
   played: 6,
   movement: null,
 };
@@ -122,6 +124,7 @@ describe('championship mappers', () => {
         squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
         squadIsActive: true,
         position: 1,
+        tied: true,
         displayPosition: 'T1',
         points: 900,
         finishes: [2, 1, 0],
@@ -241,7 +244,7 @@ describe('history mappers', () => {
       rankedEntryCount: 12,
       count: ContestResultCount.COUNTED,
       winners: [{ squadId: 'squad-eagles', squadName: 'Eagles', squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }],
-      squadFinish: { place: 2, displayPlace: '2', points: 80 },
+      squadFinish: { place: 2, tied: false, displayPlace: '2', points: 80 },
     });
     expect(toContestResultSummaryDto({ ...result, squadFinish: { place: 2, tiedCount: 3, points: 60 } }).squadFinish?.displayPlace).toBe('T2');
   });
@@ -323,7 +326,7 @@ describe('history mappers', () => {
   it('shelves a championship trophy by its championship name with no cup, and a cup trophy by its cup name and ids', () => {
     const view: SquadHistoryView = {
       squad: eagles,
-      medals: { firsts: 3, seconds: 1, thirds: 0 },
+      medals: { firsts: 3, seconds: 1, thirds: 0, topTens: 6 },
       trophies: [
         { kind: TrophyKind.CHAMPIONSHIP, year: 2025, trophy: CupTrophy.RUNNER_UP, cupName: "Derek's Pool Cup" },
         { kind: TrophyKind.CUP, year: 2026, trophy: CupTrophy.CHAMPION, cup: pgaCupView },
@@ -333,7 +336,7 @@ describe('history mappers', () => {
 
     expect(toSquadHistoryDto(view)).toEqual({
       squadId: 'squad-eagles',
-      medals: { firsts: 3, seconds: 1, thirds: 0 },
+      medals: { firsts: 3, seconds: 1, thirds: 0, topTens: 6 },
       trophies: [
         { kind: TrophyKind.CHAMPIONSHIP, year: 2025, trophy: CupTrophy.RUNNER_UP, name: "2025 Derek's Pool Cup", cupId: null, sportLeagueId: null },
         { kind: TrophyKind.CUP, year: 2026, trophy: CupTrophy.CHAMPION, name: '2026 PGA Tour Cup', cupId: 'cup-pga', sportLeagueId: 'pga' },

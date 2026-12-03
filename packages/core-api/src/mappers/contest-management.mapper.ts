@@ -1,6 +1,7 @@
-import type { ContestConfigTemplateDto, EffectiveTierDto } from '@poolmaster/shared/dto';
-import { CONTEST_RULES_LIMITS, contestFormatForContestType, type ContestConfigTemplate } from '@poolmaster/shared/domain';
+import type { ContestConfigTemplateDto, ContestOfferingDto, EffectiveTierDto } from '@poolmaster/shared/dto';
+import { CONTEST_RULES_LIMITS, contestFormatForContestType, contestScoringBounds, type ContestConfigTemplate } from '@poolmaster/shared/domain';
 import type { SportEventTierGroup } from '../modules/events/sport-event-tier-service';
+import type { ContestOffering } from '../modules/contest-management/offerings';
 
 export function mapContestConfigTemplateDto(
   template: ContestConfigTemplate,
@@ -20,7 +21,19 @@ export function mapContestConfigTemplateDto(
     active: template.active,
     configuration: template.configJson,
     rulesLimits: { ...CONTEST_RULES_LIMITS },
+    scoring: template.scoring,
+    scoringBounds: contestScoringBounds(),
     tiebreaker: template.tiebreaker,
+  };
+}
+
+/** An offering as Create contest reads it (#2020): every fact computed by `offeringsOf`. */
+export function toContestOfferingDto(offering: ContestOffering): ContestOfferingDto {
+  return {
+    ...offering,
+    seasonSlotIds: [...offering.seasonSlotIds],
+    startsAt: offering.startsAt?.toISOString() ?? null,
+    endsAt: offering.endsAt?.toISOString() ?? null,
   };
 }
 
@@ -45,3 +58,4 @@ export function toEffectiveTierDtoList(
     })),
   }));
 }
+

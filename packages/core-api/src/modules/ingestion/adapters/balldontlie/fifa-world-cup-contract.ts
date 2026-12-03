@@ -18,6 +18,7 @@ import { z } from 'zod';
 import { balldontliePaginationSchema } from './balldontlie-client';
 import { competitionStatusStateSchema } from './competition-status';
 import { ProviderSeasonType, type GamesEndpoint } from './provider-slot-codes';
+import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 
 /** `FIFATeam`: a nation, from an edition's teams and on each side of a match. */
 export const fifaTeamSchema = z.object({
@@ -97,7 +98,7 @@ export const fifaMatchListSchema = z.object({
  * gap (per-Season slot codes), not a branch here.
  */
 export const WORLD_CUP_MATCHES_ENDPOINT: GamesEndpoint<FifaMatch> = {
-  path: '/fifa/worldcup/v1/matches',
+  path: BALLDONTLIE_PATHS.worldcup.games,
   schema: fifaMatchListSchema,
   season: { param: 'seasons[]', list: true },
   query: {},

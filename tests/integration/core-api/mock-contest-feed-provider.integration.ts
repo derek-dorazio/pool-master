@@ -1,3 +1,4 @@
+import { ownEventName } from '../../support/provider-own-event';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect } from '@jest/globals';
 import { NO_CONTEST_ACTIVATION, testDomainEvents } from '../../support/domain-events';
@@ -49,7 +50,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { forgetStoredLeaderboards, passReadCacheTtl, restoreReadCacheClock } from '../../support/read-cache-clock';
 import { golfRoundsOf } from '../../support/live-score-rounds';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
-import { templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { newScoringConfigurationId } from '../../support/scoring-configuration';
 
 const providerId = 'balldontlie';
 /** The mock feed's golf events: the fake answers as BALLDONTLIE, and its event ids start `golf-`. */
@@ -155,7 +156,7 @@ async function linkProviderGolfEvents(from: Date, to: Date): Promise<number> {
     await linkedProviderEvent(getPrisma(), {
       providerId: event.providerId,
       externalId: event.externalId,
-      name: event.name,
+      name: ownEventName(event),
       startDate: event.startDate,
     });
   }
@@ -390,17 +391,13 @@ async function createGolfLiveVerificationContests(input: {
 async function createGolfLiveContestConfiguration(contestId: string) {
   return getPrisma().contestConfiguration.create({
     data: {
-      scoringConfigurationId: await templateScoringConfigurationId(getPrisma(), await contestTemplateId(getPrisma(), contestId)),
+      scoringConfigurationId: await newScoringConfigurationId(getPrisma(), { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }),
       contestId,
       templateId: await contestTemplateId(getPrisma(), contestId),
       configJson: {
         contestType: 'TIERED',
         picksPerTier: 1,
         countedScores: 2,
-      },
-      // Every configuration carries its scoring rule (#246); there is no golf fallback.
-      participantScoringRules: {
-        create: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 1, config: { unplayedRoundToPar: 8 } },
       },
     },
   });
@@ -619,7 +616,7 @@ describe('mock contest feed provider event-first verification', () => {
     const persistedEvent = await linkedProviderEvent(prisma, {
       providerId: expectDefined(detail).providerId,
       externalId: expectDefined(detail).externalId,
-      name: expectDefined(detail).name,
+      name: ownEventName(expectDefined(detail)),
       startDate: expectDefined(detail).startDate,
     });
 

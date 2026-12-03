@@ -11,11 +11,10 @@
  * that is never replayed by cancelling it, as with loaded data.
  */
 
-import type { DateRange, ProviderParticipant, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { Sport } from '@poolmaster/shared/domain';
+import type { ProviderParticipant, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { BalldontlieClient } from './balldontlie-client';
 import {
-  EPL_MATCHES_PATH,
-  EPL_TEAMS_PATH,
   toEplFieldParticipants,
   toEplGamesEvent,
   toEplSeasonEvents,
@@ -23,25 +22,15 @@ import {
   toEplTeamParticipant,
 } from './epl-mapping';
 import { soccerMatchListSchema, soccerTeamListSchema, type SoccerMatch } from './soccer-contract';
-
-/** A range spanning more seasons than this reads none. */
-const MAX_SEASONS_READ = 3;
+import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 
 export class EplReader {
-  constructor(private readonly client: BalldontlieClient) {}
+  /** `sport` is the league's Provider league row's (#2442). */
+  constructor(private readonly client: BalldontlieClient, private readonly sport: Sport) {}
 
-  /**
-   * One season's event, when `season` names it (the events sync asks for a Season by its id,
-   * #2003); otherwise the seasons' events with a match inside `dateRange`. A season runs from August into
-   * the next May, so a range reads the seasons starting the year before it to the year it ends.
-   * With neither, or a range too wide to walk, it reads none.
-   */
-  async upcomingEvents(dateRange?: DateRange, season?: number): Promise<SportEvent[]> {
-    const events: SportEvent[] = [];
-    for (const each of season === undefined ? this.seasonsFor(dateRange) : [season]) {
-      events.push(...toEplSeasonEvents(each, await this.matchesOf(each)));
-    }
-    return events.filter((event) => season !== undefined || !dateRange || (event.startDate <= dateRange.to && (event.endDate ?? event.startDate) >= dateRange.from));
+  /** One Season's slate, the season the events sync asks for by its Season's id (#2003). */
+  async seasonEvents(season: number): Promise<SportEvent[]> {
+    return toEplSeasonEvents(this.sport, season, await this.matchesOf(season));
   }
 
   /**
@@ -49,8 +38,8 @@ export class EplReader {
    * season's teams list. The event keeps the id it was asked by.
    */
   async slotDetails(eventId: string, season: number, matches: readonly SoccerMatch[]): Promise<SportEventDetail> {
-    const teams = await this.client.get(EPL_TEAMS_PATH, { season }, soccerTeamListSchema);
-    return { ...toEplGamesEvent(eventId, eventId, matches), participants: toEplFieldParticipants(matches, teams.data), games: toEplScheduledGames(matches) };
+    const teams = await this.client.get(BALLDONTLIE_PATHS.epl.teams, { season }, soccerTeamListSchema);
+    return { ...toEplGamesEvent(this.sport, eventId, matches), participants: toEplFieldParticipants(this.sport, matches, teams.data), games: toEplScheduledGames(matches) };
   }
 
   /**
@@ -58,18 +47,11 @@ export class EplReader {
    * so nothing here works out a season from today's date (#2025).
    */
   async teams(): Promise<ProviderParticipant[]> {
-    const page = await this.client.get(EPL_TEAMS_PATH, {}, soccerTeamListSchema);
-    return page.data.map(toEplTeamParticipant);
+    const page = await this.client.get(BALLDONTLIE_PATHS.epl.teams, {}, soccerTeamListSchema);
+    return page.data.map((team) => toEplTeamParticipant(this.sport, team));
   }
 
   private matchesOf(season: number): Promise<SoccerMatch[]> {
-    return this.client.getAllPages(EPL_MATCHES_PATH, { season }, soccerMatchListSchema);
-  }
-
-  private seasonsFor(dateRange?: DateRange): number[] {
-    if (!dateRange) return [];
-    const first = dateRange.from.getUTCFullYear() - 1;
-    const count = dateRange.to.getUTCFullYear() - first + 1;
-    return count <= MAX_SEASONS_READ ? Array.from({ length: count }, (_, index) => first + index) : [];
+    return this.client.getAllPages(BALLDONTLIE_PATHS.epl.games, { season }, soccerMatchListSchema);
   }
 }

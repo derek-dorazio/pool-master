@@ -29,7 +29,6 @@ import type {
   ContestStatusTransition,
   LeagueMembershipRepository,
   LeagueRepository,
-  ParticipantContestScoringRuleRepository,
   SportEventRepository,
   SportLeagueRepository,
   SquadMembershipRepository,
@@ -71,10 +70,10 @@ import type { SetTier } from '../../packages/core-api/src/modules/events/sport-e
 import { buildCoveredSlot, buildLeague, buildUser } from '../factories';
 import {
   fakeLeagueRepo,
-  fakeParticipantContestScoringRuleRepo,
   fakeSportEventRepo,
   fakeUserRepo,
 } from './repo-fakes';
+import { CORRECT_PICK_SCORING, PICK_EM_SCORING, TEST_SCORING } from './scoring-fixtures';
 import type { PlanConfig } from '@poolmaster/shared/dto';
 import type { PlanEntitlementsService } from '../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { PLAN_SETTINGS } from '../../packages/core-api/src/modules/plans/plan-settings';
@@ -95,6 +94,12 @@ const SEASON_SLOT_STATUS_OF_EVENT: Record<SportEventStatus, SeasonSlotStatus> = 
 };
 
 /** Thrown where Postgres would reject the write with a unique-constraint violation (P2002). */
+
+/** The scoring a configuration of these rules holds when a test gives none. */
+const SCORING_BY_RULES: Partial<Record<ContestType, ContestConfiguration['scoring']>> = {
+  [ContestType.PICK_EM]: PICK_EM_SCORING,
+  [ContestType.SURVIVOR]: CORRECT_PICK_SCORING,
+};
 export class UniqueConstraintViolation extends Error {
   constructor(constraint: string) {
     super(`Unique constraint failed: ${constraint}`);
@@ -312,6 +317,9 @@ export class InMemoryContestWorld {
       maxEntriesPerSquad: null,
       // A configuration has no tiebreaker unless the test gives it one (#2018).
       tiebreaker: null,
+      // A pick'em scores its correct picks straight up, a survivor its correct picks with no
+      // settings, as their setups do (#2018); any other test scores golf unless it says.
+      scoring: SCORING_BY_RULES[overrides.configJson?.contestType ?? ContestType.TIERED] ?? TEST_SCORING,
       createdAt: T0,
       updatedAt: T0,
       ...overrides,
@@ -948,10 +956,6 @@ export class InMemoryContestWorld {
     });
   }
 
-  scoringRuleRepo(): ParticipantContestScoringRuleRepository {
-    return fakeParticipantContestScoringRuleRepo();
-  }
-
   /** The guarded status write `transitionStatuses` makes, and the jobs it writes with the contests it moved. */
   private transitionContests(ids: readonly string[], transition: ContestStatusTransition): string[] {
     const moved = ids.filter((id) => this.transitionContest(id, transition));
@@ -1027,7 +1031,6 @@ export class InMemoryContestWorld {
     return {
       contests: this.contestRepo(),
       configurations: this.configurationRepo(),
-      scoringRules: this.scoringRuleRepo(),
       entries: this.entryRepo(),
       picks: this.pickRepo(),
       predictions: { findByEntriesAndEvent: async () => [], findByEntriesAndEvents: async () => [] },

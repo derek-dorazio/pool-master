@@ -1,6 +1,6 @@
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, ContestStatus, entrySlotIdsOf, eventOfCoveredSlot, type ContestEntry, CupWeight, LeaguePaymentKind, ContestType, Sport, SportEventStatus, TemplateCoverageMode, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, entrySlotIdsOf, eventOfCoveredSlot, type ContestEntry, CupWeight, LeaguePaymentKind, ContestType, ScoringDefinition, Sport, SportEventStatus, TemplateCoverageMode, SportEventParticipantStatus, type ContestScoring } from '@poolmaster/shared/domain';
 import type { ContestCreate } from '@poolmaster/shared/db';
 import {
   PrismaContestConfigTemplateRepository,
@@ -11,7 +11,6 @@ import {
   PrismaContestEntryStandingRepository,
   PrismaContestRepository,
   PrismaEmailMessageRepository,
-  PrismaParticipantContestScoringRuleRepository,
   PrismaSportEventRepository,
   PrismaStandingsEmailPositionRepository,
   coversEventWhere,
@@ -627,9 +626,6 @@ describe('ContestRepository', () => {
         scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
-        participantScoringRules: {
-          create: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 1, config: { unplayedRoundToPar: 8 } },
-        },
       },
     });
     const entry = await prisma.contestEntry.create({
@@ -654,7 +650,7 @@ describe('ContestRepository', () => {
     await expect(repos().contests.findById(contest.id)).resolves.toBeNull();
     const remaining = await Promise.all([
       prisma.contestConfiguration.count({ where: { id: configuration.id } }),
-      prisma.participantContestScoringRule.count({ where: { contestConfigurationId: configuration.id } }),
+      prisma.contestScoringConfiguration.count({ where: { id: configuration.scoringConfigurationId } }),
       prisma.contestEntry.count({ where: { contestId: contest.id } }),
       prisma.contestEntryPick.count({ where: { entryId: entry.id } }),
       prisma.contestEntryStanding.count({ where: { contestId: contest.id } }),
@@ -889,7 +885,7 @@ describe('ContestConfigurationRepository', () => {
     const notAsked = await createContest(league.id, event.id, 'Not asked', ContestStatus.OPEN);
     for (const [contest, configJson] of [
       [tiered, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }],
-      [pickEm, { contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP', againstTheSpread: false }],
+      [pickEm, { contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP' }],
       [notAsked, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }],
     ] as const) {
       await getPrisma().contestConfiguration.create({
@@ -906,70 +902,73 @@ describe('ContestConfigurationRepository', () => {
   });
 });
 
-describe('ParticipantContestScoringRuleRepository', () => {
-  async function configurationFor(name: string) {
+describe('ContestConfigurationRepository scoring (#2018)', () => {
+  const FINISH: ContestScoring = {
+    scoringDefinition: ScoringDefinition.FINISH_POSITION_POINTS,
+    settings: { places: [{ place: 1, points: 5 }, { place: 2, points: 3 }, { place: 3, points: 1 }], didNotFinishPoints: 0 },
+  };
+
+  async function draftContest(name: string) {
     const { league, event } = await createLeagueAndEvent();
     const contest = await createContest(league.id, event.id, name, ContestStatus.DRAFT);
-    return getPrisma().contestConfiguration.create({ data: { scoringConfigurationId: await templateScoringConfigurationId(getPrisma(), await contestTemplateId(getPrisma(), contest.id)), contestId: contest.id, templateId: await contestTemplateId(getPrisma(), contest.id) } });
+    return { contest, templateId: await contestTemplateId(getPrisma(), contest.id) };
   }
 
-  it('writes a rule\'s typed settings into its config column and reads them back as the definition\'s settings', async () => {
-    const configuration = await configurationFor('Typed settings');
-    const repo = new PrismaParticipantContestScoringRuleRepository(getAppPrisma());
+  it('writes a configuration\'s scoring as its definition and settings rows, and reads them back typed, place points in place order', async () => {
+    const { contest, templateId } = await draftContest('Typed scoring');
+    const repository = new PrismaContestConfigurationRepository(getAppPrisma());
 
-    await repo.create({
-      contestConfigurationId: configuration.id,
-      sortOrder: 1,
-      scoring: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', config: { unplayedRoundToPar: 8 } },
-      active: true,
-    });
+    const created = await repository.create({
+      contestId: contest.id,
+      templateId,
+      configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 3 },
+      maxEntriesPerSquad: null,
+      scoring: FINISH,
+    }, null);
 
-    const stored = await getPrisma().participantContestScoringRule.findFirstOrThrow({ where: { contestConfigurationId: configuration.id } });
-    expect(stored).toMatchObject({ participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', config: { unplayedRoundToPar: 8 } });
-    await expect(repo.findByContestConfiguration(configuration.id)).resolves.toEqual([
-      expect.objectContaining({
-        sortOrder: 1,
-        active: true,
-        scoring: { success: true, data: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', config: { unplayedRoundToPar: 8 } } },
-      }),
-    ]);
+    expect(created.scoring).toEqual(FINISH);
+    await expect(repository.findByContest(contest.id)).resolves.toMatchObject({ scoring: FINISH });
+    const { scoringConfigurationId } = await getPrisma().contestConfiguration.findUniqueOrThrow({ where: { id: created.id }, select: { scoringConfigurationId: true } });
+    await expect(getPrisma().contestScoringFinishPlacePoints.count({ where: { configurationId: scoringConfigurationId } })).resolves.toBe(3);
   });
 
-  it('deletes every rule of one configuration in one call, leaving another configuration\'s rules', async () => {
-    const replaced = await configurationFor('Replaced scoring');
-    const kept = await configurationFor('Kept scoring');
-    await getPrisma().participantContestScoringRule.createMany({
-      data: [
-        { contestConfigurationId: replaced.id, participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 1, config: { unplayedRoundToPar: 8 } },
-        { contestConfigurationId: replaced.id, participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 2, config: { unplayedRoundToPar: 8 } },
-        { contestConfigurationId: kept.id, participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 1, config: { unplayedRoundToPar: 8 } },
-      ],
-    });
-    const repo = new PrismaParticipantContestScoringRuleRepository(getAppPrisma());
+  it('replaces the settings rows when a configuration\'s scoring changes, leaving none of the old definition\'s behind', async () => {
+    const { contest, templateId } = await draftContest('Replaced scoring');
+    const repository = new PrismaContestConfigurationRepository(getAppPrisma());
+    const created = await repository.create({
+      contestId: contest.id,
+      templateId,
+      configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 3 },
+      maxEntriesPerSquad: null,
+      scoring: FINISH,
+    }, null);
+    const knockout: ContestScoring = { scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS, settings: { pointsPerWin: 2, roundMultiplier: 2, upsetBonusPerSeed: 1 } };
 
-    await repo.deleteByContestConfiguration(replaced.id);
+    const updated = await repository.update(created.id, { scoring: knockout });
 
-    await expect(repo.findByContestConfiguration(replaced.id)).resolves.toEqual([]);
-    await expect(repo.findByContestConfiguration(kept.id)).resolves.toHaveLength(1);
+    expect(updated.scoring).toEqual(knockout);
+    const { scoringConfigurationId: configurationId } = await getPrisma().contestConfiguration.findUniqueOrThrow({ where: { id: created.id }, select: { scoringConfigurationId: true } });
+    await expect(Promise.all([
+      getPrisma().contestScoringFinishPoints.count({ where: { configurationId } }),
+      getPrisma().contestScoringFinishPlacePoints.count({ where: { configurationId } }),
+      getPrisma().contestScoringGamePoints.count({ where: { configurationId } }),
+    ])).resolves.toEqual([0, 0, 1]);
   });
 
-  it('reads retired keys out of a stored config, and a retired definition or a non-object config as a failed parse, in sort order', async () => {
-    const configuration = await configurationFor('Stored settings');
-    await getPrisma().participantContestScoringRule.createMany({
-      data: [
-        { contestConfigurationId: configuration.id, participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 1, config: { unplayedRoundToPar: 8, cutRule: { type: 'FIXED_SCORE', fixedScore: 80 } } },
-        { contestConfigurationId: configuration.id, participantScoringDefinitionId: 'STABLEFORD_POINTS', sortOrder: 2, config: {} },
-        { contestConfigurationId: configuration.id, participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 3, config: [] },
-      ],
-    });
+  it('refuses a settings row of another definition than its configuration\'s, so a row cannot score a configuration it does not describe', async () => {
+    const { contest, templateId } = await draftContest('Mismatched settings');
+    const created = await new PrismaContestConfigurationRepository(getAppPrisma()).create({
+      contestId: contest.id,
+      templateId,
+      configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 3 },
+      maxEntriesPerSquad: null,
+      scoring: FINISH,
+    }, null);
 
-    const rules = await new PrismaParticipantContestScoringRuleRepository(getAppPrisma()).findByContestConfiguration(configuration.id);
-
-    expect(rules.map((rule) => rule.scoring)).toEqual([
-      { success: true, data: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', config: { unplayedRoundToPar: 8 } } },
-      { success: false, reason: 'DEFINITION_UNKNOWN', participantScoringDefinitionId: 'STABLEFORD_POINTS' },
-      { success: false, reason: 'SETTINGS_INVALID', participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL' },
-    ]);
+    const { scoringConfigurationId } = await getPrisma().contestConfiguration.findUniqueOrThrow({ where: { id: created.id }, select: { scoringConfigurationId: true } });
+    await expect(getPrisma().contestScoringGamePoints.create({
+      data: { configurationId: scoringConfigurationId, scoringDefinition: 'KNOCKOUT_ROUND_POINTS', pointsPerWin: 1, roundMultiplier: 1, upsetBonusPerSeed: 0, pickBasis: 'STRAIGHT_UP' },
+    })).rejects.toThrow();
   });
 });
 

@@ -79,11 +79,10 @@ Each scoring family has its module in an exhaustive registry keyed by `ScoringFa
 (`modules/scoring-families/registry.ts`). Contest scoring, settlement, the settled-standing
 read, the leaderboard detail blocks and live-score writes reach it through the event's sport
 definition. A family scores the field per contest, given that contest's scoring settings: the
-participant scoring rule's `config`, typed per scoring definition by
-`PARTICIPANT_SCORING_SETTINGS_SCHEMAS` (golf's to-par total takes none) and read back through
-that schema, so settlement scores inside its per-contest loop and a contest whose settings fail
-the schema is skipped (the leaderboard answers 400
-`CONTEST_LEADERBOARD_SCORING_SETTINGS_INVALID`). A participant score carries a per-family detail
+contest's scoring configuration, its definition with that definition's typed settings row
+(#2018), so settlement scores inside its per-contest loop and a contest whose definition scores
+no participant is skipped (the leaderboard answers 400 `CONTEST_LEADERBOARD_SCORING_MISMATCH`).
+A participant score carries a per-family detail
 (stroke play: its unplayed rounds). Each family declares the one live-score category it accepts,
 or none; the score publisher skips and warns on a batch its event's family does not accept.
 Stroke play accepts `GOLF`; head to head accepts `GAME` (#1496), writing a provider's final for

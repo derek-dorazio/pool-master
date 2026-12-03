@@ -8,7 +8,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
-import { slotStatusRefreshJob } from '../../support/slot-tiebreaker-jobs';
+import { finalChampionRefreshJob, slotStatusRefreshJob } from '../../support/slot-tiebreaker-jobs';
 import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
 import { expectDefined } from '../../support/expect-defined';
 
@@ -414,7 +414,7 @@ describe('StrokePlayResultService — provider sync', () => {
     await service.persistRoundUpdatesForSportEvent(event.id, rounds, 'balldontlie', { final: true });
 
     expect(store.feedFinalAtByEvent.get(event.id)).toBeInstanceOf(Date);
-    expect(store.backgroundJobs).toEqual(expect.arrayContaining([slotStatusRefreshJob(event.id)]));
+    expect(store.backgroundJobs).toEqual(expect.arrayContaining([slotStatusRefreshJob(event.id), finalChampionRefreshJob(event.id)]));
   });
 
   it('writes nothing and queues no job on a later tick that repeats the feed\'s final call with no score moved', async () => {
@@ -445,7 +445,7 @@ describe('StrokePlayResultService — provider sync', () => {
     await service.persistRoundUpdatesForSportEvent(event.id, [], 'balldontlie', { cancelled: true });
 
     expect(roundStatuses(store, event.id)).toEqual([[1, MatchStatus.COMPLETED], [2, MatchStatus.CANCELLED], [3, MatchStatus.CANCELLED], [4, MatchStatus.CANCELLED]]);
-    expect(store.backgroundJobs).toEqual(expect.arrayContaining([slotStatusRefreshJob(event.id)]));
+    expect(store.backgroundJobs).toEqual(expect.arrayContaining([slotStatusRefreshJob(event.id), finalChampionRefreshJob(event.id)]));
   });
 
   it('records the feed\'s call-off as its final word on the tournament, once, so a slot with a round played completes on it (#2384)', async () => {
@@ -471,7 +471,7 @@ describe('StrokePlayResultService — provider sync', () => {
     await service.persistRoundUpdatesForSportEvent(event.id, [], 'balldontlie', { cancelled: true });
 
     expect(roundStatuses(store, event.id)).toEqual([1, 2, 3, 4].map((roundNumber) => [roundNumber, MatchStatus.CANCELLED]));
-    expect(store.backgroundJobs).toEqual(expect.arrayContaining([slotStatusRefreshJob(event.id)]));
+    expect(store.backgroundJobs).toEqual(expect.arrayContaining([slotStatusRefreshJob(event.id), finalChampionRefreshJob(event.id)]));
   });
 
   it('cancels a round still being played when the feed\'s call to cancel comes on the same tick as its scores', async () => {
@@ -707,7 +707,7 @@ describe('StrokePlayResultService — leaderboard rebuild (#1466)', () => {
     await service.applyRoundScores(event.id, 1, [{ participantId: anaEntry.participantId, ...row() }]);
 
     // The round's Game moved, so its slot's status is refreshed with it (#2013).
-    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), slotStatusRefreshJob(event.id)]);
+    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), slotStatusRefreshJob(event.id), finalChampionRefreshJob(event.id)]);
     expect(domainEvents.changedSportEventIds).toEqual([event.id]);
   });
 

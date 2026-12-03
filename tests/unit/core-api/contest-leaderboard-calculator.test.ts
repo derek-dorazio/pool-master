@@ -2,8 +2,8 @@ import {
   PARTICIPANT_SCORING_DEFINITIONS,
   ScoringFamily,
   ContestType,
-  parseContestScoringSettings,
   type ContestRules,
+  type ContestScoring,
 } from '@poolmaster/shared/domain';
 import {
   applySettledContestStandings,
@@ -18,6 +18,7 @@ import {
   resolveLineupSize,
   type ParticipantScore,
 } from '../../../packages/core-api/src/modules/contests/contest-leaderboard-calculator';
+import { TEST_SCORING } from '../../support/scoring-fixtures';
 
 describe('a participant score\'s family detail', () => {
   it('returns the detail of the family asked for, unplayed rounds and all', () => {
@@ -36,73 +37,31 @@ describe('a participant score\'s family detail', () => {
 });
 
 describe('contest scoring definition', () => {
-  // Each rule is read the way the adapter reads a stored row: its id and config through the
-  // definition's settings schema.
-  const configuration = (rules: Array<{ participantScoringDefinitionId: string; config?: unknown; sortOrder: number; active: boolean }>) => ({
+  const configuration = (scoring: ContestScoring) => ({
     configJson: null,
     coverage: { slotDefinitionIds: ['def-tournament'] },
     tiebreaker: null,
-    participantScoringRules: rules.map((rule) => ({
-      sortOrder: rule.sortOrder,
-      active: rule.active,
-      scoring: parseContestScoringSettings(rule.participantScoringDefinitionId, 'config' in rule ? rule.config : {}),
-    })),
+    scoring,
   });
 
-  it('reads the definition off the first active participant scoring rule', () => {
-    expect(resolveContestScoringDefinition(configuration([
-      { participantScoringDefinitionId: 'RETIRED_DEFINITION', sortOrder: 1, active: false },
-      { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', config: { unplayedRoundToPar: 8 }, sortOrder: 2, active: true },
-    ]))).toEqual({
+  it('reads the definition and its settings off the configuration\'s scoring', () => {
+    expect(resolveContestScoringDefinition(configuration({ scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }))).toEqual({
       ok: true,
-      id: 'GOLF_RELATIVE_TO_PAR_TOTAL',
-      definition: PARTICIPANT_SCORING_DEFINITIONS.GOLF_RELATIVE_TO_PAR_TOTAL,
+      id: 'STROKES_TO_PAR_TOTAL',
+      definition: PARTICIPANT_SCORING_DEFINITIONS.STROKES_TO_PAR_TOTAL,
       coverage: { slotDefinitionIds: ['def-tournament'] },
-      scoring: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', config: { unplayedRoundToPar: 8 } },
+      scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
     });
   });
 
-  it('reads the active rule with the lowest sort order when several are active, whatever their stored order', () => {
-    const resolution = resolveContestScoringDefinition(configuration([
-      { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', config: { unplayedRoundToPar: 8 }, sortOrder: 2, active: true },
-      { participantScoringDefinitionId: 'FINISH_POSITION_POINTS', config: { pointsTable: [3, 2, 1], didNotFinishPoints: 0 }, sortOrder: 1, active: true },
-    ]));
-
-    expect(resolution).toMatchObject({ ok: true, id: 'FINISH_POSITION_POINTS' });
+  // #246: there is no golf fallback; a contest with nothing to score by is a defect to surface.
+  it('reports a missing configuration as CONFIGURATION_MISSING rather than assuming golf', () => {
+    expect(resolveContestScoringDefinition(null)).toEqual({ ok: false, reason: 'CONFIGURATION_MISSING' });
   });
 
-  it('carries the rule\'s settings to scoring, with keys retired before settings were typed dropped', () => {
-    const resolution = resolveContestScoringDefinition(configuration([
-      { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', config: { unplayedRoundToPar: 8, cutRule: { type: 'FIXED_SCORE', fixedScore: 80 } }, sortOrder: 1, active: true },
-    ]));
-
-    expect(resolution).toMatchObject({ ok: true, scoring: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', config: { unplayedRoundToPar: 8 } } });
-  });
-
-  it.each([['an array', []], ['a string', 'points'], ['null', null]])(
-    'refuses to rank by a rule whose settings are %s rather than a settings object, as SETTINGS_INVALID',
-    (_label, config) => {
-      expect(resolveContestScoringDefinition(configuration([
-        { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', config, sortOrder: 1, active: true },
-      ]))).toEqual({ ok: false, reason: 'SETTINGS_INVALID' });
-    },
-  );
-
-  // #246 — the golf fallback is gone: every configuration carries a rule, so a missing one
-  // is a defect to surface, not a cue to assume golf stroke play.
-  it('reports a missing configuration, or one with no active scoring rule, as RULE_MISSING rather than assuming golf', () => {
-    expect(resolveContestScoringDefinition(configuration([])))
-      .toEqual({ ok: false, reason: 'RULE_MISSING' });
-    expect(resolveContestScoringDefinition(configuration([
-      { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 1, active: false },
-    ]))).toEqual({ ok: false, reason: 'RULE_MISSING' });
-    expect(resolveContestScoringDefinition(null)).toEqual({ ok: false, reason: 'RULE_MISSING' });
-  });
-
-  it('refuses to rank by a definition the registry does not know, rather than guessing its direction', () => {
-    expect(resolveContestScoringDefinition(configuration([
-      { participantScoringDefinitionId: 'TEAM_WIN_POINTS', sortOrder: 1, active: true },
-    ]))).toEqual({ ok: false, reason: 'DEFINITION_UNKNOWN' });
+  it('refuses to rank a contest scored by correct picks or squares period wins by participant, as NOT_PARTICIPANT_SCORED', () => {
+    expect(resolveContestScoringDefinition(configuration({ scoringDefinition: 'CORRECT_PICK', settings: null }))).toEqual({ ok: false, reason: 'NOT_PARTICIPANT_SCORED' });
+    expect(resolveContestScoringDefinition(configuration({ scoringDefinition: 'SQUARES_PERIOD_WIN' }))).toEqual({ ok: false, reason: 'NOT_PARTICIPANT_SCORED' });
   });
 });
 
@@ -283,7 +242,7 @@ describe('contest counting rule', () => {
     configJson,
     coverage: { slotDefinitionIds: ['def-tournament'] },
     tiebreaker: null,
-    participantScoringRules: [],
+    scoring: TEST_SCORING,
   });
 
   it('counts the best countedScores golfers of a tiered contest', () => {
@@ -304,15 +263,15 @@ describe('contest counting rule', () => {
 
 describe('whether a contest scores an upset bonus', () => {
   it('is true for a knockout contest whose bonus rule is the seed difference', () => {
-    expect(hasUpsetBonus({ participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS', config: { roundValues: [1, 2], upsetBonus: { rule: 'SEED_DIFFERENCE', multiplier: 1 } } })).toBe(true);
+    expect(hasUpsetBonus({ scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 1 } })).toBe(true);
   });
 
   it('is false for a knockout contest with the bonus off', () => {
-    expect(hasUpsetBonus({ participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS', config: { roundValues: [1, 2], upsetBonus: { rule: 'NONE' } } })).toBe(false);
+    expect(hasUpsetBonus({ scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } })).toBe(false);
   });
 
   it('is false for every other scoring definition, which has no upset bonus', () => {
-    expect(hasUpsetBonus({ participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', config: { unplayedRoundToPar: 8 } })).toBe(false);
+    expect(hasUpsetBonus({ scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } })).toBe(false);
   });
 });
 
@@ -340,7 +299,7 @@ describe('a full entry\'s pick count, the M of "best N of M"', () => {
 
   it('is unknown for a contest with no lineup rules', () => {
     expect(resolveLineupSize(null, [])).toBeNull();
-    expect(resolveLineupSize({ contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP', againstTheSpread: false }, [])).toBeNull();
+    expect(resolveLineupSize({ contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP' }, [])).toBeNull();
   });
 });
 

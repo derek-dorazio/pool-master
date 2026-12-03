@@ -228,24 +228,25 @@ describe('EventLifecycleService release guard (#431)', () => {
       sportEventId: 'sport-event-1',
       toStatus: SportEventStatus.SCHEDULED,
       actor: { type: 'ROOT_ADMIN' },
-      release: true,
+      release: { autoReleaseCheck: null },
     });
 
     expect(storedEvent().status).toBe(SportEventStatus.SCHEDULED);
   });
 
-  it('records when a draft was released with its release, and no release time on any other move', async () => {
+  it('records when a draft was released and clears its automatic release check with its release, and writes neither on any other move', async () => {
     const { sportEvents } = seededEvents({ status: SportEventStatus.DRAFT });
     const transitionStatus = jest.spyOn(sportEvents, 'transitionStatus');
     const service = lifecycleService(contestDeps(), sportEvents, fakeLogger());
     const before = Date.now();
 
-    await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.SCHEDULED, actor: { type: 'ROOT_ADMIN' }, release: true });
+    await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.SCHEDULED, actor: { type: 'ROOT_ADMIN' }, release: { autoReleaseCheck: null } });
     await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.IN_PROGRESS, actor: { type: 'SYSTEM' } });
 
     const [release, start] = transitionStatus.mock.calls.map(([, transition]) => transition);
-    expect(release.releasedAt?.getTime()).toBeGreaterThanOrEqual(before);
-    expect(start.releasedAt).toBeUndefined();
+    expect(release.release?.releasedAt.getTime()).toBeGreaterThanOrEqual(before);
+    expect(release.release?.autoReleaseCheck).toBeNull();
+    expect(start.release).toBeUndefined();
   });
 
   it('writes each status change\'s jobs with the change itself: the release rebuilds the event\'s boards and catches it up with its slots, the start also takes its contests live', async () => {
@@ -254,7 +255,7 @@ describe('EventLifecycleService release guard (#431)', () => {
     const jobs = startedJobs();
     const service = lifecycleService(contestDeps(), store.sportEventRepo(), fakeLogger(), jobs);
 
-    await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.SCHEDULED, actor: { type: 'ROOT_ADMIN' }, release: true });
+    await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.SCHEDULED, actor: { type: 'ROOT_ADMIN' }, release: { autoReleaseCheck: null } });
     await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.IN_PROGRESS, actor: { type: 'SYSTEM' } });
 
     expect(store.backgroundJobs.map((job) => [job.type, job.payload])).toEqual([
@@ -281,7 +282,7 @@ describe('EventLifecycleService release guard (#431)', () => {
     });
     const service = lifecycleService(contestDeps(), repo, fakeLogger(), jobs);
 
-    await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.SCHEDULED, actor: { type: 'ROOT_ADMIN' }, release: true });
+    await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.SCHEDULED, actor: { type: 'ROOT_ADMIN' }, release: { autoReleaseCheck: null } });
 
     expect(store.backgroundJobs).toEqual([]);
     expect(jobs.queued).not.toHaveBeenCalled();

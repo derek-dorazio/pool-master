@@ -32,9 +32,9 @@ import { scoredRoundsOf, type ScoredRound } from './scored-rounds';
  * unscored rather than scored under rules it lacks.
  */
 export function unplayedRoundToParOf(scoring: ContestScoringSettings): number | null {
-  return scoring.participantScoringDefinitionId ===
-    ParticipantScoringDefinitionIdSchema.enum.GOLF_RELATIVE_TO_PAR_TOTAL
-    ? scoring.config.unplayedRoundToPar
+  return scoring.scoringDefinition ===
+    ParticipantScoringDefinitionIdSchema.enum.STROKES_TO_PAR_TOTAL
+    ? scoring.settings.unplayedRoundToPar
     : null;
 }
 

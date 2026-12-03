@@ -27,7 +27,7 @@ type Viewer = Awaited<ReturnType<typeof seedLeagueWithTeams>>['commissioner'];
 
 const TIERED = { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 } as const;
 const BUDGET = { contestType: ContestType.BUDGET_PICK, rosterSize: 2, countedScores: 2 } as const;
-const CONFIDENCE = { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, againstTheSpread: false } as const;
+const CONFIDENCE = { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE } as const;
 
 function preview(kind: 'roster' | 'games', leagueId: string, viewer: Viewer, payload: object) {
   return getApp().inject({ method: 'POST', url: `/api/v1/leagues/${leagueId}/pick-preview/${kind}`, headers: viewer.headers, payload });

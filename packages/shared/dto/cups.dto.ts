@@ -44,6 +44,7 @@ export const CupStandingRowDtoSchema = z.object({
   squadIconKey: z.enum(TeamIconKeyValues).describe('The squad\'s built-in team icon.'),
   squadIsActive: z.boolean().describe('False for an inactive squad, shown because it placed in a counted contest.'),
   position: z.number().int().min(1).describe('Place in the cup, 1 best. Squads equal on points, wins and podiums share it.'),
+  tied: z.boolean().describe('Whether another squad shares this place.'),
   displayPosition: z.string().describe('The place as shown: "T2" for a shared 2nd.'),
   points: PointsSchema,
   wins: z.number().int().describe('Counted contests the squad won, alone or tied.'),
@@ -128,6 +129,7 @@ export type CupSquadPointsResponse = z.infer<typeof CupSquadPointsResponseSchema
 export const CupProjectedStandingDtoSchema = z.object({
   squadId: z.uuid(),
   position: z.number().int().min(1).describe('Place in the cup if the live contests ended now, 1 best; ties share it as in the standings.'),
+  tied: z.boolean().describe('Whether another squad shares this place.'),
   displayPosition: z.string().describe('The place as shown: "T2" for a shared 2nd.'),
   points: PointsSchema.describe('Points if the live contests ended now (tenths), the counted contests\' included.'),
   gained: PointsSchema.describe('Points the live contests would add (tenths).'),

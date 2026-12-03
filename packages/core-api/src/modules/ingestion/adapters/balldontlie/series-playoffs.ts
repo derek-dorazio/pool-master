@@ -3,10 +3,11 @@
  * and WNBA's are one shape that differs only in field names, so each league normalizes its games
  * and teams into the shapes here and shares everything else. Pure mappings, no I/O.
  *
- * The vendor has games, not events, so a league's playoffs are a scope of games: one season's
- * postseason (`nba-2025-postseason`), the scope id being the event's externalId. A series is one
- * match of the bracket, and the GAME writer counts its games' winners, so every postseason game
- * of the season is handed over on each sync.
+ * The vendor has games, not events, so a league's playoffs are its Season's slate of postseason
+ * games, named by the Season's provider id (`SEASON_SLATE`, #2182): no id is built for them, and
+ * the event is found by its Season slots. A series is one match of the bracket, and the GAME
+ * writer counts its games' winners, so every postseason game of the season is handed over on each
+ * sync.
  *
  * A league whose feed sends a play-in (#2369) sends its games apart from the series: single games
  * the vendor places by their season type alone, so each is sent with that code and placed in the
@@ -23,26 +24,6 @@ import { CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './comp
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { participantFeedId } from './participant-feed-id';
 import { ProviderSeasonType, providerSlotCode } from './provider-slot-codes';
-
-/** One league's playoffs, as the shared mapping needs it. */
-export interface PlayoffsLeague {
-  /** The vendor's path segment and the scope and team id prefix: `nba`. */
-  key: string;
-  sport: Sport;
-  /** The event's name: "NBA Playoffs". */
-  eventName: string;
-  /**
-   * Each round, first to final (#1497): its event name, how many games each of its series is played
-   * over, and how many series it has. The playoffs end when a side wins the final's one series.
-   */
-  rounds: ReadonlyArray<{ name: string; seriesLength: number; seriesCount: number }>;
-  /**
-   * The years from the season's number to its playoffs: 1 where a season is numbered by the year
-   * it starts and its playoffs fall in the next (the NBA's 2025 season, playoffs in 2026), 0
-   * where they fall in the same year (MLB's, the WNBA's).
-   */
-  playoffYearOffset: 0 | 1;
-}
 
 /** A team as a league's normalizer reads it. */
 export interface PlayoffTeam {
@@ -78,17 +59,6 @@ export interface PostseasonGames {
 
 /** The code a play-in game is placed by: its season type alone, as the vendor places it (#2369). */
 const PLAY_IN_CODE = providerSlotCode(ProviderSeasonType.PLAY_IN);
-
-export function playoffsScopeId(league: PlayoffsLeague, season: number): string {
-  return `${league.key}-${String(season)}-postseason`;
-}
-
-/** The season an event id names the league's playoffs of, or null when it names none. */
-export function parsePlayoffsScope(league: PlayoffsLeague, eventId: string): number | null {
-  const match = new RegExp(`^${league.key}-(\\d{4})-postseason$`).exec(eventId);
-  return match ? Number(match[1]) : null;
-}
-
 
 /** A game's two teams as one key, whichever is at home: two teams meet in one series a postseason. */
 function pairOf(game: PlayoffGame): string {
@@ -145,15 +115,17 @@ export function toPlayoffSeriesGames(games: readonly PlayoffGame[]): ProviderSch
   });
 }
 
-/** One season's playoffs as an event, from its games, which must be at least one. */
-export function toPlayoffsEvent(league: PlayoffsLeague, season: number, { series: games, playIn }: PostseasonGames): SportEvent {
+/**
+ * One season's playoffs as its Season's slate, named by the Season's provider id, from its games,
+ * which must be at least one.
+ */
+export function toPlayoffsEvent(sport: Sport, providerSeasonId: string, { series: games, playIn }: PostseasonGames): SportEvent {
   const times = [...games, ...playIn].map((game) => game.start);
   return {
-    externalId: playoffsScopeId(league, season),
-    idKind: ProviderEventIdKind.EVENT,
+    externalId: providerSeasonId,
+    idKind: ProviderEventIdKind.SEASON_SLATE,
     providerId: BALLDONTLIE_PROVIDER_ID,
-    sport: league.sport,
-    name: league.eventName,
+    sport,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
     // The vendor names no round, so a series' play has no code, only its two teams: the events sync
@@ -190,22 +162,11 @@ export function toPlayInGames(playIn: readonly PlayoffGame[]): ProviderScheduled
   }));
 }
 
-/**
- * Each season's playoffs its games cover, play-in or series, as one event each, earliest first: a
- * play-in is read before the vendor lists any series game.
- */
-export function toPlayoffsEvents(league: PlayoffsLeague, { series, playIn }: PostseasonGames): SportEvent[] {
-  const seasons = new Set([...playIn, ...series].map((game) => game.season));
-  return [...seasons]
-    .map((season) => toPlayoffsEvent(league, season, { series: series.filter((game) => game.season === season), playIn: playIn.filter((game) => game.season === season) }))
-    .sort((left, right) => left.startDate.getTime() - right.startDate.getTime());
-}
-
-export function toPlayoffsTeamParticipant(league: PlayoffsLeague, team: PlayoffTeam): ProviderParticipant {
+export function toPlayoffsTeamParticipant(sport: Sport, team: PlayoffTeam): ProviderParticipant {
   return {
     externalId: participantFeedId(team.id),
     providerId: BALLDONTLIE_PROVIDER_ID,
-    sport: league.sport,
+    sport,
     name: team.name,
     ...(team.abbreviation === undefined ? {} : { abbreviation: team.abbreviation }),
     ...(team.conference === undefined ? {} : { conference: team.conference }),
@@ -214,13 +175,13 @@ export function toPlayoffsTeamParticipant(league: PlayoffsLeague, team: PlayoffT
 }
 
 /** The teams playing the playoffs' games, each once, in the order they first appear. */
-export function toPlayoffsFieldParticipants(league: PlayoffsLeague, games: readonly PlayoffGame[]): ProviderParticipant[] {
+export function toPlayoffsFieldParticipants(sport: Sport, games: readonly PlayoffGame[]): ProviderParticipant[] {
   const teams = new Map<number, PlayoffTeam>();
   for (const game of games) {
     teams.set(game.home.id, game.home);
     teams.set(game.away.id, game.away);
   }
-  return [...teams.values()].map((team) => toPlayoffsTeamParticipant(league, team));
+  return [...teams.values()].map((team) => toPlayoffsTeamParticipant(sport, team));
 }
 
 /**

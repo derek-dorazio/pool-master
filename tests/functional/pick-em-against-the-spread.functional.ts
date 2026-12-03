@@ -26,6 +26,8 @@ import {
   ContestEntryStatus,
 
   ContestStatus,
+  GamePickBasis,
+  ScoringDefinition,
   MatchSide,
   ParticipantStandingStatus,
   PickEmMode,
@@ -203,10 +205,10 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
       body: {
         name: `Against the Spread ${RUN}`,
         sportEventIds: [eventId],
-        // A pool against the spread is made from a setup that offers it (#2016).
-        templateId: await contestTemplateFor([eventId], ContestType.PICK_EM, { againstTheSpread: true }),
+        // A pool against the spread is made from a setup whose scoring is (#2016, #2018).
+        templateId: await contestTemplateFor([eventId], ContestType.PICK_EM, { pickBasis: GamePickBasis.AGAINST_THE_SPREAD }),
         contestType: ContestType.PICK_EM,
-        configuration: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: true, maxEntriesPerSquad: 1 },
+        configuration: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, maxEntriesPerSquad: 1 },
       },
     });
     // The league's straight-up setup offers no spread, so a pool made from it cannot be against one.
@@ -216,9 +218,14 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
       body: {
         name: `Not Against the Spread ${RUN}`,
         sportEventIds: [eventId],
-        templateId: await contestTemplateFor([eventId], ContestType.PICK_EM, { againstTheSpread: false }),
+        templateId: await contestTemplateFor([eventId], ContestType.PICK_EM, { pickBasis: GamePickBasis.STRAIGHT_UP }),
         contestType: ContestType.PICK_EM,
-        configuration: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: true, maxEntriesPerSquad: 1 },
+        configuration: {
+          contestType: ContestType.PICK_EM,
+          mode: PickEmMode.STRAIGHT_UP,
+          maxEntriesPerSquad: 1,
+          scoring: { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 1, pickBasis: GamePickBasis.AGAINST_THE_SPREAD } },
+        },
       },
     }), { status: 422, code: 'CONTEST_SPREAD_NOT_OFFERED' });
     expectFunctionalError(await createAts(), { status: 422, code: 'CONTEST_EVENT_SPREAD_MISSING' });
@@ -235,9 +242,11 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
     const edited = await updateContestConfiguration({
       client: alice.client,
       path: { id: league.id, contestId },
-      body: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: true, maxEntriesPerSquad: 1 },
+      body: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, maxEntriesPerSquad: 1 },
     });
     expect([edited.error, edited.response?.status]).toEqual([undefined, 200]);
+    // An edit that sends no scoring keeps the contest's pick basis (#2018).
+    expect(expectDefined(edited.data).contest.scoring).toEqual({ scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 1, pickBasis: GamePickBasis.AGAINST_THE_SPREAD } });
     expect((await openContest({ client: alice.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
     const entryOf = async (client: Client) => expectDefined((await enterContest({ client, path: { contestId } })).data).entry.id;
     const entries = { alice: await entryOf(alice.client), bob: await entryOf(bob.client) };

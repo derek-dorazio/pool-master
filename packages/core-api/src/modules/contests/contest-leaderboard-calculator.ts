@@ -12,10 +12,11 @@ import {
   compareTieOrders,
   tiebreakerDistance,
   ContestType,
-  UpsetBonusRule,
+  ScoringDefinition,
+  isParticipantScoring,
   type ContestRoundCoverage,
+  type ContestScoring,
   type ContestScoringSettings,
-  type ContestScoringSettingsParse,
   type ContestRules,
   type ContestTiebreaker,
   type Contest,
@@ -40,7 +41,7 @@ export interface ContestLeaderboardCountingRule extends ContestCountingRule {
   pickCount: number | null;
 }
 
-/** What the leaderboard reads off a contest's configuration: its counting inputs and its scoring rules. */
+/** What the leaderboard reads off a contest's configuration: its counting inputs and its scoring. */
 export interface ContestScoringConfigurationRow {
   /** The contest's typed rules; every contest type's carry `countedScores` (#93). */
   configJson: ContestRules | null;
@@ -48,12 +49,8 @@ export interface ContestScoringConfigurationRow {
   coverage: ContestRoundCoverage;
   /** The contest's tiebreaker (#368, #2018); null when it has none. */
   tiebreaker: ContestTiebreaker | null;
-  participantScoringRules: Array<{
-    sortOrder: number;
-    /** The rule's definition and settings, as read through the definition's settings schema. */
-    scoring: ContestScoringSettingsParse;
-    active: boolean;
-  }>;
+  /** How the contest scores (#2018), from its scoring configuration. */
+  scoring: ContestScoring;
 }
 
 /** A contest entry with its picks, as the leaderboard ranks it. */
@@ -148,12 +145,12 @@ export function resolveLineupSize(
 }
 
 /**
- * Whether a contest scores an upset bonus (#1748): a knockout round-points contest whose bonus
- * rule is not NONE. Every other scoring definition has no upset bonus to show.
+ * Whether a contest scores an upset bonus (#1748): a knockout round-points contest with a bonus
+ * per seed above 0. Every other scoring definition has no upset bonus to show.
  */
 export function hasUpsetBonus(scoring: ContestScoringSettings): boolean {
-  return scoring.participantScoringDefinitionId === 'KNOCKOUT_ROUND_POINTS'
-    && scoring.config.upsetBonus.rule !== UpsetBonusRule.NONE;
+  return scoring.scoringDefinition === ScoringDefinition.KNOCKOUT_ROUND_POINTS
+    && scoring.settings.upsetBonusPerSeed > 0;
 }
 
 /**
@@ -180,16 +177,10 @@ export function resolveContestCountingRule(
 }
 
 /**
- * The scoring definition a leaderboard ranks by, read from the configuration's first active
- * participant scoring rule, with the rule's settings validated against that definition.
- *
- * There is no fallback (#246). Every configuration carries a rule — the one create writes it,
- * and the #246 migration gave one to every golf configuration that lacked it — so a missing
- * rule is a real defect, reported as `RULE_MISSING` rather than answered with a sport
- * assumption. A rule naming an id the registry does not know is `DEFINITION_UNKNOWN`:
- * ranking by a guessed direction would silently invert the standings. A rule whose `config` is
- * not a settings value of its definition is `SETTINGS_INVALID`: scoring with defaults in its
- * place would score the contest under rules its commissioner did not set.
+ * The participant scoring definition a leaderboard ranks by, with its settings, read from the
+ * contest's scoring configuration (#2018). There is no fallback (#246): a contest with no
+ * configuration is `CONFIGURATION_MISSING`, and one scored by a correct pick or a squares box,
+ * which no field leaderboard ranks, is `NOT_PARTICIPANT_SCORED`.
  */
 export type ContestScoringResolution =
   | {
@@ -202,27 +193,20 @@ export type ContestScoringResolution =
   }
   | { ok: false; reason: ContestScoringResolutionFailure };
 
-export type ContestScoringResolutionFailure = 'RULE_MISSING' | 'DEFINITION_UNKNOWN' | 'SETTINGS_INVALID';
+export type ContestScoringResolutionFailure = 'CONFIGURATION_MISSING' | 'NOT_PARTICIPANT_SCORED';
 
 /** The participant scoring definition a contest uses; the one resolver. */
 export function resolveContestScoringDefinition(
   configuration: ContestScoringConfigurationRow | null,
 ): ContestScoringResolution {
   if (!configuration) {
-    return { ok: false, reason: 'RULE_MISSING' };
+    return { ok: false, reason: 'CONFIGURATION_MISSING' };
   }
-  const rule = [...configuration.participantScoringRules]
-    .filter((candidate) => candidate.active)
-    .sort((left, right) => left.sortOrder - right.sortOrder)
-    .at(0);
-  if (!rule) {
-    return { ok: false, reason: 'RULE_MISSING' };
+  const { scoring } = configuration;
+  if (!isParticipantScoring(scoring)) {
+    return { ok: false, reason: 'NOT_PARTICIPANT_SCORED' };
   }
-  if (!rule.scoring.success) {
-    return { ok: false, reason: rule.scoring.reason };
-  }
-  const scoring = rule.scoring.data;
-  const id = scoring.participantScoringDefinitionId;
+  const id = scoring.scoringDefinition;
   return { ok: true, id, definition: PARTICIPANT_SCORING_DEFINITIONS[id], scoring, coverage: configuration.coverage };
 }
 

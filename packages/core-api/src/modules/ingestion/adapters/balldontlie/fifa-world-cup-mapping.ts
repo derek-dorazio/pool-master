@@ -18,7 +18,7 @@
  * (`participantFeedId`, #2040), mapped per sport league.
  */
 
-import { ProviderEventIdKind, Sport } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, type Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderPlayoffSeed, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -27,10 +27,7 @@ import { WORLD_CUP_MATCHES_ENDPOINT, type FifaMatch, type FifaStanding, type Fif
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { participantFeedId } from './participant-feed-id';
 import { gameSlotCodeOf, slotPlaysOf } from './provider-slot-codes';
-
-export const FIFA_WC_MATCHES_PATH = WORLD_CUP_MATCHES_ENDPOINT.path;
-export const FIFA_WC_TEAMS_PATH = '/fifa/worldcup/v1/teams';
-export const FIFA_WC_STANDINGS_PATH = '/fifa/worldcup/v1/group_standings';
+import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 
 /** A field the document leaves optional but without which a row cannot be used. */
 function required<Value>(value: Value | null | undefined, path: string, row: string, field: string): Value {
@@ -43,19 +40,18 @@ function required<Value>(value: Value | null | undefined, path: string, row: str
 const matchName = (match: FifaMatch) => `match ${match.id === undefined ? '(no id)' : String(match.id)}`;
 
 /**
- * One event of matches, which must be at least one, by the id and name it is given: an edition's,
- * or a slot event's read by its slots' codes (#2182), which keeps the id it was asked by. Only a
- * coded match places a slot.
+ * One slate of matches, which must be at least one, by the id it is given: an edition's, or a slot
+ * event's read by its slots' codes (#2182), which keeps the id it was asked by. Only a coded match
+ * places a slot. A slate names none of our events (#2442): its competitions do.
  */
-export function toWorldCupGamesEvent(externalId: string, name: string, matches: readonly FifaMatch[]): SportEvent {
-  const times = matches.map((match) => Date.parse(required(match.datetime, FIFA_WC_MATCHES_PATH, matchName(match), 'datetime')));
+export function toWorldCupGamesEvent(sport: Sport, externalId: string, matches: readonly FifaMatch[]): SportEvent {
+  const times = matches.map((match) => Date.parse(required(match.datetime, BALLDONTLIE_PATHS.worldcup.games, matchName(match), 'datetime')));
   return {
     externalId,
     // A slot game league's events are read by the Season's slot codes (#2338): the id names its slate.
     idKind: ProviderEventIdKind.SEASON_SLATE,
     providerId: BALLDONTLIE_PROVIDER_ID,
-    sport: Sport.SOCCER,
-    name,
+    sport,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
     providerSlots: slotPlaysOf(matches.flatMap((match, index) => {
@@ -69,17 +65,17 @@ export function toWorldCupGamesEvent(externalId: string, name: string, matches: 
  * An edition's matches as its one event under the provider's own season id (#2182, 10h.3a); none
  * while no match has a code.
  */
-export function toWorldCupSeasonEvents(season: number, matches: readonly FifaMatch[]): SportEvent[] {
+export function toWorldCupSeasonEvents(sport: Sport, season: number, matches: readonly FifaMatch[]): SportEvent[] {
   const placed = matches.filter((match) => gameSlotCodeOf(WORLD_CUP_MATCHES_ENDPOINT, match) !== null);
-  return placed.length === 0 ? [] : [toWorldCupGamesEvent(String(season), `FIFA World Cup ${String(season)}`, placed)];
+  return placed.length === 0 ? [] : [toWorldCupGamesEvent(sport, String(season), placed)];
 }
 
-export function toWorldCupTeamParticipant(team: FifaTeam, path: string): ProviderParticipant {
+export function toWorldCupTeamParticipant(sport: Sport, team: FifaTeam, path: string): ProviderParticipant {
   const id = required(team.id, path, 'a team', 'id');
   return {
     externalId: participantFeedId(id),
     providerId: BALLDONTLIE_PROVIDER_ID,
-    sport: Sport.SOCCER,
+    sport,
     name: required(team.name, path, `team ${String(id)}`, 'name'),
     ...(team.abbreviation ? { abbreviation: team.abbreviation } : {}),
     metadata: {},
@@ -97,9 +93,9 @@ export function toWorldCupGameScoreUpdates(matches: readonly FifaMatch[]): GameS
     // A final with no score is passed on as one, and skipped there.
     const started = hasStarted(state);
     return [{
-      providerGameId: String(required(match.id, FIFA_WC_MATCHES_PATH, 'a match with both teams', 'id')),
-      homeTeamExternalId: participantFeedId(required(match.home_team.id, FIFA_WC_MATCHES_PATH, matchName(match), 'home team id')),
-      awayTeamExternalId: participantFeedId(required(match.away_team.id, FIFA_WC_MATCHES_PATH, matchName(match), 'away team id')),
+      providerGameId: String(required(match.id, BALLDONTLIE_PATHS.worldcup.games, 'a match with both teams', 'id')),
+      homeTeamExternalId: participantFeedId(required(match.home_team.id, BALLDONTLIE_PATHS.worldcup.games, matchName(match), 'home team id')),
+      awayTeamExternalId: participantFeedId(required(match.away_team.id, BALLDONTLIE_PATHS.worldcup.games, matchName(match), 'away team id')),
       state,
       homeScore: started ? match.home_score ?? null : null,
       awayScore: started ? match.away_score ?? null : null,
@@ -122,7 +118,7 @@ export function toWorldCupScheduledGames(matches: readonly FifaMatch[]): Provide
     const away = match.away_team?.id;
     if (slotCode === null || home === undefined || away === undefined) return [];
     return [{
-      games: [{ providerGameId: String(required(match.id, FIFA_WC_MATCHES_PATH, 'a match', 'id')), gameNumber: 1 }],
+      games: [{ providerGameId: String(required(match.id, BALLDONTLIE_PATHS.worldcup.games, 'a match', 'id')), gameNumber: 1 }],
       slotCode,
       homeTeamExternalId: participantFeedId(home),
       awayTeamExternalId: participantFeedId(away),
@@ -141,12 +137,12 @@ export function toWorldCupScheduledGames(matches: readonly FifaMatch[]): Provide
  */
 export function toWorldCupPlayoffSeeds(standings: readonly FifaStanding[]): ProviderPlayoffSeed[] {
   return standings.map((standing) => {
-    const team = required(standing.team?.id, FIFA_WC_STANDINGS_PATH, 'a standing', 'team id');
+    const team = required(standing.team?.id, BALLDONTLIE_PATHS.worldcup.standings, 'a standing', 'team id');
     const row = `team ${String(team)}'s standing`;
     return {
       externalId: participantFeedId(team),
-      seed: required(standing.position, FIFA_WC_STANDINGS_PATH, row, 'position'),
-      groupValue: required(standing.group?.name, FIFA_WC_STANDINGS_PATH, row, 'group name'),
+      seed: required(standing.position, BALLDONTLIE_PATHS.worldcup.standings, row, 'position'),
+      groupValue: required(standing.group?.name, BALLDONTLIE_PATHS.worldcup.standings, row, 'group name'),
     };
   });
 }

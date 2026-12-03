@@ -172,8 +172,11 @@ export interface SportEventStatusTransition {
   to: SportEvent['status'];
   /** Written with the status, for an event that completes without an end date of its own. */
   endDate?: Date;
-  /** Written with a release, DRAFT to SCHEDULED (#1865): when the event was released. */
-  releasedAt?: Date;
+  /**
+   * Written with a release, DRAFT to SCHEDULED: when the event was released (#1865), and its
+   * latest automatic release check in place of the one before (#1847), null for a release by hand.
+   */
+  release?: { releasedAt: Date; autoReleaseCheck: AutoReleaseCheck | null };
   /**
    * Written in the same transaction as the status, and only when the status moves, such as the
    * job that settles the event's contests (#1448): a move that rolls back queues nothing.
@@ -244,6 +247,19 @@ export interface SportEventAutoReleaseCandidate {
  */
 export type SportEventLink = { id: string; name: string; sportLeagueId: string; providerId: string | null };
 
+/**
+ * One of a Season's events an OPEN or ACTIVE contest covers, by the id the league's selected
+ * provider mapping keeps for it (#2431): what the events sync checks its feed still lists.
+ */
+export interface CoveredProviderEvent {
+  sportEventId: string;
+  name: string;
+  /** The event's id at the provider. */
+  externalId: string;
+  startDate: Date;
+  status: SportEventStatus;
+}
+
 export interface SportEventRepository {
   findById(id: string): Promise<SportEvent | null>;
   /** The events with these ids, in no particular order; an unknown id is left out. */
@@ -263,6 +279,12 @@ export interface SportEventRepository {
    */
   deleteProviderRefs(providerId: string, sportEventIds: readonly string[]): Promise<void>;
   /**
+   * The Season's events that hold an id at this provider mapping and play a Season slot an OPEN or
+   * ACTIVE contest covers, neither test events nor completed nor cancelled (#2431), in one
+   * read: each with that id, its start and its status.
+   */
+  findCoveredAtProvider(input: { sportLeagueSeasonId: string; sportLeagueProviderMappingId: string }): Promise<CoveredProviderEvent[]>;
+  /**
    * Each event's active field as the provider's feed ids for its teams in the sport league, by
    * event id, in one read (#2012): what a date window places by. An event with no field is left out.
    */
@@ -273,6 +295,12 @@ export interface SportEventRepository {
    * slots, in one read. Null for an event the provider has no id for.
    */
   findFeedScope(sportEventId: string, providerId: string): Promise<ProviderEventScope | null>;
+  /**
+   * The games a root admin confirmed on the event's Season slots through the league mapping the
+   * event is linked to at the provider (#2349), each with its slot, in one read: a game the feed names no place for is in its slot's round (#2442). Empty
+   * for an event the provider does not sync, or one with no confirmed game.
+   */
+  findPlacedGames(sportEventId: string, providerId: string): Promise<ReadonlyArray<{ seasonSlotId: string; providerGameId: string }>>;
   /** Ordered by start date, then name. */
   findAll(filters: SportEventFilters): Promise<SportEvent[]>;
   /**
@@ -899,6 +927,12 @@ export interface SportLeagueCurrentSeasonFacts {
 }
 
 /** A Season slot as coverage resolution reads it (#2014); its place comes from the template's slot. */
+/** A Season slot of its league's current Season, with its competition and the event on it (#2020). */
+export interface CurrentSeasonSlot extends SeasonSlotWithEvent {
+  /** The Season competition it is in. */
+  seasonCompetitionId: string;
+}
+
 export interface CoverableSeasonSlotRow {
   id: string;
   slotDefinitionId: string;
@@ -926,6 +960,12 @@ export interface SportLeagueSeasonRepository {
    * resolved from. One read.
    */
   findCoverableSlots(sportLeagueSeasonId: string, slotDefinitionIds: readonly string[]): Promise<CoverableSeasonSlotRow[]>;
+  /**
+   * The Season slots playing any of the definitions in each one's sport league's current Season,
+   * each with its Season, competition and the event on it (#2020): what a league's offerings are
+   * resolved from. One read, however many leagues and definitions.
+   */
+  findCurrentSeasonSlots(slotDefinitionIds: readonly string[]): Promise<CurrentSeasonSlot[]>;
   /** Season slots by id, each with its Season and the event on it, in one read; an unknown id is left out (#2006). */
   findSlotsByIds(seasonSlotIds: readonly string[]): Promise<SeasonSlotWithEvent[]>;
   /**

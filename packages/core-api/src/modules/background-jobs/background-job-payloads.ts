@@ -27,6 +27,7 @@ import { RecheckEventRemindersJobPayloadSchema } from '../notifications/recheck-
 import { VoidUnplayedGamePicksJobPayloadSchema } from '../selections/void-game-picks-job';
 import { SyncLeagueRosterJobPayloadSchema } from '../ingestion/roster/league-roster-sync-job';
 import { RefreshStatusJobPayloadSchema } from '../events/status-refresh-job-requests';
+import { RefreshSeasonCompetitionStatusJobPayloadSchema, RefreshSeasonPhaseStatusJobPayloadSchema, SeasonCompetitionRefreshOf } from '../events/season-competition-status-job-requests';
 import { SyncEventBoxScoresJobPayloadSchema } from '../ingestion/stats/event-box-score-sync-job';
 import { ScoreGamePlayersJobPayloadSchema } from '../player-scores/score-game-players-job';
 import { RateLeaguePlayersJobPayloadSchema } from '../player-ratings/rate-league-players-job';
@@ -58,6 +59,8 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.SYNC_LEAGUE_ROSTER]: SyncLeagueRosterJobPayloadSchema,
   [BackgroundJobType.REFRESH_SLOT_STATUS]: RefreshStatusJobPayloadSchema,
   [BackgroundJobType.REFRESH_EVENT_STATUS]: RefreshStatusJobPayloadSchema,
+  [BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS]: RefreshSeasonCompetitionStatusJobPayloadSchema,
+  [BackgroundJobType.REFRESH_SEASON_PHASE_STATUS]: RefreshSeasonPhaseStatusJobPayloadSchema,
   [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: CloseLeagueChampionshipYearJobPayloadSchema,
   [BackgroundJobType.CLOSE_SEASON_CHAMPIONSHIP_YEARS]: CloseSeasonChampionshipYearsJobPayloadSchema,
   [BackgroundJobType.REOPEN_EVENT_CONTESTS]: EventContestsJobPayloadSchema,
@@ -106,9 +109,11 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.SYNC_LEAGUE_ROSTER]: ({ sportLeagueId }) => ({ sportLeagueId }),
   [BackgroundJobType.REFRESH_SLOT_STATUS]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.REFRESH_EVENT_STATUS]: ({ sportEventId }) => ({ sportEventId }),
+  [BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS]: (payload) => (payload.of === SeasonCompetitionRefreshOf.EVENT_FINALS ? { sportEventId: payload.sportEventId } : { sportLeagueId: payload.sportLeagueId }),
+  [BackgroundJobType.REFRESH_SEASON_PHASE_STATUS]: ({ sportLeagueId }) => ({ sportLeagueId }),
   // A league's year spans its sports leagues and events, so the job names none.
   [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: () => ({}),
-  [BackgroundJobType.CLOSE_SEASON_CHAMPIONSHIP_YEARS]: ({ sportEventId }) => ({ sportEventId }),
+  [BackgroundJobType.CLOSE_SEASON_CHAMPIONSHIP_YEARS]: ({ sportLeagueId }) => ({ sportLeagueId }),
   [BackgroundJobType.REOPEN_EVENT_CONTESTS]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.VOID_UNPLAYED_GAME_PICKS]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.SCORE_GAME_PLAYERS]: ({ sportEventId }) => ({ sportEventId }),

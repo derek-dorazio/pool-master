@@ -7,39 +7,31 @@
  * endpoint names no paid tier.
  */
 
-import type { DateRange, ProviderParticipant, ProviderPlayoffSeed, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { Sport } from '@poolmaster/shared/domain';
+import type { ProviderParticipant, ProviderPlayoffSeed, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { BalldontlieClient } from './balldontlie-client';
 import { fifaMatchListSchema, fifaStandingListSchema, fifaTeamListSchema, type FifaMatch } from './fifa-world-cup-contract';
 import {
-  FIFA_WC_MATCHES_PATH,
-  FIFA_WC_STANDINGS_PATH,
-  FIFA_WC_TEAMS_PATH,
   toWorldCupGamesEvent,
   toWorldCupPlayoffSeeds,
   toWorldCupScheduledGames,
   toWorldCupSeasonEvents,
   toWorldCupTeamParticipant,
 } from './fifa-world-cup-mapping';
+import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 
 export class WorldCupReader {
-  constructor(private readonly client: BalldontlieClient) {}
+  /** `sport` is the league's Provider league row's (#2442). */
+  constructor(private readonly client: BalldontlieClient, private readonly sport: Sport) {}
 
   /**
-   * One edition's event, when `season` names it by the provider's own id for a Season (#2003: the
-   * events sync asks by its Seasons, never by a year worked out here); otherwise the vendor's
-   * current edition, which the endpoint gives when no edition is named. Either way only an event
-   * starting inside `dateRange`, when one is given.
+   * One edition's event, the edition the events sync asks for by the provider's own id for a
+   * Season (#2003), never a year worked out here. A match the vendor files under another edition
+   * is left out.
    */
-  async upcomingEvents(dateRange?: DateRange, season?: number): Promise<SportEvent[]> {
-    const matches = await this.client.getAllPages(FIFA_WC_MATCHES_PATH, season === undefined ? {} : { 'seasons[]': [season] }, fifaMatchListSchema);
-    const bySeason = new Map<number, FifaMatch[]>();
-    for (const match of matches) {
-      const year = match.season?.year;
-      if (year !== undefined) bySeason.set(year, [...bySeason.get(year) ?? [], match]);
-    }
-    return [...bySeason]
-      .flatMap(([year, edition]) => toWorldCupSeasonEvents(year, edition))
-      .filter((event) => !dateRange || (event.startDate >= dateRange.from && event.startDate <= dateRange.to));
+  async seasonEvents(season: number): Promise<SportEvent[]> {
+    const matches = await this.client.getAllPages(BALLDONTLIE_PATHS.worldcup.games, { 'seasons[]': [season] }, fifaMatchListSchema);
+    return toWorldCupSeasonEvents(this.sport, season, matches.filter((match) => match.season?.year === season));
   }
 
   /**
@@ -48,18 +40,18 @@ export class WorldCupReader {
    * The event keeps the id it was asked by.
    */
   async slotDetails(eventId: string, season: number, matches: readonly FifaMatch[]): Promise<SportEventDetail> {
-    const teams = await this.client.get(FIFA_WC_TEAMS_PATH, { 'seasons[]': [season] }, fifaTeamListSchema);
+    const teams = await this.client.get(BALLDONTLIE_PATHS.worldcup.teams, { 'seasons[]': [season] }, fifaTeamListSchema);
     return {
-      ...toWorldCupGamesEvent(eventId, eventId, matches),
-      participants: teams.data.map((team) => toWorldCupTeamParticipant(team, FIFA_WC_TEAMS_PATH)),
+      ...toWorldCupGamesEvent(this.sport, eventId, matches),
+      participants: teams.data.map((team) => toWorldCupTeamParticipant(this.sport, team, BALLDONTLIE_PATHS.worldcup.teams)),
       games: toWorldCupScheduledGames(matches),
     };
   }
 
   /** The current edition's teams. */
   async teams(): Promise<ProviderParticipant[]> {
-    const page = await this.client.get(FIFA_WC_TEAMS_PATH, {}, fifaTeamListSchema);
-    return page.data.map((team) => toWorldCupTeamParticipant(team, FIFA_WC_TEAMS_PATH));
+    const page = await this.client.get(BALLDONTLIE_PATHS.worldcup.teams, {}, fifaTeamListSchema);
+    return page.data.map((team) => toWorldCupTeamParticipant(this.sport, team, BALLDONTLIE_PATHS.worldcup.teams));
   }
 
   /**
@@ -67,7 +59,7 @@ export class WorldCupReader {
    * seats. A refusal by the plan is thrown, so the admin sees it.
    */
   async playoffSeeds(season: number): Promise<ProviderPlayoffSeed[]> {
-    const standings = await this.client.get(FIFA_WC_STANDINGS_PATH, { 'seasons[]': [season] }, fifaStandingListSchema);
+    const standings = await this.client.get(BALLDONTLIE_PATHS.worldcup.standings, { 'seasons[]': [season] }, fifaStandingListSchema);
     return toWorldCupPlayoffSeeds(standings.data);
   }
 }

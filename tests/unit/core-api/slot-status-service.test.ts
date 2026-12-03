@@ -33,7 +33,7 @@ function slotStore(slots: SlotStatusState[]) {
   return { repo, written, movedElsewhere };
 }
 
-const slot = (seasonSlotId: string, status: SeasonSlotStatus, matchStatuses: MatchStatus[], feedFinal = false): SlotStatusState => ({ seasonSlotId, sportLeagueId: 'league-1', isTestData: false, status, matchStatuses, feedFinal });
+const slot = (seasonSlotId: string, status: SeasonSlotStatus, matchStatuses: MatchStatus[], feedFinal = false): SlotStatusState => ({ seasonSlotId, seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', isTestData: false, status, matchStatuses, feedFinal });
 
 function eventOf(overrides: Partial<SportEvent> = {}) {
   return { id: EVENT_ID, status: SportEventStatus.SCHEDULED, autoLifecycleEnabled: true, scoringFamily: ScoringFamily.HEAD_TO_HEAD, ...overrides } as SportEvent;
@@ -62,7 +62,7 @@ function service(slots: SlotStatusState[], event: SportEvent | null = eventOf())
 }
 
 describe('SlotStatusService.refreshSlots', () => {
-  it('moves each slot its Matches have moved, with the refresh of its event\'s status and its contests\' activation written in the same write, and leaves the rest alone', async () => {
+  it('moves each slot its Matches have moved, with the refresh of its event\'s status, its contests\' activation and its Season competition\'s status written in the same write, and leaves the rest alone', async () => {
     const { slotStatuses, store } = service([
       slot('slot-started', SeasonSlotStatus.SCHEDULED, [MatchStatus.IN_PROGRESS, MatchStatus.SCHEDULED]),
       slot('slot-waiting', SeasonSlotStatus.SCHEDULED, [MatchStatus.SCHEDULED]),
@@ -77,6 +77,11 @@ describe('SlotStatusService.refreshSlots', () => {
       jobs: [
         expect.objectContaining({ type: BackgroundJobType.REFRESH_EVENT_STATUS, payload: { sportEventId: EVENT_ID }, dedupeKey: `REFRESH_EVENT_STATUS:${EVENT_ID}` }),
         expect.objectContaining({ type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS, payload: { sportEventId: EVENT_ID }, dedupeKey: `ACTIVATE_EVENT_CONTESTS:${EVENT_ID}` }),
+        expect.objectContaining({
+          type: BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS,
+          payload: { of: 'COMPETITION', sportLeagueId: 'league-1', seasonCompetitionId: 'competition-1' },
+          dedupeKey: 'REFRESH_SEASON_COMPETITION_STATUS:COMPETITION:competition-1',
+        }),
       ],
     }]);
   });

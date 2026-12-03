@@ -121,7 +121,7 @@ describe('GET /api/v1/sport-leagues/{sportLeagueId}/events/overview', () => {
     const released = await event(tour.id, { startDate: fromNow(3 * DAY_MS), status: 'DRAFT' });
     const draft = await event(tour.id, { startDate: fromNow(10 * DAY_MS), status: 'DRAFT' });
     const releasedAt = fromNow(-HOUR_MS);
-    await new PrismaSportEventRepository(getAppPrisma()).transitionStatus(released.id, { from: SportEventStatus.DRAFT, to: SportEventStatus.SCHEDULED, releasedAt });
+    await new PrismaSportEventRepository(getAppPrisma()).transitionStatus(released.id, { from: SportEventStatus.DRAFT, to: SportEventStatus.SCHEDULED, release: { releasedAt, autoReleaseCheck: null } });
     const golfer = await getPrisma().participant.create({ data: { sportLeagueId: tour.id, name: `Page Golfer ${randomUUID().slice(0, 8)}`, participantType: 'INDIVIDUAL' } });
     await getPrisma().sportEventParticipant.create({ data: { sportEventId: released.id, participantId: golfer.id } });
     const synced = fromNow(-2 * HOUR_MS);

@@ -44,7 +44,7 @@ import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { nameSlotDefinitionFor } from '../../support/sync-slots';
 import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
-import { freshEventEdition } from '../../support/event-edition';
+import { fixtureSeasonId, freshEventEdition } from '../../support/event-edition';
 import { linkTestSlot } from '../../support/test-slots';
 
 beforeAll(() => setupIntegrationTests());
@@ -162,6 +162,32 @@ describe('the sync findings table', () => {
     ]));
   });
 
+  it('resolves a Season\'s open findings about its events but those still found, leaving another Season\'s of the same league open (#2431)', async () => {
+    const prisma = getPrisma();
+    const provider = await balldontlie();
+    const league = await golfLeague();
+    const event = async (championshipYear: number, name: string) => prisma.sportEvent.create({
+      data: { ...(await freshEventEdition(prisma, { championshipYear, sportLeagueId: league.id })), name, startDate: NOW },
+      select: { id: true },
+    });
+    const [dropped, back, nextYear] = [await event(2027, 'Dropped Open'), await event(2027, 'Back Open'), await event(2028, 'Next Open')];
+    const unlisted = (sportEventId: string, providerValue: string): ProviderSyncFindingRaise => ({
+      kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED, severity: ProviderSyncFindingSeverity.ERROR, sportLeagueId: league.id, sportEventId, providerId: provider.id, providerValue, providerValueName: null,
+    });
+    await repository().raise([unlisted(dropped.id, 'dropped'), unlisted(back.id, 'back'), unlisted(nextYear.id, 'next')], NOW);
+    const season2027 = await fixtureSeasonId(prisma, league.id, 2027);
+
+    const resolved = await repository().resolveOpen({ kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED, sportLeagueId: league.id, sportLeagueSeasonId: season2027, providerId: provider.id, exceptProviderValues: ['dropped'] }, NOW);
+
+    expect(resolved).toBe(1);
+    const statuses = await prisma.providerSyncFinding.findMany({ where: { sportLeagueId: league.id }, select: { providerValue: true, status: true }, orderBy: { providerValue: 'asc' } });
+    expect(statuses).toEqual([
+      { providerValue: 'back', status: ProviderSyncFindingStatus.RESOLVED },
+      { providerValue: 'dropped', status: ProviderSyncFindingStatus.OPEN },
+      { providerValue: 'next', status: ProviderSyncFindingStatus.OPEN },
+    ]);
+  });
+
   it('closes a player\'s not-in-Game findings naming another team than the one raised now, an unmapped one included, and keeps the one naming that team and another player\'s open', async () => {
     const prisma = getPrisma();
     const provider = await balldontlie();
@@ -249,6 +275,28 @@ describe('the sync findings table', () => {
     expect(rows).toEqual(expect.arrayContaining([
       { seasonSlotId: first, status: ProviderSyncFindingStatus.RESOLVED, seenCount: 1 },
       { seasonSlotId: second, status: ProviderSyncFindingStatus.OPEN, seenCount: 2 },
+    ]));
+    expect(rows).toHaveLength(2);
+  });
+
+  it('keeps one unnamed-event finding per Season slot of a slate, and resolves the slate\'s others but the slots still unnamed (#2442)', async () => {
+    const prisma = getPrisma();
+    const provider = await balldontlie();
+    const event = await prisma.sportEvent.create({ data: { ...(await freshEventEdition(prisma)), name: 'Slot Holder', startDate: NOW }, select: { id: true, sportLeagueId: true, sportLeagueSeasonId: true, startDate: true } });
+    const [stillUnnamed, namedNow] = [await linkTestSlot(prisma, event), await linkTestSlot(prisma, event)];
+    const unnamed = (seasonSlotId: string): ProviderSyncFindingRaise => ({
+      kind: ProviderSyncFindingKind.EVENT_NAME_MISSING, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: event.sportLeagueId, sportEventId: null,
+      providerId: provider.id, providerValue: '2026', providerValueName: null, seasonSlotId,
+    });
+    await repository().raise([unnamed(stillUnnamed), unnamed(namedNow)], NOW);
+
+    const resolved = await repository().resolveOpen({ kind: ProviderSyncFindingKind.EVENT_NAME_MISSING, sportLeagueId: event.sportLeagueId, sportEventId: null, providerId: provider.id, providerValues: ['2026'], exceptSeasonSlotIds: [stillUnnamed] }, NOW);
+
+    expect(resolved).toBe(1);
+    const rows = await prisma.providerSyncFinding.findMany({ where: { kind: ProviderSyncFindingKind.EVENT_NAME_MISSING }, select: { seasonSlotId: true, status: true } });
+    expect(rows).toEqual(expect.arrayContaining([
+      { seasonSlotId: stillUnnamed, status: ProviderSyncFindingStatus.OPEN },
+      { seasonSlotId: namedNow, status: ProviderSyncFindingStatus.RESOLVED },
     ]));
     expect(rows).toHaveLength(2);
   });

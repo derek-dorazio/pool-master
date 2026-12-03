@@ -7,5 +7,4 @@ export const golfSportDefinition: SportDefinition = {
   sport: Sport.GOLF,
   name: 'Golf',
   contestTypes: [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW],
-  scoringDefinitions: ['GOLF_RELATIVE_TO_PAR_TOTAL'],
 };

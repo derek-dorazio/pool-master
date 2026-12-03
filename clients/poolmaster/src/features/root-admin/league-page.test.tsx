@@ -16,7 +16,7 @@ import type {
   SportLeagueSyncDto,
 } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
-import { RULES_LIMITS } from '@/test/rules-bounds';
+import { RULES_LIMITS, SCORING_BOUNDS } from '@/test/rules-bounds';
 import { LeagueActivityTab } from './league-activity-tab';
 import { LeagueContestTemplatesTab } from './league-contest-templates-tab';
 import { LeagueEventsTab } from './league-events-tab';
@@ -132,7 +132,7 @@ const SEASONS = [
     providerMappings: [{ id: 'm1', providerId: 'balldontlie', providerName: 'BALLDONTLIE', providerLeagueCode: 'nba', providerSeasonId: '2026' }],
     phases: [{
       id: 'p-reg', phase: 'REGULAR', isSynced: true, status: 'IN_PROGRESS', competitions: [{
-        id: 'sc-reg', sportLeagueCompetitionId: 'c-reg', code: 'REGULAR', orderIndex: 1, status: 'IN_PROGRESS', championParticipantId: null, slotsNeedingDates: 0,
+        id: 'sc-reg', sportLeagueCompetitionId: 'c-reg', code: 'REGULAR', orderIndex: 1, status: 'IN_PROGRESS', championParticipantId: null, championName: null, slotsNeedingDates: 0,
         slots: [{
           id: 'slot-week-1', slotDefinitionId: 'def-week-1', key: 'WEEK_1', slotKind: 'WEEK', weekNumber: 1, name: null,
           startsAt: '2026-10-20T00:00:00.000Z', endsAt: '2026-10-26T00:00:00.000Z', status: 'SCHEDULED', statusSetAt: null, allowedStatusMoves: ['IN_PROGRESS', 'COMPLETED', 'CANCELLED'],
@@ -202,6 +202,8 @@ function template(overrides: Partial<ContestConfigTemplateDto> = {}): ContestCon
     active: true,
     configuration: {} as ContestConfigTemplateDto['configuration'],
     rulesLimits: RULES_LIMITS,
+    scoring: { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } },
+    scoringBounds: SCORING_BOUNDS,
     ...overrides,
   };
 }

@@ -33,6 +33,25 @@ export function contestManagementModule(
   });
   const handlers = createContestManagementHandlers(contestManagementService);
 
+  fastify.get('/offerings', {
+    schema: {
+      tags: ['Contest Management'],
+      summary: 'List what a contest can be made of now',
+      description:
+        'Every active template, of one sport league or all, with the Season slots of its league\'s current Season a contest made from it would cover now (#2020): its label, suggested name, dates, whether it can open now, and its default scoring. Create contest sends an offering\'s templateId, contestType, sportEventId and startingSlotId. An offering that can no longer open is left out. Commissioner only. Three reads, however many templates, slots and events.',
+      operationId: 'listContestOfferings',
+      querystring: schemaRef('ListContestOfferingsQuery'),
+      response: {
+        200: schemaRef('ContestOfferingListResponse'),
+        400: schemaRef('ErrorEnvelope'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+      },
+    },
+    preHandler: requireCommissioner(membershipRepo),
+    handler: handlers.listOfferings,
+  });
+
   fastify.get('/contests/:contestId', {
     schema: {
       tags: ['Contest Management'],
@@ -102,7 +121,7 @@ export function contestManagementModule(
         },
         422: {
           ...schemaRef('ErrorEnvelope'),
-          description: 'CONTEST_TIER_FIELD_OUT_OF_RANGE — the stored configuration no longer fits the event\'s tiers; edit the draft first. CONTEST_RULES_CONTEST_TYPE_MISMATCH or CONTEST_BUDGET_FIELD_OUT_OF_RANGE — stored rules that break their contest type\'s checks. CONTEST_TYPE_NOT_ALLOWED — the event\'s sport no longer offers the contest\'s type.',
+          description: 'CONTEST_TIER_FIELD_OUT_OF_RANGE — the stored configuration no longer fits the event\'s tiers; edit the draft first. CONTEST_RULES_CONTEST_TYPE_MISMATCH or CONTEST_BUDGET_FIELD_OUT_OF_RANGE — stored rules that break their contest type\'s checks.',
         },
       },
     },
@@ -133,7 +152,7 @@ export function contestManagementModule(
         },
         422: {
           ...schemaRef('ErrorEnvelope'),
-          description: 'SPORT_EVENT_NOT_RELEASED or SPORT_EVENT_FIELD_NOT_LOADED — an event contests cannot be built on yet. CONTEST_FIRST_GAME_STARTED or CONTEST_SQUARES_GAME_STARTED — its cutoff has passed: the event has started, or the squares game has kicked off. CONTEST_EVENTS_LEAGUE_MISMATCH — an event from another sport league. CONTEST_EVENTS_SEASON_MISMATCH — an event of another Season than the contest\'s, fixed at creation. CONTEST_COVERAGE_NO_LISTED_SLOT, CONTEST_COVERAGE_SLOT_NOT_CHOSEN or CONTEST_COVERAGE_SLOT_NOT_COVERABLE — the events and starting slot do not give the template a slot to cover, as at create. CONTEST_DRAW_SINGLE_EVENT, CONTEST_BRACKET_SINGLE_EVENT or CONTEST_SQUARES_SINGLE_EVENT — a one-event contest given more. CONTEST_TIER_FIELD_OUT_OF_RANGE or CONTEST_SCORING_ROUNDS_MISMATCH — the rules do not fit the new event. CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED or CONTEST_EVENT_SPREAD_MISSING — a week that cannot be picked under the pick\'em rules.',
+          description: 'SPORT_EVENT_NOT_RELEASED or SPORT_EVENT_FIELD_NOT_LOADED — an event contests cannot be built on yet. CONTEST_FIRST_GAME_STARTED or CONTEST_SQUARES_GAME_STARTED — its cutoff has passed: the event has started, or the squares game has kicked off. CONTEST_EVENTS_LEAGUE_MISMATCH — an event from another sport league. CONTEST_EVENTS_SEASON_MISMATCH — an event of another Season than the contest\'s, fixed at creation. CONTEST_COVERAGE_NO_LISTED_SLOT, CONTEST_COVERAGE_SLOT_NOT_CHOSEN or CONTEST_COVERAGE_SLOT_NOT_COVERABLE — the events and starting slot do not give the template a slot to cover, as at create. CONTEST_DRAW_SINGLE_EVENT, CONTEST_BRACKET_SINGLE_EVENT or CONTEST_SQUARES_SINGLE_EVENT — a one-event contest given more. CONTEST_TIER_FIELD_OUT_OF_RANGE — the rules do not fit the new event. CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED or CONTEST_EVENT_SPREAD_MISSING — a week that cannot be picked under the pick\'em rules.',
         },
       },
     },

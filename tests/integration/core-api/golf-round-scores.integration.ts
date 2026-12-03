@@ -25,14 +25,14 @@ import { scoringFamilyForEvent } from '../../../packages/core-api/src/modules/sc
 import { feedScopeOf, fixtureTourId, freshEventEdition, mapEventToProvider } from '../../support/event-edition';
 
 /** Publishes scores as a scores job does, for the event the test linked the result's id to. */
-const publishLinked = async (result: LiveScoreResult, deps: LiveScorePublisherDeps) => publishLiveScoreUpdate(result, await feedScopeOf(getPrisma(), { providerId: deps.providerId, externalId: result.externalEventId }), deps);
+const publishLinked = async (result: Extract<LiveScoreResult, { category: 'GOLF' }>, deps: LiveScorePublisherDeps) => publishLiveScoreUpdate(result, await feedScopeOf(getPrisma(), { providerId: deps.providerId, externalId: result.externalEventId }), deps);
 import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { writeGolfRounds } from '../golf-rounds';
 import { sportRowKeys } from '../../support/sport-rows';
 import { linkTestSlot, setEventSlotPeriods } from '../../support/test-slots';
 import { oneEventSlotId } from '../../support/test-slots';
 import { expectDefined } from '../../support/expect-defined';
-import { templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { newScoringConfigurationId } from '../../support/scoring-configuration';
 
 // The admin round-score surface against real Postgres. A golfer's round is their side result in
 // that round's FIELD Game (#2008), and their standing carries their event totals; these cases
@@ -524,11 +524,10 @@ describe('Golf round scores — a tournament the feed calls off (18.A)', () => {
     // Its rules: the golfer's total to par, with a penalty for a round the golfer missed (#2384 settles on them).
     await prisma.contestConfiguration.create({
       data: {
-        scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
+        scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }),
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
         configJson: { contestType: 'TIERED', picksPerTier: 1, countedScores: 2 },
-        participantScoringRules: { create: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 1, config: { unplayedRoundToPar: 8 } } },
       },
     });
     // One team's entry on both golfers.

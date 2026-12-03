@@ -22,6 +22,7 @@ export type ListContestResultsQuery = z.infer<typeof ListContestResultsQuerySche
 
 export const ContestResultSquadFinishDtoSchema = z.object({
   place: z.number().int().min(1).describe('The squad\'s place from its best entry, 1 best.'),
+  tied: z.boolean().describe('Whether another squad shares this place.'),
   displayPlace: z.string().describe('The place as shown: "T2" for a shared 2nd.'),
   points: z.number().int().describe('Championship points in tenths of a point, as earned at settlement: 725 is 72.5.'),
 }).describe('A squad\'s finish in one contest: the filtered squad\'s, or `finishOf`\'s.');
@@ -123,10 +124,11 @@ export const SquadYearResponseSchema = z.object({
 export type SquadYearResponse = z.infer<typeof SquadYearResponseSchema>;
 
 export const SquadMedalsDtoSchema = z.object({
-  firsts: z.number().int().describe('Counted contests the squad finished 1st in, every year.'),
-  seconds: z.number().int().describe('Counted contests it finished 2nd in, every year.'),
-  thirds: z.number().int().describe('Counted contests it finished 3rd in, every year.'),
-}).describe('A squad\'s contest medals, all time.');
+  firsts: z.number().int().describe('Contests the squad finished 1st in, every year, counted or not.'),
+  seconds: z.number().int().describe('Contests it finished 2nd in, every year, counted or not.'),
+  thirds: z.number().int().describe('Contests it finished 3rd in, every year, counted or not.'),
+  topTens: z.number().int().describe('Contests it finished in the top ten in, every year, counted or not.'),
+}).describe('A squad\'s medals over every contest it placed in, counted toward the championship or not ("All contests"), all time.');
 export type SquadMedalsDto = z.infer<typeof SquadMedalsDtoSchema>;
 
 export const SquadTrophyDtoSchema = z.object({

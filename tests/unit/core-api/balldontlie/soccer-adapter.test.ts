@@ -101,28 +101,21 @@ describe('BalldontlieAdapter (soccer: the Premier League)', () => {
   afterEach(() => restore?.());
 
   describe('getUpcomingEvents', () => {
-    it('lists each season with a match in the range as one event under its season id, reading the seasons that start the year before to the year it ends', async () => {
+    it('lists a Season as one event under its season id', async () => {
       const harness = setup();
       restore = harness.restore;
 
-      const events = await harness.adapter.getUpcomingEvents(Sport.SOCCER, { from: new Date('2026-11-25T00:00:00Z'), to: new Date('2026-12-31T23:59:59Z') }, { providerLeagueCode: 'epl' });
+      const events = await harness.adapter.getUpcomingEvents(Sport.SOCCER, undefined, { providerLeagueCode: 'epl', providerSeasonId: '2026' });
 
-      expect(events.map((event) => [event.externalId, event.name])).toEqual([
-        ['2026', 'Premier League 2026'],
-      ]);
-      expect(eplRequests(harness.api)).toEqual([
-        '/epl/v2/matches?season=2025&per_page=100',
-        '/epl/v2/matches?season=2026&per_page=100',
-      ]);
+      expect(events.map((event) => [event.externalId, event.name])).toEqual([['2026', undefined]]);
+      expect(eplRequests(harness.api)).toEqual(['/epl/v2/matches?season=2026&per_page=100']);
     });
 
-    it('reads no season when neither a usable range nor a Season is named, rather than guessing one from the clock', async () => {
+    it('refuses a schedule read that names no Season, rather than working one out from a date range or the clock', async () => {
       const harness = setup();
       restore = harness.restore;
 
-      const events = await harness.adapter.getUpcomingEvents(Sport.SOCCER, { from: new Date('1900-01-01T00:00:00Z'), to: new Date('2999-12-31T00:00:00Z') }, { providerLeagueCode: 'epl' });
-
-      expect(events).toEqual([]);
+      await expect(harness.adapter.getUpcomingEvents(Sport.SOCCER, { from: new Date('2026-11-25T00:00:00Z'), to: new Date('2026-12-31T23:59:59Z') }, { providerLeagueCode: 'epl' })).rejects.toThrow('by Season');
       expect(eplRequests(harness.api)).toEqual([]);
     });
 
@@ -150,7 +143,7 @@ describe('BalldontlieAdapter (soccer: the Premier League)', () => {
         ['9', 'Fulham'],
       ]);
       expect(detail?.games).toHaveLength(5);
-      expect(detail?.games?.[0]).toMatchObject({ roundNumber: 1, homeTeamExternalId: '12', awayTeamExternalId: '9' });
+      expect(detail?.games?.[0]).toMatchObject({ slotCode: 'REG:11', homeTeamExternalId: '12', awayTeamExternalId: '9' });
       expect(detail?.games?.[0].games[0]?.providerGameId).toMatch(/^\d+$/);
       expect(detail?.games?.[0].scheduledAt).toBeInstanceOf(Date);
       expect(requestLine(harness.api)).toEqual(['/epl/v2/matches?season=2026&per_page=100', '/epl/v2/teams?season=2026']);
@@ -177,13 +170,13 @@ describe('BalldontlieAdapter (soccer: the Premier League)', () => {
     expect([...requestLine(harness.api)].sort()).toEqual(['/epl/v2/teams?', '/fifa/worldcup/v1/teams?']);
   });
 
-  it('gives a matchweek\'s match scores in the GAME category, under the matchweek\'s id', async () => {
+  it('gives a matchweek\'s match scores in the GAME category', async () => {
     const harness = setup();
     restore = harness.restore;
 
     const result = await harness.adapter.getLiveScores('epl-2026-matchweek-11', eplWeek(11));
 
-    expect(result).toMatchObject({ category: 'GAME', externalEventId: 'epl-2026-matchweek-11' });
+    expect(result).toMatchObject({ category: 'GAME' });
     expect(result.category === 'GAME' ? result.games.map((game) => [game.providerGameId, game.state]) : []).toEqual([
       ['900111', ProviderGameState.FINAL],
       ['900112', ProviderGameState.FINAL],
@@ -217,16 +210,12 @@ describe('BalldontlieAdapter (soccer: the FIFA World Cup)', () => {
   let restore: (() => void) | undefined;
   afterEach(() => restore?.());
 
-  it('lists the vendor\'s current edition for a range as one event under its season id, keeping only an event starting inside it', async () => {
+  it('refuses a schedule read that names no edition, rather than reading the vendor\'s current one', async () => {
     const harness = setup();
     restore = harness.restore;
 
-    const inside = await harness.adapter.getUpcomingEvents(Sport.SOCCER, { from: new Date('2021-01-01T00:00:00Z'), to: new Date('2026-12-31T00:00:00Z') }, { providerLeagueCode: 'worldcup' });
-    const outside = await harness.adapter.getUpcomingEvents(Sport.SOCCER, { from: new Date('2023-01-01T00:00:00Z'), to: new Date('2024-12-31T00:00:00Z') }, { providerLeagueCode: 'worldcup' });
-
-    expect(inside.filter((event) => event.name.startsWith('FIFA')).map((event) => [event.externalId, event.name])).toEqual([['2026', 'FIFA World Cup 2026']]);
-    expect(outside.filter((event) => event.name.startsWith('FIFA'))).toEqual([]);
-    expect(worldCupRequests(harness.api)).toEqual(['/fifa/worldcup/v1/matches?per_page=100', '/fifa/worldcup/v1/matches?per_page=100']);
+    await expect(harness.adapter.getUpcomingEvents(Sport.SOCCER, { from: new Date('2021-01-01T00:00:00Z'), to: new Date('2026-12-31T00:00:00Z') }, { providerLeagueCode: 'worldcup' })).rejects.toThrow('by Season');
+    expect(worldCupRequests(harness.api)).toEqual([]);
   });
 
   it('asks only for the edition a Season names', async () => {
@@ -249,7 +238,6 @@ describe('BalldontlieAdapter (soccer: the FIFA World Cup)', () => {
     expect(detail?.participants.map((team) => team.name)).toEqual(['Argentina', 'France', 'Morocco', 'Spain']);
     expect(detail?.games).toHaveLength(16);
     expect(detail?.games?.[0]).toMatchObject({ slotCode: 'POST:2' });
-    expect(detail?.bracket).toBeUndefined();
     expect(worldCupRequests(harness.api)).toEqual(['/fifa/worldcup/v1/matches?seasons[]=2026&per_page=100', '/fifa/worldcup/v1/teams?seasons[]=2026']);
   });
 
@@ -267,7 +255,7 @@ describe('BalldontlieAdapter (soccer: the FIFA World Cup)', () => {
 
     const result = await harness.adapter.getLiveScores('2022', { ...worldCupSlots(KNOCKOUT_CODES), providerSeasonId: '2022' });
 
-    expect(result).toMatchObject({ category: 'GAME', externalEventId: '2022' });
+    expect(result).toMatchObject({ category: 'GAME' });
     expect(result.category === 'GAME' ? result.games.find((game) => game.providerGameId === '2264') : undefined)
       .toMatchObject({ homeScore: 3, awayScore: 3, homeShootoutScore: 4, awayShootoutScore: 2 });
   });

@@ -1,4 +1,4 @@
-import type { CupTrophy, EmailTemplateKey, SwitchableEmailTemplateKey } from '@poolmaster/shared/domain';
+import type { CupTrophy, EmailTemplateKey, Medals, SwitchableEmailTemplateKey } from '@poolmaster/shared/domain';
 import { EMAIL_CHANGE_UNDO_LINK_DAYS, PASSWORD_RESET_LINK_MINUTES } from '@poolmaster/shared/dto';
 import { displayString, enumLabel } from '@poolmaster/shared/display-strings';
 import { DEFAULT_DISPLAY_LOCALE, DigestEventState, EmailCategory, BRAND_COLORS, PRODUCT_NAME, colorWithAlpha, PRODUCT_TAGLINE, PlanFeature, formatDollars } from '@poolmaster/shared/domain';
@@ -749,8 +749,8 @@ export interface YearInReviewEmailData {
   year: number;
   /** Null when no championship contest counted for the squad that year. */
   championship: YearInReviewPlace | null;
-  /** Its counted contests that year: 1sts, 2nds, 3rds and every one it placed in. */
-  medals: { firsts: number; seconds: number; thirds: number; played: number };
+  /** Its medals over its counted contests that year (`medalsOf`), and every one it placed in. */
+  medals: Medals & { played: number };
   /** The cups it placed in, by sports league. */
   cups: YearInReviewPlace[];
   /** Its squad page for that year. */
@@ -2543,6 +2543,7 @@ function renderYearInReviewEmail(
     ['1sts', String(data.medals.firsts)],
     ['2nds', String(data.medals.seconds)],
     ['3rds', String(data.medals.thirds)],
+    ['Top 10s', String(data.medals.topTens)],
     ['Contests played', String(data.medals.played)],
   ];
   const cupLines = data.cups.map((cup) => yearInReviewPlaceLine(cup, context));

@@ -25,7 +25,6 @@ function ports() {
   const reads = {
     contests: { findByIds: jest.fn(async (ids: readonly string[]) => contests.filter((row) => ids.includes(row.id))) },
     configurations: { findByContests: jest.fn(async (ids: readonly string[]) => ids.filter((id) => id === 'c1').map((contestId) => ({ contestId }))) },
-    scoringRules: { findByContestConfigurations: jest.fn(async () => [{ contestConfigurationId: 'cfg-1', id: 'rule-1' }]) },
     slotStandings: { findByContests: jest.fn(async () => [{ contestId: 'c2', id: 'standing-1' }]) },
     entries: { findByContestsWithSquad: jest.fn(async (ids: readonly string[]) => entries.filter((row) => ids.includes(row.contestId))) },
     picks: { findByEntriesAndEvents: jest.fn(async () => picks) },
@@ -43,20 +42,18 @@ function ports() {
 }
 
 describe('batchedLeaderboardDeps', () => {
-  it('reads the contests, rules and standings asked for together once each, and answers a contest or rules not found with null', async () => {
+  it('reads the contests, configurations and standings asked for together once each, and answers a contest or configuration not found with null', async () => {
     const { reads, deps } = ports();
 
-    const [one, missing, rulesOne, rulesNone, scoring, standings] = await Promise.all([
+    const [one, missing, rulesOne, rulesNone, standings] = await Promise.all([
       deps.contests.findById('c1'),
       deps.contests.findById('gone'),
       deps.configurations.findByContest('c1'),
       deps.configurations.findByContest('c2'),
-      deps.scoringRules.findByContestConfiguration('cfg-1'),
       deps.slotStandings.findByContest('c2'),
     ]);
 
     expect([one, missing, rulesOne, rulesNone]).toEqual([{ id: 'c1' }, null, { contestId: 'c1' }, null]);
-    expect(scoring).toEqual([{ contestConfigurationId: 'cfg-1', id: 'rule-1' }]);
     expect(standings).toEqual([{ contestId: 'c2', id: 'standing-1' }]);
     expect(reads.contests.findByIds).toHaveBeenCalledTimes(1);
     expect(reads.configurations.findByContests).toHaveBeenCalledTimes(1);

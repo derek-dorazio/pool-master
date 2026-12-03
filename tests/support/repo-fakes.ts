@@ -68,7 +68,6 @@ import type {
   LeagueRepository,
   MembershipRepositories,
   MembershipTransaction,
-  ParticipantContestScoringRuleRepository,
   ParticipantProviderMappingRepository,
   ParticipantRepository,
   SportEventParticipantRepository,
@@ -344,8 +343,10 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     findLinks: many(),
     findByProviderRefs: many(),
     deleteProviderRefs: async () => undefined,
+    findCoveredAtProvider: many(),
     findFieldFeedIds: async () => new Map(),
     findFeedScope: async () => null,
+    findPlacedGames: async () => [],
     findAll: many(),
     createMany: echoCreateMany('sport-event'),
     update: echoUpdate(),
@@ -551,21 +552,10 @@ export function fakeContestConfigTemplateRepo(
 ): ContestConfigTemplateRepository {
   return {
     findById: one(),
+    findOfferedContestTypes: async () => new Map(),
     list: many(),
     update: echoUpdate(),
     findSlotDefinitions: many(),
-    ...overrides,
-  };
-}
-
-export function fakeParticipantContestScoringRuleRepo(
-  overrides: Partial<ParticipantContestScoringRuleRepository> = {},
-): ParticipantContestScoringRuleRepository {
-  return {
-    findByContestConfiguration: many(),
-    findByContestConfigurations: many(),
-    create: echoCreate('participant-contest-scoring-rule'),
-    deleteByContestConfiguration: nothing(),
     ...overrides,
   };
 }

@@ -65,7 +65,7 @@ export function mapSportLeagueToDto(sportLeague: SportLeagueSummary): SportLeagu
     sportUrlSegment: sportLeague.sportUrlSegment,
     sportDisplayOrder: sportLeague.sportDisplayOrder,
     sportName: getSportDefinition(sportLeague.sport).name,
-    contestTypes: [...getSportDefinition(sportLeague.sport).contestTypes],
+    contestTypes: [...sportLeague.contestTypes],
     name: sportLeague.name,
     urlSegment: sportLeague.urlSegment,
     currentSeasonId: sportLeague.currentSeasonId,
@@ -323,6 +323,7 @@ export function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail): Spor
         orderIndex: competition.orderIndex,
         status: competition.status,
         championParticipantId: competition.championParticipantId,
+        championName: competition.championName,
         slots,
         slotsNeedingDates: slots.filter((slot) => slot.needsDates).length,
       };

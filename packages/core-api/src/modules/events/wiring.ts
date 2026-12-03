@@ -11,6 +11,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import {
   PrismaContestConfigurationRepository,
   PrismaContestEntryRoundMatchPredictionRepository,
+  PrismaContestConfigTemplateRepository,
   PrismaContestRepository,
   PrismaParticipantProviderMappingRepository,
   PrismaParticipantRepository,
@@ -287,6 +288,7 @@ export function createSportEventServices(
     sportEvents: events,
     sportLeagues,
     sports,
+    templates: new PrismaContestConfigTemplateRepository(prisma),
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     rounds,
     tiers,
@@ -335,6 +337,7 @@ export function buildSportLeagueService(
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     sportEvents: new PrismaSportEventRepository(prisma),
     participants: new PrismaParticipantRepository(prisma),
+    templates: new PrismaContestConfigTemplateRepository(prisma),
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     providers,
     platformTierProfiles: new PrismaPlatformTierProfileRepository(prisma),

@@ -9,7 +9,7 @@ import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import type { RaceSessionUpdate } from '@poolmaster/shared/dto';
-import { slotStatusRefreshJob } from '../../support/slot-tiebreaker-jobs';
+import { finalChampionRefreshJob, slotStatusRefreshJob } from '../../support/slot-tiebreaker-jobs';
 import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
 import { expectDefined } from '../../support/expect-defined';
 
@@ -303,7 +303,7 @@ describe('RaceResultService — leaderboard rebuild (#1466)', () => {
     await service.applyResults(event.id, { isOfficial: true, rows: FULL_ORDER });
 
     // The race's Game moved, so its slot's status is refreshed with it (#2013).
-    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), slotStatusRefreshJob(event.id)]);
+    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), slotStatusRefreshJob(event.id), finalChampionRefreshJob(event.id)]);
     expect(domainEvents.changedSportEventIds).toEqual([event.id]);
   });
 
@@ -354,7 +354,7 @@ describe('RaceResultService — the feed\'s race sessions (#2045)', () => {
 
     await service.persistSessionUpdatesForSportEvent(event.id, [session()], PROVIDER);
 
-    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), slotStatusRefreshJob(event.id)]);
+    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), slotStatusRefreshJob(event.id), finalChampionRefreshJob(event.id)]);
   });
 
   it('writes a race under way as in progress, with no completion time', async () => {

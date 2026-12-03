@@ -1,53 +1,25 @@
 /**
  * BalldontlieAdapter — the BALLDONTLIE provider behind the `SportDataProvider` port (#1495).
  *
- * PGA TOUR: the tournament schedule for the events sync, a
- * tournament's field with each golfer's world ranking, and live round scores in the GOLF
- * category. Plan tiers, as the vendor documents them: tournaments and players are free,
- * tournament results need ALL-STAR, the field (`tournament_competitors`) needs GOAT.
+ * One path for every league (#2182). Each read names its league: a league's schedule is read
+ * only for a Season (`getUpcomingEvents` refuses a read that names none), and an event's details
+ * or scores only under the league its feed scope names (`findFeedScope`); an event with no scope,
+ * or under a league that is not enabled, reads nothing. No id is built from a league's code or
+ * taken apart. Which leagues it reads, their sport and their name are the Provider's league rows
+ * (#1997); the adapter keeps only the vendor's league code mapped to the reader for its endpoints.
  *
- * NFL (#1496, `nfl-reader.ts`): regular season weeks and the postseason as events, their teams
- * (the postseason's seeded from the standings), their games, the postseason's bracket (#1728),
- * and their games' scores in the GAME category. An event id that names an NFL scope
- * (`nfl-2026-week-12`) is read as one. Its roster is the active players, each with their team and
+ * A game league's event is its Season's slate (`SEASON_SLATE`): one event under the provider's
+ * own season id, found by its Season. The NFL, the Premier League and the FIFA World Cup read an
+ * event's games by its Season slots' codes (`readSlotGames`, the games endpoint table). College
+ * football, the NCAA tournaments and the series playoffs (NBA, NHL, MLB, WNBA, through
+ * `seasonSlateReader`) read the Season's games, and the events sync places them on the Season's
+ * slots (by date window, by bracket seat). Golf's tournaments and Formula 1's Grand Prix weekends
+ * keep the vendor's own event id (`EVENT`), read by `vendorEventIdOf`.
+ *
+ * Plan tiers, as the vendor documents them: PGA tournaments and players are free, tournament
+ * results need ALL-STAR, the field (`tournament_competitors`) needs GOAT; the NCAA bracket and the
+ * World Cup's matches need GOAT. An NFL roster is the active players, each with their team and
  * position code (#2025).
- *
- * College football (#1496, `ncaaf-reader.ts`): each season's slate as an event named by the
- * season's id, read by its scope's season (`seasonReads`, 10h.2d), carrying the season's games, and
- * the scores of the games around now in the GAME category. The vendor marks no college game as a
- * playoff game, so the events sync places the games (#2372) and the CFP's field is its seated teams. Football's events and teams are the NFL's and college
- * football's, each league read on its own (#1797).
- *
- * NCAA basketball, men's and women's (#1496, `ncaa-tournament-reader.ts`): each season's
- * tournament as an event (`ncaab-2025-tournament`, `ncaaw-2025-tournament`), from the vendor's
- * bracket (GOAT tier), its teams with their seeds, its First Four as round 1, its games, the men's
- * whole bracket (#1728), and its games' scores in the GAME category.
- *
- * NBA (#1496, `nba-mapping.ts` through the shared `series-playoffs-reader.ts`): each season's
- * playoffs as an event (`nba-2025-postseason`), its teams, and every playoff game's score in the
- * GAME category, from which the GAME writer counts each best-of-seven series' wins (#1545).
- * Basketball's events and teams are the NCAA tournaments', the NBA's and the WNBA's, each read on
- * its own.
- *
- * NHL (#1496, `nhl-mapping.ts` through the same shared reader): each season's playoffs as an
- * event (`nhl-2025-postseason`), its teams, and every playoff game's score in the GAME category,
- * each round a best of seven.
- *
- * MLB (#1496, `mlb-mapping.ts` through the same shared reader): each season's postseason as an
- * event (`mlb-2026-postseason`), its teams, and every postseason game's score in the GAME
- * category, from the best-of-three Wild Card Series to the World Series.
- *
- * WNBA (#1496, `wnba-mapping.ts` through the same shared reader): each season's playoffs as an
- * event (`wnba-2026-postseason`), its teams, and every playoff game's score in the GAME category.
- *
- * Premier League (#1496, `epl-reader.ts`): each season's matchweeks as events
- * (`epl-2026-matchweek-11`), their teams, and their matches' scores in the GAME category.
- *
- * FIFA World Cup (#1496, `fifa-world-cup-reader.ts`): each edition as one event under its season id,
- * its matches read by its Season slots' codes (10h.3a, GOAT tier) with the edition's teams as the
- * field, its group standings as its seeds, and its matches' scores in the GAME category, with a
- * shoot-out's scores (#1532). Its bracket is its Season's seats. Soccer's events and teams are both leagues', each read on its
- * own, the Premier League's first. Any other event id is a PGA TOUR tournament id.
  *
  * Box scores (#2026, `box-score-reader.ts`): each game league's players' stats in the games asked
  * for, from its per-game player stats endpoint (`box-score-contract.ts`), every one on a paid plan.
@@ -63,6 +35,7 @@ import { errorMessage } from '../../../../core/error-message';
 import {
   ProviderLeagueRefusedError,
   ProviderLeagueUnknownError,
+  ProviderSeasonNotNamedError,
   type DateRange,
   type ProviderEventListOptions,
   type ProviderParticipant,
@@ -78,13 +51,12 @@ import {
   type SportEventDetail,
 } from '../../core/provider-interface';
 import { ProviderPayloadRecorder } from '../provider-payload-recorder';
-import { NCAA_MEN, NCAA_WOMEN, parseNcaaTournamentScope, type NcaaTournamentLeague } from './ncaa-tournament-mapping';
+import { NCAA_MEN, NCAA_WOMEN } from './ncaa-tournament-mapping';
 import { NcaaTournamentReader } from './ncaa-tournament-reader';
-import { MLB_POSTSEASON, mlbPostseasonSource } from './mlb-mapping';
-import { NBA_PLAYOFFS, nbaPlayoffsSource } from './nba-mapping';
-import { WNBA_PLAYOFFS, wnbaPlayoffsSource } from './wnba-mapping';
-import { NHL_PLAYOFFS, nhlPlayoffsSource } from './nhl-mapping';
-import { parsePlayoffsScope, type PlayoffsLeague } from './series-playoffs';
+import { mlbPostseasonSource } from './mlb-mapping';
+import { nbaPlayoffsSource } from './nba-mapping';
+import { wnbaPlayoffsSource } from './wnba-mapping';
+import { nhlPlayoffsSource } from './nhl-mapping';
 import { PlayoffsReader } from './series-playoffs-reader';
 import { EplReader } from './epl-reader';
 import { WORLD_CUP_MATCHES_ENDPOINT } from './fifa-world-cup-contract';
@@ -123,7 +95,8 @@ import {
 import { F1Reader } from './f1-reader';
 import { BOX_SCORE_ENDPOINTS } from './box-score-contract';
 import { BoxScoreReader } from './box-score-reader';
-import { parseF1Scope } from './f1-mapping';
+import { vendorEventIdOf } from './vendor-event-id';
+import { BALLDONTLIE_PATHS, isBalldontlieLeagueCode, type BalldontlieLeagueCode } from './balldontlie-endpoints';
 
 export interface BalldontlieAdapterOptions {
   /** The BALLDONTLIE Provider row's base URL and rate, read for each request (#1997). */
@@ -149,12 +122,6 @@ export interface BalldontlieAdapterOptions {
 }
 
 /**
- * A date range spanning more seasons than this is read as "everything" (one unfiltered list)
- * rather than one request per season: the catalog browse passes open-ended bounds.
- */
-const MAX_SEASONS_FETCHED_ONE_BY_ONE = 3;
-
-/**
  * One league's reads of one of its own events: the reader recognises the id by its own shape.
  */
 interface LeagueEventReads {
@@ -163,11 +130,13 @@ interface LeagueEventReads {
 }
 
 /**
- * What the adapter reads for one of the vendor's leagues: its events in a date range, everyone
- * who plays in it, and one of its events by id (null when the id is not one of its).
+ * What the adapter reads for one of the vendor's leagues: its events of one Season, everyone who
+ * plays in it, and one of its events. Every read names the league (10h.3b, #2182): nothing tells
+ * a league's events apart by the shape of an id.
  */
 interface LeagueReader {
-  events(dateRange?: DateRange, season?: number): Promise<SportEvent[]>;
+  /** The league's events of one Season, by the provider's id for it and the vendor season it names (#2003). */
+  events(providerSeasonId: string, season: number): Promise<SportEvent[]>;
   participants(): Promise<ProviderParticipant[]>;
   /** The league's roster for a season (#2025); absent for a league whose roster is not read. */
   roster?(season: number | undefined): Promise<ProviderRosterPlayer[]>;
@@ -175,40 +144,43 @@ interface LeagueReader {
   playoffSeeds?(season: number): Promise<ProviderPlayoffSeed[]>;
   /** The league's players' lines in some of its games (#2026); absent for a league with no box scores. */
   boxScores?(providerGameIds: readonly string[]): Promise<ProviderPlayerGameStats[]>;
-  event(eventId: string): LeagueEventReads | null;
+  /**
+   * One of its events by the vendor's own id for it (a tournament, a Grand Prix weekend); absent
+   * for a league whose events are read by their Season. Null when the id is not one of the vendor's.
+   */
+  event?(eventId: string): LeagueEventReads | null;
   /**
    * The reads of an event that is one whole Season of the league (#2182, 10h.2d), by the vendor's
    * season; absent for a league whose reader cannot read a Season as one event.
    */
   seasonReads?(eventId: string, season: number): LeagueEventReads;
+  /**
+   * The reads of an event by its Season slots' codes (#2182), by the vendor's season; absent for
+   * a league whose events are not read by their slots.
+   */
+  slotReads?(eventId: string, season: number, codes: ReadonlySet<string>): LeagueEventReads;
 }
 
 /**
- * A league whose events are read by their Season slots' codes (#2182): its row of the games
- * endpoint table, read by the one generic games read, and its mapping of the games it keeps into an
- * event's teams and scores. Nothing here is a branch on the league.
+ * The slot reads of a league whose events are read by their Season slots' codes (#2182): its row
+ * of the games endpoint table, read by the one generic games read, and its mapping of the games it
+ * keeps into an event's teams and scores. Nothing here is a branch on the league.
  */
-interface SlotGameLeague {
-  reads(eventId: string, season: number, codes: ReadonlySet<string>): LeagueEventReads;
-}
-
-function slotGameLeague<Row>(
+function slotGameReads<Row>(
   client: BalldontlieClient,
   endpoint: GamesEndpoint<Row>,
   mapping: {
     details(eventId: string, season: number, games: readonly Row[]): Promise<SportEventDetail>;
     scores(games: readonly Row[]): GameScoreUpdate[];
   },
-): SlotGameLeague {
-  return {
-    reads: (eventId, season, codes) => ({
-      details: async () => {
-        const games = await readSlotGames(client, endpoint, season, codes);
-        return games.length === 0 ? null : mapping.details(eventId, season, games);
-      },
-      liveScores: async () => ({ category: 'GAME', externalEventId: eventId, games: mapping.scores(await readSlotGames(client, endpoint, season, codes)) }),
-    }),
-  };
+): NonNullable<LeagueReader['slotReads']> {
+  return (eventId, season, codes) => ({
+    details: async () => {
+      const games = await readSlotGames(client, endpoint, season, codes);
+      return games.length === 0 ? null : mapping.details(eventId, season, games);
+    },
+    liveScores: async () => ({ category: 'GAME', games: mapping.scores(await readSlotGames(client, endpoint, season, codes)) }),
+  });
 }
 
 /** A Provider league row the adapter reads (#1997): the row's code, sport and name, with its reader. */
@@ -216,49 +188,29 @@ interface EnabledLeague extends Pick<ProviderLeagueSettings, 'code' | 'sport' | 
   reader: LeagueReader;
 }
 
-/** A reader whose events are scopes of games, each id parsing to one of its scopes. */
-interface ScopeReader<Scope> {
-  upcomingEvents(dateRange?: DateRange, season?: number): Promise<SportEvent[]>;
+/** The reads of a league whose every event is one whole Season's slate, read by its Season (10h.3b). */
+interface SeasonSlateSource {
+  seasonEvents(providerSeasonId: string, season: number): Promise<SportEvent[]>;
+  eventDetails(providerSeasonId: string, season: number): Promise<SportEventDetail | null>;
+  liveScores(season: number): Promise<LiveScoreResult>;
   teams(): Promise<ProviderParticipant[]>;
-  eventDetails(scope: Scope): Promise<SportEventDetail | null>;
-  liveScores(scope: Scope): Promise<LiveScoreResult>;
   playoffSeeds?(season: number): Promise<ProviderPlayoffSeed[]>;
 }
 
-function scopedReader<Scope>(parse: (eventId: string) => Scope | null, reader: ScopeReader<Scope>): LeagueReader {
+/** A league whose events are each one whole Season's slate: read by the Season, never by an id. */
+function seasonSlateReader(reader: SeasonSlateSource): LeagueReader {
   return {
-    events: (dateRange, season) => reader.upcomingEvents(dateRange, season),
+    events: (providerSeasonId, season) => reader.seasonEvents(providerSeasonId, season),
     participants: () => reader.teams(),
     ...(reader.playoffSeeds !== undefined && { playoffSeeds: reader.playoffSeeds.bind(reader) }),
-    event: (eventId) => {
-      const scope = parse(eventId);
-      return scope === null ? null : { details: () => reader.eventDetails(scope), liveScores: () => reader.liveScores(scope) };
-    },
+    seasonReads: (eventId, season) => ({ details: () => reader.eventDetails(eventId, season), liveScores: () => reader.liveScores(season) }),
   };
-}
-
-/** An NCAA tournament league's reader: its ids name the league's key and a season. */
-function ncaaReader(reader: NcaaTournamentReader, league: NcaaTournamentLeague): LeagueReader {
-  return scopedReader((eventId) => {
-    const scope = parseNcaaTournamentScope(eventId);
-    return scope !== null && scope.league.key === league.key ? scope.season : null;
-  }, reader);
-}
-
-/** A series playoffs league's reader: its ids name the league and a season. */
-function playoffsReader(league: PlayoffsLeague, reader: PlayoffsReader): LeagueReader {
-  return scopedReader((eventId) => parsePlayoffsScope(league, eventId), reader);
 }
 
 /** A vendor answer saying the plan does not include a read. */
 function isPlanRefusal(error: unknown): error is BalldontlieRequestError & { status: number } {
   return error instanceof BalldontlieRequestError && (error.status === 401 || error.status === 403);
 }
-
-/** A vendor tournament id: a positive whole number. Anything else cannot name one. */
-const TOURNAMENT_ID_PATTERN = /^[1-9]\d{0,9}$/;
-
-const TOURNAMENTS_PATH = '/pga/v2/tournaments';
 
 /**
  * The vendor serves `format_type` only when `include_format=true` is sent, and the tournament
@@ -278,7 +230,6 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
   private readonly leagues: readonly EnabledLeague[];
   private readonly logger: FastifyBaseLogger | undefined;
   private readonly connection: () => BalldontlieConnection;
-  private readonly slotGameLeagues: Readonly<Record<string, SlotGameLeague>>;
 
   constructor(options: BalldontlieAdapterOptions) {
     this.client = new BalldontlieClient({ ...options, providerId: this.providerId, payloads: this.payloads });
@@ -287,84 +238,84 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
     const now = options.now ?? Date.now;
     // Each of the vendor's league codes with the reader for its endpoints: the vendor's own words,
     // as its endpoint paths are. Which leagues are read, their sport and their name are the
-    // Provider's league rows (#1997).
-    const readers: Readonly<Record<string, () => LeagueReader>> = {
-      pga: () => ({
-        events: (dateRange, season) => this.pgaTournaments(dateRange, season),
-        participants: () => this.pgaPlayers(),
-        event: (eventId) => (TOURNAMENT_ID_PATTERN.test(eventId)
-          ? { details: () => this.tournamentDetails(eventId), liveScores: () => this.tournamentScores(eventId) }
-          : null),
+    // Provider's league rows (#1997): each reader is handed its row's sport (#2442).
+    const readers: Readonly<Record<BalldontlieLeagueCode, (sport: Sport) => LeagueReader>> = {
+      pga: (sport) => ({
+        events: (_providerSeasonId, season) => this.pgaTournaments(season, sport),
+        participants: () => this.pgaPlayers(sport),
+        event: (eventId) => (vendorEventIdOf(eventId) === null
+          ? null
+          : { details: () => this.tournamentDetails(eventId, sport), liveScores: () => this.tournamentScores(eventId) }),
       }),
-      nfl: () => {
-        const reader = new NflReader(this.client);
+      nfl: (sport) => {
+        const reader = new NflReader(this.client, sport);
         // Every event is read by its slots' codes (#2182), never by its id.
         return {
-          events: (dateRange, season) => reader.upcomingEvents(dateRange, season),
+          events: (_providerSeasonId, season) => reader.seasonEvents(season),
           participants: () => reader.teams(),
-          event: () => null,
           roster: () => reader.roster(),
           playoffSeeds: (season) => reader.playoffSeeds(season),
+          slotReads: slotGameReads(this.client, NFL_GAMES_ENDPOINT, {
+            details: (eventId, season, games) => reader.slotDetails(eventId, season, games),
+            scores: toGameScoreUpdates,
+          }),
         };
       },
-      ncaaf: () => {
-        const reader = new NcaafReader(this.client, now);
+      ncaaf: (sport) => {
+        const reader = new NcaafReader(this.client, sport, now);
         // Every event is a whole Season's slate, read by its scope's season (#2182), never by its id.
         return {
-          events: (dateRange, season) => reader.upcomingEvents(dateRange, season),
+          events: (_providerSeasonId, season) => reader.seasonEvents(season),
           participants: () => reader.teams(),
-          event: () => null,
-          seasonReads: (eventId, season) => ({ details: () => reader.eventDetails(season), liveScores: () => reader.liveScores(eventId) }),
+          seasonReads: (_eventId, season) => ({ details: () => reader.eventDetails(season), liveScores: () => reader.liveScores() }),
         };
       },
-      ncaab: () => ncaaReader(new NcaaTournamentReader(this.client, NCAA_MEN), NCAA_MEN),
-      ncaaw: () => ncaaReader(new NcaaTournamentReader(this.client, NCAA_WOMEN), NCAA_WOMEN),
-      nba: () => playoffsReader(NBA_PLAYOFFS, new PlayoffsReader(nbaPlayoffsSource(this.client))),
-      wnba: () => playoffsReader(WNBA_PLAYOFFS, new PlayoffsReader(wnbaPlayoffsSource(this.client))),
-      nhl: () => playoffsReader(NHL_PLAYOFFS, new PlayoffsReader(nhlPlayoffsSource(this.client))),
-      mlb: () => playoffsReader(MLB_POSTSEASON, new PlayoffsReader(mlbPostseasonSource(this.client))),
-      epl: () => {
-        const reader = new EplReader(this.client);
+      ncaab: (sport) => seasonSlateReader(new NcaaTournamentReader(this.client, NCAA_MEN, sport)),
+      ncaaw: (sport) => seasonSlateReader(new NcaaTournamentReader(this.client, NCAA_WOMEN, sport)),
+      nba: (sport) => seasonSlateReader(new PlayoffsReader(nbaPlayoffsSource(this.client), sport)),
+      wnba: (sport) => seasonSlateReader(new PlayoffsReader(wnbaPlayoffsSource(this.client), sport)),
+      nhl: (sport) => seasonSlateReader(new PlayoffsReader(nhlPlayoffsSource(this.client), sport)),
+      mlb: (sport) => seasonSlateReader(new PlayoffsReader(mlbPostseasonSource(this.client), sport)),
+      epl: (sport) => {
+        const reader = new EplReader(this.client, sport);
         // Every matchweek is read by its slot's code (#2182), never by its id.
-        return { events: (dateRange, season) => reader.upcomingEvents(dateRange, season), participants: () => reader.teams(), event: () => null };
+        return {
+          events: (_providerSeasonId, season) => reader.seasonEvents(season),
+          participants: () => reader.teams(),
+          slotReads: slotGameReads(this.client, EPL_MATCHES_ENDPOINT, {
+            details: (eventId, season, matches) => reader.slotDetails(eventId, season, matches),
+            scores: toEplGameScoreUpdates,
+          }),
+        };
       },
-      worldcup: () => {
-        const reader = new WorldCupReader(this.client);
+      worldcup: (sport) => {
+        const reader = new WorldCupReader(this.client, sport);
         // Every match is read by its slots' codes (#2182, 10h.3a), never by an event id.
         return {
-          events: (dateRange, season) => reader.upcomingEvents(dateRange, season),
+          events: (_providerSeasonId, season) => reader.seasonEvents(season),
           participants: () => reader.teams(),
-          event: () => null,
           playoffSeeds: (season) => reader.playoffSeeds(season),
+          slotReads: slotGameReads(this.client, WORLD_CUP_MATCHES_ENDPOINT, {
+            details: (eventId, season, matches) => reader.slotDetails(eventId, season, matches),
+            scores: toWorldCupGameScoreUpdates,
+          }),
         };
       },
-      f1: () => {
-        const f1 = new F1Reader(this.client);
-        return scopedReader(parseF1Scope, { upcomingEvents: (dateRange, season) => f1.upcomingEvents(dateRange, season), teams: () => f1.drivers(), eventDetails: (eventId) => f1.eventDetails(eventId), liveScores: (eventId) => f1.liveScores(eventId) });
+      f1: (sport) => {
+        const f1 = new F1Reader(this.client, sport);
+        return {
+          events: (_providerSeasonId, season) => f1.seasonEvents(season),
+          participants: () => f1.drivers(),
+          event: (eventId) => {
+            const vendorId = vendorEventIdOf(eventId);
+            return vendorId === null ? null : { details: () => f1.eventDetails(vendorId), liveScores: () => f1.liveScores(vendorId) };
+          },
+        };
       },
-    };
-    // The leagues whose week events are read by their slots' codes (#2182), each by its row of the
-    // games endpoint table; every other league's events by their ids.
-    const eplReader = new EplReader(this.client);
-    const nflReader = new NflReader(this.client);
-    const worldCupReader = new WorldCupReader(this.client);
-    this.slotGameLeagues = {
-      nfl: slotGameLeague(this.client, NFL_GAMES_ENDPOINT, {
-        details: (eventId, season, games) => nflReader.slotDetails(eventId, season, games),
-        scores: toGameScoreUpdates,
-      }),
-      epl: slotGameLeague(this.client, EPL_MATCHES_ENDPOINT, {
-        details: (eventId, season, matches) => eplReader.slotDetails(eventId, season, matches),
-        scores: toEplGameScoreUpdates,
-      }),
-      worldcup: slotGameLeague(this.client, WORLD_CUP_MATCHES_ENDPOINT, {
-        details: (eventId, season, matches) => worldCupReader.slotDetails(eventId, season, matches),
-        scores: toWorldCupGameScoreUpdates,
-      }),
     };
     const leagues: EnabledLeague[] = [];
     for (const league of options.leagues) {
-      const reader = Object.hasOwn(readers, league.code) ? readers[league.code] : undefined;
+      const reader = isBalldontlieLeagueCode(league.code) ? readers[league.code] : undefined;
       if (reader === undefined) {
         options.logger?.error(
           { action: 'balldontlie.league.noReader', providerLeagueCode: league.code, sport: league.sport },
@@ -379,7 +330,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
         code: league.code,
         sport: league.sport,
         name: league.name,
-        reader: { ...reader(), ...(boxScores !== undefined && { boxScores: (ids: readonly string[]) => boxScores.boxScores(ids) }) },
+        reader: { ...reader(league.sport), ...(boxScores !== undefined && { boxScores: (ids: readonly string[]) => boxScores.boxScores(ids) }) },
       });
     }
     this.leagues = leagues;
@@ -413,12 +364,14 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
    * and reads nothing (#2005); a refusal of the league by the plan throws
    * `ProviderLeagueRefusedError` (#1797).
    */
-  async getUpcomingEvents(sport: Sport, dateRange: DateRange | undefined, options: ProviderEventListOptions): Promise<SportEvent[]> {
+  async getUpcomingEvents(sport: Sport, _dateRange: DateRange | undefined, options: ProviderEventListOptions): Promise<SportEvent[]> {
     const code = options.providerLeagueCode;
     const league = this.leagues.find((each) => each.code === code && each.sport === sport);
     if (league === undefined) throw new ProviderLeagueUnknownError(this.providerName, code);
+    // Every league's schedule is read by a Season (#2003, 10h.3b): no season is worked out from a date.
+    if (options.providerSeasonId === undefined) throw new ProviderSeasonNotNamedError(this.providerName, league.name);
     try {
-      const events = await league.reader.events(dateRange, seasonOf(options.providerSeasonId));
+      const events = await league.reader.events(options.providerSeasonId, seasonOfId(options.providerSeasonId));
       return events.map((event) => ({ ...event, providerLeagueCode: league.code }));
     } catch (error) {
       if (isPlanRefusal(error)) throw new ProviderLeagueRefusedError(this.providerName, league.name, error.status, { cause: error });
@@ -489,7 +442,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
     if (league === undefined) throw new ProviderLeagueUnknownError(this.providerName, code);
     if (league.reader.roster === undefined) return [];
     try {
-      return await league.reader.roster(seasonOf(options.providerSeasonId));
+      return await league.reader.roster(options.providerSeasonId === undefined ? undefined : seasonOfId(options.providerSeasonId));
     } catch (error) {
       if (isPlanRefusal(error)) throw new ProviderLeagueRefusedError(this.providerName, league.name, error.status, { cause: error });
       throw error;
@@ -528,28 +481,21 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
   }
 
   /**
-   * The reads of an event. An event whose scope names an enabled league is read only from that
-   * league: by its Season slots' codes where the league reads its events so (#2182); by its season
-   * when the scope names no codes and the league reads a whole Season as one event (10h.2d);
-   * otherwise by its id. An event with no such scope is the one its id names, from the first
-   * enabled league that knows it.
+   * The reads of an event, only from the enabled league its scope names (10h.3b, #2182): by its
+   * Season slots' codes where the league reads its events so; by its Season where the league reads
+   * a whole Season as one event (10h.2d); otherwise by the vendor's own id for it. Null for an
+   * event with no scope, or one naming no enabled league: nothing reads an event by the shape of
+   * its id.
    */
   private eventReads(eventId: string, scope: ProviderEventScope | null): LeagueEventReads | null {
     const league = scope === null ? undefined : this.leagues.find((each) => each.code === scope.providerLeagueCode);
-    if (scope !== null && league !== undefined) {
-      if (scope.providerSeasonId !== null && scope.slotCodes.length > 0 && Object.hasOwn(this.slotGameLeagues, league.code)) {
-        return this.slotGameLeagues[league.code].reads(eventId, seasonOfId(scope.providerSeasonId), new Set(scope.slotCodes.map((slot) => slot.code)));
-      }
-      if (scope.providerSeasonId !== null && scope.slotCodes.length === 0 && league.reader.seasonReads !== undefined) {
-        return league.reader.seasonReads(eventId, seasonOfId(scope.providerSeasonId));
-      }
-      return league.reader.event(eventId);
+    if (scope === null || league === undefined) return null;
+    const { providerSeasonId } = scope;
+    if (providerSeasonId !== null && scope.slotCodes.length > 0 && league.reader.slotReads !== undefined) {
+      return league.reader.slotReads(eventId, seasonOfId(providerSeasonId), new Set(scope.slotCodes.map((slot) => slot.code)));
     }
-    for (const league of this.leagues) {
-      const event = league.reader.event(eventId);
-      if (event !== null) return event;
-    }
-    return null;
+    if (providerSeasonId !== null && league.reader.seasonReads !== undefined) return league.reader.seasonReads(eventId, seasonOfId(providerSeasonId));
+    return league.reader.event?.(eventId) ?? null;
   }
 
   /**
@@ -587,33 +533,28 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
   }
 
   /**
-   * PGA TOUR tournaments starting inside `dateRange` (every season when it is open-ended or
-   * absent). A tournament whose lifecycle the vendor marks `unknown` is left out: it cannot be
-   * shown with an honest status.
+   * One season's PGA TOUR tournaments. A tournament whose lifecycle the vendor marks `unknown` is
+   * left out: it cannot be shown with an honest status.
    */
-  private async pgaTournaments(dateRange?: DateRange, season?: number): Promise<SportEvent[]> {
-    const tournaments = await this.listTournaments(season === undefined ? seasonsFor(dateRange) : [season]);
-    return tournaments
-      .filter(isClassifiedTournament)
-      .map((tournament) => toSportEvent(tournament))
-      .filter((event) => !dateRange
-        || (event.startDate >= dateRange.from && event.startDate <= dateRange.to));
+  private async pgaTournaments(season: number, sport: Sport): Promise<SportEvent[]> {
+    const tournaments = await this.client.getAllPages(BALLDONTLIE_PATHS.pga.tournaments, withFormat({ season }), pgaTournamentListSchema);
+    return tournaments.filter(isClassifiedTournament).map((tournament) => toSportEvent(tournament, sport));
   }
 
   /** A tournament with its field and each golfer's world ranking; null when the vendor has no such tournament. */
-  private async tournamentDetails(eventId: string): Promise<SportEventDetail | null> {
+  private async tournamentDetails(eventId: string, sport: Sport): Promise<SportEventDetail | null> {
     const tournament = await this.findTournament(eventId);
     if (!tournament) {
       return null;
     }
     const competitors = await this.client.getAllPages(
-      '/pga/v2/tournament_competitors',
+      BALLDONTLIE_PATHS.pga.competitors,
       { tournament_id: tournament.id, 'competitor_types[]': [PgaCompetitorType.PLAYER] },
       pgaTournamentCompetitorListSchema,
     );
     const rankings = await this.readWorldRankings(fieldPlayerIds(competitors));
-    const participants = toFieldParticipants(competitors, rankings);
-    return { ...toSportEvent(tournament), participants };
+    const participants = toFieldParticipants(competitors, rankings, sport);
+    return { ...toSportEvent(tournament, sport), participants };
   }
 
   /** Every started round of every golfer in a stroke-play tournament. */
@@ -624,50 +565,32 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
     }
     requireStrokePlay(tournament);
     const results = await this.client.getAllPages(
-      '/pga/v2/tournament_results',
+      BALLDONTLIE_PATHS.pga.results,
       { tournament_id: tournament.id },
       pgaTournamentResultListSchema,
     );
     return { category: 'GOLF', externalEventId: eventId, rounds: toGolfRoundUpdates(tournament, results), final: isTournamentFinal(tournament), cancelled: isTournamentCancelled(tournament) };
   }
 
-  private async pgaPlayers(): Promise<ProviderParticipant[]> {
+  private async pgaPlayers(sport: Sport): Promise<ProviderParticipant[]> {
     const players = await this.client.getAllPages(
-      '/pga/v1/players',
+      BALLDONTLIE_PATHS.pga.players,
       { active: true },
       pgaPlayerListSchema,
     );
-    return players.map(toTourParticipant);
+    return players.map((player) => toTourParticipant(player, sport));
   }
 
-  /** One page of tournaments. Every tournament read goes through here or `listTournaments`. */
+  /** One page of tournaments, for a tournament read by its id. */
   private readTournamentPage(query: BalldontlieQuery) {
-    return this.client.get(TOURNAMENTS_PATH, withFormat(query), pgaTournamentListSchema);
+    return this.client.get(BALLDONTLIE_PATHS.pga.tournaments, withFormat(query), pgaTournamentListSchema);
   }
 
   private async findTournament(eventId: string): Promise<PgaTournament | null> {
-    if (!TOURNAMENT_ID_PATTERN.test(eventId)) {
-      return null;
-    }
-    const page = await this.readTournamentPage({ 'tournament_ids[]': [Number(eventId)] });
-    return page.data.find((tournament) => tournament.id === Number(eventId)) ?? null;
-  }
-
-  /** `seasons` empty means every season, in one unfiltered list. */
-  private async listTournaments(seasons: readonly number[]): Promise<PgaTournament[]> {
-    const read = (season?: number) => this.client.getAllPages(
-      TOURNAMENTS_PATH,
-      withFormat({ season }),
-      pgaTournamentListSchema,
-    );
-    if (seasons.length === 0) {
-      return read();
-    }
-    const tournaments: PgaTournament[] = [];
-    for (const season of seasons) {
-      tournaments.push(...await read(season));
-    }
-    return tournaments;
+    const tournamentId = vendorEventIdOf(eventId);
+    if (tournamentId === null) return null;
+    const page = await this.readTournamentPage({ 'tournament_ids[]': [tournamentId] });
+    return page.data.find((tournament) => tournament.id === tournamentId) ?? null;
   }
 
   /** Each player's world ranking, read a page of ids at a time. */
@@ -675,7 +598,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
     const rankings = new Map<number, number | null>();
     for (let start = 0; start < playerIds.length; start += BALLDONTLIE_MAX_PER_PAGE) {
       const players = await this.client.getAllPages(
-        '/pga/v1/players',
+        BALLDONTLIE_PATHS.pga.players,
         { 'player_ids[]': playerIds.slice(start, start + BALLDONTLIE_MAX_PER_PAGE) },
         pgaPlayerListSchema,
       );
@@ -687,21 +610,8 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
   }
 }
 
-/**
- * The PGA TOUR seasons a date range covers, one request each. Since 2024 a PGA TOUR season is
- * the calendar year, so a tournament's season is the year it starts. Empty means "read every
- * season at once": no range, or a range too wide to walk season by season.
- */
 /** A BALLDONTLIE season id: the four-digit year the season is numbered by. */
 const SEASON_ID_PATTERN = /^\d{4}$/;
-
-/**
- * The vendor season a Season's provider id names (#2003); none when no id was given. An id that
- * is not a vendor season number throws, since reading a guessed season would sync the wrong one.
- */
-function seasonOf(providerSeasonId: string | undefined): number | undefined {
-  return providerSeasonId === undefined ? undefined : seasonOfId(providerSeasonId);
-}
 
 /** The vendor season a Season's provider id names; an id that is not a vendor season number throws. */
 function seasonOfId(providerSeasonId: string): number {
@@ -709,16 +619,4 @@ function seasonOfId(providerSeasonId: string): number {
     throw new Error(`BALLDONTLIE has no season with the id "${providerSeasonId}"`);
   }
   return Number(providerSeasonId);
-}
-
-function seasonsFor(dateRange?: DateRange): number[] {
-  if (!dateRange) {
-    return [];
-  }
-  const first = dateRange.from.getUTCFullYear();
-  const last = dateRange.to.getUTCFullYear();
-  if (last - first + 1 > MAX_SEASONS_FETCHED_ONE_BY_ONE) {
-    return [];
-  }
-  return Array.from({ length: last - first + 1 }, (_, index) => first + index);
 }

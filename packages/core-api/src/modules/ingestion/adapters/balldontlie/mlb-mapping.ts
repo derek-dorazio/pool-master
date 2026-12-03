@@ -9,31 +9,12 @@
  * An MLB season is the calendar year, and its postseason is played in October of the same year.
  */
 
-import { Sport } from '@poolmaster/shared/domain';
 import { BalldontlieContractError, type BalldontlieClient } from './balldontlie-client';
 import { MLB_LEAGUES, mlbGameListSchema, mlbTeamListSchema, type MlbGame, type MlbTeam } from './mlb-contract';
-import { type PlayoffGame, type PlayoffsLeague, type PlayoffTeam } from './series-playoffs';
+import { type PlayoffGame, type PlayoffTeam } from './series-playoffs';
 import type { PlayoffsSource } from './series-playoffs-reader';
 import { teamConference } from './team-conference';
-
-export const MLB_POSTSEASON: PlayoffsLeague = {
-  key: 'mlb',
-  sport: Sport.BASEBALL,
-  eventName: 'MLB Postseason',
-  // The four top seeds' byes are no series, so a seed's first series is the Division Series.
-  rounds: [
-    { name: 'MLB Wild Card Series', seriesLength: 3, seriesCount: 4 },
-    { name: 'MLB Division Series', seriesLength: 5, seriesCount: 4 },
-    { name: 'MLB League Championship Series', seriesLength: 7, seriesCount: 2 },
-    { name: 'World Series', seriesLength: 7, seriesCount: 1 },
-  ],
-  // The 2026 season's postseason is played in October 2026.
-  playoffYearOffset: 0,
-  // March, when spring training gives way to the new season.
-};
-
-const GAMES_PATH = '/mlb/v1/games';
-const TEAMS_PATH = '/mlb/v1/teams';
+import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 
 /** A field the document leaves optional but without which a row cannot be placed or scored. */
 function required<Value>(value: Value | undefined, path: string, row: string, field: string): Value {
@@ -54,12 +35,12 @@ export function toMlbPlayoffTeam(team: MlbTeam, path: string): PlayoffTeam {
 export function toMlbPlayoffGame(game: MlbGame): PlayoffGame {
   const row = `game ${game.id === undefined ? '(no id)' : String(game.id)}`;
   return {
-    id: required(game.id, GAMES_PATH, row, 'id'),
-    season: required(game.season, GAMES_PATH, row, 'season'),
-    postseason: required(game.postseason, GAMES_PATH, row, 'postseason'),
-    start: Date.parse(required(game.date, GAMES_PATH, row, 'date')),
-    home: toMlbPlayoffTeam(required(game.home_team, GAMES_PATH, row, 'home_team'), GAMES_PATH),
-    away: toMlbPlayoffTeam(required(game.away_team, GAMES_PATH, row, 'away_team'), GAMES_PATH),
+    id: required(game.id, BALLDONTLIE_PATHS.mlb.games, row, 'id'),
+    season: required(game.season, BALLDONTLIE_PATHS.mlb.games, row, 'season'),
+    postseason: required(game.postseason, BALLDONTLIE_PATHS.mlb.games, row, 'postseason'),
+    start: Date.parse(required(game.date, BALLDONTLIE_PATHS.mlb.games, row, 'date')),
+    home: toMlbPlayoffTeam(required(game.home_team, BALLDONTLIE_PATHS.mlb.games, row, 'home_team'), BALLDONTLIE_PATHS.mlb.games),
+    away: toMlbPlayoffTeam(required(game.away_team, BALLDONTLIE_PATHS.mlb.games, row, 'away_team'), BALLDONTLIE_PATHS.mlb.games),
     state: game.status_state,
     // A side's runs are its score; the vendor sends no line before the first pitch.
     homeScore: game.home_team_data?.runs ?? null,
@@ -75,14 +56,13 @@ export function isMlbClub(team: MlbTeam): boolean {
 /** MLB's two reads: a season's postseason games, and every club (the teams list's others left out). */
 export function mlbPostseasonSource(client: BalldontlieClient): PlayoffsSource {
   return {
-    league: MLB_POSTSEASON,
     async games(season) {
-      const games = await client.getAllPages(GAMES_PATH, { 'seasons[]': [season], postseason: true }, mlbGameListSchema);
+      const games = await client.getAllPages(BALLDONTLIE_PATHS.mlb.games, { 'seasons[]': [season], postseason: true }, mlbGameListSchema);
       return games.map(toMlbPlayoffGame);
     },
     async teams() {
-      const page = await client.get(TEAMS_PATH, {}, mlbTeamListSchema);
-      return page.data.filter(isMlbClub).map((team) => toMlbPlayoffTeam(team, TEAMS_PATH));
+      const page = await client.get(BALLDONTLIE_PATHS.mlb.teams, {}, mlbTeamListSchema);
+      return page.data.filter(isMlbClub).map((team) => toMlbPlayoffTeam(team, BALLDONTLIE_PATHS.mlb.teams));
     },
   };
 }

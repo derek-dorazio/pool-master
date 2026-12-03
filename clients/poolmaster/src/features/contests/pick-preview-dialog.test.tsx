@@ -116,6 +116,7 @@ function renderAction(overrides: Partial<ActionProps> = {}) {
           participant={golfer}
           rulesError={null}
           contestType="TIERED"
+          scoring={null}
           tiebreaker={null}
           tierCount={2}
           {...overrides}
@@ -182,11 +183,12 @@ describe('Preview contest entry', () => {
     expect(saveGamePicksMock).not.toHaveBeenCalled();
   });
 
-  it('draws a pick\'em setup\'s games with their spreads, and a tap only asks for the screen again', async () => {
+  it('draws a pick\'em setup\'s games with their spreads, asking for them by its scoring\'s pick basis, and a tap only asks for the screen again', async () => {
     previewGamePicksMock.mockImplementation(({ body }: { body: { picks: unknown[] } }) =>
       Promise.resolve({ data: gamesPreview({}, body.picks.length ? bills : null) }));
     renderAction({
-      configuration: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', againstTheSpread: true },
+      configuration: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP' },
+      scoring: { scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 1, pickBasis: 'AGAINST_THE_SPREAD' } },
       contestName: 'Week 12 Pick\'em',
       event: nflEvent,
       participant: team,
@@ -204,8 +206,9 @@ describe('Preview contest entry', () => {
       path: { id: 'league-1' },
       body: {
         sportEventId: nflEvent.id,
-        rules: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', againstTheSpread: true },
+        rules: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP' },
         picks: [{ sportEventRoundMatchId: 'match-1', sportEventParticipantId: 'sep-bills' }],
+        pickBasis: 'AGAINST_THE_SPREAD',
       },
     }));
     expect(saveGamePicksMock).not.toHaveBeenCalled();
@@ -214,7 +217,7 @@ describe('Preview contest entry', () => {
   it('takes a pick\'em preview\'s tiebreaker as typed, with no Save button and nothing reading "saved"', async () => {
     previewGamePicksMock.mockResolvedValue({ data: gamesPreview() });
     renderAction({
-      configuration: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', againstTheSpread: false },
+      configuration: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP' },
       event: nflEvent,
       participant: team,
       contestType: 'PICK_EM',

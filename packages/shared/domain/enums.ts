@@ -744,6 +744,46 @@ export const TiebreakerKindOrder = explicitOrder<TiebreakerKind>({
 });
 
 /**
+ * How a contest scores its picks (#2018), one per contest or template scoring configuration.
+ * STROKES_TO_PAR_TOTAL: a golfer's total against par. FINISH_POSITION_POINTS: points by finishing
+ * place. KNOCKOUT_ROUND_POINTS: points for each knockout round a team wins (a bracket's correct
+ * picks too). CORRECT_PICK: a pick'em's or survivor's correct pick. SQUARES_PERIOD_WIN: a squares
+ * box winning a period. Mirrors `PrismaScoringDefinition`.
+ */
+export const ScoringDefinition = {
+  STROKES_TO_PAR_TOTAL: 'STROKES_TO_PAR_TOTAL',
+  FINISH_POSITION_POINTS: 'FINISH_POSITION_POINTS',
+  KNOCKOUT_ROUND_POINTS: 'KNOCKOUT_ROUND_POINTS',
+  CORRECT_PICK: 'CORRECT_PICK',
+  SQUARES_PERIOD_WIN: 'SQUARES_PERIOD_WIN',
+} as const;
+export type ScoringDefinition = (typeof ScoringDefinition)[keyof typeof ScoringDefinition];
+/** The roster definitions first, golf's, racing's, then knockout's, then the prediction and squares contests'. */
+export const ScoringDefinitionOrder = explicitOrder<ScoringDefinition>({
+  STROKES_TO_PAR_TOTAL: 0,
+  FINISH_POSITION_POINTS: 1,
+  KNOCKOUT_ROUND_POINTS: 2,
+  CORRECT_PICK: 3,
+  SQUARES_PERIOD_WIN: 4,
+});
+
+/**
+ * How a contest leaderboard lays out the shown event (#2020): FIELD ranks the event's field by
+ * its scores, as golf and races are; MATCHUPS shows each picked team's games, as an event scored
+ * by head-to-head matches is. The API sets it from the event's scoring family.
+ */
+export const BoardLayout = {
+  FIELD: 'FIELD',
+  MATCHUPS: 'MATCHUPS',
+} as const;
+export type BoardLayout = (typeof BoardLayout)[keyof typeof BoardLayout];
+/** The order the values are declared in. */
+export const BoardLayoutOrder = explicitOrder<BoardLayout>({
+  [BoardLayout.FIELD]: 0,
+  [BoardLayout.MATCHUPS]: 1,
+});
+
+/**
  * How a pick'em contest is played (#716). STRAIGHT_UP: pick the winner of every game.
  * CONFIDENCE: also rank the week's picks, giving each game a value from 1 to the number of
  * games, each used once; the most confident pick carries the highest.
@@ -757,6 +797,22 @@ export type PickEmMode = (typeof PickEmMode)[keyof typeof PickEmMode];
 export const PickEmModeOrder = explicitOrder<PickEmMode>({
   [PickEmMode.STRAIGHT_UP]: 0,
   [PickEmMode.CONFIDENCE]: 1,
+});
+
+/**
+ * What a correct game pick names (#720, #2018). STRAIGHT_UP: the team that wins the game.
+ * AGAINST_THE_SPREAD: the team that covers its spread. A pick'em scoring setting; a bracket's
+ * knockout picks are always straight up. Mirrors `PrismaGamePickBasis`.
+ */
+export const GamePickBasis = {
+  STRAIGHT_UP: 'STRAIGHT_UP',
+  AGAINST_THE_SPREAD: 'AGAINST_THE_SPREAD',
+} as const;
+export type GamePickBasis = (typeof GamePickBasis)[keyof typeof GamePickBasis];
+/** Straight up first, the plain rule. */
+export const GamePickBasisOrder = explicitOrder<GamePickBasis>({
+  STRAIGHT_UP: 0,
+  AGAINST_THE_SPREAD: 1,
 });
 
 /**
@@ -1527,6 +1583,23 @@ export const ProviderSyncFindingKind = {
    */
   SLOT_HAS_NO_GAMES: 'SLOT_HAS_NO_GAMES',
   /**
+   * A Season competition completed and its FINAL slot names no single winner (#2158): the FINAL was
+   * cancelled or has no result, it holds more than one Match, or the competition has two real FINAL
+   * slots (a data error). No champion is written; one is never guessed from a score or a date.
+   * WARNING, raised by the Season competition status refresh. Subject: league, the FINAL's event
+   * when it has one, and each FINAL Season slot; no Provider. It resolves when a later refresh finds
+   * exactly one winner.
+   */
+  CHAMPION_UNDETERMINED: 'CHAMPION_UNDETERMINED',
+  /**
+   * A completed competition's champion changed (#2158): the feed corrected its FINAL's result (a
+   * walkover reversed, a protest upheld). The champion follows the feed at once, since no contest
+   * settles it; contests covering the FINAL still change only through Re-settle (18.B). INFO, so a
+   * root admin sees it. Raised by the Season competition status refresh. Subject: league, the
+   * FINAL's event and its Season slot; no Provider.
+   */
+  CHAMPION_CHANGED: 'CHAMPION_CHANGED',
+  /**
    * A provider event whose format its league's provider mapping does not score (#2430): the
    * Zurich Classic's team stroke play on a feed scored as individual stroke play. The events sync
    * never offers it, so it has no event and no contest: INFO. An event made before its feed named
@@ -1536,6 +1609,28 @@ export const ProviderSyncFindingKind = {
    * unscored format.
    */
   EVENT_FORMAT_NOT_SCORED: 'EVENT_FORMAT_NOT_SCORED',
+  /**
+   * An event an OPEN or ACTIVE contest covers whose provider's feed no longer lists it, before it
+   * starts (#2431): a tournament the provider dropped from its schedule, so its contests would
+   * wait on scores that never come. Root admins only, as an ERROR: no commissioner or member is
+   * told. Raised by the events sync, for every synced league whose events hold the provider's id.
+   * Subject: league, Provider, the event and the provider's id for it. It resolves once the feed
+   * lists the event again, or no open or live contest covers it any more, or it is completed or
+   * cancelled. No sync resolves it once the event has started (a dropped event's start passes
+   * with no feed to move it on): a root admin cancels the event or waives the finding. A listing
+   * with no event at all raises one for the Season instead (no event, the Season's provider id), so
+   * an outage that empties the feed raises one ERROR rather than one per event.
+   */
+  COVERED_EVENT_UNLISTED: 'COVERED_EVENT_UNLISTED',
+  /**
+   * A Season slot a Season's slate placed games on whose event the model cannot name (#2442): its
+   * competition has no name and the feed names none of its games' places, so the events sync makes
+   * no event for it. A slate names none of our events, so its own name is never used. Root admins
+   * only, as a WARNING. Raised by the events sync, for every synced league. Subject: league,
+   * Provider, the Season slot and the slate's provider id (the Season's). It resolves once the
+   * slot's event is made, or the slate no longer reaches the slot.
+   */
+  EVENT_NAME_MISSING: 'EVENT_NAME_MISSING',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');
@@ -2613,9 +2708,13 @@ export const BackgroundJobType = {
   REFRESH_SLOT_STATUS: 'REFRESH_SLOT_STATUS',
   /** Recomputes one event's status from its slots after one of them moved (#2013). */
   REFRESH_EVENT_STATUS: 'REFRESH_EVENT_STATUS',
+  /** Recomputes a Season competition's status and champion from its Season slots, after a slot moved or its FINAL's result was written; or every competition of one Season (#2158). */
+  REFRESH_SEASON_COMPETITION_STATUS: 'REFRESH_SEASON_COMPETITION_STATUS',
+  /** Recomputes a Season phase's status from its competitions after one of them moved (#2158). */
+  REFRESH_SEASON_PHASE_STATUS: 'REFRESH_SEASON_PHASE_STATUS',
   /** Closes a contest's league championship year once nothing in it is unfinished, after the contest went final (#2021). */
   CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR',
-  /** Closes the championship year of each league with a contest in a Season, after one of its slots moved (#2021). */
+  /** Closes the championship year of each league with a contest in a Season, after one of its phases completed (#2021, #2158). */
   CLOSE_SEASON_CHAMPIONSHIP_YEARS: 'CLOSE_SEASON_CHAMPIONSHIP_YEARS',
   /** Takes one event's live contests back to OPEN when their cutoff moved back past now: a slot or the event rescheduled later (#2015). */
   REOPEN_EVENT_CONTESTS: 'REOPEN_EVENT_CONTESTS',

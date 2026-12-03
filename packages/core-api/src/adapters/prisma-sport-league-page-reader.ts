@@ -176,6 +176,7 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
         where: { sportLeagueId },
         select: {
           id: true, sportLeagueSeasonId: true, sportLeagueCompetitionId: true, status: true, championParticipantId: true,
+          champion: { select: { name: true } },
           competition: { select: { sportLeaguePhaseId: true, code: true, orderIndex: true } },
         },
       }),
@@ -240,6 +241,7 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
               orderIndex,
               status: competition.status,
               championParticipantId: competition.championParticipantId,
+              championName: competition.champion?.name ?? null,
               slots: slotsByCompetition.get(competition.id) ?? [],
             })),
         })),

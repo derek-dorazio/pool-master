@@ -6,7 +6,7 @@
  */
 
 import type { SeriesContest } from '@poolmaster/shared/db';
-import { CupWeight, type LeagueYearFinish, type ContestType } from '@poolmaster/shared/domain';
+import { CupWeight, type SettledContestSquadFinish, type ContestType } from '@poolmaster/shared/domain';
 
 /** A trophy shows once the league has run its contest in this many years. */
 export const PERPETUAL_TROPHY_MIN_YEARS = 2;
@@ -45,7 +45,7 @@ export function isWeekOfGames(games: SeriesContest['games']): boolean {
  * not counted are left out, as everywhere; a contest that went final with nobody placed is a
  * plate with no winner.
  */
-export function buildPerpetualTrophies(contests: readonly SeriesContest[], finishes: readonly LeagueYearFinish[]): PerpetualTrophy[] {
+export function buildPerpetualTrophies(contests: readonly SeriesContest[], finishes: readonly SettledContestSquadFinish[]): PerpetualTrophy[] {
   const winners = new Map<string, string[]>();
   for (const finish of finishes) {
     if (finish.place === 1) winners.set(finish.contestId, [...(winners.get(finish.contestId) ?? []), finish.squadId]);

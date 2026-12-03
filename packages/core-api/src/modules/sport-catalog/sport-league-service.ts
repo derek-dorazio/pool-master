@@ -9,6 +9,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   ParticipantRanking,
+  ContestConfigTemplateRepository,
   ParticipantRepository,
   PlatformPricingProfileRepository,
   PlatformRatingProfileRepository,
@@ -26,6 +27,7 @@ import {
   type ProviderCode,
   type ProviderLeagueSettings,
   type ProviderSettings,
+  type ContestType,
   type Sport,
   type SportConfig,
   type SportLeague,
@@ -43,6 +45,8 @@ export interface SportLeagueSummary extends SportLeague {
   participantCount: number;
   /** Events of the sport league, every year. */
   sportEventCount: number;
+  /** The contest types its active templates offer, in its own order (#2020). */
+  contestTypes: ContestType[];
 }
 
 /**
@@ -61,6 +65,8 @@ export interface SportLeagueServiceDeps {
   sportLeagues: SportLeagueRepository;
   sportEvents: SportEventRepository;
   participants: ParticipantRepository;
+  /** Which contest types each sport league's active templates offer (#2020). */
+  templates: Pick<ContestConfigTemplateRepository, 'findOfferedContestTypes'>;
   /** Where a labelled test slot is added (#2004) and removed (#2075). */
   seasons: Pick<SportLeagueSeasonRepository, 'createTestSlot' | 'findSlot'>;
   /** Which providers can sync a sport league's events (ADR 0011). */
@@ -336,10 +342,11 @@ export class SportLeagueService {
 
   private async summarize(sportLeagues: SportLeague[]): Promise<SportLeagueSummary[]> {
     const ids = sportLeagues.map((sportLeague) => sportLeague.id);
-    const [sportRows, participantCounts, eventCounts] = await Promise.all([
+    const [sportRows, participantCounts, eventCounts, offered] = await Promise.all([
       this.deps.sports.findAll(),
       this.deps.participants.countBySportLeagues(ids),
       this.deps.sportEvents.countBySportLeagues(ids),
+      this.deps.templates.findOfferedContestTypes(ids),
     ]);
     const sportsById = new Map(sportRows.map((sportRow) => [sportRow.id, sportRow]));
     return sportLeagues.map((sportLeague) => {
@@ -351,6 +358,7 @@ export class SportLeagueService {
         sportDisplayOrder: sportRow.displayOrder,
         participantCount: participantCounts.get(sportLeague.id) ?? 0,
         sportEventCount: eventCounts.get(sportLeague.id) ?? 0,
+        contestTypes: offered.get(sportLeague.id) ?? [],
       };
     });
   }

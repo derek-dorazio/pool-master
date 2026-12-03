@@ -10,7 +10,7 @@ import type {
   ContestConfigTemplateDto,
   ListContestConfigTemplatesQuery,
 } from '@poolmaster/shared/dto';
-import { templateCoverageProblem, TemplateCoverageProblem, type ContestConfigTemplate } from '@poolmaster/shared/domain';
+import { templateCoverageProblem, TemplateCoverageProblem, type ContestConfigTemplate, type ContestRulesRequest, type ContestRulesWithEntryLimit } from '@poolmaster/shared/domain';
 import { mapContestConfigTemplateDto } from '../../mappers/contest-management.mapper';
 
 function createNoopLogger(): Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn' | 'error' | 'fatal'> {
@@ -39,6 +39,14 @@ export class ContestConfigTemplateRulesMismatchError extends Error {
   }
 }
 
+/** A template's scoring settings must be its own definition's (#2018): an edit changes the settings, never the definition. */
+export class ContestConfigTemplateScoringMismatchError extends Error {
+  constructor(templateScoringDefinition: string, requestedScoringDefinition: string) {
+    super(`This template is scored by ${templateScoringDefinition}, so its scoring settings must be ${templateScoringDefinition} settings, not ${requestedScoringDefinition}.`);
+    this.name = 'ContestConfigTemplateScoringMismatchError';
+  }
+}
+
 /**
  * The slots a template edit lists do not fit it (#2010): a definition not of its sport league, or
  * a coverage the listed slots refuse (`templateCoverageProblem`).
@@ -49,8 +57,7 @@ export class ContestConfigTemplateCoverageError extends Error {
       | 'CONTEST_CONFIG_TEMPLATE_UNKNOWN_SLOT'
       | 'CONTEST_CONFIG_TEMPLATE_SPANS_COMPETITIONS'
       | 'CONTEST_CONFIG_TEMPLATE_ALL_LISTED_SPANS_EVENTS'
-      | 'CONTEST_CONFIG_TEMPLATE_BRACKET_OUTSIDE_KNOCKOUT'
-      | 'CONTEST_CONFIG_TEMPLATE_ROUND_VALUES_MISMATCH',
+      | 'CONTEST_CONFIG_TEMPLATE_BRACKET_OUTSIDE_KNOCKOUT',
     message: string,
   ) {
     super(message);
@@ -70,10 +77,6 @@ const COVERAGE_PROBLEM_ERRORS: Record<TemplateCoverageProblem, { code: ContestCo
   [TemplateCoverageProblem.BRACKET_OUTSIDE_KNOCKOUT]: {
     code: 'CONTEST_CONFIG_TEMPLATE_BRACKET_OUTSIDE_KNOCKOUT',
     message: 'A bracket template may list only knockout slots, where one side always advances.',
-  },
-  [TemplateCoverageProblem.ROUND_VALUES_MISMATCH]: {
-    code: 'CONTEST_CONFIG_TEMPLATE_ROUND_VALUES_MISMATCH',
-    message: 'A template scored by knockout round points must give one round value for each bracket round it lists, the third-place play-off aside.',
   },
 };
 
@@ -131,6 +134,15 @@ export class ContestConfigTemplateService {
     }
 
     await this.assertCoverageFits(existing, input);
+    const scoring = input.configuration?.scoring;
+    if (scoring !== undefined && scoring.scoringDefinition !== existing.scoring.scoringDefinition) {
+      this.logger.warn({
+        templateId,
+        templateScoringDefinition: existing.scoring.scoringDefinition,
+        requestedScoringDefinition: scoring.scoringDefinition,
+      }, 'contest template admin update refused for scoring of another definition');
+      throw new ContestConfigTemplateScoringMismatchError(existing.scoring.scoringDefinition, scoring.scoringDefinition);
+    }
 
     // Only an active template can be the default: deactivating one takes its default off, and
     // an inactive one cannot take the default from an active one. Taking the default unsets the
@@ -144,7 +156,8 @@ export class ContestConfigTemplateService {
       ...(input.description !== undefined && { description: input.description }),
       ...(input.sortOrder !== undefined && { sortOrder: input.sortOrder }),
       ...(input.active !== undefined && { active: input.active }),
-      ...(input.configuration !== undefined && { configJson: input.configuration }),
+      ...(input.configuration !== undefined && { configJson: rulesWithoutScoring(input.configuration) }),
+      ...(scoring !== undefined && { scoring }),
       ...(input.coverageMode !== undefined && { coverageMode: input.coverageMode }),
       ...(input.slotDefinitionIds !== undefined && { slotDefinitionIds: input.slotDefinitionIds }),
       isDefault: nextIsDefault,
@@ -163,8 +176,8 @@ export class ContestConfigTemplateService {
 
   /**
    * Refuses an edit whose slots do not fit (#2010): every listed definition its own sport league's,
-   * and the listed slots fitting the coverage mode, the contest type and the knockout round
-   * values (#2177), whichever of them the edit changes. An edit of none is
+   * and the listed slots fitting the coverage mode and the contest type, whichever of them the
+   * edit changes. An edit of none is
    * checked too, so a template already out of line cannot be saved again as it is.
    */
   private async assertCoverageFits(existing: ContestConfigTemplate, input: UpdateContestConfigTemplateRequest): Promise<void> {
@@ -178,7 +191,6 @@ export class ContestConfigTemplateService {
     const problem = templateCoverageProblem({
       coverageMode: input.coverageMode ?? existing.coverageMode,
       contestType: existing.contestType,
-      configJson: input.configuration ?? existing.configJson,
     }, slots);
     if (problem !== null) {
       this.logger.warn({ templateId: existing.id, problem }, 'contest template admin update refused for slots that do not fit');
@@ -186,4 +198,9 @@ export class ContestConfigTemplateService {
       throw new ContestConfigTemplateCoverageError(code, message);
     }
   }
+}
+
+/** A request's rules as a template stores them: its scoring goes to the scoring configuration (#2018). */
+function rulesWithoutScoring({ scoring: _scoring, ...rules }: ContestRulesRequest): ContestRulesWithEntryLimit {
+  return rules;
 }

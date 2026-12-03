@@ -118,6 +118,8 @@ const PINNED_TRANSITION_COUNTS: Array<[string, number]> = [
   ['INSERT background_jobs', 2],
   // Whether a tiered or budget template lists each tier slot, which picks the tier-set slot (#2044).
   ['SELECT contest_config_template_slots', 1],
+  // The contest types its league's active templates offer, which its contest openings answer for (#2020).
+  ['SELECT contest_config_templates', 1],
   // Its contests, through the Season slots they cover (#2014): the event's slots, then theirs.
   ['SELECT contest_season_slots', 1],
   ['SELECT sport_event_participants', 3],
@@ -387,8 +389,12 @@ describe('Opening a contest (#1355)', () => {
       ['SELECT contest_config_templates', 1],
       ['SELECT contest_configurations', 1],
       ['SELECT contest_draws', 2],
-      // The configuration's scoring configuration and its tiebreaker, read with it (#2018).
+      // The configuration's scoring configuration, each definition's settings table and its
+      // tiebreaker, read with it (#2018): one read each, however many contests.
       ['SELECT contest_scoring_configurations', 1],
+      ['SELECT contest_scoring_finish_points', 1],
+      ['SELECT contest_scoring_game_points', 1],
+      ['SELECT contest_scoring_strokes_to_par', 1],
       ['SELECT contest_scoring_tiebreakers', 1],
       ['SELECT contest_season_slots', 2], // the contest's covered Season slots, which give its events (#2014)
       ['SELECT contest_squares_draws', 2],
@@ -396,7 +402,6 @@ describe('Opening a contest (#1355)', () => {
       ['SELECT contests', 2],
       ['SELECT league_memberships', 1], // the commissioner's own membership is kept from creating the contest (#1438)
       ['SELECT leagues', 1],
-      ['SELECT participant_contest_scoring_rules', 1],
       ['SELECT sport_event_participants', 3],
       ['SELECT sport_event_provider_mappings', 1],
       // The event read counts its Round rows (#2008), and each contest read takes its covered slots'
@@ -561,6 +566,8 @@ describe('Settling a squares contest with its game (#1355, #1460)', () => {
       { type: 'REFRESH_SLOT_STATUS', payload: { sportEventId: eventId } },
       // A decided game can fill a later slot's matchups, so its contests' reminders are looked at again (18.C).
       { type: 'RECHECK_EVENT_REMINDERS', payload: { sportEventId: eventId } },
+      // A moved Match can be its competition's FINAL, so the champion follows its result (#2158).
+      { type: 'REFRESH_SEASON_COMPETITION_STATUS', payload: { of: 'EVENT_FINALS', sportEventId: eventId } },
     ]);
 
     const { statements: jobStatements } = await recordStatements(() => drainBackgroundJobs());
@@ -647,11 +654,12 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
       { type: 'REBUILD_LEADERBOARDS', payload: { subject: 'EVENT', id: eventId } },
       { type: 'ACTIVATE_EVENT_CONTESTS', payload: { sportEventId: eventId } },
       { type: 'REFRESH_EVENT_STATUS', payload: { sportEventId: eventId } },
-      { type: 'CLOSE_SEASON_CHAMPIONSHIP_YEARS', payload: { sportEventId: eventId, seasonSlotId: expect.any(String) } },
       // The completed slot asks for its league's player ratings again (#2028).
       { type: 'RATE_LEAGUE_PLAYERS', payload: { sportLeagueId: expect.any(String) } },
       // The completed slot settles its contests in a job of its own (18.A).
       { type: 'SETTLE_SLOT_CONTESTS', payload: { seasonSlotId: expect.any(String), sportEventId: eventId, completed: true, settleAt: expect.any(String) } },
+      // The completed slot moves its Season competition, whose phase can close the year (#2158).
+      { type: 'REFRESH_SEASON_COMPETITION_STATUS', payload: { of: 'COMPETITION', sportLeagueId: expect.any(String), seasonCompetitionId: expect.any(String) } },
     ]);
 
     const { statements: jobStatements } = await recordStatements(() => drainBackgroundJobs());
@@ -679,6 +687,10 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
       // The slot's settle job, and the one settle job it queued for its one contest (18.A).
       { type: 'SETTLE_SLOT_CONTESTS', status: 'SUCCEEDED' },
       { type: 'SETTLE_CONTEST', status: 'SUCCEEDED' },
+      // The slot completes its Season competition, which completes its phase, which asks whether
+      // the Season's championship years can close (#2158).
+      { type: 'REFRESH_SEASON_COMPETITION_STATUS', status: 'SUCCEEDED' },
+      { type: 'REFRESH_SEASON_PHASE_STATUS', status: 'SUCCEEDED' },
     ]);
     await expect(contestEmails(contestId)).resolves.toEqual([{ templateKey: 'CONTEST_RESULTS', recipientUserId: commissionerId }]);
   });
@@ -803,6 +815,8 @@ const PINNED_CANCEL_COUNTS: Array<[string, number]> = [
   ['INSERT background_jobs', 2],
   // Whether a tiered or budget template lists the event's slot, which picks its tier-set slot (#2044).
   ['SELECT contest_config_template_slots', 1],
+  // The contest types its league's active templates offer, which its contest openings answer for (#2020).
+  ['SELECT contest_config_templates', 1],
   ['SELECT contest_draws', 1],
   // Its contests, through the Season slots they cover (#2014), and the contests' own read of theirs.
   ['SELECT contest_season_slots', 2],

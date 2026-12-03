@@ -5,9 +5,9 @@
 
 import { enumLabel } from '../display-strings/display-strings';
 import { SURVIVOR_LIVES_DEFAULT, type ContestRules } from './contest-rules';
-import { UpsetBonusRule, type KnockoutRoundPointsSettings } from './contest-scoring';
+import { contestPickBasis, type ContestScoring, type KnockoutRoundPointsSettings } from './contest-scoring';
 import { isPredictionContestType } from './contest-validity';
-import { PickEmMode, ContestType } from './enums';
+import { GamePickBasis, PickEmMode, ContestType } from './enums';
 import type { SportNoun } from './sports';
 import { getTieredRosterSize } from './tiered-roster';
 
@@ -98,9 +98,12 @@ export function describePickEmMode(mode: PickEmMode) {
     : 'Pick the winner of every game.';
 }
 
-/** A pick'em contest's rules: the winner of every game, or the team that covers when against the spread (#720). */
-function describePickEmRules({ mode, againstTheSpread }: { mode: PickEmMode; againstTheSpread: boolean }) {
-  if (!againstTheSpread) {
+/**
+ * A pick'em contest's rules: the winner of every game, or the team that covers when its scoring's
+ * pick basis is against the spread (#720, #2018).
+ */
+function describePickEmRules(mode: PickEmMode, pickBasis: GamePickBasis) {
+  if (pickBasis === GamePickBasis.STRAIGHT_UP) {
     return describePickEmMode(mode);
   }
   const pick = 'Pick the team that covers the spread in every game';
@@ -143,13 +146,16 @@ export function describeBracketRules() {
  * 4 scores count." Keyed by contest type, so each new way of picking adds its own arm here.
  * `tierCount` is the event's; an event with no tiers yet still reads sensibly. `participant` is
  * what the event's sport calls a competitor. `salaryCap` is the event's too, named in a budget
- * sentence when it is known.
+ * sentence when it is known. `scoring` is the contest's or its template's: a pick'em's picks name
+ * the team that covers where its pick basis is against the spread (#2018); null before a setup has
+ * one, when a pick'em reads straight up.
  */
 export function formatContestRules(
   configuration: ContestRules,
   tierCount: number,
   participant: SportNoun,
-  salaryCap: number | null = null,
+  salaryCap: number | null,
+  scoring: ContestScoring | null,
 ) {
   switch (configuration.contestType) {
     case ContestType.TIERED:
@@ -159,7 +165,7 @@ export function formatContestRules(
     case ContestType.RANDOM_DRAW:
       return formatRandomDrawRules(configuration, participant);
     case ContestType.PICK_EM:
-      return describePickEmRules(configuration);
+      return describePickEmRules(configuration.mode, scoring === null ? GamePickBasis.STRAIGHT_UP : contestPickBasis(scoring));
     case ContestType.BRACKET:
       return describeBracketRules();
     case ContestType.SURVIVOR:
@@ -170,22 +176,24 @@ export function formatContestRules(
 }
 
 /**
- * How a knockout round-points contest scores, as members read it (#699): the points for a win in
- * each round, that a bye counts as a win (#2170) where the contest scores the teams an entry
- * holds, and the upset bonus. A bracket scores the entry's picks, and a bye is never a pick, so
- * its sentence leaves the bye out.
+ * How a knockout round-points contest scores, as members read it (#699, #2018): what a win in the
+ * first round scores and how it grows each round, that a bye counts as a win (#2170) where the
+ * contest scores the teams an entry holds, and the upset bonus. A bracket scores the entry's
+ * picks, and a bye is never a pick, so its sentence leaves the bye out.
  */
 export function describeKnockoutRoundPoints(settings: KnockoutRoundPointsSettings, contestType: ContestType) {
-  const perRound = `Points for a win in each round: ${settings.roundValues.join(', ')}.`;
+  const points = (count: number) => `${count} ${count === 1 ? 'point' : 'points'}`;
+  const growth = settings.roundMultiplier === 1
+    ? 'the same in every round'
+    : `${settings.roundMultiplier === 2 ? 'doubled' : `multiplied by ${settings.roundMultiplier}`} each round after`;
+  const perRound = `A win scores ${points(settings.pointsPerWin)} in the first round, ${growth}.`;
   const scoring = isPredictionContestType(contestType) ? perRound : `${perRound} A bye counts as a win.`;
-  switch (settings.upsetBonus.rule) {
-    case UpsetBonusRule.NONE:
-      return scoring;
-    case UpsetBonusRule.SEED_DIFFERENCE:
-      return settings.upsetBonus.multiplier === 1
-        ? `${scoring} A win over a better seed adds the seed difference.`
-        : `${scoring} A win over a better seed adds the seed difference times ${settings.upsetBonus.multiplier}.`;
+  if (settings.upsetBonusPerSeed === 0) {
+    return scoring;
   }
+  return settings.upsetBonusPerSeed === 1
+    ? `${scoring} A win over a better seed adds the seed difference.`
+    : `${scoring} A win over a better seed adds the seed difference times ${settings.upsetBonusPerSeed}.`;
 }
 
 /** How many entries a team may make: a number, or "No limit" when the contest sets none. */

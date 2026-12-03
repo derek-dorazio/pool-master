@@ -51,6 +51,7 @@ function setup() {
   const service = new SportEventService({ domainEvents: testDomainEvents(),
     sportEvents,
     sports: store.sportRepo(),
+    templates: { findOfferedContestTypes: async () => new Map() },
     sportLeagues: store.sportLeagueRepo(),
     seasons: store.seasonRepo(),
     rounds: new SportEventRoundService({ rounds: store.roundRepo() }),

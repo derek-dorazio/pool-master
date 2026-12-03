@@ -271,7 +271,7 @@ describe('ContestNotices', () => {
       const week = world.addSportEvent({ name: 'NFL Week 1', sport: Sport.FOOTBALL, startDate: STARTS_AT });
       const contest = world.addContest(league.id, { name: 'Week 1 Pick\'em', contestType: ContestType.PICK_EM, sportEventIds: [week.id] });
       world.addConfiguration(contest.id, {
-        configJson: { contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP', againstTheSpread: false },
+        configJson: { contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP' },
       });
       matches = [1, 2].map((matchNumber) => legacyMatch({ id: `game-${String(matchNumber)}`, sportEventId: week.id, matchNumber }));
       const entrant = member(league.id, 'Sam');
@@ -504,7 +504,7 @@ describe('ContestNotices', () => {
       member(league.id, 'Gone', { membership: LeagueMembershipStatus.INACTIVE });
       member(world.addLeague().id, 'Other');
       final = {
-        scoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL',
+        scoringDefinitionId: 'STROKES_TO_PAR_TOTAL',
         entries: [
           place(nora.squad, 'Green Jackets', 1, '1', -14),
           ...Array.from({ length: 10 }, (_, index) => place(dana.squad, `Dana ${String(index + 1)}`, index + 2, String(index + 2), index - 9)),

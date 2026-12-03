@@ -3,6 +3,7 @@ import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { createFakeBalldontlie, pagedRoute, type FakeBalldontlie, type FakeRoute } from '../../../support/balldontlie-fake-api';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
+import { feedScope } from '../../../support/balldontlie-feed-scope';
 import { BALLDONTLIE_TEST_LEAGUES } from '../../../support/balldontlie-provider-rows';
 
 /**
@@ -63,37 +64,22 @@ describe('BalldontlieAdapter (NHL)', () => {
   });
 
   describe('getUpcomingEvents', () => {
-    it('lists each postseason starting in the range, reading the seasons whose playoffs fall in its years, and no event per round of it', async () => {
+    it('lists a Season\'s postseason as one slate under its provider season id, and no event per round of it', async () => {
       const harness = setup();
       restore = harness.restore;
 
-      const events = await harness.adapter.getUpcomingEvents(Sport.HOCKEY, { from: new Date('2025-01-01T00:00:00Z'), to: new Date('2026-12-31T23:59:59Z') }, { providerLeagueCode: 'nhl' });
+      const events = await harness.adapter.getUpcomingEvents(Sport.HOCKEY, undefined, { providerLeagueCode: 'nhl', providerSeasonId: '2024' });
 
-      expect(events.map((event) => [event.externalId, event.name, event.startDate.toISOString()])).toEqual([
-        ['nhl-2024-postseason', 'NHL Playoffs', '2025-04-19T00:00:00.000Z'],
-        ['nhl-2025-postseason', 'NHL Playoffs', '2026-04-18T00:00:00.000Z'],
-      ]);
-      expect(requestLine(harness.api)).toEqual([
-        '/nhl/v1/games?seasons=2024&postseason=true&per_page=100',
-        '/nhl/v1/games?seasons=2025&postseason=true&per_page=100',
-      ]);
+      expect(events.map((event) => [event.externalId, event.name, event.startDate.toISOString()])).toEqual([['2024', undefined, '2025-04-19T00:00:00.000Z']]);
+      expect(requestLine(harness.api)).toEqual(['/nhl/v1/games?seasons=2024&postseason=true&per_page=100']);
     });
 
-    it('leaves out a postseason that starts outside the range', async () => {
+    it('refuses a schedule read that names no Season, rather than working one out from a date range or the clock', async () => {
       const harness = setup();
       restore = harness.restore;
 
-      const events = await harness.adapter.getUpcomingEvents(Sport.HOCKEY, { from: new Date('2026-01-01T00:00:00Z'), to: new Date('2026-12-31T23:59:59Z') }, { providerLeagueCode: 'nhl' });
-
-      expect(events.map((event) => event.externalId)).toEqual(['nhl-2025-postseason']);
-    });
-
-    it('reads no season when neither a usable range nor a Season is named, rather than guessing one from the clock', async () => {
-      const harness = setup();
-      restore = harness.restore;
-
-      await expect(harness.adapter.getUpcomingEvents(Sport.HOCKEY, { from: new Date('1900-01-01T00:00:00Z'), to: new Date('2999-12-31T00:00:00Z') }, { providerLeagueCode: 'nhl' })).resolves.toEqual([]);
-      expect(requestLine(harness.api).map((line) => /seasons=(\d+)/.exec(line)?.[1])).toEqual([]);
+      await expect(harness.adapter.getUpcomingEvents(Sport.HOCKEY, { from: new Date('2025-01-01T00:00:00Z'), to: new Date('2026-12-31T23:59:59Z') }, { providerLeagueCode: 'nhl' })).rejects.toThrow('by Season');
+      expect(requestLine(harness.api)).toEqual([]);
     });
 
     it('reads only the provider season it is asked for, whatever the clock says', async () => {
@@ -102,7 +88,7 @@ describe('BalldontlieAdapter (NHL)', () => {
 
       const events = await harness.adapter.getUpcomingEvents(Sport.HOCKEY, undefined, { providerLeagueCode: 'nhl', providerSeasonId: '2025' });
 
-      expect(events.map((event) => event.externalId)).toEqual(['nhl-2025-postseason']);
+      expect(events.map((event) => event.externalId)).toEqual(['2025']);
       expect(requestLine(harness.api).map((line) => /seasons=(\d+)/.exec(line)?.[1])).toEqual(['2025']);
     });
   });
@@ -112,9 +98,9 @@ describe('BalldontlieAdapter (NHL)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('nhl-2024-postseason', null);
+      const detail = await harness.adapter.getEventDetails('2024', feedScope('nhl', '2024'));
 
-      expect(detail).toMatchObject({ externalId: 'nhl-2024-postseason', sport: Sport.HOCKEY });
+      expect(detail).toMatchObject({ externalId: '2024', sport: Sport.HOCKEY });
       expect(detail?.participants).toHaveLength(16);
       expect(detail?.participants[0]).toMatchObject({ externalId: '1', name: 'Washington Capitals', abbreviation: 'WSH' });
       expect(requestLine(harness.api)).toEqual(['/nhl/v1/games?seasons=2024&postseason=true&per_page=100']);
@@ -124,10 +110,9 @@ describe('BalldontlieAdapter (NHL)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('nhl-2024-postseason', null);
+      const detail = await harness.adapter.getEventDetails('2024', feedScope('nhl', '2024'));
 
       expect(detail?.games).toHaveLength(15);
-      expect(detail?.bracket).toBeUndefined();
       expect(detail?.participants.every((participant) => participant.seed === undefined)).toBe(true);
     });
 
@@ -135,14 +120,14 @@ describe('BalldontlieAdapter (NHL)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      await expect(harness.adapter.getEventDetails('nhl-2025-postseason', null)).resolves.toMatchObject({ externalId: 'nhl-2025-postseason' });
+      await expect(harness.adapter.getEventDetails('2025', feedScope('nhl', '2025'))).resolves.toMatchObject({ externalId: '2025' });
     });
 
     it('gives nothing for a postseason the vendor has no games in yet', async () => {
       const harness = setup();
       restore = harness.restore;
 
-      await expect(harness.adapter.getEventDetails('nhl-2026-postseason', null)).resolves.toBeNull();
+      await expect(harness.adapter.getEventDetails('2026', feedScope('nhl', '2026'))).resolves.toBeNull();
     });
   });
 
@@ -162,9 +147,9 @@ describe('BalldontlieAdapter (NHL)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const result = await harness.adapter.getLiveScores('nhl-2025-postseason', null);
+    const result = await harness.adapter.getLiveScores('2025', feedScope('nhl', '2025'));
 
-    expect(result).toMatchObject({ category: 'GAME', externalEventId: 'nhl-2025-postseason' });
+    expect(result).toMatchObject({ category: 'GAME' });
     expect(result.category === 'GAME' ? result.games.map((game) => [game.providerGameId, game.homeTeamExternalId, game.state, game.homeScore, game.awayScore]) : []).toEqual([
       ['2025030111', '3', ProviderGameState.FINAL, 3, 2],
       ['2025030121', '11', ProviderGameState.IN_PROGRESS, 1, 1],
@@ -177,10 +162,10 @@ describe('BalldontlieAdapter (NHL)', () => {
     const harness = setup({ ...defaultRoutes, '/nhl/v1/games': pagedRoute([...games, regularSeason]) });
     restore = harness.restore;
 
-    const detail = await harness.adapter.getEventDetails('nhl-2025-postseason', null);
-    const result = await harness.adapter.getLiveScores('nhl-2025-postseason', null);
+    const detail = await harness.adapter.getEventDetails('2025', feedScope('nhl', '2025'));
+    const result = await harness.adapter.getLiveScores('2025', feedScope('nhl', '2025'));
 
-    expect(detail).toMatchObject({ externalId: 'nhl-2025-postseason', startDate: new Date('2026-04-18T00:00:00Z') });
+    expect(detail).toMatchObject({ externalId: '2025', startDate: new Date('2026-04-18T00:00:00Z') });
     expect(detail?.participants).toHaveLength(8);
     expect(result.category === 'GAME' ? result.games.map((game) => game.providerGameId) : []).toEqual(['2025030111', '2025030121', '2025030131']);
   });
@@ -189,14 +174,14 @@ describe('BalldontlieAdapter (NHL)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const result = await harness.adapter.getLiveScores('nhl-2024-postseason', null);
+    const result = await harness.adapter.getLiveScores('2024', feedScope('nhl', '2024'));
 
     expect(result.category === 'GAME' ? result.games : []).toHaveLength(86);
     expect(harness.api.requests).toHaveLength(1);
     const many = Array.from({ length: 101 }, (_, index) => ({ ...games[0], id: 500000 + index }));
     const paged = setup({ ...defaultRoutes, '/nhl/v1/games': pagedRoute(many) });
     restore = () => { harness.restore(); paged.restore(); };
-    const pagedResult = await paged.adapter.getLiveScores('nhl-2024-postseason', null);
+    const pagedResult = await paged.adapter.getLiveScores('2024', feedScope('nhl', '2024'));
     expect(pagedResult.category === 'GAME' ? pagedResult.games : []).toHaveLength(101);
     expect(paged.api.requests).toHaveLength(2);
   });

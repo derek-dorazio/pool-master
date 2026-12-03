@@ -106,7 +106,7 @@ async function enteredContest(contestType: typeof ContestType.PICK_EM | typeof C
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
       configJson: contestType === ContestType.PICK_EM
-        ? { contestType, mode: PickEmMode.CONFIDENCE, againstTheSpread: false }
+        ? { contestType, mode: PickEmMode.CONFIDENCE }
         : { contestType },
     },
   });
@@ -146,7 +146,7 @@ function publish(sportEventId: string, games: GameScoreUpdate[]) {
   const { queue } = integrationBackgroundJobs();
   const domainEvents = testDomainEvents({ queue });
   return publishLiveScoreUpdate(
-    { category: 'GAME', externalEventId: `feed-${sportEventId}`, games },
+    { category: 'GAME', games },
     { sportEventId },
     {
       prisma: getAppPrisma(),

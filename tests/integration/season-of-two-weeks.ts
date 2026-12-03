@@ -20,7 +20,6 @@ import {
   PrismaContestEntryRepository,
   PrismaContestEntryRoundMatchPredictionRepository,
   PrismaContestRepository,
-  PrismaParticipantContestScoringRuleRepository,
   PrismaParticipantRepository,
   PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
@@ -54,7 +53,6 @@ export function predictionService() {
     domainEvents: testDomainEvents(),
     contests: new PrismaContestRepository(prisma),
     configurations: new PrismaContestConfigurationRepository(prisma),
-    scoringRules: new PrismaParticipantContestScoringRuleRepository(prisma),
     entries: new PrismaContestEntryRepository(prisma),
     squadMemberships: new PrismaSquadMembershipRepository(prisma),
     sportEvents: new PrismaSportEventRepository(prisma),
@@ -137,7 +135,7 @@ export async function seedSeasonOfTwoWeeks() {
       scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, created.id)),
       contestId: created.id,
       templateId: await contestTemplateId(prisma, created.id),
-      configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
+      configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP },
     },
   });
   const contest = expectDefined(await new PrismaContestRepository(prisma).findById(created.id));

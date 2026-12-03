@@ -280,6 +280,17 @@ domain event queues the next step's refresh job:
   the event to `sportEventStatusOfSlots` through `EventLifecycleService`, the one writer of an
   event's status, which raises `SPORT_EVENT_STATUS_CHANGED`. A draft stays a draft; releasing one
   (`SPORT_EVENT_STATUS_CHANGED` from `DRAFT`) queues the refresh once.
+- **Season slot → Season competition → Season phase** is `REFRESH_SEASON_COMPETITION_STATUS`,
+  one waiting per competition, then `REFRESH_SEASON_PHASE_STATUS`, one waiting per phase (#2158).
+  `SeasonCompetitionStatusService` is the one writer of both: a competition takes
+  `seasonCompetitionStatusOf` over its real Season slots (a test slot never moves it), and a phase
+  `seasonPhaseStatusOf` over its competitions that have one. Both move either way, as their slots
+  do. A COMPLETED competition's champion is its FINAL slot's winner as the feed states it
+  (`seasonChampionOf`); a `MATCH_STATUS_CHANGED` refreshes the competitions whose FINAL the event
+  plays, so a corrected final moves the champion (`CHAMPION_CHANGED`), and a FINAL naming no single
+  winner leaves it null (`CHAMPION_UNDETERMINED`). Each move raises
+  `SEASON_COMPETITION_STATUS_CHANGED` or `SEASON_PHASE_STATUS_CHANGED`; a phase completing queues
+  the championship year close.
 - **`autoLifecycleEnabled` off holds the slots and the event.** The slot refresh and the event
   refresh both do nothing, so neither moves with its Games. Only a root admin's slot action
   (`setSlotStatus`, `POST /events/:eventId/slots/:seasonSlotId/status`, audited with
@@ -420,7 +431,8 @@ Building toward ADR-0011:
   included. There is no admin-correction marker for event details (Derek, 2026-11-13, choosing
   provider-wins over a kept admin correction). Results are not covered: an admin's game result
   still stands over a provider final (#1531).
-- Build it on the per-league readers (scope ids, `match_keyword`, the shared writers). The
+- Build it on the one adapter path (each read names its league by its feed scope, a schedule is
+  read by Season), `match_keyword` and the shared writers. The
   retired `EVENTSCHEDULE`, `EVENTRESULTS` and rankings feeds and the provider-owned `FULL` scope
   stay removed; do not re-add them, put them behind a flag, or keep them as a fallback.
 - Status keeps coming from the lifecycle scheduler reading the event's dates; the sync's part is
@@ -490,9 +502,9 @@ family, never by finding guards scattered through the code:
   the contest's scoring definition, so it lives on `ContestEntryStanding.totalScore` and a
   family adds no settled-total table. Each family's backend module lives in its own folder
   under `packages/core-api/src/modules/scoring-families/`.
-  A family scores the field per contest, given that contest's scoring settings (the
-  participant scoring rule's `config`, typed per scoring definition by
-  `PARTICIPANT_SCORING_SETTINGS_SCHEMAS` on write and read), returns each participant score
+  A family scores the field per contest, given that contest's scoring settings (its scoring
+  configuration's typed settings row for its definition, #2018; a request's settings are checked
+  by `PARTICIPANT_SCORING_SETTINGS_SCHEMAS`), returns each participant score
   with a detail keyed by family, and declares the one live-score category it accepts, or none.
   Built: stroke play (golf), finish position (horse racing, auto racing, cycling, running),
   and head to head (basketball, scored by knockout round points). Head to head's results are its
