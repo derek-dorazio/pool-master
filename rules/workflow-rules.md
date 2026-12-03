@@ -220,13 +220,15 @@ not tell what was being asked, and each answer moved further from the settled de
   search shows the owner has not already answered it. In one planning round, questions about
   squares on NBA play-in games and on soccer went to the owner when the record already said
   squares run on football and the March Madness final only, never on series, soccer or
-  hockey. Search, at the least:
+  hockey (see `docs/CONTEST-TEMPLATE-GUIDELINES.md` for the rule itself; this list is only an
+  illustration). Search, at the least:
   - `docs/CONTEST-TEMPLATE-GUIDELINES.md` (which contest types each league offers, and why);
   - the `///` comments in `schema.prisma` for every table the question touches;
   - `docs/adr/`;
   - the `rules/` section for the layer;
   - the bodies **and comments** of the epic, the slice ticket and every ticket they link
-    (`gh api -X GET search/issues -f q='repo:<repo> is:issue <terms>'`).
+    (`gh api -X GET search/issues -f q='repo:<repo> is:issue <terms>'`), and the discussions of
+    the PRs that implemented them (`is:pr`), where some decisions were settled in review.
 
   The question then says what was searched. A plan or review that finds the record answers it
   writes the answer into the plan with its source instead of asking. Where the record says one
