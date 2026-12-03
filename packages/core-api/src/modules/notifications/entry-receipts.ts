@@ -21,6 +21,7 @@ import type {
 } from '@poolmaster/shared/db';
 import {
   isActiveAccount,
+  formatPersonName,
   type Contest,
   formatSpread,
   type League,
@@ -40,7 +41,6 @@ import {
   EntryReceiptKind,
   buildEmailEventHeader,
   buildEntryUrl,
-  formatUserName,
   type ContestEntryCompletedEmailData,
   type EmailSendInput,
   type EmailService,
@@ -232,7 +232,7 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
       league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
       refs: { contestId: contest.id, entryId: entry.id },
       data: {
-        userName: formatUserName(user),
+        userName: formatPersonName(user),
         leagueName: league.name,
         event,
         contestName: contest.name,

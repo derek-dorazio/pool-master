@@ -9,8 +9,8 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueRepository } from '@poolmaster/shared/db';
-import { LeagueRole, type Contest } from '@poolmaster/shared/domain';
-import { emailRecipientOf, buildContestAdminUrl, formatUserName, type EmailService } from '../email';
+import { LeagueRole, type Contest, formatPersonName } from '@poolmaster/shared/domain';
+import { emailRecipientOf, buildContestAdminUrl, type EmailService } from '../email';
 import { activeLeagueMembersWithRoles, type LeagueMemberDeps } from './league-members';
 import { errorMessage } from '../../core/error-message';
 
@@ -44,7 +44,7 @@ export class ContestExpandedNotices {
       const members = await activeLeagueMembersWithRoles(this.deps, league.id);
       const expander = members.find(({ user }) => user.id === expandedById)?.user;
       // A root admin outside the league expanding as a commissioner would is named as the product too.
-      const expandedBy = !granted && expander ? formatUserName(expander) : null;
+      const expandedBy = !granted && expander ? formatPersonName(expander) : null;
       const contestUrl = buildContestAdminUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
       const commissioners = members.filter(({ user, role }) => role === LeagueRole.COMMISSIONER && user.id !== expandedById);
       await this.deps.email.sendMany('CONTEST_EXPANDED', commissioners.map(({ user }) => ({
@@ -52,7 +52,7 @@ export class ContestExpandedNotices {
         about: `${contest.id}:${String(entriesPerContest)}`,
         league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
         data: {
-          userName: formatUserName(user),
+          userName: formatPersonName(user),
           leagueName: league.name,
           contestName: contest.name,
           entriesPerContest,

@@ -1,6 +1,6 @@
 /**
- * Pieces every league email's data is built from: how a reader is named, and the links into the
- * web app. One copy, so every email names people and links to a contest the same way.
+ * Pieces every league email's data is built from: the links into the web app. One copy, so every
+ * email links to a contest the same way. People are named by `formatPersonName` (shared domain).
  */
 
 import {
@@ -11,18 +11,8 @@ import {
   formatContestTypeName,
   type ContestType,
   type SportEvent,
-  type User,
 } from '@poolmaster/shared/domain';
 import type { EmailContestFormat, EmailEventHeader } from './system-email-templates';
-
-/** The reader's full name, else their username, else their address. */
-export function formatUserName(user: Pick<User, 'firstName' | 'lastName' | 'username' | 'email'>): string {
-  const fullName = [user.firstName, user.lastName]
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .join(' ');
-  return fullName || user.username || user.email;
-}
 
 /** The league's home page. */
 export function buildLeagueHomeUrl(appBaseUrl: string, leagueCode: string): string {

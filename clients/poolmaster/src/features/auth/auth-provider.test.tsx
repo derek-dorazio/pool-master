@@ -63,6 +63,7 @@ function createUserBase(): AuthSessionUser {
     firstName: 'Derek',
     lastName: 'Dorazio',
     status: 'ACTIVE',
+    name: 'Derek Dorazio',
     isRootAdmin: false,
     createdAt: '2026-04-22T00:00:00.000Z',
   };

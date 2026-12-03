@@ -16,11 +16,10 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueMembershipRepository, LeagueRepository, SquadMembershipRepository } from '@poolmaster/shared/db';
-import { LeagueRole, type League, type LeagueMembership } from '@poolmaster/shared/domain';
+import { LeagueRole, type League, type LeagueMembership, formatPersonName } from '@poolmaster/shared/domain';
 import {
   emailRecipientOf,
   buildLeagueMembersAdminUrl,
-  formatUserName,
   MemberJoinedTiming,
   type EmailService,
   type JoinedMember,
@@ -195,7 +194,7 @@ export class MemberJoinedNotices implements DueNotifications {
     memberCount: number,
     squadNames: ReadonlyMap<string, string>,
   ): Promise<void> {
-    const names = new Map(members.map(({ user }) => [user.id, formatUserName(user)]));
+    const names = new Map(members.map(({ user }) => [user.id, formatPersonName(user)]));
     const joined = joins.map((join): JoinedMember => ({
       name: names.get(join.userId) ?? '',
       squadName: squadNames.get(`${league.id}:${join.userId}`) ?? null,
@@ -208,7 +207,7 @@ export class MemberJoinedNotices implements DueNotifications {
         noticeAbout,
         league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
         data: {
-          userName: formatUserName(user),
+          userName: formatPersonName(user),
           leagueName: league.name,
           timing,
           joined,

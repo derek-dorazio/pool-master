@@ -3,9 +3,8 @@
  * sport league and event it is about, as the grid shows it.
  */
 import type { ActivityJobDto } from '@poolmaster/shared/dto';
-import { BACKGROUND_JOB_KINDS, type BackgroundJob } from '@poolmaster/shared/domain';
+import { BACKGROUND_JOB_KINDS, type BackgroundJob, formatPersonName } from '@poolmaster/shared/domain';
 import type { ActivityJob } from '../modules/activity/activity-service';
-import { formatUserName } from '../modules/email/email-content';
 
 export function toActivityJobDto({ job, syncRunIds, sportLeague, sportEvent }: ActivityJob): ActivityJobDto {
   return {
@@ -23,7 +22,7 @@ export function toActivityJobDto({ job, syncRunIds, sportLeague, sportEvent }: A
     completedAt: job.completedAt?.toISOString() ?? null,
     lastError: job.lastError ?? null,
     trigger: job.trigger,
-    startedBy: job.startedBy ? { id: job.startedBy.id, displayName: formatUserName(job.startedBy) } : null,
+    startedBy: job.startedBy ? { id: job.startedBy.id, displayName: formatPersonName(job.startedBy) } : null,
     startedAt: job.startedAt?.toISOString() ?? null,
     durationSeconds: durationSeconds(job),
     changedCount: job.changedCount ?? null,

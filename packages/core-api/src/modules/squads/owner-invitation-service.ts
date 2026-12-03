@@ -16,6 +16,7 @@ import type {
   User,
 } from '@poolmaster/shared/domain';
 import {
+  formatPersonName,
   assertNever,
   invitationStateOf,
   LeagueMembershipStatus,
@@ -37,7 +38,6 @@ import {
   emailRecipientOf,
   buildLeagueHomeUrl,
   buildSquadOwnerInviteUrl,
-  formatUserName,
   type EmailService,
 } from '../email';
 import type { MemberJoinedNotices } from '../notifications/member-joined-notices';
@@ -290,7 +290,7 @@ export class SquadOwnerInvitationService {
         throw new Error(league ? `Inviter not found: ${actorUserId}` : `League not found: ${invitation.leagueId}`);
       }
       const emailLeague = { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan };
-      const inviterName = formatUserName(inviter);
+      const inviterName = formatPersonName(inviter);
       // Replacing a squad's sole owner leaves the invitee as its only owner, not a co-owner.
       const soleOwner = owners.every((owner) => owner.userId === addedUser?.id);
       if (addedUser) {
@@ -299,7 +299,7 @@ export class SquadOwnerInvitationService {
           about: invitation.id,
           league: emailLeague,
           data: {
-            userName: formatUserName(addedUser),
+            userName: formatPersonName(addedUser),
             inviterName,
             squadName: squad.name,
             leagueName: league.name,
