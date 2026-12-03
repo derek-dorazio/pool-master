@@ -32,7 +32,11 @@ import { compareWithBaseline, ratchetBaseline } from './check-text-styles.mjs';
 export const BASELINE_FILE = 'scripts/balldontlie-league-name-baseline.json';
 const ADAPTER_DIR = 'packages/core-api/src/modules/ingestion/adapters/balldontlie';
 
-/** The vendor's league codes, as its endpoint paths and our provider league rows name them. */
+/**
+ * The vendor's league codes, as its endpoint paths and our provider league rows name them. Kept by
+ * hand: a migration that adds a BALLDONTLIE `provider_league` row adds its code here in the same PR,
+ * or the scanner cannot see that league's name (the add-sport skill's provider step says so).
+ */
 const LEAGUE_CODES = ['pga', 'nfl', 'ncaaf', 'ncaab', 'ncaaw', 'nba', 'wnba', 'nhl', 'mlb', 'epl', 'fifa', 'worldcup', 'f1'];
 const CODES = LEAGUE_CODES.join('|');
 const NAMES = [

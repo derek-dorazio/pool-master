@@ -35,6 +35,7 @@ import { errorMessage } from '../../../../core/error-message';
 import {
   ProviderLeagueRefusedError,
   ProviderLeagueUnknownError,
+  ProviderSeasonNotNamedError,
   type DateRange,
   type ProviderEventListOptions,
   type ProviderParticipant,
@@ -375,7 +376,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
     const league = this.leagues.find((each) => each.code === code && each.sport === sport);
     if (league === undefined) throw new ProviderLeagueUnknownError(this.providerName, code);
     // Every league's schedule is read by a Season (#2003, 10h.3b): no season is worked out from a date.
-    if (options.providerSeasonId === undefined) throw new Error(`BALLDONTLIE reads ${league.name}'s schedule by Season, and none was named.`);
+    if (options.providerSeasonId === undefined) throw new ProviderSeasonNotNamedError(this.providerName, league.name);
     try {
       const events = await league.reader.events(options.providerSeasonId, seasonOfId(options.providerSeasonId));
       return events.map((event) => ({ ...event, providerLeagueCode: league.code }));

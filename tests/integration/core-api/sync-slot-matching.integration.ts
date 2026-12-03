@@ -1386,6 +1386,28 @@ describe('Migration 044100 drops the ids the adapter built for a game league\'s 
     expect(held).toEqual([{ sportEventId: memorial.id, externalId: '41' }]);
   });
 
+  it('leaves a migrated postseason the one event of its league, found again by its Season slot on the next sync of the Season\'s slate', async () => {
+    const nba = await postseasonHolding('nba', 'nba-2027-postseason');
+    const league = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: nba }, select: { sportLeagueId: true } });
+    const before = await eventsWithSlots(league.sportLeagueId);
+
+    for (const statement of STATEMENTS) await getPrisma().$executeRawUnsafe(statement);
+    await runSync(buildSync({ events: [seasonSlateEvent('2027', 'Playoffs', [play('POST:1', '2028-04-18T21:30:00Z')])] }), league.sportLeagueId);
+
+    expect(await getPrisma().sportEvent.count({ where: { sportLeagueId: league.sportLeagueId } })).toBe(1);
+    expect(await eventsWithSlots(league.sportLeagueId)).toEqual(before);
+    expect(await getPrisma().sportEventProviderMapping.count({ where: { sportEventId: nba } })).toBe(0);
+  });
+
+  it('refuses, changing nothing, when a series league\'s event mapping holds an id the adapter never built', async () => {
+    const nba = await postseasonHolding('nba', '2027');
+
+    const { failure } = await migrate([nba], []);
+
+    expect(String(failure)).toContain('1 event mapping(s) of a series or NCAA tournament league hold an id this adapter never built; nothing changed');
+    expect(await getPrisma().sportEventProviderMapping.count({ where: { sportEventId: nba } })).toBe(1);
+  });
+
   it('gives a Formula 1 weekend and its slot code the vendor\'s own id, dropping the prefix the adapter added', async () => {
     const tour = await golfTour(['monaco grand prix']);
     await runSync(buildSync({ events: [tournament('1108', 'Monaco Grand Prix', [play('1108', '2027-05-28T11:30:00Z', '2027-05-30T15:00:00Z')])] }), tour.league.id);

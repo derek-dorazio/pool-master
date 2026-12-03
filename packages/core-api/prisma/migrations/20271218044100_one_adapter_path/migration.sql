@@ -5,8 +5,9 @@
 --    held under an id the adapter built (`nba-2025-postseason`, `ncaab-2025-tournament`). They are
 --    now their Season's slate, read by the Season's provider id and found by their Season slots, as
 --    10h.1e (036500) made every week and postseason event. So those leagues' BALLDONTLIE event
---    mappings go. Guard: each such event must have a Season slot to be found by; if any has none,
---    nothing changes and the migration fails, naming how many.
+--    mappings go. Guards: every such mapping must hold a built id
+--    (`<code>-<year>-postseason|tournament`), and its event must have a Season slot to be found by;
+--    if either fails for any, nothing changes and the migration fails, naming how many.
 --
 -- 2. A Formula 1 weekend was held under `f1-<vendor id>`, so a bare number named a golf tournament.
 --    Each read now names its league, so a weekend holds the vendor's own id, as a tournament does.
@@ -15,8 +16,22 @@
 
 DO $$
 DECLARE
+  unbuilt integer;
   unslotted integer;
+  deleted integer;
 BEGIN
+  SELECT count(*) INTO unbuilt
+  FROM sport_event_provider_mappings m
+  JOIN sport_league_provider_mappings lm ON lm.id = m.sport_league_provider_mapping_id
+  JOIN provider_leagues pl ON pl.id = lm.provider_league_id
+  WHERE pl.provider_id = '6f1e9a52-3b7d-4c1a-9e2f-0d5b8a7c4e11'
+    AND pl.code IN ('nba', 'wnba', 'nhl', 'mlb', 'ncaab', 'ncaaw')
+    AND m.external_id !~ '^(nba|wnba|nhl|mlb|ncaab|ncaaw)-[0-9]{4}-(postseason|tournament)$';
+
+  IF unbuilt > 0 THEN
+    RAISE EXCEPTION '% event mapping(s) of a series or NCAA tournament league hold an id this adapter never built; nothing changed', unbuilt;
+  END IF;
+
   SELECT count(*) INTO unslotted
   FROM sport_event_provider_mappings m
   JOIN sport_league_provider_mappings lm ON lm.id = m.sport_league_provider_mapping_id
@@ -35,6 +50,8 @@ BEGIN
     AND pl.id = lm.provider_league_id
     AND pl.provider_id = '6f1e9a52-3b7d-4c1a-9e2f-0d5b8a7c4e11'
     AND pl.code IN ('nba', 'wnba', 'nhl', 'mlb', 'ncaab', 'ncaaw');
+  GET DIAGNOSTICS deleted = ROW_COUNT;
+  RAISE NOTICE 'Deleted % built postseason or tournament event mapping(s)', deleted;
 END $$;
 
 UPDATE sport_event_provider_mappings m

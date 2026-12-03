@@ -12,15 +12,11 @@ import {
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
 
 // The league-neutral half of a series playoffs (#1496, #1545), on a made-up four-team league
-// whose final is a best of three, so a whole bracket fits in a few games.
+// whose bracket fits in a few games.
 const LEAGUE: PlayoffsLeague = {
   key: 'tst',
   sport: Sport.BASKETBALL,
   eventName: 'Test Playoffs',
-  rounds: [
-    { name: 'Test Semifinals', seriesLength: 3, seriesCount: 2 },
-    { name: 'Test Final', seriesLength: 3, seriesCount: 1 },
-  ],
 };
 
 const team = (id: number): PlayoffTeam => ({ id, name: `Team ${String(id)}`, abbreviation: `T${String(id)}` });
