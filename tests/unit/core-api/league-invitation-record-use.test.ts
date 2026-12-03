@@ -41,7 +41,7 @@ function asInvitation(row: ReturnType<typeof invitationRow>): LeagueInvitation {
 }
 
 /** The update's arguments as the repository sends them. */
-interface UpdateArgs { where: Record<string, unknown>; data: Record<string, unknown> }
+interface UpdateArgs { where: { id: string; status: string; maxUses: number; currentUses: number }; data: Record<string, unknown> }
 
 const noMatch = () => new Prisma.PrismaClientKnownRequestError('No record was found for an update.', {
   code: 'P2025',
