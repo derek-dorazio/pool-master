@@ -107,6 +107,9 @@ export class PlayoffsReader {
    * The season's games of the season types the league's slot mappings name (#2442): those the
    * vendor marks as its postseason, whatever the query's filters did, and its play-in's games of
    * that season, from the read of the play-in's own season type, where the mappings name one.
+   * A series league's reader keeps only its postseason's games: its events are its playoffs, placed
+   * by their teams, so a regular-season game a REGULAR_SEASON mapping asked for is read and left out
+   * here (the league's regular season is matched by calendar week, never by this read).
    */
   private async postseasonGames(season: number, seasonTypes: readonly ProviderSeasonType[]): Promise<PostseasonGames> {
     const reads = await Promise.all(seasonTypeReads(this.source.seasonTypeRequest, seasonTypes)

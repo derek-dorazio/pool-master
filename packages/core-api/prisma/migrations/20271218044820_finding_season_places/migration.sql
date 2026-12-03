@@ -1,6 +1,8 @@
 -- 10h.4b (#2442): a finding about a place the feed put games in names it typed, as SEASON_PLACE
 -- mappings hold it (a season type and the vendor's week or round), never as a code string in
--- provider_value. The open and waived findings that hold a season code are converted once, here.
+-- provider_value. Every SLOT_VALUE_UNMAPPED and SLOT_OUTSIDE_SEASON finding that holds a season
+-- code is converted once, here, whatever its status, resolved findings too, so no season code is
+-- left in provider_value as history to be mistaken for a current one.
 
 ALTER TABLE "provider_sync_findings"
   ADD COLUMN "provider_season_type" "PrismaProviderSeasonType",

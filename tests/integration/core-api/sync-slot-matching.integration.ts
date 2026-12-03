@@ -6,6 +6,7 @@ import type { Prisma } from '@prisma/client';
 import { EventGrouping, ProviderCode, ProviderEventIdKind, providerSourceIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonSlotStatus, SlotProviderMatchType, Sport, SportEventStatus, ProviderSeasonType, samePlace, type ProviderPlace } from '@poolmaster/shared/domain';
 import { PrismaProviderSyncRunRepository, PrismaSportEventRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
+import { readMappedSeasonTypes } from '../../../packages/core-api/src/adapters/prisma-slot-provider-place';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
 import { ProviderSeasonScheduleReader, type ProviderEventDetailSummary } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { BalldontlieAdapter } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
@@ -1110,6 +1111,37 @@ describe('The season types a league\'s games are read by follow its slot mapping
     const [seasonId] = (await prisma.sportLeagueSeason.findMany({ where: { sportLeagueId: league.id }, select: { id: true } })).map((season) => season.id);
     await syncSlotsFor(prisma, { sportLeagueId: league.id, sportLeagueProviderMappingId, place: reg(6), seasonIds: [seasonId] });
     expect(await gamesRequested(league.id)).toEqual(['/nfl/v1/games?seasons[]=2027&season_types[]=2&season_types[]=3&per_page=100']);
+  });
+
+  it('asks the provider for something for every reference league mapping: no league\'s endpoint takes a season-type filter its slot mappings leave empty, so none syncs no games without a word', async () => {
+    const prisma = getPrisma();
+    const mappings = await prisma.sportLeagueProviderMapping.findMany({
+      where: { providerLeague: { provider: { code: ProviderCode.BALLDONTLIE } } },
+      select: { id: true, providerLeague: { select: { code: true } }, sportLeague: { select: { sport: { select: { sport: true } } } } },
+    });
+    const adapter = new BalldontlieAdapter({ connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }), apiKey: 'test-api-key', leagues: BALLDONTLIE_TEST_LEAGUES });
+    const requestsOf = async (mapping: (typeof mappings)[number]) => {
+      const requests: string[] = [];
+      const originalFetch = global.fetch;
+      global.fetch = (input) => {
+        requests.push(String(input instanceof Request ? input.url : input));
+        return Promise.resolve(new Response(JSON.stringify({ data: [], meta: {} }), { status: 200, headers: { 'content-type': 'application/json' } }));
+      };
+      try {
+        const seasonTypes = await readMappedSeasonTypes(prisma, mapping.id);
+        // A read whose empty answer a league's schema refuses still asked: the asking is what is checked.
+        await adapter.getUpcomingEvents(mapping.sportLeague.sport.sport, undefined, { providerLeagueCode: mapping.providerLeague.code, providerSeasonId: '2027', seasonTypes }).catch(() => undefined);
+      } finally {
+        global.fetch = originalFetch;
+      }
+      return requests.length;
+    };
+
+    const asked = [];
+    for (const mapping of mappings) asked.push([mapping.providerLeague.code, await requestsOf(mapping) > 0]);
+
+    expect(mappings.length).toBeGreaterThan(0);
+    expect(asked.filter(([, any]) => !any)).toEqual([]);
   });
 
   it('asks a league with no season place mapping for its games unfiltered, once', async () => {
