@@ -389,7 +389,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
     // Every league's schedule is read by a Season (#2003, 10h.3b): no season is worked out from a date.
     if (options.providerSeasonId === undefined) throw new ProviderSeasonNotNamedError(this.providerName, league.name);
     try {
-      const events = await league.reader.events(options.providerSeasonId, seasonOfId(options.providerSeasonId), options.seasonTypes, options.dateWindow);
+      const events = await league.reader.events(options.providerSeasonId, seasonOfId(options.providerSeasonId), options.seasonTypes, options.dateWindow ?? null);
       return events.map((event) => ({ ...event, providerLeagueCode: league.code }));
     } catch (error) {
       if (isPlanRefusal(error)) throw new ProviderLeagueRefusedError(this.providerName, league.name, error.status, { cause: error });
@@ -454,7 +454,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
    * throws `ProviderLeagueUnknownError` and reads nothing; a refusal by the plan throws
    * `ProviderLeagueRefusedError`.
    */
-  async getRoster(sport: Sport, options: Omit<ProviderEventListOptions, 'seasonTypes' | 'dateWindow'>): Promise<ProviderRosterPlayer[]> {
+  async getRoster(sport: Sport, options: Omit<ProviderEventListOptions, 'seasonTypes'>): Promise<ProviderRosterPlayer[]> {
     const code = options.providerLeagueCode;
     const league = this.leagues.find((each) => each.code === code && each.sport === sport);
     if (league === undefined) throw new ProviderLeagueUnknownError(this.providerName, code);

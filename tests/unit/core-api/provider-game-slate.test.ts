@@ -45,7 +45,7 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
   if (neutralSite) store.neutralSiteSlots.add(store.eventSlotOf(event.id).id);
   void store.addRounds(event.id, Array.from({ length: rounds }, (_, index) => ({ roundNumber: index + 1, scheduledDate: KICKOFF })));
   // The week's games name their place by the provider's code, which its Season slot maps (#2442).
-  store.feedScopes.set(event.id, { providerLeagueCode: 'nfl', providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT, seasonTypes: [], slotPlaces: [{ seasonSlotId: store.eventSlotOf(event.id).id, place: reg(11) }] });
+  store.feedScopes.set(event.id, { providerLeagueCode: 'nfl', providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT, dateWindow: null, seasonTypes: [], slotPlaces: [{ seasonSlotId: store.eventSlotOf(event.id).id, place: reg(11) }] });
   const field = Object.fromEntries(TEAMS.map((name) => {
     const team = store.addParticipant(sport.id, name, { participantType: 'TEAM' });
     void store.mappingRepo().bind({ participantId: team.id, sportLeagueId: team.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: `team-${name}`, participantType: 'TEAM', mappedAt: KICKOFF });
@@ -338,7 +338,7 @@ describe('ProviderGameSlateService', () => {
       store.neutralSiteSlots.add(slots[2]);
       void store.addRounds(event.id, [1, 2, 3].map((roundNumber) => ({ roundNumber, scheduledDate: roundDefault(roundNumber) })), (roundNumber) => slots[slotIndexOfRound(roundNumber)]);
       // Each round's games name it by the provider's code, which its Season slot maps (#2442).
-      store.feedScopes.set(event.id, { providerLeagueCode: 'nfl', providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT, seasonTypes: [], slotPlaces: slots.map((seasonSlotId, index) => ({ seasonSlotId, place: post(index + 1) })) });
+      store.feedScopes.set(event.id, { providerLeagueCode: 'nfl', providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT, dateWindow: null, seasonTypes: [], slotPlaces: slots.map((seasonSlotId, index) => ({ seasonSlotId, place: post(index + 1) })) });
       const field = new Map(SEEDS.map((seed) => {
         const participant = store.addParticipant(sport.id, `Seed ${seed}`, { participantType: 'TEAM' });
         void store.mappingRepo().bind({ participantId: participant.id, sportLeagueId: participant.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: team(seed), participantType: 'TEAM', mappedAt: KICKOFF });
@@ -510,7 +510,7 @@ describe('ProviderGameSlateService', () => {
     it('places each coded game in the round of the slot its code maps to, never by a round the feed counts, and leaves out a game whose code maps no slot', async () => {
       const { sync, sides, rowOf, store, event, slots, playWildCard } = playoffSetup();
       store.feedScopes.set(event.id, {
-        providerLeagueCode: 'nfl', providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT, seasonTypes: [],
+        providerLeagueCode: 'nfl', providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT, dateWindow: null, seasonTypes: [],
         slotPlaces: [{ seasonSlotId: slots[0], place: post(1) }, { seasonSlotId: slots[1], place: post(2) }, { seasonSlotId: slots[2], place: post(5) }],
       });
       // A coded game as the feed sends it: its code, and the round the feed counted, which is ignored.
@@ -533,7 +533,7 @@ describe('ProviderGameSlateService', () => {
       // The first slot plays rounds 1 and 2 here, so its code names no one round.
       const { sync, sides, store, event, slots, playWildCard } = playoffSetup({ slotIndexOfRound: (roundNumber) => (roundNumber === 3 ? 2 : 0) });
       store.feedScopes.set(event.id, {
-        providerLeagueCode: 'nfl', providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT, seasonTypes: [],
+        providerLeagueCode: 'nfl', providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT, dateWindow: null, seasonTypes: [],
         slotPlaces: [{ seasonSlotId: slots[0], place: post(2) }],
       });
       const coded = (game: ProviderScheduledGame, slotPlace: ProviderPlace): ProviderScheduledGame => ({ ...game, slotPlace });

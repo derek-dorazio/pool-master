@@ -80,7 +80,7 @@ export interface SportDataProvider {
    * throws `ProviderLeagueUnknownError`, and a refusal by the provider's plan
    * `ProviderLeagueRefusedError`, as the events read does.
    */
-  getRoster?(sport: Sport, options: Omit<ProviderEventListOptions, 'seasonTypes' | 'dateWindow'>): Promise<ProviderRosterPlayer[]>;
+  getRoster?(sport: Sport, options: Omit<ProviderEventListOptions, 'seasonTypes'>): Promise<ProviderRosterPlayer[]>;
 
   /**
    * One provider league's box scores for some of its games (#2026): each player's line in each
@@ -162,10 +162,10 @@ export interface ProviderEventListOptions {
   seasonTypes: readonly ProviderSeasonType[];
   /**
    * The span of the Season's date windows the league's slot mappings place games by (#2155): a
-   * provider whose feed names no place for those games reads them in this span alone. Null for a
-   * Season with none, or none set yet.
+   * provider whose feed names no place for those games reads them in this span alone. Null or
+   * absent for a Season with none, or none set yet.
    */
-  dateWindow: ProviderDateSpan | null;
+  dateWindow?: ProviderDateSpan | null;
 }
 
 /**
