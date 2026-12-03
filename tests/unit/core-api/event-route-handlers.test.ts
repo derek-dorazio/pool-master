@@ -94,7 +94,7 @@ const SEASON_SLOT_SEATS: SeasonSlotSeats = {
   sportEventId: EVENT_ID,
   groups: [{ id: 'group-1', code: 'LEAGUE', name: 'League', conferenceId: null, namedPerSeason: false, seasonName: null }],
   teams: [{ participantId: 'p1', name: 'Aces' }],
-  seats: [{ id: 'seat-1', seedGroupId: 'group-1', seed: 1, matchNumber: 1, startingSideNumber: 1, participantId: 'p1' }],
+  seats: [{ id: 'seat-1', seedGroupId: 'group-1', groupSetPerSeason: false, seed: 1, matchNumber: 1, startingSideNumber: 1, participantId: 'p1' }],
   playInLinks: [],
   providerSeeds: ProviderPlayoffSeeds.SENT,
 };
@@ -609,7 +609,7 @@ describe('a Season slot\'s bracket seats', () => {
     const set = await callHandler(handlers.setSeasonSlotBracketSeats, stubRequest({ params: slotParams, body: { seats }, authUser: admin }));
     const loaded = await callHandler(handlers.loadSeasonSlotProviderSeeds, stubRequest({ params: slotParams, authUser: admin }));
 
-    expect(services.seats.setSeasonSlotSeats).toHaveBeenCalledWith('slot-1', seats, admin.userId, undefined);
+    expect(services.seats.setSeasonSlotSeats).toHaveBeenCalledWith('slot-1', [{ seatId: 'seat-1', participantId: 'p1', seedGroupId: null }], admin.userId, undefined);
     expect(services.seats.loadProviderSeeds).toHaveBeenCalledWith('slot-1', admin.userId);
     for (const answer of [set, loaded]) {
       expect(answer.body).toEqual({ slot: expect.objectContaining({ seasonSlotId: 'slot-1', providerSeeds: ProviderPlayoffSeeds.SENT, seats: [expect.objectContaining({ id: 'seat-1', participantId: 'p1' })] }) });
@@ -632,7 +632,16 @@ describe('a Season slot\'s bracket seats', () => {
 
     await callHandler(handlers.setSeasonSlotBracketSeats, stubRequest({ params: slotParams, body: { seats, teamsSetAt: '2025-12-07T17:00:00.000Z' }, authUser: admin }));
 
-    expect(services.seats.setSeasonSlotSeats).toHaveBeenCalledWith('slot-1', seats, admin.userId, new Date('2025-12-07T17:00:00.000Z'));
+    expect(services.seats.setSeasonSlotSeats).toHaveBeenCalledWith('slot-1', [{ seatId: 'seat-1', participantId: 'p1', seedGroupId: null }], admin.userId, new Date('2025-12-07T17:00:00.000Z'));
+  });
+
+  it('hands on a third\'s group with its team, set each Season on a seat whose group is the Season\'s (10h.3a)', async () => {
+    const { handlers, services } = fakes();
+    const seats = [{ seatId: 'seat-1', participantId: 'p1', seedGroupId: 'group-b' }];
+
+    await callHandler(handlers.setSeasonSlotBracketSeats, stubRequest({ params: slotParams, body: { seats }, authUser: admin }));
+
+    expect(services.seats.setSeasonSlotSeats).toHaveBeenCalledWith('slot-1', seats, admin.userId, undefined);
   });
 
   it('answers a root admin\'s Season teams with every team of the Season, written as the signed-in root admin', async () => {

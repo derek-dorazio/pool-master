@@ -685,7 +685,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
       // The Season seats on the event's slots (#2182): a postseason has a few dozen at most.
       this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findMany({
         where: { seasonSlot: { eventSlot: { sportEventId: event.id } } },
-        select: { id: true, sportLeagueSeasonCompetitionSlotId: true, matchNumber: true, startingSideNumber: true, seasonTeamId: true },
+        select: { id: true, sportLeagueSeasonCompetitionSlotId: true, seedGroupId: true, seed: true, matchNumber: true, startingSideNumber: true, seasonTeamId: true },
       }),
       // The format the feed names, among those its sport league's selected provider scores (#2430).
       event.format === null ? Promise.resolve(null) : this.prisma.sportLeagueProviderMappingScoredFormat.count({
@@ -701,7 +701,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
       select: PLAY_IN_LINK_SELECT,
     });
     const emptySeatCount = seats.length === 0 ? null : seatsHoldingRelease(
-      seats.map((seat) => ({ seatId: seat.id, slotId: seat.sportLeagueSeasonCompetitionSlotId, matchNumber: seat.matchNumber, startingSideNumber: seat.startingSideNumber, participantId: seat.seasonTeamId })),
+      seats.map((seat) => ({ seatId: seat.id, slotId: seat.sportLeagueSeasonCompetitionSlotId, seedGroupId: seat.seedGroupId, seed: seat.seed, matchNumber: seat.matchNumber, startingSideNumber: seat.startingSideNumber, participantId: seat.seasonTeamId })),
       links.map(toPlayInLink),
     );
     // A seated event's groups that take a name each Season and have none in the event's (10h.2f).

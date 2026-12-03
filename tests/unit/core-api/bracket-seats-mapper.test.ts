@@ -7,15 +7,17 @@ import { PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds } from '@pool
 import { toSeasonSeedGroupListResponse, toSeasonSlotBracketSeatsDto } from '../../../packages/core-api/src/mappers/bracket-seats.mapper';
 
 describe('toSeasonSlotBracketSeatsDto', () => {
-  it('maps a slot\'s groups with their Season team choices, its seats, a filled seat with its team and an empty one with none, and whether its provider sends seeds', () => {
+  it('maps a slot\'s groups with their Season team choices, its seats, a filled seat with its team and an empty one with none, a seat whose group the Season sets, and whether its provider sends seeds', () => {
     const dto = {
       seasonSlotId: 'sf',
       editable: true,
       groups: [{ id: 'west', code: 'WEST', name: 'West', conferenceId: 'conf-west', namedPerSeason: false, seasonName: null }],
       teams: [{ participantId: 'team-a', name: 'A' }, { participantId: 'team-b', name: 'B' }],
       seats: [
-        { id: 'seat-1', seedGroupId: 'west', seed: 1, matchNumber: 1, startingSideNumber: 1, participantId: 'team-a' },
-        { id: 'seat-2', seedGroupId: 'west', seed: 2, matchNumber: null, startingSideNumber: null, participantId: null },
+        { id: 'seat-1', seedGroupId: 'west', groupSetPerSeason: false, seed: 1, matchNumber: 1, startingSideNumber: 1, participantId: 'team-a' },
+        { id: 'seat-2', seedGroupId: 'west', groupSetPerSeason: false, seed: 2, matchNumber: null, startingSideNumber: null, participantId: null },
+        // A third's seat whose group the Season sets, not set yet (10h.3a).
+        { id: 'seat-3', seedGroupId: null, groupSetPerSeason: true, seed: 3, matchNumber: 2, startingSideNumber: 2, participantId: null },
       ],
       playInLinks: [],
       providerSeeds: ProviderPlayoffSeeds.SENT,

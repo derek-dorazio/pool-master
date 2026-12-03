@@ -235,7 +235,7 @@ describe('BalldontlieAdapter (NFL)', () => {
     const seeds = await harness.adapter.getPlayoffSeeds(Sport.FOOTBALL, { providerLeagueCode: 'nfl', providerSeasonId: '2026' });
 
     expect(seeds).toHaveLength(14);
-    expect(seeds.slice(0, 2)).toEqual([{ externalId: '17', seed: 1 }, { externalId: '3', seed: 2 }]);
+    expect(seeds.slice(0, 2)).toEqual([{ externalId: '17', seed: 1, groupValue: null }, { externalId: '3', seed: 2, groupValue: null }]);
     expect(requestLine(harness.api)).toEqual(['/nfl/v1/standings?season=2026']);
     await expect(harness.adapter.getPlayoffSeeds(Sport.FOOTBALL, { providerLeagueCode: 'cfl', providerSeasonId: '2026' })).rejects.toBeInstanceOf(ProviderLeagueUnknownError);
 

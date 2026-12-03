@@ -43,9 +43,10 @@
  * Premier League (#1496, `epl-reader.ts`): each season's matchweeks as events
  * (`epl-2026-matchweek-11`), their teams, and their matches' scores in the GAME category.
  *
- * FIFA World Cup (#1496, `fifa-world-cup-reader.ts`): each edition's knockout bracket as an event
- * (`fifa-wc-2026-knockout`, GOAT tier), its teams, and its matches' scores in the GAME category,
- * with a shoot-out's scores (#1532). Soccer's events and teams are both leagues', each read on its
+ * FIFA World Cup (#1496, `fifa-world-cup-reader.ts`): each edition as one event under its season id,
+ * its matches read by its Season slots' codes (10h.3a, GOAT tier) with the edition's teams as the
+ * field, its group standings as its seeds, and its matches' scores in the GAME category, with a
+ * shoot-out's scores (#1532). Its bracket is its Season's seats. Soccer's events and teams are both leagues', each read on its
  * own, the Premier League's first. Any other event id is a PGA TOUR tournament id.
  *
  * Box scores (#2026, `box-score-reader.ts`): each game league's players' stats in the games asked
@@ -86,7 +87,8 @@ import { NHL_PLAYOFFS, nhlPlayoffsSource } from './nhl-mapping';
 import { parsePlayoffsScope, type PlayoffsLeague } from './series-playoffs';
 import { PlayoffsReader } from './series-playoffs-reader';
 import { EplReader } from './epl-reader';
-import { parseWorldCupScope } from './fifa-world-cup-mapping';
+import { WORLD_CUP_MATCHES_ENDPOINT } from './fifa-world-cup-contract';
+import { toWorldCupGameScoreUpdates } from './fifa-world-cup-mapping';
 import { WorldCupReader } from './fifa-world-cup-reader';
 import { toGameScoreUpdates } from './nfl-mapping';
 import { NFL_GAMES_ENDPOINT } from './nfl-contract';
@@ -326,7 +328,16 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
         // Every matchweek is read by its slot's code (#2182), never by its id.
         return { events: (dateRange, season) => reader.upcomingEvents(dateRange, season), participants: () => reader.teams(), event: () => null };
       },
-      worldcup: () => scopedReader(parseWorldCupScope, new WorldCupReader(this.client)),
+      worldcup: () => {
+        const reader = new WorldCupReader(this.client);
+        // Every match is read by its slots' codes (#2182, 10h.3a), never by an event id.
+        return {
+          events: (dateRange, season) => reader.upcomingEvents(dateRange, season),
+          participants: () => reader.teams(),
+          event: () => null,
+          playoffSeeds: (season) => reader.playoffSeeds(season),
+        };
+      },
       f1: () => {
         const f1 = new F1Reader(this.client);
         return scopedReader(parseF1Scope, { upcomingEvents: (dateRange, season) => f1.upcomingEvents(dateRange, season), teams: () => f1.drivers(), eventDetails: (eventId) => f1.eventDetails(eventId), liveScores: (eventId) => f1.liveScores(eventId) });
@@ -336,6 +347,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
     // games endpoint table; every other league's events by their ids.
     const eplReader = new EplReader(this.client);
     const nflReader = new NflReader(this.client);
+    const worldCupReader = new WorldCupReader(this.client);
     this.slotGameLeagues = {
       nfl: slotGameLeague(this.client, NFL_GAMES_ENDPOINT, {
         details: (eventId, season, games) => nflReader.slotDetails(eventId, season, games),
@@ -344,6 +356,10 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
       epl: slotGameLeague(this.client, EPL_MATCHES_ENDPOINT, {
         details: (eventId, season, matches) => eplReader.slotDetails(eventId, season, matches),
         scores: toEplGameScoreUpdates,
+      }),
+      worldcup: slotGameLeague(this.client, WORLD_CUP_MATCHES_ENDPOINT, {
+        details: (eventId, season, matches) => worldCupReader.slotDetails(eventId, season, matches),
+        scores: toWorldCupGameScoreUpdates,
       }),
     };
     const leagues: EnabledLeague[] = [];

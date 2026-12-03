@@ -258,6 +258,15 @@ describe('seats holding release (10h.2f.2)', () => {
     // PI#2's side 2 waits on PI#1, which has an empty seat: the 4 seat and that empty seat hold release.
     expect(seatsHoldingRelease(seats, links)).toBe(2);
   });
+
+  it('counts a seat with a seed but no group yet, whose group the Season sets with its team (a World Cup third, 10h.3a), even once a team holds it, and not once both are set', () => {
+    const third = { ...seat('R32', 'ALL', 3, 1, 2), seatId: 'third', seedGroupId: null };
+    const filled = main.map((each) => ({ ...each, participantId: each.participantId ?? 'x' }));
+    expect(seatsHoldingRelease([...filled, third], [])).toBe(1);
+    // A team with no group (a direct write past the route's both-or-neither rule) still holds release.
+    expect(seatsHoldingRelease([...filled, { ...third, participantId: 'usa' }], [])).toBe(1);
+    expect(seatsHoldingRelease([...filled, { ...third, participantId: 'usa', seedGroupId: 'A' }], [])).toBe(0);
+  });
 });
 
 describe('the play-in seats behind a fed seat, and which a link correction re-points (10h.2f.2)', () => {

@@ -336,6 +336,15 @@ export class ProviderSyncFindingService {
   }
 
   /**
+   * A league's check against one Provider's values, with no event (10h.3a, a seed load's group
+   * values), still finds these: the league's other OPEN findings of the kind naming that Provider
+   * resolve, in one statement. Returns how many did.
+   */
+  async resolveLeagueValuesOfProvider(input: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerId: string; exceptProviderValues: readonly string[] }): Promise<number> {
+    return this.deps.repository.resolveOpen({ kind: input.kind, sportLeagueId: input.sportLeagueId, sportEventId: null, providerId: input.providerId, exceptProviderValues: input.exceptProviderValues }, this.now());
+  }
+
+  /**
    * An app check on one event no longer finds what it raised (#2015): the event's OPEN findings of
    * the kind resolve, in one statement, whatever Provider they name. Returns how many did.
    */
