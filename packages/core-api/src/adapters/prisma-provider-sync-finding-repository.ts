@@ -66,6 +66,14 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     return count;
   }
 
+  async waiveOpen(filter: ProviderSyncFindingResolveFilter, change: Omit<ProviderSyncFindingStatusChange, 'status'>): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openWhere(filter),
+      data: { status: ProviderSyncFindingStatus.WAIVED, waiveNote: change.waiveNote, statusChangedAt: change.changedAt, statusChangedByUserId: change.changedByUserId },
+    });
+    return count;
+  }
+
   async escalateOpen(filter: ProviderSyncFindingResolveFilter, severity: ProviderSyncFindingSeverity, seenAt: Date): Promise<number> {
     const { count } = await this.prisma.providerSyncFinding.updateMany({
       where: openWhere(filter),

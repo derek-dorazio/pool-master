@@ -146,7 +146,7 @@ const listedGameName = (game: NcaaGame) => `game ${game.id === undefined ? '(no 
  * Each games list row's teams, state, score and the periods it says are over (#2476), for the GAME
  * live-score category. A game whose state the vendor calls `unknown` is left out.
  */
-export function toNcaaListedGameScoreUpdates(league: NcaaTournamentLeague, games: readonly NcaaGame[]): GameScoreUpdate[] {
+function toNcaaListedGameScoreUpdates(league: NcaaTournamentLeague, games: readonly NcaaGame[]): GameScoreUpdate[] {
   const path = league.paths.games;
   return games.flatMap((game) => {
     if (game.status_state === CompetitionStatusState.UNKNOWN) return [];

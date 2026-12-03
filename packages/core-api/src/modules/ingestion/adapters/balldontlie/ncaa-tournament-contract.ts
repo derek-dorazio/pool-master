@@ -114,7 +114,7 @@ function overtimesOf(home: readonly number[] | null | undefined, away: readonly 
 export type NcaaGame = z.output<typeof ncaabGameSchema>;
 
 /** `NCAABGame`, from the men's games list: two halves, and each overtime's points. */
-export const ncaabGameSchema = z.object({
+const ncaabGameSchema = z.object({
   ...ncaaGameFields,
   home_score_h1: periodPoints,
   away_score_h1: periodPoints,
@@ -134,7 +134,7 @@ export const ncaabGameSchema = z.object({
  * `NCAAWGame`, from the women's games list: four quarters, and each overtime's points where the
  * feed lists them one by one, or else their one total.
  */
-export const ncaawGameSchema = z.object({
+const ncaawGameSchema = z.object({
   ...ncaaGameFields,
   home_score_q1: periodPoints,
   away_score_q1: periodPoints,
@@ -167,12 +167,12 @@ export const ncaawGameSchema = z.object({
   };
 });
 
-export const ncaabGameListSchema = z.object({
+const ncaabGameListSchema = z.object({
   data: z.array(ncaabGameSchema),
   meta: balldontliePaginationSchema.optional(),
 });
 
-export const ncaawGameListSchema = z.object({
+const ncaawGameListSchema = z.object({
   data: z.array(ncaawGameSchema),
   meta: balldontliePaginationSchema.optional(),
 });
@@ -184,7 +184,9 @@ export const ncaawGameListSchema = z.object({
 export interface NcaaTournamentLeague {
   /** Its row of the vendor's endpoint table (#2442). */
   paths: { bracket: string; teams: string; games: string };
-  /** Its games list, each game's periods read from its own document's fields (#2476). */
+  /** One game of its games list, its periods read from its own document's fields (#2476). */
+  gameSchema: z.ZodType<NcaaGame>;
+  /** Its games list, of `gameSchema`'s games. */
   gameListSchema: z.ZodType<BalldontliePage<NcaaGame>>;
   /**
    * Whether its bracket names each game's region (`region_id`, `region_label`). The men's does;
@@ -195,12 +197,14 @@ export interface NcaaTournamentLeague {
 
 export const NCAA_MEN: NcaaTournamentLeague = {
   paths: BALLDONTLIE_PATHS.ncaab,
+  gameSchema: ncaabGameSchema,
   gameListSchema: ncaabGameListSchema,
   bracketRegions: true,
 };
 
 export const NCAA_WOMEN: NcaaTournamentLeague = {
   paths: BALLDONTLIE_PATHS.ncaaw,
+  gameSchema: ncaawGameSchema,
   gameListSchema: ncaawGameListSchema,
   bracketRegions: false,
 };

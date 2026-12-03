@@ -26,7 +26,6 @@ import { CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './comp
 import { WORLD_CUP_MATCHES_ENDPOINT, type FifaMatch, type FifaStanding, type FifaTeam } from './fifa-world-cup-contract';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { participantFeedId } from './participant-feed-id';
-import { feedPeriodScores } from './period-scores';
 import { gamePlaceOf, slotPlaysOf } from './provider-slot-places';
 
 /** A field the document leaves optional but without which a row cannot be used. */
@@ -101,16 +100,6 @@ export function toWorldCupGameScoreUpdates(matches: readonly FifaMatch[]): GameS
       awayScore: started ? match.away_score ?? null : null,
       homeShootoutScore: started ? match.home_score_penalties ?? null : null,
       awayShootoutScore: started ? match.away_score_penalties ?? null : null,
-      // The document names no period in play, so the halves are taken once the match is final;
-      // extra time as one period, where the feed says the match had it (#2476).
-      ...feedPeriodScores({
-        state,
-        regular: [
-          { home: match.first_half_home_score, away: match.first_half_away_score },
-          { home: match.second_half_home_score, away: match.second_half_away_score },
-        ],
-        overtime: match.has_extra_time === true ? [{ home: match.extra_time_home_score, away: match.extra_time_away_score }] : [],
-      }),
     }];
   });
 }

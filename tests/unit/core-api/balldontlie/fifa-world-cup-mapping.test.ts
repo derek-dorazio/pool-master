@@ -151,23 +151,3 @@ describe('a World Cup edition\'s group standings as seeds (10h.3a)', () => {
     expect(() => toWorldCupPlayoffSeeds([{ team: { id: 15 }, group: {}, position: 1 }], BALLDONTLIE_PATHS.worldcup.standings)).toThrow('team 15\'s standing has no group name');
   });
 });
-
-describe('World Cup match periods (#2476)', () => {
-  const [groupMatch, extraTime, live] = matchesIn('matches-periods.json');
-  const periodsOf = (match: FifaMatch) => toWorldCupGameScoreUpdates([match])[0].periodScores;
-
-  it('gives a final match\'s two halves, and no extra time where the feed says it had none', () => {
-    expect(periodsOf(groupMatch)).toEqual([
-      { kind: 'REGULAR', periodNumber: 1, home: 1, away: 0 },
-      { kind: 'REGULAR', periodNumber: 2, home: 1, away: 0 },
-    ]);
-  });
-
-  it('gives extra time as overtime 1 where the feed says the match had it', () => {
-    expect(periodsOf(extraTime)?.at(-1)).toEqual({ kind: 'OVERTIME', periodNumber: 1, home: 1, away: 0 });
-  });
-
-  it('gives no half of a match in play, since the document names no period in play to say which are over', () => {
-    expect(toWorldCupGameScoreUpdates([live])[0]).not.toHaveProperty('periodScores');
-  });
-});

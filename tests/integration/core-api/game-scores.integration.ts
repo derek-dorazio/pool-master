@@ -18,7 +18,7 @@ import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/i
 import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/head-to-head';
 import { expectDefined } from '../../support/expect-defined';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
-import { cleanupTestData, drainBackgroundJobs, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { PrismaSlotStatusRepository } from '../../../packages/core-api/src/adapters/prisma-slot-status-repository';
 import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
 import { createEventLifecycleService } from '../../../packages/core-api/src/modules/events/wiring';
@@ -31,6 +31,7 @@ import { sportPlay } from '../../support/sport-play';
 import { AWAY_SIDE, HOME_SIDE, homeAwayOf } from '../../support/match-sides';
 import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
 import { squaresGameCreate } from '../../support/squares-game-row';
+import { periodBody } from '../../support/match-requests';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 
 // A provider's game scores written into a linked bracket against real Postgres (#1496): the
@@ -51,7 +52,7 @@ const PROVIDER = 'balldontlie';
  * g2: basketball's, or soccer's, whose level knockout games a shoot-out settles. Its sport league
  * is the NCAA men's, which plays single games, unless another is named (the NBA plays series).
  */
-async function linkedBracket(sportOf: typeof Sport.BASKETBALL | typeof Sport.SOCCER = Sport.BASKETBALL, league?: string, seriesRounds?: readonly TestRoundSlot[], mapGames = true) {
+async function linkedBracket(sportOf: typeof Sport.BASKETBALL | typeof Sport.SOCCER = Sport.BASKETBALL, league?: string, seriesRounds?: readonly TestRoundSlot[], mapGames = true, syncedSlots = false) {
   const prisma = getPrisma();
   const sport = await prisma.sport.upsert({
     where: { sport: sportOf },
@@ -90,7 +91,7 @@ async function linkedBracket(sportOf: typeof Sport.BASKETBALL | typeof Sport.SOC
   ];
   if (seriesRounds) {
     // Each round in a slot of its own, whose series length the round plays.
-    const eventSlotIds = await eventRoundSlots(prisma, event.id, seriesRounds);
+    const eventSlotIds = await eventRoundSlots(prisma, event.id, seriesRounds, { isTestData: !syncedSlots });
     const eventSlots = await prisma.sportEventSlot.findMany({ where: { id: { in: eventSlotIds } }, select: { id: true, sportLeagueSeasonCompetitionSlotId: true } });
     await new PrismaSportEventRoundRepository(getAppPrisma()).createMany(schedule.map((round, index) => ({
       sportEventId: event.id, ...round,
@@ -739,13 +740,16 @@ describe('game scores from a provider', () => {
 });
 
 describe('period scores from the feed (#2476)', () => {
-  /** A bracket whose slots play four quarters (#2047), as a football or women's basketball game does. */
+  /**
+   * A bracket whose slots play four quarters (#2047), as a football or women's basketball game does:
+   * a synced event's, whose results come only from the feed.
+   */
   function quartersBracket() {
     const quarters = { unit: PeriodUnit.QUARTER, count: 4 };
     return linkedBracket(Sport.BASKETBALL, `Quarters League ${randomUUID().slice(0, 8)}`, [
       { slotKind: 'SEMIFINAL', periods: quarters },
       { slotKind: 'FINAL', periods: quarters },
-    ]);
+    ], true, true);
   }
 
   /** Each quarter's points, home first, as the feed sends a game's periods. */
@@ -870,7 +874,7 @@ describe('period scores from the feed (#2476)', () => {
     await expect(disagreeFindings(event.id)).resolves.toEqual([{ providerValue: 'g1', status: ProviderSyncFindingStatus.OPEN }]);
   });
 
-  it('leaves a final\'s quarters as they are while a root admin\'s waiver of its PERIOD_SCORES_DISAGREE finding stands and the feed\'s do not fit, and writes the feed\'s again once they fit', async () => {
+  it('leaves a final\'s quarters as they are while a root admin\'s waiver of its PERIOD_SCORES_DISAGREE finding stands, raising nothing though the feed\'s do not fit', async () => {
     const { event, externalId, teamId } = await quartersBracket();
     await publish(externalId, [finalWith(teamId, quartersOf(QUARTERS))]);
     const prisma = getPrisma();
@@ -890,13 +894,53 @@ describe('period scores from the feed (#2476)', () => {
     expect(await periodsOfGameOne(event.id)).toEqual(STORED_QUARTERS);
     await expect(disagreeFindings(event.id)).resolves.toEqual([{ providerValue: 'g1', status: ProviderSyncFindingStatus.WAIVED }]);
 
-    // Quarters that fit are the feed's to write again: they replace the ones left in place.
-    await publish(externalId, [finalWith(teamId, quartersOf([[7, 0], [3, 10], [11, 7], [9, 10]]))]);
-
-    expect((await periodsOfGameOne(event.id)).filter(([sideNumber]) => sideNumber === HOME_SIDE).map(([, , , points]) => points)).toEqual([7, 3, 11, 9]);
   });
 
-  it('pays a fixed set of statements for a batch of finals\' quarters that fit, however many Games: one write of the periods and one finding close, and no read of the findings', async () => {
+  it('keeps the quarters a root admin enters on a synced game, live and at a final whose quarters fit, under a waived PERIOD_SCORES_DISAGREE finding, and settles its squares contest on them with the feed\'s final score', async () => {
+    const { event, externalId, teamId, matches } = await quartersBracket();
+    const contestId = await drawnSquaresOnGameOne(event.id, matches);
+    const admin = await createTestUser({ isRootAdmin: true });
+    const game = { providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston') };
+    await publish(externalId, [{ ...game, state: ProviderGameState.IN_PROGRESS, homeScore: 0, awayScore: 0 }]);
+
+    // The scoreboard at the end of the first three quarters, as the admin reads it: running totals.
+    for (const [periodNumber, homeScore, awayScore] of [[1, 7, 0], [2, 10, 10], [3, 24, 17]] as const) {
+      const response = await getApp().inject({
+        method: 'PUT', url: `/api/v1/events/${event.id}/bracket/rounds/1/matches/1/periods/${String(periodNumber)}`, headers: admin.headers, payload: periodBody({ homeScore, awayScore }),
+      });
+      expect(response.statusCode).toBe(200);
+    }
+    const entered = await periodsOfGameOne(event.id);
+    // The feed's own first quarter, live, then quarters of its own that fit the final.
+    await publish(externalId, [{ ...game, state: ProviderGameState.IN_PROGRESS, homeScore: 24, awayScore: 17, periodScores: quartersOf([[3, 0]]) }]);
+    await publish(externalId, [finalWith(teamId, quartersOf([[3, 4], [7, 6], [14, 7], [6, 10]]))]);
+    await drainBackgroundJobs();
+
+    expect(entered.filter(([sideNumber]) => sideNumber === HOME_SIDE).map(([, , , points]) => points)).toEqual([7, 3, 14]);
+    expect(await periodsOfGameOne(event.id)).toEqual(entered);
+    const findings = await getPrisma().providerSyncFinding.findMany({
+      where: { sportEventId: event.id, kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE }, select: { providerValue: true, status: true, statusChangedByUserId: true, waiveNote: true },
+    });
+    expect(findings).toEqual([{ providerValue: 'g1', status: ProviderSyncFindingStatus.WAIVED, statusChangedByUserId: admin.user.id, waiveNote: expect.stringContaining('root admin') }]);
+    await expect(squaresOutcome(contestId)).resolves.toEqual({ status: ContestStatus.COMPLETED, winners: QUARTER_WINNERS });
+  });
+
+  it('hands a synced game\'s quarters back to the feed once a root admin resolves the waived finding their entry left', async () => {
+    const { event, externalId, teamId } = await quartersBracket();
+    const admin = await createTestUser({ isRootAdmin: true });
+    await publish(externalId, [{ providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), state: ProviderGameState.IN_PROGRESS, homeScore: 9, awayScore: 0 }]);
+    const response = await getApp().inject({
+      method: 'PUT', url: `/api/v1/events/${event.id}/bracket/rounds/1/matches/1/periods/1`, headers: admin.headers, payload: periodBody({ homeScore: 9, awayScore: 0 }),
+    });
+    expect(response.statusCode).toBe(200);
+    await getPrisma().providerSyncFinding.updateMany({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE }, data: { status: ProviderSyncFindingStatus.RESOLVED } });
+
+    await publish(externalId, [finalWith(teamId, quartersOf(QUARTERS))]);
+
+    expect(await periodsOfGameOne(event.id)).toEqual(STORED_QUARTERS);
+  });
+
+  it('pays a fixed set of statements for a batch of finals\' quarters that fit, however many Games: one read of the waived findings, one write of the periods and one finding close', async () => {
     const finals = (teamId: (name: string) => string, periods: boolean): GameScoreUpdate[] => [
       { ...finalWith(teamId, quartersOf(QUARTERS)), ...(periods ? {} : { periodScores: undefined }) },
       { providerGameId: 'g2', homeTeamExternalId: teamId('Auburn'), awayTeamExternalId: teamId('Florida'), state: ProviderGameState.FINAL, homeScore: 21, awayScore: 20, ...(periods ? { periodScores: quartersOf([[7, 0], [7, 10], [0, 7], [7, 3]]) } : {}) },
@@ -915,10 +959,11 @@ describe('period scores from the feed (#2476)', () => {
       .filter(([, count]) => count !== 0);
     // Pinned: both Games' periods written together (their side results read once for their ids, one
     // delete, one insert), and the agreeing Games' PERIOD_SCORES_DISAGREE findings closed in one
-    // statement. Quarters that fit read no finding: only a disagreeing final reads its waived ones.
+    // statement; the batch's waived findings, whose Games' periods a root admin holds, read once.
     expect(extra).toEqual([
       ['DELETE sport_event_round_match_game_side_result_period_scores', 1],
       ['INSERT sport_event_round_match_game_side_result_period_scores', 1],
+      ['SELECT provider_sync_findings', 1],
       ['SELECT sport_event_round_match_game_side_results', 1],
       ['SELECT sport_event_round_match_sides', 1],
       ['UPDATE provider_sync_findings', 1],

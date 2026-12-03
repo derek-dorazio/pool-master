@@ -33,7 +33,6 @@ const fixtures: Array<[file: string, path: string, adapterSchema: z.ZodType]> = 
   ['matches-2022.json', '/fifa/worldcup/v1/matches', fifaMatchListSchema],
   ['matches-2026-partial.json', '/fifa/worldcup/v1/matches', fifaMatchListSchema],
   ['matches-2026-knockout.json', '/fifa/worldcup/v1/matches', fifaMatchListSchema],
-  ['matches-periods.json', '/fifa/worldcup/v1/matches', fifaMatchListSchema],
   ['group-standings-2026.json', '/fifa/worldcup/v1/group_standings', fifaStandingListSchema],
 ];
 

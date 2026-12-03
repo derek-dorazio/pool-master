@@ -2,11 +2,10 @@ import { ProviderEventIdKind } from '@poolmaster/shared/domain';
 import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
-import { ncaabBracketListSchema, ncaabGameListSchema, ncaaBracketListSchema, ncaaTeamListSchema, ncaawGameListSchema, NCAA_MEN, NCAA_WOMEN, type NcaaBracketGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-contract';
+import { ncaabBracketListSchema, ncaaBracketListSchema, ncaaTeamListSchema, NCAA_MEN, NCAA_WOMEN, type NcaaBracketGame, type NcaaGame, type NcaaTournamentLeague } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-contract';
 import {
   toNcaaFieldParticipants,
   toNcaaGameScoreUpdates,
-  toNcaaListedGameScoreUpdates,
   toNcaaScheduledGames,
   toNcaaTeamParticipant,
   toNcaaTournamentEvent,
@@ -197,8 +196,17 @@ describe('an NCAA men\'s tournament\'s games from the vendor\'s bracket (#1728)'
 });
 
 describe('NCAA basketball games list periods (#2476)', () => {
-  const mens = ncaabGameListSchema.parse(readBalldontlieFixture('ncaab', 'games-tournament-day-2027.json')).data;
-  const womens = ncaawGameListSchema.parse(readBalldontlieFixture('ncaaw', 'games-conference-tournament-2026.json')).data;
+  /** Each games list row's update, read through the bracket game naming the same game id, as the scores job joins them. */
+  function toNcaaListedGameScoreUpdates(league: NcaaTournamentLeague, games: readonly NcaaGame[]) {
+    const bracket = games.map((game) => ({
+      game_id: game.id ?? 1, round: 2, status_state: CompetitionStatusState.FINAL,
+      home_team: { id: game.home_team?.id ?? null }, away_team: { id: game.visitor_team?.id ?? null },
+    }));
+    return toNcaaGameScoreUpdates(league, bracket, games);
+  }
+
+  const mens = NCAA_MEN.gameListSchema.parse(readBalldontlieFixture('ncaab', 'games-tournament-day-2027.json')).data;
+  const womens = NCAA_WOMEN.gameListSchema.parse(readBalldontlieFixture('ncaaw', 'games-conference-tournament-2026.json')).data;
 
   it('gives a men\'s final game its two halves, and each of two overtimes as its own overtime period, in the order played', () => {
     const doubleOvertime = toNcaaListedGameScoreUpdates(NCAA_MEN, mens).find((game) => game.providerGameId === '7001001');
@@ -226,7 +234,7 @@ describe('NCAA basketball games list periods (#2476)', () => {
     const [game] = womens;
     const [update] = toNcaaListedGameScoreUpdates(NCAA_WOMEN, [{ ...game, periods: { ...game.periods, overtime: [{ home: 12, away: 4 }] } }]);
     expect(update.periodScores?.at(-1)).toEqual({ kind: 'OVERTIME', periodNumber: 1, home: 12, away: 4 });
-    expect(ncaawGameListSchema.parse({ data: [{ status_state: 'final', home_score_ot: 6, away_score_ot: 2, home_ot_scores: null, away_ot_scores: null }] }).data[0].periods.overtime)
+    expect(NCAA_WOMEN.gameListSchema.parse({ data: [{ status_state: 'final', home_score_ot: 6, away_score_ot: 2, home_ot_scores: null, away_ot_scores: null }] }).data[0].periods.overtime)
       .toEqual([{ home: 6, away: 2 }]);
   });
 
@@ -234,9 +242,14 @@ describe('NCAA basketball games list periods (#2476)', () => {
     expect(toNcaaListedGameScoreUpdates(NCAA_WOMEN, womens)[1].periodScores?.map((period) => period.periodNumber)).toEqual([1, 2]);
   });
 
-  it('leaves out a games list row whose state the vendor cannot classify, and names a row missing its id', () => {
+  it('leaves out a bracket game whose games list row the vendor cannot classify, though the bracket calls it final', () => {
     const [game] = mens;
     expect(toNcaaListedGameScoreUpdates(NCAA_MEN, [{ ...game, status_state: CompetitionStatusState.UNKNOWN }])).toEqual([]);
-    expect(() => toNcaaListedGameScoreUpdates(NCAA_MEN, [{ ...game, id: undefined }])).toThrow(BalldontlieContractError);
+  });
+
+  it('names a games list row with no home team rather than scoring its bracket game without one', () => {
+    const [game] = mens;
+    expect(() => toNcaaGameScoreUpdates(NCAA_MEN, [{ game_id: game.id, round: 2, status_state: CompetitionStatusState.FINAL, home_team: { id: 1 }, away_team: { id: 2 } }], [{ ...game, home_team: undefined }]))
+      .toThrow(BalldontlieContractError);
   });
 });

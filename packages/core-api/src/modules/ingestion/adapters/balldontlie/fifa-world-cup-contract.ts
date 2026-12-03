@@ -80,14 +80,6 @@ export const fifaMatchSchema = z.object({
   away_score: z.number().int().nullable().optional(),
   home_score_penalties: z.number().int().nullable().optional(),
   away_score_penalties: z.number().int().nullable().optional(),
-  // Each half's points, extra time's as one total, and whether the match went to extra time (#2476).
-  first_half_home_score: z.number().int().nullable().optional(),
-  first_half_away_score: z.number().int().nullable().optional(),
-  second_half_home_score: z.number().int().nullable().optional(),
-  second_half_away_score: z.number().int().nullable().optional(),
-  extra_time_home_score: z.number().int().nullable().optional(),
-  extra_time_away_score: z.number().int().nullable().optional(),
-  has_extra_time: z.boolean().nullable().optional(),
 });
 export type FifaMatch = z.infer<typeof fifaMatchSchema>;
 

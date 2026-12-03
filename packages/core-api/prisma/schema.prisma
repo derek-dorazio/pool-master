@@ -4600,7 +4600,9 @@ model SportLeagueCompetitionSlot {
   /// Whether winning the slot wins a trophy.
   /// Source: MIGRATION. Write: ONCE.
   awardsTrophy             Boolean            @map("awards_trophy")
-  /// Whether a squares pool can be played on the slot's games: single games with period scores.
+  /// Whether a squares pool can be played on the slot's games: single postseason games with period
+  /// scores, as the owner's decision lists them (docs/CONTEST-TEMPLATE-GUIDELINES.md, Squares; #2476):
+  /// the NFL's playoffs, college football's playoff, bowls and title games, and the March Madness final.
   /// Source: MIGRATION. Write: ONCE.
   squaresEligible          Boolean            @map("squares_eligible")
   /// Whether the slot's games are played at a neutral site, neither side at home (#2154): a Super

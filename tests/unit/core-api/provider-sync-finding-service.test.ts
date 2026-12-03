@@ -84,6 +84,7 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
   const raised: ProviderSyncFindingRaise[][] = [];
   const resolved: ProviderSyncFindingResolveFilter[] = [];
   const escalated: Array<{ filter: ProviderSyncFindingResolveFilter; severity: ProviderSyncFindingSeverity }> = [];
+  const waived: Array<{ filter: ProviderSyncFindingResolveFilter; change: unknown }> = [];
   const repository: ProviderSyncFindingRepository = {
     raise: async (raises) => {
       raised.push([...raises]);
@@ -94,6 +95,7 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
       .map((row) => row.providerValue ?? '')),
     resolveOpen: async (filter) => { resolved.push(filter); return 0; },
     escalateOpen: async (filter, severity) => { escalated.push({ filter, severity }); return 0; },
+    waiveOpen: async (filter, change) => { waived.push({ filter, change }); return 0; },
     findAll: async () => rows,
     findById: async (id) => rows.find((row) => row.id === id) ?? null,
     setStatus: async (id, change) => {
@@ -104,7 +106,7 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
     },
     deleteResolvedBatchBefore: async () => 0,
   };
-  return { repository, rows, raised, resolved, escalated };
+  return { repository, rows, raised, resolved, escalated, waived };
 }
 
 /** The PGA's NAME_PATTERN definitions through its mapping to BALLDONTLIE, and the patterns added (#2011). */
@@ -322,6 +324,31 @@ describe('ProviderSyncFindingService raising', () => {
 
     expect(table.raised).toEqual([]);
     expect(table.resolved).toEqual([{ kind: ProviderSyncFindingKind.WEBHOOK_SECRET_MISSING, providerId: PROVIDER.id }]);
+  });
+});
+
+describe('ProviderSyncFindingService holding a synced Game\'s periods for a root admin (#2476)', () => {
+  it('raises the Game\'s PERIOD_SCORES_DISAGREE finding at each Provider mapping it and waives it in the admin\'s name with a note, so the sync leaves the admin\'s periods', async () => {
+    const { findings, table } = service();
+
+    await findings.holdGamePeriodsForRootAdmin({ sportLeagueId: LEAGUE.id, sportEventId: 'event-1', mappings: [{ providerId: PROVIDER.id, externalId: 'g1' }], userId: 'admin-1' });
+
+    expect(table.raised).toEqual([[{
+      kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, severity: ProviderSyncFindingSeverity.INFO, sportLeagueId: LEAGUE.id, sportEventId: 'event-1',
+      providerId: PROVIDER.id, providerValue: 'g1', providerValueName: null,
+    }]]);
+    expect(table.waived).toEqual([{
+      filter: { kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, sportEventId: 'event-1', providerValues: ['g1'] },
+      change: { waiveNote: expect.stringContaining('root admin'), changedByUserId: 'admin-1', changedAt: NOW },
+    }]);
+  });
+
+  it('writes nothing for a Game no Provider maps', async () => {
+    const { findings, table } = service();
+
+    await findings.holdGamePeriodsForRootAdmin({ sportLeagueId: LEAGUE.id, sportEventId: 'event-1', mappings: [], userId: 'admin-1' });
+
+    expect([table.raised, table.waived]).toEqual([[], []]);
   });
 });
 

@@ -66,6 +66,11 @@ export interface ProviderSyncFindingRepository {
   /** Resolves the OPEN findings the filter names, as the sync; returns how many. */
   resolveOpen(filter: ProviderSyncFindingResolveFilter, resolvedAt: Date): Promise<number>;
   /**
+   * Waives the OPEN findings the filter names as a root admin's own step (#2476): one statement.
+   * Returns how many changed.
+   */
+  waiveOpen(filter: ProviderSyncFindingResolveFilter, change: Omit<ProviderSyncFindingStatusChange, 'status'>): Promise<number>;
+  /**
    * Gives the OPEN findings the filter names a new severity, as a sighting (#2355): one statement,
    * and no finding opens. Returns how many changed.
    */

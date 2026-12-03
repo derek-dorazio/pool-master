@@ -1,7 +1,7 @@
 import { BackgroundJobType, CompetitionFieldSource, ProviderSyncFindingKind, HomeAway, MatchSide, MatchStatus, PeriodKind, ProviderCode, ProviderGameState, type BackgroundJobRequest, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import type { GamePeriodScoreUpdate, GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { MatchStatusWrite, ProviderMappedGame, SportEventRoundMatchGameScoreWrite, SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
-import { periodRowsDecision, writeGameScores, type GameScoreWriterDeps } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/game-score-writer';
+import { writeGameScores, type GameScoreWriterDeps } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/game-score-writer';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import { bracketMatches } from '../../support/bracket-fixtures';
 import { bracketRoundSlots } from '../../support/round-slots';
@@ -794,13 +794,6 @@ describe('writeGameScores: a game\'s periods from the feed (#2476)', () => {
     return [held, ...rest];
   };
 
-  it('decides a final game\'s periods by their fit and the finding a root admin may have waived', () => {
-    expect(periodRowsDecision(true, false)).toBe('WRITE');
-    expect(periodRowsDecision(true, true)).toBe('WRITE');
-    expect(periodRowsDecision(false, false)).toBe('CLEAR');
-    expect(periodRowsDecision(false, true)).toBe('LEAVE');
-  });
-
   it('writes a final game\'s quarters with its Game on each team\'s side, before its result, and resolves any finding that they did not fit', async () => {
     const { deps, applySync, recordResult, waivedValuesOfSource } = writer(quartered());
 
@@ -810,8 +803,8 @@ describe('writeGameScores: a game\'s periods from the feed (#2476)', () => {
     expect(applySync.mock.invocationCallOrder[0]).toBeLessThan(recordResult.mock.invocationCallOrder[0]);
     expect(result.resolvedGameFindings).toEqual([{ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, providerValue: 'g1' }]);
     expect(result.gameFindings).toEqual([]);
-    // Periods that fit read no finding.
-    expect(waivedValuesOfSource).not.toHaveBeenCalled();
+    // One read of the waived findings for the batch's games with periods.
+    expect(waivedValuesOfSource).toHaveBeenCalledTimes(1);
   });
 
   it('clears the periods a final game\'s Game held from while it was played, and raises a finding, when the final periods do not add up to its score, so a squares contest on it waits', async () => {
@@ -833,14 +826,18 @@ describe('writeGameScores: a game\'s periods from the feed (#2476)', () => {
     expect(result.gameFindings).toEqual([{ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, providerValue: 'g1' }]);
   });
 
-  it('leaves the periods of a final game whose finding a root admin waived, having entered them by hand', async () => {
-    const { deps, applySync, waivedValuesOfSource } = writer(quartered(), [], [], ['g1']);
+  it('leaves the periods of a game whose finding a root admin waived as the admin entered them, live or final, fitting or not, and raises nothing for it', async () => {
+    const live = { ...game('g1', 'KC', 'BUF', 14, 10, ProviderGameState.IN_PROGRESS), periodScores: QUARTER_POINTS.slice(0, 2) };
+    for (const update of [live, final(QUARTER_POINTS), final(QUARTER_POINTS.slice(0, 3))]) {
+      const { deps, applySync, waivedValuesOfSource } = writer(quartered(), [], [], ['g1']);
 
-    const result = await writeGameScores(deps, EVENT, [final(QUARTER_POINTS.slice(0, 3))]);
+      const result = await writeGameScores(deps, EVENT, [update]);
 
-    expect(periodsOf(applySync)).toEqual([]);
-    expect(waivedValuesOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, sportEventId: EVENT_ID, providerValues: ['g1'] });
-    expect(result.gameFindings).toEqual([{ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, providerValue: 'g1' }]);
+      expect(periodsOf(applySync)).toEqual([]);
+      expect(waivedValuesOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, sportEventId: EVENT_ID, providerValues: ['g1'] });
+      expect(result.gameFindings).toEqual([]);
+      expect(result.resolvedGameFindings).toEqual([]);
+    }
   });
 
   it('writes a game in play\'s periods over so far, unchecked, and writes nothing when its Game already holds them', async () => {

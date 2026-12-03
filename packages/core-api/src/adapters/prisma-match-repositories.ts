@@ -401,6 +401,13 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
     return rows.map(toProviderMappedGame);
   }
 
+  async findProviderIdsOfGame(gameId: string): Promise<{ providerId: string; externalId: string }[]> {
+    return this.prisma.sportEventRoundMatchGameProviderMapping.findMany({
+      where: { sportEventRoundMatchGameId: gameId },
+      select: { providerId: true, externalId: true },
+    });
+  }
+
   async applySync({ providerCode, created, mapped, moved, scores, periods }: SportEventRoundMatchGameSync, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
     if (created.length === 0 && mapped.length === 0 && moved.length === 0 && scores.length === 0 && periods.length === 0) return;
     const provider = mapped.length === 0 ? null : await this.prisma.provider.findUniqueOrThrow({ where: { code: providerCode }, select: { id: true } });

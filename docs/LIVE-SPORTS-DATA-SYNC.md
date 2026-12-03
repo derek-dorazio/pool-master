@@ -811,10 +811,13 @@ Games, never stored on the match.
 
 **Periods** (#2476). A game update carries `periodScores`: each period of play and overtime the
 feed says is over, with both teams' points, read the same way for every league from its own
-fields (the NFL's and the college game's quarters, a men's college game's halves, the World Cup's
-halves and extra time). An endpoint that names the period in play (NCAA football, the NCAA
-tournaments' `/games`) sends each period once the next one starts; one that does not (the NFL's,
-the World Cup's) sends them only at `FINAL`. The NCAA tournaments read the bracket for the games
+fields (the NFL's and college football's quarters, a men's college basketball game's halves, a
+women's quarters), for the games squares are played on by the owner's decision
+(`docs/CONTEST-TEMPLATE-GUIDELINES.md`, *Squares*): the NFL's playoffs, college football's playoff,
+bowls and title games, and the March Madness finals. No other slot is squares eligible, and no
+other league's periods are read. An endpoint that names the period in play (NCAA
+football, the NCAA tournaments' `/games`) sends each period once the next one starts; one that
+does not (the NFL's) sends them only at `FINAL`. The NCAA tournaments read the bracket for the games
 and `/ncaab/v1/games` or `/ncaaw/v1/games` (yesterday to tomorrow, by date) for the periods,
 joined on the vendor's game id. The writer stores them with the Game's score in the same write,
 and writes nothing when they have not changed. At `FINAL` they must fit the Game: as many periods
@@ -823,7 +826,11 @@ not, the Game's periods are cleared (so a squares pool waits rather than settles
 and `PERIOD_SCORES_DISAGREE` (WARNING, on the event and the provider's game id) is raised; the
 first sync whose periods fit writes them and resolves it. A root admin who waives the finding has
 entered the periods by hand as a one-off remediation (ADR 0013), and the sync then leaves them as
-they are. A decided Game whose periods change queues its Game's settling again, so a squares pool
+they are, live or final. A root admin's score at the end of a period on a synced Game (the
+period-score route, for a game whose feed sends its quarters only at the final whistle) takes the
+Game's periods over the same way: it leaves the Game's `PERIOD_SCORES_DISAGREE` finding waived with
+a note saying so, and reopening or resolving that finding hands the periods back to the feed. The
+final score is always the feed's. A decided Game whose periods change queues its Game's settling again, so a squares pool
 still waiting for its periods settles then, and raises `RESULT_CHANGED_AFTER_SETTLEMENT` when its
 slot has already completed (a root admin re-settles it).
 

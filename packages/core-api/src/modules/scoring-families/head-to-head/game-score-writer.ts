@@ -100,7 +100,7 @@ export interface GameScoreWriterDeps {
   eventParticipants: Pick<SportEventParticipantRepository, 'findByIds'>;
   mappings: Pick<ParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
   results: Pick<MatchResultService, 'recordResult'>;
-  /** Which of the event's PERIOD_SCORES_DISAGREE findings a root admin waived (#2476): read only for a final game whose periods do not fit. */
+  /** Which of the event's PERIOD_SCORES_DISAGREE findings a root admin waived (#2476): read once for the games with periods, whose periods are then the admin's. */
   findings: Pick<ProviderSyncFindingService, 'waivedValuesOfSource'>;
   /** The step every result writer takes before changing a COMPLETED slot's play (18.B): a decided Game's periods changing. */
   settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled'>;
@@ -310,20 +310,6 @@ export async function writeGameScores(
   };
 }
 
-/** What a sync does to a final Game's periods, by whether the feed's fit it (#2476). */
-export type PeriodRowsDecision = 'WRITE' | 'CLEAR' | 'LEAVE';
-
-/**
- * What a final Game's periods become (#2476): the feed's when they fit the Game, the feed being the
- * source; none when they do not, so a squares contest waits rather than settling on a wrong box;
- * and left as they are when a root admin waived the Game's finding, having entered them by hand
- * (the one-off remediation ADR 0013 allows).
- */
-export function periodRowsDecision(feedAgrees: boolean, findingWaived: boolean): PeriodRowsDecision {
-  if (feedAgrees) return 'WRITE';
-  return findingWaived ? 'LEAVE' : 'CLEAR';
-}
-
 /**
  * Whether a final game's periods fit its Game (#2476): as many periods of play as its slot's
  * period count, and every side's periods, overtime included, adding up to its final score.
@@ -348,11 +334,14 @@ interface GamePeriodsPlan {
 
 /**
  * Each placed game's periods (#2476), as the feed says they stand: those over while it is played,
- * every one once it is final where they fit the Game (`periodRowsDecision`), on the match's sides
- * through the same team mapping as its score. A Game whose periods are unchanged is not written;
- * neither is a game the feed sends no periods for, one whose teams are not the match's, one of a
- * slot kept by no period, or a decided Game the feed still calls in play. The event's waived
- * findings are read only when a final game's periods do not fit.
+ * and every one once it is final where they fit the Game, the feed being the source; none for a
+ * final whose periods do not fit, so a squares contest waits rather than settling on a wrong box.
+ * A Game whose PERIOD_SCORES_DISAGREE finding a root admin waived keeps its periods as the admin
+ * entered them, live or final (the one-off remediation ADR 0013 allows), until the finding is
+ * reopened or resolved. Each is on the match's sides through the same team mapping as its score.
+ * A Game whose periods are unchanged is not written; neither is a game the feed sends no periods
+ * for, one whose teams are not the match's, one of a slot kept by no period, or a decided Game the
+ * feed still calls in play. The event's waived findings are read once, for the games with periods.
  */
 async function gamePeriods(
   deps: GameScoreWriterDeps,
@@ -369,15 +358,20 @@ async function gamePeriods(
     if (!final && (feed.state !== ProviderGameState.IN_PROGRESS || stored?.status === MatchStatus.COMPLETED)) return [];
     return [{ placed: each, sides, periods: feed.periodScores, final, fits: final && periodsFit(feed, feed.periodScores, match) }];
   });
-  const disagree = candidates.filter((each) => each.final && !each.fits).map((each) => each.placed.feed.providerGameId);
-  const waived = disagree.length === 0
+  const waived = candidates.length === 0
     ? new Set<string>()
-    : await deps.findings.waivedValuesOfSource(deps.providerId, { kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, sportEventId, providerValues: disagree });
-  const plan: GamePeriodsPlan = { writes: [], decided: [], disagree, agree: candidates.filter((each) => each.fits).map((each) => each.placed.feed.providerGameId) };
-  for (const { placed: each, sides, periods, final, fits } of candidates) {
-    const decision = final ? periodRowsDecision(fits, waived.has(each.feed.providerGameId)) : 'WRITE';
-    if (decision === 'LEAVE') continue;
-    const kept = decision === 'CLEAR' ? [] : periods;
+    : await deps.findings.waivedValuesOfSource(deps.providerId, {
+      kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, sportEventId, providerValues: candidates.map((each) => each.placed.feed.providerGameId),
+    });
+  const feedOwned = candidates.filter((each) => !waived.has(each.placed.feed.providerGameId));
+  const plan: GamePeriodsPlan = {
+    writes: [],
+    decided: [],
+    disagree: feedOwned.filter((each) => each.final && !each.fits).map((each) => each.placed.feed.providerGameId),
+    agree: feedOwned.filter((each) => each.fits).map((each) => each.placed.feed.providerGameId),
+  };
+  for (const { placed: each, sides, periods, final, fits } of feedOwned) {
+    const kept = final && !fits ? [] : periods;
     const write: GamePeriodScoresWrite = {
       sportEventRoundMatchId: each.match.id,
       gameId: each.gameId,

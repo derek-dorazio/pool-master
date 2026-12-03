@@ -19,8 +19,8 @@ export interface FeedPeriods {
   state: ProviderGameState;
   /**
    * The period in play, numbered on from the last period of play into overtime, where the endpoint
-   * sends one: every earlier period is over. Absent for an endpoint with none (the NFL's, the World
-   * Cup's), whose periods are taken only once the game is FINAL.
+   * sends one: every earlier period is over. Absent for an endpoint with none (the NFL's), whose
+   * periods are taken only once the game is FINAL.
    */
   currentPeriod?: number | null;
   /** Its periods of play, in the order played. */

@@ -8,10 +8,6 @@ import {
   ncaaBracketGameSchema,
   ncaaBracketListSchema,
   ncaaBracketTeamSchema,
-  ncaabGameListSchema,
-  ncaabGameSchema,
-  ncaawGameListSchema,
-  ncaawGameSchema,
   ncaaTeamListSchema,
   ncaaTeamSchema,
   type NcaaTournamentLeague,
@@ -33,8 +29,8 @@ const leagues: Array<[
   name: string, league: NcaaTournamentLeague, code: 'ncaab' | 'ncaaw', prefix: 'NCAAB' | 'NCAAW', brackets: string[],
   gameSchema: z.ZodType, listSchema: z.ZodType, gamesGameSchema: z.ZodType, gamesListSchema: z.ZodType, gamesFiles: string[],
 ]> = [
-  ['men\'s', NCAA_MEN, 'ncaab', 'NCAAB', ['bracket-2025.json', 'bracket-2026-partial.json'], ncaabBracketGameSchema, ncaabBracketListSchema, ncaabGameSchema, ncaabGameListSchema, ['games-conference-tournament-2026.json', 'games-tournament-day-2027.json']],
-  ['women\'s', NCAA_WOMEN, 'ncaaw', 'NCAAW', ['bracket-2025.json'], ncaaBracketGameSchema, ncaaBracketListSchema, ncaawGameSchema, ncaawGameListSchema, ['games-conference-tournament-2026.json']],
+  ['men\'s', NCAA_MEN, 'ncaab', 'NCAAB', ['bracket-2025.json', 'bracket-2026-partial.json'], ncaabBracketGameSchema, ncaabBracketListSchema, NCAA_MEN.gameSchema, NCAA_MEN.gameListSchema, ['games-conference-tournament-2026.json', 'games-tournament-day-2027.json']],
+  ['women\'s', NCAA_WOMEN, 'ncaaw', 'NCAAW', ['bracket-2025.json'], ncaaBracketGameSchema, ncaaBracketListSchema, NCAA_WOMEN.gameSchema, NCAA_WOMEN.gameListSchema, ['games-conference-tournament-2026.json']],
 ];
 
 describe.each(leagues)('BALLDONTLIE NCAA %s tournament', (_name, league, code, prefix, brackets, gameSchema, listSchema, gamesGameSchema, gamesListSchema, gamesFiles) => {
