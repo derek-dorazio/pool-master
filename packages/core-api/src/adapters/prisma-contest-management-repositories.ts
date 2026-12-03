@@ -121,6 +121,23 @@ export class PrismaContestConfigTemplateRepository
     return row ? mapContestConfigTemplate(row) : null;
   }
 
+  async findOfferedContestTypes(sportLeagueIds: readonly string[]): Promise<Map<string, ContestType[]>> {
+    if (sportLeagueIds.length === 0) return new Map();
+    const rows = await this.prisma.contestConfigTemplate.findMany({
+      where: { sportLeagueId: { in: [...new Set(sportLeagueIds)] }, active: true },
+      select: { sportLeagueId: true, contestType: true },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }, { templateKey: 'asc' }],
+    });
+    const offered = new Map<string, ContestType[]>();
+    for (const row of rows) {
+      const types = offered.get(row.sportLeagueId) ?? [];
+      const { contestType } = row;
+      if (!types.includes(contestType)) types.push(contestType);
+      offered.set(row.sportLeagueId, types);
+    }
+    return offered;
+  }
+
   async list(input: {
     sportLeagueId?: string;
     slotDefinitionIds?: readonly string[];

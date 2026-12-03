@@ -172,6 +172,7 @@ export type {
   SportLeagueSeasonRepository,
   SeasonSlotWithEvent,
   CoverableSeasonSlotRow,
+  CurrentSeasonSlot,
   SyncedSlotsRecord,
   SeasonSlotGameChoices,
   NameMatchedSlotsRecord,
