@@ -331,6 +331,8 @@ export class UserService {
         action: 'userService.setStatus.forbidden',
         data: { userId: user.id, from: user.status, to: status },
       }, 'Rejected a status change only a root admin may make');
+      // A member's own routes only ask for ACTIVE or INACTIVE, so the one move refused here starts
+      // from SUSPENDED: the code names the suspension, as sign-in's refusal does.
       throw new UserOperationError(
         'This account is suspended. Only a root admin can change its status.',
         'ACCOUNT_SUSPENDED',
@@ -353,6 +355,10 @@ export class UserService {
       ? await this.users.update(user.id, { status })
       // One transaction, so the account is never out of ACTIVE with live refresh tokens.
       : await forgettingReads(ReadMemoKey.user, () => this.prisma.$transaction(async (tx) => {
+        // Behind the member's lock, as revokeSessions is, so a refresh in flight commits its new
+        // token first and is revoked with the rest (#1264). The status update would take the same
+        // row lock; taking it first says so, and keeps the order if the update ever moves.
+        await lockMemberRow(tx, user.id);
         await tx.user.update({ where: { id: user.id }, data: { status } });
         await revokeUserSessions(tx, user.id, keepRefreshToken);
       })).then(() => this.requireUser(user.id));
