@@ -35,10 +35,11 @@ export const RefreshSeasonPhaseStatusJobPayloadSchema = z.object({
   seasonPhaseId: z.string().min(1),
 });
 
-function competitionRefresh(jobs: Pick<BackgroundJobQueue, 'request'>, payload: RefreshSeasonCompetitionStatusJobPayload): BackgroundJobRequest {
-  const target = payload.of === SeasonCompetitionRefreshOf.COMPETITION ? payload.seasonCompetitionId
-    : payload.of === SeasonCompetitionRefreshOf.EVENT_FINALS ? payload.sportEventId
-      : payload.sportLeagueSeasonId;
+/**
+ * One refresh waiting per target: `target` is the id the payload names (a competition, or an
+ * event). Only the first-fill migration queues a whole Season's, in SQL.
+ */
+function competitionRefresh(jobs: Pick<BackgroundJobQueue, 'request'>, payload: RefreshSeasonCompetitionStatusJobPayload, target: string): BackgroundJobRequest {
   return jobs.request(BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS, payload, {
     dedupeKey: `${BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS}:${payload.of}:${target}`,
   });
@@ -54,7 +55,7 @@ export const refreshSeasonCompetitionStatusHandler: DomainEventHandler<typeof Do
     of: SeasonCompetitionRefreshOf.COMPETITION,
     sportLeagueId: event.sportLeagueId,
     seasonCompetitionId: event.seasonCompetitionId,
-  })],
+  }, event.seasonCompetitionId)],
 };
 
 /**
@@ -66,7 +67,7 @@ export const refreshSeasonCompetitionStatusHandler: DomainEventHandler<typeof Do
 export const refreshFinalChampionHandler: DomainEventHandler<typeof DomainEventType.MATCH_STATUS_CHANGED> = {
   key: 'refresh-final-champion',
   queues: [BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS],
-  jobs: (event, { queue }) => [competitionRefresh(queue, { of: SeasonCompetitionRefreshOf.EVENT_FINALS, sportEventId: event.sportEventId })],
+  jobs: (event, { queue }) => [competitionRefresh(queue, { of: SeasonCompetitionRefreshOf.EVENT_FINALS, sportEventId: event.sportEventId }, event.sportEventId)],
 };
 
 /** A Season competition that moved can move its phase: the phase is refreshed. */
