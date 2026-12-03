@@ -186,13 +186,27 @@ export const ROSTER_ROWS_AS_BEFORE_SEASON_TEAM: readonly string[] = [
 ];
 
 /**
+ * Cup weights as they were before 20c (#2023, migration 045300) took them out: the weight enum, a
+ * contest's own weight, NORMAL unless set, and the weight a finish was settled with. Rows already
+ * there take NORMAL.
+ */
+export const CUP_WEIGHTS_AS_BEFORE_REMOVAL: readonly string[] = [
+  'CREATE TYPE "PrismaCupWeight" AS ENUM (\'NORMAL\', \'BONUS\', \'DOUBLE\', \'NOT_COUNTED\')',
+  'ALTER TABLE "contests" ADD COLUMN "cup_weight" "PrismaCupWeight" NOT NULL DEFAULT \'NORMAL\'',
+  'ALTER TABLE "contest_squad_finishes" ADD COLUMN "weight" "PrismaCupWeight" NOT NULL DEFAULT \'NORMAL\'',
+  'ALTER TABLE "contest_squad_finishes" ALTER COLUMN "weight" DROP DEFAULT',
+];
+
+/**
  * The finishes as they were before 20b (#2022, migration 044700) made them a contest's squad
  * finishes: the league's year finishes, with their own `year` and settled time, keyed to the
  * contest by its id alone. A migration written before that puts this first, inside its rolled-back
  * transaction; rows already there take the moment of the put-back as their settled time. The
- * squad key is its plain id again, as #2335's league-scoped key came with it.
+ * squad key is its plain id again, as #2335's league-scoped key came with it. Cup weights are put
+ * back first, since they went after.
  */
 export const FINISHES_AS_BEFORE_CONTEST_SQUAD_FINISHES: readonly string[] = [
+  ...CUP_WEIGHTS_AS_BEFORE_REMOVAL,
   'ALTER TABLE "contest_squad_finishes" DROP CONSTRAINT "contest_squad_finishes_contest_fkey"',
   'DROP INDEX "contests_id_league_id_championship_year_key"',
   'ALTER TABLE "contest_squad_finishes" DROP CONSTRAINT "contest_squad_finishes_squad_fkey"',

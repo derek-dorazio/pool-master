@@ -16,7 +16,7 @@ import type {
   PendingDrawReceipts,
   ReminderCheck,
 } from '@poolmaster/shared/db';
-import { ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, type CupWeight, type ContestType, type SeasonSlotStatus, type SlotKind, type SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, type ContestType, type SeasonSlotStatus, type SlotKind, type SportEventStatus } from '@poolmaster/shared/domain';
 import { neverOpeningDraft } from './never-opening-draft';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import { lockContestRow, lockContestRowsAtOnce } from './contest-row-lock';
@@ -387,14 +387,6 @@ export class PrismaContestRepository implements ContestRepository {
     return forgettingReads(ReadMemoKey.contest, () => (jobs ? this.prisma.$transaction(move) : move(this.prisma)));
   }
 
-  async setCupWeight(id: string, cupWeight: Contest['cupWeight'], whileIn: readonly Contest['status'][]): Promise<boolean> {
-    const result = await forgettingReads(ReadMemoKey.contest, () => this.prisma.contest.updateMany({
-      where: { id, status: { in: [...whileIn] } },
-      data: { cupWeight },
-    }));
-    return result.count > 0;
-  }
-
   async replaceCoveredSlots(id: string, seasonSlotIds: readonly string[], whileIn: readonly Contest['status'][]): Promise<boolean> {
     // The contest row lock comes first, as every entry write and the draw take it (#644), so an
     // entry created meanwhile is either seen here or created after with the new events, and the
@@ -563,7 +555,6 @@ function mapToContest(row: {
   squaresDraw?: { drawnAt: Date } | null;
   openedAt: Date | null;
   endsAt: Date | null;
-  cupWeight: CupWeight;
   createdAt: Date;
   updatedAt: Date;
 }): Contest {
@@ -591,7 +582,6 @@ function mapToContest(row: {
       : undefined,
     sportLeagueSeasonId: row.sportLeagueSeasonId,
     championshipYear: row.championshipYear,
-    cupWeight: row.cupWeight,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };

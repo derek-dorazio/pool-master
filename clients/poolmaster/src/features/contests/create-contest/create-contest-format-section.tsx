@@ -1,32 +1,99 @@
 import { formatContestTypeName, ContestType, type SportDefinition, sportVocabulary } from '@poolmaster/shared/domain';
-import type { ContestConfigTemplateDto } from '@/lib/api';
-import { ChoiceCard, ChoiceCardText, FormSection, Text } from '@/features/shared/ui';
+import { displayString } from '@poolmaster/shared/display-strings';
+import type { ContestConfigTemplateDto, ContestOfferingDto } from '@/lib/api';
+import { ChoiceCard, ChoiceCardText, FormSection, Text, formatDateDisplay, useDisplayPreferences } from '@/features/shared/ui';
 import { formatChoicesFor, type CreatableContestType } from './create-contest-helpers';
 
+type CoveredOffering = Pick<ContestOfferingDto, 'endsAt' | 'label' | 'startingSlotId' | 'startsAt' | 'teams'>;
+
+/** What an offering covers, as the API says it: its slots' name, their dates and the teams playing. */
+function OfferingCoverage({ offering }: { offering: CoveredOffering }) {
+  const displayPreferences = useDisplayPreferences();
+  const dates = offering.startsAt === null
+    ? null
+    : [offering.startsAt, offering.endsAt ?? offering.startsAt].map((date) => formatDateDisplay(date, displayPreferences));
+  return (
+    <span className="min-w-0 flex-1">
+      <Text size="inherit" tone="inherit" weight="semibold">{offering.label}</Text>
+      {dates === null ? null : (
+        <Text className="block" variant="caption">{dates[0] === dates[1] ? dates[0] : displayString('word.dateRange', { first: dates[0], last: dates[1] })}</Text>
+      )}
+      {offering.teams.length === 0 ? null : (
+        <Text className="block line-clamp-2" variant="caption">{offering.teams.map((team) => team.name).join(', ')}</Text>
+      )}
+    </span>
+  );
+}
+
 /**
- * Create contest, step 2: the sport's formats, one card each, then the presets of the chosen
- * format to start from, and Custom for rules typed by hand.
+ * The slots a contest of the chosen setup covers (#2020): one line when it can start at one slot
+ * only, else a card for each slot it can start at.
+ */
+function CoversChoice({
+  offerings,
+  onSelect,
+  selected,
+}: {
+  offerings: readonly CoveredOffering[];
+  onSelect: (startingSlotId: string) => void;
+  selected: CoveredOffering | null;
+}) {
+  if (selected === null) {
+    return null;
+  }
+  return (
+    <div className="grid gap-2" data-testid="create-contest-covers">
+      <Text variant="meta">Covers</Text>
+      {offerings.length < 2 ? <OfferingCoverage offering={selected} /> : (
+        <div aria-label="Covers" className="grid gap-2 md:grid-cols-2" role="radiogroup">
+          {offerings.map((offering) => (
+            <ChoiceCard
+              isSelected={offering.startingSlotId === selected.startingSlotId}
+              key={offering.startingSlotId}
+              onSelect={() => onSelect(offering.startingSlotId)}
+              testId={`contest-covers-${offering.startingSlotId}`}
+            >
+              <OfferingCoverage offering={offering} />
+            </ChoiceCard>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Create contest, step 2: the formats that can open on the chosen event, one card each, then the
+ * presets of the chosen format to start from, and what a contest of it covers.
  */
 export function CreateContestFormatSection({
   isBudgetUnavailable,
   onSelectFormat,
   onSelectPreset,
+  onSelectStartingSlot,
   presets,
+  selectedOffering,
   selectedTemplateId,
   contestType,
   offeredContestTypes,
   sportDefinition,
+  templateOfferings,
 }: {
   /** The chosen event has no prices yet, so a budget contest cannot run on it. */
   isBudgetUnavailable: boolean;
   onSelectFormat: (format: CreatableContestType) => void;
   onSelectPreset: (templateId: string) => void;
+  onSelectStartingSlot: (startingSlotId: string) => void;
   presets: readonly Pick<ContestConfigTemplateDto, 'description' | 'id' | 'name' | 'templateKey'>[];
+  /** The offering the contest is made from: the chosen preset on the chosen event, at its chosen start. */
+  selectedOffering: CoveredOffering | null;
   selectedTemplateId: string;
   contestType: ContestType;
-  /** The contest types the sport offers, from the API (#2020). */
+  /** The formats that can open on the chosen event, from the league's offerings (#2020). */
   offeredContestTypes: readonly ContestType[];
   sportDefinition: SportDefinition;
+  /** The chosen preset's offerings on the event: one for each slot it can start at. */
+  templateOfferings: readonly CoveredOffering[];
 }) {
   const { participant } = sportVocabulary(sportDefinition);
   return (
@@ -79,6 +146,7 @@ export function CreateContestFormatSection({
           ))}
         </div>
       </div>
+      <CoversChoice offerings={templateOfferings} onSelect={onSelectStartingSlot} selected={selectedOffering} />
     </FormSection>
   );
 }

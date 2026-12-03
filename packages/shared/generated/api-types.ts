@@ -213,7 +213,7 @@ export interface paths {
         post?: never;
         /**
          * Permanently delete an inactive user
-         * @description Removes the user row and the user-owned data that references it, in one transaction. Self-delete and admin-delete are ONE operation (A6). Gated: the account must already be inactive — the one place isActive is a write precondition rather than a read filter (A9) — the exact email must be confirmed, no league-scoped data may remain, and the last root admin cannot be removed.
+         * @description Removes the user row and the user-owned data that references it, in one transaction. Self-delete and admin-delete are ONE operation (A6). Gated: the account must not be ACTIVE — the one place the status is a write precondition rather than a read filter (A9) — the exact email must be confirmed, no league-scoped data may remain, and the last root admin cannot be removed.
          */
         delete: operations["deleteUser"];
         options?: never;
@@ -375,8 +375,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Disable a user
-         * @description Sets isActive = false and revokes every live session, atomically, except, when you inactivate yourself, the cookie session you did it from (A9: an inactive account may still sign in to reactivate or delete itself). Self-inactivation and admin-disable are ONE operation (A6). Idempotent: already inactive succeeds unchanged. Rejected for the last remaining active root admin.
+         * Leave the site
+         * @description Moves your own account from ACTIVE to INACTIVE and revokes every live session, atomically, except the cookie session you did it from (A9: an inactive account may still sign in to come back or delete itself). Your own account only: another account answers 403 USER_WRITE_FORBIDDEN, and a root admin sets it with setUserStatus. Idempotent: already inactive succeeds unchanged. A suspended account answers 403 ACCOUNT_SUSPENDED. Rejected for the last remaining active root admin.
          */
         post: operations["disableUser"];
         delete?: never;
@@ -395,10 +395,30 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Enable a user
-         * @description Sets isActive = true. Self-reactivation and admin-enable are ONE operation (A6). Idempotent. Re-enabling yourself rotates a fresh session so the account is immediately usable.
+         * Come back to the site
+         * @description Moves your own account from INACTIVE to ACTIVE and rotates a fresh session so it is immediately usable. Your own account only: another account answers 403 USER_WRITE_FORBIDDEN, and a root admin sets it with setUserStatus. Idempotent. A suspended account answers 403 ACCOUNT_SUSPENDED.
          */
         post: operations["enableUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{userId}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a user's status
+         * @description Root admin only (#2415): sets any account to ACTIVE, INACTIVE or SUSPENDED. Leaving ACTIVE revokes every live session of the account in the same transaction, so a suspension takes effect at once; a suspended account cannot sign in, refresh a session or make any request until a root admin sets it back. Idempotent. Rejected for the last remaining active root admin.
+         */
+        put: operations["setUserStatus"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -714,7 +734,7 @@ export interface paths {
         };
         /**
          * List a league's outstanding invitations
-         * @description Lists the league's outstanding invitations, newest first: every PENDING email invite and join link, plus email invites that expired without being accepted, each email invite with where its latest email stands. Accepted and cancelled invitations are not listed. Commissioner only.
+         * @description Lists the league's outstanding invitations, newest first: every email invite and join link not yet accepted or cancelled, each with its status worked out by the API (EXPIRED once past its expiresAt), and each email invite with where its latest email stands. Accepted and cancelled invitations are not listed. Commissioner only.
          */
         get: operations["listLeagueInvitations"];
         put?: never;
@@ -1096,7 +1116,7 @@ export interface paths {
         };
         /**
          * List co-owner invitations for a league
-         * @description Returns pending and historical co-owner invitations visible to the current commissioner, active squad owner, or root admin.
+         * @description Returns pending and historical co-owner invitations: every team's to a league commissioner or root admin, and an active squad owner their own team's. 403 `SQUAD_OWNER_REQUIRED` for a league member who owns no active squad.
          */
         get: operations["listSquadOwnerInvitations"];
         put?: never;
@@ -1159,7 +1179,7 @@ export interface paths {
         post?: never;
         /**
          * Revoke a pending co-owner invitation
-         * @description Revokes a pending co-owner invitation so it can no longer be accepted. Active squad owners, league commissioners, and root admins may revoke invitations in their allowed scope.
+         * @description Revokes a pending co-owner invitation so it can no longer be accepted. A league commissioner or root admin may revoke any of the league's; an active squad owner only their own team's (403 `SQUAD_OWNER_SCOPE_FORBIDDEN` for another team's, 404 `SQUAD_OWNER_INVITATION_NOT_FOUND` for one not in the league).
          */
         delete: operations["revokeSquadOwnerInvitation"];
         options?: never;
@@ -1384,7 +1404,7 @@ export interface paths {
         };
         /**
          * List what a contest can be made of now
-         * @description Every active template, of one sport league or all, with the Season slots of its league's current Season a contest made from it would cover now (#2020): its label, suggested name, dates, whether it can open now, and its default scoring. Create contest sends an offering's templateId, contestType, sportEventId and startingSlotId. An offering that can no longer open is left out. Commissioner only. Three reads, however many templates, slots and events.
+         * @description Every active template, of one sport league or all, with the Season slots of its league's current Season a contest made from it would cover now (#2020): its label, suggested name, dates, the teams seated in its slots' games, whether it can open now, and its default scoring; and each of their events once, with the name of its next slot still to start, for its card. Create contest sends an offering's templateId, contestType, sportEventId and startingSlotId, and starts from its suggested name. An offering that can no longer open is left out. Commissioner only. Five reads, however many templates, slots and events.
          */
         get: operations["listContestOfferings"];
         put?: never;
@@ -1468,26 +1488,6 @@ export interface paths {
          * @description Changes the events a contest covers and its starting slot (#2014), and returns it as getContestConfiguration does. Commissioner only, and only while the contest is in Set up (DRAFT): from the moment it opens its coverage is fixed. The covered Season slots are resolved again from the contest's template, as at create, and the events are checked as at create (released, field loaded, not started, the contest's sport league and Season, the rules fit them).
          */
         put: operations["setContestCoverage"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/leagues/{id}/contest-management/contests/{contestId}/cup-weight": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Set how much a contest counts toward its cup
-         * @description Sets how much the contest counts toward its sports league cup and the league championship (#841) and returns it as getContestConfiguration does. Commissioner only. Allowed while the contest is DRAFT, OPEN or ACTIVE; once it is COMPLETED its weight is fixed, because the championship keeps the points it earned at settlement. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has CUP_SETTINGS (root admins too).
-         */
-        put: operations["setContestCupWeight"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1920,7 +1920,7 @@ export interface paths {
         };
         /**
          * List the perpetual trophies
-         * @description The league's perpetual trophies, worked out on read: one for each contest of one event it has run in two or more years, on the same slot definitions and the same way of picking (by template from #2024), with a plate per year naming its 1st place squads (none for a contest that went final with nobody placed). A week of games (several games, one round, none sending its winner on, such as an NFL regular-season week) earns none, and contests not counted are left out. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has TROPHY_SHELF (root admins too).
+         * @description The league's perpetual trophies, worked out on read and never stored: one per contest setup (template) it has run, and for a ONE_SLOT setup per set of slots its contests cover, from its first Season, with a plate per Season naming its winners (1st place squads; for squares, the squad holding the final-score box; none for a contest that went final with nobody placed). A ONE_SLOT contest on a slot that awards no trophy (a week, an early round) earns none; a bracket and a season-long pool always do. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has TROPHY_SHELF (root admins too).
          */
         get: operations["listPerpetualTrophies"];
         put?: never;
@@ -4420,8 +4420,11 @@ export interface components {
             firstName: string;
             /** @description Last name shown in account and member-management surfaces. */
             lastName: string;
-            /** @description Whether the account is currently active for normal sign-in and product usage. */
-            isActive: boolean;
+            /**
+             * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+             * @enum {string}
+             */
+            status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
             /** @description Whether the user has platform-level root-admin access. */
             isRootAdmin: boolean;
             /**
@@ -4463,8 +4466,11 @@ export interface components {
                 firstName: string;
                 /** @description Last name shown in account and member-management surfaces. */
                 lastName: string;
-                /** @description Whether the account is currently active for normal sign-in and product usage. */
-                isActive: boolean;
+                /**
+                 * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                 /** @description Whether the user has platform-level root-admin access. */
                 isRootAdmin: boolean;
                 /**
@@ -4554,6 +4560,19 @@ export interface components {
             /** @description Whether the target user should hold the platform-level root-admin role after the change. */
             isRootAdmin: boolean;
         };
+        /** @description Root-admin status-change payload. */
+        SetUserStatusRequest: {
+            /**
+             * @description The status the account should have after the change. Root admin only.
+             * @enum {string}
+             */
+            status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+        };
+        /**
+         * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+         * @enum {string}
+         */
+        UserStatus: "ACTIVE" | "INACTIVE" | "SUSPENDED";
         /** @description Session-revocation response. */
         RevokeUserSessionsResponse: {
             /** @description How many live sessions were revoked. */
@@ -4640,8 +4659,11 @@ export interface components {
                 firstName: string;
                 /** @description Last name shown in account and member-management surfaces. */
                 lastName: string;
-                /** @description Whether the account is currently active for normal sign-in and product usage. */
-                isActive: boolean;
+                /**
+                 * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                 /** @description Whether the user has platform-level root-admin access. */
                 isRootAdmin: boolean;
                 /**
@@ -5703,8 +5725,11 @@ export interface components {
                 firstName: string;
                 /** @description Last name shown in account and member-management surfaces. */
                 lastName: string;
-                /** @description Whether the account is currently active for normal sign-in and product usage. */
-                isActive: boolean;
+                /**
+                 * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                 /** @description Whether the user has platform-level root-admin access. */
                 isRootAdmin: boolean;
                 /**
@@ -5775,8 +5800,11 @@ export interface components {
                 firstName: string;
                 /** @description Last name shown in account and member-management surfaces. */
                 lastName: string;
-                /** @description Whether the account is currently active for normal sign-in and product usage. */
-                isActive: boolean;
+                /**
+                 * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                 /** @description Whether the user has platform-level root-admin access. */
                 isRootAdmin: boolean;
                 /**
@@ -5881,8 +5909,11 @@ export interface components {
                     firstName: string;
                     /** @description Last name shown in account and member-management surfaces. */
                     lastName: string;
-                    /** @description Whether the account is currently active for normal sign-in and product usage. */
-                    isActive: boolean;
+                    /**
+                     * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -5990,8 +6021,11 @@ export interface components {
                         firstName: string;
                         /** @description Last name shown in account and member-management surfaces. */
                         lastName: string;
-                        /** @description Whether the account is currently active for normal sign-in and product usage. */
-                        isActive: boolean;
+                        /**
+                         * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                         * @enum {string}
+                         */
+                        status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                         /** @description Whether the user has platform-level root-admin access. */
                         isRootAdmin: boolean;
                         /**
@@ -6099,8 +6133,11 @@ export interface components {
                         firstName: string;
                         /** @description Last name shown in account and member-management surfaces. */
                         lastName: string;
-                        /** @description Whether the account is currently active for normal sign-in and product usage. */
-                        isActive: boolean;
+                        /**
+                         * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                         * @enum {string}
+                         */
+                        status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                         /** @description Whether the user has platform-level root-admin access. */
                         isRootAdmin: boolean;
                         /**
@@ -6180,8 +6217,11 @@ export interface components {
                     firstName: string;
                     /** @description Last name shown in account and member-management surfaces. */
                     lastName: string;
-                    /** @description Whether the account is currently active for normal sign-in and product usage. */
-                    isActive: boolean;
+                    /**
+                     * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -6492,8 +6532,11 @@ export interface components {
                 firstName: string;
                 /** @description Last name shown in account and member-management surfaces. */
                 lastName: string;
-                /** @description Whether the account is currently active for normal sign-in and product usage. */
-                isActive: boolean;
+                /**
+                 * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                 /** @description Whether the user has platform-level root-admin access. */
                 isRootAdmin: boolean;
                 /**
@@ -6532,6 +6575,11 @@ export interface components {
          * @enum {string}
          */
         EmailSkipReason: "EMAIL_DISABLED" | "TEMPLATE_DISABLED" | "NOT_ALLOWED_IN_ENVIRONMENT" | "SUPPRESSED" | "OPTED_OUT" | "NOT_IN_PLAN";
+        /**
+         * @description Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
+         * @enum {string}
+         */
+        InvitationState: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
         /** @description Invitation record returned from commissioner invite-management APIs. */
         LeagueInvitationDto: {
             /** @description Invitation record identifier. */
@@ -6548,7 +6596,7 @@ export interface components {
              */
             inviteType: "EMAIL" | "LINK";
             /**
-             * @description Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED.
+             * @description Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
              * @enum {string}
              */
             status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
@@ -6598,7 +6646,7 @@ export interface components {
                 /** @description Invitation code currently being previewed. */
                 inviteCode: string;
                 /**
-                 * @description Current invitation lifecycle state.
+                 * @description Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
                  * @enum {string}
                  */
                 status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
@@ -6809,8 +6857,11 @@ export interface components {
                     firstName: string;
                     /** @description Last name shown in account and member-management surfaces. */
                     lastName: string;
-                    /** @description Whether the account is currently active for normal sign-in and product usage. */
-                    isActive: boolean;
+                    /**
+                     * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -6861,8 +6912,11 @@ export interface components {
                     firstName: string;
                     /** @description Last name shown in account and member-management surfaces. */
                     lastName: string;
-                    /** @description Whether the account is currently active for normal sign-in and product usage. */
-                    isActive: boolean;
+                    /**
+                     * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -7035,8 +7089,11 @@ export interface components {
                     firstName: string;
                     /** @description Last name shown in account and member-management surfaces. */
                     lastName: string;
-                    /** @description Whether the account is currently active for normal sign-in and product usage. */
-                    isActive: boolean;
+                    /**
+                     * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -7112,8 +7169,11 @@ export interface components {
                     firstName: string;
                     /** @description Last name shown in account and member-management surfaces. */
                     lastName: string;
-                    /** @description Whether the account is currently active for normal sign-in and product usage. */
-                    isActive: boolean;
+                    /**
+                     * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -7190,8 +7250,11 @@ export interface components {
                     firstName: string;
                     /** @description Last name shown in account and member-management surfaces. */
                     lastName: string;
-                    /** @description Whether the account is currently active for normal sign-in and product usage. */
-                    isActive: boolean;
+                    /**
+                     * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -7239,7 +7302,7 @@ export interface components {
                  */
                 inviteType: "EMAIL" | "LINK";
                 /**
-                 * @description Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED.
+                 * @description Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
                  * @enum {string}
                  */
                 status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
@@ -7305,7 +7368,7 @@ export interface components {
                  */
                 inviteType: "EMAIL" | "LINK";
                 /**
-                 * @description Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED.
+                 * @description Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
                  * @enum {string}
                  */
                 status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
@@ -7351,7 +7414,7 @@ export interface components {
         };
         /** @description Commissioner list of a league's pending invitations. */
         ListLeagueInvitationsResponse: {
-            /** @description The league's outstanding invitations, newest first: every PENDING invitation (email invites not yet accepted, join links not yet cancelled or used up), plus email invites that went EXPIRED without being accepted. An email invite past its expiresAt stays listed until it is accepted or cancelled; Resend Invite renews it. */
+            /** @description The league's outstanding invitations, newest first: every invitation not yet accepted, cancelled or used up, email invite or join link. One past its expiresAt is listed with status EXPIRED until it is accepted or cancelled; Resend Invite renews an email invite. */
             invitations: {
                 /** @description Invitation record identifier. */
                 id: string;
@@ -7367,7 +7430,7 @@ export interface components {
                  */
                 inviteType: "EMAIL" | "LINK";
                 /**
-                 * @description Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED.
+                 * @description Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
                  * @enum {string}
                  */
                 status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
@@ -7429,7 +7492,7 @@ export interface components {
                  */
                 inviteType: "EMAIL" | "LINK";
                 /**
-                 * @description Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED.
+                 * @description Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
                  * @enum {string}
                  */
                 status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
@@ -7538,7 +7601,10 @@ export interface components {
             /** Format: email */
             email: string;
             inviteCode: string;
-            /** @enum {string} */
+            /**
+             * @description Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
+             * @enum {string}
+             */
             status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
             /**
              * Format: uuid
@@ -7590,7 +7656,10 @@ export interface components {
                 /** Format: email */
                 email: string;
                 inviteCode: string;
-                /** @enum {string} */
+                /**
+                 * @description Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
+                 * @enum {string}
+                 */
                 status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
                 /**
                  * Format: uuid
@@ -7642,7 +7711,10 @@ export interface components {
                 /** Format: email */
                 email: string;
                 inviteCode: string;
-                /** @enum {string} */
+                /**
+                 * @description Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
+                 * @enum {string}
+                 */
                 status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
                 /**
                  * Format: uuid
@@ -7686,7 +7758,10 @@ export interface components {
         TeamOwnerInvitationPreviewResponse: {
             invitation: {
                 inviteCode: string;
-                /** @enum {string} */
+                /**
+                 * @description Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
+                 * @enum {string}
+                 */
                 status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
                 league: {
                     /** Format: uuid */
@@ -11264,12 +11339,22 @@ export interface components {
             providerLeagueCode: string;
             providerLeagueName: string;
             /**
-             * @description How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.
+             * @description How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then SEASON_PLACE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.
              * @enum {string}
              */
-            matchType: "PROVIDER_CODE" | "NAME_PATTERN" | "DATE_WINDOW" | "CALENDAR_WEEK" | "REST_OF_PHASE";
-            /** @description The adapter's code (REG:5, POST:3) or the normalized tournament name a game is matched on; null for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window. */
+            matchType: "PROVIDER_CODE" | "SEASON_PLACE" | "NAME_PATTERN" | "DATE_WINDOW" | "CALENDAR_WEEK" | "REST_OF_PHASE";
+            /** @description The vendor id (PROVIDER_CODE) or the normalized tournament name (NAME_PATTERN) a game is matched on; null for SEASON_PLACE, which matches by `providerSeasonPlace`, for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window. */
             providerValue: string | null;
+            /** @description A SEASON_PLACE mapping's season type and place; null for every other match type. */
+            providerSeasonPlace: {
+                /**
+                 * @description The part of its season the provider puts the slot's games in.
+                 * @enum {string}
+                 */
+                seasonType: "REGULAR_SEASON" | "PLAY_IN" | "POSTSEASON";
+                /** @description The provider's own week or round within that season type; null where it places the games by season type alone (a play-in). */
+                place: number | null;
+            } | null;
         };
         /** @description One slot definition: a week, a knockout round or a recurring tournament. Seasons, events and contest templates link on it. */
         SportLeagueSlotDefinitionDto: {
@@ -11319,12 +11404,22 @@ export interface components {
                 providerLeagueCode: string;
                 providerLeagueName: string;
                 /**
-                 * @description How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.
+                 * @description How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then SEASON_PLACE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.
                  * @enum {string}
                  */
-                matchType: "PROVIDER_CODE" | "NAME_PATTERN" | "DATE_WINDOW" | "CALENDAR_WEEK" | "REST_OF_PHASE";
-                /** @description The adapter's code (REG:5, POST:3) or the normalized tournament name a game is matched on; null for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window. */
+                matchType: "PROVIDER_CODE" | "SEASON_PLACE" | "NAME_PATTERN" | "DATE_WINDOW" | "CALENDAR_WEEK" | "REST_OF_PHASE";
+                /** @description The vendor id (PROVIDER_CODE) or the normalized tournament name (NAME_PATTERN) a game is matched on; null for SEASON_PLACE, which matches by `providerSeasonPlace`, for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window. */
                 providerValue: string | null;
+                /** @description A SEASON_PLACE mapping's season type and place; null for every other match type. */
+                providerSeasonPlace: {
+                    /**
+                     * @description The part of its season the provider puts the slot's games in.
+                     * @enum {string}
+                     */
+                    seasonType: "REGULAR_SEASON" | "PLAY_IN" | "POSTSEASON";
+                    /** @description The provider's own week or round within that season type; null where it places the games by season type alone (a play-in). */
+                    place: number | null;
+                } | null;
             }[];
         };
         /** @description One competition of a phase (#2153): what the phase's slots are played as. No contest crosses competitions. */
@@ -11388,12 +11483,22 @@ export interface components {
                     providerLeagueCode: string;
                     providerLeagueName: string;
                     /**
-                     * @description How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.
+                     * @description How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then SEASON_PLACE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.
                      * @enum {string}
                      */
-                    matchType: "PROVIDER_CODE" | "NAME_PATTERN" | "DATE_WINDOW" | "CALENDAR_WEEK" | "REST_OF_PHASE";
-                    /** @description The adapter's code (REG:5, POST:3) or the normalized tournament name a game is matched on; null for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window. */
+                    matchType: "PROVIDER_CODE" | "SEASON_PLACE" | "NAME_PATTERN" | "DATE_WINDOW" | "CALENDAR_WEEK" | "REST_OF_PHASE";
+                    /** @description The vendor id (PROVIDER_CODE) or the normalized tournament name (NAME_PATTERN) a game is matched on; null for SEASON_PLACE, which matches by `providerSeasonPlace`, for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window. */
                     providerValue: string | null;
+                    /** @description A SEASON_PLACE mapping's season type and place; null for every other match type. */
+                    providerSeasonPlace: {
+                        /**
+                         * @description The part of its season the provider puts the slot's games in.
+                         * @enum {string}
+                         */
+                        seasonType: "REGULAR_SEASON" | "PLAY_IN" | "POSTSEASON";
+                        /** @description The provider's own week or round within that season type; null where it places the games by season type alone (a play-in). */
+                        place: number | null;
+                    } | null;
                 }[];
             }[];
         };
@@ -11466,12 +11571,22 @@ export interface components {
                         providerLeagueCode: string;
                         providerLeagueName: string;
                         /**
-                         * @description How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.
+                         * @description How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then SEASON_PLACE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.
                          * @enum {string}
                          */
-                        matchType: "PROVIDER_CODE" | "NAME_PATTERN" | "DATE_WINDOW" | "CALENDAR_WEEK" | "REST_OF_PHASE";
-                        /** @description The adapter's code (REG:5, POST:3) or the normalized tournament name a game is matched on; null for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window. */
+                        matchType: "PROVIDER_CODE" | "SEASON_PLACE" | "NAME_PATTERN" | "DATE_WINDOW" | "CALENDAR_WEEK" | "REST_OF_PHASE";
+                        /** @description The vendor id (PROVIDER_CODE) or the normalized tournament name (NAME_PATTERN) a game is matched on; null for SEASON_PLACE, which matches by `providerSeasonPlace`, for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window. */
                         providerValue: string | null;
+                        /** @description A SEASON_PLACE mapping's season type and place; null for every other match type. */
+                        providerSeasonPlace: {
+                            /**
+                             * @description The part of its season the provider puts the slot's games in.
+                             * @enum {string}
+                             */
+                            seasonType: "REGULAR_SEASON" | "PLAY_IN" | "POSTSEASON";
+                            /** @description The provider's own week or round within that season type; null where it places the games by season type alone (a play-in). */
+                            place: number | null;
+                        } | null;
                     }[];
                 }[];
             }[];
@@ -11547,12 +11662,22 @@ export interface components {
                             providerLeagueCode: string;
                             providerLeagueName: string;
                             /**
-                             * @description How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.
+                             * @description How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then SEASON_PLACE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.
                              * @enum {string}
                              */
-                            matchType: "PROVIDER_CODE" | "NAME_PATTERN" | "DATE_WINDOW" | "CALENDAR_WEEK" | "REST_OF_PHASE";
-                            /** @description The adapter's code (REG:5, POST:3) or the normalized tournament name a game is matched on; null for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window. */
+                            matchType: "PROVIDER_CODE" | "SEASON_PLACE" | "NAME_PATTERN" | "DATE_WINDOW" | "CALENDAR_WEEK" | "REST_OF_PHASE";
+                            /** @description The vendor id (PROVIDER_CODE) or the normalized tournament name (NAME_PATTERN) a game is matched on; null for SEASON_PLACE, which matches by `providerSeasonPlace`, for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window. */
                             providerValue: string | null;
+                            /** @description A SEASON_PLACE mapping's season type and place; null for every other match type. */
+                            providerSeasonPlace: {
+                                /**
+                                 * @description The part of its season the provider puts the slot's games in.
+                                 * @enum {string}
+                                 */
+                                seasonType: "REGULAR_SEASON" | "PLAY_IN" | "POSTSEASON";
+                                /** @description The provider's own week or round within that season type; null where it places the games by season type alone (a play-in). */
+                                place: number | null;
+                            } | null;
                         }[];
                     }[];
                 }[];
@@ -15626,6 +15751,26 @@ export interface components {
                 };
             };
         };
+        /** @description A team seated in an offering's games. */
+        ContestOfferingTeamDto: {
+            /**
+             * Format: uuid
+             * @description The team (ParticipantDto.id).
+             */
+            participantId: string;
+            /** @description Its name. */
+            name: string;
+        };
+        /** @description An event the offerings are made on, as its card reads it. */
+        ContestOfferingEventDto: {
+            /**
+             * Format: uuid
+             * @description The event (SportEventDto.id) an offering is made on.
+             */
+            sportEventId: string;
+            /** @description The name of its next slot still to start ("Divisional round"); null when none is ahead. */
+            nextSlotName: string | null;
+        };
         /** @description A template plus the Season slots a contest made from it would cover now (#2020). Computed on each read, never stored. */
         ContestOfferingDto: {
             /**
@@ -15737,6 +15882,16 @@ export interface components {
                 /** @enum {string} */
                 scoringDefinition: "SQUARES_PERIOD_WIN";
             };
+            /** @description The teams seated in its covered slots' games, each once, in play order: empty until a game has a team, and for an event of individuals such as a golf round. */
+            teams: {
+                /**
+                 * Format: uuid
+                 * @description The team (ParticipantDto.id).
+                 */
+                participantId: string;
+                /** @description Its name. */
+                name: string;
+            }[];
         };
         /** @description Narrows a league's offerings. */
         ListContestOfferingsQuery: {
@@ -15859,6 +16014,26 @@ export interface components {
                     /** @enum {string} */
                     scoringDefinition: "SQUARES_PERIOD_WIN";
                 };
+                /** @description The teams seated in its covered slots' games, each once, in play order: empty until a game has a team, and for an event of individuals such as a golf round. */
+                teams: {
+                    /**
+                     * Format: uuid
+                     * @description The team (ParticipantDto.id).
+                     */
+                    participantId: string;
+                    /** @description Its name. */
+                    name: string;
+                }[];
+            }[];
+            /** @description Each event the offerings are made on, once, in the offerings' order, with its next slot still to start. */
+            events: {
+                /**
+                 * Format: uuid
+                 * @description The event (SportEventDto.id) an offering is made on.
+                 */
+                sportEventId: string;
+                /** @description The name of its next slot still to start ("Divisional round"); null when none is ahead. */
+                nextSlotName: string | null;
             }[];
         };
         /** @description One inherited event tier and its participant assignments. */
@@ -16166,11 +16341,6 @@ export interface components {
              * @enum {string|null}
              */
             openBlockedBy: "EVENT_STARTED" | "FIELD_NOT_DECIDED" | null;
-            /**
-             * @description How much the contest counts toward its cup and the league championship (#841): NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Fixed once the contest is COMPLETED.
-             * @enum {string}
-             */
-            cupWeight: "NORMAL" | "BONUS" | "DOUBLE" | "NOT_COUNTED";
             /**
              * Format: date-time
              * @description When the contest was created.
@@ -16762,11 +16932,6 @@ export interface components {
                  * @enum {string|null}
                  */
                 openBlockedBy: "EVENT_STARTED" | "FIELD_NOT_DECIDED" | null;
-                /**
-                 * @description How much the contest counts toward its cup and the league championship (#841): NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Fixed once the contest is COMPLETED.
-                 * @enum {string}
-                 */
-                cupWeight: "NORMAL" | "BONUS" | "DOUBLE" | "NOT_COUNTED";
                 /**
                  * Format: date-time
                  * @description When the contest was created.
@@ -18342,14 +18507,6 @@ export interface components {
             isOpen?: boolean;
             /** @description Whether the slot's picks are shown to the whole league (#2016): from its close once the contest is live, at once after a draw, and on a final contest. Present on the one-contest read only. */
             isRevealed?: boolean;
-        };
-        /** @description Request payload for setting how much a contest counts toward its cup and the championship. */
-        SetContestCupWeightRequest: {
-            /**
-             * @description How much the contest counts toward its cup and the league championship: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all.
-             * @enum {string}
-             */
-            cupWeight: "NORMAL" | "BONUS" | "DOUBLE" | "NOT_COUNTED";
         };
         /** @description An entry's status on one covered slot of its contest (#2016): "submit week 6". Pick'em and survivor entries have one per covered slot; every other entry one, for its contest's first covered slot. */
         ContestEntrySlotDto: {
@@ -26127,12 +26284,7 @@ export interface components {
             /** @enum {string} */
             contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
             /**
-             * @description How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
-             * @enum {string}
-             */
-            cupWeight: "NORMAL" | "BONUS" | "DOUBLE" | "NOT_COUNTED";
-            /**
-             * @description COUNTED: final with places, which earned points. NOT_COUNTED: its weight is not counted. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
+             * @description COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
              * @enum {string}
              */
             count: "COUNTED" | "NOT_COUNTED" | "NO_RESULT" | "NOT_FINAL" | "AFTER_CROWNING";
@@ -26226,12 +26378,7 @@ export interface components {
                 /** @enum {string} */
                 contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
                 /**
-                 * @description How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
-                 * @enum {string}
-                 */
-                cupWeight: "NORMAL" | "BONUS" | "DOUBLE" | "NOT_COUNTED";
-                /**
-                 * @description COUNTED: final with places, which earned points. NOT_COUNTED: its weight is not counted. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
+                 * @description COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
                  * @enum {string}
                  */
                 count: "COUNTED" | "NOT_COUNTED" | "NO_RESULT" | "NOT_FINAL" | "AFTER_CROWNING";
@@ -26328,12 +26475,7 @@ export interface components {
                     /** @enum {string} */
                     contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
                     /**
-                     * @description How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
-                     * @enum {string}
-                     */
-                    cupWeight: "NORMAL" | "BONUS" | "DOUBLE" | "NOT_COUNTED";
-                    /**
-                     * @description COUNTED: final with places, which earned points. NOT_COUNTED: its weight is not counted. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
+                     * @description COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
                      * @enum {string}
                      */
                     count: "COUNTED" | "NOT_COUNTED" | "NO_RESULT" | "NOT_FINAL" | "AFTER_CROWNING";
@@ -26431,12 +26573,7 @@ export interface components {
                     /** @enum {string} */
                     contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
                     /**
-                     * @description How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
-                     * @enum {string}
-                     */
-                    cupWeight: "NORMAL" | "BONUS" | "DOUBLE" | "NOT_COUNTED";
-                    /**
-                     * @description COUNTED: final with places, which earned points. NOT_COUNTED: its weight is not counted. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
+                     * @description COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
                      * @enum {string}
                      */
                     count: "COUNTED" | "NOT_COUNTED" | "NO_RESULT" | "NOT_FINAL" | "AFTER_CROWNING";
@@ -26464,8 +26601,6 @@ export interface components {
             /** Format: uuid */
             contestId: string;
             name: string;
-            /** @enum {string} */
-            cupWeight: "NORMAL" | "BONUS" | "DOUBLE" | "NOT_COUNTED";
             /**
              * Format: date-time
              * @description When it went final (instant).
@@ -26496,8 +26631,6 @@ export interface components {
                 /** Format: uuid */
                 contestId: string;
                 name: string;
-                /** @enum {string} */
-                cupWeight: "NORMAL" | "BONUS" | "DOUBLE" | "NOT_COUNTED";
                 /**
                  * Format: date-time
                  * @description When it went final (instant).
@@ -26531,8 +26664,6 @@ export interface components {
                     /** Format: uuid */
                     contestId: string;
                     name: string;
-                    /** @enum {string} */
-                    cupWeight: "NORMAL" | "BONUS" | "DOUBLE" | "NOT_COUNTED";
                     /**
                      * Format: date-time
                      * @description When it went final (instant).
@@ -26571,11 +26702,6 @@ export interface components {
             /** Format: uuid */
             contestId: string;
             name: string;
-            /**
-             * @description The weight the projection scores it at: its own, until it settles.
-             * @enum {string}
-             */
-            cupWeight: "NORMAL" | "BONUS" | "DOUBLE" | "NOT_COUNTED";
         };
         /** @description An open cup's standings if every live contest it counts ended now, scored from each contest's leaderboard as it stands. Nothing is stored: show it greyed, as "if it ended now". */
         CupProjectionDto: {
@@ -26586,11 +26712,6 @@ export interface components {
                 /** Format: uuid */
                 contestId: string;
                 name: string;
-                /**
-                 * @description The weight the projection scores it at: its own, until it settles.
-                 * @enum {string}
-                 */
-                cupWeight: "NORMAL" | "BONUS" | "DOUBLE" | "NOT_COUNTED";
             }[];
             /** @description Best first, one row per squad the standings show. */
             standings: {
@@ -26621,11 +26742,6 @@ export interface components {
                     /** Format: uuid */
                     contestId: string;
                     name: string;
-                    /**
-                     * @description The weight the projection scores it at: its own, until it settles.
-                     * @enum {string}
-                     */
-                    cupWeight: "NORMAL" | "BONUS" | "DOUBLE" | "NOT_COUNTED";
                 }[];
                 /** @description Best first, one row per squad the standings show. */
                 standings: {
@@ -28516,14 +28632,14 @@ export interface components {
              * @description When it went final (instant).
              */
             completedAt: string;
-            /** @description Entries ranked in it; 0 when nobody placed. */
+            /** @description Entries ranked in it; for a squares contest, every entry in it. 0 when nobody placed. */
             rankedEntryCount: number;
             /**
-             * @description COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled.
+             * @description COUNTED: squads placed and earned championship points. NOT_COUNTED: its places earn nothing, as the championship profile decides (#2035); not written since cup weights went (#2023). NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes.
              * @enum {string}
              */
-            count: "COUNTED" | "NOT_COUNTED" | "NO_RESULT";
-            /** @description The squads that finished 1st, several on a tie, in name order; empty when nobody placed. */
+            count: "COUNTED" | "NOT_COUNTED" | "NO_RESULT" | "NOT_IN_CHAMPIONSHIP";
+            /** @description The squads that finished 1st, several on a tie, in name order; empty when nobody placed, and for a squares contest. */
             winners: {
                 /** Format: uuid */
                 squadId: string;
@@ -28535,7 +28651,7 @@ export interface components {
                  */
                 squadIconKey: "CAPTAIN_SMILE_SUNSET" | "CAPTAIN_SMILE_FIELD" | "CAPTAIN_SMILE_OCEAN" | "CAPTAIN_SMILE_MIDNIGHT" | "CAPTAIN_SMILE_CANDY" | "CAPTAIN_WINK_SUNSET" | "CAPTAIN_WINK_FIELD" | "CAPTAIN_WINK_OCEAN" | "CAPTAIN_WINK_MIDNIGHT" | "CAPTAIN_WINK_CANDY" | "CHAMPION_BEARD_SUNSET" | "CHAMPION_BEARD_FIELD" | "CHAMPION_BEARD_OCEAN" | "CHAMPION_BEARD_MIDNIGHT" | "CHAMPION_BEARD_CANDY" | "MAVERICK_MASK_SUNSET" | "MAVERICK_MASK_FIELD" | "MAVERICK_MASK_OCEAN" | "MAVERICK_MASK_MIDNIGHT" | "MAVERICK_MASK_CANDY" | "STARFACE_SUNSET" | "STARFACE_FIELD" | "STARFACE_OCEAN" | "STARFACE_MIDNIGHT" | "STARFACE_CANDY" | "HELMET_STRIPE_SUNSET" | "HELMET_STRIPE_FIELD" | "HELMET_STRIPE_OCEAN" | "HELMET_STRIPE_MIDNIGHT" | "HELMET_STRIPE_CANDY" | "HELMET_BOLT_SUNSET" | "HELMET_BOLT_FIELD" | "HELMET_BOLT_OCEAN" | "HELMET_BOLT_MIDNIGHT" | "HELMET_BOLT_CANDY" | "HELMET_HORN_SUNSET" | "HELMET_HORN_FIELD" | "HELMET_HORN_OCEAN" | "HELMET_HORN_MIDNIGHT" | "HELMET_HORN_CANDY" | "HELMET_WING_SUNSET" | "HELMET_WING_FIELD" | "HELMET_WING_OCEAN" | "HELMET_WING_MIDNIGHT" | "HELMET_WING_CANDY" | "HELMET_GRID_SUNSET" | "HELMET_GRID_FIELD" | "HELMET_GRID_OCEAN" | "HELMET_GRID_MIDNIGHT" | "HELMET_GRID_CANDY" | "GOLF_BAG_SUNSET" | "GOLF_BAG_FIELD" | "GOLF_BAG_OCEAN" | "GOLF_BAG_MIDNIGHT" | "GOLF_BAG_CANDY" | "WHISTLE_BADGE_SUNSET" | "WHISTLE_BADGE_FIELD" | "WHISTLE_BADGE_OCEAN" | "WHISTLE_BADGE_MIDNIGHT" | "WHISTLE_BADGE_CANDY" | "STOPWATCH_BADGE_SUNSET" | "STOPWATCH_BADGE_FIELD" | "STOPWATCH_BADGE_OCEAN" | "STOPWATCH_BADGE_MIDNIGHT" | "STOPWATCH_BADGE_CANDY" | "MEGAPHONE_SUNSET" | "MEGAPHONE_FIELD" | "MEGAPHONE_OCEAN" | "MEGAPHONE_MIDNIGHT" | "MEGAPHONE_CANDY" | "FOAM_FINGER_SUNSET" | "FOAM_FINGER_FIELD" | "FOAM_FINGER_OCEAN" | "FOAM_FINGER_MIDNIGHT" | "FOAM_FINGER_CANDY" | "BULL_HEAD_SUNSET" | "BULL_HEAD_FIELD" | "BULL_HEAD_OCEAN" | "BULL_HEAD_MIDNIGHT" | "BULL_HEAD_CANDY" | "LUCKY_DUCK_SUNSET" | "LUCKY_DUCK_FIELD" | "LUCKY_DUCK_OCEAN" | "LUCKY_DUCK_MIDNIGHT" | "LUCKY_DUCK_CANDY" | "TURBO_TURTLE_SUNSET" | "TURBO_TURTLE_FIELD" | "TURBO_TURTLE_OCEAN" | "TURBO_TURTLE_MIDNIGHT" | "TURBO_TURTLE_CANDY" | "FIRE_PIZZA_SUNSET" | "FIRE_PIZZA_FIELD" | "FIRE_PIZZA_OCEAN" | "FIRE_PIZZA_MIDNIGHT" | "FIRE_PIZZA_CANDY" | "BANANA_BAT_SUNSET" | "BANANA_BAT_FIELD" | "BANANA_BAT_OCEAN" | "BANANA_BAT_MIDNIGHT" | "BANANA_BAT_CANDY";
             }[];
-            /** @description The finish of `finishOf`, else of the squadId filter's squad; null without either, or when that squad did not place in the contest. */
+            /** @description The finish of `finishOf`, else of the squadId filter's squad; null without either, when that squad did not place in the contest, and for a squares contest. */
             squadFinish: {
                 /** @description The squad's place from its best entry, 1 best. */
                 place: number;
@@ -28546,6 +28662,8 @@ export interface components {
                 /** @description Championship points in tenths of a point, as earned at settlement: 725 is 72.5. */
                 points: number;
             } | null;
+            /** @description Whether the squad `squadFinish` is for had an entry in the contest, placed or not: a team's Past contests are the ones it entered. False without `finishOf` or the squadId filter. */
+            squadEntered: boolean;
         };
         /** @description A year's final contests. */
         ContestResultListResponse: {
@@ -28563,14 +28681,14 @@ export interface components {
                  * @description When it went final (instant).
                  */
                 completedAt: string;
-                /** @description Entries ranked in it; 0 when nobody placed. */
+                /** @description Entries ranked in it; for a squares contest, every entry in it. 0 when nobody placed. */
                 rankedEntryCount: number;
                 /**
-                 * @description COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled.
+                 * @description COUNTED: squads placed and earned championship points. NOT_COUNTED: its places earn nothing, as the championship profile decides (#2035); not written since cup weights went (#2023). NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes.
                  * @enum {string}
                  */
-                count: "COUNTED" | "NOT_COUNTED" | "NO_RESULT";
-                /** @description The squads that finished 1st, several on a tie, in name order; empty when nobody placed. */
+                count: "COUNTED" | "NOT_COUNTED" | "NO_RESULT" | "NOT_IN_CHAMPIONSHIP";
+                /** @description The squads that finished 1st, several on a tie, in name order; empty when nobody placed, and for a squares contest. */
                 winners: {
                     /** Format: uuid */
                     squadId: string;
@@ -28582,7 +28700,7 @@ export interface components {
                      */
                     squadIconKey: "CAPTAIN_SMILE_SUNSET" | "CAPTAIN_SMILE_FIELD" | "CAPTAIN_SMILE_OCEAN" | "CAPTAIN_SMILE_MIDNIGHT" | "CAPTAIN_SMILE_CANDY" | "CAPTAIN_WINK_SUNSET" | "CAPTAIN_WINK_FIELD" | "CAPTAIN_WINK_OCEAN" | "CAPTAIN_WINK_MIDNIGHT" | "CAPTAIN_WINK_CANDY" | "CHAMPION_BEARD_SUNSET" | "CHAMPION_BEARD_FIELD" | "CHAMPION_BEARD_OCEAN" | "CHAMPION_BEARD_MIDNIGHT" | "CHAMPION_BEARD_CANDY" | "MAVERICK_MASK_SUNSET" | "MAVERICK_MASK_FIELD" | "MAVERICK_MASK_OCEAN" | "MAVERICK_MASK_MIDNIGHT" | "MAVERICK_MASK_CANDY" | "STARFACE_SUNSET" | "STARFACE_FIELD" | "STARFACE_OCEAN" | "STARFACE_MIDNIGHT" | "STARFACE_CANDY" | "HELMET_STRIPE_SUNSET" | "HELMET_STRIPE_FIELD" | "HELMET_STRIPE_OCEAN" | "HELMET_STRIPE_MIDNIGHT" | "HELMET_STRIPE_CANDY" | "HELMET_BOLT_SUNSET" | "HELMET_BOLT_FIELD" | "HELMET_BOLT_OCEAN" | "HELMET_BOLT_MIDNIGHT" | "HELMET_BOLT_CANDY" | "HELMET_HORN_SUNSET" | "HELMET_HORN_FIELD" | "HELMET_HORN_OCEAN" | "HELMET_HORN_MIDNIGHT" | "HELMET_HORN_CANDY" | "HELMET_WING_SUNSET" | "HELMET_WING_FIELD" | "HELMET_WING_OCEAN" | "HELMET_WING_MIDNIGHT" | "HELMET_WING_CANDY" | "HELMET_GRID_SUNSET" | "HELMET_GRID_FIELD" | "HELMET_GRID_OCEAN" | "HELMET_GRID_MIDNIGHT" | "HELMET_GRID_CANDY" | "GOLF_BAG_SUNSET" | "GOLF_BAG_FIELD" | "GOLF_BAG_OCEAN" | "GOLF_BAG_MIDNIGHT" | "GOLF_BAG_CANDY" | "WHISTLE_BADGE_SUNSET" | "WHISTLE_BADGE_FIELD" | "WHISTLE_BADGE_OCEAN" | "WHISTLE_BADGE_MIDNIGHT" | "WHISTLE_BADGE_CANDY" | "STOPWATCH_BADGE_SUNSET" | "STOPWATCH_BADGE_FIELD" | "STOPWATCH_BADGE_OCEAN" | "STOPWATCH_BADGE_MIDNIGHT" | "STOPWATCH_BADGE_CANDY" | "MEGAPHONE_SUNSET" | "MEGAPHONE_FIELD" | "MEGAPHONE_OCEAN" | "MEGAPHONE_MIDNIGHT" | "MEGAPHONE_CANDY" | "FOAM_FINGER_SUNSET" | "FOAM_FINGER_FIELD" | "FOAM_FINGER_OCEAN" | "FOAM_FINGER_MIDNIGHT" | "FOAM_FINGER_CANDY" | "BULL_HEAD_SUNSET" | "BULL_HEAD_FIELD" | "BULL_HEAD_OCEAN" | "BULL_HEAD_MIDNIGHT" | "BULL_HEAD_CANDY" | "LUCKY_DUCK_SUNSET" | "LUCKY_DUCK_FIELD" | "LUCKY_DUCK_OCEAN" | "LUCKY_DUCK_MIDNIGHT" | "LUCKY_DUCK_CANDY" | "TURBO_TURTLE_SUNSET" | "TURBO_TURTLE_FIELD" | "TURBO_TURTLE_OCEAN" | "TURBO_TURTLE_MIDNIGHT" | "TURBO_TURTLE_CANDY" | "FIRE_PIZZA_SUNSET" | "FIRE_PIZZA_FIELD" | "FIRE_PIZZA_OCEAN" | "FIRE_PIZZA_MIDNIGHT" | "FIRE_PIZZA_CANDY" | "BANANA_BAT_SUNSET" | "BANANA_BAT_FIELD" | "BANANA_BAT_OCEAN" | "BANANA_BAT_MIDNIGHT" | "BANANA_BAT_CANDY";
                 }[];
-                /** @description The finish of `finishOf`, else of the squadId filter's squad; null without either, or when that squad did not place in the contest. */
+                /** @description The finish of `finishOf`, else of the squadId filter's squad; null without either, when that squad did not place in the contest, and for a squares contest. */
                 squadFinish: {
                     /** @description The squad's place from its best entry, 1 best. */
                     place: number;
@@ -28593,6 +28711,8 @@ export interface components {
                     /** @description Championship points in tenths of a point, as earned at settlement: 725 is 72.5. */
                     points: number;
                 } | null;
+                /** @description Whether the squad `squadFinish` is for had an entry in the contest, placed or not: a team's Past contests are the ones it entered. False without `finishOf` or the squadId filter. */
+                squadEntered: boolean;
             }[];
         };
         /** @description One All years tile. */
@@ -29712,13 +29832,20 @@ export interface components {
                 } | null;
             }[];
         };
-        /** @description One plate of a perpetual trophy: a year's contest and its winners. */
+        /** @description One plate of a perpetual trophy: a Season's winners. */
         PerpetualTrophyPlateDto: {
-            /** @description The year of the event the contest was on: the 2026 Masters. */
+            /**
+             * Format: uuid
+             * @description The Season the plate is for.
+             */
+            seasonId: string;
+            /** @description The Season's name, such as "2025-26". */
+            seasonName: string;
+            /** @description The Season's championship year, which orders the plates. */
             year: number;
-            /** Format: uuid */
-            contestId: string;
-            /** @description The contest's 1st place squads, every one on a tie, in name order; empty when the contest went final with nobody placed. */
+            /** @description The Season's contests on the trophy, usually one; the one completed last first. */
+            contestIds: string[];
+            /** @description Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed. */
             winners: {
                 /** Format: uuid */
                 squadId: string;
@@ -29731,28 +29858,36 @@ export interface components {
                 squadIconKey: "CAPTAIN_SMILE_SUNSET" | "CAPTAIN_SMILE_FIELD" | "CAPTAIN_SMILE_OCEAN" | "CAPTAIN_SMILE_MIDNIGHT" | "CAPTAIN_SMILE_CANDY" | "CAPTAIN_WINK_SUNSET" | "CAPTAIN_WINK_FIELD" | "CAPTAIN_WINK_OCEAN" | "CAPTAIN_WINK_MIDNIGHT" | "CAPTAIN_WINK_CANDY" | "CHAMPION_BEARD_SUNSET" | "CHAMPION_BEARD_FIELD" | "CHAMPION_BEARD_OCEAN" | "CHAMPION_BEARD_MIDNIGHT" | "CHAMPION_BEARD_CANDY" | "MAVERICK_MASK_SUNSET" | "MAVERICK_MASK_FIELD" | "MAVERICK_MASK_OCEAN" | "MAVERICK_MASK_MIDNIGHT" | "MAVERICK_MASK_CANDY" | "STARFACE_SUNSET" | "STARFACE_FIELD" | "STARFACE_OCEAN" | "STARFACE_MIDNIGHT" | "STARFACE_CANDY" | "HELMET_STRIPE_SUNSET" | "HELMET_STRIPE_FIELD" | "HELMET_STRIPE_OCEAN" | "HELMET_STRIPE_MIDNIGHT" | "HELMET_STRIPE_CANDY" | "HELMET_BOLT_SUNSET" | "HELMET_BOLT_FIELD" | "HELMET_BOLT_OCEAN" | "HELMET_BOLT_MIDNIGHT" | "HELMET_BOLT_CANDY" | "HELMET_HORN_SUNSET" | "HELMET_HORN_FIELD" | "HELMET_HORN_OCEAN" | "HELMET_HORN_MIDNIGHT" | "HELMET_HORN_CANDY" | "HELMET_WING_SUNSET" | "HELMET_WING_FIELD" | "HELMET_WING_OCEAN" | "HELMET_WING_MIDNIGHT" | "HELMET_WING_CANDY" | "HELMET_GRID_SUNSET" | "HELMET_GRID_FIELD" | "HELMET_GRID_OCEAN" | "HELMET_GRID_MIDNIGHT" | "HELMET_GRID_CANDY" | "GOLF_BAG_SUNSET" | "GOLF_BAG_FIELD" | "GOLF_BAG_OCEAN" | "GOLF_BAG_MIDNIGHT" | "GOLF_BAG_CANDY" | "WHISTLE_BADGE_SUNSET" | "WHISTLE_BADGE_FIELD" | "WHISTLE_BADGE_OCEAN" | "WHISTLE_BADGE_MIDNIGHT" | "WHISTLE_BADGE_CANDY" | "STOPWATCH_BADGE_SUNSET" | "STOPWATCH_BADGE_FIELD" | "STOPWATCH_BADGE_OCEAN" | "STOPWATCH_BADGE_MIDNIGHT" | "STOPWATCH_BADGE_CANDY" | "MEGAPHONE_SUNSET" | "MEGAPHONE_FIELD" | "MEGAPHONE_OCEAN" | "MEGAPHONE_MIDNIGHT" | "MEGAPHONE_CANDY" | "FOAM_FINGER_SUNSET" | "FOAM_FINGER_FIELD" | "FOAM_FINGER_OCEAN" | "FOAM_FINGER_MIDNIGHT" | "FOAM_FINGER_CANDY" | "BULL_HEAD_SUNSET" | "BULL_HEAD_FIELD" | "BULL_HEAD_OCEAN" | "BULL_HEAD_MIDNIGHT" | "BULL_HEAD_CANDY" | "LUCKY_DUCK_SUNSET" | "LUCKY_DUCK_FIELD" | "LUCKY_DUCK_OCEAN" | "LUCKY_DUCK_MIDNIGHT" | "LUCKY_DUCK_CANDY" | "TURBO_TURTLE_SUNSET" | "TURBO_TURTLE_FIELD" | "TURBO_TURTLE_OCEAN" | "TURBO_TURTLE_MIDNIGHT" | "TURBO_TURTLE_CANDY" | "FIRE_PIZZA_SUNSET" | "FIRE_PIZZA_FIELD" | "FIRE_PIZZA_OCEAN" | "FIRE_PIZZA_MIDNIGHT" | "FIRE_PIZZA_CANDY" | "BANANA_BAT_SUNSET" | "BANANA_BAT_FIELD" | "BANANA_BAT_OCEAN" | "BANANA_BAT_MIDNIGHT" | "BANANA_BAT_CANDY";
             }[];
         };
-        /** @description A perpetual trophy: a contest of one event the league has run in two or more years. */
+        /** @description A perpetual trophy: a contest setup the league runs Season after Season, from its first Season. */
         PerpetualTrophyDto: {
             /**
              * Format: uuid
-             * @description The trophy's id until perpetual trophies are kept by template (#2024): the first slot definition, in play order, of the slots its contests cover. Two trophies on the same slots differ by contestType.
+             * @description The contest setup (template) the trophy's contests are made from: with `slotDefinitionIds`, the trophy's key.
              */
-            trophyId: string;
-            /** @description What the trophy is run on, built by the API: its first slot's proper name, such as "Masters", else its newest run's event name. Screens add the way of picking. */
+            templateId: string;
+            /** @description For a ONE_SLOT setup, the slot definitions its contests cover (the Masters tiered and the Memorial tiered are two trophies); empty for a bracket or season-long pool, keyed by its template alone. */
+            slotDefinitionIds: string[];
+            /** @description The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as "Masters Tiered: 1 golfer per tier", so two setups on one slot never share a name. */
             name: string;
+            /** @description The contest setup's name, the end of the trophy's name. */
+            templateName: string;
             sportLeagueName: string;
-            /**
-             * @description How the contest is picked: the same slots run as two ways of picking is two trophies.
-             * @enum {string}
-             */
+            /** @enum {string} */
             contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
-            /** @description Newest year first; a year the league did not run it has no plate. */
+            /** @description Newest Season first; a Season the league did not run it has no plate. */
             plates: {
-                /** @description The year of the event the contest was on: the 2026 Masters. */
+                /**
+                 * Format: uuid
+                 * @description The Season the plate is for.
+                 */
+                seasonId: string;
+                /** @description The Season's name, such as "2025-26". */
+                seasonName: string;
+                /** @description The Season's championship year, which orders the plates. */
                 year: number;
-                /** Format: uuid */
-                contestId: string;
-                /** @description The contest's 1st place squads, every one on a tie, in name order; empty when the contest went final with nobody placed. */
+                /** @description The Season's contests on the trophy, usually one; the one completed last first. */
+                contestIds: string[];
+                /** @description Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed. */
                 winners: {
                     /** Format: uuid */
                     squadId: string;
@@ -29768,28 +29903,36 @@ export interface components {
         };
         /** @description The league's perpetual trophies. */
         PerpetualTrophyListResponse: {
-            /** @description In sports league, name and contest type order. */
+            /** @description In sports league, name and setup name order. */
             trophies: {
                 /**
                  * Format: uuid
-                 * @description The trophy's id until perpetual trophies are kept by template (#2024): the first slot definition, in play order, of the slots its contests cover. Two trophies on the same slots differ by contestType.
+                 * @description The contest setup (template) the trophy's contests are made from: with `slotDefinitionIds`, the trophy's key.
                  */
-                trophyId: string;
-                /** @description What the trophy is run on, built by the API: its first slot's proper name, such as "Masters", else its newest run's event name. Screens add the way of picking. */
+                templateId: string;
+                /** @description For a ONE_SLOT setup, the slot definitions its contests cover (the Masters tiered and the Memorial tiered are two trophies); empty for a bracket or season-long pool, keyed by its template alone. */
+                slotDefinitionIds: string[];
+                /** @description The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as "Masters Tiered: 1 golfer per tier", so two setups on one slot never share a name. */
                 name: string;
+                /** @description The contest setup's name, the end of the trophy's name. */
+                templateName: string;
                 sportLeagueName: string;
-                /**
-                 * @description How the contest is picked: the same slots run as two ways of picking is two trophies.
-                 * @enum {string}
-                 */
+                /** @enum {string} */
                 contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
-                /** @description Newest year first; a year the league did not run it has no plate. */
+                /** @description Newest Season first; a Season the league did not run it has no plate. */
                 plates: {
-                    /** @description The year of the event the contest was on: the 2026 Masters. */
+                    /**
+                     * Format: uuid
+                     * @description The Season the plate is for.
+                     */
+                    seasonId: string;
+                    /** @description The Season's name, such as "2025-26". */
+                    seasonName: string;
+                    /** @description The Season's championship year, which orders the plates. */
                     year: number;
-                    /** Format: uuid */
-                    contestId: string;
-                    /** @description The contest's 1st place squads, every one on a tie, in name order; empty when the contest went final with nobody placed. */
+                    /** @description The Season's contests on the trophy, usually one; the one completed last first. */
+                    contestIds: string[];
+                    /** @description Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed. */
                     winners: {
                         /** Format: uuid */
                         squadId: string;
@@ -31030,7 +31173,7 @@ export interface components {
              * @description What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
              * @enum {string}
              */
-            kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING";
+            kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON";
             /**
              * @description ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
              * @enum {string}
@@ -31067,12 +31210,22 @@ export interface components {
             providerValue: string | null;
             /** @description The feed's own name for that value, when it sent one. */
             providerValueName: string | null;
+            /** @description The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`. */
+            providerSeasonPlace: {
+                /**
+                 * @description The part of its season the feed put the games in.
+                 * @enum {string}
+                 */
+                seasonType: "REGULAR_SEASON" | "PLAY_IN" | "POSTSEASON";
+                /** @description The feed's own week or round within that season type; null where it places the games by season type alone (a play-in). */
+                place: number | null;
+            } | null;
             /**
              * @description The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.
              * @enum {string|null}
              */
             syncKind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES" | null;
-            /** @description Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING finding; null for every other kind. */
+            /** @description Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING or ROSTER_TEAM_NOT_IN_SEASON finding; null for every other kind. */
             participant: {
                 /** Format: uuid */
                 id: string;
@@ -31177,7 +31330,7 @@ export interface components {
                  * @description What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
                  * @enum {string}
                  */
-                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING";
+                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON";
                 /**
                  * @description ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
                  * @enum {string}
@@ -31214,12 +31367,22 @@ export interface components {
                 providerValue: string | null;
                 /** @description The feed's own name for that value, when it sent one. */
                 providerValueName: string | null;
+                /** @description The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`. */
+                providerSeasonPlace: {
+                    /**
+                     * @description The part of its season the feed put the games in.
+                     * @enum {string}
+                     */
+                    seasonType: "REGULAR_SEASON" | "PLAY_IN" | "POSTSEASON";
+                    /** @description The feed's own week or round within that season type; null where it places the games by season type alone (a play-in). */
+                    place: number | null;
+                } | null;
                 /**
                  * @description The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.
                  * @enum {string|null}
                  */
                 syncKind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES" | null;
-                /** @description Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING finding; null for every other kind. */
+                /** @description Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING or ROSTER_TEAM_NOT_IN_SEASON finding; null for every other kind. */
                 participant: {
                     /** Format: uuid */
                     id: string;
@@ -31279,7 +31442,7 @@ export interface components {
                  * @description What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
                  * @enum {string}
                  */
-                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING";
+                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON";
                 /**
                  * @description ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
                  * @enum {string}
@@ -31316,12 +31479,22 @@ export interface components {
                 providerValue: string | null;
                 /** @description The feed's own name for that value, when it sent one. */
                 providerValueName: string | null;
+                /** @description The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`. */
+                providerSeasonPlace: {
+                    /**
+                     * @description The part of its season the feed put the games in.
+                     * @enum {string}
+                     */
+                    seasonType: "REGULAR_SEASON" | "PLAY_IN" | "POSTSEASON";
+                    /** @description The feed's own week or round within that season type; null where it places the games by season type alone (a play-in). */
+                    place: number | null;
+                } | null;
                 /**
                  * @description The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.
                  * @enum {string|null}
                  */
                 syncKind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES" | null;
-                /** @description Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING finding; null for every other kind. */
+                /** @description Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING or ROSTER_TEAM_NOT_IN_SEASON finding; null for every other kind. */
                 participant: {
                     /** Format: uuid */
                     id: string;
@@ -31488,8 +31661,11 @@ export interface components {
             lastName: string;
             /** @description Root admin (true) or member (false). Change it with setUserRootAdmin. */
             isRootAdmin: boolean;
-            /** @description False for a deactivated account: it is signed out and blocked until reactivated. */
-            isActive: boolean;
+            /**
+             * @description Active, inactive (the member left; still signs in to come back) or suspended (locked out until a root admin clears it). Change it with setUserStatus.
+             * @enum {string}
+             */
+            status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
             /** @description The leagues the user is an active member of, by name. Its length is the user's league count. */
             leagues: {
                 /** Format: uuid */
@@ -31520,8 +31696,11 @@ export interface components {
                 lastName: string;
                 /** @description Root admin (true) or member (false). Change it with setUserRootAdmin. */
                 isRootAdmin: boolean;
-                /** @description False for a deactivated account: it is signed out and blocked until reactivated. */
-                isActive: boolean;
+                /**
+                 * @description Active, inactive (the member left; still signs in to come back) or suspended (locked out until a root admin clears it). Change it with setUserStatus.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                 /** @description The leagues the user is an active member of, by name. Its length is the user's league count. */
                 leagues: {
                     /** Format: uuid */
@@ -33156,6 +33335,78 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Single-user response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    setUserStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `me` for the authenticated caller, or a user id. */
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetUserStatusRequest"];
+            };
+        };
         responses: {
             /** @description Single-user response. */
             200: {
@@ -36349,78 +36600,6 @@ export interface operations {
             };
             /** @description SPORT_EVENT_NOT_RELEASED or SPORT_EVENT_FIELD_NOT_LOADED — an event contests cannot be built on yet. CONTEST_FIRST_GAME_STARTED or CONTEST_SQUARES_GAME_STARTED — its cutoff has passed: the event has started, or the squares game has kicked off. CONTEST_EVENTS_LEAGUE_MISMATCH — an event from another sport league. CONTEST_EVENTS_SEASON_MISMATCH — an event of another Season than the contest's, fixed at creation. CONTEST_COVERAGE_NO_LISTED_SLOT, CONTEST_COVERAGE_SLOT_NOT_CHOSEN or CONTEST_COVERAGE_SLOT_NOT_COVERABLE — the events and starting slot do not give the template a slot to cover, as at create. CONTEST_DRAW_SINGLE_EVENT, CONTEST_BRACKET_SINGLE_EVENT or CONTEST_SQUARES_SINGLE_EVENT — a one-event contest given more. CONTEST_TIER_FIELD_OUT_OF_RANGE — the rules do not fit the new event. CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED or CONTEST_EVENT_SPREAD_MISSING — a week that cannot be picked under the pick'em rules. */
             422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-        };
-    };
-    setContestCupWeight: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                contestId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SetContestCupWeightRequest"];
-            };
-        };
-        responses: {
-            /** @description Managed-contest detail response. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContestManagementResponse"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description CONTEST_NOT_FOUND — no such contest in this league. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description CONTEST_FINAL — the contest is COMPLETED, so its weight is fixed. */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -502,40 +502,47 @@ describe('Championships › Trophy case', () => {
     expect(screen.queryByTestId('cup-card-cup-nba')).not.toBeInTheDocument();
   });
 
-  it('shows each perpetual trophy under the cups with a plate per year, naming every winner, and a year with no result', async () => {
+  it('shows each perpetual trophy under the cups by the API\'s name, with a plate per Season by its name, naming every winner, and a Season with no result', async () => {
     primeViewer([buildRunningCup()]);
     const casey = { squadId: 'team-1', squadName: 'Casey Crushers', squadIconKey: 'CAPTAIN_SMILE_FIELD' } as const;
     const birdies = { squadId: 'team-2', squadName: 'Birdie Bandits', squadIconKey: 'CAPTAIN_SMILE_FIELD' } as const;
     listPerpetualTrophiesMock.mockResolvedValue(apiSuccess({ trophies: [{
-      trophyId: '11111111-1111-4111-8111-111111111111',
-      name: 'Super Bowl',
+      templateId: '11111111-1111-4111-8111-111111111111',
+      slotDefinitionIds: ['33333333-3333-4333-8333-333333333333'],
+      name: 'Super Bowl Squares',
+      templateName: 'Squares',
       sportLeagueName: 'NFL',
       contestType: 'SQUARES',
       plates: [
-        { year: 2026, contestId: 'bowl-2026', winners: [casey, birdies] },
-        { year: 2025, contestId: 'bowl-2025', winners: [] },
-        { year: 2024, contestId: 'bowl-2024', winners: [birdies] },
+        { seasonId: 'season-2026', seasonName: '2026-27', year: 2026, contestIds: ['bowl-2026'], winners: [casey, birdies] },
+        { seasonId: 'season-2025', seasonName: '2025-26', year: 2025, contestIds: ['bowl-2025'], winners: [] },
+        { seasonId: 'season-2024', seasonName: '2024-25', year: 2024, contestIds: ['bowl-2024'], winners: [birdies] },
       ],
     }] }));
 
     renderChampionships('/league/BIGDAWGS/championships/2026/trophies');
 
-    const trophy = await screen.findByTestId('perpetual-trophy-11111111-1111-4111-8111-111111111111-SQUARES');
+    const trophy = await screen.findByTestId('perpetual-trophy-11111111-1111-4111-8111-111111111111-33333333-3333-4333-8333-333333333333');
     expect(trophy).toHaveTextContent('Super Bowl Squares');
-    expect(within(trophy).getByTestId('perpetual-plate-bowl-2026')).toHaveTextContent('2026Casey Crushers and Birdie Bandits');
-    expect(within(trophy).getByTestId('perpetual-plate-bowl-2025')).toHaveTextContent('2025No result');
-    expect(within(trophy).getByTestId('perpetual-plate-bowl-2024')).toHaveTextContent('2024Birdie Bandits');
+    expect(within(trophy).getByTestId('perpetual-plate-season-2026')).toHaveTextContent('2026-27Casey Crushers and Birdie Bandits');
+    expect(within(trophy).getByTestId('perpetual-plate-season-2025')).toHaveTextContent('2025-26No result');
+    expect(within(trophy).getByTestId('perpetual-plate-season-2024')).toHaveTextContent('2024-25Birdie Bandits');
     expect(screen.getByTestId('cup-card-cup-pga')).toBeInTheDocument();
   });
 
   it('tells apart the men\'s and women\'s trophies of a shared series by their sports league', async () => {
     primeViewer([buildRunningCup()]);
-    const draw = (trophyId: string, sportLeagueName: string) => ({
-      trophyId,
-      name: 'US Open',
+    const draw = (templateId: string, sportLeagueName: string) => ({
+      templateId,
+      slotDefinitionIds: [],
+      name: 'US Open Bracket',
+      templateName: 'Draw bracket',
       sportLeagueName,
       contestType: 'BRACKET',
-      plates: [{ year: 2026, contestId: `${sportLeagueName}-2026`, winners: [] }, { year: 2025, contestId: `${sportLeagueName}-2025`, winners: [] }],
+      plates: [
+        { seasonId: `${sportLeagueName}-2026`, seasonName: '2026', year: 2026, contestIds: [], winners: [] },
+        { seasonId: `${sportLeagueName}-2025`, seasonName: '2025', year: 2025, contestIds: [], winners: [] },
+      ],
     } as const);
     listPerpetualTrophiesMock.mockResolvedValue(apiSuccess({ trophies: [
       draw('11111111-1111-4111-8111-111111111111', 'ATP'),
@@ -544,23 +551,28 @@ describe('Championships › Trophy case', () => {
 
     renderChampionships('/league/BIGDAWGS/championships/2026/trophies');
 
-    expect(await screen.findByTestId('perpetual-trophy-11111111-1111-4111-8111-111111111111-BRACKET')).toHaveTextContent('US Open BracketATP');
-    expect(screen.getByTestId('perpetual-trophy-22222222-2222-4222-8222-222222222222-BRACKET')).toHaveTextContent('US Open BracketWTA');
+    expect(await screen.findByTestId('perpetual-trophy-11111111-1111-4111-8111-111111111111')).toHaveTextContent('US Open BracketATP');
+    expect(screen.getByTestId('perpetual-trophy-22222222-2222-4222-8222-222222222222')).toHaveTextContent('US Open BracketWTA');
   });
 
   it('shows the perpetual trophies even in a year with no cup on show', async () => {
     primeViewer([NBA_CUP]);
     listPerpetualTrophiesMock.mockResolvedValue(apiSuccess({ trophies: [{
-      trophyId: '11111111-1111-4111-8111-111111111111',
-      name: 'Masters Tournament',
+      templateId: '11111111-1111-4111-8111-111111111111',
+      slotDefinitionIds: ['33333333-3333-4333-8333-333333333333'],
+      name: 'Masters Tiered',
+      templateName: 'Tiered majors pool',
       sportLeagueName: 'PGA Tour',
       contestType: 'TIERED',
-      plates: [{ year: 2025, contestId: 'masters-2025', winners: [] }, { year: 2024, contestId: 'masters-2024', winners: [] }],
+      plates: [
+        { seasonId: 'season-2025', seasonName: '2025', year: 2025, contestIds: ['masters-2025'], winners: [] },
+        { seasonId: 'season-2024', seasonName: '2024', year: 2024, contestIds: ['masters-2024'], winners: [] },
+      ],
     }] }));
 
     renderChampionships('/league/BIGDAWGS/championships/2026/trophies');
 
-    expect(await screen.findByTestId('perpetual-trophies')).toHaveTextContent('Masters Tournament Tiered');
+    expect(await screen.findByTestId('perpetual-trophies')).toHaveTextContent('Masters Tiered');
     expect(screen.getByTestId('trophy-case-empty')).toBeInTheDocument();
   });
 
@@ -836,15 +848,15 @@ describe('Championships › Points race', () => {
     expect(screen.queryByTestId('cup-race-chart')).not.toBeInTheDocument();
   });
 
-  it('lists every contest with its weight and state, each opening its contest page', async () => {
+  it('lists every contest with its state and no weight mark, each opening its contest page', async () => {
     primeViewer();
 
     renderChampionships('/league/BIGDAWGS/championships/2026/race/sport-league-pga');
 
-    const bonus = await screen.findByTestId('cup-contest-contest-2');
-    expect(bonus).toHaveTextContent('Won by Birdie Bandits');
-    expect(bonus).toHaveTextContent('x1.5');
-    expect(bonus).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-2');
+    const final = await screen.findByTestId('cup-contest-contest-2');
+    expect(final).toHaveTextContent('Won by Birdie Bandits');
+    expect(final).not.toHaveTextContent('x1.5');
+    expect(final).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-2');
     expect(screen.getByTestId('cup-contest-contest-3')).toHaveTextContent('Not counted');
     expect(screen.getByTestId('cup-contest-contest-4')).toHaveTextContent('Live');
     expect(screen.getByTestId('cup-contest-contest-4')).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-4');
@@ -916,7 +928,7 @@ describe('Championships › Points race', () => {
 });
 
 describe('Championships › a squad\'s cup points', () => {
-  it('shows the squad\'s total and each counted contest with its place, weight and points, opening its contest page, from one read of the cup by season and sports league', async () => {
+  it('shows the squad\'s total and each counted contest with its place and points, opening its contest page, from one read of the cup by season and sports league', async () => {
     primeViewer();
     getCupSquadPointsMock.mockResolvedValue(apiSuccess({
       squadPoints: {
@@ -926,9 +938,9 @@ describe('Championships › a squad\'s cup points', () => {
         squadName: 'Casey Crushers',
         points: 1650,
         contests: [
-          { contestId: 'contest-1', name: 'Masters Tiers', cupWeight: 'NORMAL', completedAt: '2026-04-13T22:00:00.000Z', place: 1, displayPlace: '1', rankedEntryCount: 12, points: 1000 },
-          { contestId: 'contest-2', name: 'PGA Championship Budget', cupWeight: 'BONUS', completedAt: '2026-05-17T22:00:00.000Z', place: 4, displayPlace: 'T4', rankedEntryCount: 12, points: 650 },
-          { contestId: 'contest-5', name: 'Skipped Open', cupWeight: 'NORMAL', completedAt: '2026-06-01T22:00:00.000Z', place: null, displayPlace: null, rankedEntryCount: 9, points: 0 },
+          { contestId: 'contest-1', name: 'Masters Tiers', completedAt: '2026-04-13T22:00:00.000Z', place: 1, displayPlace: '1', rankedEntryCount: 12, points: 1000 },
+          { contestId: 'contest-2', name: 'PGA Championship Budget', completedAt: '2026-05-17T22:00:00.000Z', place: 4, displayPlace: 'T4', rankedEntryCount: 12, points: 650 },
+          { contestId: 'contest-5', name: 'Skipped Open', completedAt: '2026-06-01T22:00:00.000Z', place: null, displayPlace: null, rankedEntryCount: 9, points: 0 },
         ],
       },
     }));
@@ -941,7 +953,8 @@ describe('Championships › a squad\'s cup points', () => {
       query: { seasonYear: 2026, sportLeagueId: 'sport-league-pga' },
     }));
     expect(listCupsMock).not.toHaveBeenCalled();
-    expect(screen.getByTestId('cup-squad-contest-contest-2')).toHaveTextContent('T4 of 12 · x1.5');
+    expect(screen.getByTestId('cup-squad-contest-contest-2')).toHaveTextContent('T4 of 12');
+    expect(screen.getByTestId('cup-squad-contest-contest-2')).not.toHaveTextContent('x1.5');
     expect(screen.getByTestId('cup-squad-contest-contest-2')).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-2');
     expect(screen.getByTestId('cup-squad-contest-contest-5')).toHaveTextContent('No entry');
     // Each is the shared contest row: when it finished, and the squad's points on the right.

@@ -174,7 +174,7 @@ describe('shared user delete cascade (#202)', () => {
       const plainUser = await createTestUser({ lastName: 'Plain' });
 
       await expect(
-        isLastRootAdmin(new PrismaUserRepository(getAppPrisma()), { ...plainUser.user, isActive: true }),
+        isLastRootAdmin(new PrismaUserRepository(getAppPrisma()), { ...plainUser.user, status: 'ACTIVE' }),
       ).resolves.toBe(false);
     });
 
@@ -184,8 +184,8 @@ describe('shared user delete cascade (#202)', () => {
 
       const users = new PrismaUserRepository(getAppPrisma());
 
-      await expect(isLastRootAdmin(users, { ...first.user, isActive: true })).resolves.toBe(false);
-      await expect(isLastRootAdmin(users, { ...second.user, isActive: true })).resolves.toBe(false);
+      await expect(isLastRootAdmin(users, { ...first.user, status: 'ACTIVE' })).resolves.toBe(false);
+      await expect(isLastRootAdmin(users, { ...second.user, status: 'ACTIVE' })).resolves.toBe(false);
     });
   });
 

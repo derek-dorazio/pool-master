@@ -26,7 +26,7 @@ import type {
   Squad,
   SquadMembership,
   SquadOwnerInvitation,
-  User, ParticipantStatus, TimeFormat, ColorScheme, PredictionVoidReason, ContestType
+  User, ParticipantStatus, TimeFormat, ColorScheme, UserStatus, PredictionVoidReason, ContestType
 } from '../domain';
 
 import type { ParticipantRanking } from './sport-catalog-ports';
@@ -47,7 +47,7 @@ export interface UserUpdate {
   username?: string;
   firstName?: string;
   lastName?: string;
-  isActive?: boolean;
+  status?: UserStatus;
   isRootAdmin?: boolean;
   /** `null` clears it. */
   timezone?: string | null;
@@ -420,12 +420,17 @@ export interface LeagueInvitationRepository {
   createMany(invitations: readonly Omit<LeagueInvitation, 'createdAt' | 'updatedAt'>[]): Promise<LeagueInvitation[]>;
   update(id: string, updates: Partial<LeagueInvitation>): Promise<LeagueInvitation>;
   /**
-   * Counts one use of a PENDING invitation by `acceptedBy` (#2405), in the database and only while
-   * it is under its `maxUses` (0 is unlimited); its last use marks it ACCEPTED. `invitation` is the
-   * row as the caller read it; the count is checked against the row as it stands. Null when it is
-   * no longer PENDING or has no use left, so two people taking a one-use link at once seat one.
+   * Counts one use of a PENDING invitation (#2405), in the database and only while it is under its
+   * `maxUses` (0 is unlimited); its last use marks it ACCEPTED. `invitation` is the row as the
+   * caller read it; the count is checked against the row as it stands. Null when it is no longer
+   * PENDING or has no use left, so two people taking a one-use link at once seat one.
+   * `acceptance` is written for a one-person emailed invite and is null for a shared link, which
+   * keeps no acceptor (#2411).
    */
-  recordUse(invitation: LeagueInvitation, use: { acceptedBy: string; acceptedAt: Date }): Promise<LeagueInvitation | null>;
+  recordUse(
+    invitation: LeagueInvitation,
+    acceptance: { acceptedBy: string; acceptedAt: Date } | null,
+  ): Promise<LeagueInvitation | null>;
 }
 
 /**
@@ -654,12 +659,6 @@ export interface ContestRepository {
    * move the same contest.
    */
   transitionStatuses(ids: readonly string[], transition: ContestStatusTransition): Promise<string[]>;
-  /**
-   * Sets how much the contest counts toward its cup and the championship (#841), but only while
-   * it is in one of `whileIn`: a guarded single write, so it cannot land after settlement has
-   * moved the contest to COMPLETED. Returns whether this call made the change.
-   */
-  setCupWeight(id: string, cupWeight: Contest['cupWeight'], whileIn: readonly Contest['status'][]): Promise<boolean>;
   /** Deletes a contest with its entries, picks, selection state, configuration and rules. */
   delete(id: string): Promise<void>;
   /**

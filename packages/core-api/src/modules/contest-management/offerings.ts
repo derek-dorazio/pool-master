@@ -17,7 +17,9 @@ import {
   type ContestType,
   type CoverableSeasonSlot,
   type SportLeagueSeasonSlot,
+  slotToStartNext,
 } from '@poolmaster/shared/domain';
+import type { SeasonSlotTeam } from '@poolmaster/shared/db';
 import { displayString, slotLabel } from '@poolmaster/shared/display-strings';
 import { eventOpening, type EventContestOpening, type EventOpeningState } from './contest-opening';
 
@@ -61,6 +63,15 @@ export interface ContestOffering {
   openingReason: EventContestOpening['reason'];
   /** The template's scoring, which a contest made from it starts with (#2018). */
   defaultScoring: ContestScoring;
+  /** The teams seated in its covered slots' games, each once, in play order; empty until one is seated. */
+  teams: SeasonSlotTeam[];
+}
+
+/** An event an offering is made on, as its card reads it (#2020). */
+export interface OfferingEvent {
+  sportEventId: string;
+  /** The name of its next slot still to start (`slotToStartNext`); null when none is ahead. */
+  nextSlotName: string | null;
 }
 
 /** The slots an offering can start at: not finished, and for FROM_SLOT not started. */
@@ -132,6 +143,7 @@ export function offeringsOf(
   templates: readonly ContestConfigTemplate[],
   seasonSlots: readonly OfferableSeasonSlot[],
   events: ReadonlyMap<string, OfferableEvent>,
+  teamsBySlot: ReadonlyMap<string, readonly SeasonSlotTeam[]>,
   now: Date,
 ): ContestOffering[] {
   const slotsById = new Map(seasonSlots.map((row) => [row.slot.id, row]));
@@ -178,6 +190,7 @@ export function offeringsOf(
         opening: opening.opening,
         openingReason: opening.reason,
         defaultScoring: template.scoring,
+        teams: teamsOf(resolved.seasonSlotIds, teamsBySlot),
       };
       return [{ offering, templateIndex }];
     });
@@ -185,6 +198,33 @@ export function offeringsOf(
   return offerings
     .sort((left, right) => compareStarts(left.offering.startsAt, right.offering.startsAt) || left.templateIndex - right.templateIndex)
     .map(({ offering }) => offering);
+}
+
+/** The teams of the slots, each once, in the slots' order. */
+function teamsOf(seasonSlotIds: readonly string[], teamsBySlot: ReadonlyMap<string, readonly SeasonSlotTeam[]>): SeasonSlotTeam[] {
+  const teams = new Map<string, SeasonSlotTeam>();
+  for (const team of seasonSlotIds.flatMap((id) => teamsBySlot.get(id) ?? [])) {
+    if (!teams.has(team.participantId)) teams.set(team.participantId, { ...team });
+  }
+  return [...teams.values()];
+}
+
+/**
+ * The events the offerings are made on, each once in the offerings' order, with its next slot still
+ * to start by the one rule (`slotToStartNext`): what an event card says comes next.
+ */
+export function offeringEventsOf(
+  offerings: readonly ContestOffering[],
+  eventSlots: ReadonlyMap<string, readonly SportLeagueSeasonSlot[]>,
+  events: ReadonlyMap<string, OfferableEvent>,
+  now: Date,
+): OfferingEvent[] {
+  return [...new Set(offerings.map((offering) => offering.sportEventId))].flatMap((sportEventId) => {
+    const event = events.get(sportEventId);
+    if (event === undefined) return [];
+    const next = slotToStartNext(eventSlots.get(sportEventId) ?? [], event, now);
+    return [{ sportEventId, nextSlotName: next === null ? null : slotName(next) }];
+  });
 }
 
 /** Sooner first; an offering whose slots have no dates yet last. */

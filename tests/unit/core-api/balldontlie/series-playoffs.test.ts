@@ -9,6 +9,7 @@ import {
   type PlayoffGame,
   type PlayoffTeam,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
+import { playIn } from '../../../support/provider-places';
 
 // The league-neutral half of a series playoffs (#1496, #1545), on a made-up four-team league
 // whose bracket fits in a few games.
@@ -75,14 +76,14 @@ describe('toPlayoffsGameScoreUpdates', () => {
 
 describe('a play-in the feed sends apart from the series', () => {
   // Team 1 and team 2 meet in the play-in and again in the final: two matches, never one series.
-  const playIn = () => [{ ...game(0, 1, 2, 101, 99), postseason: false }, { ...game(0, 3, 4, 88, 92), postseason: false }];
+  const playInGames = () => [{ ...game(0, 1, 2, 101, 99), postseason: false }, { ...game(0, 3, 4, 88, 92), postseason: false }];
 
   it('places each play-in game as a single game by the play-in code, never in a series', () => {
-    const games = playIn();
+    const games = playInGames();
 
     expect(toPlayInGames(games)).toEqual(games.map((each) => ({
       games: [{ providerGameId: String(each.id), gameNumber: 1 }],
-      slotCode: 'PLAYIN',
+      slotPlace: playIn(),
       homeTeamExternalId: String(each.home.id),
       awayTeamExternalId: String(each.away.id),
       scheduledAt: new Date(each.start),
@@ -90,18 +91,18 @@ describe('a play-in the feed sends apart from the series', () => {
   });
 
   it('starts the event with the play-in and lists it as one coded place holding its games, the series still placed by their teams', () => {
-    const games = playIn();
+    const games = playInGames();
     const event = toPlayoffsEvent(Sport.BASKETBALL, '2025', { series: semifinals(), playIn: games });
 
     expect(event.startDate).toEqual(new Date(Date.UTC(2026, 3, 0)));
-    expect(event.providerSlots[0]).toEqual({ code: 'PLAYIN', startsAt: new Date(Date.UTC(2026, 3, 0)), endsAt: new Date(Date.UTC(2026, 3, 0)), gameIds: games.map((each) => String(each.id)) });
-    expect(event.providerSlots.slice(1).every((play) => play.code === null)).toBe(true);
+    expect(event.providerSlots[0]).toEqual({ place: playIn(), startsAt: new Date(Date.UTC(2026, 3, 0)), endsAt: new Date(Date.UTC(2026, 3, 0)), gameIds: games.map((each) => String(each.id)) });
+    expect(event.providerSlots.slice(1).every((play) => play.place === null)).toBe(true);
   });
 
   it('numbers a play-in game 1 and leaves it out of the series count of two teams who meet again', () => {
     const [final] = semifinals();
     const rematch = game(10, 1, 2, 90, 80);
-    const games = playIn();
+    const games = playInGames();
 
     const updates = toPlayoffsGameScoreUpdates({ series: [final, rematch], playIn: games });
 
@@ -111,12 +112,12 @@ describe('a play-in the feed sends apart from the series', () => {
   });
 
   it('makes a season\'s event from its play-in alone while no series game is listed yet', () => {
-    const event = toPlayoffsEvent(Sport.BASKETBALL, '2025', { series: [], playIn: playIn() });
+    const event = toPlayoffsEvent(Sport.BASKETBALL, '2025', { series: [], playIn: playInGames() });
 
-    expect([event.externalId, event.providerSlots.map((play) => play.code)]).toEqual(['2025', ['PLAYIN']]);
+    expect([event.externalId, event.providerSlots.map((play) => play.place)]).toEqual(['2025', [playIn()]]);
   });
 
   it('lists no play-in place for a league whose feed sends no play-in', () => {
-    expect(toPlayoffsEvent(Sport.BASKETBALL, '2025', { series: semifinals(), playIn: [] }).providerSlots.some((play) => play.code !== null)).toBe(false);
+    expect(toPlayoffsEvent(Sport.BASKETBALL, '2025', { series: semifinals(), playIn: [] }).providerSlots.some((play) => play.place !== null)).toBe(false);
   });
 });

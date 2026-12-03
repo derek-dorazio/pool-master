@@ -26,6 +26,7 @@ are covered by the `sports/` row, not one row each.
 | Sports, their scoring family, vocabulary and league nouns | `sports/` (`sports/registry.ts` and its neighbours) | `getSportDefinition`, `sportLeagueDefinitionOf`, `sportVocabulary`, `sportLeagueNounOf` |
 | Finding the row for a sport | `sport-rows.ts` | `findSportRow` |
 | URL segments | `url-segment.ts` | `isUrlSegment` |
+| An account's status: whether it is active (A9), and who may move it to which status | `user-status.ts` | `isActiveAccount`, `isSuspendedAccount`, `userStatusMoveAllowed`; never a status comparison in core-api (the web app reads `status` off the DTO) |
 | A league's structure (phase and slot definitions) in order | `sport-league-structure.ts` | `orderSportLeagueStructure`, `compareSlotDefinitions` |
 | Seasons: the current Season, which to sync, event dates from slots | `sport-league-seasons.ts` | `currentSeasonOf`, `seasonsToSync`, `eventDatesFromSlots` |
 | A slot's periods (quarters, innings) | `slot-periods.ts` | `slotPeriodsOf` |
@@ -59,7 +60,7 @@ are covered by the `sports/` row, not one row each.
 | Contest rules in words (app and email alike) | `contest-rules-text.ts` | `formatContestRules` |
 | Contest scoring settings, score order and ranking | `contest-scoring.ts` | `knockoutRoundPoints`, `isParticipantScoring`, `contestScoringBounds`, `compareScores`, `rankSortedScores` |
 | Which contest formats fit a league and an event | `contest-validity.ts` | `isContestFormatValidForEvent`, `contestFormatForContestType` |
-| A template's coverage and the slots a contest covers | `template-coverage.ts` | `resolveCoveredSeasonSlots`, `templateCoverageProblem`, `isWeekEvent` |
+| A template's coverage and the slots a contest covers | `template-coverage.ts` | `resolveCoveredSeasonSlots`, `templateCoverageProblem`, `firstWeekSlotIds` |
 | A contest's events and an entry's status per slot | `contest-events.ts` | `contestEntrySlotStatus`, `hasSubmittedAnySlot` |
 | The entry slot a covered slot is picked on: its own for a week of pick'em or survivor, the contest's one otherwise (18.A0) | `contest-events.ts` | `entrySlotOfCoveredSlot`, `entryOnlySlotOf`, `entrySlotScope` |
 | The current covered slot | `current-covered-slot.ts` | `currentCoveredSlot` |
@@ -82,6 +83,7 @@ are covered by the `sports/` row, not one row each.
 | The product's name | `brand.ts` | `PRODUCT_NAME` |
 | Root admin page shapes (Customers, Sports, League page) | `customers.ts`, `sport-league-overview.ts`, `sport-league-page.ts` | |
 | Participant catalog search | `platform-search.ts` | `isPlatformSearchTerm` |
+| Where a league or team-owner invitation stands (pending, accepted, expired, revoked) | `invitation-state.ts` | `invitationStateOf`; expiry is never stored, and the web app shows the API's answer |
 
 ## Stored facts and their one writer (core-api)
 

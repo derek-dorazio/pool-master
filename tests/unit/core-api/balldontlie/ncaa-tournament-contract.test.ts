@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { balldontliePaginationSchema } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import {
+  NCAA_MEN,
+  NCAA_WOMEN,
   ncaabBracketGameSchema,
   ncaabBracketListSchema,
   ncaaBracketGameSchema,
@@ -8,8 +10,8 @@ import {
   ncaaBracketTeamSchema,
   ncaaTeamListSchema,
   ncaaTeamSchema,
+  type NcaaTournamentLeague,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-contract';
-import { NCAA_MEN, NCAA_WOMEN, type NcaaTournamentLeague } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-mapping';
 import { contractGapsAgainst } from '../../../support/balldontlie-contract-gaps';
 import { describeErrors, loadVendorSpec, readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
 

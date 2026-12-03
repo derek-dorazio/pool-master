@@ -15,9 +15,8 @@ import { BalldontlieContractError, type BalldontlieClient } from './balldontlie-
 import { wnbaGameListSchema, wnbaStandingListSchema, wnbaTeamListSchema, type WnbaGame, type WnbaStanding, type WnbaTeam } from './wnba-contract';
 import { participantFeedId } from './participant-feed-id';
 import { type PlayoffGame, type PlayoffTeam } from './series-playoffs';
-import type { PlayoffsSource } from './series-playoffs-reader';
+import type { PlayoffsSource, SeriesLeaguePaths } from './series-playoffs-reader';
 import { teamConference } from './team-conference';
-import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 
 /** A field the document leaves optional but without which a row cannot be placed or scored. */
 function required<Value>(value: Value | undefined, path: string, row: string, field: string): Value {
@@ -35,16 +34,16 @@ export function toWnbaPlayoffTeam(team: WnbaTeam, path: string): PlayoffTeam {
   };
 }
 
-export function toWnbaPlayoffGame(game: WnbaGame): PlayoffGame {
+export function toWnbaPlayoffGame(game: WnbaGame, path: string): PlayoffGame {
   const row = `game ${game.id === undefined ? '(no id)' : String(game.id)}`;
   return {
-    id: required(game.id, BALLDONTLIE_PATHS.wnba.games, row, 'id'),
-    season: required(game.season, BALLDONTLIE_PATHS.wnba.games, row, 'season'),
+    id: required(game.id, path, row, 'id'),
+    season: required(game.season, path, row, 'season'),
     // A game that does not say whether it is a playoff game cannot be placed.
-    postseason: required(game.postseason, BALLDONTLIE_PATHS.wnba.games, row, 'postseason'),
-    start: Date.parse(required(game.date, BALLDONTLIE_PATHS.wnba.games, row, 'date')),
-    home: toWnbaPlayoffTeam(required(game.home_team, BALLDONTLIE_PATHS.wnba.games, row, 'home_team'), BALLDONTLIE_PATHS.wnba.games),
-    away: toWnbaPlayoffTeam(required(game.visitor_team, BALLDONTLIE_PATHS.wnba.games, row, 'visitor_team'), BALLDONTLIE_PATHS.wnba.games),
+    postseason: required(game.postseason, path, row, 'postseason'),
+    start: Date.parse(required(game.date, path, row, 'date')),
+    home: toWnbaPlayoffTeam(required(game.home_team, path, row, 'home_team'), path),
+    away: toWnbaPlayoffTeam(required(game.visitor_team, path, row, 'visitor_team'), path),
     state: game.status_state,
     homeScore: game.home_score ?? null,
     awayScore: game.away_score ?? null,
@@ -73,18 +72,18 @@ export function toWnbaSeeds(standings: readonly WnbaStanding[]): ReadonlyMap<str
 }
 
 /** The WNBA's reads: a season's games, of which the reader keeps the playoffs, every current franchise, and the season's playoff seeds. */
-export function wnbaPlayoffsSource(client: BalldontlieClient): PlayoffsSource {
+export function wnbaPlayoffsSource(client: BalldontlieClient, paths: SeriesLeaguePaths & { readonly standings: string }): PlayoffsSource {
   return {
-    async games(season) {
-      const games = await client.getAllPages(BALLDONTLIE_PATHS.wnba.games, { 'seasons[]': [season] }, wnbaGameListSchema);
-      return games.map(toWnbaPlayoffGame);
+    async games(season, filter) {
+      const games = await client.getAllPages(paths.games, { 'seasons[]': [season], ...filter }, wnbaGameListSchema);
+      return games.map((game) => toWnbaPlayoffGame(game, paths.games));
     },
     async teams() {
-      const page = await client.get(BALLDONTLIE_PATHS.wnba.teams, {}, wnbaTeamListSchema);
-      return page.data.filter(isWnbaFranchise).map((team) => toWnbaPlayoffTeam(team, BALLDONTLIE_PATHS.wnba.teams));
+      const page = await client.get(paths.teams, {}, wnbaTeamListSchema);
+      return page.data.filter(isWnbaFranchise).map((team) => toWnbaPlayoffTeam(team, paths.teams));
     },
     async seeds(season) {
-      const page = await client.get(BALLDONTLIE_PATHS.wnba.standings, { season }, wnbaStandingListSchema);
+      const page = await client.get(paths.standings, { season }, wnbaStandingListSchema);
       return toWnbaSeeds(page.data);
     },
   };

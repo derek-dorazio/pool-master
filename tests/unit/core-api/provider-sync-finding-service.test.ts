@@ -56,6 +56,7 @@ function finding(overrides: Partial<ProviderSyncFinding> = {}): ProviderSyncFind
     sportEvent: null,
     provider: { id: PROVIDER.id, name: PROVIDER.name },
     providerValue: 'golfer-9',
+    providerSeasonPlace: null,
     providerValueName: 'Avery Hart',
     syncKind: null,
     participant: null,
@@ -186,7 +187,7 @@ describe('providerSyncFindingActions for missing rating history', () => {
 });
 
 describe('a finding kind\'s own-row subject columns', () => {
-  it('declares for every kind which of our own rows it names, the rating finding its team and the slot findings (the three a Re-settle corrects, the two a FINAL\'s champion raises and the unnamed-event finding among them), their slot', () => {
+  it('declares for every kind which of our own rows it names, the rating and roster-team findings their team and the slot findings (the three a Re-settle corrects, the two a FINAL\'s champion raises and the unnamed-event finding among them), their slot', () => {
     // A raise naming none of our rows fits every kind but those that declare one; each of those
     // fits once it names exactly its own column.
     const needing = Object.values(ProviderSyncFindingKind).filter((kind) => providerSyncFindingSubjectMismatch({ kind }) !== null);
@@ -196,6 +197,7 @@ describe('a finding kind\'s own-row subject columns', () => {
 
     expect(needing.sort()).toEqual([
       ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING,
+      ProviderSyncFindingKind.ROSTER_TEAM_NOT_IN_SEASON,
       ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED,
       ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT,
       ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT,
@@ -207,6 +209,7 @@ describe('a finding kind\'s own-row subject columns', () => {
     ].sort());
     expect(Object.fromEntries(fitting)).toEqual({
       [ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING]: 'participantId',
+      [ProviderSyncFindingKind.ROSTER_TEAM_NOT_IN_SEASON]: 'participantId',
       [ProviderSyncFindingKind.TIEBREAKER_GAME_REPLACED]: 'seasonSlotId',
       [ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED]: 'seasonSlotId',
       [ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT]: 'seasonSlotId',

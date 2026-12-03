@@ -18,6 +18,7 @@
 import { z } from 'zod';
 import { balldontliePaginationSchema } from './balldontlie-client';
 import { competitionStatusStateSchema } from './competition-status';
+import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 
 /** `NCAABTeam` / `NCAAWTeam`, from the teams list. */
 export const ncaaTeamSchema = z.object({
@@ -74,3 +75,27 @@ export const ncaabBracketListSchema = z.object({
   data: z.array(ncaabBracketGameSchema),
   meta: balldontliePaginationSchema.optional(),
 });
+
+/**
+ * Each NCAA tournament league as the vendor serves it: its row of the endpoint table and whether its
+ * bracket document names regions, the vendor's knowledge, kept with its contract (#2442).
+ */
+export interface NcaaTournamentLeague {
+  /** Its row of the vendor's endpoint table (#2442). */
+  paths: { bracket: string; teams: string };
+  /**
+   * Whether its bracket names each game's region (`region_id`, `region_label`). The men's does;
+   * the women's document has no region, so its bracket's shape cannot be read (#1728).
+   */
+  bracketRegions: boolean;
+}
+
+export const NCAA_MEN: NcaaTournamentLeague = {
+  paths: BALLDONTLIE_PATHS.ncaab,
+  bracketRegions: true,
+};
+
+export const NCAA_WOMEN: NcaaTournamentLeague = {
+  paths: BALLDONTLIE_PATHS.ncaaw,
+  bracketRegions: false,
+};

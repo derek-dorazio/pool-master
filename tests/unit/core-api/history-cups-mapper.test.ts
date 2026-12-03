@@ -8,7 +8,6 @@ import {
   CupContestCount,
   CupStatus,
   CupTrophy,
-  CupWeight,
   RecordType,
   ContestType,
   SummaryTile,
@@ -71,13 +70,11 @@ const pgaCupView = {
   contests: [
     {
       contest: { id: 'masters', name: 'Masters Pool', status: 'COMPLETED', contestType: ContestType.TIERED, firstEventStartsAt: new Date('2026-04-09T12:00:00.000Z'), completedAt: new Date('2026-04-12T23:00:00.000Z') },
-      weight: CupWeight.DOUBLE,
       count: CupContestCount.COUNTED,
       winners: [eagles],
     },
     {
       contest: { id: 'open', name: 'Open Pool', status: 'OPEN', contestType: ContestType.TIERED, firstEventStartsAt: new Date('2026-07-16T06:00:00.000Z'), completedAt: null },
-      weight: CupWeight.NORMAL,
       count: CupContestCount.NOT_FINAL,
       winners: [],
     },
@@ -163,7 +160,6 @@ describe('cup mappers', () => {
         name: 'Masters Pool',
         status: 'COMPLETED',
         contestType: ContestType.TIERED,
-        cupWeight: CupWeight.DOUBLE,
         count: CupContestCount.COUNTED,
         firstEventStartsAt: '2026-04-09T12:00:00.000Z',
         completedAt: '2026-04-12T23:00:00.000Z',
@@ -186,9 +182,9 @@ describe('cup mappers', () => {
       squad: eagles,
       points: 250,
       contests: [
-        { contest: { id: 'masters', name: 'Masters Pool', completedAt: new Date('2026-04-12T23:00:00.000Z') }, weight: CupWeight.DOUBLE, finish: { place: 1, tiedCount: 1, rankedEntryCount: 12 }, points: 200 },
-        { contest: { id: 'pga', name: 'PGA Pool', completedAt: new Date('2026-05-17T23:00:00.000Z') }, weight: CupWeight.NORMAL, finish: { place: 3, tiedCount: 2, rankedEntryCount: 10 }, points: 50 },
-        { contest: { id: 'open', name: 'Open Pool', completedAt: null }, weight: CupWeight.NORMAL, finish: null, points: 0 },
+        { contest: { id: 'masters', name: 'Masters Pool', completedAt: new Date('2026-04-12T23:00:00.000Z') }, finish: { place: 1, tiedCount: 1, rankedEntryCount: 12 }, points: 200 },
+        { contest: { id: 'pga', name: 'PGA Pool', completedAt: new Date('2026-05-17T23:00:00.000Z') }, finish: { place: 3, tiedCount: 2, rankedEntryCount: 10 }, points: 50 },
+        { contest: { id: 'open', name: 'Open Pool', completedAt: null }, finish: null, points: 0 },
       ],
     } as unknown as CupSquadPointsView;
 
@@ -199,9 +195,9 @@ describe('cup mappers', () => {
       squadName: 'Eagles',
       points: 250,
       contests: [
-        { contestId: 'masters', name: 'Masters Pool', cupWeight: CupWeight.DOUBLE, completedAt: '2026-04-12T23:00:00.000Z', place: 1, displayPlace: '1', rankedEntryCount: 12, points: 200 },
-        { contestId: 'pga', name: 'PGA Pool', cupWeight: CupWeight.NORMAL, completedAt: '2026-05-17T23:00:00.000Z', place: 3, displayPlace: 'T3', rankedEntryCount: 10, points: 50 },
-        { contestId: 'open', name: 'Open Pool', cupWeight: CupWeight.NORMAL, completedAt: null, place: null, displayPlace: null, rankedEntryCount: 0, points: 0 },
+        { contestId: 'masters', name: 'Masters Pool', completedAt: '2026-04-12T23:00:00.000Z', place: 1, displayPlace: '1', rankedEntryCount: 12, points: 200 },
+        { contestId: 'pga', name: 'PGA Pool', completedAt: '2026-05-17T23:00:00.000Z', place: 3, displayPlace: 'T3', rankedEntryCount: 10, points: 50 },
+        { contestId: 'open', name: 'Open Pool', completedAt: null, place: null, displayPlace: null, rankedEntryCount: 0, points: 0 },
       ],
     });
   });
@@ -209,13 +205,13 @@ describe('cup mappers', () => {
   it('projects a cup with the live contests it counts and each squad\'s projected place, points gained and movement', () => {
     const view = {
       cup: pgaCup,
-      contests: [{ id: 'open', name: 'Open Pool', cupWeight: CupWeight.BONUS }],
+      contests: [{ id: 'open', name: 'Open Pool' }],
       standings: [{ squad: birdies, position: 1, displayPosition: '1', points: 300, gained: 120, movement: 2 }],
     } as unknown as CupProjectionView;
 
     expect(toCupProjectionDto(view)).toEqual({
       cupId: 'cup-pga',
-      contests: [{ contestId: 'open', name: 'Open Pool', cupWeight: CupWeight.BONUS }],
+      contests: [{ contestId: 'open', name: 'Open Pool' }],
       standings: [{ squadId: 'squad-birdies', position: 1, displayPosition: '1', points: 300, gained: 120, movement: 2 }],
     });
   });
@@ -231,7 +227,8 @@ describe('history mappers', () => {
     rankedEntryCount: 12,
     count: ContestResultCount.COUNTED,
     winners: [eagles],
-    squadFinish: { place: 2, tiedCount: 1, points: 80 },
+    squadFinish: { place: 2, tied: false, points: 80 },
+    squadEntered: true,
   };
 
   it('summarises a contest result with its winners and the squad\'s place, "T" on a tie', () => {
@@ -245,8 +242,9 @@ describe('history mappers', () => {
       count: ContestResultCount.COUNTED,
       winners: [{ squadId: 'squad-eagles', squadName: 'Eagles', squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }],
       squadFinish: { place: 2, tied: false, displayPlace: '2', points: 80 },
+      squadEntered: true,
     });
-    expect(toContestResultSummaryDto({ ...result, squadFinish: { place: 2, tiedCount: 3, points: 60 } }).squadFinish?.displayPlace).toBe('T2');
+    expect(toContestResultSummaryDto({ ...result, squadFinish: { place: 2, tied: true, points: 60 } }).squadFinish?.displayPlace).toBe('T2');
   });
 
   it('gives a contest result with no finish for the squad a null finish', () => {
@@ -402,21 +400,19 @@ describe('history mappers', () => {
     expect(record.nextBest).toEqual({ value: 2, holders: [{ squad: { squadId: 'squad-birdies', squadName: 'Birdies', squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }, year: 2024, contestId: null, contestName: null }] });
   });
 
-  it('shows a perpetual trophy with a plate per year and each plate\'s winners', () => {
+  it('shows a perpetual trophy by its template and slots, with a plate per Season by its name and each plate\'s winners', () => {
+    const trophy = { templateId: 'masters-tiered', slotDefinitionIds: ['masters'], name: 'Masters Tiered', templateName: 'Tiered majors pool', sportLeagueName: 'PGA Tour', contestType: ContestType.TIERED };
     expect(toPerpetualTrophyDto({
-      trophyId: 'masters',
-      name: 'Masters Tournament',
-      sportLeagueName: 'PGA Tour',
-      contestType: ContestType.TIERED,
-      plates: [{ year: 2026, contestId: 'masters-2026', winners: [eagles] }, { year: 2025, contestId: 'masters-2025', winners: [] }],
-    })).toEqual({
-      trophyId: 'masters',
-      name: 'Masters Tournament',
-      sportLeagueName: 'PGA Tour',
-      contestType: ContestType.TIERED,
+      ...trophy,
       plates: [
-        { year: 2026, contestId: 'masters-2026', winners: [{ squadId: 'squad-eagles', squadName: 'Eagles', squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }] },
-        { year: 2025, contestId: 'masters-2025', winners: [] },
+        { seasonId: 's-2026', seasonName: '2026', year: 2026, contestIds: ['masters-2026'], winners: [eagles] },
+        { seasonId: 's-2025', seasonName: '2025', year: 2025, contestIds: ['masters-2025'], winners: [] },
+      ],
+    })).toEqual({
+      ...trophy,
+      plates: [
+        { seasonId: 's-2026', seasonName: '2026', year: 2026, contestIds: ['masters-2026'], winners: [{ squadId: 'squad-eagles', squadName: 'Eagles', squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }] },
+        { seasonId: 's-2025', seasonName: '2025', year: 2025, contestIds: ['masters-2025'], winners: [] },
       ],
     });
   });

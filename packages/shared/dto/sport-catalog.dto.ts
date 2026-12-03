@@ -22,6 +22,7 @@ import {
   SlotPairing,
   SlotWindowStatus,
   SlotProviderMatchType,
+  ProviderSeasonType,
   ParticipantAddedBy,
   ParticipantType,
   ProviderCode,
@@ -385,8 +386,12 @@ export const SlotProviderMappingDtoSchema = z.object({
   providerName: z.string(),
   providerLeagueCode: z.string().describe('The provider\'s own code for the league the mapping reads, such as nfl.'),
   providerLeagueName: z.string(),
-  matchType: z.enum(SlotProviderMatchType).describe('How a provider\'s game is matched to the slot; the sync tries PROVIDER_CODE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.'),
-  providerValue: z.string().nullable().describe('The adapter\'s code (REG:5, POST:3) or the normalized tournament name a game is matched on; null for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot\'s window.'),
+  matchType: z.enum(SlotProviderMatchType).describe('How a provider\'s game is matched to the slot; the sync tries PROVIDER_CODE, then SEASON_PLACE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.'),
+  providerValue: z.string().nullable().describe('The vendor id (PROVIDER_CODE) or the normalized tournament name (NAME_PATTERN) a game is matched on; null for SEASON_PLACE, which matches by `providerSeasonPlace`, for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot\'s window.'),
+  providerSeasonPlace: z.object({
+    seasonType: z.enum(ProviderSeasonType).describe('The part of its season the provider puts the slot\'s games in.'),
+    place: z.number().int().nullable().describe('The provider\'s own week or round within that season type; null where it places the games by season type alone (a play-in).'),
+  }).nullable().describe('A SEASON_PLACE mapping\'s season type and place; null for every other match type.'),
 }).describe('How one provider\'s games match a slot definition. Inclusion only: a provider value no mapping names is not synced.');
 export type SlotProviderMappingDto = z.infer<typeof SlotProviderMappingDtoSchema>;
 

@@ -19,6 +19,7 @@ import {
   type SportEvent,
   type SportEventRoundMatch,
   type SportLeague,
+  UserStatus,
 } from '@poolmaster/shared/domain';
 import type { ContestFinalStandings } from '../../../packages/core-api/src/modules/contests/final-standings';
 import { ContestEventChangeKind, EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
@@ -155,8 +156,8 @@ describe('ContestNotices', () => {
   }
 
   /** A member of the league who owns a squad of their own. */
-  function member(leagueId: string, firstName: string, options: { membership?: LeagueMembershipStatus; isActive?: boolean; role?: LeagueRole } = {}) {
-    const user = world.addUser({ firstName, lastName: 'Member', isActive: options.isActive ?? true });
+  function member(leagueId: string, firstName: string, options: { membership?: LeagueMembershipStatus; status?: UserStatus; role?: LeagueRole } = {}) {
+    const user = world.addUser({ firstName, lastName: 'Member', status: options.status ?? UserStatus.ACTIVE });
     world.addMember(leagueId, user.id, { status: options.membership ?? LeagueMembershipStatus.ACTIVE, role: options.role ?? LeagueRole.MEMBER });
     const squad = world.addSquad(leagueId, `${firstName}'s Squad`);
     world.addSquadMember(squad.id, user.id);
@@ -180,7 +181,7 @@ describe('ContestNotices', () => {
       const nora = member(league.id, 'Nora');
       const dana = member(league.id, 'Dana');
       member(league.id, 'Gone', { membership: LeagueMembershipStatus.INACTIVE });
-      member(league.id, 'Closed', { isActive: false });
+      member(league.id, 'Closed', { status: UserStatus.INACTIVE });
       const elsewhere = world.addLeague();
       member(elsewhere.id, 'Other');
 

@@ -209,42 +209,6 @@ export function formatEntriesPerTeamSentence(maxEntriesPerSquad: number | null |
   return `${pluralize(maxEntriesPerSquad, 'entry', 'entries')} per member`;
 }
 
-/**
- * The name Create contest suggests from the event and the rules, such as "The Masters Pick 6" or
- * "The Masters Budget Pick 6", "The Masters Sweepstake" for a random draw, "NFL Week 1 Pick'em",
- * or "March Madness Bracket", until the commissioner types
- * their own.
- */
-export function suggestContestName(
-  eventName: string,
-  contestType: ContestType,
-  configuration: ContestRules | null,
-  tierCount: number,
-) {
-  switch (contestType) {
-    case ContestType.TIERED:
-      return configuration?.contestType === ContestType.TIERED && tierCount > 0
-        ? `${eventName} Pick ${getTieredRosterSize(tierCount, configuration.picksPerTier)}`
-        : `${eventName} Tiered`;
-    case ContestType.BUDGET_PICK:
-      return configuration?.contestType === ContestType.BUDGET_PICK
-        ? `${eventName} Budget Pick ${configuration.rosterSize}`
-        : `${eventName} Budget`;
-    case ContestType.RANDOM_DRAW:
-      return `${eventName} Sweepstake`;
-    case ContestType.PICK_EM:
-      return `${eventName} Pick’em`;
-    case ContestType.BRACKET:
-      return `${eventName} Bracket`;
-    case ContestType.SURVIVOR:
-      return `${eventName} Survivor`;
-    case ContestType.SQUARES:
-      return `${eventName} Squares`;
-    case ContestType.CLUTCH_CARD:
-      return `${eventName} Clutch Card`;
-  }
-}
-
 /** "-3.5", "+7", or "PK" for a pick'em line: a spread as a sportsbook prints it. */
 export function formatSpread(spread: number): string {
   if (spread === 0) {

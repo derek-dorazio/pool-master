@@ -10,7 +10,6 @@ import {
   CupContestCount,
   CupStatus,
   CupTrophy,
-  CupWeight,
   ContestType,
   TeamIconKey,
   type TeamIconKey as TeamIconKeyValue,
@@ -67,8 +66,7 @@ export const CupContestRowDtoSchema = z.object({
   name: z.string(),
   status: z.enum(ContestStatus).describe('The contest\'s status; drafts are never listed.'),
   contestType: z.enum(ContestType),
-  cupWeight: z.enum(CupWeight).describe('How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.'),
-  count: z.enum(CupContestCount).describe('COUNTED: final with places, which earned points. NOT_COUNTED: its weight is not counted. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.'),
+  count: z.enum(CupContestCount).describe('COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.'),
   firstEventStartsAt: DateTimeSchema.describe('When its first event starts (instant).'),
   completedAt: DateTimeSchema.nullable().describe('When it went final (instant); null before.'),
   winners: z.array(CupWinnerDtoSchema).describe('The squads that won it; empty unless it counted.'),
@@ -102,7 +100,6 @@ export type CupResponse = z.infer<typeof CupResponseSchema>;
 export const CupSquadContestDtoSchema = z.object({
   contestId: z.uuid(),
   name: z.string(),
-  cupWeight: z.enum(CupWeight),
   completedAt: DateTimeSchema.nullable().describe('When it went final (instant).'),
   place: z.number().int().min(1).nullable().describe('The squad\'s best entry\'s place, 1 best; null when it had no ranked entry.'),
   displayPlace: z.string().nullable().describe('The place as shown: "T2" for a shared 2nd; null when it had no ranked entry.'),
@@ -140,7 +137,6 @@ export type CupProjectedStandingDto = z.infer<typeof CupProjectedStandingDtoSche
 export const CupLiveContestDtoSchema = z.object({
   contestId: z.uuid(),
   name: z.string(),
-  cupWeight: z.enum(CupWeight).describe('The weight the projection scores it at: its own, until it settles.'),
 }).describe('A live contest a cup projection counts.');
 export type CupLiveContestDto = z.infer<typeof CupLiveContestDtoSchema>;
 

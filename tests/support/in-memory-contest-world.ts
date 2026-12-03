@@ -56,7 +56,6 @@ import {
   isOverSportLeagueCap,
   ContestEntryStatus,
   ContestStatus,
-  CupWeight,
   LeagueMembershipStatus,
   LeagueRole,
   SeasonSlotStatus,
@@ -287,7 +286,6 @@ export class InMemoryContestWorld {
       name: 'Masters Pool',
       sportLeagueSeasonId: 'season-2026',
       championshipYear: 2026,
-      cupWeight: CupWeight.NORMAL,
       status: ContestStatus.OPEN,
       contestType: ContestType.TIERED,
       createdAt: T0,
@@ -575,12 +573,6 @@ export class InMemoryContestWorld {
             .map((contestSeasonSlotId) => ({ contestSeasonSlotId, status: 'DRAFT' as const }));
           this.entries.set(entry.id, { ...entry, slots: [...kept, ...added] });
         }
-        return true;
-      },
-      setCupWeight: async (id, cupWeight, whileIn) => {
-        const existing = this.contests.get(id);
-        if (!existing || !whileIn.includes(existing.status)) return false;
-        this.contests.set(id, { ...existing, cupWeight });
         return true;
       },
       transitionStatus: async (id, transition) => this.transitionContests([id], transition).length > 0,

@@ -17,13 +17,12 @@
  * league and kind of participant.
  */
 
-import { ProviderEventIdKind, type Sport } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, type Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderScheduledGame, ProviderTeamConference, SportEvent } from '../../core/provider-interface';
 import { CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { participantFeedId } from './participant-feed-id';
-import { ProviderSeasonType, providerSlotCode } from './provider-slot-codes';
 
 /** A team as a league's normalizer reads it. */
 export interface PlayoffTeam {
@@ -57,8 +56,8 @@ export interface PostseasonGames {
   playIn: readonly PlayoffGame[];
 }
 
-/** The code a play-in game is placed by: its season type alone, as the vendor places it (#2369). */
-const PLAY_IN_CODE = providerSlotCode(ProviderSeasonType.PLAY_IN);
+/** The place a play-in game is in: its season type alone, as the vendor places it (#2369). */
+const PLAY_IN_PLACE = seasonPlace(ProviderSeasonType.PLAY_IN);
 
 /** A game's two teams as one key, whichever is at home: two teams meet in one series a postseason. */
 function pairOf(game: PlayoffGame): string {
@@ -128,14 +127,14 @@ export function toPlayoffsEvent(sport: Sport, providerSeasonId: string, { series
     sport,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
-    // The vendor names no round, so a series' play has no code, only its two teams: the events sync
+    // The vendor names no round, so a series' play has no place, only its two teams: the events sync
     // places it in the slot of the bracket match they hold (#2182). The play-in's games are placed
-    // by their code (#2369).
+    // by their season type (#2369).
     providerSlots: [...playInSlots(playIn), ...seriesOf(games).map((series) => {
       const first = seriesGameOne(series);
       const times = series.games.map(({ game }) => game.start);
       return {
-        code: null,
+        place: null,
         startsAt: new Date(Math.min(...times)),
         endsAt: new Date(Math.max(...times)),
         teams: [participantFeedId(first.home.id), participantFeedId(first.away.id)],
@@ -148,14 +147,14 @@ export function toPlayoffsEvent(sport: Sport, providerSeasonId: string, { series
 function playInSlots(playIn: readonly PlayoffGame[]): SportEvent['providerSlots'] {
   if (playIn.length === 0) return [];
   const times = playIn.map((game) => game.start);
-  return [{ code: PLAY_IN_CODE, startsAt: new Date(Math.min(...times)), endsAt: new Date(Math.max(...times)), gameIds: playIn.map((game) => String(game.id)) }];
+  return [{ place: PLAY_IN_PLACE, startsAt: new Date(Math.min(...times)), endsAt: new Date(Math.max(...times)), gameIds: playIn.map((game) => String(game.id)) }];
 }
 
-/** Each play-in game as one single-game match of the slate, placed by its code (#2369). */
+/** Each play-in game as one single-game match of the slate, placed by its season type (#2369). */
 export function toPlayInGames(playIn: readonly PlayoffGame[]): ProviderScheduledGame[] {
   return playIn.map((game) => ({
     games: [{ providerGameId: String(game.id), gameNumber: 1 }],
-    slotCode: PLAY_IN_CODE,
+    slotPlace: PLAY_IN_PLACE,
     homeTeamExternalId: participantFeedId(game.home.id),
     awayTeamExternalId: participantFeedId(game.away.id),
     scheduledAt: new Date(game.start),

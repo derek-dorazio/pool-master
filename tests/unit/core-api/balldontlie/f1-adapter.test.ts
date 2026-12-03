@@ -6,6 +6,7 @@ import { createFakeBalldontlie, pagedRoute, type FakeBalldontlie, type FakeRoute
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
 import { BALLDONTLIE_TEST_LEAGUES } from '../../../support/balldontlie-provider-rows';
 import { feedScope } from '../../../support/balldontlie-feed-scope';
+import { mappedSeasonTypes, vendor } from '../../../support/provider-places';
 
 /**
  * The adapter's Formula 1 reads (#2045), against a fake BALLDONTLIE that checks every request it
@@ -68,13 +69,13 @@ describe('BalldontlieAdapter (Formula 1)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const listed = await harness.adapter.getUpcomingEvents(Sport.AUTO_RACING, undefined, { providerLeagueCode: 'f1', providerSeasonId: '2025' });
+      const listed = await harness.adapter.getUpcomingEvents(Sport.AUTO_RACING, undefined, { providerLeagueCode: 'f1', seasonTypes: mappedSeasonTypes('f1'), providerSeasonId: '2025' });
 
       expect(listed.map((event) => [event.externalId, event.name, event.venue, event.providerLeagueCode])).toEqual([
         ['1108', 'Monaco Grand Prix', 'Circuit de Monaco', 'f1'],
         ['1124', 'Abu Dhabi Grand Prix', 'Yas Marina Circuit', 'f1'],
       ]);
-      expect(listed[0].providerSlots).toEqual([{ code: '1108', startsAt: new Date('2025-05-23T11:30:00.000Z'), endsAt: new Date('2025-05-25T13:00:00.000Z') }]);
+      expect(listed[0].providerSlots).toEqual([{ place: vendor('1108'), startsAt: new Date('2025-05-23T11:30:00.000Z'), endsAt: new Date('2025-05-25T13:00:00.000Z') }]);
       expect(listed[1].sessions).toEqual([
         { providerSessionId: '5601', sessionType: 'Practice', startsAt: new Date('2025-12-05T09:30:00.000Z') },
         { providerSessionId: '5603', sessionType: 'Race', startsAt: new Date('2025-12-07T13:00:00.000Z') },
@@ -90,7 +91,7 @@ describe('BalldontlieAdapter (Formula 1)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      await expect(harness.adapter.getUpcomingEvents(Sport.AUTO_RACING, { from: new Date('2025-01-01T00:00:00Z'), to: new Date('2025-12-31T00:00:00Z') }, { providerLeagueCode: 'f1' })).rejects.toThrow('by Season');
+      await expect(harness.adapter.getUpcomingEvents(Sport.AUTO_RACING, { from: new Date('2025-01-01T00:00:00Z'), to: new Date('2025-12-31T00:00:00Z') }, { providerLeagueCode: 'f1', seasonTypes: mappedSeasonTypes('f1') })).rejects.toThrow('by Season');
       expect(harness.api.requests).toEqual([]);
     });
 
@@ -98,7 +99,7 @@ describe('BalldontlieAdapter (Formula 1)', () => {
       const harness = setup({ ...defaultRoutes, '/f1/v1/sessions': () => ({ status: 401, body: { error: 'Unauthorized' } }) });
       restore = harness.restore;
 
-      await expect(harness.adapter.getUpcomingEvents(Sport.AUTO_RACING, undefined, { providerLeagueCode: 'f1', providerSeasonId: '2025' }))
+      await expect(harness.adapter.getUpcomingEvents(Sport.AUTO_RACING, undefined, { providerLeagueCode: 'f1', seasonTypes: mappedSeasonTypes('f1'), providerSeasonId: '2025' }))
         .rejects.toBeInstanceOf(ProviderLeagueRefusedError);
     });
   });
@@ -113,7 +114,7 @@ describe('BalldontlieAdapter (Formula 1)', () => {
     });
     restore = harness.restore;
 
-    const abuDhabi = (await harness.adapter.getUpcomingEvents(Sport.AUTO_RACING, undefined, { providerLeagueCode: 'f1', providerSeasonId: '2025' }))[1];
+    const abuDhabi = (await harness.adapter.getUpcomingEvents(Sport.AUTO_RACING, undefined, { providerLeagueCode: 'f1', seasonTypes: mappedSeasonTypes('f1'), providerSeasonId: '2025' }))[1];
     const scores = await harness.adapter.getLiveScores('1124', F1);
 
     expect(abuDhabi).toMatchObject({ venue: undefined, location: undefined, startDate: new Date('2025-12-05T09:30:00.000Z'), endDate: new Date('2025-12-05T09:30:00.000Z') });

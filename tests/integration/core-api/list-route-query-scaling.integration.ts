@@ -6,7 +6,7 @@
  * real route. `rules/testing-rules.md` §9B *Query Scaling Tests* says when a route needs one.
  */
 import { randomUUID } from 'crypto';
-import { ContestStatus, CupWeight, RecordType, ContestType, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestStatus, RecordType, ContestType, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import {
   cleanupTestData,
   createTestUser,
@@ -40,6 +40,7 @@ import { competitionFor, seasonCompetitionFor } from '../../support/competitions
 import { get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { contestOnEvents, createContestRow } from '../../support/contest-rows';
+import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { fixtureSeasonId, freshEventEdition, putEventInSlot, keyedSlotDefinitionId } from '../../support/event-edition';
 import { SYNCED_SLOT_KEY_PREFIX } from '../../support/test-slots';
 import { expectDefined } from '../../support/expect-defined';
@@ -103,14 +104,16 @@ const LAST_SEEDED_YEAR = new Date().getUTCFullYear() - 1;
  * `contestsPerYear` final contests, the teams placing in order in each, and each year's cups. The
  * contests share the fixture tour and the year's one cup, or with `cupPerContest` each has a
  * sports league and a cup of its own. With `recurring` the year's Nth contest is on the same
- * event series every year, so each earns a perpetual trophy. Finishes are written as settlement
- * leaves them.
+ * slot definition every year, one that awards a trophy, from a template, so each earns a perpetual trophy. Finishes are written as settlement
+ * leaves them. With `squares` each contest is a squares contest, which settlement leaves with no
+ * finishes, only its entries.
  */
-async function seedTrophyRoom({ years, contestsPerYear, cupPerContest = false, recurring = false, teams = 2 }: {
+async function seedTrophyRoom({ years, contestsPerYear, cupPerContest = false, recurring = false, squares = false, teams = 2 }: {
   years: number;
   contestsPerYear: number;
   cupPerContest?: boolean;
   recurring?: boolean;
+  squares?: boolean;
   teams?: number;
 }) {
   const prisma = getPrisma();
@@ -136,6 +139,8 @@ async function seedTrophyRoom({ years, contestsPerYear, cupPerContest = false, r
       });
       if (recurring) {
         const slot = recurringSlot ?? { sportLeagueId: edition.sportLeagueId, definitionId: await keyedSlotDefinitionId(prisma, edition.sportLeagueId, `${SYNCED_SLOT_KEY_PREFIX}SCALING_${seeded.suffix}_${String(index)}`.toUpperCase()) };
+        // A trophy is kept for a slot that awards one (#2024), as a tournament's does.
+        if (recurringSlot === undefined) await prisma.sportLeagueCompetitionSlot.update({ where: { id: slot.definitionId }, data: { awardsTrophy: true } });
         slotByIndex.set(index, slot);
         await putEventInSlot(prisma, event.id, slot.definitionId);
       }
@@ -145,20 +150,31 @@ async function seedTrophyRoom({ years, contestsPerYear, cupPerContest = false, r
           ...(await contestOnEvents(prisma, [event.id])),
           name: `Final ${String(year)} ${String(index)}`,
           status: ContestStatus.COMPLETED,
-          contestType: ContestType.TIERED,
+          contestType: squares ? ContestType.SQUARES : ContestType.TIERED,
           endsAt,
           settledAt: endsAt,
         },
       });
+      if (recurring) {
+        // A trophy is a template's run (#2024): a recurring contest is made from a one-slot
+        // template, so each slot keeps a trophy of its own.
+        const { id: templateId } = await prisma.contestConfigTemplate.findFirstOrThrow({
+          where: { contestType: ContestType.TIERED, coverageMode: 'ONE_SLOT' },
+          orderBy: { id: 'asc' },
+          select: { id: true },
+        });
+        await prisma.contestConfiguration.create({ data: { contestId: contest.id, templateId, scoringConfigurationId: await templateScoringConfigurationId(prisma, templateId) } });
+      }
       for (const [position, squad] of seeded.squads.entries()) {
         const entry = await prisma.contestEntry.create({ data: { contestId: contest.id, squadId: squad.id, name: squad.name } });
         await prisma.contestEntryStanding.create({
           data: { contestId: contest.id, contestEntryId: entry.id, position: position + 1, scoredPickCount: 4, settledAt: endsAt },
         });
+        if (squares) continue;
         await prisma.contestSquadFinish.create({
           data: {
             leagueId: seeded.league.id, championshipYear: year, squadId: squad.id, contestId: contest.id, place: position + 1, tiedCount: 1,
-            rankedEntryCount: seeded.squads.length, weight: CupWeight.NORMAL, points: Math.max(1000 - position * 50, 0),
+            rankedEntryCount: seeded.squads.length, points: Math.max(1000 - position * 50, 0),
           },
         });
       }
@@ -332,6 +348,19 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
         commissioner,
       ),
       rowsShown: (response) => okBody(response, ContestResultListResponseSchema).contests.filter((contest) => contest.squadFinish !== null).length,
+    });
+  });
+
+  it("GET a year's final squares contests marked entered for one team: the same statements for 2 contests as for 20", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/history/contests',
+      seed: (contestsPerYear) => seedTrophyRoom({ years: 1, contestsPerYear, squares: true }),
+      call: ({ league, commissioner, squads }) => get(
+        `/api/v1/leagues/${league.id}/history/contests?year=${String(LAST_SEEDED_YEAR)}&finishOf=${expectDefined(squads[0]).id}`,
+        commissioner,
+      ),
+      rowsShown: (response) => okBody(response, ContestResultListResponseSchema).contests
+        .filter((contest) => contest.squadEntered && contest.squadFinish === null).length,
     });
   });
 

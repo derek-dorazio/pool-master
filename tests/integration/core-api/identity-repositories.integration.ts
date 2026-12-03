@@ -84,7 +84,7 @@ describe('identity cluster repositories (#202)', () => {
       const disabled = await createTestUser({ lastName: marker });
       const member = await createTestUser({ lastName: marker });
       await prisma.user.update({ where: { id: active.user.id }, data: { isRootAdmin: true } });
-      await prisma.user.update({ where: { id: disabled.user.id }, data: { isRootAdmin: true, isActive: false } });
+      await prisma.user.update({ where: { id: disabled.user.id }, data: { isRootAdmin: true, status: 'INACTIVE' } });
 
       const ids = (await repo.findActiveRootAdmins()).map((user) => user.id);
 
@@ -270,7 +270,7 @@ describe('identity cluster repositories (#202)', () => {
       expect(await repo.countActiveRootAdmins()).toBe(before + 1);
 
       // An inactive root admin does not count towards the active root admins the guard keeps.
-      await prisma.user.update({ where: { id: admin.user.id }, data: { isActive: false } });
+      await prisma.user.update({ where: { id: admin.user.id }, data: { status: 'INACTIVE' } });
       expect(await repo.countActiveRootAdmins()).toBe(before);
     });
   });
@@ -598,13 +598,14 @@ describe('identity cluster repositories (#202)', () => {
       expect((await repo.findOutstandingByLeague(league.id)).map((row) => row.id)).toEqual([second.id, first.id]);
     });
 
-    it('lists as outstanding only pending invites and email invites that expired unaccepted, leaving out accepted, revoked and expired join links (#1182)', async () => {
+    it('lists every pending invite as outstanding, email or link and past its expiry or not, leaving out accepted and revoked ones', async () => {
       const prisma = getPrisma();
       const repo = new PrismaLeagueInvitationRepository(getAppPrisma());
       const { user } = await createTestUser({ lastName: 'OutstandingInviter' });
       const league = await createLeague(prisma, `${LEAGUE_CODE_PREFIX}F3`, 'Outstanding');
       let day = 0;
-      const invite = (inviteType: InviteType, status: InvitationStatus) => {
+      const pastExpiry = new Date(Date.UTC(2026, 0, 1));
+      const invite = (inviteType: InviteType, status: InvitationStatus, expiresAt?: Date) => {
         day += 1;
         return prisma.leagueInvitation.create({
           data: {
@@ -613,6 +614,7 @@ describe('identity cluster repositories (#202)', () => {
             invitedBy: user.id,
             inviteType,
             status,
+            expiresAt,
             createdAt: new Date(Date.UTC(2026, 0, day)),
           },
         });
@@ -621,12 +623,12 @@ describe('identity cluster repositories (#202)', () => {
       await invite(InviteType.EMAIL, InvitationStatus.ACCEPTED);
       const pendingLink = await invite(InviteType.LINK, InvitationStatus.PENDING);
       await invite(InviteType.EMAIL, InvitationStatus.REVOKED);
-      const expiredEmail = await invite(InviteType.EMAIL, InvitationStatus.EXPIRED);
-      await invite(InviteType.LINK, InvitationStatus.EXPIRED);
+      const lateEmail = await invite(InviteType.EMAIL, InvitationStatus.PENDING, pastExpiry);
+      const lateLink = await invite(InviteType.LINK, InvitationStatus.PENDING, pastExpiry);
 
       const outstanding = await repo.findOutstandingByLeague(league.id);
 
-      expect(outstanding.map((row) => row.id)).toEqual([expiredEmail.id, pendingLink.id, pendingEmail.id]);
+      expect(outstanding.map((row) => row.id)).toEqual([lateLink.id, lateEmail.id, pendingLink.id, pendingEmail.id]);
     });
 
     it('finds the league\'s pending invitations to any of the addresses in one read, leaving out accepted ones, other addresses and other leagues (#1173)', async () => {

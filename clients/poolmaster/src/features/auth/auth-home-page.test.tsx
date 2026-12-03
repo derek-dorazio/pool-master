@@ -1,3 +1,4 @@
+import type { UserStatus } from '@poolmaster/shared/domain';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -85,7 +86,7 @@ function buildUser() {
     email: 'derek@example.com',
     firstName: 'Derek',
     lastName: 'Dorazio',
-    isActive: true,
+    status: 'ACTIVE' as UserStatus,
     isRootAdmin: false,
     createdAt: '2026-04-22T00:00:00.000Z',
   };
@@ -232,10 +233,23 @@ describe('AuthHomePage', () => {
     expect(screen.getByTestId('auth-login-submit')).toBeInTheDocument();
   });
 
+  it('tells a suspended person plainly that the account is suspended, and keeps them on the sign-in form', async () => {
+    loginUserMock.mockResolvedValue({ error: { error: { code: 'ACCOUNT_SUSPENDED', message: 'This account is suspended.' } }, status: 403 });
+
+    renderAuthHomePage({ pathname: '/' });
+
+    fireEvent.change(screen.getByTestId('auth-login-identifier'), { target: { value: 'derek@example.com' } });
+    fireEvent.change(screen.getByTestId('auth-login-password'), { target: { value: 'password123' } });
+    fireEvent.click(screen.getByTestId('auth-login-submit'));
+
+    expect(await screen.findByText('This account is suspended.')).toBeInTheDocument();
+    expect(screen.getByTestId('auth-login-submit')).toBeInTheDocument();
+  });
+
   it('sends an inactive account to its own account page after login, even with another destination requested', async () => {
     loginUserMock.mockResolvedValue({
       data: {
-        user: createUser({ isActive: false }),
+        user: createUser({ status: 'INACTIVE' }),
       },
     });
 

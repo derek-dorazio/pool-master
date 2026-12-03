@@ -11,7 +11,7 @@ function eventOpening(event: SportEventDto, contestType: ContestType) {
  * squares that includes a knockout under way (#711), and an event offers only
  * its own definition's formats (#936).
  */
-export function contestEventsFor(events: readonly SportEventDto[], contestType: ContestType) {
+function contestEventsFor(events: readonly SportEventDto[], contestType: ContestType) {
   return events.filter((event) => eventOpening(event, contestType)?.opening === ContestOpening.OPEN);
 }
 

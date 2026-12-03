@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
+import { UserStatus } from '@poolmaster/shared/domain';
 import { deleteUser, disableUser, enableUser, type UserDto } from '@/lib/api';
 import { extractErrorMessage, throwApiError } from '@/lib/errors';
 import { useAuth } from '@/features/auth/auth-context';
@@ -22,7 +23,8 @@ export function MyAccountAccountSection({ user }: { user: UserDto }) {
   const queryClient = useQueryClient();
   const [dialog, setDialog] = useState<AccountDialog>(null);
   const [emailConfirmation, setEmailConfirmation] = useState('');
-  const isInactive = !user.isActive;
+  // A member only leaves and comes back here; a suspended account never signs in to see it (#2415).
+  const isInactive = user.status !== UserStatus.ACTIVE;
 
   const inactivateAction = useMutationActionWorkflow({
     action: async () => {

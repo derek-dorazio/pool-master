@@ -1,5 +1,6 @@
 import { displayString, enumLabel } from '@poolmaster/shared/display-strings';
 import { SeriesFormat, type LeaguePhase } from '@poolmaster/shared/domain';
+import { providerSeasonPlaceLabel } from './provider-season-place-label';
 import type {
   SlotProviderMappingDto,
   SportLeaguePhaseDefinitionDto,
@@ -44,7 +45,8 @@ export function seriesText(slot: Pick<SportLeagueSlotDefinitionDto, 'seriesForma
 /** One provider mapping in a line: the provider and its league, how it matches, and on what. */
 export function mappingText(mapping: SlotProviderMappingDto): string {
   const matched = enumLabel('SlotProviderMatchType', mapping.matchType);
-  const on = mapping.providerValue === null ? matched : `${matched} ${mapping.providerValue}`;
+  const value = mapping.providerSeasonPlace === null ? mapping.providerValue : providerSeasonPlaceLabel(mapping.providerSeasonPlace);
+  const on = value === null ? matched : `${matched} ${value}`;
   return `${mapping.providerName} ${mapping.providerLeagueCode} · ${on}`;
 }
 

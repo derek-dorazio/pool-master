@@ -62,6 +62,7 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
   return {
     findById: async (sportEventId) => (await findByIds([sportEventId])).at(0) ?? null,
     findByIds,
+    findSlots: (sportEventIds) => sportEvents.findSlots(sportEventIds),
     findActiveFieldPrices: async (sportEventId) => {
       const firstSlot = tierSetSlotOf((await tiers.findTierSlots([sportEventId])).get(sportEventId) ?? []);
       if (firstSlot === undefined) return [];

@@ -150,7 +150,12 @@ someone else owns decides who may reach it, and says so where a reader will look
     administration.
   - `requireMemberOfSquad` — anything done on a squad's behalf, under
     `/leagues/:id/squads/:squadId`: an ACTIVE owner of the squad, or the league's commissioner
-    acting for a member (access rule A7).
+    acting for a member (access rule A7). `requireSquadActorInLeague` (a team route whose path
+    names no squad) and `requireManagerOfInvitationSquad` (`:invitationId`, the invitation's
+    squad) decide A7 the same way. These three gates alone decide A7: each hands the handler the
+    resolved actor (root admin, commissioner, or owner of which squad) through
+    `requireSquadActor(request)`, and the squad services take that actor and keep only business
+    rules, never re-checking roles.
   - `requireOwnSquad(membershipRepo, squadMembershipRepo, leagueOf)` — acting for the caller's
     own squad where the path names none (`/contests/:contestId/entries/me`): an ACTIVE league
     membership and an ACTIVE squad membership in the resolved league. No commissioner bypass.

@@ -19,10 +19,17 @@ describe('check-balldontlie-league-names (#2182)', () => {
     assert.equal(countLeagueNames("  rounds: [{ name: 'Final', seriesLength: 7, seriesCount: 1 }],"), 2);
   });
 
-  it('leaves an enum member read through its enum, a code inside a word and an unquoted key alone', () => {
+  it('counts a league code as an unquoted key or a member reached by it, once for a row of the endpoint table', () => {
+    assert.equal(countLeagueNames('const readers = { nba: () => reader };'), 1);
+    assert.equal(countLeagueNames('const path = paths.wnba.games;'), 1);
+    assert.equal(countLeagueNames('const path = BALLDONTLIE_PATHS.nhl.games;'), 1);
+  });
+
+  it('leaves an enum member read through its enum, a code inside a word, a contract identifier and a type annotation alone', () => {
     assert.equal(countLeagueNames('const set = ProviderWebhookEventSet.GOLF_ROUNDS;'), 0);
     assert.equal(countLeagueNames("const name = 'nbahistory';"), 0);
-    assert.equal(countLeagueNames('const readers = { nba: () => reader };'), 0);
+    assert.equal(countLeagueNames('const source = nbaPlayoffsSource(client, paths);'), 0);
+    assert.equal(countLeagueNames('const nbaGames: Game[] = [];'), 0);
   });
 
   it('skips comment lines and a line the allow comment covers, on it or the line before', () => {

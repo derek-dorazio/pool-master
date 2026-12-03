@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   LeagueMembershipRepository,
@@ -14,10 +13,11 @@ import type {
   LeagueMembership,
   Squad,
   SquadOwnerInvitation,
-  SquadOwnerInvitationStatus,
   User,
 } from '@poolmaster/shared/domain';
 import {
+  assertNever,
+  invitationStateOf,
   LeagueMembershipStatus,
   LeagueRole,
   SquadMembershipStatus,
@@ -42,14 +42,21 @@ import {
 } from '../email';
 import type { MemberJoinedNotices } from '../notifications/member-joined-notices';
 import { errorMessage } from '../../core/error-message';
-
-const DEFAULT_OWNER_INVITE_EXPIRY_DAYS = 7;
+import { actorRunsLeague, SquadActorRole, type SquadActor } from './squad-actor';
+import {
+  acceptRefusalOf,
+  freshInviteTerms,
+  inviteEmailAbout,
+  inviteEmailRefusal,
+  InvitationRefusal,
+  normalizeInviteEmail,
+} from '../invitations/invitation-lifecycle';
 
 interface InviteOwnerInput {
   leagueId: string;
   squadId: string;
-  actorUserId: string;
-  actorIsRootAdmin?: boolean;
+  /** Who is acting, as the route's team gate resolved them (access rule A7, #2410). */
+  actor: SquadActor;
   email: string;
 }
 
@@ -100,31 +107,18 @@ export class SquadOwnerInvitationService {
     this.logger = deps.logger;
   }
 
-  async listInvitationsForViewer(
-    leagueId: string,
-    actorUserId: string,
-    actorIsRootAdmin: boolean,
-  ): Promise<TeamOwnerInvitationDto[]> {
-    const { isCommissioner, isRootAdmin, actorSquadMembership } = await this.requireActorContext(
-      leagueId,
-      actorUserId,
-      actorIsRootAdmin,
-    );
+  /** The league's co-owner invitations the actor sees: every team's, or an owner their own team's. */
+  async listInvitationsForViewer(leagueId: string, actor: SquadActor): Promise<TeamOwnerInvitationDto[]> {
     const invitations = await this.invitationRepo.findByLeague(leagueId);
-    const visibleInvitations = isRootAdmin || isCommissioner
-      ? invitations
-      : invitations.filter((invitation) => invitation.squadId === actorSquadMembership?.squadId);
+    const visibleInvitations = actor.role === SquadActorRole.OWNER
+      ? invitations.filter((invitation) => invitation.squadId === actor.squadId)
+      : invitations;
     return this.mapInvitationDtos(leagueId, visibleInvitations);
   }
 
   async inviteOwner(input: InviteOwnerInput): Promise<TeamOwnerInvitationDto> {
-    const normalizedEmail = normalizeEmail(input.email);
-    await this.requireActorCanManageSquad(
-      input.leagueId,
-      input.squadId,
-      input.actorUserId,
-      input.actorIsRootAdmin ?? false,
-    );
+    const normalizedEmail = normalizeInviteEmail(input.email);
+    const actorUserId = input.actor.userId;
     await this.requireActiveLeague(input.leagueId);
     const squad = await this.requireActiveSquad(input.leagueId, input.squadId);
 
@@ -149,10 +143,9 @@ export class SquadOwnerInvitationService {
         leagueId: input.leagueId,
         squadId: input.squadId,
         email: normalizedEmail,
-        inviteCode: generateInviteCode(),
+        ...freshInviteTerms(new Date()),
         status: SharedSquadOwnerInvitationStatus.PENDING,
-        invitedBy: input.actorUserId,
-        expiresAt: buildDefaultExpiry(),
+        invitedBy: actorUserId,
       });
 
       if (!existingUser) {
@@ -169,24 +162,19 @@ export class SquadOwnerInvitationService {
       };
     });
 
-    await this.emailInvitee(invitation, squad, input.actorUserId, existingUser);
+    await this.emailInvitee(invitation, squad, actorUserId, existingUser);
     if (joined) await this.memberJoined.tellJoined(joined);
     // The team as read above: the reply shows its name and icon, which nothing here changes.
     return toInvitationDto(invitation, squad);
   }
 
   async replaceOwner(input: ReplaceOwnerInput): Promise<TeamOwnerInvitationDto> {
-    const normalizedEmail = normalizeEmail(input.email);
-    const context = await this.requireActorCanManageSquad(
-      input.leagueId,
-      input.squadId,
-      input.actorUserId,
-      input.actorIsRootAdmin ?? false,
-    );
+    const normalizedEmail = normalizeInviteEmail(input.email);
+    const actorUserId = input.actor.userId;
     await this.requireActiveLeague(input.leagueId);
     const squad = await this.requireActiveSquad(input.leagueId, input.squadId);
 
-    if (input.actorUserId === input.targetUserId) {
+    if (actorUserId === input.targetUserId) {
       throw new SquadOwnerInvitationOperationError(
         'You cannot replace yourself as an owner',
         'SQUAD_OWNER_REPLACE_SELF_FORBIDDEN',
@@ -205,19 +193,11 @@ export class SquadOwnerInvitationService {
 
     // A commissioner or root admin may hand a team's only owner seat to someone new, so an
     // abandoned team can change hands. An owner replaces a co-owner, which needs two.
-    const actorRunsLeague = context.isRootAdmin || context.isCommissioner;
     const activeOwners = await this.squadMembershipRepo.findBySquad(input.squadId);
-    if (activeOwners.length < 2 && !actorRunsLeague) {
+    if (activeOwners.length < 2 && !actorRunsLeague(input.actor)) {
       throw new SquadOwnerInvitationOperationError(
         'Replacing an owner needs at least two active owners',
         'SQUAD_OWNER_REPLACE_REQUIRES_MULTIPLE_OWNERS',
-      );
-    }
-
-    if (!context.isRootAdmin && !context.isCommissioner && context.actorSquadMembership?.userId !== input.actorUserId) {
-      throw new SquadOwnerInvitationOperationError(
-        'Only an active co-owner can replace another owner',
-        'SQUAD_OWNER_REPLACE_FORBIDDEN',
       );
     }
 
@@ -246,10 +226,9 @@ export class SquadOwnerInvitationService {
         leagueId: input.leagueId,
         squadId: input.squadId,
         email: normalizedEmail,
-        inviteCode: generateInviteCode(),
+        ...freshInviteTerms(new Date()),
         status: SharedSquadOwnerInvitationStatus.PENDING,
-        invitedBy: input.actorUserId,
-        expiresAt: buildDefaultExpiry(),
+        invitedBy: actorUserId,
         replacementForUserId: input.targetUserId,
       });
 
@@ -283,7 +262,7 @@ export class SquadOwnerInvitationService {
       };
     }));
 
-    await this.emailInvitee(invitation, squad, input.actorUserId, existingUser);
+    await this.emailInvitee(invitation, squad, actorUserId, existingUser);
     if (joined) await this.memberJoined.tellJoined(joined);
     // The team as read above: the reply shows its name and icon, which nothing here changes.
     return toInvitationDto(invitation, squad);
@@ -333,7 +312,7 @@ export class SquadOwnerInvitationService {
       }
       await this.email.send('SQUAD_OWNER_INVITE', {
         to: { email: invitation.email },
-        about: `${invitation.id}:${invitation.inviteCode}`,
+        about: inviteEmailAbout(invitation),
         league: emailLeague,
         data: {
           recipientEmail: invitation.email,
@@ -358,22 +337,14 @@ export class SquadOwnerInvitationService {
     }
   }
 
-  async revokeInvitation(
-    leagueId: string,
-    invitationId: string,
-    actorUserId: string,
-    actorIsRootAdmin = false,
-  ): Promise<TeamOwnerInvitationDto> {
+  /** Revokes a pending invitation; its route's gate admitted the actor to its team (A7, #2410). */
+  async revokeInvitation(leagueId: string, invitationId: string): Promise<TeamOwnerInvitationDto> {
+    // The gate read the invitation to find its team; this read is the service's own existence and
+    // pending check, so the service stands without the gate (a second, cheap primary-key read).
     const invitation = await this.invitationRepo.findById(invitationId);
     if (!invitation || invitation.leagueId !== leagueId) {
       throw new SquadOwnerInvitationNotFoundError(`Co-owner invitation not found: ${invitationId}`);
     }
-    await this.requireActorCanManageSquad(
-      leagueId,
-      invitation.squadId,
-      actorUserId,
-      actorIsRootAdmin,
-    );
     if (invitation.status !== SharedSquadOwnerInvitationStatus.PENDING) {
       throw new SquadOwnerInvitationOperationError(
         'Only pending co-owner invitations can be revoked',
@@ -401,7 +372,8 @@ export class SquadOwnerInvitationService {
     }
     return {
       inviteCode: invitation.inviteCode,
-      status: invitation.status,
+      // Where it stands as it is read, expiry included (#2411).
+      status: invitationStateOf(invitation, new Date()),
       league: {
         id: league.id,
         leagueCode: league.leagueCode,
@@ -458,20 +430,10 @@ export class SquadOwnerInvitationService {
     if (!invitation) {
       throw new SquadOwnerInvitationNotFoundError(`Co-owner invitation not found: ${inviteCode}`);
     }
-    if (invitation.status !== SharedSquadOwnerInvitationStatus.PENDING) {
-      throw new SquadOwnerInvitationOperationError(
-        `Invitation is ${invitation.status.toLowerCase()}`,
-        mapInvitationStatusCode(invitation.status),
-      );
-    }
-    if (invitation.expiresAt && new Date() > invitation.expiresAt) {
-      const expired = await this.invitationRepo.update(invitation.id, {
-        status: SharedSquadOwnerInvitationStatus.EXPIRED,
-      });
-      throw new SquadOwnerInvitationOperationError(
-        'Invitation has expired',
-        mapInvitationStatusCode(expired.status),
-      );
+    // A co-owner invitation is for one person, so it has no use count to run out of.
+    const refusal = acceptRefusalOf(invitation, new Date());
+    if (refusal) {
+      throw refusedInvitationError(refusal);
     }
     await this.requireActiveLeague(invitation.leagueId);
     const squad = await this.requireActiveSquad(
@@ -489,11 +451,9 @@ export class SquadOwnerInvitationService {
     // The invitation is for the address it was sent to; a forwarded code must not admit someone
     // else. Registration enforces the same by creating the account with the invited email.
     const user = await this.users.findById(userId);
-    if (normalizeEmail(user?.email ?? '') !== normalizeEmail(invitation.email)) {
-      throw new SquadOwnerInvitationOperationError(
-        'This invitation was sent to a different email address. Sign in with that address to accept it.',
-        'SQUAD_OWNER_INVITATION_EMAIL_MISMATCH',
-      );
+    const emailRefusal = inviteEmailRefusal(invitation.email, user?.email);
+    if (emailRefusal) {
+      throw refusedInvitationError(emailRefusal);
     }
     // One transaction, so the user is seated on the team exactly when the invitation is accepted.
     const { accepted, joined } = await this.membershipTransaction.run(async (repos) => ({
@@ -519,70 +479,6 @@ export class SquadOwnerInvitationService {
       }
       throw err;
     }
-  }
-
-  private async requireActiveLeagueMembership(leagueId: string, userId: string) {
-    const membership = await this.membershipRepo.findByLeagueAndUser(leagueId, userId);
-    if (!membership || membership.status !== LeagueMembershipStatus.ACTIVE) {
-      throw new SquadOwnerInvitationOperationError(
-        'You must be an active league member to manage co-owners',
-        'LEAGUE_MEMBERSHIP_REQUIRED',
-      );
-    }
-    return membership;
-  }
-
-  private async requireActorContext(
-    leagueId: string,
-    actorUserId: string,
-    actorIsRootAdmin: boolean,
-  ) {
-    if (actorIsRootAdmin) {
-      const membership = await this.membershipRepo.findByLeagueAndUser(leagueId, actorUserId);
-      const isActiveMember = membership?.status === LeagueMembershipStatus.ACTIVE;
-      return {
-        membership: isActiveMember ? membership : null,
-        isCommissioner: isActiveMember ? membership.role === LeagueRole.COMMISSIONER : false,
-        isRootAdmin: true,
-        actorSquadMembership: null,
-      };
-    }
-
-    const membership = await this.requireActiveLeagueMembership(leagueId, actorUserId);
-    const isCommissioner = membership.role === LeagueRole.COMMISSIONER;
-    const actorSquadMembership = isCommissioner
-      ? null
-      : await this.squadMembershipRepo.findByLeagueAndUser(leagueId, actorUserId);
-    if (!isCommissioner && (!actorSquadMembership || actorSquadMembership.status !== SquadMembershipStatus.ACTIVE)) {
-      throw new SquadOwnerInvitationOperationError(
-        'You must be an active owner to manage co-owners',
-        'SQUAD_OWNER_REQUIRED',
-      );
-    }
-    return { membership, isCommissioner, isRootAdmin: false, actorSquadMembership };
-  }
-
-  private async requireActorCanManageSquad(
-    leagueId: string,
-    squadId: string,
-    actorUserId: string,
-    actorIsRootAdmin: boolean,
-  ) {
-    const context = await this.requireActorContext(leagueId, actorUserId, actorIsRootAdmin);
-    if (context.isRootAdmin) {
-      await this.requireActiveSquad(leagueId, squadId);
-      return context;
-    }
-    if (context.isCommissioner) {
-      return context;
-    }
-    if (context.actorSquadMembership?.squadId !== squadId) {
-      throw new SquadOwnerInvitationOperationError(
-        'You may only manage your own co-owners',
-        'SQUAD_OWNER_SCOPE_FORBIDDEN',
-      );
-    }
-    return context;
   }
 
   /** An inactive league is read-only, so it neither issues nor honours owner invitations. */
@@ -725,7 +621,8 @@ function toInvitationDto(
     squadId: invitation.squadId,
     email: invitation.email,
     inviteCode: invitation.inviteCode,
-    status: invitation.status,
+    // Where it stands as it is read, expiry included (#2411).
+    status: invitationStateOf(invitation, new Date()),
     invitedBy: invitation.invitedBy,
     acceptedBy: invitation.acceptedBy ?? null,
     acceptedAt: invitation.acceptedAt?.toISOString() ?? null,
@@ -741,30 +638,25 @@ function toInvitationDto(
   };
 }
 
-function normalizeEmail(email: string): string {
-  return email.trim().toLowerCase();
-}
-
-function buildDefaultExpiry(): Date {
-  const expiresAt = new Date();
-  expiresAt.setDate(expiresAt.getDate() + DEFAULT_OWNER_INVITE_EXPIRY_DAYS);
-  return expiresAt;
-}
-
-function generateInviteCode(): string {
-  return randomUUID().replace(/-/g, '').slice(0, 12);
-}
-
-function mapInvitationStatusCode(status: SquadOwnerInvitationStatus): ApiErrorCode {
-  switch (status) {
-    case SharedSquadOwnerInvitationStatus.ACCEPTED:
-      return 'SQUAD_OWNER_INVITATION_ALREADY_ACCEPTED';
-    case SharedSquadOwnerInvitationStatus.REVOKED:
-      return 'SQUAD_OWNER_INVITATION_REVOKED';
-    case SharedSquadOwnerInvitationStatus.EXPIRED:
-      return 'SQUAD_OWNER_INVITATION_EXPIRED';
-    case SharedSquadOwnerInvitationStatus.PENDING:
-      return 'SQUAD_OWNER_INVITATION_INVALID';
+/** A refusal from the shared accept guard, as this module's error. */
+function refusedInvitationError(refusal: InvitationRefusal): SquadOwnerInvitationOperationError {
+  switch (refusal) {
+    case InvitationRefusal.ACCEPTED:
+      return new SquadOwnerInvitationOperationError('Invitation is accepted', 'SQUAD_OWNER_INVITATION_ALREADY_ACCEPTED');
+    case InvitationRefusal.REVOKED:
+      return new SquadOwnerInvitationOperationError('Invitation is revoked', 'SQUAD_OWNER_INVITATION_REVOKED');
+    case InvitationRefusal.EXPIRED:
+      return new SquadOwnerInvitationOperationError('Invitation has expired', 'SQUAD_OWNER_INVITATION_EXPIRED');
+    case InvitationRefusal.EMAIL_MISMATCH:
+      return new SquadOwnerInvitationOperationError(
+        'This invitation was sent to a different email address. Sign in with that address to accept it.',
+        'SQUAD_OWNER_INVITATION_EMAIL_MISMATCH',
+      );
+    // A co-owner invitation carries no use count, so the guard never answers EXHAUSTED for one.
+    case InvitationRefusal.EXHAUSTED:
+      return new SquadOwnerInvitationOperationError('Invitation has no uses left', 'SQUAD_OWNER_INVITATION_INVALID');
+    default:
+      return assertNever(refusal, 'invitation refusal');
   }
 }
 

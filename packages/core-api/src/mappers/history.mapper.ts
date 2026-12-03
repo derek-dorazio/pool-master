@@ -18,10 +18,11 @@ export function toContestResultSummaryDto(view: ContestResultView): ContestResul
     winners: view.winners.map(toChampionshipSquadDto),
     squadFinish: view.squadFinish === null ? null : {
       place: view.squadFinish.place,
-      tied: view.squadFinish.tiedCount > 1,
-      displayPlace: view.squadFinish.tiedCount > 1 ? `T${view.squadFinish.place}` : String(view.squadFinish.place),
+      tied: view.squadFinish.tied,
+      displayPlace: view.squadFinish.tied ? `T${view.squadFinish.place}` : String(view.squadFinish.place),
       points: view.squadFinish.points,
     },
+    squadEntered: view.squadEntered,
   };
 }
 
@@ -116,13 +117,17 @@ function toRecordStandDto(view: RecordStandView): RecordStandDto {
 
 export function toPerpetualTrophyDto(view: PerpetualTrophyView): PerpetualTrophyDto {
   return {
-    trophyId: view.trophyId,
+    templateId: view.templateId,
+    slotDefinitionIds: [...view.slotDefinitionIds],
     name: view.name,
+    templateName: view.templateName,
     sportLeagueName: view.sportLeagueName,
     contestType: view.contestType,
     plates: view.plates.map((plate) => ({
+      seasonId: plate.seasonId,
+      seasonName: plate.seasonName,
       year: plate.year,
-      contestId: plate.contestId,
+      contestIds: [...plate.contestIds],
       winners: plate.winners.map(toChampionshipSquadDto),
     })),
   };

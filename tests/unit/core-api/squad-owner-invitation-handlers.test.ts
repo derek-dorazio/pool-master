@@ -16,6 +16,8 @@ import {
 import type { AuthUser } from '../../../packages/core-api/src/plugins/auth-guard';
 import { buildUser } from '../../factories';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
+import { ownerActor, rootAdminActor } from '../../support/squad-actors';
+import type { SquadActor } from '../../../packages/core-api/src/modules/squads/squad-actor';
 
 const boom = new Error('database down');
 const invitation = { id: 'invitation-1', status: 'PENDING' };
@@ -23,6 +25,11 @@ const invitedUser = buildUser({ id: 'user-new', email: 'invited@example.com', us
 const tokens = { accessToken: 'access', refreshToken: 'refresh', csrfToken: 'csrf', expiresIn: 900, sessionId: 'session-1' };
 const actor = authUser('actor-1');
 const admin = authUser('admin', { isRootAdmin: true });
+// What the team gates hand the handlers (#2410) on the routes they guard.
+const actorOf = (user: AuthUser | null): SquadActor | undefined => {
+  if (!user) return undefined;
+  return user.isRootAdmin ? rootAdminActor(user.userId) : ownerActor(user.userId, 'squad-1');
+};
 
 function invitationService(overrides: Record<string, unknown> = {}) {
   return {
@@ -44,10 +51,10 @@ const handlersOver = (fake = invitationService(), auth?: AuthService) =>
   createSquadOwnerInvitationHandlers(fake as unknown as SquadOwnerInvitationService, auth && { authService: auth, signInRateLimit: new SignInRateLimit() });
 
 const operations = {
-  listOwnerInvitations: { method: 'listInvitationsForViewer', request: (user: AuthUser | null = actor) => stubRequest({ params: { id: 'league-1' }, authUser: user ?? undefined }) },
-  inviteOwner: { method: 'inviteOwner', request: (user: AuthUser | null = actor) => stubRequest({ params: { id: 'league-1', squadId: 'squad-1' }, body: { email: 'a@example.test' }, authUser: user ?? undefined }) },
-  replaceOwner: { method: 'replaceOwner', request: (user: AuthUser | null = actor) => stubRequest({ params: { id: 'league-1', squadId: 'squad-1', userId: 'user-2' }, body: { email: 'b@example.test' }, authUser: user ?? undefined }) },
-  revokeOwnerInvitation: { method: 'revokeInvitation', request: (user: AuthUser | null = actor) => stubRequest({ params: { id: 'league-1', invitationId: 'invitation-1' }, authUser: user ?? undefined }) },
+  listOwnerInvitations: { method: 'listInvitationsForViewer', request: (user: AuthUser | null = actor) => stubRequest({ params: { id: 'league-1' }, authUser: user ?? undefined , squadActor: actorOf(user) }) },
+  inviteOwner: { method: 'inviteOwner', request: (user: AuthUser | null = actor) => stubRequest({ params: { id: 'league-1', squadId: 'squad-1' }, body: { email: 'a@example.test' }, authUser: user ?? undefined , squadActor: actorOf(user) }) },
+  replaceOwner: { method: 'replaceOwner', request: (user: AuthUser | null = actor) => stubRequest({ params: { id: 'league-1', squadId: 'squad-1', userId: 'user-2' }, body: { email: 'b@example.test' }, authUser: user ?? undefined , squadActor: actorOf(user) }) },
+  revokeOwnerInvitation: { method: 'revokeInvitation', request: (user: AuthUser | null = actor) => stubRequest({ params: { id: 'league-1', invitationId: 'invitation-1' }, authUser: user ?? undefined , squadActor: actorOf(user) }) },
   acceptInvitation: { method: 'acceptInvitation', request: (user: AuthUser | null = actor) => stubRequest({ body: { inviteCode: 'owner-code' }, authUser: user ?? undefined }) },
   getInvitationPreview: { method: 'getInvitationPreview', request: () => stubRequest({ params: { inviteCode: 'owner-code' } }) },
 } as const;
@@ -71,7 +78,7 @@ describe('team-owner invitation handlers: success', () => {
     expect(replies[5]?.body).toEqual({ invitation: { leagueName: 'Office Pool' } });
   });
 
-  it('passes the league, team, owner, address and whether the actor is a root admin on to the service', async () => {
+  it('passes the league, team, owner, address and the actor its team gate resolved on to the service', async () => {
     const fake = invitationService();
     const handlers = handlersOver(fake);
 
@@ -81,12 +88,12 @@ describe('team-owner invitation handlers: success', () => {
     await callHandler(handlers.revokeOwnerInvitation, operations.revokeOwnerInvitation.request());
     await callHandler(handlers.acceptInvitation, operations.acceptInvitation.request());
 
-    expect(fake.listInvitationsForViewer).toHaveBeenCalledWith('league-1', 'admin', true);
-    expect(fake.inviteOwner).toHaveBeenCalledWith({ leagueId: 'league-1', squadId: 'squad-1', actorUserId: 'actor-1', actorIsRootAdmin: false, email: 'a@example.test' });
+    expect(fake.listInvitationsForViewer).toHaveBeenCalledWith('league-1', rootAdminActor('admin'));
+    expect(fake.inviteOwner).toHaveBeenCalledWith({ leagueId: 'league-1', squadId: 'squad-1', actor: ownerActor('actor-1', 'squad-1'), email: 'a@example.test' });
     expect(fake.replaceOwner).toHaveBeenCalledWith({
-      leagueId: 'league-1', squadId: 'squad-1', targetUserId: 'user-2', actorUserId: 'admin', actorIsRootAdmin: true, email: 'b@example.test',
+      leagueId: 'league-1', squadId: 'squad-1', targetUserId: 'user-2', actor: rootAdminActor('admin'), email: 'b@example.test',
     });
-    expect(fake.revokeInvitation).toHaveBeenCalledWith('league-1', 'invitation-1', 'actor-1', false);
+    expect(fake.revokeInvitation).toHaveBeenCalledWith('league-1', 'invitation-1');
     expect(fake.acceptInvitation).toHaveBeenCalledWith('owner-code', 'actor-1');
   });
 });
@@ -113,11 +120,21 @@ describe('team-owner invitation handlers: refusals', () => {
     await expect(callHandler(handlers[handler], request())).rejects.toBe(boom);
   });
 
-  it.each(signedIn)('%s lets an unauthenticated request\'s 401 reach the global error handler, calling no service', async (handler) => {
+  const gated: readonly Operation[] = ['listOwnerInvitations', 'inviteOwner', 'replaceOwner', 'revokeOwnerInvitation'];
+
+  it.each(signedIn.filter((name) => !gated.includes(name)))('%s lets an unauthenticated request\'s 401 reach the global error handler, calling no service', async (handler) => {
     const fake = invitationService();
     const { method, request } = operations[handler];
 
     await expect(callHandler(handlersOver(fake)[handler], request(null))).rejects.toMatchObject({ statusCode: 401, code: 'AUTH_SESSION_REQUIRED' });
+    expect(fake[method]).not.toHaveBeenCalled();
+  });
+
+  it.each(gated)('%s refuses to run without the actor its team gate resolves, calling no service', async (handler) => {
+    const fake = invitationService();
+    const { method, request } = operations[handler];
+
+    await expect(callHandler(handlersOver(fake)[handler], request(null))).rejects.toThrow(/No team gate resolved an actor/);
     expect(fake[method]).not.toHaveBeenCalled();
   });
 });

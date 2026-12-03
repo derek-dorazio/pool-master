@@ -16,6 +16,7 @@ import {
   SportEventParticipantStatus,
   type SportLeague,
   ProviderEventIdKind,
+  ProviderSeasonType,
 } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
 import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
@@ -27,6 +28,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { inMemorySyncRuns } from '../../support/in-memory-sync-runs';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
+import { post, reg } from '../../support/provider-places';
 
 // A sport league's events sync (#1819, #2003): what its job does with the provider's events for
 // each Season it reads, the run it records, how a failure ends it, and the two triggers (the
@@ -428,7 +430,7 @@ describe('LeagueEventsSync', () => {
       const importProviderSeason = jest.fn(async (_input: { sportLeagueProviderMappingId: string }): Promise<ProviderSeasonImport> => ({
         created: [],
         skipped: [{ externalId: 'pre-1', name: 'Preseason Week 1', reason: 'NO_SLOT' }],
-        unmatched: [{ code: 'PRE:1', eventName: 'Preseason Week 1' }],
+        unmatched: [{ place: post(5), eventName: 'Preseason Week 1' }],
         placed: [],
         unplaced: [],
         conflicted: [],
@@ -447,7 +449,8 @@ describe('LeagueEventsSync', () => {
         severity: ProviderSyncFindingSeverity.INFO,
         sportLeagueId: pga.id,
         sportEventId: null,
-        providerValue: 'PRE:1',
+        providerValue: null,
+        providerSeasonPlace: { seasonType: ProviderSeasonType.POSTSEASON, place: 5 },
         providerValueName: 'Preseason Week 1',
       }]);
     });
@@ -462,16 +465,16 @@ describe('LeagueEventsSync', () => {
         skipped: [],
         unmatched: [],
         placed: [
-          { code: 'REG:1', startsAt: at('2026-01-20T00:00:00Z'), endsAt: at('2026-01-25T00:00:00Z'), eventName: 'Early' },
-          { code: 'REG:2', startsAt: at('2026-03-01T00:00:00Z'), endsAt: at('2026-03-04T00:00:00Z'), eventName: 'Inside' },
-          { code: null, startsAt: at('2027-01-25T00:00:00Z'), endsAt: at('2027-02-03T00:00:00Z'), eventName: 'Late' },
-          { code: null, startsAt: at('2027-02-05T00:00:00Z'), endsAt: at('2027-02-06T00:00:00Z'), eventName: 'Late' },
+          { place: reg(1), startsAt: at('2026-01-20T00:00:00Z'), endsAt: at('2026-01-25T00:00:00Z'), eventName: 'Early' },
+          { place: reg(2), startsAt: at('2026-03-01T00:00:00Z'), endsAt: at('2026-03-04T00:00:00Z'), eventName: 'Inside' },
+          { place: null, startsAt: at('2027-01-25T00:00:00Z'), endsAt: at('2027-02-03T00:00:00Z'), eventName: 'Late' },
+          { place: null, startsAt: at('2027-02-05T00:00:00Z'), endsAt: at('2027-02-06T00:00:00Z'), eventName: 'Late' },
         ],
         unplaced: [
-          ...['2026-12-20T17:00:00Z', '2026-12-20T21:00:00Z', '2026-12-21T01:00:00Z'].map((kickoff) => ({ code: null, startsAt: at(kickoff), endsAt: at(kickoff), eventName: 'Bowls' })),
-          { code: null, startsAt: at('2026-12-22T01:00:00Z'), endsAt: at('2026-12-22T01:00:00Z'), eventName: 'More bowls' },
+          ...['2026-12-20T17:00:00Z', '2026-12-20T21:00:00Z', '2026-12-21T01:00:00Z'].map((kickoff) => ({ place: null, startsAt: at(kickoff), endsAt: at(kickoff), eventName: 'Bowls' })),
+          { place: null, startsAt: at('2026-12-22T01:00:00Z'), endsAt: at('2026-12-22T01:00:00Z'), eventName: 'More bowls' },
           // Last Season's bowl is not this Season's to report.
-          { code: null, startsAt: at('2025-12-20T17:00:00Z'), endsAt: at('2025-12-20T17:00:00Z'), eventName: 'Old bowls' },
+          { place: null, startsAt: at('2025-12-20T17:00:00Z'), endsAt: at('2025-12-20T17:00:00Z'), eventName: 'Old bowls' },
         ],
         conflicted: [],
         slotsNeedingDates: null,
@@ -483,15 +486,16 @@ describe('LeagueEventsSync', () => {
 
       await sync.run({ sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
 
-      const outside = (code: string | null, eventName: string) => ({
+      const outside = (providerSeasonPlace: { seasonType: ProviderSeasonType; place: number } | null, eventName: string) => ({
         kind: ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON,
         severity: ProviderSyncFindingSeverity.WARNING,
         sportLeagueId: pga.id,
         sportEventId: null,
-        providerValue: code,
+        providerValue: null,
+        ...(providerSeasonPlace === null ? {} : { providerSeasonPlace }),
         providerValueName: eventName,
       });
-      expect(findings.raiseOfSource).toHaveBeenCalledWith('balldontlie', [outside('REG:1', 'Early'), outside(null, 'Late')]);
+      expect(findings.raiseOfSource).toHaveBeenCalledWith('balldontlie', [outside({ seasonType: ProviderSeasonType.REGULAR_SEASON, place: 1 }, 'Early'), outside(null, 'Late')]);
       expect(findings.raiseOfSource).toHaveBeenCalledWith('balldontlie', [{
         kind: ProviderSyncFindingKind.GAMES_UNPLACED,
         severity: ProviderSyncFindingSeverity.INFO,

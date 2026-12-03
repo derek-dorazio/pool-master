@@ -1,5 +1,8 @@
 # League history: what other sites do
 
+> **Superseded (#2024, 20d):** research input only; the design of record is
+> `plans/league-model-redesign.md` §9c.
+
 **Tracking issue:** #837
 
 Written 2026-10-21 as a companion to the history design, now §5 of `plans/season-cups.md`. Derek asked for research into how
