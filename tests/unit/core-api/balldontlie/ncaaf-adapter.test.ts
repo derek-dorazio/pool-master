@@ -106,6 +106,14 @@ describe('BalldontlieAdapter (College Football Playoff)', () => {
       expect(event.providerSlots).toHaveLength(gamesIn('games-2025-season.json').length);
       expect(event.providerSlots.every((play) => play.code === null)).toBe(true);
     });
+
+    it('lists no event for a Season the vendor has no game in yet, rather than an empty slate', async () => {
+      const harness = setup();
+      restore = harness.restore;
+
+      await expect(harness.adapter.getUpcomingEvents(Sport.FOOTBALL, undefined, { providerLeagueCode: 'ncaaf', providerSeasonId: '2027' })).resolves.toEqual([]);
+      expect(collegeRequests(harness.api)).toEqual(['/ncaaf/v1/games?seasons[]=2027&per_page=100']);
+    });
   });
 
   describe('getEventDetails', () => {
