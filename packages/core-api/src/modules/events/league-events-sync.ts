@@ -404,7 +404,7 @@ export class LeagueEventsSync {
       sportLeagueId,
       sportEventId: null,
       providerValue: row.externalId,
-      providerValueName: `${row.name}: ${enumLabel('CompetitionFormat', row.format)}`,
+      providerValueName: row.name === null ? enumLabel('CompetitionFormat', row.format) : `${row.name}: ${enumLabel('CompetitionFormat', row.format)}`,
     })));
     await this.options.findings.resolveOfSource(providerId, {
       kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED,
@@ -477,7 +477,7 @@ export class LeagueEventsSync {
     season: { startsAt: Date; endsAt: Date },
     placed: ProviderSeasonImport['placed'],
   ): Promise<void> {
-    const outside = new Map<string | null, string>();
+    const outside = new Map<string | null, string | null>();
     for (const play of playsOutsideSeason(placed, season)) {
       if (!outside.has(play.code)) outside.set(play.code, play.eventName);
     }
@@ -513,7 +513,8 @@ export class LeagueEventsSync {
       sportLeagueId,
       sportEventId: null,
       providerValue: season.providerSeasonId,
-      providerValueName: [...new Set(inSeason.map((game) => game.eventName))].join(', '),
+      // A slate's games carry no event name (#2442): the finding then names none.
+      providerValueName: [...new Set(inSeason.flatMap((game) => (game.eventName === null ? [] : [game.eventName])))].join(', ') || null,
     }]);
   }
 

@@ -1,16 +1,16 @@
 {
   "packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter.ts": 5,
-  "packages/core-api/src/modules/ingestion/adapters/balldontlie/epl-mapping.ts": 3,
-  "packages/core-api/src/modules/ingestion/adapters/balldontlie/f1-mapping.ts": 6,
+  "packages/core-api/src/modules/ingestion/adapters/balldontlie/epl-mapping.ts": 1,
+  "packages/core-api/src/modules/ingestion/adapters/balldontlie/f1-mapping.ts": 4,
   "packages/core-api/src/modules/ingestion/adapters/balldontlie/f1-reader.ts": 1,
-  "packages/core-api/src/modules/ingestion/adapters/balldontlie/fifa-world-cup-mapping.ts": 4,
-  "packages/core-api/src/modules/ingestion/adapters/balldontlie/mlb-mapping.ts": 4,
-  "packages/core-api/src/modules/ingestion/adapters/balldontlie/nba-mapping.ts": 4,
-  "packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-mapping.ts": 14,
-  "packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaaf-mapping.ts": 4,
-  "packages/core-api/src/modules/ingestion/adapters/balldontlie/nfl-mapping.ts": 4,
+  "packages/core-api/src/modules/ingestion/adapters/balldontlie/fifa-world-cup-mapping.ts": 2,
+  "packages/core-api/src/modules/ingestion/adapters/balldontlie/mlb-mapping.ts": 2,
+  "packages/core-api/src/modules/ingestion/adapters/balldontlie/nba-mapping.ts": 2,
+  "packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-mapping.ts": 4,
+  "packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaaf-mapping.ts": 2,
+  "packages/core-api/src/modules/ingestion/adapters/balldontlie/nfl-mapping.ts": 2,
   "packages/core-api/src/modules/ingestion/adapters/balldontlie/nfl-reader.ts": 4,
-  "packages/core-api/src/modules/ingestion/adapters/balldontlie/nhl-mapping.ts": 4,
-  "packages/core-api/src/modules/ingestion/adapters/balldontlie/pga-mapping.ts": 6,
-  "packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-mapping.ts": 5
+  "packages/core-api/src/modules/ingestion/adapters/balldontlie/nhl-mapping.ts": 2,
+  "packages/core-api/src/modules/ingestion/adapters/balldontlie/pga-mapping.ts": 4,
+  "packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-mapping.ts": 3
 }

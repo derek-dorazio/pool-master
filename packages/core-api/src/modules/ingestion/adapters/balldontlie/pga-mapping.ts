@@ -6,7 +6,7 @@
  * mappings (#2011, `placeSlotsByName`).
  */
 
-import { assertNever, CompetitionFormat, GameSideStatus, ProviderEventIdKind, Sport, JobErrorType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { assertNever, CompetitionFormat, GameSideStatus, ProviderEventIdKind, type Sport, JobErrorType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type { GolfRoundUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -45,10 +45,11 @@ function toUtcDate(date: string): Date {
 }
 
 /**
- * A tournament as a provider event. One whose `status_state` is `unknown`, which the vendor says
- * "cannot be safely classified", is refused, as a browse leaves it out.
+ * A tournament as a provider event, of the sport its Provider league row names (#2442): no mapping
+ * names a sport. One whose `status_state` is `unknown`, which the vendor says "cannot be safely
+ * classified", is refused, as a browse leaves it out.
  */
-export function toSportEvent(tournament: PgaTournament): SportEvent {
+export function toSportEvent(tournament: PgaTournament, sport: Sport): SportEvent {
   if (tournament.status_state === PgaStatusState.UNKNOWN) {
     throw new BalldontlieContractError(
       `/pga/v2/tournaments ${String(tournament.id)}`,
@@ -60,7 +61,7 @@ export function toSportEvent(tournament: PgaTournament): SportEvent {
     externalId: String(tournament.id),
     idKind: ProviderEventIdKind.EVENT,
     providerId: BALLDONTLIE_PROVIDER_ID,
-    sport: Sport.GOLF,
+    sport,
     name: tournament.name,
     venue: tournament.course_name ?? undefined,
     location: location || undefined,
@@ -126,12 +127,13 @@ type GolferNames = Pick<PgaPlayerSummary, 'id' | 'display_name'>
 
 function toGolfer(
   player: GolferNames,
+  sport: Sport,
   details: { status?: SportEventParticipantStatus; ranking: number | undefined; metadata: ProviderParticipant['metadata'] },
 ): ProviderParticipant {
   return {
     externalId: String(player.id),
     providerId: BALLDONTLIE_PROVIDER_ID,
-    sport: Sport.GOLF,
+    sport,
     name: player.display_name,
     firstName: player.first_name ?? undefined,
     lastName: player.last_name ?? undefined,
@@ -148,13 +150,14 @@ function toGolfer(
 export function toFieldParticipants(
   competitors: readonly PgaTournamentCompetitor[],
   owgrByPlayerId: ReadonlyMap<number, number | null>,
+  sport: Sport,
 ): ProviderParticipant[] {
   return competitors
     .filter((competitor) => competitor.type === PgaCompetitorType.PLAYER)
     .map((competitor) => {
       const player = requirePlayer('/pga/v2/tournament_competitors', competitor.player, competitor.id);
       // The competitor list states no status, so the row keeps the one it has (#2356).
-      return toGolfer(player, {
+      return toGolfer(player, sport, {
         ranking: owgrByPlayerId.get(player.id) ?? undefined,
         metadata: { competitorId: competitor.id },
       });
@@ -172,8 +175,8 @@ export function fieldPlayerIds(competitors: readonly PgaTournamentCompetitor[]):
  * A golfer from the tour's player list. The list is read with `active=true`, so a player whose
  * `active` flag is missing is active by that request.
  */
-export function toTourParticipant(player: PgaPlayer): ProviderParticipant {
-  return toGolfer(player, { status: player.active ?? true ? SportEventParticipantStatus.ACTIVE : SportEventParticipantStatus.WITHDRAWN, ranking: player.owgr ?? undefined, metadata: {} });
+export function toTourParticipant(player: PgaPlayer, sport: Sport): ProviderParticipant {
+  return toGolfer(player, sport, { status: player.active ?? true ? SportEventParticipantStatus.ACTIVE : SportEventParticipantStatus.WITHDRAWN, ranking: player.owgr ?? undefined, metadata: {} });
 }
 
 /** How a golfer's last played round ended: its side status, and whether it ended their event at the cut. */

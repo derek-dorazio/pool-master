@@ -9,20 +9,11 @@
  * An MLB season is the calendar year, and its postseason is played in October of the same year.
  */
 
-import { Sport } from '@poolmaster/shared/domain';
 import { BalldontlieContractError, type BalldontlieClient } from './balldontlie-client';
 import { MLB_LEAGUES, mlbGameListSchema, mlbTeamListSchema, type MlbGame, type MlbTeam } from './mlb-contract';
-import { type PlayoffGame, type PlayoffsLeague, type PlayoffTeam } from './series-playoffs';
+import { type PlayoffGame, type PlayoffTeam } from './series-playoffs';
 import type { PlayoffsSource } from './series-playoffs-reader';
 import { teamConference } from './team-conference';
-
-// poolmaster-allow-test-export: its mapping test maps the league's games through it until the per-league files fold into the one path
-export const MLB_POSTSEASON: PlayoffsLeague = {
-  key: 'mlb',
-  sport: Sport.BASEBALL,
-  eventName: 'MLB Postseason',
-  // The four top seeds' byes are no series, so a seed's first series is the Division Series.
-};
 
 const GAMES_PATH = '/mlb/v1/games';
 const TEAMS_PATH = '/mlb/v1/teams';
@@ -67,7 +58,6 @@ export function isMlbClub(team: MlbTeam): boolean {
 /** MLB's two reads: a season's postseason games, and every club (the teams list's others left out). */
 export function mlbPostseasonSource(client: BalldontlieClient): PlayoffsSource {
   return {
-    league: MLB_POSTSEASON,
     async games(season) {
       const games = await client.getAllPages(GAMES_PATH, { 'seasons[]': [season], postseason: true }, mlbGameListSchema);
       return games.map(toMlbPlayoffGame);

@@ -94,7 +94,7 @@ describe('BalldontlieAdapter (NFL)', () => {
 
       const events = await harness.adapter.getUpcomingEvents(Sport.FOOTBALL, undefined, { providerLeagueCode: 'nfl', providerSeasonId: '2025' });
 
-      expect(events.map((event) => [event.externalId, event.name])).toEqual([['2025', 'NFL 2025 Season']]);
+      expect(events.map((event) => [event.externalId, event.name])).toEqual([['2025', undefined]]);
       expect(requestLine(harness.api)).toEqual(['/nfl/v1/games?seasons[]=2025&season_types[]=2&season_types[]=3&per_page=100']);
     });
 

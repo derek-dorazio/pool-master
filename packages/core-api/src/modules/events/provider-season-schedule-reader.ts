@@ -28,7 +28,8 @@ export class ProviderSeasonScheduleError extends Error {
 export interface ProviderEventDetailSummary {
   /** What its id names (#2338): one of our events, or a Season's slate whose events are found by their slots. */
   idKind: ProviderEventIdKind;
-  name: string;
+  /** The feed's own name for one of our events; null for a Season's slate, which names none (#2442). */
+  name: string | null;
   venue: string | null;
   startDate: Date;
   endDate: Date | null;
@@ -76,7 +77,7 @@ export class ProviderSeasonScheduleReader {
       .map((event) => ({
         externalId: event.externalId,
         idKind: event.idKind,
-        name: event.name,
+        name: event.name ?? null,
         venue: event.venue ?? null,
         startDate: event.startDate,
         endDate: event.endDate ?? null,

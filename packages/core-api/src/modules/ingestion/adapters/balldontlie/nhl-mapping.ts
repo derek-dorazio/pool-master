@@ -8,20 +8,11 @@
  * season's playoffs run from April into June 2026.
  */
 
-import { Sport } from '@poolmaster/shared/domain';
 import { BalldontlieContractError, type BalldontlieClient } from './balldontlie-client';
 import { nhlGameListSchema, nhlTeamListSchema, type NhlGame, type NhlTeam } from './nhl-contract';
-import { type PlayoffGame, type PlayoffsLeague, type PlayoffTeam } from './series-playoffs';
+import { type PlayoffGame, type PlayoffTeam } from './series-playoffs';
 import type { PlayoffsSource } from './series-playoffs-reader';
 import { teamConference } from './team-conference';
-
-// poolmaster-allow-test-export: its mapping test maps the league's games through it until the per-league files fold into the one path
-export const NHL_PLAYOFFS: PlayoffsLeague = {
-  key: 'nhl',
-  sport: Sport.HOCKEY,
-  eventName: 'NHL Playoffs',
-  // Sixteen teams, every series best of seven.
-};
 
 const GAMES_PATH = '/nhl/v1/games';
 const TEAMS_PATH = '/nhl/v1/teams';
@@ -73,7 +64,6 @@ export function isNhlFranchise(team: NhlTeam): boolean {
 /** The NHL's reads: a season's postseason games and every current franchise. Its feed sends no seed: a root admin sets them (#2182). */
 export function nhlPlayoffsSource(client: BalldontlieClient): PlayoffsSource {
   return {
-    league: NHL_PLAYOFFS,
     async games(season) {
       const games = await client.getAllPages(GAMES_PATH, { seasons: [season], postseason: true }, nhlGameListSchema);
       return games.map(toNhlPlayoffGame);

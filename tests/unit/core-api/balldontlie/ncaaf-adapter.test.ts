@@ -83,7 +83,7 @@ describe('BalldontlieAdapter (College Football Playoff)', () => {
 
       const events = await harness.adapter.getUpcomingEvents(Sport.FOOTBALL, undefined, { providerLeagueCode: 'ncaaf', providerSeasonId: '2026' });
 
-      expect(events.map((event) => [event.externalId, event.name, event.providerLeagueCode])).toEqual([['2026', 'College football 2026 season', 'ncaaf']]);
+      expect(events.map((event) => [event.externalId, event.name, event.providerLeagueCode])).toEqual([['2026', undefined, 'ncaaf']]);
       expect(harness.api.requests.some((request) => request.path.startsWith('/nfl/'))).toBe(false);
       expect(collegeRequests(harness.api)).toEqual(['/ncaaf/v1/games?seasons[]=2026&per_page=100']);
     });
