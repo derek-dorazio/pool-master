@@ -259,6 +259,49 @@ describe('RootAdminCustomerUsersPage', () => {
     expect(screen.getByTestId(`${DIALOG}-status-confirm`)).toBeInTheDocument();
   });
 
+  it('says setting Inactive signs the person out but lets them come back, and Escape closes that confirm unsent', async () => {
+    seed();
+    renderPage();
+
+    await openUser();
+    fireEvent.change(screen.getByTestId(`${DIALOG}-status-select`), { target: { value: 'INACTIVE' } });
+    const confirm = await screen.findByTestId(`${DIALOG}-status-confirm`);
+    expect(confirm).toHaveTextContent('They can sign in and come back on their own.');
+    fireEvent.keyDown(confirm, { key: 'Escape' });
+
+    await waitFor(() => expect(screen.queryByTestId(`${DIALOG}-status-confirm`)).not.toBeInTheDocument());
+    expect(mocks.setUserStatus).not.toHaveBeenCalled();
+  });
+
+  it('keeps the status confirm open with a plain reason, no code, when the response carries neither the user nor an API error', async () => {
+    seed();
+    mocks.setUserStatus.mockResolvedValue({ data: {} });
+    renderPage();
+
+    await openUser();
+    fireEvent.change(screen.getByTestId(`${DIALOG}-status-select`), { target: { value: 'SUSPENDED' } });
+    fireEvent.click(await screen.findByTestId(`${DIALOG}-submit-status`));
+
+    expect(await within(screen.getByTestId(`${DIALOG}-status-confirm`)).findByText('Status response is missing the updated user.')).toBeInTheDocument();
+  });
+
+  it('closes the reset-password and delete confirms on Escape without calling the server', async () => {
+    seed([customer({ status: 'INACTIVE' })]);
+    renderPage();
+
+    await openUser();
+    fireEvent.click(screen.getByTestId(`${DIALOG}-open-reset-password`));
+    fireEvent.keyDown(await screen.findByTestId(`${DIALOG}-reset-password`), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId(`${DIALOG}-reset-password`)).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByTestId(`${DIALOG}-open-delete`));
+    fireEvent.keyDown(await screen.findByTestId(`${DIALOG}-delete`), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId(`${DIALOG}-delete`)).not.toBeInTheDocument());
+
+    expect(mocks.resetUserPassword).not.toHaveBeenCalled();
+    expect(mocks.deleteUser).not.toHaveBeenCalled();
+  });
+
   it('sets a suspended account back to Active after its confirm', async () => {
     seed([customer({ status: 'SUSPENDED' })]);
     mocks.setUserStatus.mockResolvedValue({ data: { user: { ...SIGNED_IN_ADMIN, id: 'user-2', status: 'ACTIVE' } } });
