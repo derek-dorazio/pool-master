@@ -342,7 +342,7 @@ jobs:
       # sixth of the tests. `service-integration-tests` merges the six and checks the floors.
       - name: Run service integration tests with coverage
         run: >-
-          npm run test:integration -- --shard=${{ matrix.shard }}/6
+          npm run test:integration -- --shard=${{ strategy.job-index + 1 }}/${{ strategy.job-total }}
           --coverage --coverageDirectory=coverage/service-integration
           --coverageReporters=json --coverageReporters=text-summary
 
@@ -391,12 +391,7 @@ jobs:
       - name: Merge shard coverage
         run: >-
           node scripts/merge-service-coverage.mjs --out coverage/service-integration-merged
-          coverage/shards/coverage-service-integration-shard-1/coverage-final.json
-          coverage/shards/coverage-service-integration-shard-2/coverage-final.json
-          coverage/shards/coverage-service-integration-shard-3/coverage-final.json
-          coverage/shards/coverage-service-integration-shard-4/coverage-final.json
-          coverage/shards/coverage-service-integration-shard-5/coverage-final.json
-          coverage/shards/coverage-service-integration-shard-6/coverage-final.json
+          coverage/shards/coverage-service-integration-shard-*/coverage-final.json
 
       - name: Check per-file coverage floors
         run: node scripts/check-coverage-floors.mjs coverage/service-integration-merged/coverage-final.json
@@ -546,7 +541,7 @@ jobs:
         run: npx prisma migrate deploy --schema=packages/core-api/prisma/schema.prisma
 
       - name: Run service functional API tests
-        run: npm run test:service:functional-api -- --shard=${{ matrix.shard }}/3
+        run: npm run test:service:functional-api -- --shard=${{ strategy.job-index + 1 }}/${{ strategy.job-total }}
 
   # The required check and deploy-publish-images' dependency keep this name, as with
   # service-integration-tests above.
