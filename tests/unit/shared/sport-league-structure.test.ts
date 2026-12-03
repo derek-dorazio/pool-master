@@ -125,7 +125,7 @@ describe('orderSportLeagueStructure, ties', () => {
 
   it('orders one provider\'s season place mappings of one season type by place, and keeps two with no place level', () => {
     const playIn = { seasonType: ProviderSeasonType.PLAY_IN, place: null };
-    const { phases } = orderSportLeagueStructure([phase(LeaguePhase.POSTSEASON, [slot('ROUND_1', SlotKind.KNOCKOUT_ROUND, {
+    const { phases } = orderSportLeagueStructure([phase(LeaguePhase.POSTSEASON, [slot('QUARTERFINAL', SlotKind.QUARTERFINAL, {
       providerMappings: [
         mapping('Only', SlotProviderMatchType.SEASON_PLACE, { seasonType: ProviderSeasonType.POSTSEASON, place: 3 }),
         mapping('Only', SlotProviderMatchType.SEASON_PLACE, playIn),
