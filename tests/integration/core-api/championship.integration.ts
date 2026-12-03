@@ -124,13 +124,15 @@ describe('PrismaChampionshipRepository (#863)', () => {
     await expect(places()).resolves.toEqual([[open.id, squads.eagles.id, 1]]);
   });
 
-  it('refuses a finish whose league or championship year disagrees with its contest\'s, and refuses to read a finish whose contest has no settled time', async () => {
+  it('refuses a finish whose league or championship year disagrees with its contest\'s or that names another league\'s squad, and refuses to read a finish whose contest has no settled time', async () => {
     const repo = new PrismaChampionshipRepository(getAppPrisma());
     const { league, squads, contest } = await seedLeague();
+    const other = await seedLeague();
     const unsettled = await contest('Unsettled');
     const row = { leagueId: league.id, championshipYear: 2026, squadId: squads.eagles.id, contestId: unsettled.id, place: 1, tiedCount: 1, rankedEntryCount: 2, weight: CupWeight.NORMAL, points: 1000 };
 
     await expect(repo.insertContestFinishes([{ ...row, championshipYear: 2025 }])).rejects.toThrow(/contest_squad_finishes_contest_fkey/);
+    await expect(repo.insertContestFinishes([{ ...row, squadId: other.squads.eagles.id }])).rejects.toThrow(/contest_squad_finishes_squad_fkey/);
     await repo.insertContestFinishes([row]);
     await expect(repo.findByLeague(league.id)).rejects.toThrow(`Contest ${unsettled.id} has squad finishes but no settled time.`);
   });

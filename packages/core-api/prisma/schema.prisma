@@ -1126,6 +1126,8 @@ model Squad {
   cupStandings     CupStanding[]
 
   @@unique([leagueId, name])
+  // The key a row naming a squad of its league points at (#2335): a contest squad finish.
+  @@unique([id, leagueId])
   @@index([leagueId, isActive])
   @@index([createdBy])
   @@map("squads")
@@ -2182,14 +2184,15 @@ model ContestSquadFinish {
 
   // The squad delete guard keeps a squad with results; the cascades let a league go whole.
   league  League  @relation(fields: [leagueId], references: [id], onDelete: Cascade)
-  squad   Squad   @relation(fields: [squadId], references: [id], onDelete: Cascade)
+  // Scoped to the league (#2335): a finish never names another league's squad.
+  squad   Squad   @relation(fields: [squadId, leagueId], references: [id, leagueId], onDelete: Cascade, onUpdate: Cascade, map: "contest_squad_finishes_squad_fkey")
   // Scoped to the contest (#2332, #2335): neither the league nor the year can disagree with it.
   contest Contest @relation(fields: [contestId, leagueId, championshipYear], references: [id, leagueId, championshipYear], onDelete: Cascade, onUpdate: Cascade, map: "contest_squad_finishes_contest_fkey")
 
+  // Its leading contest id also serves the contest key's cascade.
   @@unique([contestId, squadId])
-  @@index([contestId, leagueId, championshipYear])
   @@index([leagueId, championshipYear])
-  @@index([squadId])
+  @@index([squadId, leagueId])
   @@map("contest_squad_finishes")
 }
 
