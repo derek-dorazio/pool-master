@@ -80,7 +80,7 @@ export interface SportDataProvider {
    * throws `ProviderLeagueUnknownError`, and a refusal by the provider's plan
    * `ProviderLeagueRefusedError`, as the events read does.
    */
-  getRoster?(sport: Sport, options: Omit<ProviderEventListOptions, 'seasonTypes'>): Promise<ProviderRosterPlayer[]>;
+  getRoster?(sport: Sport, options: Omit<ProviderEventListOptions, 'seasonTypes' | 'dateWindow'>): Promise<ProviderRosterPlayer[]>;
 
   /**
    * One provider league's box scores for some of its games (#2026): each player's line in each
