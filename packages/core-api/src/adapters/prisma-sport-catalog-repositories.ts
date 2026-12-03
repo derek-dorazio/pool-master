@@ -27,6 +27,7 @@ import type {
   FieldReadEvent,
   FieldGameResultView,
   SportEventLink,
+  CoveredProviderEvent,
   SportEventProviderSummary,
   SportEventAutoReleaseCandidate,
   SportEventReleaseFacts,
@@ -74,7 +75,7 @@ import type {
   SlotPricing,
   SlotTierSettings, CompetitionFormat
 } from '@poolmaster/shared/domain';
-import { chooseTierSetSlot, chooseTierSetSlots, compareCoveredSlots, TIER_SET_CONTEST_TYPES, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, providerCodeOfSourceId, providerSourceIdOf, requireProviderCodeOfSourceId, slotPeriodsOf, SeasonSlotStatus, slotTierLayoutOf, SportEventParticipantStatus, STARTED_SEASON_SLOT_STATUSES, seatsHoldingRelease, SportEventStatus, ValuationSource } from '@poolmaster/shared/domain';
+import { ACTIVE_LEAGUE_CONTEST_STATUSES, chooseTierSetSlot, chooseTierSetSlots, compareCoveredSlots, TIER_SET_CONTEST_TYPES, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, providerCodeOfSourceId, providerSourceIdOf, requireProviderCodeOfSourceId, slotPeriodsOf, SeasonSlotStatus, slotTierLayoutOf, SportEventParticipantStatus, STARTED_SEASON_SLOT_STATUSES, seatsHoldingRelease, SportEventStatus, ValuationSource } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
 import { TIER_PROFILE_INCLUDE, toPlatformTierProfile } from './prisma-profile-repositories';
@@ -320,6 +321,26 @@ export class PrismaSportEventRepository implements SportEventRepository {
     const code = providerCodeOfSourceId(providerId);
     if (code === undefined) return;
     await this.prisma.sportEventProviderMapping.deleteMany({ where: { sportEventId: { in: [...sportEventIds] }, provider: { code } } });
+  }
+
+  async findCoveredAtProvider(input: { sportLeagueSeasonId: string; sportLeagueProviderMappingId: string }): Promise<CoveredProviderEvent[]> {
+    const rows = await this.prisma.sportEventProviderMapping.findMany({
+      where: {
+        sportLeagueProviderMappingId: input.sportLeagueProviderMappingId,
+        sportEvent: {
+          sportLeagueSeasonId: input.sportLeagueSeasonId,
+          status: { notIn: [SportEventStatus.COMPLETED, SportEventStatus.CANCELLED] },
+          // A test event is never synced (#2338), whatever covers it.
+          AND: [
+            { slots: { none: COVERS_TEST_SLOT } },
+            { slots: { some: { seasonSlot: { contestSlots: { some: { contest: { status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] } } } } } } } },
+          ],
+        },
+      },
+      select: { externalId: true, sportEvent: { select: { id: true, name: true, startDate: true, status: true } } },
+      orderBy: { externalId: 'asc' },
+    });
+    return rows.map((row) => ({ sportEventId: row.sportEvent.id, name: row.sportEvent.name, externalId: row.externalId, startDate: row.sportEvent.startDate, status: row.sportEvent.status }));
   }
 
   async findFieldFeedIds(providerId: string, sportLeagueId: string, sportEventIds: readonly string[]): Promise<Map<string, ReadonlySet<string>>> {

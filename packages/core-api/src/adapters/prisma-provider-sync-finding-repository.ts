@@ -121,6 +121,7 @@ function openWhere(filter: ProviderSyncFindingResolveFilter): Prisma.ProviderSyn
     status: ProviderSyncFindingStatus.OPEN,
     sportLeagueId: filter.exceptSportLeagueIds === undefined ? filter.sportLeagueId : { notIn: [...filter.exceptSportLeagueIds] },
     sportEventId: filter.sportEventId,
+    ...(filter.sportLeagueSeasonId !== undefined && { sportEvent: { sportLeagueSeasonId: filter.sportLeagueSeasonId } }),
     providerId: filter.providerId,
     providerValue: providerValueWhere(filter),
     syncKind: filter.syncKind,
