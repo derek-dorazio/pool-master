@@ -122,7 +122,9 @@ A feed that names no place for a game (a season's bowls, a weekend of conference
 sends it with no code, and the sync never places such a game by its date: a title game and an
 Army-Navy game share a weekend, and a CFP game before its seats are set falls in the bowls' dates.
 Each game is placed only on the slot a root admin confirms it on; until then it is unplaced, under
-the Season's `GAMES_UNPLACED` finding. A CFP game needs no confirming: its seats place it.
+the Season's `GAMES_UNPLACED` finding. A CFP game, or a conference tournament's (the men's ACC,
+Big 12, Big East, Big Ten and SEC), needs no confirming: its seats place it, so seat the tournament
+from the conference's published bracket, and set its rounds' windows from its published schedule.
 
 **After the release that brought explicit placement deploys, confirm every bowls and title-games
 slot of the current Season before its first game.** That deploy deleted the games the sync had
