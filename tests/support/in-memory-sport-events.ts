@@ -748,7 +748,6 @@ export class InMemorySportEvents {
         row.status = transition.to;
         if (transition.endDate) row.endDate = transition.endDate;
         if (transition.release) {
-          row.releasedAt = transition.release.releasedAt;
           if (transition.release.autoReleaseCheck === null) this.autoReleaseChecks.delete(id);
           else this.autoReleaseChecks.set(id, transition.release.autoReleaseCheck);
         }
