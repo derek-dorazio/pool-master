@@ -25,6 +25,7 @@ import {
   type OfferableEvent,
   type OfferableSeasonSlot,
 } from '../../../packages/core-api/src/modules/contest-management/offerings';
+import { toContestOfferingDto } from '../../../packages/core-api/src/mappers/contest-management.mapper';
 
 const NOW = new Date('2026-12-01T12:00:00.000Z');
 const LEAGUE = 'league-nfl';
@@ -227,5 +228,37 @@ describe('an offering\'s label', () => {
       name: 'Conference Championship', slotKind: SlotKind.SEMIFINAL, sportLeagueCompetitionId: 'playoffs', competitionCode: 'PLAYOFFS', phase: LeaguePhase.POSTSEASON,
     });
     expect(labelOf([conference, SUPER_BOWL], [seasonSlot(conference, 'event-1'), seasonSlot(SUPER_BOWL, 'event-1')])).toEqual(['Conference Championship to Super Bowl']);
+  });
+});
+
+describe('an offering on the wire', () => {
+  const offering = {
+    templateId: 'template-1',
+    contestType: ContestType.PICK_EM,
+    sportLeagueId: LEAGUE,
+    sportLeagueSeasonId: SEASON,
+    sportEventId: 'event-1',
+    startingSlotId: 'slot-1',
+    seasonSlotIds: ['slot-1', 'slot-2'],
+    label: 'Weeks 1–2',
+    suggestedName: 'Weeks 1–2 Pick’em',
+    startsAt: new Date('2026-12-06T18:00:00.000Z'),
+    endsAt: new Date('2026-12-14T04:00:00.000Z'),
+    opening: ContestOpening.OPEN,
+    openingReason: null,
+    defaultScoring: PICK_EM_SCORING,
+  } as const;
+
+  it('sends its dates as ISO strings and every other fact as offeringsOf computed it', () => {
+    expect(toContestOfferingDto({ ...offering, seasonSlotIds: [...offering.seasonSlotIds] })).toEqual({
+      ...offering,
+      startsAt: '2026-12-06T18:00:00.000Z',
+      endsAt: '2026-12-14T04:00:00.000Z',
+    });
+  });
+
+  it('sends null dates while its slots have no games yet', () => {
+    const dto = toContestOfferingDto({ ...offering, seasonSlotIds: [...offering.seasonSlotIds], startsAt: null, endsAt: null });
+    expect([dto.startsAt, dto.endsAt]).toEqual([null, null]);
   });
 });
