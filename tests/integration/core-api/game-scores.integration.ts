@@ -2,7 +2,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { expect } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, ContestStatus, SportEventStatus, HomeAway, JobTrigger, MatchSide, MatchStatus, ProviderGameState, ProviderSyncFindingKind, ProviderSyncKind, ContestType, Sport } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, SportEventStatus, HomeAway, JobTrigger, MatchSide, MatchStatus, PeriodKind, PeriodUnit, ProviderGameState, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, SeasonSlotStatus, ContestType, Sport } from '@poolmaster/shared/domain';
 import type { SportDataProvider } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
@@ -18,7 +18,7 @@ import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/i
 import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/head-to-head';
 import { expectDefined } from '../../support/expect-defined';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { PrismaSlotStatusRepository } from '../../../packages/core-api/src/adapters/prisma-slot-status-repository';
 import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
 import { createEventLifecycleService } from '../../../packages/core-api/src/modules/events/wiring';
@@ -31,6 +31,7 @@ import { sportPlay } from '../../support/sport-play';
 import { AWAY_SIDE, HOME_SIDE, homeAwayOf } from '../../support/match-sides';
 import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
 import { squaresGameCreate } from '../../support/squares-game-row';
+import { periodBody } from '../../support/match-requests';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 
 // A provider's game scores written into a linked bracket against real Postgres (#1496): the
@@ -51,7 +52,7 @@ const PROVIDER = 'balldontlie';
  * g2: basketball's, or soccer's, whose level knockout games a shoot-out settles. Its sport league
  * is the NCAA men's, which plays single games, unless another is named (the NBA plays series).
  */
-async function linkedBracket(sportOf: typeof Sport.BASKETBALL | typeof Sport.SOCCER = Sport.BASKETBALL, league?: string, seriesRounds?: readonly TestRoundSlot[], mapGames = true) {
+async function linkedBracket(sportOf: typeof Sport.BASKETBALL | typeof Sport.SOCCER = Sport.BASKETBALL, league?: string, seriesRounds?: readonly TestRoundSlot[], mapGames = true, syncedSlots = false) {
   const prisma = getPrisma();
   const sport = await prisma.sport.upsert({
     where: { sport: sportOf },
@@ -90,7 +91,7 @@ async function linkedBracket(sportOf: typeof Sport.BASKETBALL | typeof Sport.SOC
   ];
   if (seriesRounds) {
     // Each round in a slot of its own, whose series length the round plays.
-    const eventSlotIds = await eventRoundSlots(prisma, event.id, seriesRounds);
+    const eventSlotIds = await eventRoundSlots(prisma, event.id, seriesRounds, { isTestData: !syncedSlots });
     const eventSlots = await prisma.sportEventSlot.findMany({ where: { id: { in: eventSlotIds } }, select: { id: true, sportLeagueSeasonCompetitionSlotId: true } });
     await new PrismaSportEventRoundRepository(getAppPrisma()).createMany(schedule.map((round, index) => ({
       sportEventId: event.id, ...round,
@@ -147,6 +148,11 @@ async function mapGameOne(sportEventId: string, roundNumber: number, matchNumber
     prisma.provider.findUniqueOrThrow({ where: { code: 'BALLDONTLIE' }, select: { id: true } }),
   ]);
   await prisma.sportEventRoundMatchGameProviderMapping.create({ data: { sportEventRoundMatchGameId: game.id, providerId: provider.id, externalId: providerGameId } });
+}
+
+/** The id of a match's Game 1, the Game a squares contest on that match is played on here. */
+async function gameOneId(sportEventRoundMatchId: string): Promise<string> {
+  return (await squaresGameCreate(getPrisma(), sportEventRoundMatchId)).create.sportEventRoundMatchGameId;
 }
 
 /** Takes every provider id off the event's Games, as before any sync mapped them. */
@@ -277,7 +283,7 @@ describe('game scores from a provider', () => {
     const jobs = await getPrisma().backgroundJob.findMany({ where: { type: { in: [BackgroundJobType.CONTEST_STARTED_EMAILS, BackgroundJobType.SETTLE_GAME_CONTESTS] } }, select: { type: true, payload: true } });
     expect(jobs).toEqual(expect.arrayContaining([
       { type: BackgroundJobType.CONTEST_STARTED_EMAILS, payload: expect.objectContaining({ contestId, sportEventId: event.id }) },
-      { type: BackgroundJobType.SETTLE_GAME_CONTESTS, payload: expect.objectContaining({ sportEventId: event.id, sportEventRoundMatchId: expectDefined(game, 'g1').id }) },
+      { type: BackgroundJobType.SETTLE_GAME_CONTESTS, payload: expect.objectContaining({ sportEventId: event.id, sportEventRoundMatchGameId: await gameOneId(expectDefined(game, 'g1').id) }) },
     ]));
     expect(jobs).toHaveLength(2);
   });
@@ -517,7 +523,8 @@ describe('game scores from a provider', () => {
   });
 
   it('moves a re-issued game id to the Game its teams and game number place it at, scores that Game, and raises a GAME_ID_REISSUED finding', async () => {
-    const { event, externalId, teamId, matches } = await linkedBracket();
+    // A league of its own, so its test slot keeps no periods: a seeded slot that takes squares would hold a final with none (#2476).
+    const { event, externalId, teamId, matches } = await linkedBracket(Sport.BASKETBALL, `Reissue League ${randomUUID().slice(0, 8)}`);
 
     await publish(externalId, [
       { providerGameId: 'g1-reissued', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), state: ProviderGameState.FINAL, homeScore: 70, awayScore: 67 },
@@ -680,7 +687,8 @@ describe('game scores from a provider', () => {
   });
 
   it('reads the event\'s matches, sides and team mappings once for a batch of finals, and pays only the result path for each', async () => {
-    const { event, externalId, teamId } = await linkedBracket();
+    // A league of its own, so its test slot keeps no periods: a seeded slot that takes squares would hold a final with none (#2476).
+    const { event, externalId, teamId } = await linkedBracket(Sport.BASKETBALL, `Batch League ${randomUUID().slice(0, 8)}`);
 
     const { statements } = await recordStatements(() => publish(externalId, [
       { providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), state: ProviderGameState.FINAL, homeScore: 70, awayScore: 67 },
@@ -735,5 +743,272 @@ describe('game scores from a provider', () => {
       ['UPDATE sport_event_round_match_sides', 6],
       ['UPDATE sport_event_round_matches', 2],
     ]);
+  });
+});
+
+describe('period scores from the feed (#2476)', () => {
+  /**
+   * A bracket whose slots play four quarters (#2047), as a football or women's basketball game does:
+   * a synced event's, whose results come only from the feed.
+   */
+  /** A two-round bracket played in quarters; its slots take squares only when asked. */
+  function quartersBracket(squaresEligible = false) {
+    const quarters = { unit: PeriodUnit.QUARTER, count: 4 };
+    return linkedBracket(Sport.BASKETBALL, `Quarters League ${randomUUID().slice(0, 8)}`, [
+      { slotKind: 'SEMIFINAL', periods: quarters, squaresEligible },
+      { slotKind: 'FINAL', periods: quarters, squaresEligible },
+    ], true, true);
+  }
+
+  /** Each quarter's points, home first, as the feed sends a game's periods. */
+  function quartersOf(points: ReadonlyArray<readonly [number, number]>) {
+    return points.map(([home, away], index) => ({ kind: PeriodKind.REGULAR, periodNumber: index + 1, home, away }));
+  }
+
+  // Duke at home 7, 3, 14, 6 (30); Houston 0, 10, 7, 10 (27).
+  const QUARTERS = [[7, 0], [3, 10], [14, 7], [6, 10]] as const;
+
+  /** g1 final, Duke at home 30-27, with the given periods. */
+  function finalWith(teamId: (name: string) => string, periodScores: ReturnType<typeof quartersOf>): GameScoreUpdate {
+    return { providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), state: ProviderGameState.FINAL, homeScore: 30, awayScore: 27, periodScores };
+  }
+
+  /** The stored periods of the event's g1, as [side number, kind, period number, points], in order. */
+  async function periodsOfGameOne(sportEventId: string) {
+    const rows = await getPrisma().sportEventRoundMatchGameSideResultPeriodScore.findMany({
+      where: { sideResult: { game: { sportEventId, providerMappings: { some: { externalId: 'g1' } } } } },
+      select: { kind: true, periodNumber: true, score: true, updatedAt: true, sideResult: { select: { side: { select: { sideNumber: true } } } } },
+    });
+    return rows
+      .map((row) => [row.sideResult.side.sideNumber, row.kind, row.periodNumber, row.score] as const)
+      .sort((left, right) => left[0] - right[0] || left[2] - right[2]);
+  }
+
+  /** The event's PERIOD_SCORES_DISAGREE findings, as provider value and status. */
+  async function disagreeFindings(sportEventId: string) {
+    return getPrisma().providerSyncFinding.findMany({
+      where: { sportEventId, kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE },
+      select: { providerValue: true, status: true },
+    });
+  }
+
+  /** An OPEN squares contest on g1's match with its digits drawn, 0 to 9 down and across. */
+  async function drawnSquaresOnGameOne(sportEventId: string, matches: PrismaSportEventRoundMatchRepository): Promise<string> {
+    const [game] = await viewsOf(matches, sportEventId);
+    const contestId = await squaresContestOn(sportEventId, expectDefined(game, 'g1').id);
+    await getPrisma().contestSquaresDraw.create({
+      data: { contestId, seed: 'period-scores', rowDigits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], columnDigits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
+    });
+    return contestId;
+  }
+
+  /** The contest's status and its frozen winners, period by period. */
+  async function squaresOutcome(contestId: string) {
+    const prisma = getPrisma();
+    const [{ status }, winners] = await Promise.all([
+      prisma.contest.findUniqueOrThrow({ where: { id: contestId }, select: { status: true } }),
+      prisma.contestSquaresWinner.findMany({ where: { contestId }, select: { periodNumber: true, isFinal: true, rowIndex: true, columnIndex: true }, orderBy: { periodNumber: 'asc' } }),
+    ]);
+    return { status, winners };
+  }
+
+  // Running totals at the end of each quarter, the last the final score: home 7, 10, 24, 30; away 0, 10, 17, 27.
+  // Each winner is a box (#2019): its row the away side's (side 1) last digit, its column the home side's, the digits drawn in order.
+  const QUARTER_WINNERS = [
+    { periodNumber: 1, isFinal: false, rowIndex: 0, columnIndex: 7 },
+    { periodNumber: 2, isFinal: false, rowIndex: 0, columnIndex: 0 },
+    { periodNumber: 3, isFinal: false, rowIndex: 7, columnIndex: 4 },
+    { periodNumber: 4, isFinal: true, rowIndex: 7, columnIndex: 0 },
+  ];
+
+  // Side 2 is the home side (Duke), side 1 the away side (Houston).
+  const STORED_QUARTERS = [
+    [AWAY_SIDE, PeriodKind.REGULAR, 1, 0], [AWAY_SIDE, PeriodKind.REGULAR, 2, 10], [AWAY_SIDE, PeriodKind.REGULAR, 3, 7], [AWAY_SIDE, PeriodKind.REGULAR, 4, 10],
+    [HOME_SIDE, PeriodKind.REGULAR, 1, 7], [HOME_SIDE, PeriodKind.REGULAR, 2, 3], [HOME_SIDE, PeriodKind.REGULAR, 3, 14], [HOME_SIDE, PeriodKind.REGULAR, 4, 6],
+  ];
+
+  it('settles a squares contest on a synced final with its quarters, with a winner for each quarter and the final score', async () => {
+    const { event, externalId, teamId, matches } = await quartersBracket();
+    const contestId = await drawnSquaresOnGameOne(event.id, matches);
+
+    await publish(externalId, [finalWith(teamId, quartersOf(QUARTERS))]);
+    await drainBackgroundJobs();
+
+    await expect(squaresOutcome(contestId)).resolves.toEqual({ status: ContestStatus.COMPLETED, winners: QUARTER_WINNERS });
+  });
+
+  it('writes a final\'s quarters with its result, and writes nothing when the same final and quarters arrive again', async () => {
+    const { event, externalId, teamId } = await quartersBracket();
+    const final = finalWith(teamId, quartersOf(QUARTERS));
+
+    const first = await publish(externalId, [final]);
+    const again = await publish(externalId, [final]);
+
+    expect(first).toMatchObject({ updatesPersisted: 1, updatesSkipped: 0 });
+    expect(again).toMatchObject({ updatesPersisted: 0, updatesSkipped: 1 });
+    expect(await periodsOfGameOne(event.id)).toEqual(STORED_QUARTERS);
+    await expect(disagreeFindings(event.id)).resolves.toEqual([]);
+  });
+
+  it('clears the quarters a live game showed when its final\'s quarters do not add up to its score, raising PERIOD_SCORES_DISAGREE and keeping its squares contest waiting, until a sync whose quarters fit writes them, closes the finding and settles it', async () => {
+    const { event, externalId, teamId, matches } = await quartersBracket();
+    const contestId = await drawnSquaresOnGameOne(event.id, matches);
+    const game = { providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston') };
+    await publish(externalId, [{ ...game, state: ProviderGameState.IN_PROGRESS, homeScore: 24, awayScore: 17, periodScores: quartersOf(QUARTERS.slice(0, 3)) }]);
+    const live = await periodsOfGameOne(event.id);
+
+    // Duke's third quarter one point short of the 30 the feed gives as its score.
+    await publish(externalId, [finalWith(teamId, quartersOf([[7, 0], [3, 10], [13, 7], [6, 10]]))]);
+    await drainBackgroundJobs();
+
+    expect(live).toHaveLength(6);
+    expect(await periodsOfGameOne(event.id)).toEqual([]);
+    await expect(disagreeFindings(event.id)).resolves.toEqual([{ providerValue: 'g1', status: ProviderSyncFindingStatus.OPEN }]);
+    await expect(squaresOutcome(contestId)).resolves.toEqual({ status: ContestStatus.ACTIVE, winners: [] });
+
+    await publish(externalId, [finalWith(teamId, quartersOf(QUARTERS))]);
+    await drainBackgroundJobs();
+
+    expect(await periodsOfGameOne(event.id)).toEqual(STORED_QUARTERS);
+    await expect(disagreeFindings(event.id)).resolves.toEqual([{ providerValue: 'g1', status: ProviderSyncFindingStatus.RESOLVED }]);
+    await expect(squaresOutcome(contestId)).resolves.toEqual({ status: ContestStatus.COMPLETED, winners: QUARTER_WINNERS });
+  });
+
+  it('clears the quarters a live game showed when its final comes with no quarters at all on a slot that takes squares, raising PERIOD_SCORES_DISAGREE and keeping its squares contest waiting', async () => {
+    const { event, externalId, teamId, matches } = await quartersBracket(true);
+    const contestId = await drawnSquaresOnGameOne(event.id, matches);
+    const game = { providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston') };
+    await publish(externalId, [{ ...game, state: ProviderGameState.IN_PROGRESS, homeScore: 24, awayScore: 17, periodScores: quartersOf(QUARTERS.slice(0, 3)) }]);
+
+    await publish(externalId, [{ ...game, state: ProviderGameState.FINAL, homeScore: 30, awayScore: 27 }]);
+    await drainBackgroundJobs();
+
+    expect(await periodsOfGameOne(event.id)).toEqual([]);
+    await expect(disagreeFindings(event.id)).resolves.toEqual([{ providerValue: 'g1', status: ProviderSyncFindingStatus.OPEN }]);
+    await expect(squaresOutcome(contestId)).resolves.toEqual({ status: ContestStatus.ACTIVE, winners: [] });
+  });
+
+  it('counts a final with more periods of play than its slot\'s four quarters as not fitting, though they add up', async () => {
+    const { event, externalId, teamId } = await quartersBracket();
+
+    await publish(externalId, [finalWith(teamId, quartersOf([...QUARTERS, [0, 0]]))]);
+
+    expect(await periodsOfGameOne(event.id)).toEqual([]);
+    await expect(disagreeFindings(event.id)).resolves.toEqual([{ providerValue: 'g1', status: ProviderSyncFindingStatus.OPEN }]);
+  });
+
+  it('leaves a final\'s quarters as they are while a root admin\'s waiver of its PERIOD_SCORES_DISAGREE finding stands, raising nothing though the feed\'s do not fit', async () => {
+    const { event, externalId, teamId } = await quartersBracket();
+    await publish(externalId, [finalWith(teamId, quartersOf(QUARTERS))]);
+    const prisma = getPrisma();
+    const [{ sportLeagueId }, provider] = await Promise.all([
+      prisma.sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { sportLeagueId: true } }),
+      prisma.provider.findUniqueOrThrow({ where: { code: 'BALLDONTLIE' }, select: { id: true } }),
+    ]);
+    await prisma.providerSyncFinding.create({
+      data: {
+        kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, severity: ProviderSyncFindingSeverity.WARNING, status: ProviderSyncFindingStatus.WAIVED,
+        sportLeagueId, sportEventId: event.id, providerId: provider.id, providerValue: 'g1', firstSeenAt: new Date(), lastSeenAt: new Date(), statusChangedAt: new Date(),
+      },
+    });
+
+    await publish(externalId, [finalWith(teamId, quartersOf([[7, 0], [3, 10], [13, 7], [6, 10]]))]);
+
+    expect(await periodsOfGameOne(event.id)).toEqual(STORED_QUARTERS);
+    await expect(disagreeFindings(event.id)).resolves.toEqual([{ providerValue: 'g1', status: ProviderSyncFindingStatus.WAIVED }]);
+
+  });
+
+  it('keeps the quarters a root admin enters on a synced game, live and at a final whose quarters fit, under a waived PERIOD_SCORES_DISAGREE finding, and settles its squares contest on them with the feed\'s final score', async () => {
+    const { event, externalId, teamId, matches } = await quartersBracket();
+    const contestId = await drawnSquaresOnGameOne(event.id, matches);
+    const admin = await createTestUser({ isRootAdmin: true });
+    const game = { providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston') };
+    await publish(externalId, [{ ...game, state: ProviderGameState.IN_PROGRESS, homeScore: 0, awayScore: 0 }]);
+
+    // The scoreboard at the end of the first three quarters, as the admin reads it: running totals.
+    for (const [periodNumber, homeScore, awayScore] of [[1, 7, 0], [2, 10, 10], [3, 24, 17]] as const) {
+      const response = await getApp().inject({
+        method: 'PUT', url: `/api/v1/events/${event.id}/bracket/rounds/1/matches/1/periods/${String(periodNumber)}`, headers: admin.headers, payload: periodBody({ homeScore, awayScore }),
+      });
+      expect(response.statusCode).toBe(200);
+    }
+    const entered = await periodsOfGameOne(event.id);
+    // The feed's own first quarter, live, then quarters of its own that fit the final.
+    await publish(externalId, [{ ...game, state: ProviderGameState.IN_PROGRESS, homeScore: 24, awayScore: 17, periodScores: quartersOf([[3, 0]]) }]);
+    await publish(externalId, [finalWith(teamId, quartersOf([[3, 4], [7, 6], [14, 7], [6, 10]]))]);
+    await drainBackgroundJobs();
+
+    expect(entered.filter(([sideNumber]) => sideNumber === HOME_SIDE).map(([, , , points]) => points)).toEqual([7, 3, 14]);
+    expect(await periodsOfGameOne(event.id)).toEqual(entered);
+    const findings = await getPrisma().providerSyncFinding.findMany({
+      where: { sportEventId: event.id, kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE }, select: { providerValue: true, status: true, statusChangedByUserId: true, waiveNote: true },
+    });
+    expect(findings).toEqual([{ providerValue: 'g1', status: ProviderSyncFindingStatus.WAIVED, statusChangedByUserId: admin.user.id, waiveNote: expect.stringContaining('root admin') }]);
+    await expect(squaresOutcome(contestId)).resolves.toEqual({ status: ContestStatus.COMPLETED, winners: QUARTER_WINNERS });
+  });
+
+  it('hands a synced game\'s quarters back to the feed once a root admin resolves the waived finding their entry left', async () => {
+    const { event, externalId, teamId } = await quartersBracket();
+    const admin = await createTestUser({ isRootAdmin: true });
+    await publish(externalId, [{ providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), state: ProviderGameState.IN_PROGRESS, homeScore: 9, awayScore: 0 }]);
+    const response = await getApp().inject({
+      method: 'PUT', url: `/api/v1/events/${event.id}/bracket/rounds/1/matches/1/periods/1`, headers: admin.headers, payload: periodBody({ homeScore: 9, awayScore: 0 }),
+    });
+    expect(response.statusCode).toBe(200);
+    await getPrisma().providerSyncFinding.updateMany({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE }, data: { status: ProviderSyncFindingStatus.RESOLVED } });
+
+    await publish(externalId, [finalWith(teamId, quartersOf(QUARTERS))]);
+
+    expect(await periodsOfGameOne(event.id)).toEqual(STORED_QUARTERS);
+  });
+
+  it('pays a fixed set of statements for a batch of finals\' quarters that fit, however many Games: one read of the waived findings, one write of the periods and one finding close', async () => {
+    const finals = (teamId: (name: string) => string, periods: boolean): GameScoreUpdate[] => [
+      { ...finalWith(teamId, quartersOf(QUARTERS)), ...(periods ? {} : { periodScores: undefined }) },
+      { providerGameId: 'g2', homeTeamExternalId: teamId('Auburn'), awayTeamExternalId: teamId('Florida'), state: ProviderGameState.FINAL, homeScore: 21, awayScore: 20, ...(periods ? { periodScores: quartersOf([[7, 0], [7, 10], [0, 7], [7, 3]]) } : {}) },
+    ];
+
+    const without = await quartersBracket();
+    const base = await recordStatements(() => publish(without.externalId, finals(without.teamId, false), { sportEventId: without.event.id }));
+    // Provider game ids are the provider's own: the second bracket takes them over.
+    await unmapGames(without.event.id);
+    const withQuarters = await quartersBracket();
+    const added = await recordStatements(() => publish(withQuarters.externalId, finals(withQuarters.teamId, true), { sportEventId: withQuarters.event.id }));
+
+    const baseCounts = new Map(statementCounts(base.statements));
+    const extra = statementCounts(added.statements)
+      .map(([statement, count]) => [statement, count - (baseCounts.get(statement) ?? 0)] as const)
+      .filter(([, count]) => count !== 0);
+    // Pinned: both Games' periods written together (their side results read once for their ids, one
+    // delete, one insert), and the agreeing Games' PERIOD_SCORES_DISAGREE findings closed in one
+    // statement; the batch's waived findings, whose Games' periods a root admin holds, read once.
+    expect(extra).toEqual([
+      ['DELETE sport_event_round_match_game_side_result_period_scores', 1],
+      ['INSERT sport_event_round_match_game_side_result_period_scores', 1],
+      ['SELECT provider_sync_findings', 1],
+      ['SELECT sport_event_round_match_game_side_results', 1],
+      ['SELECT sport_event_round_match_sides', 1],
+      ['UPDATE provider_sync_findings', 1],
+    ]);
+  });
+
+  it('raises RESULT_CHANGED_AFTER_SETTLEMENT when a final\'s quarters change after its slot completed, storing the feed\'s new quarters and leaving its settled squares winners frozen', async () => {
+    const { event, externalId, teamId, matches } = await quartersBracket();
+    const contestId = await drawnSquaresOnGameOne(event.id, matches);
+    await publish(externalId, [finalWith(teamId, quartersOf(QUARTERS))]);
+    await drainBackgroundJobs();
+    const prisma = getPrisma();
+    const slots = await prisma.sportEventSlot.findMany({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+    await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { id: { in: slots.map((slot) => slot.sportLeagueSeasonCompetitionSlotId) } }, data: { status: SeasonSlotStatus.COMPLETED } });
+
+    // The feed moves a Duke field goal from the third quarter to the fourth; the score stands.
+    await publish(externalId, [finalWith(teamId, quartersOf([[7, 0], [3, 10], [11, 7], [9, 10]]))]);
+    await drainBackgroundJobs();
+
+    await expect(squaresOutcome(contestId)).resolves.toEqual({ status: ContestStatus.COMPLETED, winners: QUARTER_WINNERS });
+    const findings = await prisma.providerSyncFinding.findMany({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT }, select: { status: true } });
+    expect(findings).toEqual([{ status: ProviderSyncFindingStatus.OPEN }]);
+    expect((await periodsOfGameOne(event.id)).filter(([sideNumber]) => sideNumber === HOME_SIDE).map(([, , , points]) => points)).toEqual([7, 3, 11, 9]);
   });
 });

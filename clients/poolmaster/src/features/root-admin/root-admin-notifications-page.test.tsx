@@ -42,6 +42,7 @@ const ME: UserDto = {
   firstName: 'Ada',
   lastName: 'Admin',
   status: 'ACTIVE',
+  name: 'Ada Admin',
   isRootAdmin: true,
 };
 

@@ -126,7 +126,7 @@ export interface EventHandlerDeps {
  * the provider-sync errors, which carry neither, are mapped here.
  */
 export function createEventHandlers({ services, ingestion, eventOverviews, slotTiebreakers, slotStatuses, slotGames, slotResettles }: EventHandlerDeps) {
-  const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, bracket, contests } = services;
+  const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, periodEntries, bracket, contests } = services;
 
   /** An admin action's answer: the event with the root admin's counts. */
   async function eventResponse(eventId: string): Promise<SportEventResponse> {
@@ -551,8 +551,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       request: FastifyRequest<{ Params: { eventId: string; periodNumber: number } & MatchPlace; Body: RecordSportEventMatchPeriodScoreRequest }>,
     ): Promise<SportEventBracketResponse> => {
       const { eventId, periodNumber } = request.params;
-      await sportEvents.requireTestEvent(eventId);
-      const matches = await matchResults.recordPeriodScore(eventId, matchPlaceOf(request.params), periodNumber, request.body.sides);
+      const matches = await periodEntries.record(eventId, matchPlaceOf(request.params), periodNumber, request.body.sides, rootAdminUserId(request));
       return { matches: matches.map(mapSportEventRoundMatchToDto) };
     },
 

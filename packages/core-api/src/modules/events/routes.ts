@@ -51,7 +51,7 @@ export interface EventsModuleOptions {
   providerRegistry?: ProviderRegistry;
   cdn: CdnInvalidator;
   /** What follows each admin results, field or game write (#1946): the app's one map. */
-  domainEvents: Pick<DomainEvents, 'collect'>;
+  domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>;
   /**
    * The app's one set of event services, shared with the synced event creation sweep so both
    * write through the same instances; omitted, the module builds its own.
@@ -67,7 +67,7 @@ export interface EventsModuleOptions {
   /** A root admin's Re-settle of a slot (18.B), on the app's one settlement and findings. */
   slotResettles: Pick<SlotResettleService, 'preview' | 'resettle'>;
   /** The app's findings, for the event services the module builds when none are passed. */
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveLeagueValuesOfProvider'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveLeagueValuesOfProvider' | 'holdGamePeriodsForRootAdmin'>;
 }
 
 const TAGS = ['Events'];
@@ -985,7 +985,9 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
     schema: {
       tags: TAGS,
       summary: 'Enter a game\'s score at the end of a period',
-      description: `${TEST_EVENT_ONLY} ` + 'Both sides\' score at the end of one period before the last (the end of the first, second or third quarter in American football), as the scoreboard shows it. '
+      description: 'On a test event, the admin\'s own result path. On a synced event (#2476), a one-off remediation (ADR 0013) for a game whose feed sends its periods late or not at all: '
+        + 'the Game\'s periods are then the admin\'s, and the scores sync leaves them as entered while the waived PERIOD_SCORES_DISAGREE finding it leaves on the Game stays waived; reopening or resolving that finding hands them back to the feed. The final score stays the feed\'s. '
+        + 'Both sides\' score at the end of one period before the last (the end of the first, second or third quarter in American football), as the scoreboard shows it. '
         + 'It can be entered while the game is played and corrected after it; re-sending it changes it. Squares pools read it. '
         + `${PERIOD_REFUSALS} 422 MATCH_SIDES_NOT_SET while a side waits for its team. 422 MATCH_PERIOD_SCORE_INVALID when a side's score is below its score at an earlier period's end, or above its score at a later one's or its final score, and for a game that was a walkover. `
         + `422 ${BRACKET_NOT_A_BRACKET} Returns the bracket. Root admin only.`,

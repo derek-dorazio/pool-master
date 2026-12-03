@@ -1,4 +1,4 @@
-import { HomeAway, MatchSideOutcome, PeriodKind } from '@poolmaster/shared/domain';
+import { HomeAway, MatchSideOutcome } from '@poolmaster/shared/domain';
 import type { GamePicksResponse, GameSideResultDto, SportEventRoundMatchDto, SportEventRoundMatchGameDto, SportEventRoundMatchSideDto } from './api';
 
 /**
@@ -11,7 +11,7 @@ type MatchSides = Pick<SportEventRoundMatchDto, 'sides'>;
 type GamePickSideDto = GamePicksResponse['games'][number]['sides'][number];
 
 /** A match's side by its number. */
-export function sideOn(match: MatchSides, sideNumber: number): SportEventRoundMatchSideDto | undefined {
+function sideOn(match: MatchSides, sideNumber: number): SportEventRoundMatchSideDto | undefined {
   return match.sides.find((side) => side.sideNumber === sideNumber);
 }
 
@@ -81,11 +81,4 @@ export function billedSides(match: Pick<SportEventRoundMatchDto, 'sides' | 'game
 /** A pick screen game's two sides (#2016) as a schedule bills them, from where the API says each plays. */
 export function billedPickSides<Side extends Pick<GamePickSideDto, 'sideNumber' | 'homeAway'>>(game: { sides: readonly Side[] }): BilledSides<Side> {
   return billInOrder(game.sides, (side) => side.homeAway);
-}
-
-/** A side's running score at the end of each period of regulation of a game, by period number. */
-export function regulationPeriodScores(game: SportEventRoundMatchGameDto | undefined, sideNumber: number): ReadonlyMap<number, number> {
-  return new Map((sideResultIn(game, sideNumber)?.periodScores ?? [])
-    .filter((period) => period.kind === PeriodKind.REGULAR)
-    .map((period) => [period.periodNumber, period.score]));
 }

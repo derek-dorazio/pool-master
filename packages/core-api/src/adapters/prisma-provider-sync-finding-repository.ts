@@ -10,6 +10,7 @@ import type {
 import {
   ProviderSyncFindingStatus,
   type ProviderSyncFinding,
+  type ProviderSyncFindingKind,
   type ProviderSyncFindingOpened,
   type ProviderSyncFindingRaise,
   type ProviderSyncFindingSeverity,
@@ -48,10 +49,27 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     }
   }
 
+  async findWaivedValues({ kind, sportEventId, providerId, providerValues }: { kind: ProviderSyncFindingKind; sportEventId: string; providerId: string; providerValues: readonly string[] }): Promise<Set<string>> {
+    if (providerValues.length === 0) return new Set();
+    const rows = await this.prisma.providerSyncFinding.findMany({
+      where: { kind, sportEventId, providerId, providerValue: { in: [...providerValues] }, status: ProviderSyncFindingStatus.WAIVED },
+      select: { providerValue: true },
+    });
+    return new Set(rows.flatMap((row) => (row.providerValue === null ? [] : [row.providerValue])));
+  }
+
   async resolveOpen(filter: ProviderSyncFindingResolveFilter, resolvedAt: Date): Promise<number> {
     const { count } = await this.prisma.providerSyncFinding.updateMany({
       where: openWhere(filter),
       data: { status: ProviderSyncFindingStatus.RESOLVED, statusChangedAt: resolvedAt, statusChangedByUserId: null },
+    });
+    return count;
+  }
+
+  async waiveOpen(filter: ProviderSyncFindingResolveFilter, change: Omit<ProviderSyncFindingStatusChange, 'status'>): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openWhere(filter),
+      data: { status: ProviderSyncFindingStatus.WAIVED, waiveNote: change.waiveNote, statusChangedAt: change.changedAt, statusChangedByUserId: change.changedByUserId },
     });
     return count;
   }

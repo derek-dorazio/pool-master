@@ -594,6 +594,12 @@ export interface ContestRepository {
   /** The event's contests, oldest first, optionally narrowed to or away from some statuses. */
   findBySportEvent(sportEventId: string, filter?: ContestStatusFilter): Promise<Contest[]>;
   /**
+   * The squares contests played on any of these Games (#2019), oldest first, optionally narrowed
+   * to or away from some statuses, in one read however many Games: a decided Game's settle job and
+   * a score correction's check read them.
+   */
+  findSquaresOnGames(gameIds: readonly string[], filter?: ContestStatusFilter): Promise<Contest[]>;
+  /**
    * The ids of the contests covering one Season slot (18.A), oldest first, optionally narrowed to
    * or away from some statuses: a finished slot's settle job fans out over them, in two reads (the
    * slot's Season, then its contests) however many cover it. None for a slot that does not exist.

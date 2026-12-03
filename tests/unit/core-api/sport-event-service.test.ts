@@ -22,6 +22,7 @@ import { StrokePlayResultService } from '../../../packages/core-api/src/modules/
 import { IngestionService } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
 import { RaceResultService } from '../../../packages/core-api/src/modules/scoring-families/finish-position/race-result-service';
 import { MatchResultService } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
+import { RootAdminPeriodEntry } from '../../../packages/core-api/src/modules/events/root-admin-period-entry';
 import { SportLeagueService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { asFastifyRequest } from '../../support/fastify-doubles';
 import { stubInstance } from '../../support/stub-instance';
@@ -1541,6 +1542,7 @@ describe('PATCH /events/:eventId handler passes tellMembers on to the event serv
         strokePlayResults: stubInstance(StrokePlayResultService, {}),
         raceResults: stubInstance(RaceResultService, {}),
         matchResults: stubInstance(MatchResultService, {}),
+        periodEntries: stubInstance(RootAdminPeriodEntry, {}),
         sportLeagues: stubInstance(SportLeagueService, {}),
         providerGames: stubInstance(ProviderGameSlateService, {}),
       },
@@ -1614,6 +1616,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
         strokePlayResults: stubInstance(StrokePlayResultService, {}),
         raceResults: stubInstance(RaceResultService, {}),
         matchResults: stubInstance(MatchResultService, {}),
+        periodEntries: stubInstance(RootAdminPeriodEntry, {}),
         sportLeagues: stubInstance(SportLeagueService, {}),
         providerGames: stubInstance(ProviderGameSlateService, {}),
       },

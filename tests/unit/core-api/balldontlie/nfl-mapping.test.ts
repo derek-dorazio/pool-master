@@ -164,3 +164,26 @@ describe('NFL postseason field and games', () => {
     expect(scheduled.at(-1)).toMatchObject({ games: [{ providerGameId: '402513', gameNumber: 1 }], slotPlace: post(5) });
   });
 });
+
+describe('NFL game periods (#2476)', () => {
+  const [overtime, live, superBowl] = gamesIn('games-periods.json');
+  const periodsOf = (game: NflGame) => toGameScoreUpdates([game])[0].periodScores;
+
+  it('gives a final game\'s four quarters, and no overtime where no team scored in one', () => {
+    expect(periodsOf(superBowl)).toEqual([
+      { kind: 'REGULAR', periodNumber: 1, home: 7, away: 0 },
+      { kind: 'REGULAR', periodNumber: 2, home: 17, away: 6 },
+      { kind: 'REGULAR', periodNumber: 3, home: 10, away: 7 },
+      { kind: 'REGULAR', periodNumber: 4, home: 6, away: 9 },
+    ]);
+  });
+
+  it('gives a final game\'s overtime total as overtime 1 after its quarters', () => {
+    expect(periodsOf(overtime)?.at(-1)).toEqual({ kind: 'OVERTIME', periodNumber: 1, home: 3, away: 0 });
+    expect(periodsOf(overtime)).toHaveLength(5);
+  });
+
+  it('gives no quarter of a game in play, since the document names no period in play to say which are over', () => {
+    expect(toGameScoreUpdates([live])[0]).not.toHaveProperty('periodScores');
+  });
+});

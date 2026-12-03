@@ -5,6 +5,7 @@ import type {
   ContestRepository,
   ContestSquaresRepository,
   SportEventRepository,
+  SportEventRoundMatchRepository,
 } from '@poolmaster/shared/db';
 import {
   ContestStatus,
@@ -19,6 +20,8 @@ import {
   type Contest,
   type ContestCoveredSlot,
   type SportEvent,
+  type SportEventRoundMatch,
+  type SportEventRoundMatchGame,
   entryOnlySlotOf,
   isMatchDecided,
   isSlotCounted,
@@ -94,7 +97,7 @@ export interface ContestSettlementSummary {
 
 export interface ContestSettlementDeps extends BracketStandingsReadDeps {
   predictions: BracketStandingsReadDeps['predictions'] & SurvivorStandingsReadDeps['predictions'];
-  matches: BracketStandingsReadDeps['matches'] & SurvivorStandingsReadDeps['matches'];
+  matches: BracketStandingsReadDeps['matches'] & SurvivorStandingsReadDeps['matches'] & Pick<SportEventRoundMatchRepository, 'findByGameId'>;
   sportEvents: SportEventRepository;
   contests: ContestRepository;
   standings: ContestEntryStandingRepository;
@@ -119,8 +122,16 @@ function isDecidedSurvivorWeek(outcome: SurvivorWeekOutcome | null): boolean {
  * The reads of one contest's settlement (#1199): its events, their matches and fields, each read
  * once however many of its slots settle.
  */
-type SettlementReads = Omit<ContestSettlementDeps, 'sportEvents'> & {
+/** A squares contest's Game and the match it is a Game of (#2019). */
+interface SquaresPlayedGame {
+  match: SportEventRoundMatch;
+  game: SportEventRoundMatchGame;
+}
+
+type SettlementReads = Omit<ContestSettlementDeps, 'sportEvents' | 'matches'> & {
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
+  /** The event reads a slot's settlement shares; a squares contest reads its one Game by id instead. */
+  matches: BracketStandingsReadDeps['matches'] & SurvivorStandingsReadDeps['matches'];
 };
 
 /** What one contest's settlement works from: its finished slots, and the events they are played in. */
@@ -211,20 +222,29 @@ export class ContestSettlementService {
     return this.settle(contest, { settleAt: input.settleAt, resettleSeasonSlotId: input.seasonSlotId });
   }
 
-  /** A squares contest settled again on its Game (18.B): its winners and standings as its scores now stand. */
+  /**
+   * A squares contest settled again on its Game (18.B, #2019): its winners and standings as the
+   * Game's scores now stand, read by the Game's id, whether or not its slot has finished.
+   */
   private async resettleSquares(contest: Contest, settleAt: Date): Promise<ContestSettlementSummary> {
     const none = { contestId: contest.id, ...NOTHING_SETTLED };
-    const sportEventId = contest.coveredSlots.find(isPlayedSlot)?.sportEventId;
-    const sportEvent = sportEventId === undefined ? null : await this.deps.sportEvents.findById(sportEventId);
-    if (sportEvent === null) return none;
-    const reads = this.sharedReads([sportEvent]);
-    const game = (await reads.matches.findBySportEvent(sportEvent.id)).find((candidate) => candidate.id === contest.squaresGame?.sportEventRoundMatchId);
-    if (game === undefined || !isMatchDecided(game.status)) {
-      this.logger.info({ contestId: contest.id, sportEventId: sportEvent.id, status: game?.status ?? null }, 'Skipped re-settling a squares contest because its game is not decided');
+    const gameId = contest.squaresGame?.sportEventRoundMatchGameId;
+    const played = gameId === undefined ? null : await this.squaresGameOf(gameId);
+    if (played === null || !isMatchDecided(played.game.status)) {
+      this.logger.info({ contestId: contest.id, sportEventRoundMatchGameId: gameId ?? null, status: played?.game.status ?? null }, 'Skipped re-settling a squares contest because its Game is not decided');
       return none;
     }
-    const settled = await this.settleSquaresContest(reads, contest, sportEvent, settleAt);
+    const sportEvent = await this.deps.sportEvents.findById(played.match.sportEventId);
+    if (sportEvent === null) return none;
+    const settled = await this.settleSquaresContest(contest, sportEvent, played, settleAt);
     return { contestId: contest.id, slotsSettled: 1, ...settled };
+  }
+
+  /** A squares contest's Game, by its id, with the match it is a Game of; null when there is none. */
+  private async squaresGameOf(gameId: string): Promise<SquaresPlayedGame | null> {
+    const match = await this.deps.matches.findByGameId(gameId);
+    const game = match?.games.find((candidate) => candidate.id === gameId);
+    return match === null || game === undefined ? null : { match, game };
   }
 
   /**
@@ -312,27 +332,27 @@ export class ContestSettlementService {
   }
 
   /**
-   * Settles the squares contests played on one game (#711) once the game is decided: its result is
-   * in, or it was cancelled. They settle with their game, not with its event, which may run on for
-   * weeks (the Super Bowl is the last game of the NFL playoffs). It runs in the SETTLE_GAME_CONTESTS
-   * job, which reads the game as it stands then. Answers how many it completed.
+   * Settles the squares contests played on one Game (#711, #2019) once it is decided: its result is
+   * in, or it was cancelled. They settle with their Game, not with its slot or event, which may
+   * run on for days or weeks (a Saturday Wild Card game ends before Monday's; the Super Bowl is the
+   * last game of the NFL playoffs). It runs in the SETTLE_GAME_CONTESTS job, which reads the Game
+   * as it stands then: one read of the event, one of the Game, one of its contests, however many.
+   * A contest already COMPLETED is left as it is: a later correction raises a finding (18.B) for a
+   * root admin's Re-settle. Answers how many it completed.
    */
-  async settleFinishedGame(sportEventId: string, sportEventRoundMatchId: string, input?: { completedAt?: Date }): Promise<number> {
-    const sportEvent = await this.deps.sportEvents.findById(sportEventId);
+  async settleFinishedGame(sportEventId: string, sportEventRoundMatchGameId: string, input?: { completedAt?: Date }): Promise<number> {
+    const [sportEvent, played] = await Promise.all([this.deps.sportEvents.findById(sportEventId), this.squaresGameOf(sportEventRoundMatchGameId)]);
     if (!sportEvent) return 0;
-    const reads = this.sharedReads([sportEvent]);
-    // The job runs after the write that decided the game, and the result may have been cleared
-    // since: a game no longer decided settles nothing, and its next result queues a job of its own.
-    const game = (await reads.matches.findBySportEvent(sportEventId)).find((candidate) => candidate.id === sportEventRoundMatchId);
-    if (game === undefined || !isMatchDecided(game.status)) {
-      this.logger.info({ sportEventId, sportEventRoundMatchId, status: game?.status ?? null }, 'Skipped settling a game\'s squares contests because the game is no longer decided');
+    // The job runs after the write that decided the Game, and the result may have been cleared
+    // since: a Game no longer decided settles nothing, and its next result queues a job of its own.
+    if (played === null || !isMatchDecided(played.game.status)) {
+      this.logger.info({ sportEventId, sportEventRoundMatchGameId, status: played?.game.status ?? null }, 'Skipped settling a Game\'s squares contests because the Game is no longer decided');
       return 0;
     }
-    const contests = (await this.deps.contests.findBySportEvent(sportEventId, { excludeStatuses: NOT_SETTLED }))
-      .filter((contest) => contest.contestType === ContestType.SQUARES && contest.squaresGame?.sportEventRoundMatchId === sportEventRoundMatchId);
+    const contests = await this.deps.contests.findSquaresOnGames([sportEventRoundMatchGameId], { excludeStatuses: NOT_SETTLED });
     let completed = 0;
     for (const contest of contests) {
-      const settled = await this.settleSquaresContest(reads, contest, sportEvent, input?.completedAt ?? new Date());
+      const settled = await this.settleSquaresContest(contest, sportEvent, played, input?.completedAt ?? new Date());
       if (settled.completed) completed++;
     }
     return completed;
@@ -346,26 +366,22 @@ export class ContestSettlementService {
    * stays as it is, so the contest settles once that score is entered, with all four winners.
    */
   private async settleSquaresContest(
-    reads: SettlementReads,
     contest: Contest,
     sportEvent: SportEvent,
+    { match, game }: SquaresPlayedGame,
     completedAt: Date,
   ): Promise<{ standingsUpserted: number; completed: boolean }> {
-    const [games, draw] = await Promise.all([
-      reads.matches.findBySportEvent(sportEvent.id),
-      this.deps.squares.findDraw(contest.id),
-    ]);
-    const game = games.find((candidate) => candidate.id === contest.squaresGame?.sportEventRoundMatchId);
-    // The game's periods are its slot's (#2047).
-    const periodCount = game?.slot.periods?.count;
+    const draw = await this.deps.squares.findDraw(contest.id);
+    // The Game's periods are its slot's (#2047).
+    const periodCount = match.slot.periods?.count;
     let standingsUpserted = 0;
-    if (game?.status === MatchStatus.COMPLETED && draw && periodCount !== undefined) {
+    if (game.status === MatchStatus.COMPLETED && draw && periodCount !== undefined) {
       const moments = squaresScoringMoments(game, periodCount);
       if (!hasEverySquaresScoringMoment(moments, periodCount)) {
         this.logger.info({
           contestId: contest.id,
           sportEventId: sportEvent.id,
-          sportEventRoundMatchId: contest.squaresGame?.sportEventRoundMatchId,
+          sportEventRoundMatchGameId: game.id,
           scoredPeriods: moments.map((moment) => moment.periodNumber),
         }, 'Squares contest waits for every quarter score before settling');
         return { standingsUpserted: 0, completed: false };
@@ -393,7 +409,7 @@ export class ContestSettlementService {
         };
       });
       // No board rebuild rides this write (#1973): a squares contest stores no board (its grid is
-      // its board), and its game's decision already rebuilt the event's (`GAME_DECIDED`).
+      // its board).
       await this.deps.slotStandings.upsertMany(contest.id, frozen.map((standing) => ({ ...standing, contestSeasonSlotId: onlyEntrySlotOf(contest) })), []);
       await this.deps.standings.upsertMany(contest.id, frozen);
       standingsUpserted = holders.length;
@@ -402,8 +418,8 @@ export class ContestSettlementService {
     this.logger.info({
       contestId: contest.id,
       sportEventId: sportEvent.id,
-      sportEventRoundMatchId: contest.squaresGame?.sportEventRoundMatchId,
-      gameStatus: game?.status,
+      sportEventRoundMatchGameId: game.id,
+      gameStatus: game.status,
       drawn: draw !== null,
       standingsUpserted,
       completed,

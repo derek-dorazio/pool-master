@@ -2825,7 +2825,7 @@ export interface paths {
         get?: never;
         /**
          * Enter a game's score at the end of a period
-         * @description Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. Both sides' score at the end of one period before the last (the end of the first, second or third quarter in American football), as the scoreboard shows it. It can be entered while the game is played and corrected after it; re-sending it changes it. Squares pools read it. 409 SPORT_EVENT_NOT_RELEASED for a draft. 404 BRACKET_MATCH_NOT_FOUND. 409 MATCH_CANCELLED for a cancelled game. 422 MATCH_PERIOD_INVALID when the event's sport keeps no score by period, or for the last period or past it, whose score is the final result. 422 MATCH_SIDES_NOT_SET while a side waits for its team. 422 MATCH_PERIOD_SCORE_INVALID when a side's score is below its score at an earlier period's end, or above its score at a later one's or its final score, and for a game that was a walkover. 422 SPORT_EVENT_NOT_BRACKET when the event's sport is not played as a bracket. Returns the bracket. Root admin only.
+         * @description On a test event, the admin's own result path. On a synced event (#2476), a one-off remediation (ADR 0013) for a game whose feed sends its periods late or not at all: the Game's periods are then the admin's, and the scores sync leaves them as entered while the waived PERIOD_SCORES_DISAGREE finding it leaves on the Game stays waived; reopening or resolving that finding hands them back to the feed. The final score stays the feed's. Both sides' score at the end of one period before the last (the end of the first, second or third quarter in American football), as the scoreboard shows it. It can be entered while the game is played and corrected after it; re-sending it changes it. Squares pools read it. 409 SPORT_EVENT_NOT_RELEASED for a draft. 404 BRACKET_MATCH_NOT_FOUND. 409 MATCH_CANCELLED for a cancelled game. 422 MATCH_PERIOD_INVALID when the event's sport keeps no score by period, or for the last period or past it, whose score is the final result. 422 MATCH_SIDES_NOT_SET while a side waits for its team. 422 MATCH_PERIOD_SCORE_INVALID when a side's score is below its score at an earlier period's end, or above its score at a later one's or its final score, and for a game that was a walkover. 422 SPORT_EVENT_NOT_BRACKET when the event's sport is not played as a bracket. Returns the bracket. Root admin only.
          */
         put: operations["recordEventMatchPeriodScore"];
         post?: never;
@@ -4425,6 +4425,8 @@ export interface components {
              * @enum {string}
              */
             status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+            /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
+            name: string;
             /** @description Whether the user has platform-level root-admin access. */
             isRootAdmin: boolean;
             /**
@@ -4471,6 +4473,8 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+                /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
+                name: string;
                 /** @description Whether the user has platform-level root-admin access. */
                 isRootAdmin: boolean;
                 /**
@@ -4664,6 +4668,8 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+                /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
+                name: string;
                 /** @description Whether the user has platform-level root-admin access. */
                 isRootAdmin: boolean;
                 /**
@@ -5730,6 +5736,8 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+                /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
+                name: string;
                 /** @description Whether the user has platform-level root-admin access. */
                 isRootAdmin: boolean;
                 /**
@@ -5805,6 +5813,8 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+                /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
+                name: string;
                 /** @description Whether the user has platform-level root-admin access. */
                 isRootAdmin: boolean;
                 /**
@@ -5914,6 +5924,8 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+                    /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
+                    name: string;
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -6026,6 +6038,8 @@ export interface components {
                          * @enum {string}
                          */
                         status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+                        /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
+                        name: string;
                         /** @description Whether the user has platform-level root-admin access. */
                         isRootAdmin: boolean;
                         /**
@@ -6138,6 +6152,8 @@ export interface components {
                          * @enum {string}
                          */
                         status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+                        /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
+                        name: string;
                         /** @description Whether the user has platform-level root-admin access. */
                         isRootAdmin: boolean;
                         /**
@@ -6222,6 +6238,8 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+                    /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
+                    name: string;
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -6537,6 +6555,8 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+                /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
+                name: string;
                 /** @description Whether the user has platform-level root-admin access. */
                 isRootAdmin: boolean;
                 /**
@@ -6862,6 +6882,8 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+                    /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
+                    name: string;
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -6917,6 +6939,8 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+                    /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
+                    name: string;
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -7094,6 +7118,8 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+                    /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
+                    name: string;
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -7174,6 +7200,8 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+                    /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
+                    name: string;
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -7255,6 +7283,8 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+                    /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
+                    name: string;
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -7979,6 +8009,11 @@ export interface components {
         };
         /** @description One game of a match (#2007): a single game is its match's game 1, a best-of series one game per game played. */
         SportEventRoundMatchGameDto: {
+            /**
+             * Format: uuid
+             * @description The Game's own id: what a squares contest is played on, and what its board names (#2019).
+             */
+            id: string;
             /** @description 1 for a single game; a best-of series numbers its games in the order they are played. */
             gameNumber: number;
             /**
@@ -8189,6 +8224,11 @@ export interface components {
             }[];
             /** @description The match's games in game-number order: a single game has its game 1 from the moment the match is loaded. */
             games: {
+                /**
+                 * Format: uuid
+                 * @description The Game's own id: what a squares contest is played on, and what its board names (#2019).
+                 */
+                id: string;
                 /** @description 1 for a single game; a best-of series numbers its games in the order they are played. */
                 gameNumber: number;
                 /**
@@ -8336,6 +8376,11 @@ export interface components {
                 }[];
                 /** @description The match's games in game-number order: a single game has its game 1 from the moment the match is loaded. */
                 games: {
+                    /**
+                     * Format: uuid
+                     * @description The Game's own id: what a squares contest is played on, and what its board names (#2019).
+                     */
+                    id: string;
                     /** @description 1 for a single game; a best-of series numbers its games in the order they are played. */
                     gameNumber: number;
                     /**
@@ -8484,6 +8529,11 @@ export interface components {
                 }[];
                 /** @description The match's games in game-number order: a single game has its game 1 from the moment the match is loaded. */
                 games: {
+                    /**
+                     * Format: uuid
+                     * @description The Game's own id: what a squares contest is played on, and what its board names (#2019).
+                     */
+                    id: string;
                     /** @description 1 for a single game; a best-of series numbers its games in the order they are played. */
                     gameNumber: number;
                     /**
@@ -8644,6 +8694,11 @@ export interface components {
                 }[];
                 /** @description The match's games in game-number order: a single game has its game 1 from the moment the match is loaded. */
                 games: {
+                    /**
+                     * Format: uuid
+                     * @description The Game's own id: what a squares contest is played on, and what its board names (#2019).
+                     */
+                    id: string;
                     /** @description 1 for a single game; a best-of series numbers its games in the order they are played. */
                     gameNumber: number;
                     /**
@@ -8806,6 +8861,11 @@ export interface components {
                     }[];
                     /** @description The match's games in game-number order: a single game has its game 1 from the moment the match is loaded. */
                     games: {
+                        /**
+                         * Format: uuid
+                         * @description The Game's own id: what a squares contest is played on, and what its board names (#2019).
+                         */
+                        id: string;
                         /** @description 1 for a single game; a best-of series numbers its games in the order they are played. */
                         gameNumber: number;
                         /**
@@ -25930,12 +25990,14 @@ export interface components {
         };
         /** @description One scoring moment's winning box. */
         SquaresWinnerDto: {
-            /** @description The scoring moment: 1 to the game's period count, the last being the final score, overtime included. */
+            /** @description The scoring moment: 1 to the Game's period count, the last being the final score, overtime included. */
             periodNumber: number;
-            /** @description Side 1's score at that moment, whose last digit picks the row. */
-            rowScore: number;
-            /** @description Side 2's score at that moment, whose last digit picks the column. */
-            columnScore: number;
+            /** @description Whether the moment is the final score, overtime included, rather than a period's end. */
+            isFinal: boolean;
+            /** @description Side 1's score at that moment, as the Game has it now, whose last digit picks the row; null when a correction since has taken the moment's score away. */
+            rowScore: number | null;
+            /** @description Side 2's score at that moment, as `rowScore`. */
+            columnScore: number | null;
             /** @description The winning box's row: where side 1's last digit is. */
             rowIndex: number;
             /** @description The winning box's column: where side 2's last digit is. */
@@ -25947,6 +26009,41 @@ export interface components {
             contestEntryId: string | null;
             /** @description That entry's name; null with no entry. */
             entryName: string | null;
+        };
+        /** @description One side's points by period in the contest's Game. */
+        SquaresScoreLineDto: {
+            /** @description The side's points in each period, first to last; null for a period not started. The last includes overtime. */
+            periods: (number | null)[];
+            /** @description The side's score so far; null before kickoff. */
+            total: number | null;
+        };
+        /** @description The contest's Game's score by period. */
+        SquaresScoreLinesDto: {
+            /** @description Side 1's line, the side down the rows. */
+            row: {
+                /** @description The side's points in each period, first to last; null for a period not started. The last includes overtime. */
+                periods: (number | null)[];
+                /** @description The side's score so far; null before kickoff. */
+                total: number | null;
+            };
+            /** @description Side 2's line, the side across the columns. */
+            column: {
+                /** @description The side's points in each period, first to last; null for a period not started. The last includes overtime. */
+                periods: (number | null)[];
+                /** @description The side's score so far; null before kickoff. */
+                total: number | null;
+            };
+            /** @description The period being played while the Game is live; null before kickoff and once it is over. */
+            livePeriodNumber: number | null;
+        };
+        /** @description The box that would win the period being played if it ended now. */
+        SquaresLiveBoxDto: {
+            /** @description The period being played. */
+            periodNumber: number;
+            /** @description The row of side 1's score now. */
+            rowIndex: number;
+            /** @description The column of side 2's score now. */
+            columnIndex: number;
         };
         /** @description One entry of the contest with its boxes and wins. */
         SquaresEntryDto: {
@@ -25983,7 +26080,7 @@ export interface components {
                 /** @description How many periods a game has, overtime aside: 4 quarters, 2 halves, 9 innings, 18 holes. The last period's score is the final score. */
                 count: number;
             };
-            /** @description The game the contest is played on, with its score at the end of each period and its final result. */
+            /** @description The match the contest's Game is a Game of, with its sides and every Game. */
             game: {
                 /** Format: uuid */
                 id: string;
@@ -26086,6 +26183,11 @@ export interface components {
                 }[];
                 /** @description The match's games in game-number order: a single game has its game 1 from the moment the match is loaded. */
                 games: {
+                    /**
+                     * Format: uuid
+                     * @description The Game's own id: what a squares contest is played on, and what its board names (#2019).
+                     */
+                    id: string;
                     /** @description 1 for a single game; a best-of series numbers its games in the order they are played. */
                     gameNumber: number;
                     /**
@@ -26128,6 +26230,39 @@ export interface components {
                     }[];
                 }[];
             };
+            /**
+             * Format: uuid
+             * @description The Game the contest is played on: one of `game.games`.
+             */
+            sportEventRoundMatchGameId: string;
+            /** @description The Game's score by period, computed from its period scores. */
+            scoreLines: {
+                /** @description Side 1's line, the side down the rows. */
+                row: {
+                    /** @description The side's points in each period, first to last; null for a period not started. The last includes overtime. */
+                    periods: (number | null)[];
+                    /** @description The side's score so far; null before kickoff. */
+                    total: number | null;
+                };
+                /** @description Side 2's line, the side across the columns. */
+                column: {
+                    /** @description The side's points in each period, first to last; null for a period not started. The last includes overtime. */
+                    periods: (number | null)[];
+                    /** @description The side's score so far; null before kickoff. */
+                    total: number | null;
+                };
+                /** @description The period being played while the Game is live; null before kickoff and once it is over. */
+                livePeriodNumber: number | null;
+            };
+            /** @description The box winning the period being played by the score now; null unless the digits are drawn and the Game is live with a score. */
+            liveBox: {
+                /** @description The period being played. */
+                periodNumber: number;
+                /** @description The row of side 1's score now. */
+                rowIndex: number;
+                /** @description The column of side 2's score now. */
+                columnIndex: number;
+            } | null;
             /** @description Side 1's team, down the side; null until it is known. */
             rowTeamName: string | null;
             /** @description Side 2's team, across the top; null until it is known. */
@@ -26164,12 +26299,14 @@ export interface components {
             } | null;
             /** @description Each scoring moment's winning box so far, by period: empty until the digits are drawn. Frozen once the contest is Final. */
             winners: {
-                /** @description The scoring moment: 1 to the game's period count, the last being the final score, overtime included. */
+                /** @description The scoring moment: 1 to the Game's period count, the last being the final score, overtime included. */
                 periodNumber: number;
-                /** @description Side 1's score at that moment, whose last digit picks the row. */
-                rowScore: number;
-                /** @description Side 2's score at that moment, whose last digit picks the column. */
-                columnScore: number;
+                /** @description Whether the moment is the final score, overtime included, rather than a period's end. */
+                isFinal: boolean;
+                /** @description Side 1's score at that moment, as the Game has it now, whose last digit picks the row; null when a correction since has taken the moment's score away. */
+                rowScore: number | null;
+                /** @description Side 2's score at that moment, as `rowScore`. */
+                columnScore: number | null;
                 /** @description The winning box's row: where side 1's last digit is. */
                 rowIndex: number;
                 /** @description The winning box's column: where side 2's last digit is. */
@@ -31173,7 +31310,7 @@ export interface components {
              * @description What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
              * @enum {string}
              */
-            kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON";
+            kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "PERIOD_SCORES_DISAGREE";
             /**
              * @description ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
              * @enum {string}
@@ -31330,7 +31467,7 @@ export interface components {
                  * @description What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
                  * @enum {string}
                  */
-                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON";
+                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "PERIOD_SCORES_DISAGREE";
                 /**
                  * @description ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
                  * @enum {string}
@@ -31442,7 +31579,7 @@ export interface components {
                  * @description What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
                  * @enum {string}
                  */
-                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON";
+                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "PERIOD_SCORES_DISAGREE";
                 /**
                  * @description ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
                  * @enum {string}
@@ -31568,6 +31705,8 @@ export interface components {
             userId: string;
             firstName: string;
             lastName: string;
+            /** @description The commissioner's name to show, worked out by the API. */
+            name: string;
         };
         /** @description One league on the root admin's Customers › Leagues grid. */
         CustomerLeagueDto: {
@@ -31589,6 +31728,8 @@ export interface components {
                 userId: string;
                 firstName: string;
                 lastName: string;
+                /** @description The commissioner's name to show, worked out by the API. */
+                name: string;
             } | null;
             /** @description Active members. */
             memberCount: number;
@@ -31627,6 +31768,8 @@ export interface components {
                     userId: string;
                     firstName: string;
                     lastName: string;
+                    /** @description The commissioner's name to show, worked out by the API. */
+                    name: string;
                 } | null;
                 /** @description Active members. */
                 memberCount: number;
@@ -31659,6 +31802,8 @@ export interface components {
             username: string;
             firstName: string;
             lastName: string;
+            /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). */
+            name: string;
             /** @description Root admin (true) or member (false). Change it with setUserRootAdmin. */
             isRootAdmin: boolean;
             /**
@@ -31694,6 +31839,8 @@ export interface components {
                 username: string;
                 firstName: string;
                 lastName: string;
+                /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). */
+                name: string;
                 /** @description Root admin (true) or member (false). Change it with setUserRootAdmin. */
                 isRootAdmin: boolean;
                 /**

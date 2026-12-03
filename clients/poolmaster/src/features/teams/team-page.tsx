@@ -1,6 +1,5 @@
 import { LeagueRole } from '@poolmaster/shared/domain';
 import { Navigate, useParams } from 'react-router';
-import { formatUserName } from '@/features/account/user-name';
 import { SquadHistorySection } from '@/features/championships/squad-history-section';
 import {
   buildLeagueAdminTeamPath,
@@ -91,7 +90,7 @@ export function TeamPage() {
               <SectionRow
                 aside={owner.leagueRole === LeagueRole.COMMISSIONER ? <Chip>Commissioner</Chip> : null}
                 key={owner.userId}
-                name={formatUserName(owner.user.firstName, owner.user.lastName)}
+                name={owner.user.name}
               />
             ))}
           </SectionRows>

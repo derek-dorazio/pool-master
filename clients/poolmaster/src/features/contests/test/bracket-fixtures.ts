@@ -265,6 +265,7 @@ const VIEWER = {
   firstName: 'Morgan',
   lastName: 'Member',
   status: 'ACTIVE' as const,
+  name: 'Morgan Member',
   isRootAdmin: false,
   createdAt: '2026-04-15T00:00:00.000Z',
 };

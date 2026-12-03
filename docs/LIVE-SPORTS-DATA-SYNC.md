@@ -458,7 +458,7 @@ earliest one.
 |---|---|
 | NFL weeks, Premier League matchweeks | One round of games. |
 | NFL postseason | Games, and its field: each conference's seeded teams from `/nfl/v1/standings`, with no seed of their own. Each game carries its place (postseason and its week, `slotPlace`) and no round: the slate puts it in the round of the event's Season slot that place maps to (the feed scope's `slotPlaces`), never in a round counted from the weeks (#2341), and leaves out a game whose code maps none of the event's slots, which the events sync reports as `SLOT_VALUE_UNMAPPED`. The bracket is the Season's seats, which a root admin loads from the standings' `playoff_seed` with one press (`getPlayoffSeeds`) and reviews. |
-| NCAA men's and women's tournaments | Games and the field from `/ncaab/v1/bracket` and `/ncaaw/v1/bracket`; the First Four is round 1. The bracket is the Season's seats (10h.2f.1b): a root admin seats each region from the committee's bracket and names the regions (`set-bracket-seeds` skill), so the vendor's region order is never read. |
+| NCAA men's and women's tournaments | Games and the field from `/ncaab/v1/bracket` and `/ncaaw/v1/bracket`; the First Four is round 1; each game's periods from `/ncaab/v1/games` and `/ncaaw/v1/games` (*Periods* below). The bracket is the Season's seats (10h.2f.1b): a root admin seats each region from the committee's bracket and names the regions (`set-bracket-seeds` skill), so the vendor's region order is never read. |
 | College Football Playoff | Games only: the CFP feed has no committee seeds, so a root admin seats the bracket and the sync links games to its matches. |
 | NBA, NHL, MLB playoffs | Each series as one game, and the teams its games have; the bracket is the Season's seats. The feed sends no seed, so a root admin sets them (`set-bracket-seeds` skill); until then `BRACKET_SEATS_EMPTY` stays open. |
 | WNBA playoffs | As the NBA. Its provider league sends seeds (`playoff_seed` in `/wnba/v1/standings`), so a root admin loads them into the seats with one press. |
@@ -795,7 +795,7 @@ The family is the event's sport league's (`scoringFamilyForEvent`).
 |---|---|---|
 | `GOLF` | `StrokePlayResultService` | Each round as the golfer's side result in the round's FIELD Game, and the standings with their totals and ranks, in one write. A tick that changes nothing writes nothing. Stroke play only. |
 | `RACE` | `RaceResultService.persistSessionUpdatesForSportEvent` | Each session the event plays as a Round (*Sessions* below) as its FIELD Game, each runner a side with its place or how it went out (`FINISHED`, `DID_NOT_FINISH`, `DID_NOT_START`); the Game is `COMPLETED` once the provider marks the session final. The standings follow the race's finishing order. A session the event has no Round for, a runner with no mapping or not on the field, and a session that has not changed are skipped. Finish position (racing) only (#2045). |
-| `GAME` | `writeGameScores` | `sport_event_round_match_games`: maps each provider game id to its Game and keeps the Game's status; `sport_event_round_match_game_side_results`: each side's score in that Game and where it played; `sport_event_round_matches` and `sport_event_round_match_sides`: a match's status and each side's outcome, written for a final of a single game or a series through `MatchResultService.recordResult`. Postponed games are marked `POSTPONED`. |
+| `GAME` | `writeGameScores` | `sport_event_round_match_games`: maps each provider game id to its Game and keeps the Game's status; `sport_event_round_match_game_side_results`: each side's score in that Game and where it played; `sport_event_round_match_game_side_result_period_scores`: each side's points in each period the feed says is over (*Periods* below); `sport_event_round_matches` and `sport_event_round_match_sides`: a match's status and each side's outcome, written for a final of a single game or a series through `MatchResultService.recordResult`. Postponed games are marked `POSTPONED`. |
 
 **Games** (#2007). Every match has its Games: a single game has Game 1, and a best-of series is
 one match whose Games are numbered in the order they start. A provider's game id lives on the
@@ -808,6 +808,31 @@ plays that Game (`home_away` on the Game's side result), which is how a series' 
 alternates. Each Game holds each side's score and its periods as each period's own points (a
 shoot-out is one `SHOOTOUT` period, never part of the score); the match's score is read from its
 Games, never stored on the match.
+
+**Periods** (#2476). A game update carries `periodScores`: each period of play and overtime the
+feed says is over, with both teams' points, read the same way for every league from its own
+fields (the NFL's and college football's quarters, a men's college basketball game's halves, a
+women's quarters), for the games squares are played on by the owner's decision
+(`docs/CONTEST-TEMPLATE-GUIDELINES.md`, *Squares*): the NFL's playoffs, college football's playoff,
+bowls and title games, and the March Madness finals. No other slot is squares eligible, and no
+other league's periods are read. An endpoint that names the period in play (NCAA
+football, the NCAA tournaments' `/games`) sends each period once the next one starts; one that
+does not (the NFL's) sends them only at `FINAL`. The NCAA tournaments read the bracket for the games
+and `/ncaab/v1/games` or `/ncaaw/v1/games` (yesterday to tomorrow, by date) for the periods,
+joined on the vendor's game id. The writer stores them with the Game's score in the same write,
+and writes nothing when they have not changed. At `FINAL` they must fit the Game: as many periods
+of play as its slot's period count, and each side's periods adding up to its score. When they do
+not, the Game's periods are cleared (so a squares pool waits rather than settles on bad numbers)
+and `PERIOD_SCORES_DISAGREE` (WARNING, on the event and the provider's game id) is raised; the
+first sync whose periods fit writes them and resolves it. A root admin who waives the finding has
+entered the periods by hand as a one-off remediation (ADR 0013), and the sync then leaves them as
+they are, live or final. A root admin's score at the end of a period on a synced Game (the
+period-score route, for a game whose feed sends its quarters only at the final whistle) takes the
+Game's periods over the same way: it leaves the Game's `PERIOD_SCORES_DISAGREE` finding waived with
+a note saying so, and reopening or resolving that finding hands the periods back to the feed. The
+final score is always the feed's. A decided Game whose periods change queues its Game's settling again, so a squares pool
+still waiting for its periods settles then, and raises `RESULT_CHANGED_AFTER_SETTLEMENT` when its
+slot has already completed (a root admin re-settles it).
 
 **GAME mapping.** A game id no Game holds is mapped to Game *n* of the one open match between its
 two teams, *n* being the game's number in its series (1 for a single game); a series Game the

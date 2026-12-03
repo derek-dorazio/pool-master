@@ -510,7 +510,7 @@ async function squaresContestUnderWay(options: { gameFinished: boolean; contests
       data: { contestId: contest.id, seed: 'read-once', rowDigits: [1, 0, 2, 3, 4, 5, 6, 7, 8, 9], columnDigits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
     });
   }
-  return { admin, eventId: event.id, contestId: contestIds[0] ?? '', contestIds, gameId: game.id, commissionerId: commissioner.user.id };
+  return { admin, eventId: event.id, contestId: contestIds[0] ?? '', contestIds, gameId: game.id, gameOneId: (await squaresGameCreate(prisma, game.id)).create.sportEventRoundMatchGameId, commissionerId: commissioner.user.id };
 }
 
 /** Fails `contestId`'s first move to COMPLETED, as a lost connection would; restore it after. */
@@ -543,7 +543,7 @@ function finalPlaceReads(statements: readonly RecordedStatement[], contestId: st
 
 describe('Settling a squares contest with its game (#1355, #1460)', () => {
   it('answers a game\'s result with a fixed set of statements that settles nothing, then settles its squares contest in the job from the bracket as it stands', async () => {
-    const { admin, eventId, contestId, gameId, commissionerId } = await squaresContestUnderWay({ gameFinished: false });
+    const { admin, eventId, contestId, gameOneId, commissionerId } = await squaresContestUnderWay({ gameFinished: false });
 
     const { response, statements } = await measureRequest({
       method: 'PUT',
@@ -558,7 +558,7 @@ describe('Settling a squares contest with its game (#1355, #1460)', () => {
     expect(requestCounts(statements)).toEqual(PINNED_GAME_RESULT_COUNTS);
     await expect(getPrisma().backgroundJob.findMany({ select: { type: true, payload: true }, orderBy: { type: 'asc' } })).resolves.toEqual([
       // Ordered as the job types are declared.
-      { type: 'SETTLE_GAME_CONTESTS', payload: { sportEventId: eventId, sportEventRoundMatchId: gameId, completedAt: expect.any(String) } },
+      { type: 'SETTLE_GAME_CONTESTS', payload: { sportEventId: eventId, sportEventRoundMatchGameId: gameOneId, completedAt: expect.any(String) } },
       { type: 'REBUILD_LEADERBOARDS', payload: { subject: 'EVENT', id: eventId } },
       // A decided game runs its event's slots' tiebreaker rule again (#2048).
       { type: 'REFRESH_SLOT_TIEBREAKERS', payload: { sportEventId: eventId } },

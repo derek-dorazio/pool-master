@@ -75,10 +75,12 @@ export class InMemorySquares {
         && (contest.status === ContestStatus.OPEN || contest.status === ContestStatus.ACTIVE)
         && !this.draws.has(contest.id))
       .filter((contest) => {
-        const game = contest.squaresGame === undefined ? undefined : this.games.matches.get(contest.squaresGame.sportEventRoundMatchId);
-        if (!game) return false;
+        const gameId = contest.squaresGame?.sportEventRoundMatchGameId;
+        const match = [...this.games.matches.values()].find((candidate) => candidate.games.some((each) => each.id === gameId));
+        const game = match?.games.find((each) => each.id === gameId);
+        if (!match || !game) return false;
         if (game.status === MatchStatus.IN_PROGRESS || this.boxesOf(contest.id).length === 100) return true;
-        const kickoff = game.scheduledDate ?? this.world.sportEvents.get(game.sportEventId)?.startDate;
+        const kickoff = game.scheduledDate ?? this.world.sportEvents.get(match.sportEventId)?.startDate;
         return isMatchUnplayed(game.status) && kickoff !== undefined && kickoff <= kickoffBy;
       })
       .map((contest) => contest.id);

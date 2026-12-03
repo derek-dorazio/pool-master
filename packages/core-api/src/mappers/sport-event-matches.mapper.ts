@@ -55,6 +55,7 @@ export function mapSportEventRoundMatchToDto(match: SportEventRoundMatch): Sport
 function mapMatchGameToDto(game: SportEventRoundMatchGame): SportEventRoundMatchGameDto {
   const periods = runningPeriodScores(game);
   return {
+    id: game.id,
     gameNumber: game.gameNumber,
     status: game.status,
     isFinal: game.status === MatchStatus.COMPLETED,

@@ -117,6 +117,10 @@ export type UserDto = {
      */
     status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
     /**
+     * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+     */
+    name: string;
+    /**
      * Whether the user has platform-level root-admin access.
      */
     isRootAdmin: boolean;
@@ -178,6 +182,10 @@ export type UserResponse = {
          * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
          */
         status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+        /**
+         * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+         */
+        name: string;
         /**
          * Whether the user has platform-level root-admin access.
          */
@@ -486,6 +494,10 @@ export type AuthResponse = {
          * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
          */
         status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+        /**
+         * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+         */
+        name: string;
         /**
          * Whether the user has platform-level root-admin access.
          */
@@ -2237,6 +2249,10 @@ export type SquadMembershipDto = {
          */
         status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
         /**
+         * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+         */
+        name: string;
+        /**
          * Whether the user has platform-level root-admin access.
          */
         isRootAdmin: boolean;
@@ -2319,6 +2335,10 @@ export type SquadOwnerDto = {
          * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
          */
         status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+        /**
+         * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+         */
+        name: string;
         /**
          * Whether the user has platform-level root-admin access.
          */
@@ -2437,6 +2457,10 @@ export type SquadDto = {
              * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
             status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+            /**
+             * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+             */
+            name: string;
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -2561,6 +2585,10 @@ export type SquadResponse = {
                  */
                 status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
                 /**
+                 * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+                 */
+                name: string;
+                /**
                  * Whether the user has platform-level root-admin access.
                  */
                 isRootAdmin: boolean;
@@ -2682,6 +2710,10 @@ export type SquadListResponse = {
                  */
                 status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
                 /**
+                 * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+                 */
+                name: string;
+                /**
                  * Whether the user has platform-level root-admin access.
                  */
                 isRootAdmin: boolean;
@@ -2774,6 +2806,10 @@ export type SquadMembershipResponse = {
              * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
             status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+            /**
+             * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+             */
+            name: string;
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -3226,6 +3262,10 @@ export type LeagueMembershipDto = {
          */
         status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
         /**
+         * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+         */
+        name: string;
+        /**
          * Whether the user has platform-level root-admin access.
          */
         isRootAdmin: boolean;
@@ -3666,6 +3706,10 @@ export type LeagueContextResponse = {
              */
             status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
+             * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+             */
+            name: string;
+            /**
              * Whether the user has platform-level root-admin access.
              */
             isRootAdmin: boolean;
@@ -3731,6 +3775,10 @@ export type LeagueContextResponse = {
              * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
             status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+            /**
+             * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+             */
+            name: string;
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -3960,6 +4008,10 @@ export type LeagueListResponse = {
              */
             status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
+             * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+             */
+            name: string;
+            /**
              * Whether the user has platform-level root-admin access.
              */
             isRootAdmin: boolean;
@@ -4056,6 +4108,10 @@ export type LeagueMembersResponse = {
              * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
             status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+            /**
+             * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+             */
+            name: string;
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -4156,6 +4212,10 @@ export type LeagueMembershipResponse = {
              * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
             status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+            /**
+             * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+             */
+            name: string;
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -5050,6 +5110,10 @@ export type GameSideResultDto = {
  */
 export type SportEventRoundMatchGameDto = {
     /**
+     * The Game's own id: what a squares contest is played on, and what its board names (#2019).
+     */
+    id: string;
+    /**
      * 1 for a single game; a best-of series numbers its games in the order they are played.
      */
     gameNumber: number;
@@ -5331,6 +5395,10 @@ export type SportEventRoundMatchDto = {
      */
     games: Array<{
         /**
+         * The Game's own id: what a squares contest is played on, and what its board names (#2019).
+         */
+        id: string;
+        /**
          * 1 for a single game; a best-of series numbers its games in the order they are played.
          */
         gameNumber: number;
@@ -5521,6 +5589,10 @@ export type SportEventBracketResponse = {
          * The match's games in game-number order: a single game has its game 1 from the moment the match is loaded.
          */
         games: Array<{
+            /**
+             * The Game's own id: what a squares contest is played on, and what its board names (#2019).
+             */
+            id: string;
             /**
              * 1 for a single game; a best-of series numbers its games in the order they are played.
              */
@@ -5713,6 +5785,10 @@ export type SportEventRoundMatchResponse = {
          * The match's games in game-number order: a single game has its game 1 from the moment the match is loaded.
          */
         games: Array<{
+            /**
+             * The Game's own id: what a squares contest is played on, and what its board names (#2019).
+             */
+            id: string;
             /**
              * 1 for a single game; a best-of series numbers its games in the order they are played.
              */
@@ -5917,6 +5993,10 @@ export type SquaresGameChoiceDto = {
          * The match's games in game-number order: a single game has its game 1 from the moment the match is loaded.
          */
         games: Array<{
+            /**
+             * The Game's own id: what a squares contest is played on, and what its board names (#2019).
+             */
+            id: string;
             /**
              * 1 for a single game; a best-of series numbers its games in the order they are played.
              */
@@ -6125,6 +6205,10 @@ export type SquaresGameChoicesResponse = {
              * The match's games in game-number order: a single game has its game 1 from the moment the match is loaded.
              */
             games: Array<{
+                /**
+                 * The Game's own id: what a squares contest is played on, and what its board names (#2019).
+                 */
+                id: string;
                 /**
                  * 1 for a single game; a best-of series numbers its games in the order they are played.
                  */
@@ -29318,17 +29402,21 @@ export type SquaresDigitsDto = {
  */
 export type SquaresWinnerDto = {
     /**
-     * The scoring moment: 1 to the game's period count, the last being the final score, overtime included.
+     * The scoring moment: 1 to the Game's period count, the last being the final score, overtime included.
      */
     periodNumber: number;
     /**
-     * Side 1's score at that moment, whose last digit picks the row.
+     * Whether the moment is the final score, overtime included, rather than a period's end.
      */
-    rowScore: number;
+    isFinal: boolean;
     /**
-     * Side 2's score at that moment, whose last digit picks the column.
+     * Side 1's score at that moment, as the Game has it now, whose last digit picks the row; null when a correction since has taken the moment's score away.
      */
-    columnScore: number;
+    rowScore: number | null;
+    /**
+     * Side 2's score at that moment, as `rowScore`.
+     */
+    columnScore: number | null;
     /**
      * The winning box's row: where side 1's last digit is.
      */
@@ -29345,6 +29433,74 @@ export type SquaresWinnerDto = {
      * That entry's name; null with no entry.
      */
     entryName: string | null;
+};
+
+/**
+ * One side's points by period in the contest's Game.
+ */
+export type SquaresScoreLineDto = {
+    /**
+     * The side's points in each period, first to last; null for a period not started. The last includes overtime.
+     */
+    periods: Array<number | null>;
+    /**
+     * The side's score so far; null before kickoff.
+     */
+    total: number | null;
+};
+
+/**
+ * The contest's Game's score by period.
+ */
+export type SquaresScoreLinesDto = {
+    /**
+     * Side 1's line, the side down the rows.
+     */
+    row: {
+        /**
+         * The side's points in each period, first to last; null for a period not started. The last includes overtime.
+         */
+        periods: Array<number | null>;
+        /**
+         * The side's score so far; null before kickoff.
+         */
+        total: number | null;
+    };
+    /**
+     * Side 2's line, the side across the columns.
+     */
+    column: {
+        /**
+         * The side's points in each period, first to last; null for a period not started. The last includes overtime.
+         */
+        periods: Array<number | null>;
+        /**
+         * The side's score so far; null before kickoff.
+         */
+        total: number | null;
+    };
+    /**
+     * The period being played while the Game is live; null before kickoff and once it is over.
+     */
+    livePeriodNumber: number | null;
+};
+
+/**
+ * The box that would win the period being played if it ended now.
+ */
+export type SquaresLiveBoxDto = {
+    /**
+     * The period being played.
+     */
+    periodNumber: number;
+    /**
+     * The row of side 1's score now.
+     */
+    rowIndex: number;
+    /**
+     * The column of side 2's score now.
+     */
+    columnIndex: number;
 };
 
 /**
@@ -29395,7 +29551,7 @@ export type SquaresBoardResponse = {
         count: number;
     };
     /**
-     * The game the contest is played on, with its score at the end of each period and its final result.
+     * The match the contest's Game is a Game of, with its sides and every Game.
      */
     game: {
         id: string;
@@ -29525,6 +29681,10 @@ export type SquaresBoardResponse = {
          */
         games: Array<{
             /**
+             * The Game's own id: what a squares contest is played on, and what its board names (#2019).
+             */
+            id: string;
+            /**
              * 1 for a single game; a best-of series numbers its games in the order they are played.
              */
             gameNumber: number;
@@ -29580,6 +29740,62 @@ export type SquaresBoardResponse = {
             }>;
         }>;
     };
+    /**
+     * The Game the contest is played on: one of `game.games`.
+     */
+    sportEventRoundMatchGameId: string;
+    /**
+     * The Game's score by period, computed from its period scores.
+     */
+    scoreLines: {
+        /**
+         * Side 1's line, the side down the rows.
+         */
+        row: {
+            /**
+             * The side's points in each period, first to last; null for a period not started. The last includes overtime.
+             */
+            periods: Array<number | null>;
+            /**
+             * The side's score so far; null before kickoff.
+             */
+            total: number | null;
+        };
+        /**
+         * Side 2's line, the side across the columns.
+         */
+        column: {
+            /**
+             * The side's points in each period, first to last; null for a period not started. The last includes overtime.
+             */
+            periods: Array<number | null>;
+            /**
+             * The side's score so far; null before kickoff.
+             */
+            total: number | null;
+        };
+        /**
+         * The period being played while the Game is live; null before kickoff and once it is over.
+         */
+        livePeriodNumber: number | null;
+    };
+    /**
+     * The box winning the period being played by the score now; null unless the digits are drawn and the Game is live with a score.
+     */
+    liveBox: {
+        /**
+         * The period being played.
+         */
+        periodNumber: number;
+        /**
+         * The row of side 1's score now.
+         */
+        rowIndex: number;
+        /**
+         * The column of side 2's score now.
+         */
+        columnIndex: number;
+    } | null;
     /**
      * Side 1's team, down the side; null until it is known.
      */
@@ -29661,17 +29877,21 @@ export type SquaresBoardResponse = {
      */
     winners: Array<{
         /**
-         * The scoring moment: 1 to the game's period count, the last being the final score, overtime included.
+         * The scoring moment: 1 to the Game's period count, the last being the final score, overtime included.
          */
         periodNumber: number;
         /**
-         * Side 1's score at that moment, whose last digit picks the row.
+         * Whether the moment is the final score, overtime included, rather than a period's end.
          */
-        rowScore: number;
+        isFinal: boolean;
         /**
-         * Side 2's score at that moment, whose last digit picks the column.
+         * Side 1's score at that moment, as the Game has it now, whose last digit picks the row; null when a correction since has taken the moment's score away.
          */
-        columnScore: number;
+        rowScore: number | null;
+        /**
+         * Side 2's score at that moment, as `rowScore`.
+         */
+        columnScore: number | null;
         /**
          * The winning box's row: where side 1's last digit is.
          */
@@ -36677,7 +36897,7 @@ export type ProviderSyncFindingDto = {
     /**
      * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
      */
-    kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON';
+    kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'PERIOD_SCORES_DISAGREE';
     /**
      * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
      */
@@ -36876,7 +37096,7 @@ export type ProviderSyncFindingListResponse = {
         /**
          * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
          */
-        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON';
+        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'PERIOD_SCORES_DISAGREE';
         /**
          * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
          */
@@ -37010,7 +37230,7 @@ export type ProviderSyncFindingResponse = {
         /**
          * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
          */
-        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON';
+        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'PERIOD_SCORES_DISAGREE';
         /**
          * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
          */
@@ -37163,6 +37383,10 @@ export type CustomerLeagueOwnerDto = {
     userId: string;
     firstName: string;
     lastName: string;
+    /**
+     * The commissioner's name to show, worked out by the API.
+     */
+    name: string;
 };
 
 /**
@@ -37190,6 +37414,10 @@ export type CustomerLeagueDto = {
         userId: string;
         firstName: string;
         lastName: string;
+        /**
+         * The commissioner's name to show, worked out by the API.
+         */
+        name: string;
     } | null;
     /**
      * Active members.
@@ -37238,6 +37466,10 @@ export type CustomerLeagueListResponse = {
             userId: string;
             firstName: string;
             lastName: string;
+            /**
+             * The commissioner's name to show, worked out by the API.
+             */
+            name: string;
         } | null;
         /**
          * Active members.
@@ -37277,6 +37509,10 @@ export type CustomerUserDto = {
     firstName: string;
     lastName: string;
     /**
+     * The name to show for this person, worked out by the API (first and last name, else username, else email).
+     */
+    name: string;
+    /**
      * Root admin (true) or member (false). Change it with setUserRootAdmin.
      */
     isRootAdmin: boolean;
@@ -37315,6 +37551,10 @@ export type CustomerUserListResponse = {
         username: string;
         firstName: string;
         lastName: string;
+        /**
+         * The name to show for this person, worked out by the API (first and last name, else username, else email).
+         */
+        name: string;
         /**
          * Root admin (true) or member (false). Change it with setUserRootAdmin.
          */
