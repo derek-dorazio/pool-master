@@ -12,6 +12,8 @@ import { z } from 'zod';
 import {
   BackgroundJobType,
   isSportEventStatusFinished,
+  ProviderSeasonType,
+  SlotProviderMatchType,
   type BackgroundJobRequest,
 } from '@poolmaster/shared/domain';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
@@ -19,10 +21,16 @@ import type { DomainEventType, SportEventFieldSynced } from '../domain-events/do
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
 import type { ProviderScheduledGame } from '../ingestion/core/provider-interface';
 
+/** A game's place as the port types it (`ProviderPlace`, #2442): a season type and place, or a vendor id. */
+const ProviderPlaceSchema = z.discriminatedUnion('matchType', [
+  z.object({ matchType: z.literal(SlotProviderMatchType.SEASON_PLACE), seasonType: z.enum(ProviderSeasonType), place: z.number().int().nullable() }),
+  z.object({ matchType: z.literal(SlotProviderMatchType.PROVIDER_CODE), code: z.string().min(1) }),
+]);
+
 const ProviderScheduledGameSchema = z.object({
   games: z.array(z.object({ providerGameId: z.string().min(1), gameNumber: z.number().int().min(1) })).min(1),
-  // The provider's code for the game's place (#2341), absent where the feed names none (#2442).
-  slotCode: z.string().min(1).optional(),
+  // The place the provider puts the game in (#2341), absent where the feed names none (#2442).
+  slotPlace: ProviderPlaceSchema.optional(),
   homeTeamExternalId: z.string().min(1),
   awayTeamExternalId: z.string().min(1),
   scheduledAt: z.iso.datetime().nullable(),

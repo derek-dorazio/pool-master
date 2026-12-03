@@ -1,7 +1,8 @@
 import { expect } from '@jest/globals';
 import type { SeasonSlotGameChoices } from '@poolmaster/shared/db';
-import { ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, type ProviderPlace } from '@poolmaster/shared/domain';
 import { SeasonSlotGamesService } from '../../../packages/core-api/src/modules/events/season-slot-games-service';
+import { reg } from '../../support/provider-places';
 
 // A root admin's confirmed games on a Season slot (#2349), with the slot and the provider's feed as
 // test fakes: what is refused, and what the answer shows.
@@ -19,7 +20,7 @@ const choicesOf = (overrides: Partial<SeasonSlotGameChoices> = {}): SeasonSlotGa
   ...overrides,
 });
 
-const play = (gameId: string, startsAt: string, code: string | null = null) => ({ code, startsAt: new Date(startsAt), endsAt: new Date(startsAt), teams: ['sec-1', 'sec-2'], gameIds: [gameId] });
+const play = (gameId: string, startsAt: string, place: ProviderPlace | null = null) => ({ place, startsAt: new Date(startsAt), endsAt: new Date(startsAt), teams: ['sec-1', 'sec-2'], gameIds: [gameId] });
 
 function serviceOver(choices: SeasonSlotGameChoices | null) {
   const writes: unknown[] = [];
@@ -33,7 +34,7 @@ function serviceOver(choices: SeasonSlotGameChoices | null) {
     seasonSchedule: {
       listSeasonEvents: async () => [{
         externalId: 'slate', idKind: ProviderEventIdKind.SEASON_SLATE, name: 'Slate', venue: null, startDate: new Date('2027-08-28T00:00:00Z'), endDate: null,
-        providerSlots: [play('army-navy', '2027-12-11T20:00:00Z'), play('sec-title', '2027-12-04T21:00:00Z'), play('week-1', '2027-08-28T16:00:00Z', 'REG:1')],
+        providerSlots: [play('army-navy', '2027-12-11T20:00:00Z'), play('sec-title', '2027-12-04T21:00:00Z'), play('week-1', '2027-08-28T16:00:00Z', reg(1))],
       }],
     },
   });

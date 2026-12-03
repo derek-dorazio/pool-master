@@ -9255,13 +9255,26 @@ export type SlotProviderMappingDto = {
     providerLeagueCode: string;
     providerLeagueName: string;
     /**
-     * How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.
+     * How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then SEASON_PLACE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.
      */
-    matchType: 'PROVIDER_CODE' | 'NAME_PATTERN' | 'DATE_WINDOW' | 'CALENDAR_WEEK' | 'REST_OF_PHASE';
+    matchType: 'PROVIDER_CODE' | 'SEASON_PLACE' | 'NAME_PATTERN' | 'DATE_WINDOW' | 'CALENDAR_WEEK' | 'REST_OF_PHASE';
     /**
-     * The adapter's code (REG:5, POST:3) or the normalized tournament name a game is matched on; null for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.
+     * The vendor id (PROVIDER_CODE) or the normalized tournament name (NAME_PATTERN) a game is matched on; null for SEASON_PLACE, which matches by `providerSeasonPlace`, for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.
      */
     providerValue: string | null;
+    /**
+     * A SEASON_PLACE mapping's season type and place; null for every other match type.
+     */
+    providerSeasonPlace: {
+        /**
+         * The part of its season the provider puts the slot's games in.
+         */
+        seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+        /**
+         * The provider's own week or round within that season type; null where it places the games by season type alone (a play-in).
+         */
+        place: number | null;
+    } | null;
 };
 
 /**
@@ -9326,13 +9339,26 @@ export type SportLeagueSlotDefinitionDto = {
         providerLeagueCode: string;
         providerLeagueName: string;
         /**
-         * How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.
+         * How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then SEASON_PLACE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.
          */
-        matchType: 'PROVIDER_CODE' | 'NAME_PATTERN' | 'DATE_WINDOW' | 'CALENDAR_WEEK' | 'REST_OF_PHASE';
+        matchType: 'PROVIDER_CODE' | 'SEASON_PLACE' | 'NAME_PATTERN' | 'DATE_WINDOW' | 'CALENDAR_WEEK' | 'REST_OF_PHASE';
         /**
-         * The adapter's code (REG:5, POST:3) or the normalized tournament name a game is matched on; null for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.
+         * The vendor id (PROVIDER_CODE) or the normalized tournament name (NAME_PATTERN) a game is matched on; null for SEASON_PLACE, which matches by `providerSeasonPlace`, for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.
          */
         providerValue: string | null;
+        /**
+         * A SEASON_PLACE mapping's season type and place; null for every other match type.
+         */
+        providerSeasonPlace: {
+            /**
+             * The part of its season the provider puts the slot's games in.
+             */
+            seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+            /**
+             * The provider's own week or round within that season type; null where it places the games by season type alone (a play-in).
+             */
+            place: number | null;
+        } | null;
     }>;
 };
 
@@ -9415,13 +9441,26 @@ export type SportLeagueCompetitionDefinitionDto = {
             providerLeagueCode: string;
             providerLeagueName: string;
             /**
-             * How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.
+             * How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then SEASON_PLACE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.
              */
-            matchType: 'PROVIDER_CODE' | 'NAME_PATTERN' | 'DATE_WINDOW' | 'CALENDAR_WEEK' | 'REST_OF_PHASE';
+            matchType: 'PROVIDER_CODE' | 'SEASON_PLACE' | 'NAME_PATTERN' | 'DATE_WINDOW' | 'CALENDAR_WEEK' | 'REST_OF_PHASE';
             /**
-             * The adapter's code (REG:5, POST:3) or the normalized tournament name a game is matched on; null for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.
+             * The vendor id (PROVIDER_CODE) or the normalized tournament name (NAME_PATTERN) a game is matched on; null for SEASON_PLACE, which matches by `providerSeasonPlace`, for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.
              */
             providerValue: string | null;
+            /**
+             * A SEASON_PLACE mapping's season type and place; null for every other match type.
+             */
+            providerSeasonPlace: {
+                /**
+                 * The part of its season the provider puts the slot's games in.
+                 */
+                seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+                /**
+                 * The provider's own week or round within that season type; null where it places the games by season type alone (a play-in).
+                 */
+                place: number | null;
+            } | null;
         }>;
     }>;
 };
@@ -9515,13 +9554,26 @@ export type SportLeaguePhaseDefinitionDto = {
                 providerLeagueCode: string;
                 providerLeagueName: string;
                 /**
-                 * How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.
+                 * How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then SEASON_PLACE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.
                  */
-                matchType: 'PROVIDER_CODE' | 'NAME_PATTERN' | 'DATE_WINDOW' | 'CALENDAR_WEEK' | 'REST_OF_PHASE';
+                matchType: 'PROVIDER_CODE' | 'SEASON_PLACE' | 'NAME_PATTERN' | 'DATE_WINDOW' | 'CALENDAR_WEEK' | 'REST_OF_PHASE';
                 /**
-                 * The adapter's code (REG:5, POST:3) or the normalized tournament name a game is matched on; null for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.
+                 * The vendor id (PROVIDER_CODE) or the normalized tournament name (NAME_PATTERN) a game is matched on; null for SEASON_PLACE, which matches by `providerSeasonPlace`, for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.
                  */
                 providerValue: string | null;
+                /**
+                 * A SEASON_PLACE mapping's season type and place; null for every other match type.
+                 */
+                providerSeasonPlace: {
+                    /**
+                     * The part of its season the provider puts the slot's games in.
+                     */
+                    seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+                    /**
+                     * The provider's own week or round within that season type; null where it places the games by season type alone (a play-in).
+                     */
+                    place: number | null;
+                } | null;
             }>;
         }>;
     }>;
@@ -9620,13 +9672,26 @@ export type SportLeagueStructureResponse = {
                     providerLeagueCode: string;
                     providerLeagueName: string;
                     /**
-                     * How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.
+                     * How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then SEASON_PLACE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.
                      */
-                    matchType: 'PROVIDER_CODE' | 'NAME_PATTERN' | 'DATE_WINDOW' | 'CALENDAR_WEEK' | 'REST_OF_PHASE';
+                    matchType: 'PROVIDER_CODE' | 'SEASON_PLACE' | 'NAME_PATTERN' | 'DATE_WINDOW' | 'CALENDAR_WEEK' | 'REST_OF_PHASE';
                     /**
-                     * The adapter's code (REG:5, POST:3) or the normalized tournament name a game is matched on; null for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.
+                     * The vendor id (PROVIDER_CODE) or the normalized tournament name (NAME_PATTERN) a game is matched on; null for SEASON_PLACE, which matches by `providerSeasonPlace`, for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.
                      */
                     providerValue: string | null;
+                    /**
+                     * A SEASON_PLACE mapping's season type and place; null for every other match type.
+                     */
+                    providerSeasonPlace: {
+                        /**
+                         * The part of its season the provider puts the slot's games in.
+                         */
+                        seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+                        /**
+                         * The provider's own week or round within that season type; null where it places the games by season type alone (a play-in).
+                         */
+                        place: number | null;
+                    } | null;
                 }>;
             }>;
         }>;
@@ -36622,6 +36687,19 @@ export type ProviderSyncFindingDto = {
      */
     providerValueName: string | null;
     /**
+     * The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`.
+     */
+    providerSeasonPlace: {
+        /**
+         * The part of its season the feed put the games in.
+         */
+        seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+        /**
+         * The feed's own week or round within that season type; null where it places the games by season type alone (a play-in).
+         */
+        place: number | null;
+    } | null;
+    /**
      * The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.
      */
     syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES' | null;
@@ -36808,6 +36886,19 @@ export type ProviderSyncFindingListResponse = {
          */
         providerValueName: string | null;
         /**
+         * The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`.
+         */
+        providerSeasonPlace: {
+            /**
+             * The part of its season the feed put the games in.
+             */
+            seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+            /**
+             * The feed's own week or round within that season type; null where it places the games by season type alone (a play-in).
+             */
+            place: number | null;
+        } | null;
+        /**
          * The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.
          */
         syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES' | null;
@@ -36928,6 +37019,19 @@ export type ProviderSyncFindingResponse = {
          * The feed's own name for that value, when it sent one.
          */
         providerValueName: string | null;
+        /**
+         * The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`.
+         */
+        providerSeasonPlace: {
+            /**
+             * The part of its season the feed put the games in.
+             */
+            seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+            /**
+             * The feed's own week or round within that season type; null where it places the games by season type alone (a play-in).
+             */
+            place: number | null;
+        } | null;
         /**
          * The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.
          */

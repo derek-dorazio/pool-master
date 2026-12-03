@@ -36,6 +36,9 @@ import {
   type ProviderSyncRunOutcome,
   type SportLeague,
   type SportLeagueProviderMapping,
+  findingSubjectOfPlace,
+  samePlace,
+  type ProviderPlace,
 } from '@poolmaster/shared/domain';
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import { errorMessage } from '../../core/error-message';
@@ -277,11 +280,11 @@ export class LeagueEventsSync {
   }
 
   /**
-   * One Season: its slate is imported and its linked events kept current, and each code of the
+   * One Season: its slate is imported and its linked events kept current, and each place of the
    * slate no slot mapping includes raises one INFO SLOT_VALUE_UNMAPPED finding per league, Provider
-   * and code (#2005); a tournament its name places nowhere raises SLOT_NAME_UNMATCHED (INFO),
+   * and place (#2005, #2442); a tournament its name places nowhere raises SLOT_NAME_UNMATCHED (INFO),
    * SLOT_NAME_AMBIGUOUS or SLOT_SEASON_COMPETITION_MISSING (ERROR) per league, Provider and normalized name (#2011).
-   * Games with no code that no slot's window holds, inside the Season's span, raise one INFO
+   * Games with no place that no slot's window holds, inside the Season's span, raise one INFO
    * GAMES_UNPLACED per league, Provider and Season, placed games dated outside the Season a WARNING, and date-window slots still needing
    * dates a WARNING per Season (#2012). The findings' subjects dedupe them across syncs, and a
    * waived one stays waived.
@@ -302,7 +305,7 @@ export class LeagueEventsSync {
       severity: ProviderSyncFindingSeverity.INFO,
       sportLeagueId,
       sportEventId: null,
-      providerValue: value.code,
+      ...findingSubjectOfPlace(value.place),
       providerValueName: value.eventName,
     })));
     // A tournament its name places nowhere (#2011): one finding per league, Provider and normalized name.
@@ -497,7 +500,7 @@ export class LeagueEventsSync {
   /**
    * One WARNING SLOT_OUTSIDE_SEASON per league, Provider and place whose placed games are dated
    * outside the Season's span (#2012), before it or after it. The games are still written; the
-   * finding's subject dedupes it across syncs. A place found by date window has no code, so its
+   * finding's subject dedupes it across syncs. A place found by date window is no feed place, so its
    * finding names none.
    */
   private async raiseSlotsOutsideSeason(
@@ -506,17 +509,18 @@ export class LeagueEventsSync {
     season: { startsAt: Date; endsAt: Date },
     placed: ProviderSeasonImport['placed'],
   ): Promise<void> {
-    const outside = new Map<string | null, string | null>();
+    const outside: Array<{ place: ProviderPlace | null; eventName: string | null }> = [];
     for (const play of playsOutsideSeason(placed, season)) {
-      if (!outside.has(play.code)) outside.set(play.code, play.eventName);
+      const seen = outside.some(({ place }) => (place === null || play.place === null ? place === play.place : samePlace(place, play.place)));
+      if (!seen) outside.push({ place: play.place, eventName: play.eventName });
     }
-    if (outside.size === 0) return;
-    await this.options.findings.raiseOfSource(providerId, [...outside].map(([code, eventName]) => ({
+    if (outside.length === 0) return;
+    await this.options.findings.raiseOfSource(providerId, outside.map(({ place, eventName }) => ({
       kind: ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON,
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId,
       sportEventId: null,
-      providerValue: code,
+      ...(place === null ? { providerValue: null } : findingSubjectOfPlace(place)),
       providerValueName: eventName,
     })));
   }

@@ -119,10 +119,16 @@ export const enUS = {
     },
     SlotProviderMatchType: {
       PROVIDER_CODE: 'Provider code',
+      SEASON_PLACE: 'Season place',
       NAME_PATTERN: 'Name pattern',
       DATE_WINDOW: 'Date window',
       CALENDAR_WEEK: 'Calendar week',
       REST_OF_PHASE: 'Rest of the phase',
+    },
+    ProviderSeasonType: {
+      REGULAR_SEASON: 'Regular season',
+      POSTSEASON: 'Postseason',
+      PLAY_IN: 'Play-in',
     },
     MatchFormat: {
       HEAD_TO_HEAD: 'Head to head',

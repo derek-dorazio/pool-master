@@ -19,7 +19,7 @@ import { NFL_GAMES_ENDPOINT, type NflGame, type NflPlayer, type NflStanding, typ
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { teamConference } from './team-conference';
 import { participantFeedId } from './participant-feed-id';
-import { gameSlotCodeOf, slotPlaysOf } from './provider-slot-codes';
+import { gamePlaceOf, slotPlaysOf } from './provider-slot-places';
 import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 
 /** Teams each conference sends to the postseason, seeded 1 to 7; the 1 seed's bye skips the Wild Card. */
@@ -50,23 +50,23 @@ function toNflGamesEvent(
   const times = games.map((game) => Date.parse(required(game.date, game.id, 'date')));
   return {
     externalId,
-    // A slot game league's events are read by the Season's slot codes (#2338): the id names its slate.
+    // A slot game league's events are read by the Season's slot places (#2338): the id names its slate.
     idKind: ProviderEventIdKind.SEASON_SLATE,
     providerId: BALLDONTLIE_PROVIDER_ID,
     sport,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
     providerSlots: slotPlaysOf(games.flatMap((game, index) => {
-      const code = gameSlotCodeOf(NFL_GAMES_ENDPOINT, game);
+      const place = gamePlaceOf(NFL_GAMES_ENDPOINT, game);
       const name = shape.placeName?.(game);
-      return code === null ? [] : [{ code, start: times[index], ...(name !== undefined && { name }) }];
+      return place === null ? [] : [{ place, start: times[index], ...(name !== undefined && { name }) }];
     })),
   };
 }
 
 /**
  * A season's one event (#2182) under the provider's own season id: every game, regular season and
- * postseason, coded by its slot. A regular-season game is named for its week, so the import makes
+ * postseason, placed by its slot. A regular-season game is named for its week, so the import makes
  * an event per week slot under the week's name; a postseason game carries no name, and the import
  * makes one postseason event over its competition's slots under the competition's own (#2442). A season
  * with no game yet is no event. A game the vendor sends without saying whether it is a postseason
@@ -74,7 +74,7 @@ function toNflGamesEvent(
  */
 export function toNflSportEvents(sport: Sport, season: number, games: readonly NflGame[]): SportEvent[] {
   if (games.length === 0) return [];
-  // A game with no postseason flag has no code, so it would drop out unseen: it is refused here.
+  // A game with no postseason flag has no place, so it would drop out unseen: it is refused here.
   for (const game of games) required(game.postseason, game.id, 'postseason');
   return [toNflGamesEvent(sport, String(season), games, {
     placeName: (game) => (game.postseason === true ? undefined : `NFL Week ${String(required(game.week, game.id, 'week'))}`),
@@ -128,18 +128,18 @@ export function toNflFieldParticipants(sport: Sport, games: readonly NflGame[]):
 }
 
 /**
- * A week's games as scheduled, each coded by its slot (#2442), for a synced league's event to take
- * its matches from (#1728): its match is in the round of the Season slot the code maps to. Whether
+ * A week's games as scheduled, each placed by its slot (#2442), for a synced league's event to take
+ * its matches from (#1728): its match is in the round of the Season slot the place maps to. Whether
  * a game is at a neutral site is its slot's (#2154), not the feed's.
  */
 export function toNflScheduledGames(games: readonly NflGame[]): ProviderScheduledGame[] {
-  return games.map(toNflCodedGame);
+  return games.map(toNflPlacedGame);
 }
 
-/** A game as scheduled, coded by its slot where the feed places it (#2341). */
-function toNflCodedGame(game: NflGame): ProviderScheduledGame {
-  const slotCode = gameSlotCodeOf(NFL_GAMES_ENDPOINT, game);
-  return { ...toNflScheduledGame(game), ...(slotCode !== null && { slotCode }) };
+/** A game as scheduled, with the place the feed puts it in, where it names one (#2341). */
+function toNflPlacedGame(game: NflGame): ProviderScheduledGame {
+  const slotPlace = gamePlaceOf(NFL_GAMES_ENDPOINT, game);
+  return { ...toNflScheduledGame(game), ...(slotPlace !== null && { slotPlace }) };
 }
 
 /** A game as scheduled, naming no round: its caller says where it is played. */
@@ -215,9 +215,9 @@ function conferenceOrder(participant: ProviderParticipant): number {
 }
 
 /**
- * The postseason's games with both teams decided (#1728), each with its slot code (`POST:3`), which
- * names its round through the Season slot it maps to (#2341): no round is counted from the weeks,
- * whose numbers have a gap before the Super Bowl. A game with no code takes, in the slate, the round
+ * The postseason's games with both teams decided (#1728), each with its place (postseason week 3),
+ * which names its round through the Season slot it maps to (#2341): no round is counted from the
+ * weeks, whose numbers have a gap before the Super Bowl. A game with no place takes, in the slate, the round
  * of the stored match its teams hold, else it is left out. A game with a team the field does not
  * have (an all-star game) is left out.
  */
@@ -227,7 +227,7 @@ function toNflPostseasonGames(games: readonly NflGame[], fieldTeamIds: ReadonlyS
     const away = game.visitor_team?.id;
     return home !== undefined && away !== undefined && fieldTeamIds.has(participantFeedId(home)) && fieldTeamIds.has(participantFeedId(away));
   });
-  return decided.map(toNflCodedGame);
+  return decided.map(toNflPlacedGame);
 }
 
 /** Each game's teams, state and score, for the GAME live-score category. */
