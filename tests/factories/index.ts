@@ -50,7 +50,7 @@ export function buildUser(overrides: Partial<User> = {}): User {
     username: `user-${id}`.toLowerCase(),
     firstName: 'User',
     lastName: id,
-    isActive: true,
+    status: 'ACTIVE',
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
     ...overrides,

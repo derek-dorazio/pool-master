@@ -26,6 +26,7 @@ are covered by the `sports/` row, not one row each.
 | Sports, their scoring family, vocabulary and league nouns | `sports/` (`sports/registry.ts` and its neighbours) | `getSportDefinition`, `sportLeagueDefinitionOf`, `sportVocabulary`, `sportLeagueNounOf` |
 | Finding the row for a sport | `sport-rows.ts` | `findSportRow` |
 | URL segments | `url-segment.ts` | `isUrlSegment` |
+| An account's status: whether it is active (A9), and who may move it to which status | `user-status.ts` | `isActiveAccount`, `isSuspendedAccount`, `userStatusMoveAllowed`; never a status comparison in core-api (the web app reads `status` off the DTO) |
 | A league's structure (phase and slot definitions) in order | `sport-league-structure.ts` | `orderSportLeagueStructure`, `compareSlotDefinitions` |
 | Seasons: the current Season, which to sync, event dates from slots | `sport-league-seasons.ts` | `currentSeasonOf`, `seasonsToSync`, `eventDatesFromSlots` |
 | A slot's periods (quarters, innings) | `slot-periods.ts` | `slotPeriodsOf` |

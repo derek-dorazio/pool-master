@@ -1863,7 +1863,7 @@ describe('EventLifecycleService — starting an event\'s contests on the ports (
       createTestUser({ displayName: 'Lapsed Member' }),
       createTestUser({ displayName: 'No Entry' }),
     ]);
-    await prisma.user.update({ where: { id: lapsed.user.id }, data: { isActive: false } });
+    await prisma.user.update({ where: { id: lapsed.user.id }, data: { status: 'INACTIVE' } });
     for (const user of [member, lapsed, onlooker]) {
       await prisma.leagueMembership.create({
         data: { leagueId: league.id, userId: user.user.id, role: 'MEMBER', status: 'ACTIVE', joinedAt: new Date() },

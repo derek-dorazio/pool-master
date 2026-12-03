@@ -264,7 +264,7 @@ const VIEWER = {
   username: 'member@example.com',
   firstName: 'Morgan',
   lastName: 'Member',
-  isActive: true,
+  status: 'ACTIVE' as const,
   isRootAdmin: false,
   createdAt: '2026-04-15T00:00:00.000Z',
 };

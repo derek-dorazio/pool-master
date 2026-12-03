@@ -151,7 +151,7 @@ describe('changing your own account', () => {
   it('lets a root admin confirm a permanent delete with a padded, mixed-case copy of the email', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const doomed = await createTestUser();
-    await getPrisma().user.update({ where: { id: doomed.user.id }, data: { isActive: false } });
+    await getPrisma().user.update({ where: { id: doomed.user.id }, data: { status: 'INACTIVE' } });
 
     const response = await getApp().inject({
       method: 'DELETE',

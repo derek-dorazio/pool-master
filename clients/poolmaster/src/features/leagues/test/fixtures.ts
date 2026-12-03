@@ -41,7 +41,7 @@ type CurrentUserFixture = Pick<
   | 'username'
   | 'firstName'
   | 'lastName'
-  | 'isActive'
+  | 'status'
   | 'isRootAdmin'
   | 'createdAt'
 >;
@@ -114,7 +114,7 @@ const baseCurrentUser: CurrentUserFixture = {
   username: 'commissioner@example.com',
   firstName: 'Casey',
   lastName: 'Commissioner',
-  isActive: true,
+  status: 'ACTIVE',
   isRootAdmin: false,
   createdAt: '2026-04-15T00:00:00.000Z',
 };

@@ -84,8 +84,6 @@ export const ROUTE_AUTHORIZATION_OPT_OUTS = [
     'PUT /api/v1/users/:userId/email-preferences',
     'GET /api/v1/users/:userId/payments',
     'POST /api/v1/users/:userId/password',
-    'POST /api/v1/users/:userId/disable',
-    'POST /api/v1/users/:userId/enable',
     'POST /api/v1/users/:userId/revoke-sessions',
     'DELETE /api/v1/users/:userId',
   ].map((route) => ({
@@ -99,6 +97,17 @@ export const ROUTE_AUTHORIZATION_OPT_OUTS = [
   {
     route: 'POST /api/v1/users/:userId/root-admin',
     reason: 'Actor in the signature: UserService.setRootAdmin requires root admin (requireRootAdmin).',
+  },
+  ...[
+    'POST /api/v1/users/:userId/disable',
+    'POST /api/v1/users/:userId/enable',
+  ].map((route) => ({
+    route,
+    reason: 'Actor in the signature: UserService receives the session actor and requires the caller\'s own account (requireOwnAccount, #2415).',
+  })),
+  {
+    route: 'PUT /api/v1/users/:userId/status',
+    reason: 'Actor in the signature: UserService.setStatus requires root admin (requireRootAdmin, #2415).',
   },
 
   // --- Global objects (docs/DOMAIN-OPERATIONS.md A11): reads are `authenticated` ---

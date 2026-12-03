@@ -534,6 +534,11 @@ export const enUS = {
       google: 'Google',
       apple: 'Apple',
     },
+    UserStatus: {
+      ACTIVE: 'Active',
+      INACTIVE: 'Inactive',
+      SUSPENDED: 'Suspended',
+    },
     TimeFormat: {
       '12H': '12-hour',
       '24H': '24-hour',
@@ -1016,6 +1021,7 @@ export const enUS = {
     ACCOUNT_INACTIVE: 'This account is inactive.',
     ACCOUNT_LAST_ROOT_ADMIN: 'Cannot remove the last remaining root admin.',
     ACCOUNT_PASSWORD_UNAVAILABLE: 'Password change is unavailable for this account.',
+    ACCOUNT_SUSPENDED: 'This account is suspended.',
     ACCOUNT_USERNAME_TAKEN: 'Username is already in use.',
     ACTIVITY_RATE_LIMITED: 'Too many requests. Wait a minute and try again.',
     ACTIVITY_WINDOW_INVALID: 'Choose a valid date range.',

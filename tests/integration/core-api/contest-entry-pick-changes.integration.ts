@@ -51,7 +51,7 @@ async function seedFixture(): Promise<FormatFixture> {
       username: `pick-invariant-${suffix}`,
       firstName: 'Invariant',
       lastName: 'Pick',
-      isActive: true,
+      status: 'ACTIVE',
     },
   });
   const league = await prisma.league.create({

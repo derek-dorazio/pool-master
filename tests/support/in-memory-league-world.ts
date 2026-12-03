@@ -196,7 +196,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     findById: async (id) => users.get(id),
     findByIds: async (ids) => users.where((row) => ids.includes(row.id)),
     findByEmail: async (email) => one(users.where((row) => row.email === email)),
-    findActiveRootAdmins: async () => users.where((row) => row.isRootAdmin === true && row.isActive),
+    findActiveRootAdmins: async () => users.where((row) => row.isRootAdmin === true && row.status === 'ACTIVE'),
     findActiveByLeague: async (leagueId) => {
       const userIds = new Set(memberships.where((row) => row.leagueId === leagueId && isActiveMembership(row)).map((row) => row.userId));
       return users.where((row) => userIds.has(row.id));
@@ -212,7 +212,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     findHolderOtherThan: async (identifier, exceptUserId) =>
       one(users.where((row) => row.id !== exceptUserId && (row.email === identifier || row.username === identifier))),
     countActiveRootAdmins: async () =>
-      users.where((row) => row.isRootAdmin === true && row.isActive).length,
+      users.where((row) => row.isRootAdmin === true && row.status === 'ACTIVE').length,
     create: async (row) => users.insert(row),
     // Account edits are outside the league world; no league use case writes a user.
     update: async () => {
@@ -555,7 +555,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
         username: `player${userSequence}`,
         firstName: 'Player',
         lastName: `Number${userSequence}`,
-        isActive: true,
+        status: 'ACTIVE',
         ...overrides,
       });
     },

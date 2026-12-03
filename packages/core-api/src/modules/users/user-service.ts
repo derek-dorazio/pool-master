@@ -23,7 +23,16 @@ import bcrypt from 'bcryptjs';
 import { randomBytes } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type { UserRepository } from '@poolmaster/shared/db';
-import { isKnownLocale, isKnownTimeZone, type ColorScheme, type TimeFormat, type User } from '@poolmaster/shared/domain';
+import {
+  isActiveAccount,
+  isKnownLocale,
+  isKnownTimeZone,
+  userStatusMoveAllowed,
+  UserStatus,
+  type ColorScheme,
+  type TimeFormat,
+  type User,
+} from '@poolmaster/shared/domain';
 import { UserOperationError } from './user-errors';
 import { lockMemberRow } from '../../adapters';
 import type { PasswordChangedNotifier } from '../auth/password-changed-notifier';
@@ -264,38 +273,75 @@ export class UserService {
   // --- Lifecycle --------------------------------------------------------------
 
   /**
-   * Disable — `self` or `rootAdmin`. **Self-inactivate and admin-disable are one operation**;
-   * they were `inactivateAccount` and `adminDisableUser`, and only the admin half carried the
-   * last-root-admin guard.
+   * Leave the site — the member's own account only (#2415): ACTIVE to INACTIVE. A root admin
+   * sets another account's status with `setStatus`. Idempotent: already inactive succeeds
+   * unchanged.
    *
-   * Idempotent: already inactive means the desired state holds, so this succeeds without
-   * re-revoking sessions for a change that did not happen.
-   * Returning early also means the guard below cannot reject a no-op.
-   *
-   * Every session is revoked except `keepRefreshToken`, which the handler passes when users
-   * inactivate themselves: an inactive account may still sign in (A9), so signing them out
-   * would only make them sign straight back in to reactivate.
+   * Every session is revoked except `keepRefreshToken`, which the handler passes from the
+   * request's cookie: an inactive account may still sign in (A9), so signing the member out
+   * would only make them sign straight back in to come back.
    */
   async disableUser(
     actor: UserWriteActor,
     targetUserId: string,
     keepRefreshToken?: string | null,
   ): Promise<User> {
-    const user = await this.requireWritableUser(actor, targetUserId);
+    const user = await this.requireOwnAccount(actor, targetUserId);
+    return this.moveStatus(actor, user, UserStatus.INACTIVE, keepRefreshToken);
+  }
 
-    if (!user.isActive) {
+  /** Come back — the member's own account only: INACTIVE to ACTIVE, idempotent. */
+  async enableUser(actor: UserWriteActor, targetUserId: string): Promise<User> {
+    const user = await this.requireOwnAccount(actor, targetUserId);
+    return this.moveStatus(actor, user, UserStatus.ACTIVE);
+  }
+
+  /**
+   * Set any account's status — `rootAdmin` only (#2415): Active, Inactive or Suspended. Leaving
+   * ACTIVE revokes every session of the account in the same transaction, so a suspension bites
+   * at once. Idempotent.
+   */
+  async setStatus(actor: UserWriteActor, targetUserId: string, status: UserStatus): Promise<User> {
+    this.requireRootAdmin(actor, 'set another account\'s status');
+    const user = await this.requireUser(targetUserId);
+    return this.moveStatus(actor, user, status);
+  }
+
+  /**
+   * The one status write (#2415), for the member and the root admin alike. Who may make the move
+   * is `userStatusMoveAllowed`'s; the platform keeps an active root admin; leaving ACTIVE revokes
+   * the account's sessions, all but `keepRefreshToken`, in one transaction with the write.
+   */
+  private async moveStatus(
+    actor: UserWriteActor,
+    user: User,
+    status: UserStatus,
+    keepRefreshToken?: string | null,
+  ): Promise<User> {
+    if (user.status === status) {
       this.logger?.info({
-        action: 'userService.disable.alreadyInactive',
-        data: { userId: user.id },
-      }, 'User already inactive; disable is a no-op');
+        action: 'userService.setStatus.unchanged',
+        data: { userId: user.id, status },
+      }, 'User already has this status; the change is a no-op');
       return user;
     }
-
-    if (await isLastRootAdmin(this.users, user)) {
+    // A member acts only on their own account, so `byRootAdmin` is the actor's role.
+    if (!userStatusMoveAllowed({ byRootAdmin: actor.isRootAdmin, from: user.status, to: status })) {
       this.logger?.warn({
-        action: 'userService.disable.lastRootAdminRejected',
-        data: { userId: user.id },
-      }, 'Rejected disable of the last root admin');
+        action: 'userService.setStatus.forbidden',
+        data: { userId: user.id, from: user.status, to: status },
+      }, 'Rejected a status change only a root admin may make');
+      throw new UserOperationError(
+        'This account is suspended. Only a root admin can change its status.',
+        'ACCOUNT_SUSPENDED',
+        403,
+      );
+    }
+    if (isActiveAccount(user) && await isLastRootAdmin(this.users, user)) {
+      this.logger?.warn({
+        action: 'userService.setStatus.lastRootAdminRejected',
+        data: { userId: user.id, status },
+      }, 'Rejected taking the last root admin out of ACTIVE');
       throw new UserOperationError(
         'This is the only root admin. Promote another root admin before deactivating the account.',
         'ACCOUNT_LAST_ROOT_ADMIN',
@@ -303,38 +349,18 @@ export class UserService {
       );
     }
 
-    // One transaction. These were two statements, so a failure between them left the user
-    // flagged inactive with live refresh tokens: disabled in the UI, still able to refresh a
-    // session for up to the refresh-token lifetime.
-    await forgettingReads(ReadMemoKey.user, () => this.prisma.$transaction(async (tx) => {
-      await tx.user.update({ where: { id: user.id }, data: { isActive: false } });
-      await revokeUserSessions(tx, user.id, keepRefreshToken);
-    }));
+    const updated = isActiveAccount({ status })
+      ? await this.users.update(user.id, { status })
+      // One transaction, so the account is never out of ACTIVE with live refresh tokens.
+      : await forgettingReads(ReadMemoKey.user, () => this.prisma.$transaction(async (tx) => {
+        await tx.user.update({ where: { id: user.id }, data: { status } });
+        await revokeUserSessions(tx, user.id, keepRefreshToken);
+      })).then(() => this.requireUser(user.id));
 
     this.logger?.info({
-      action: 'userService.disable.success',
-      data: { userId: user.id, actorUserId: actor.userId },
-    }, 'Disabled user');
-    return this.requireUser(user.id);
-  }
-
-  /** Enable — `self` or `rootAdmin`, idempotent, matching disable. */
-  async enableUser(actor: UserWriteActor, targetUserId: string): Promise<User> {
-    const user = await this.requireWritableUser(actor, targetUserId);
-
-    if (user.isActive) {
-      this.logger?.info({
-        action: 'userService.enable.alreadyActive',
-        data: { userId: user.id },
-      }, 'User already active; enable is a no-op');
-      return user;
-    }
-
-    const updated = await this.users.update(user.id, { isActive: true });
-    this.logger?.info({
-      action: 'userService.enable.success',
-      data: { userId: user.id, actorUserId: actor.userId },
-    }, 'Enabled user');
+      action: 'userService.setStatus.success',
+      data: { userId: user.id, from: user.status, to: status, actorUserId: actor.userId },
+    }, 'Changed user status');
     return updated;
   }
 
@@ -359,8 +385,9 @@ export class UserService {
   }
 
   /**
-   * Permanent delete — `self` or `rootAdmin`, and the ONE place `isActive` gates a write
-   * rather than filtering a read (access rule A9, "the one exception").
+   * Permanent delete — `self` or `rootAdmin`, and the ONE place the account's status gates a
+   * write rather than filtering a read (access rule A9, "the one exception"): an ACTIVE account
+   * is refused; an INACTIVE or SUSPENDED one may go.
    */
   async deleteUser(
     actor: UserWriteActor,
@@ -369,7 +396,7 @@ export class UserService {
   ): Promise<void> {
     const user = await this.requireWritableUser(actor, targetUserId);
 
-    if (user.isActive) {
+    if (isActiveAccount(user)) {
       this.logger?.warn({
         action: 'userService.delete.requiresInactive',
         data: { userId: user.id },
@@ -480,9 +507,11 @@ export class UserService {
    * Access rule A6: a `User` is written by themselves or by a root admin. A commissioner has
    * no write row here.
    *
-   * Note what is NOT checked: `isActive`. Per A9 `isActive` is a read filter, not a write
-   * lock, so an inactive account can still correct its own details — which is the
-   * precondition for reactivating it, not a reason to freeze it.
+   * Note what is NOT checked: the account's status. Per A9 INACTIVE is a read filter, not a
+   * write lock, so an inactive account can still correct its own details — which is the
+   * precondition for reactivating it, not a reason to freeze it. A SUSPENDED account's sessions are
+   * revoked and it cannot sign in or refresh (#2415), so it reaches here at most until its last
+   * access token expires.
    */
   private async requireWritableUser(actor: UserWriteActor, targetUserId: string): Promise<User> {
     if (actor.userId !== targetUserId && !actor.isRootAdmin) {
@@ -492,6 +521,25 @@ export class UserService {
       }, 'Rejected user write by a caller who is neither the subject nor a root admin');
       throw new UserOperationError(
         'You may only change your own account.',
+        'USER_WRITE_FORBIDDEN',
+        403,
+      );
+    }
+    return this.requireUser(targetUserId);
+  }
+
+  /**
+   * Leaving the site and coming back are the member's own (#2415): a root admin sets another
+   * account's status with `setStatus`, so these refuse anyone else's account.
+   */
+  private async requireOwnAccount(actor: UserWriteActor, targetUserId: string): Promise<User> {
+    if (actor.userId !== targetUserId) {
+      this.logger?.warn({
+        action: 'userService.ownAccountRequired',
+        data: { userId: targetUserId, actorUserId: actor.userId },
+      }, 'Rejected leaving or returning on another account');
+      throw new UserOperationError(
+        'You may only leave or come back with your own account. A root admin sets another account\'s status.',
         'USER_WRITE_FORBIDDEN',
         403,
       );

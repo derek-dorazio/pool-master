@@ -7,7 +7,7 @@ import { buildMembership, buildUser } from '../../factories';
 
 describe('leagueMembersOf', () => {
   it('lists each active account under every league it is a member of, leaves out a closed account and an account with no membership, and gives a league with nobody an empty list', () => {
-    const [both, closed, stray] = [buildUser(), buildUser({ isActive: false }), buildUser()];
+    const [both, closed, stray] = [buildUser(), buildUser({ status: 'INACTIVE' }), buildUser()];
     const memberships = [
       buildMembership({ leagueId: 'league-1', userId: both.id, role: LeagueRole.COMMISSIONER }),
       buildMembership({ leagueId: 'league-2', userId: both.id, role: LeagueRole.MEMBER }),
