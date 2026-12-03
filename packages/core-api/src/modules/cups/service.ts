@@ -86,6 +86,8 @@ export class CupSquadNotFoundError extends Error {
 export interface CupStandingView {
   squad: Squad;
   position: number;
+  /** Whether another squad shares this place. */
+  tied: boolean;
   displayPosition: string;
   /** Tenths of a point. */
   points: number;
@@ -148,6 +150,8 @@ export interface CupSquadPointsView {
 export interface CupProjectedStandingView {
   squad: Squad;
   position: number;
+  /** Whether another squad shares this place. */
+  tied: boolean;
   displayPosition: string;
   /** Tenths of a point, the live contests' included. */
   points: number;
@@ -316,6 +320,7 @@ export class CupService {
       return {
         squad: row.squad,
         position: row.position,
+        tied: row.tied,
         displayPosition: row.displayPosition,
         points: row.points,
         gained: row.points - (current?.points ?? 0),
@@ -452,9 +457,11 @@ export class CupService {
         cup,
         sportLeagueName,
         standings: cup.status === CupStatus.CROWNED
-          ? (frozenByCup.get(cup.id) ?? []).flatMap((row) => {
+          ? (frozenByCup.get(cup.id) ?? []).flatMap((row, _index, frozen) => {
             const squad = squadById.get(row.squadId);
-            return squad === undefined ? [] : [{ ...row, squad, movement: null, pointsAfter: pointsAfter.get(row.squadId) ?? [] }];
+            // A crowned cup's frozen places: a place two squads hold is shared.
+            const tied = frozen.filter((other) => other.position === row.position).length > 1;
+            return squad === undefined ? [] : [{ ...row, tied, squad, movement: null, pointsAfter: pointsAfter.get(row.squadId) ?? [] }];
           })
           : openStandings(table, squads, counted, pointsAfter),
         contests: contests.map((contest) => {
@@ -538,6 +545,7 @@ function openStandings(
     return {
       squad: row.squad,
       position: row.position,
+      tied: row.tied,
       displayPosition: row.displayPosition,
       points: row.points,
       wins: row.wins,

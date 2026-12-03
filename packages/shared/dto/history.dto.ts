@@ -22,6 +22,7 @@ export type ListContestResultsQuery = z.infer<typeof ListContestResultsQuerySche
 
 export const ContestResultSquadFinishDtoSchema = z.object({
   place: z.number().int().min(1).describe('The squad\'s place from its best entry, 1 best.'),
+  tied: z.boolean().describe('Whether another squad shares this place.'),
   displayPlace: z.string().describe('The place as shown: "T2" for a shared 2nd.'),
   points: z.number().int().describe('Championship points in tenths of a point, as earned at settlement: 725 is 72.5.'),
 }).describe('A squad\'s finish in one contest: the filtered squad\'s, or `finishOf`\'s.');

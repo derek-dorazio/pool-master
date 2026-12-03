@@ -24,7 +24,7 @@ export function describeSquadChampionship(championship: SquadChampionshipDto, lo
   if (championship.pointsBehindLeader > 0) {
     return `${place} · ${formatCupPoints(championship.pointsBehindLeader, locale)} behind 1st`;
   }
-  const isShared = standing.displayPosition.startsWith('T');
+  const isShared = standing.tied;
   if (championship.isOver) {
     return `${place} · ${isShared ? 'Co-champion' : 'Champion'}`;
   }

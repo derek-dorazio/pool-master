@@ -323,7 +323,7 @@ describe('My team › Past contests', () => {
   const finished = (index: number) => buildContestResult({
     contestId: `past-${String(index)}`,
     name: `Week ${String(index)} Pick'em`,
-    squadFinish: { place: index, displayPlace: String(index), points: 100 },
+    squadFinish: { place: index, tied: false, displayPlace: String(index), points: 100 },
   });
 
   it('shows the latest three contests the team finished with its place, leaving out ones it was not in, and an All link', async () => {
@@ -418,7 +418,7 @@ describe('My team › This year', () => {
       }),
     }));
     listContestResultsMock.mockResolvedValue(apiSuccess({
-      contests: [buildContestResult({ squadFinish: { place: 2, displayPlace: '2', points: 800 } })],
+      contests: [buildContestResult({ squadFinish: { place: 2, tied: false, displayPlace: '2', points: 800 } })],
     }));
 
     renderTeamRoutes();
@@ -536,7 +536,7 @@ describe('My team › This year › Yours marker', () => {
 describe('My team › Trophies and past years', () => {
   const YEAR = buildChampionshipCalendar().currentYear;
 
-  it('shows the squad\'s contest medals and every trophy it won, each opening where it was won', async () => {
+  it('shows the squad\'s contest medals over all contests, with its top tens, and every trophy it won, each opening where it was won', async () => {
     primeTeam();
     getSquadHistoryMock.mockResolvedValue(apiSuccess({ squadHistory: buildSquadHistory() }));
 
@@ -545,6 +545,8 @@ describe('My team › Trophies and past years', () => {
     expect(await screen.findByTestId('squad-history-medal-firsts')).toHaveTextContent('4');
     expect(screen.getByTestId('squad-history-medal-seconds')).toHaveTextContent('2');
     expect(screen.getByTestId('squad-history-medal-thirds')).toHaveTextContent('1');
+    expect(screen.getByTestId('squad-history-medal-top-tens')).toHaveTextContent('9');
+    expect(screen.getByTestId('squad-history-medals-scope')).toHaveTextContent('All contests');
     const championship = screen.getByTestId('squad-history-trophy-2025-championship');
     expect(championship).toHaveTextContent('2025 Derek\'s Pool Cup · Runner-up');
     expect(championship).toHaveAttribute('href', '/league/BIGDAWGS/championships/2025');

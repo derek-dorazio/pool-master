@@ -63533,6 +63533,10 @@
             "maximum": 9007199254740991,
             "description": "Place in the cup, 1 best. Squads equal on points, wins and podiums share it."
           },
+          "tied": {
+            "type": "boolean",
+            "description": "Whether another squad shares this place."
+          },
           "displayPosition": {
             "type": "string",
             "description": "The place as shown: \"T2\" for a shared 2nd."
@@ -63600,6 +63604,7 @@
           "squadIconKey",
           "squadIsActive",
           "position",
+          "tied",
           "displayPosition",
           "points",
           "wins",
@@ -63907,6 +63912,10 @@
                   "maximum": 9007199254740991,
                   "description": "Place in the cup, 1 best. Squads equal on points, wins and podiums share it."
                 },
+                "tied": {
+                  "type": "boolean",
+                  "description": "Whether another squad shares this place."
+                },
                 "displayPosition": {
                   "type": "string",
                   "description": "The place as shown: \"T2\" for a shared 2nd."
@@ -63974,6 +63983,7 @@
                 "squadIconKey",
                 "squadIsActive",
                 "position",
+                "tied",
                 "displayPosition",
                 "points",
                 "wins",
@@ -64290,6 +64300,10 @@
                         "maximum": 9007199254740991,
                         "description": "Place in the cup, 1 best. Squads equal on points, wins and podiums share it."
                       },
+                      "tied": {
+                        "type": "boolean",
+                        "description": "Whether another squad shares this place."
+                      },
                       "displayPosition": {
                         "type": "string",
                         "description": "The place as shown: \"T2\" for a shared 2nd."
@@ -64357,6 +64371,7 @@
                       "squadIconKey",
                       "squadIsActive",
                       "position",
+                      "tied",
                       "displayPosition",
                       "points",
                       "wins",
@@ -64680,6 +64695,10 @@
                       "maximum": 9007199254740991,
                       "description": "Place in the cup, 1 best. Squads equal on points, wins and podiums share it."
                     },
+                    "tied": {
+                      "type": "boolean",
+                      "description": "Whether another squad shares this place."
+                    },
                     "displayPosition": {
                       "type": "string",
                       "description": "The place as shown: \"T2\" for a shared 2nd."
@@ -64747,6 +64766,7 @@
                     "squadIconKey",
                     "squadIsActive",
                     "position",
+                    "tied",
                     "displayPosition",
                     "points",
                     "wins",
@@ -65202,6 +65222,10 @@
             "maximum": 9007199254740991,
             "description": "Place in the cup if the live contests ended now, 1 best; ties share it as in the standings."
           },
+          "tied": {
+            "type": "boolean",
+            "description": "Whether another squad shares this place."
+          },
           "displayPosition": {
             "type": "string",
             "description": "The place as shown: \"T2\" for a shared 2nd."
@@ -65228,6 +65252,7 @@
         "required": [
           "squadId",
           "position",
+          "tied",
           "displayPosition",
           "points",
           "gained",
@@ -65320,6 +65345,10 @@
                   "maximum": 9007199254740991,
                   "description": "Place in the cup if the live contests ended now, 1 best; ties share it as in the standings."
                 },
+                "tied": {
+                  "type": "boolean",
+                  "description": "Whether another squad shares this place."
+                },
                 "displayPosition": {
                   "type": "string",
                   "description": "The place as shown: \"T2\" for a shared 2nd."
@@ -65346,6 +65375,7 @@
               "required": [
                 "squadId",
                 "position",
+                "tied",
                 "displayPosition",
                 "points",
                 "gained",
@@ -65423,6 +65453,10 @@
                       "maximum": 9007199254740991,
                       "description": "Place in the cup if the live contests ended now, 1 best; ties share it as in the standings."
                     },
+                    "tied": {
+                      "type": "boolean",
+                      "description": "Whether another squad shares this place."
+                    },
                     "displayPosition": {
                       "type": "string",
                       "description": "The place as shown: \"T2\" for a shared 2nd."
@@ -65449,6 +65483,7 @@
                   "required": [
                     "squadId",
                     "position",
+                    "tied",
                     "displayPosition",
                     "points",
                     "gained",
@@ -65728,6 +65763,10 @@
             "maximum": 9007199254740991,
             "description": "Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it."
           },
+          "tied": {
+            "type": "boolean",
+            "description": "Whether another squad shares this place."
+          },
           "displayPosition": {
             "type": "string",
             "description": "The place as shown: \"T2\" for a shared 2nd."
@@ -65783,6 +65822,7 @@
           "squadIconKey",
           "squadIsActive",
           "position",
+          "tied",
           "displayPosition",
           "points",
           "finishes",
@@ -66120,6 +66160,10 @@
                   "maximum": 9007199254740991,
                   "description": "Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it."
                 },
+                "tied": {
+                  "type": "boolean",
+                  "description": "Whether another squad shares this place."
+                },
                 "displayPosition": {
                   "type": "string",
                   "description": "The place as shown: \"T2\" for a shared 2nd."
@@ -66175,6 +66219,7 @@
                 "squadIconKey",
                 "squadIsActive",
                 "position",
+                "tied",
                 "displayPosition",
                 "points",
                 "finishes",
@@ -66536,6 +66581,10 @@
                       "maximum": 9007199254740991,
                       "description": "Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it."
                     },
+                    "tied": {
+                      "type": "boolean",
+                      "description": "Whether another squad shares this place."
+                    },
                     "displayPosition": {
                       "type": "string",
                       "description": "The place as shown: \"T2\" for a shared 2nd."
@@ -66591,6 +66640,7 @@
                     "squadIconKey",
                     "squadIsActive",
                     "position",
+                    "tied",
                     "displayPosition",
                     "points",
                     "finishes",
@@ -72073,6 +72123,10 @@
             "maximum": 9007199254740991,
             "description": "The squad's place from its best entry, 1 best."
           },
+          "tied": {
+            "type": "boolean",
+            "description": "Whether another squad shares this place."
+          },
           "displayPlace": {
             "type": "string",
             "description": "The place as shown: \"T2\" for a shared 2nd."
@@ -72086,6 +72140,7 @@
         },
         "required": [
           "place",
+          "tied",
           "displayPlace",
           "points"
         ],
@@ -72282,6 +72337,10 @@
                 "maximum": 9007199254740991,
                 "description": "The squad's place from its best entry, 1 best."
               },
+              "tied": {
+                "type": "boolean",
+                "description": "Whether another squad shares this place."
+              },
               "displayPlace": {
                 "type": "string",
                 "description": "The place as shown: \"T2\" for a shared 2nd."
@@ -72295,6 +72354,7 @@
             },
             "required": [
               "place",
+              "tied",
               "displayPlace",
               "points"
             ],
@@ -72510,6 +72570,10 @@
                       "maximum": 9007199254740991,
                       "description": "The squad's place from its best entry, 1 best."
                     },
+                    "tied": {
+                      "type": "boolean",
+                      "description": "Whether another squad shares this place."
+                    },
                     "displayPlace": {
                       "type": "string",
                       "description": "The place as shown: \"T2\" for a shared 2nd."
@@ -72523,6 +72587,7 @@
                   },
                   "required": [
                     "place",
+                    "tied",
                     "displayPlace",
                     "points"
                   ],
@@ -74394,6 +74459,10 @@
                 "maximum": 9007199254740991,
                 "description": "Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it."
               },
+              "tied": {
+                "type": "boolean",
+                "description": "Whether another squad shares this place."
+              },
               "displayPosition": {
                 "type": "string",
                 "description": "The place as shown: \"T2\" for a shared 2nd."
@@ -74449,6 +74518,7 @@
               "squadIconKey",
               "squadIsActive",
               "position",
+              "tied",
               "displayPosition",
               "points",
               "finishes",
@@ -74634,6 +74704,10 @@
                 "maximum": 9007199254740991,
                 "description": "Place in the cup, 1 best. Squads equal on points, wins and podiums share it."
               },
+              "tied": {
+                "type": "boolean",
+                "description": "Whether another squad shares this place."
+              },
               "displayPosition": {
                 "type": "string",
                 "description": "The place as shown: \"T2\" for a shared 2nd."
@@ -74701,6 +74775,7 @@
               "squadIconKey",
               "squadIsActive",
               "position",
+              "tied",
               "displayPosition",
               "points",
               "wins",
@@ -74908,6 +74983,10 @@
                     "maximum": 9007199254740991,
                     "description": "Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it."
                   },
+                  "tied": {
+                    "type": "boolean",
+                    "description": "Whether another squad shares this place."
+                  },
                   "displayPosition": {
                     "type": "string",
                     "description": "The place as shown: \"T2\" for a shared 2nd."
@@ -74963,6 +75042,7 @@
                   "squadIconKey",
                   "squadIsActive",
                   "position",
+                  "tied",
                   "displayPosition",
                   "points",
                   "finishes",
@@ -75149,6 +75229,10 @@
                       "maximum": 9007199254740991,
                       "description": "Place in the cup, 1 best. Squads equal on points, wins and podiums share it."
                     },
+                    "tied": {
+                      "type": "boolean",
+                      "description": "Whether another squad shares this place."
+                    },
                     "displayPosition": {
                       "type": "string",
                       "description": "The place as shown: \"T2\" for a shared 2nd."
@@ -75216,6 +75300,7 @@
                     "squadIconKey",
                     "squadIsActive",
                     "position",
+                    "tied",
                     "displayPosition",
                     "points",
                     "wins",
@@ -75439,6 +75524,10 @@
                         "maximum": 9007199254740991,
                         "description": "Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it."
                       },
+                      "tied": {
+                        "type": "boolean",
+                        "description": "Whether another squad shares this place."
+                      },
                       "displayPosition": {
                         "type": "string",
                         "description": "The place as shown: \"T2\" for a shared 2nd."
@@ -75494,6 +75583,7 @@
                       "squadIconKey",
                       "squadIsActive",
                       "position",
+                      "tied",
                       "displayPosition",
                       "points",
                       "finishes",
@@ -75680,6 +75770,10 @@
                           "maximum": 9007199254740991,
                           "description": "Place in the cup, 1 best. Squads equal on points, wins and podiums share it."
                         },
+                        "tied": {
+                          "type": "boolean",
+                          "description": "Whether another squad shares this place."
+                        },
                         "displayPosition": {
                           "type": "string",
                           "description": "The place as shown: \"T2\" for a shared 2nd."
@@ -75747,6 +75841,7 @@
                         "squadIconKey",
                         "squadIsActive",
                         "position",
+                        "tied",
                         "displayPosition",
                         "points",
                         "wins",
@@ -76175,6 +76270,10 @@
                           "maximum": 9007199254740991,
                           "description": "Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it."
                         },
+                        "tied": {
+                          "type": "boolean",
+                          "description": "Whether another squad shares this place."
+                        },
                         "displayPosition": {
                           "type": "string",
                           "description": "The place as shown: \"T2\" for a shared 2nd."
@@ -76230,6 +76329,7 @@
                         "squadIconKey",
                         "squadIsActive",
                         "position",
+                        "tied",
                         "displayPosition",
                         "points",
                         "finishes",
@@ -76416,6 +76516,10 @@
                             "maximum": 9007199254740991,
                             "description": "Place in the cup, 1 best. Squads equal on points, wins and podiums share it."
                           },
+                          "tied": {
+                            "type": "boolean",
+                            "description": "Whether another squad shares this place."
+                          },
                           "displayPosition": {
                             "type": "string",
                             "description": "The place as shown: \"T2\" for a shared 2nd."
@@ -76483,6 +76587,7 @@
                           "squadIconKey",
                           "squadIsActive",
                           "position",
+                          "tied",
                           "displayPosition",
                           "points",
                           "wins",
@@ -76825,6 +76930,10 @@
                               "maximum": 9007199254740991,
                               "description": "Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it."
                             },
+                            "tied": {
+                              "type": "boolean",
+                              "description": "Whether another squad shares this place."
+                            },
                             "displayPosition": {
                               "type": "string",
                               "description": "The place as shown: \"T2\" for a shared 2nd."
@@ -76880,6 +76989,7 @@
                             "squadIconKey",
                             "squadIsActive",
                             "position",
+                            "tied",
                             "displayPosition",
                             "points",
                             "finishes",
@@ -77066,6 +77176,10 @@
                                 "maximum": 9007199254740991,
                                 "description": "Place in the cup, 1 best. Squads equal on points, wins and podiums share it."
                               },
+                              "tied": {
+                                "type": "boolean",
+                                "description": "Whether another squad shares this place."
+                              },
                               "displayPosition": {
                                 "type": "string",
                                 "description": "The place as shown: \"T2\" for a shared 2nd."
@@ -77133,6 +77247,7 @@
                               "squadIconKey",
                               "squadIsActive",
                               "position",
+                              "tied",
                               "displayPosition",
                               "points",
                               "wins",
