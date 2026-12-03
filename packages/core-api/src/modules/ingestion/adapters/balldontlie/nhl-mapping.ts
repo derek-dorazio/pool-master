@@ -13,9 +13,7 @@ import { nhlGameListSchema, nhlTeamListSchema, type NhlGame, type NhlTeam } from
 import { type PlayoffGame, type PlayoffTeam } from './series-playoffs';
 import type { PlayoffsSource } from './series-playoffs-reader';
 import { teamConference } from './team-conference';
-
-const GAMES_PATH = '/nhl/v1/games';
-const TEAMS_PATH = '/nhl/v1/teams';
+import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 
 /** A field the document leaves optional but without which a row cannot be placed or scored. */
 function required<Value>(value: Value | undefined, path: string, row: string, field: string): Value {
@@ -40,12 +38,12 @@ export function toNhlPlayoffTeam(team: NhlTeam, path: string): PlayoffTeam {
 export function toNhlPlayoffGame(game: NhlGame): PlayoffGame {
   const row = `game ${game.id === undefined ? '(no id)' : String(game.id)}`;
   return {
-    id: required(game.id, GAMES_PATH, row, 'id'),
-    season: required(game.season, GAMES_PATH, row, 'season'),
-    postseason: required(game.postseason, GAMES_PATH, row, 'postseason'),
-    start: Date.parse(required(game.game_date, GAMES_PATH, row, 'game_date')),
-    home: toNhlPlayoffTeam(required(game.home_team, GAMES_PATH, row, 'home_team'), GAMES_PATH),
-    away: toNhlPlayoffTeam(required(game.away_team, GAMES_PATH, row, 'away_team'), GAMES_PATH),
+    id: required(game.id, BALLDONTLIE_PATHS.nhl.games, row, 'id'),
+    season: required(game.season, BALLDONTLIE_PATHS.nhl.games, row, 'season'),
+    postseason: required(game.postseason, BALLDONTLIE_PATHS.nhl.games, row, 'postseason'),
+    start: Date.parse(required(game.game_date, BALLDONTLIE_PATHS.nhl.games, row, 'game_date')),
+    home: toNhlPlayoffTeam(required(game.home_team, BALLDONTLIE_PATHS.nhl.games, row, 'home_team'), BALLDONTLIE_PATHS.nhl.games),
+    away: toNhlPlayoffTeam(required(game.away_team, BALLDONTLIE_PATHS.nhl.games, row, 'away_team'), BALLDONTLIE_PATHS.nhl.games),
     state: game.status_state,
     homeScore: game.home_score ?? null,
     awayScore: game.away_score ?? null,
@@ -65,12 +63,12 @@ export function isNhlFranchise(team: NhlTeam): boolean {
 export function nhlPlayoffsSource(client: BalldontlieClient): PlayoffsSource {
   return {
     async games(season) {
-      const games = await client.getAllPages(GAMES_PATH, { seasons: [season], postseason: true }, nhlGameListSchema);
+      const games = await client.getAllPages(BALLDONTLIE_PATHS.nhl.games, { seasons: [season], postseason: true }, nhlGameListSchema);
       return games.map(toNhlPlayoffGame);
     },
     async teams() {
-      const teams = await client.getAllPages(TEAMS_PATH, {}, nhlTeamListSchema);
-      return teams.filter(isNhlFranchise).map((team) => toNhlPlayoffTeam(team, TEAMS_PATH));
+      const teams = await client.getAllPages(BALLDONTLIE_PATHS.nhl.teams, {}, nhlTeamListSchema);
+      return teams.filter(isNhlFranchise).map((team) => toNhlPlayoffTeam(team, BALLDONTLIE_PATHS.nhl.teams));
     },
   };
 }

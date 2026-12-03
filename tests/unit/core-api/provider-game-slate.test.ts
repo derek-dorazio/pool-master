@@ -43,6 +43,8 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
   // The week's slot is played at a neutral site when its definition says so (#2154).
   if (neutralSite) store.neutralSiteSlots.add(store.eventSlotOf(event.id).id);
   void store.addRounds(event.id, Array.from({ length: rounds }, (_, index) => ({ roundNumber: index + 1, scheduledDate: KICKOFF })));
+  // The week's games name their place by the provider's code, which its Season slot maps (#2442).
+  store.feedScopes.set(event.id, { providerLeagueCode: 'nfl', providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT, slotCodes: [{ seasonSlotId: store.eventSlotOf(event.id).id, code: 'REG:11' }] });
   const field = Object.fromEntries(TEAMS.map((name) => {
     const team = store.addParticipant(sport.id, name, { participantType: 'TEAM' });
     void store.mappingRepo().bind({ participantId: team.id, sportLeagueId: team.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: `team-${name}`, participantType: 'TEAM', mappedAt: KICKOFF });
@@ -79,7 +81,7 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
 }
 
 function game(id: string, home: string, away: string, hoursAfterKickoff: number): ProviderScheduledGame {
-  return { games: [{ providerGameId: id, gameNumber: 1 }], roundNumber: 1, homeTeamExternalId: `team-${home}`, awayTeamExternalId: `team-${away}`, scheduledAt: new Date(KICKOFF.getTime() + hoursAfterKickoff * HOUR) };
+  return { games: [{ providerGameId: id, gameNumber: 1 }], slotCode: 'REG:11', homeTeamExternalId: `team-${home}`, awayTeamExternalId: `team-${away}`, scheduledAt: new Date(KICKOFF.getTime() + hoursAfterKickoff * HOUR) };
 }
 
 const WEEK = [game('g2', 'Packers', 'Vikings', 3), game('g1', 'Bears', 'Lions', 0)];
@@ -334,6 +336,8 @@ describe('ProviderGameSlateService', () => {
       // Its FINAL's definition says neutral site (#2154), as the Super Bowl's does.
       store.neutralSiteSlots.add(slots[2]);
       void store.addRounds(event.id, [1, 2, 3].map((roundNumber) => ({ roundNumber, scheduledDate: roundDefault(roundNumber) })), (roundNumber) => slots[slotIndexOfRound(roundNumber)]);
+      // Each round's games name it by the provider's code, which its Season slot maps (#2442).
+      store.feedScopes.set(event.id, { providerLeagueCode: 'nfl', providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT, slotCodes: slots.map((seasonSlotId, index) => ({ seasonSlotId, code: `POST:${String(index + 1)}` })) });
       const field = new Map(SEEDS.map((seed) => {
         const participant = store.addParticipant(sport.id, `Seed ${seed}`, { participantType: 'TEAM' });
         void store.mappingRepo().bind({ participantId: participant.id, sportLeagueId: participant.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: team(seed), participantType: 'TEAM', mappedAt: KICKOFF });
@@ -424,7 +428,7 @@ describe('ProviderGameSlateService', () => {
     ];
     const playoffGame = (id: string, roundNumber: number, home: number, away: number, hoursAfterKickoff = 0): ProviderScheduledGame => ({
       games: [{ providerGameId: id, gameNumber: 1 }],
-      roundNumber,
+      slotCode: `POST:${String(roundNumber)}`,
       homeTeamExternalId: team(home),
       awayTeamExternalId: team(away),
       scheduledAt: new Date(KICKOFF.getTime() + hoursAfterKickoff * HOUR),

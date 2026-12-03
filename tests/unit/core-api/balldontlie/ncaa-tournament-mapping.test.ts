@@ -190,7 +190,7 @@ describe('an NCAA men\'s tournament\'s games from the vendor\'s bracket (#1728)'
 
   it('gives every game with both teams coded by the vendor\'s own round, the First Four\'s included and no round counted from it, a First Four side\'s game once its winner shows in it', () => {
     const games = toNcaaScheduledGames(whole);
-    expect(games.map((game) => [game.slotCode, game.roundNumber])).toEqual([['POST:1', undefined], ['POST:1', undefined], ...Array.from({ length: 30 }, () => ['POST:2', undefined])]);
+    expect(games.map((game) => game.slotCode)).toEqual(['POST:1', 'POST:1', ...Array.from({ length: 30 }, () => 'POST:2')]);
     expect(toNcaaScheduledGames(firstFourPlayed)).toHaveLength(34);
     expect(toNcaaScheduledGames(womens2025).map((game) => game.slotCode)).toEqual(['POST:0', 'POST:1', 'POST:1', 'POST:6']);
   });

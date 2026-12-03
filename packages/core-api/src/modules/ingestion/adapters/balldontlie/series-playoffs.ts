@@ -60,7 +60,6 @@ export interface PostseasonGames {
 /** The code a play-in game is placed by: its season type alone, as the vendor places it (#2369). */
 const PLAY_IN_CODE = providerSlotCode(ProviderSeasonType.PLAY_IN);
 
-
 /** A game's two teams as one key, whichever is at home: two teams meet in one series a postseason. */
 function pairOf(game: PlayoffGame): string {
   return [game.home.id, game.away.id].sort((left, right) => left - right).join('|');

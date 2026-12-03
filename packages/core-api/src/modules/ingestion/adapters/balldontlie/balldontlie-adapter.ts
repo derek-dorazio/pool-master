@@ -96,6 +96,7 @@ import { F1Reader } from './f1-reader';
 import { BOX_SCORE_ENDPOINTS } from './box-score-contract';
 import { BoxScoreReader } from './box-score-reader';
 import { vendorEventIdOf } from './vendor-event-id';
+import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 
 export interface BalldontlieAdapterOptions {
   /** The BALLDONTLIE Provider row's base URL and rate, read for each request (#1997). */
@@ -210,8 +211,6 @@ function seasonSlateReader(reader: SeasonSlateSource): LeagueReader {
 function isPlanRefusal(error: unknown): error is BalldontlieRequestError & { status: number } {
   return error instanceof BalldontlieRequestError && (error.status === 401 || error.status === 403);
 }
-
-const TOURNAMENTS_PATH = '/pga/v2/tournaments';
 
 /**
  * The vendor serves `format_type` only when `include_format=true` is sent, and the tournament
@@ -538,7 +537,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
    * left out: it cannot be shown with an honest status.
    */
   private async pgaTournaments(season: number, sport: Sport): Promise<SportEvent[]> {
-    const tournaments = await this.client.getAllPages(TOURNAMENTS_PATH, withFormat({ season }), pgaTournamentListSchema);
+    const tournaments = await this.client.getAllPages(BALLDONTLIE_PATHS.pga.tournaments, withFormat({ season }), pgaTournamentListSchema);
     return tournaments.filter(isClassifiedTournament).map((tournament) => toSportEvent(tournament, sport));
   }
 
@@ -549,7 +548,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
       return null;
     }
     const competitors = await this.client.getAllPages(
-      '/pga/v2/tournament_competitors',
+      BALLDONTLIE_PATHS.pga.competitors,
       { tournament_id: tournament.id, 'competitor_types[]': [PgaCompetitorType.PLAYER] },
       pgaTournamentCompetitorListSchema,
     );
@@ -566,7 +565,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
     }
     requireStrokePlay(tournament);
     const results = await this.client.getAllPages(
-      '/pga/v2/tournament_results',
+      BALLDONTLIE_PATHS.pga.results,
       { tournament_id: tournament.id },
       pgaTournamentResultListSchema,
     );
@@ -575,7 +574,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
 
   private async pgaPlayers(sport: Sport): Promise<ProviderParticipant[]> {
     const players = await this.client.getAllPages(
-      '/pga/v1/players',
+      BALLDONTLIE_PATHS.pga.players,
       { active: true },
       pgaPlayerListSchema,
     );
@@ -584,7 +583,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
 
   /** One page of tournaments, for a tournament read by its id. */
   private readTournamentPage(query: BalldontlieQuery) {
-    return this.client.get(TOURNAMENTS_PATH, withFormat(query), pgaTournamentListSchema);
+    return this.client.get(BALLDONTLIE_PATHS.pga.tournaments, withFormat(query), pgaTournamentListSchema);
   }
 
   private async findTournament(eventId: string): Promise<PgaTournament | null> {
@@ -599,7 +598,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
     const rankings = new Map<number, number | null>();
     for (let start = 0; start < playerIds.length; start += BALLDONTLIE_MAX_PER_PAGE) {
       const players = await this.client.getAllPages(
-        '/pga/v1/players',
+        BALLDONTLIE_PATHS.pga.players,
         { 'player_ids[]': playerIds.slice(start, start + BALLDONTLIE_MAX_PER_PAGE) },
         pgaPlayerListSchema,
       );

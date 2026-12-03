@@ -16,6 +16,7 @@ import { z } from 'zod';
 import { balldontliePaginationSchema } from './balldontlie-client';
 import { competitionStatusStateSchema } from './competition-status';
 import { ProviderSeasonType, type GamesEndpoint } from './provider-slot-codes';
+import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 
 /** The `season_types[]` values of `/nfl/v1/games`: 1 is the preseason, which no event covers. */
 export const NflSeasonType = {
@@ -84,7 +85,7 @@ export const nflGameListSchema = z.object({
  * which numbers the postseason's rounds too.
  */
 export const NFL_GAMES_ENDPOINT: GamesEndpoint<NflGame> = {
-  path: '/nfl/v1/games',
+  path: BALLDONTLIE_PATHS.nfl.games,
   schema: nflGameListSchema,
   season: { param: 'seasons[]', list: true },
   query: { 'season_types[]': [NflSeasonType.REGULAR_SEASON, NflSeasonType.POSTSEASON] },

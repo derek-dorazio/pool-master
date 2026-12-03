@@ -30,12 +30,11 @@ describe('a college football season as one provider event', () => {
     });
   });
 
-  it('lists every game as a one-game match of round 1, home side as the feed names it, by the game\'s own feed id, for a bowl or title-game event to make its Matches from (#2154)', () => {
+  it('lists every game as a one-game match naming no place or round (its round is that of the slot a root admin confirms it on), home side as the feed names it, by the game\'s own feed id, for a bowl or title-game event to make its Matches from (#2154)', () => {
     const [first] = season2025;
     expect(toNcaafScheduledGames(season2025)).toHaveLength(season2025.length);
     expect(toNcaafScheduledGames([first])).toEqual([{
       games: [{ providerGameId: String(first.id), gameNumber: 1 }],
-      roundNumber: 1,
       homeTeamExternalId: String(first.home_team?.id),
       awayTeamExternalId: String(first.visitor_team?.id),
       scheduledAt: new Date(first.date as string),

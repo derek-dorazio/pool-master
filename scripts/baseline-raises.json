@@ -2195,6 +2195,90 @@
       "key": "assertScoringDefinitionKept",
       "now": 0,
       "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "EPL_TEAMS_PATH",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "EPL_MATCHES_PATH",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "F1_EVENTS_PATH",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "F1_SESSIONS_PATH",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "F1_SESSION_RESULTS_PATH",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "F1_DRIVER_STANDINGS_PATH",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "F1_DRIVERS_PATH",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "FIFA_WC_MATCHES_PATH",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "FIFA_WC_TEAMS_PATH",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "FIFA_WC_STANDINGS_PATH",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "NCAAF_GAMES_PATH",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "NCAAF_TEAMS_PATH",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "bracketPathOf",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "teamsPathOf",
+      "now": 0,
+      "reason": "retired by #2442"
     }
   ]
 }

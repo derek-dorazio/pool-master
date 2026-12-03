@@ -21,6 +21,7 @@
 import { z } from 'zod';
 import { SportStat } from '@poolmaster/shared/domain';
 import { balldontliePaginationSchema } from './balldontlie-client';
+import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 
 /** A whole-number stat column, nullable where the vendor sends null for a stat not kept. */
 const statColumn = z.number().int().nullable().optional();
@@ -153,15 +154,15 @@ function nestedEndpoint(path: string, gameIdsParam: string, columns: StatColumns
  * readers' are. A league with none here (PGA TOUR, Formula 1) has no per-game player stats.
  */
 export const BOX_SCORE_ENDPOINTS: Readonly<Record<string, BoxScoreEndpoint>> = {
-  nfl: nestedEndpoint('/nfl/v1/stats', 'game_ids[]', FOOTBALL_COLUMNS, footballStatRowSchema),
-  ncaaf: nestedEndpoint('/ncaaf/v1/player_stats', 'game_ids[]', FOOTBALL_COLUMNS, footballStatRowSchema),
-  nba: nestedEndpoint('/nba/v1/stats', 'game_ids[]', BASKETBALL_COLUMNS, basketballStatRowSchema),
-  wnba: nestedEndpoint('/wnba/v1/player_stats', 'game_ids[]', BASKETBALL_COLUMNS, basketballStatRowSchema),
-  ncaab: nestedEndpoint('/ncaab/v1/player_stats', 'game_ids[]', BASKETBALL_COLUMNS, basketballStatRowSchema),
-  ncaaw: nestedEndpoint('/ncaaw/v1/player_stats', 'game_ids[]', BASKETBALL_COLUMNS, basketballStatRowSchema),
-  nhl: nestedEndpoint('/nhl/v1/box_scores', 'game_ids', HOCKEY_COLUMNS, hockeyStatRowSchema),
+  nfl: nestedEndpoint(BALLDONTLIE_PATHS.nfl.stats, 'game_ids[]', FOOTBALL_COLUMNS, footballStatRowSchema),
+  ncaaf: nestedEndpoint(BALLDONTLIE_PATHS.ncaaf.stats, 'game_ids[]', FOOTBALL_COLUMNS, footballStatRowSchema),
+  nba: nestedEndpoint(BALLDONTLIE_PATHS.nba.stats, 'game_ids[]', BASKETBALL_COLUMNS, basketballStatRowSchema),
+  wnba: nestedEndpoint(BALLDONTLIE_PATHS.wnba.stats, 'game_ids[]', BASKETBALL_COLUMNS, basketballStatRowSchema),
+  ncaab: nestedEndpoint(BALLDONTLIE_PATHS.ncaab.stats, 'game_ids[]', BASKETBALL_COLUMNS, basketballStatRowSchema),
+  ncaaw: nestedEndpoint(BALLDONTLIE_PATHS.ncaaw.stats, 'game_ids[]', BASKETBALL_COLUMNS, basketballStatRowSchema),
+  nhl: nestedEndpoint(BALLDONTLIE_PATHS.nhl.stats, 'game_ids', HOCKEY_COLUMNS, hockeyStatRowSchema),
   mlb: {
-    path: '/mlb/v1/stats',
+    path: BALLDONTLIE_PATHS.mlb.stats,
     gameIdsParam: 'game_ids[]',
     schema: listSchema(baseballStatRowSchema),
     rowSchema: baseballStatRowSchema,
@@ -171,8 +172,8 @@ export const BOX_SCORE_ENDPOINTS: Readonly<Record<string, BoxScoreEndpoint>> = {
       return { gameId, playerId: player?.id, playerName: playerNameOf(player), teamId: team?.id };
     },
   },
-  epl: soccerEndpoint('/epl/v2/player_match_stats', 'match_ids'),
-  worldcup: soccerEndpoint('/fifa/worldcup/v1/player_match_stats', 'match_ids[]'),
+  epl: soccerEndpoint(BALLDONTLIE_PATHS.epl.stats, 'match_ids'),
+  worldcup: soccerEndpoint(BALLDONTLIE_PATHS.worldcup.stats, 'match_ids[]'),
 };
 
 function soccerEndpoint(path: string, gameIdsParam: string): BoxScoreEndpoint {

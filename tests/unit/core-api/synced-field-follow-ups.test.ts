@@ -14,7 +14,7 @@ const PAYLOAD: SyncEventGamesAndTiersJobPayload = {
   sportEventId: 'sport-event-1',
   providerId: 'balldontlie',
   externalId: 'week-2',
-  games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], roundNumber: 1, homeTeamExternalId: 'bears', awayTeamExternalId: 'lions', scheduledAt: KICKOFF }],
+  games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], homeTeamExternalId: 'bears', awayTeamExternalId: 'lions', scheduledAt: KICKOFF }],
 };
 
 const UNCHANGED_VALUATION = {
@@ -47,7 +47,7 @@ describe('SyncedFieldFollowUps, a field sync\'s follow-up job', () => {
       sportEventId: 'sport-event-1',
       providerId: 'balldontlie',
       externalId: 'week-2',
-      games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], roundNumber: 1, homeTeamExternalId: 'bears', awayTeamExternalId: 'lions', scheduledAt: new Date(KICKOFF) }],
+      games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], homeTeamExternalId: 'bears', awayTeamExternalId: 'lions', scheduledAt: new Date(KICKOFF) }],
     });
     expect(valuation.afterFieldLoad).toHaveBeenCalledWith({ sportEventId: 'sport-event-1', providerId: 'balldontlie', externalId: 'week-2' });
   });

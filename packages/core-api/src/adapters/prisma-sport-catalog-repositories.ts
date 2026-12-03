@@ -402,6 +402,17 @@ export class PrismaSportEventRepository implements SportEventRepository {
     };
   }
 
+  async findPlacedGames(sportEventId: string, providerId: string): Promise<ReadonlyArray<{ seasonSlotId: string; providerGameId: string }>> {
+    const code = providerCodeOfSourceId(providerId);
+    if (code === undefined) return [];
+    const rows = await this.prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.findMany({
+      where: { seasonSlot: { eventSlot: { sportEventId } }, sportLeagueProviderMapping: { providerLeague: { provider: { code } } } },
+      select: { sportLeagueSeasonCompetitionSlotId: true, externalId: true },
+      orderBy: { externalId: 'asc' },
+    });
+    return rows.map((row) => ({ seasonSlotId: row.sportLeagueSeasonCompetitionSlotId, providerGameId: row.externalId }));
+  }
+
   async findAll(filters: SportEventFilters): Promise<SportEvent[]> {
     const rows = await this.prisma.sportEvent.findMany({
       where: {

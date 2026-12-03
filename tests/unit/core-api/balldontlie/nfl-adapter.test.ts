@@ -152,7 +152,7 @@ describe('BalldontlieAdapter (NFL)', () => {
       expect(detail).toMatchObject({ externalId: 'postseason-event' });
       expect(detail?.participants).toHaveLength(14);
       expect(detail?.participants.slice(0, 2).map((team) => [team.externalId, team.seed])).toEqual([['17', undefined], ['3', undefined]]);
-      expect(detail?.games?.map((game) => [game.games[0]?.providerGameId, game.slotCode, game.roundNumber])).toEqual([['403601', 'POST:1', undefined], ['403602', 'POST:1', undefined], ['403603', 'POST:2', undefined]]);
+      expect(detail?.games?.map((game) => [game.games[0]?.providerGameId, game.slotCode])).toEqual([['403601', 'POST:1'], ['403602', 'POST:1'], ['403603', 'POST:2']]);
       expect(requestLine(harness.api)).toEqual([
         '/nfl/v1/games?season_types[]=2&season_types[]=3&seasons[]=2026&per_page=100',
         '/nfl/v1/standings?season=2026',
@@ -180,7 +180,7 @@ describe('BalldontlieAdapter (NFL)', () => {
 
       const detail = await harness.adapter.getEventDetails('postseason-event', POSTSEASON);
 
-      expect(detail?.games?.map((game) => [game.games[0]?.providerGameId, game.slotCode, game.roundNumber])).toEqual([['403603', 'POST:2', undefined]]);
+      expect(detail?.games?.map((game) => [game.games[0]?.providerGameId, game.slotCode])).toEqual([['403603', 'POST:2']]);
     });
 
     it('gives nothing for a scope the vendor has no games in yet', async () => {

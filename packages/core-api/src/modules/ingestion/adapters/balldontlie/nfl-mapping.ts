@@ -20,7 +20,7 @@ import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { teamConference } from './team-conference';
 import { participantFeedId } from './participant-feed-id';
 import { gameSlotCodeOf, slotPlaysOf } from './provider-slot-codes';
-
+import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 
 /** Teams each conference sends to the postseason, seeded 1 to 7; the 1 seed's bye skips the Wild Card. */
 const NFL_PLAYOFF_SEEDS = 7;
@@ -28,12 +28,10 @@ const NFL_PLAYOFF_SEEDS = 7;
 /** The conferences in the field's order, the AFC first. */
 const NFL_CONFERENCES = ['AFC', 'NFC'] as const;
 
-const GAMES_PATH = '/nfl/v1/games';
-
 /** A field the document leaves optional but without which a game cannot be placed or scored. */
 function required<Value>(value: Value | undefined, gameId: number | undefined, field: string): Value {
   if (value === undefined) {
-    throw new BalldontlieContractError(GAMES_PATH, [`game ${gameId === undefined ? '(no id)' : String(gameId)} has no ${field}`]);
+    throw new BalldontlieContractError(BALLDONTLIE_PATHS.nfl.games, [`game ${gameId === undefined ? '(no id)' : String(gameId)} has no ${field}`]);
   }
   return value;
 }
@@ -122,7 +120,7 @@ export function toNflFieldParticipants(sport: Sport, games: readonly NflGame[]):
   const teams = new Map<string, ProviderParticipant>();
   for (const game of games) {
     for (const team of [required(game.home_team, game.id, 'home_team'), required(game.visitor_team, game.id, 'visitor_team')]) {
-      const participant = toNflTeamParticipant(sport, team, GAMES_PATH);
+      const participant = toNflTeamParticipant(sport, team, BALLDONTLIE_PATHS.nfl.games);
       teams.set(participant.externalId, participant);
     }
   }
@@ -183,8 +181,6 @@ export function allPostseason(games: readonly NflGame[]): boolean {
   return games.every((game) => required(game.postseason, game.id, 'postseason'));
 }
 
-const STANDINGS_PATH = '/nfl/v1/standings';
-
 /**
  * The postseason's field from a season's standings (#1728): each conference's seeded teams, AFC
  * first and best seed first. The field carries no seed: a team's seed is its Season seat's, which a
@@ -209,7 +205,7 @@ function seededStandings(sport: Sport, standings: readonly NflStanding[]): Array
     .flatMap((standing) => {
       const seed = standing.playoff_seed;
       if (seed === undefined || seed < 1 || seed > NFL_PLAYOFF_SEEDS || standing.team === undefined) return [];
-      return [{ participant: toNflTeamParticipant(sport, standing.team, STANDINGS_PATH), seed }];
+      return [{ participant: toNflTeamParticipant(sport, standing.team, BALLDONTLIE_PATHS.nfl.standings), seed }];
     })
     .sort((left, right) => conferenceOrder(left.participant) - conferenceOrder(right.participant) || left.seed - right.seed);
 }
