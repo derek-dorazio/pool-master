@@ -702,13 +702,13 @@ describe('EventLifecycleService — the job that takes an event\'s contests live
   });
 });
 
-describe('EventLifecycleService settling a decided game\'s squares contests in a job', () => {
-  it('settles the game\'s contests when its job runs, at the moment the job carries, and lets a failure throw so the runner retries it', async () => {
+describe('EventLifecycleService settling a decided Game\'s squares contests in a job', () => {
+  it('settles the Game\'s contests when its job runs, at the moment the job carries, and lets a failure throw so the runner retries it', async () => {
     const settlement = fakeSettlement();
     const { sportEvents } = seededEvents({ status: SportEventStatus.IN_PROGRESS });
     const service = lifecycleService(contestDeps(), sportEvents, fakeLogger(), startedJobs(), settlement);
     const decidedAt = new Date('2026-05-02T23:30:00.000Z');
-    const payload = { sportEventId: 'sport-event-1', sportEventRoundMatchId: 'game-1', completedAt: decidedAt.toISOString() };
+    const payload = { sportEventId: 'sport-event-1', sportEventRoundMatchGameId: 'game-1', completedAt: decidedAt.toISOString() };
 
     await service.settleFinishedGameContests(payload);
     expect(settlement.settleFinishedGame).toHaveBeenCalledWith('sport-event-1', 'game-1', { completedAt: decidedAt });

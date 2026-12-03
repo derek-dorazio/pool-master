@@ -80,7 +80,8 @@ async function createTestDefinition(prisma: Db, sportLeagueId: string, key: type
       // score a TOURNAMENT slot's one-off games (#2225).
       ...(key === LEVEL_TEST_DEFINITION_KEY ? { slotKind: 'WEEK' as const, weekNumber: LEVEL_TEST_WEEK_NUMBER } : { slotKind: 'TOURNAMENT' as const }),
       awardsTrophy: false,
-      squaresEligible: true,
+      // A regular-season week takes no squares (a database check).
+      squaresEligible: key !== LEVEL_TEST_DEFINITION_KEY,
       isNeutralSite: false,
       seriesFormat: 'SINGLE_GAME',
       seriesGames: 1,

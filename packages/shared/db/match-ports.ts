@@ -135,8 +135,13 @@ export interface GamePeriodScoresWrite {
 }
 
 export interface SportEventRoundMatchRepository {
-  /** One match, or null when there is none: a squares grid's game (#1201). */
+  /** One match, or null when there is none. */
   findById(id: string): Promise<SportEventRoundMatch | null>;
+  /**
+   * The match one Game belongs to, with its sides and every Game, or null when there is no such
+   * Game: a squares grid's Game is read by its id (#1201, #2019).
+   */
+  findByGameId(gameId: string): Promise<SportEventRoundMatch | null>;
   /**
    * The event's head-to-head matches in match-number order, each with its sides and Games. A golf
    * round's or a race's FIELD match is no part of them: it is read as its side results (#2008).

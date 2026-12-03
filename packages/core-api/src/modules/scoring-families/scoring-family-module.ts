@@ -35,7 +35,7 @@ export interface LiveScoreWriteDeps {
   prisma: PrismaClient;
   providerId: string;
   /** What follows the changes a write makes (#1946): the app's one map. */
-  domainEvents: Pick<DomainEvents, 'collect'>;
+  domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>;
   /**
    * The app's event lifecycle: a provider's result that passes a contest's cutoff puts it live
    * with its "Contest is live" email, as an admin's does (#1954).

@@ -10648,6 +10648,11 @@
       "SportEventRoundMatchGameDto": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Game's own id: what a squares contest is played on, and what its board names (#2019)."
+          },
           "gameNumber": {
             "type": "integer",
             "minimum": 1,
@@ -10767,6 +10772,7 @@
           }
         },
         "required": [
+          "id",
           "gameNumber",
           "status",
           "isFinal",
@@ -11232,6 +11238,11 @@
             "items": {
               "type": "object",
               "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The Game's own id: what a squares contest is played on, and what its board names (#2019)."
+                },
                 "gameNumber": {
                   "type": "integer",
                   "minimum": 1,
@@ -11351,6 +11362,7 @@
                 }
               },
               "required": [
+                "id",
                 "gameNumber",
                 "status",
                 "isFinal",
@@ -11655,6 +11667,11 @@
                   "items": {
                     "type": "object",
                     "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The Game's own id: what a squares contest is played on, and what its board names (#2019)."
+                      },
                       "gameNumber": {
                         "type": "integer",
                         "minimum": 1,
@@ -11774,6 +11791,7 @@
                       }
                     },
                     "required": [
+                      "id",
                       "gameNumber",
                       "status",
                       "isFinal",
@@ -12085,6 +12103,11 @@
                 "items": {
                   "type": "object",
                   "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The Game's own id: what a squares contest is played on, and what its board names (#2019)."
+                    },
                     "gameNumber": {
                       "type": "integer",
                       "minimum": 1,
@@ -12204,6 +12227,7 @@
                     }
                   },
                   "required": [
+                    "id",
                     "gameNumber",
                     "status",
                     "isFinal",
@@ -12532,6 +12556,11 @@
                 "items": {
                   "type": "object",
                   "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The Game's own id: what a squares contest is played on, and what its board names (#2019)."
+                    },
                     "gameNumber": {
                       "type": "integer",
                       "minimum": 1,
@@ -12651,6 +12680,7 @@
                     }
                   },
                   "required": [
+                    "id",
                     "gameNumber",
                     "status",
                     "isFinal",
@@ -12987,6 +13017,11 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "The Game's own id: what a squares contest is played on, and what its board names (#2019)."
+                          },
                           "gameNumber": {
                             "type": "integer",
                             "minimum": 1,
@@ -13106,6 +13141,7 @@
                           }
                         },
                         "required": [
+                          "id",
                           "gameNumber",
                           "status",
                           "isFinal",
@@ -63752,19 +63788,29 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 9007199254740991,
-            "description": "The scoring moment: 1 to the game's period count, the last being the final score, overtime included."
+            "description": "The scoring moment: 1 to the Game's period count, the last being the final score, overtime included."
+          },
+          "isFinal": {
+            "type": "boolean",
+            "description": "Whether the moment is the final score, overtime included, rather than a period's end."
           },
           "rowScore": {
-            "type": "integer",
+            "description": "Side 1's score at that moment, as the Game has it now, whose last digit picks the row; null when a correction since has taken the moment's score away.",
+            "type": [
+              "integer",
+              "null"
+            ],
             "minimum": 0,
-            "maximum": 9007199254740991,
-            "description": "Side 1's score at that moment, whose last digit picks the row."
+            "maximum": 9007199254740991
           },
           "columnScore": {
-            "type": "integer",
+            "description": "Side 2's score at that moment, as `rowScore`.",
+            "type": [
+              "integer",
+              "null"
+            ],
             "minimum": 0,
-            "maximum": 9007199254740991,
-            "description": "Side 2's score at that moment, whose last digit picks the column."
+            "maximum": 9007199254740991
           },
           "rowIndex": {
             "type": "integer",
@@ -63796,6 +63842,7 @@
         },
         "required": [
           "periodNumber",
+          "isFinal",
           "rowScore",
           "columnScore",
           "rowIndex",
@@ -63805,6 +63852,153 @@
         ],
         "additionalProperties": false,
         "description": "One scoring moment's winning box."
+      },
+      "SquaresScoreLineDto": {
+        "type": "object",
+        "properties": {
+          "periods": {
+            "type": "array",
+            "items": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "description": "The side's points in each period, first to last; null for a period not started. The last includes overtime."
+          },
+          "total": {
+            "description": "The side's score so far; null before kickoff.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "periods",
+          "total"
+        ],
+        "additionalProperties": false,
+        "description": "One side's points by period in the contest's Game."
+      },
+      "SquaresScoreLinesDto": {
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "object",
+            "properties": {
+              "periods": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "description": "The side's points in each period, first to last; null for a period not started. The last includes overtime."
+              },
+              "total": {
+                "description": "The side's score so far; null before kickoff.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "periods",
+              "total"
+            ],
+            "additionalProperties": false,
+            "description": "Side 1's line, the side down the rows."
+          },
+          "column": {
+            "type": "object",
+            "properties": {
+              "periods": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "description": "The side's points in each period, first to last; null for a period not started. The last includes overtime."
+              },
+              "total": {
+                "description": "The side's score so far; null before kickoff.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "periods",
+              "total"
+            ],
+            "additionalProperties": false,
+            "description": "Side 2's line, the side across the columns."
+          },
+          "livePeriodNumber": {
+            "description": "The period being played while the Game is live; null before kickoff and once it is over.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "row",
+          "column",
+          "livePeriodNumber"
+        ],
+        "additionalProperties": false,
+        "description": "The contest's Game's score by period."
+      },
+      "SquaresLiveBoxDto": {
+        "type": "object",
+        "properties": {
+          "periodNumber": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "The period being played."
+          },
+          "rowIndex": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9,
+            "description": "The row of side 1's score now."
+          },
+          "columnIndex": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9,
+            "description": "The column of side 2's score now."
+          }
+        },
+        "required": [
+          "periodNumber",
+          "rowIndex",
+          "columnIndex"
+        ],
+        "additionalProperties": false,
+        "description": "The box that would win the period being played if it ended now."
       },
       "SquaresEntryDto": {
         "type": "object",
@@ -64166,6 +64360,11 @@
                 "items": {
                   "type": "object",
                   "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The Game's own id: what a squares contest is played on, and what its board names (#2019)."
+                    },
                     "gameNumber": {
                       "type": "integer",
                       "minimum": 1,
@@ -64285,6 +64484,7 @@
                     }
                   },
                   "required": [
+                    "id",
                     "gameNumber",
                     "status",
                     "isFinal",
@@ -64318,7 +64518,130 @@
               "games"
             ],
             "additionalProperties": false,
-            "description": "The game the contest is played on, with its score at the end of each period and its final result."
+            "description": "The match the contest's Game is a Game of, with its sides and every Game."
+          },
+          "sportEventRoundMatchGameId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Game the contest is played on: one of `game.games`."
+          },
+          "scoreLines": {
+            "type": "object",
+            "properties": {
+              "row": {
+                "type": "object",
+                "properties": {
+                  "periods": {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "description": "The side's points in each period, first to last; null for a period not started. The last includes overtime."
+                  },
+                  "total": {
+                    "description": "The side's score so far; null before kickoff.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "periods",
+                  "total"
+                ],
+                "additionalProperties": false,
+                "description": "Side 1's line, the side down the rows."
+              },
+              "column": {
+                "type": "object",
+                "properties": {
+                  "periods": {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "description": "The side's points in each period, first to last; null for a period not started. The last includes overtime."
+                  },
+                  "total": {
+                    "description": "The side's score so far; null before kickoff.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "periods",
+                  "total"
+                ],
+                "additionalProperties": false,
+                "description": "Side 2's line, the side across the columns."
+              },
+              "livePeriodNumber": {
+                "description": "The period being played while the Game is live; null before kickoff and once it is over.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "row",
+              "column",
+              "livePeriodNumber"
+            ],
+            "additionalProperties": false,
+            "description": "The Game's score by period, computed from its period scores."
+          },
+          "liveBox": {
+            "description": "The box winning the period being played by the score now; null unless the digits are drawn and the Game is live with a score.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "periodNumber": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991,
+                "description": "The period being played."
+              },
+              "rowIndex": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9,
+                "description": "The row of side 1's score now."
+              },
+              "columnIndex": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9,
+                "description": "The column of side 2's score now."
+              }
+            },
+            "required": [
+              "periodNumber",
+              "rowIndex",
+              "columnIndex"
+            ],
+            "additionalProperties": false
           },
           "rowTeamName": {
             "description": "Side 1's team, down the side; null until it is known.",
@@ -64431,19 +64754,29 @@
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 9007199254740991,
-                  "description": "The scoring moment: 1 to the game's period count, the last being the final score, overtime included."
+                  "description": "The scoring moment: 1 to the Game's period count, the last being the final score, overtime included."
+                },
+                "isFinal": {
+                  "type": "boolean",
+                  "description": "Whether the moment is the final score, overtime included, rather than a period's end."
                 },
                 "rowScore": {
-                  "type": "integer",
+                  "description": "Side 1's score at that moment, as the Game has it now, whose last digit picks the row; null when a correction since has taken the moment's score away.",
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
                   "minimum": 0,
-                  "maximum": 9007199254740991,
-                  "description": "Side 1's score at that moment, whose last digit picks the row."
+                  "maximum": 9007199254740991
                 },
                 "columnScore": {
-                  "type": "integer",
+                  "description": "Side 2's score at that moment, as `rowScore`.",
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
                   "minimum": 0,
-                  "maximum": 9007199254740991,
-                  "description": "Side 2's score at that moment, whose last digit picks the column."
+                  "maximum": 9007199254740991
                 },
                 "rowIndex": {
                   "type": "integer",
@@ -64475,6 +64808,7 @@
               },
               "required": [
                 "periodNumber",
+                "isFinal",
                 "rowScore",
                 "columnScore",
                 "rowIndex",
@@ -64544,6 +64878,9 @@
           "maxSquaresPerEntry",
           "periods",
           "game",
+          "sportEventRoundMatchGameId",
+          "scoreLines",
+          "liveBox",
           "rowTeamName",
           "columnTeamName",
           "claimsOpen",
