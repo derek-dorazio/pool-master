@@ -14,6 +14,7 @@ import { BALLDONTLIE_TEST_LEAGUES, BALLDONTLIE_TEST_PROVIDER_ID } from '../../su
 import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationBackgroundJobs, integrationSportEventServices, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
+import { migrationStatements } from '../../support/put-back-sql';
 import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
 import { nameSlotDefinitionFor, syncSlotsFor, type TestSlotWindow } from '../../support/sync-slots';
@@ -1325,7 +1326,7 @@ describe('Migration 036500 deletes the copies of a Season\'s provider id from it
 });
 
 describe('Migration 044100 drops the ids the adapter built for a game league\'s events and Formula 1\'s prefix (#2182)', () => {
-  const MIGRATION = readFileSync(join(__dirname, '../../../packages/core-api/prisma/migrations/20271218044100_one_adapter_path/migration.sql'), 'utf8');
+  const STATEMENTS = migrationStatements(join(__dirname, '../../../packages/core-api/prisma/migrations/20271218044100_one_adapter_path/migration.sql'));
 
   class Rollback extends Error {}
 
@@ -1349,7 +1350,7 @@ describe('Migration 044100 drops the ids the adapter built for a game league\'s 
     await getPrisma().$transaction(async (tx) => {
       await before(tx);
       try {
-        await tx.$executeRawUnsafe(MIGRATION);
+        for (const statement of STATEMENTS) await tx.$executeRawUnsafe(statement);
       } catch (error) {
         failure = error;
         throw new Rollback();

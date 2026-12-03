@@ -20,6 +20,7 @@ import { type PlayoffGame, type PlayoffsLeague, type PlayoffTeam } from './serie
 import type { PlayoffsSource } from './series-playoffs-reader';
 import { teamConference } from './team-conference';
 
+// poolmaster-allow-test-export: its mapping test reads the league's rounds until the per-league files fold into the one path (#2182)
 export const NBA_PLAYOFFS: PlayoffsLeague = {
   key: 'nba',
   sport: Sport.BASKETBALL,
