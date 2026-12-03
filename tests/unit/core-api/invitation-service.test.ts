@@ -415,7 +415,7 @@ describe('InvitationService', () => {
     it('lists the outstanding invitations the repository answers, in its order', async () => {
       const pendingEmail = buildInvitation({ status: InvitationStatus.PENDING });
       const pendingLink = buildInvitation({ inviteType: InviteType.LINK, email: undefined, maxUses: 0 });
-      const expiredEmail = buildInvitation({ status: InvitationStatus.EXPIRED });
+      const expiredEmail = buildInvitation({ expiresAt: new Date('2020-01-01T00:00:00Z') });
       const service = new InvitationService(withPassThroughJoins({
         invitations: createMockInvitationRepo({
           findOutstandingByLeague: jest.fn().mockResolvedValue([pendingEmail, pendingLink, expiredEmail]),
@@ -482,7 +482,6 @@ describe('InvitationService', () => {
       const update = jest.mocked(invitationRepo.update).mock.calls[0][1];
       expect(update.inviteCode).toBeDefined();
       expect(update.inviteCode).not.toBe('oldcode');
-      expect(update.status).toBe(InvitationStatus.PENDING);
       const expiryDays = ((update.expiresAt as Date).getTime() - before) / (24 * 60 * 60 * 1000);
       expect(expiryDays).toBeGreaterThan(6.9);
       expect(expiryDays).toBeLessThan(7.1);
@@ -494,17 +493,16 @@ describe('InvitationService', () => {
       expect(sent.text).not.toContain('oldcode');
     });
 
-    it('renews an email invite that expired unaccepted back to PENDING', async () => {
+    it('renews an email invite past its expiry with a fresh expiry, so it reads as pending again', async () => {
       const { invitationRepo, service } = createResendService(
-        buildInvitation({ id: 'invite-1', status: InvitationStatus.EXPIRED }),
+        buildInvitation({ id: 'invite-1', expiresAt: new Date('2020-01-01T00:00:00Z') }),
       );
 
-      const { invitation: renewed } = await service.resendEmailInvitation('league-1', 'invite-1', 'owner-1');
+      await service.resendEmailInvitation('league-1', 'invite-1', 'owner-1');
 
-      expect(renewed.status).toBe(InvitationStatus.PENDING);
-      expect(invitationRepo.update).toHaveBeenCalledWith('invite-1', expect.objectContaining({
-        status: InvitationStatus.PENDING,
-      }));
+      const update = jest.mocked(invitationRepo.update).mock.calls[0][1];
+      expect((update.expiresAt as Date).getTime()).toBeGreaterThan(Date.now());
+      expect(update).not.toHaveProperty('status');
     });
 
     it('refuses to resend a join link, and changes nothing', async () => {

@@ -115,6 +115,7 @@ export type SharedEnums = {
   SquadOwnerInvitationStatus: Enums.SquadOwnerInvitationStatus;
   InviteType: Enums.InviteType;
   InvitationStatus: Enums.InvitationStatus;
+  InvitationState: Enums.InvitationState;
   WeekDay: Enums.WeekDay;
   TierAssignmentMode: Enums.TierAssignmentMode;
   AdminRole: Enums.AdminRole;

@@ -354,13 +354,10 @@ describe('SquadOwnerInvitationService', () => {
       });
     });
 
-    it('expires an invitation past its expiry rather than honouring it', async () => {
+    it('refuses an invitation past its expiry with SQUAD_OWNER_INVITATION_EXPIRED and writes nothing to it', async () => {
       const invitationRepo = createInvitationRepo({
         findByCode: jest.fn().mockResolvedValue(
           pendingInvitation({ expiresAt: new Date(Date.now() - 1_000) }),
-        ),
-        update: jest.fn().mockResolvedValue(
-          pendingInvitation({ status: SquadOwnerInvitationStatus.EXPIRED }),
         ),
       });
       const { service } = createService({ invitationRepo });
@@ -368,11 +365,8 @@ describe('SquadOwnerInvitationService', () => {
       await expect(service.requireInvitationForRegistration('invite-code')).rejects.toMatchObject({
         code: 'SQUAD_OWNER_INVITATION_EXPIRED',
       });
-      // Recorded, not just refused: the row is moved to EXPIRED so a later attempt reads the same.
-      expect(invitationRepo.update).toHaveBeenCalledWith(
-        'invite-1',
-        expect.objectContaining({ status: SquadOwnerInvitationStatus.EXPIRED }),
-      );
+      // Expiry is read from expiresAt every time (#2411), never stored.
+      expect(invitationRepo.update).not.toHaveBeenCalled();
     });
 
     it('refuses an unknown invite code', async () => {
@@ -397,7 +391,7 @@ describe('SquadOwnerInvitationService', () => {
           invitedBy: 'user-2',
           acceptedBy: null,
           acceptedAt: null,
-          expiresAt: new Date('2026-04-23T00:00:00Z'),
+          expiresAt: new Date(Date.now() + 86_400_000),
           replacementForUserId: null,
           createdAt: new Date('2026-04-16T00:00:00Z'),
           updatedAt: new Date('2026-04-16T00:00:00Z'),

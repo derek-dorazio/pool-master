@@ -1,4 +1,4 @@
-import { LeagueRole, SquadOwnerInvitationStatus } from '@poolmaster/shared/domain';
+import { InvitationState, LeagueRole } from '@poolmaster/shared/domain';
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import type { SquadDto, TeamOwnerInvitationDto } from '@/lib/api';
 import { Notice, Button, Heading, Input, StatusBadge, Text, Tile } from '@/features/shared/ui';
@@ -146,11 +146,11 @@ export function MyTeamOwnersPanel({
                 <div>
                   <Text as="div" size="inherit" variant="strong">{invitation.email}</Text>
                   <Text as="div" variant="meta">
-                    {enumLabel('SquadOwnerInvitationStatus', invitation.status)}
+                    {enumLabel('InvitationState', invitation.status)}
                     {invitation.replacementForUserId ? ' · Replacement invite' : ''}
                   </Text>
                 </div>
-                {invitation.status === SquadOwnerInvitationStatus.PENDING ? (
+                {invitation.status === InvitationState.PENDING ? (
                   <Button
                     data-testid={`my-team-revoke-owner-invitation-${invitation.id}`}
                     disabled={isInactiveLeague || isInactiveTeam || isBusy}
