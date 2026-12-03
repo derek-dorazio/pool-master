@@ -12,7 +12,9 @@ import '@poolmaster/shared/dto/leagues.dto';
 import '@poolmaster/shared/dto';
 import {
   PrismaContestRepository,
+  PrismaChampionshipProfileRepository,
   PrismaLeagueRepository,
+  PrismaPointsProfileRepository,
   PrismaLeagueMembershipRepository,
   PrismaLeagueInvitationRepository,
   PrismaSquadMembershipRepository,
@@ -68,6 +70,8 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
     memberships: membershipRepo,
     joins,
     users: userRepo,
+    pointsProfiles: new PrismaPointsProfileRepository(prisma),
+    championshipProfiles: new PrismaChampionshipProfileRepository(prisma),
     prisma,
     logger: fastify.log,
   });

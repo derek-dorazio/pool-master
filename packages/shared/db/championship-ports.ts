@@ -1,4 +1,4 @@
-import type { ChampionshipCalendarInput, ContestSquadFinish, LeagueYearReview, ContestType, SettledContestSquadFinish, TemplateCoverageMode } from '../domain';
+import type { ChampionshipCalendarInput, ChampionshipProfile, ContestSquadFinish, LeagueYearReview, ContestType, PointsProfile, PointsProfilePlace, SettledContestSquadFinish, TemplateCoverageMode } from '../domain';
 
 /** A contest that went final, as a year's contest list names it (#837). */
 export interface FinalContest {
@@ -74,6 +74,12 @@ export interface ChampionshipRepository {
   findSquadPlaces(leagueId: string, squadId: string): Promise<number[]>;
   /** Whether the league has a counted finish in the year: every finish counts (#2023). */
   hasCountedFinish(leagueId: string, year: number): Promise<boolean>;
+  /**
+   * The league's contests that count in a sports league cup (#2035: a championship on Cup contests
+   * counts only these), of one championship year or, with null, every year. The one answer to
+   * "Cup contests"; 20f (#2036) narrows it to the contests whose setup counts in cups.
+   */
+  findCupContestIds(leagueId: string, championshipYear: number | null): Promise<Set<string>>;
   /** The league's open and live contests, which count once final, by their championship year (#2021). */
   countUnfinishedContestsByYear(leagueId: string): Promise<ReadonlyMap<number, number>>;
   /** The league's completed contests of one championship year, or those named (#837, #2021). */
@@ -97,6 +103,10 @@ export interface LeagueYearReviewRepository {
 export interface ClosedChampionshipYear {
   championshipYear: number;
   closedAt: Date;
+  /** The points profile the year was closed on (#2035), which it keeps scoring with. */
+  platformPointsProfileId: string;
+  /** Which finishes the year was closed counting (#2035). */
+  platformChampionshipProfileId: string;
 }
 
 /** What still holds a league's championship year open (#2021), as the year close reads it. */
@@ -132,10 +142,33 @@ export interface LeagueChampionshipYearRepository {
    * only the league's own: a league with no contests has none of its own.
    */
   readCalendarInput(leagueId: string, now: Date): Promise<ChampionshipCalendarInput>;
-  /** Closes the year; false when it was already closed, which a close never undoes. */
+  /**
+   * Closes the year, freezing the league's points and championship profiles as they stand (#2035);
+   * false when it was already closed, which a close never undoes.
+   */
   close(key: LeagueChampionshipYearKey, closedAt: Date): Promise<boolean>;
   /** The league and championship year of a contest; null when it is gone. */
   findContestYear(contestId: string): Promise<LeagueChampionshipYearKey | null>;
   /** Each league with a contest in the Season, with that Season's year. */
   findLeagueYearsOfSeason(sportLeagueSeasonId: string): Promise<LeagueChampionshipYearKey[]>;
+}
+
+/**
+ * Points profiles (#2035): platform ones seeded by migration and each league's own custom points.
+ * Select-only (#2364): a profile is made or deleted, never changed.
+ */
+export interface PointsProfileRepository {
+  /** What a league can pick: every platform profile, then the league's own one it names, if any. */
+  findForLeague(leagueId: string): Promise<PointsProfile[]>;
+  findByIds(ids: readonly string[]): Promise<PointsProfile[]>;
+  /** The league's own profile with exactly these places, made when it has none. */
+  findOrCreateForLeague(leagueId: string, places: readonly PointsProfilePlace[]): Promise<PointsProfile>;
+  /** Deletes a league's own profile nothing names any more; answers how many name it when it stays, null when it is gone. */
+  deleteUnlessUsed(id: string): Promise<number | null>;
+}
+
+/** Championship profiles (#2035): seeded by migration, select-only. */
+export interface ChampionshipProfileRepository {
+  findAll(): Promise<ChampionshipProfile[]>;
+  findByIds(ids: readonly string[]): Promise<ChampionshipProfile[]>;
 }

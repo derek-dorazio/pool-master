@@ -1,19 +1,31 @@
 /**
- * The league championship (#863): every counted contest of every sport, in the calendar year it
- * went final (US Eastern). Unlike a cup, it is stored: each squad's finish is written once, at
- * settlement, with the points it earned then, so a later points table change never shifts a past
- * year. Every contest counts x1 (#2023). A year freezes itself: once it is over, no contest can go final in it.
+ * The league championship (#863): every counted contest of every sport, in its championship year
+ * (#2021). Each squad's finish is written once, at settlement; its points are worked out on read
+ * (#2035) from the profiles in force: the league's points and championship profiles while the year
+ * is open, the ones frozen at its close once it is over. Every contest counts x1 (#2023).
  */
 import type { FastifyBaseLogger } from 'fastify';
-import type { ChampionshipRepository, LeagueChampionshipYearRepository, LeagueRepository, SquadRepository } from '@poolmaster/shared/db';
+import type {
+  ChampionshipProfileRepository,
+  ChampionshipRepository,
+  ClosedChampionshipYear,
+  LeagueChampionshipYearRepository,
+  LeagueRepository,
+  PointsProfileRepository,
+  SquadRepository,
+} from '@poolmaster/shared/db';
 import {
+  type ChampionshipProfile,
   type ChampionshipTile,
+  type ChampionshipYearProfiles,
   ContestStatus,
   ContestType,
   championshipTiles,
-  leaguePointsTable,
+  countedChampionshipFinishes,
+  countsInChampionship,
+  type League,
   type Medals,
-  cupFinishPoints,
+  type PointsProfile,
   rankChampionshipTallies,
   squadContestFinishes,
   tallyChampionship,
@@ -85,13 +97,42 @@ export interface ChampionshipYearSummaryView {
 
 export interface ChampionshipServiceDeps {
   finishes: ChampionshipRepository;
-  /** The league's points table and championship name come from its row, read once per request (#1176). */
+  /** The league's profiles and championship name come from its row, read once per request (#1176). */
   leagues: Pick<LeagueRepository, 'findById'>;
   squads: SquadRepository;
-  /** The league's closed years (#2021), which decide whether a year is over. */
+  /** The league's closed years (#2021), which decide whether a year is over and freeze its profiles. */
   closedYears: Pick<LeagueChampionshipYearRepository, 'findClosedYears'>;
+  pointsProfiles: Pick<PointsProfileRepository, 'findByIds' | 'findForLeague'>;
+  championshipProfiles: Pick<ChampionshipProfileRepository, 'findByIds' | 'findAll'>;
   logger?: ChampionshipLogger;
 }
+
+/** A championship profile, with how many of a year's final contests it counts. */
+export interface ChampionshipProfileChoiceView {
+  profile: ChampionshipProfile;
+  countedContestCount: number;
+}
+
+/** What a league's championship settings pick from (#2035), counted for one year. */
+export interface ChampionshipProfilesView {
+  pointsProfiles: PointsProfile[];
+  championshipProfiles: ChampionshipProfileChoiceView[];
+  /** The year's final contests that can count (squares never do). */
+  finalContestCount: number;
+}
+
+/** How a league's years are scored (#2035): each year's profiles, and the contests that count in cups. */
+export interface ChampionshipScoring {
+  /** The profiles a year scores under: frozen at its close, else the league's. */
+  profilesOf(year: number): ChampionshipYearProfiles;
+  /** The year closed, or null while it is open. */
+  closedYearOf(year: number): ClosedChampionshipYear | null;
+  /** The contests that count in a sports league cup, for a championship on Cup contests. */
+  cupContestIds: ReadonlySet<string>;
+}
+
+/** A finish as a championship year counts it: with its points, or left out when its profile does not count it. */
+export type ScoredFinish = SettledContestSquadFinish & { points: number };
 
 /** Owns the league championship: the one writer of each squad's stored finish, at settlement. */
 export class ChampionshipService {
@@ -99,7 +140,7 @@ export class ChampionshipService {
 
   /**
    * The one writer of a contest's squad finishes (#2022): each squad once, from its best entry's
-   * frozen place, scored on the league's points table. Settlement calls
+   * frozen place; its points are worked out on read (#2035). Settlement calls
    * it after freezing the places, with the entries it placed, and before completing the contest,
    * so a failure leaves the contest to be settled again; a second first settle writes nothing.
    * A contest already COMPLETED is a Re-settle (18.B): its finishes are replaced as its places now
@@ -122,7 +163,6 @@ export class ChampionshipService {
       place: finish.place,
       tiedCount: finish.tiedCount,
       rankedEntryCount: finish.rankedEntryCount,
-      points: cupFinishPoints(leaguePointsTable(league), finish),
     }));
     const written = resettle
       ? await this.deps.finishes.replaceContestFinishes(contest.id, finishes)
@@ -136,15 +176,49 @@ export class ChampionshipService {
 
   /** One year of the league championship: its standings, medal tiles and progress. */
   async getYear(leagueId: string, year: number): Promise<ChampionshipYearView> {
-    const cupName = await this.requireCupName(leagueId, year);
-    const [finishes, leagueSquads, unfinished, closed] = await Promise.all([
+    const league = await this.requireLeague(leagueId, year);
+    const [finishes, leagueSquads, unfinished, scoring] = await Promise.all([
       this.deps.finishes.findByLeagueYear(leagueId, year),
       this.deps.squads.findByLeague(leagueId, true),
       this.deps.finishes.countUnfinishedContestsByYear(leagueId),
-      this.closedYearsOf(leagueId),
+      this.scoringOf(league, year),
     ]);
     this.deps.logger?.debug({ action: 'championship.year', data: { leagueId, year, finishCount: finishes.length } }, 'Read a championship year');
-    return yearView({ leagueId, year, cupName, isOver: closed.has(year), unfinished: unfinished.get(year) ?? 0 }, finishes, leagueSquads);
+    return yearView(
+      { leagueId, year, cupName: league.cupName, isOver: scoring.closedYearOf(year) !== null, unfinished: unfinished.get(year) ?? 0 },
+      scoreFinishes(scoring, finishes),
+      leagueSquads,
+    );
+  }
+
+  /**
+   * How the league's years are scored (#2035), for one year or, with null, every year: each closed
+   * year's frozen profiles, the league's own for an open one, and the contests that count in cups.
+   * The one reader of the profiles in force, which the history's contest list shares.
+   */
+  async scoringOf(league: Pick<League, 'id' | 'platformPointsProfileId' | 'platformChampionshipProfileId'>, year: number | null): Promise<ChampionshipScoring> {
+    const [closedYears, cupContestIds] = await Promise.all([
+      this.deps.closedYears.findClosedYears(league.id),
+      this.deps.finishes.findCupContestIds(league.id, year),
+    ]);
+    const [points, championships] = await Promise.all([
+      this.deps.pointsProfiles.findByIds([league.platformPointsProfileId, ...closedYears.map((row) => row.platformPointsProfileId)]),
+      this.deps.championshipProfiles.findByIds([league.platformChampionshipProfileId, ...closedYears.map((row) => row.platformChampionshipProfileId)]),
+    ]);
+    const pointsById = new Map(points.map((profile) => [profile.id, profile]));
+    const championshipById = new Map(championships.map((profile) => [profile.id, profile]));
+    const closedByYear = new Map(closedYears.map((row) => [row.championshipYear, row]));
+    return {
+      profilesOf: (championshipYear) => {
+        const closed = closedByYear.get(championshipYear);
+        return {
+          points: requireProfile(pointsById, closed?.platformPointsProfileId ?? league.platformPointsProfileId, 'Points'),
+          championship: requireProfile(championshipById, closed?.platformChampionshipProfileId ?? league.platformChampionshipProfileId, 'Championship'),
+        };
+      },
+      closedYearOf: (championshipYear) => closedByYear.get(championshipYear) ?? null,
+      cupContestIds,
+    };
   }
 
   /**
@@ -153,14 +227,15 @@ export class ChampionshipService {
    * every year at once.
    */
   async getAllYears(leagueId: string, alsoYears: readonly number[] = []): Promise<ChampionshipYearView[]> {
-    const cupName = await this.requireCupName(leagueId, null);
-    const [finishes, leagueSquads, unfinished, closed] = await Promise.all([
+    const league = await this.requireLeague(leagueId, null);
+    const [read, leagueSquads, unfinished, scoring] = await Promise.all([
       this.deps.finishes.findByLeague(leagueId),
       this.deps.squads.findByLeague(leagueId, true),
       this.deps.finishes.countUnfinishedContestsByYear(leagueId),
-      this.closedYearsOf(leagueId),
+      this.scoringOf(league, null),
     ]);
-    const byYear = new Map<number, SettledContestSquadFinish[]>();
+    const finishes = scoreFinishes(scoring, read);
+    const byYear = new Map<number, ScoredFinish[]>();
     for (const finish of finishes) {
       const rows = byYear.get(finish.championshipYear);
       if (rows === undefined) byYear.set(finish.championshipYear, [finish]);
@@ -171,32 +246,62 @@ export class ChampionshipService {
       ...alsoYears,
     ])].sort((left, right) => right - left);
     this.deps.logger?.debug({ action: 'championship.allYears', data: { leagueId, yearCount: years.length, finishCount: finishes.length } }, 'Read every championship year');
-    return years.map((year) => yearView({ leagueId, year, cupName, isOver: closed.has(year), unfinished: unfinished.get(year) ?? 0 }, byYear.get(year) ?? [], leagueSquads));
+    return years.map((year) => yearView(
+      { leagueId, year, cupName: league.cupName, isOver: scoring.closedYearOf(year) !== null, unfinished: unfinished.get(year) ?? 0 },
+      byYear.get(year) ?? [],
+      leagueSquads,
+    ));
   }
 
-  /** The league's closed championship years (#2021). */
-  private async closedYearsOf(leagueId: string): Promise<ReadonlySet<number>> {
-    return new Set((await this.deps.closedYears.findClosedYears(leagueId)).map((row) => row.championshipYear));
-  }
-
-  private async requireCupName(leagueId: string, year: number | null): Promise<string> {
+  private async requireLeague(leagueId: string, year: number | null): Promise<League> {
     const league = await this.deps.leagues.findById(leagueId);
     if (league === null) {
       this.deps.logger?.warn({ action: 'championship.year.leagueNotFound', data: { leagueId, year } }, 'Championship asked for a league that does not exist');
       throw new ChampionshipLeagueNotFoundError(`League ${leagueId} was not found.`);
     }
-    return league.cupName;
+    return league;
+  }
+
+  /**
+   * What the league's championship settings pick from (#2035): every points profile it can pick,
+   * and every championship profile with how many of `year`'s final contests it would count, so
+   * the settings page can warn when "Cup contests" counts none.
+   */
+  async listProfiles(leagueId: string, year: number): Promise<ChampionshipProfilesView> {
+    await this.requireLeague(leagueId, year);
+    const [pointsProfiles, championshipProfiles, finalContests, cupContestIds] = await Promise.all([
+      this.deps.pointsProfiles.findForLeague(leagueId),
+      this.deps.championshipProfiles.findAll(),
+      this.deps.finishes.findFinalContests(leagueId, { championshipYear: year }),
+      this.deps.finishes.findCupContestIds(leagueId, year),
+    ]);
+    // A squares contest writes no finishes, so it never counts (#2022).
+    const countable = finalContests.filter((contest) => contest.contestType !== ContestType.SQUARES);
+    this.deps.logger?.debug({
+      action: 'championship.profiles',
+      data: { leagueId, year, pointsProfileCount: pointsProfiles.length, finalContestCount: countable.length },
+    }, 'Listed the championship profiles');
+    return {
+      pointsProfiles,
+      championshipProfiles: championshipProfiles.map((profile) => ({
+        profile,
+        countedContestCount: countable.filter((contest) => countsInChampionship(profile, contest.id, cupContestIds)).length,
+      })),
+      finalContestCount: countable.length,
+    };
   }
 
   /** Every year the league has a counted finish in, newest first, with who leads or won it. */
   async listYears(leagueId: string): Promise<ChampionshipYearSummaryView[]> {
-    const [finishes, leagueSquads, closed] = await Promise.all([
+    const league = await this.requireLeague(leagueId, null);
+    const [read, leagueSquads, scoring] = await Promise.all([
       this.deps.finishes.findByLeague(leagueId),
       this.deps.squads.findByLeague(leagueId, true),
-      this.closedYearsOf(leagueId),
+      this.scoringOf(league, null),
     ]);
+    const finishes = scoreFinishes(scoring, read);
     const squadById = new Map(leagueSquads.map((squad) => [squad.id, squad]));
-    const byYear = new Map<number, SettledContestSquadFinish[]>();
+    const byYear = new Map<number, ScoredFinish[]>();
     for (const finish of finishes) {
       byYear.set(finish.championshipYear, [...(byYear.get(finish.championshipYear) ?? []), finish]);
     }
@@ -206,17 +311,32 @@ export class ChampionshipService {
       const leaders = rankChampionshipTallies(tallyChampionship(squadIds, rows))
         .filter((row) => row.position === 1 && row.points > 0)
         .flatMap((row) => squadById.get(row.squadId) ?? []);
-      return { year, isOver: closed.has(year), leaders };
+      return { year, isOver: scoring.closedYearOf(year) !== null, leaders };
     });
     this.deps.logger?.debug({ action: 'championship.years', data: { leagueId, yearCount: years.length } }, 'Listed championship years');
     return years;
   }
 }
 
-/** A championship year from its finishes (in the order they were settled) and the league's squads. */
+/**
+ * The finishes each one's year counts, with their points (`countedChampionshipFinishes`), in the
+ * order read. The one place the championship scores a finish.
+ */
+export function scoreFinishes(scoring: ChampionshipScoring, finishes: readonly SettledContestSquadFinish[]): ScoredFinish[] {
+  return finishes.flatMap((finish) => countedChampionshipFinishes(scoring.profilesOf(finish.championshipYear), [finish], scoring.cupContestIds));
+}
+
+/** A profile the league, or its closed year, names: never deleted while named, so a missing one is a broken row. */
+function requireProfile<T extends PointsProfile | ChampionshipProfile>(byId: ReadonlyMap<string, T>, id: string, kind: string): T {
+  const profile = byId.get(id);
+  if (profile === undefined) throw new Error(`${kind} profile ${id} was not found.`);
+  return profile;
+}
+
+/** A championship year from its counted finishes (in the order they were settled) and the league's squads. */
 function yearView(
   year: { leagueId: string; year: number; cupName: string; isOver: boolean; unfinished: number },
-  finishes: readonly SettledContestSquadFinish[],
+  finishes: readonly ScoredFinish[],
   leagueSquads: readonly Squad[],
 ): ChampionshipYearView {
   const placed = new Set(finishes.map((finish) => finish.squadId));
@@ -262,8 +382,8 @@ function yearView(
 }
 
 /** Each squad's place before the year's latest counted contest went final; null until two have counted. */
-function positionsBeforeLatest(squadIds: readonly string[], counted: readonly SettledContestSquadFinish[]): Map<string, number> | null {
-  const latest = counted.reduce<SettledContestSquadFinish | null>((best, finish) => (
+function positionsBeforeLatest(squadIds: readonly string[], counted: readonly ScoredFinish[]): Map<string, number> | null {
+  const latest = counted.reduce<ScoredFinish | null>((best, finish) => (
     best === null || finish.settledAt.getTime() > best.settledAt.getTime()
       || (finish.settledAt.getTime() === best.settledAt.getTime() && finish.contestId > best.contestId)
       ? finish

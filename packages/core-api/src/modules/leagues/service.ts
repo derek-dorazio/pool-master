@@ -5,17 +5,20 @@
 import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
+  ChampionshipProfileRepository,
   LeagueJoinTransaction,
   LeagueMembershipRepository,
   LeagueRepository,
   LeagueSearchFilters,
+  PointsProfileRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
 import type {
   League,
   LeagueMembership,
+  PointsProfilePlace,
 } from '@poolmaster/shared/domain';
-import { ACTIVE_LEAGUE_CONTEST_STATUSES, CupPointsScale, LeagueIconKey, LeagueMembershipStatus, LeagueRole, PlanFeature } from '@poolmaster/shared/domain';
+import { ACTIVE_LEAGUE_CONTEST_STATUSES, customPointsProblem, LeagueIconKey, LeagueMembershipStatus, LeagueRole, PlanFeature } from '@poolmaster/shared/domain';
 import { PlanFeatureNotIncludedError } from '../plans/plan-feature-error';
 import { deleteContestConfigurations, lockContestRows } from '../../adapters';
 import { ensureDefaultSquadForLeagueMember } from '../squads/default-squad';
@@ -51,8 +54,11 @@ export interface UpdateLeagueDetailsInput {
 
 export interface UpdateLeagueCupSettingsInput {
   cupName: string;
-  cupPointsScale: CupPointsScale;
-  cupCustomPoints: number[];
+  /** A profile the league can pick, or null with `customPoints`. */
+  platformPointsProfileId: string | null;
+  /** The league's own points by place, or null with a picked profile. */
+  customPoints: PointsProfilePlace[] | null;
+  platformChampionshipProfileId: string;
   hallOfLameVisible: boolean;
 }
 
@@ -86,6 +92,8 @@ export interface LeagueServiceDeps {
   /** Writes a new league, its commissioner and their team together (#2405). */
   joins: LeagueJoinTransaction;
   users: UserRepository;
+  pointsProfiles: PointsProfileRepository;
+  championshipProfiles: Pick<ChampionshipProfileRepository, 'findByIds'>;
   prisma?: PrismaClient;
   logger?: FastifyBaseLogger;
 }
@@ -379,13 +387,13 @@ export class LeagueService {
   }
 
   /**
-   * The league's championship settings (#841, #863, #873): its name, points table and whether
-   * the record book shows its Hall of Lame, replaced together. CUSTOM needs its list, and no other scale takes one. Cups score on read, so they
-   * follow the new table at once; the championship keeps what each contest earned at settlement.
-   */
-  /**
-   * Saves the championship settings. `features` are the league's plan features: switching the
-   * Hall of Lame belongs to the record book, so without RECORD_BOOK it must stay as it is.
+   * Saves the championship settings (#841, #863, #873, #2035): its name, points profile,
+   * championship profile and whether the record book shows its Hall of Lame, replaced together.
+   * The points are a profile the league can pick or its own custom points, which become the
+   * league's own profile; an own profile it no longer names, and nothing froze, is removed. Open
+   * cups and the open year score on read, so they follow at once; a crowned cup and a closed year
+   * keep the profiles they froze. `features` are the league's plan features: switching the Hall
+   * of Lame belongs to the record book, so without RECORD_BOOK it must stay as it is.
    */
   async updateCupSettings(
     leagueId: string,
@@ -394,7 +402,12 @@ export class LeagueService {
   ): Promise<League> {
     this.logger?.debug({
       action: 'league.updateCupSettings.enter',
-      data: { leagueId, cupPointsScale: updates.cupPointsScale, customPlaces: updates.cupCustomPoints.length },
+      data: {
+        leagueId,
+        platformPointsProfileId: updates.platformPointsProfileId,
+        customPlaces: updates.customPoints?.length ?? null,
+        platformChampionshipProfileId: updates.platformChampionshipProfileId,
+      },
     }, 'Updating league cup settings');
     const league = await this.deps.leagues.findById(leagueId);
     if (!league) {
@@ -412,29 +425,65 @@ export class LeagueService {
       this.logger?.warn({ action: 'league.updateCupSettings.hallOfLameNotInPlan', data: { leagueId } }, 'Rejected a Hall of Lame switch the league\'s plan lacks');
       throw new PlanFeatureNotIncludedError(PlanFeature.RECORD_BOOK);
     }
-    const isCustom = updates.cupPointsScale === CupPointsScale.CUSTOM;
-    if (isCustom !== updates.cupCustomPoints.length > 0) {
+    const [championshipProfiles, pointsProfileId] = await Promise.all([
+      this.deps.championshipProfiles.findByIds([updates.platformChampionshipProfileId]),
+      this.pickedPointsProfileId(leagueId, updates),
+    ]);
+    if (championshipProfiles.length === 0) {
       this.logger?.warn({
-        action: 'league.updateCupSettings.customPointsInvalid',
-        data: { leagueId, cupPointsScale: updates.cupPointsScale, customPlaces: updates.cupCustomPoints.length },
-      }, 'Rejected cup settings with custom points that do not fit the scale');
-      throw new LeagueOperationError(
-        isCustom ? 'A custom points table needs points for at least 1st place' : 'Only a custom points table takes its own points',
-        'CUP_CUSTOM_POINTS_INVALID',
-      );
+        action: 'league.updateCupSettings.championshipProfileNotFound',
+        data: { leagueId, platformChampionshipProfileId: updates.platformChampionshipProfileId },
+      }, 'Rejected cup settings naming no championship profile');
+      throw new LeagueOperationError('That championship profile does not exist.', 'CHAMPIONSHIP_PROFILE_NOT_FOUND', 422);
     }
 
     const updatedLeague = await this.deps.leagues.update(leagueId, {
       cupName: updates.cupName.trim(),
-      cupPointsScale: updates.cupPointsScale,
-      cupCustomPoints: updates.cupCustomPoints,
+      platformPointsProfileId: pointsProfileId,
+      platformChampionshipProfileId: updates.platformChampionshipProfileId,
       hallOfLameVisible: updates.hallOfLameVisible,
     });
+    // The league's own profile it just stopped naming: gone unless a crowned cup or closed year froze it.
+    if (league.platformPointsProfileId !== pointsProfileId) {
+      const stillNamedBy = await this.deps.pointsProfiles.deleteUnlessUsed(league.platformPointsProfileId);
+      this.logger?.debug({
+        action: 'league.updateCupSettings.previousProfile',
+        data: { leagueId, previousProfileId: league.platformPointsProfileId, stillNamedBy },
+      }, 'Settled the points profile the league stopped naming');
+    }
     this.logger?.info({
       action: 'league.updateCupSettings.success',
-      data: { leagueId, cupPointsScale: updates.cupPointsScale, hallOfLameVisible: updates.hallOfLameVisible },
+      data: {
+        leagueId,
+        platformPointsProfileId: pointsProfileId,
+        platformChampionshipProfileId: updates.platformChampionshipProfileId,
+        hallOfLameVisible: updates.hallOfLameVisible,
+      },
     }, 'Updated league cup settings');
     return updatedLeague;
+  }
+
+  /** The points profile the settings name: a profile the league can pick, or its own custom points. */
+  private async pickedPointsProfileId(leagueId: string, updates: UpdateLeagueCupSettingsInput): Promise<string> {
+    const { platformPointsProfileId, customPoints } = updates;
+    if (customPoints !== null && platformPointsProfileId === null) {
+      const problem = customPointsProblem(customPoints);
+      if (problem !== null) {
+        this.logger?.warn({ action: 'league.updateCupSettings.customPointsInvalid', data: { leagueId, customPlaces: customPoints.length } }, 'Rejected custom points that are not a points table');
+        throw new LeagueOperationError(problem, 'CUP_CUSTOM_POINTS_INVALID');
+      }
+      return (await this.deps.pointsProfiles.findOrCreateForLeague(leagueId, customPoints)).id;
+    }
+    if (platformPointsProfileId !== null && customPoints === null) {
+      const pickable = await this.deps.pointsProfiles.findForLeague(leagueId);
+      if (!pickable.some((profile) => profile.id === platformPointsProfileId)) {
+        this.logger?.warn({ action: 'league.updateCupSettings.pointsProfileNotAllowed', data: { leagueId, platformPointsProfileId } }, 'Rejected a points profile the league cannot pick');
+        throw new LeagueOperationError('That points profile is not one this league can pick.', 'POINTS_PROFILE_NOT_ALLOWED', 422);
+      }
+      return platformPointsProfileId;
+    }
+    this.logger?.warn({ action: 'league.updateCupSettings.customPointsInvalid', data: { leagueId } }, 'Rejected cup settings naming both or neither of a profile and custom points');
+    throw new LeagueOperationError('Pick a points profile or give custom points, not both.', 'CUP_CUSTOM_POINTS_INVALID');
   }
 
   async deleteInactiveLeague(

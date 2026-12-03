@@ -139,7 +139,8 @@ export type SharedEnums = {
   EmailSkipReason: Enums.EmailSkipReason;
   EmailSuppressionReason: Enums.EmailSuppressionReason;
   EventEmailDelivery: Enums.EventEmailDelivery;
-  CupPointsScale: Enums.CupPointsScale;
+  PointsProfileKind: Enums.PointsProfileKind;
+  ChampionshipCounting: Enums.ChampionshipCounting;
   CupContestCount: Enums.CupContestCount;
   ContestResultCount: Enums.ContestResultCount;
   CupStatus: Enums.CupStatus;
@@ -198,6 +199,10 @@ export type DisplayStringsModule = {
   readonly scoringProfile: ProfileDisplayStrings;
   /** A rating profile (#2028). */
   readonly ratingProfile: ProfileDisplayStrings;
+  /** A platform points profile (#2035); a league's own custom points have no code and no entry. */
+  readonly pointsProfile: ProfileDisplayStrings;
+  /** A championship profile (#2035): which finishes the championship counts. */
+  readonly championshipProfile: ProfileDisplayStrings;
 };
 
 /** What a profile is called on screen and one line on what it does for a contest, by profile code. */
@@ -207,4 +212,4 @@ export type ProfileDisplayStrings = { readonly [code: string]: ProfileDisplayEnt
 export type ProfileDisplayEntry = { readonly name: string; readonly description: string; readonly help?: string };
 
 /** The module sections keyed by a platform profile's code. */
-export type ProfileDisplaySection = 'tierProfile' | 'pricingProfile' | 'scoringProfile' | 'ratingProfile';
+export type ProfileDisplaySection = 'tierProfile' | 'pricingProfile' | 'scoringProfile' | 'ratingProfile' | 'pointsProfile' | 'championshipProfile';

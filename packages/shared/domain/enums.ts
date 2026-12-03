@@ -2877,20 +2877,30 @@ export type EventEmailDelivery = (typeof EventEmailDelivery)[keyof typeof EventE
 export const EventEmailDeliveryOrder = alphabeticalOrder('EventEmailDelivery');
 
 /**
- * The league's points table for cups and the championship (#841): what each finishing place in a
- * contest earns. STANDARD 100, 80, 65 ... down to 5 for every place after 20th; TOP_TEN 25, 18,
- * 15 ... 1 and nothing after 10th; FIELD_BEATEN one point per entry finished behind, plus one;
- * CUSTOM the commissioner's own list, places past it scoring nothing.
+ * How a points profile scores a place (#2035). TABLE: each place's points from the profile's place
+ * rows, then its `pointsAfterTable` for every place after them. FIELD_BEATEN: one point for every
+ * ranked entry finished behind, plus one for finishing.
  */
-export const CupPointsScale = {
-  STANDARD: 'STANDARD',
-  TOP_TEN: 'TOP_TEN',
+export const PointsProfileKind = {
+  TABLE: 'TABLE',
   FIELD_BEATEN: 'FIELD_BEATEN',
-  CUSTOM: 'CUSTOM',
 } as const;
-export type CupPointsScale = (typeof CupPointsScale)[keyof typeof CupPointsScale];
+export type PointsProfileKind = (typeof PointsProfileKind)[keyof typeof PointsProfileKind];
 /** No natural order: A to Z by its display strings. */
-export const CupPointsScaleOrder = alphabeticalOrder('CupPointsScale');
+export const PointsProfileKindOrder = alphabeticalOrder('PointsProfileKind');
+
+/**
+ * Which finishes a league championship counts (#2035). ALL_FINISHES: every contest's.
+ * CUP_CONTESTS: only those of contests that count in a sports league cup. Medals, records and the
+ * Hall of Lame count every finish whichever it is.
+ */
+export const ChampionshipCounting = {
+  ALL_FINISHES: 'ALL_FINISHES',
+  CUP_CONTESTS: 'CUP_CONTESTS',
+} as const;
+export type ChampionshipCounting = (typeof ChampionshipCounting)[keyof typeof ChampionshipCounting];
+/** No natural order: A to Z by its display strings. */
+export const ChampionshipCountingOrder = alphabeticalOrder('ChampionshipCounting');
 
 /**
  * Whether one contest of a cup's season and sports league counts toward it (#841). COUNTED: it is

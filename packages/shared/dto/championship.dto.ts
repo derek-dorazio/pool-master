@@ -1,11 +1,16 @@
 /**
  * The league championship (#863): every counted contest of every sport, in its championship year
  * (its Season's year, #2021), named by the league's cup name ("2026 Derek's Pool Cup"). Each squad's
- * finish is stored at settlement with the points it earned then.
+ * finish is stored at settlement; its points are worked out from the year's points profile (#2035).
  */
 import { z } from 'zod';
 import {
+  CHAMPIONSHIP_MATRIX_PLACES,
+  ChampionshipCounting,
   ChampionshipTile,
+  CUSTOM_POINTS_MAX,
+  CUSTOM_POINTS_MAX_PLACES,
+  PointsProfileKind,
   SlotKind,
   TeamIconKey,
   type TeamIconKey as TeamIconKeyValue,
@@ -30,7 +35,7 @@ export const ChampionshipStandingRowDtoSchema = z.object({
   tied: z.boolean().describe('Whether another squad shares this place.'),
   displayPosition: z.string().describe('The place as shown: "T2" for a shared 2nd.'),
   points: z.number().int().describe('Points in tenths of a point: 725 is 72.5. Show to one decimal.'),
-  finishes: z.array(z.number().int()).length(10).describe('The finish matrix row: how many counted contests the squad finished 1st, 2nd ... 10th in; index 0 counts 1sts.'),
+  finishes: z.array(z.number().int()).length(CHAMPIONSHIP_MATRIX_PLACES).describe('The finish matrix row: how many counted contests the squad finished 1st, 2nd ... 10th in; index 0 counts 1sts. Its length is the championship\'s `matrixPlaces`.'),
   podiums: z.number().int().describe('Counted contests finished 1st, 2nd or 3rd.'),
   topTens: z.number().int().describe('Counted contests finished in the top ten.'),
   played: z.number().int().describe('Counted contests the squad placed in.'),
@@ -53,6 +58,7 @@ export const ChampionshipDtoSchema = z.object({
   isOver: z.boolean().describe('True once the league\'s year is closed (#2021): every contest in it final and every Season slot of it played. The standings are then final and 1st is the champion. False while it is open: 1st is the leader.'),
   contestsCounted: z.number().int().describe('Counted contests that went final in the year.'),
   contestsToGo: z.number().int().describe('For the current year, the league\'s open and live contests that will count once final; 0 for any other year.'),
+  matrixPlaces: z.number().int().describe('How many places the finish matrix has columns for (1st to 10th), the length of each standing\'s `finishes`.'),
   standings: z.array(ChampionshipStandingRowDtoSchema).describe('Best first; squads sharing a place in name order.'),
   tiles: z.array(ChampionshipTileDtoSchema).describe('The medal tiles, in display order: 1sts, 2nds, 3rds, podiums, top tens, played.'),
 }).describe('One year of the league championship.');
@@ -104,6 +110,44 @@ const ChampionshipCalendarResponseSchema = z.object({
 }).describe('The league\'s championship years, open and closed, and the one it is in now (#2021).');
 export type ChampionshipCalendarResponse = z.infer<typeof ChampionshipCalendarResponseSchema>;
 
+export const PointsProfilePlaceDtoSchema = z.object({
+  place: z.number().int().min(1).describe('The finishing place, 1 best.'),
+  points: z.number().int().min(0).describe('Whole points the place earns.'),
+}).describe('What one place earns on a points profile.');
+export type PointsProfilePlaceDto = z.infer<typeof PointsProfilePlaceDtoSchema>;
+
+export const PointsProfileDtoSchema = z.object({
+  id: z.uuid(),
+  code: z.string().nullable().describe('A platform profile\'s key, such as STANDARD, which its display strings are keyed by; null for the league\'s own custom points.'),
+  kind: z.enum(PointsProfileKind).describe('TABLE: each place\'s points from `places`, then `pointsAfterTable` for every place after them. FIELD_BEATEN: one point per entry finished behind, plus one.'),
+  pointsAfterTable: z.number().int().describe('A TABLE profile\'s points for every place after `places`: 5 on Standard, else 0.'),
+  places: z.array(PointsProfilePlaceDtoSchema).describe('A TABLE profile\'s places, 1st first; empty for FIELD_BEATEN.'),
+  preview: z.array(PointsProfilePlaceDtoSchema).describe('What the first places earn, 1st first, in a field of the list\'s `previewEntryCount`: the settings preview.'),
+}).describe('A points profile: a table of what each finishing place earns in cups and the championship. Profiles never change; a league\'s custom points are a profile of its own, made new on each change.');
+export type PointsProfileDto = z.infer<typeof PointsProfileDtoSchema>;
+
+export const ChampionshipProfileDtoSchema = z.object({
+  id: z.uuid(),
+  code: z.string().describe('The profile\'s key, such as ALL_CONTESTS, which its display strings are keyed by.'),
+  counting: z.enum(ChampionshipCounting).describe('Which finishes the championship counts: every contest\'s, or only those of contests that count in a sports league cup.'),
+  countedContestCount: z.number().int().describe('How many of the year\'s final contests the championship would count under this profile: the "12" of "12 of 15 contests".'),
+}).describe('A championship profile: which finishes the league championship counts. Medals, records and the Hall of Lame count every finish whichever is picked.');
+export type ChampionshipProfileDto = z.infer<typeof ChampionshipProfileDtoSchema>;
+
+export const ChampionshipProfilesResponseSchema = z.object({
+  pointsProfiles: z.array(PointsProfileDtoSchema).describe('What the league can pick: every platform profile, then its own custom points when it is on them.'),
+  championshipProfiles: z.array(ChampionshipProfileDtoSchema).describe('Every championship profile.'),
+  finalContestCount: z.number().int().describe('The year\'s final contests that can count in the championship (squares never do): the "15" of "12 of 15 contests".'),
+  previewEntryCount: z.number().int().describe('The field each profile\'s preview is scored in, since FIELD_BEATEN\'s points depend on how many entered.'),
+  customPointsMaxPlaces: z.number().int().describe(`The most places custom points can list (${String(CUSTOM_POINTS_MAX_PLACES)}); a save with more is refused with 400.`),
+  customPointsMax: z.number().int().describe(`The most whole points one place can earn on custom points (${String(CUSTOM_POINTS_MAX)}); a save above it is refused with 400.`),
+}).describe('The league\'s choices for its championship settings: the points profiles and championship profiles it can pick, with what each covers this year, and the bounds custom points must keep.');
+export type ChampionshipProfilesResponse = z.infer<typeof ChampionshipProfilesResponseSchema>;
+
+registerSchema('PointsProfilePlaceDto', PointsProfilePlaceDtoSchema);
+registerSchema('PointsProfileDto', PointsProfileDtoSchema);
+registerSchema('ChampionshipProfileDto', ChampionshipProfileDtoSchema);
+registerSchema('ChampionshipProfilesResponse', ChampionshipProfilesResponseSchema);
 registerSchema('ChampionshipSquadDto', ChampionshipSquadDtoSchema);
 registerSchema('ChampionshipStandingRowDto', ChampionshipStandingRowDtoSchema);
 registerSchema('ChampionshipTileDto', ChampionshipTileDtoSchema);
