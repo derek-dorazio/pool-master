@@ -42,10 +42,10 @@ interface OldCup { leagueId: string; year: number; scale: Scale; customPoints: n
 class Rollback extends Error {}
 
 interface Migrated {
-  leagues: Record<string, { points: string; championship: string }>;
-  profiles: Record<string, { code: string | null; owner: string | null; places: number[] }>;
-  cups: Record<string, string | null>;
-  closedYears: Record<string, { points: string; championship: string }>;
+  leagues: Partial<Record<string, { points: string; championship: string }>>;
+  profiles: Partial<Record<string, { code: string | null; owner: string | null; places: number[] }>>;
+  cups: Partial<Record<string, string | null>>;
+  closedYears: Partial<Record<string, { points: string; championship: string }>>;
   columnsLeft: string[];
 }
 
@@ -147,10 +147,10 @@ describe('the points and championship profiles migration', () => {
 
     const migrated = await migrate([custom], cups, [custom.id]);
 
-    const own = Object.entries(migrated.profiles).filter(([, profile]) => profile.owner === custom.id);
+    const own = Object.values(migrated.profiles).filter((profile) => profile?.owner === custom.id);
     const leagueProfile = migrated.leagues[custom.id]?.points;
-    expect(own.map(([, profile]) => profile.places).sort()).toEqual([[10, 5], [7, 3]]);
-    expect(own.every(([, profile]) => profile.code === null)).toBe(true);
+    expect(own.map((profile) => profile?.places.join(', ') ?? '').sort((left, right) => left.localeCompare(right))).toEqual(['10, 5', '7, 3']);
+    expect(own.every((profile) => profile?.code === null)).toBe(true);
     expect(migrated.profiles[leagueProfile ?? '']?.places).toEqual([10, 5]);
     expect(migrated.cups[`${custom.id}:2025`]).toBe(leagueProfile);
     expect(migrated.profiles[migrated.cups[`${custom.id}:2024`] ?? '']).toMatchObject({ owner: custom.id, places: [7, 3] });

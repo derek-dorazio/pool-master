@@ -2549,6 +2549,114 @@
       "key": "findSeriesContests",
       "now": 0,
       "reason": "retired by #2024"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CupPointsScale",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "STANDARD_POINTS",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "TOP_TEN_POINTS",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "cupCustomPoints",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "crownedPointsScale",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "crownedCustomPoints",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "leaguePointsTable",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "cupPlacePoints",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "cupFinishPoints",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CUP_CUSTOM_POINTS_MAX",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CUP_CUSTOM_POINTS_MAX_PLACES",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "POINTS_PREVIEW_FIELD",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CUP_POINTS_SCALES",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CUP_POINTS_SCALE_COPY",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "describePointsTable",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "previewPoints",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "FINISH_MATRIX_PLACES",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/dead-exports.json",
+      "key": "own:packages/shared/dto/championship.dto.ts",
+      "now": 6,
+      "reason": "#2035: ChampionshipProfilesResponseSchema is exported for the profiles query-scaling test, as the file's other response schemas are"
     }
   ]
 }

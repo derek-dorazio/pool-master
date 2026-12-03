@@ -27,12 +27,13 @@ import {
   buildCup,
   buildCupContest,
   buildCupStanding,
+  buildChampionshipProfiles,
   buildRunningChampionship,
   buildRunningCup,
   buildRunningCupProjection,
 } from './test/fixtures';
 
-const { crownCupMock, getChampionshipCalendarMock, getChampionshipMock, getHistorySummaryMock, getCupProjectionMock, getCupSquadPointsMock, getCurrentUserMock, getLeagueByCodeMock, getYearReviewMock, listChampionshipYearsMock, listContestResultsMock, listCupSeasonsMock, listCupsMock, listPerpetualTrophiesMock, listRecordsMock, refreshTokenMock, sendYearReviewMock } = vi.hoisted(() => ({
+const { crownCupMock, getChampionshipCalendarMock, getChampionshipMock, getHistorySummaryMock, getCupProjectionMock, getCupSquadPointsMock, getCurrentUserMock, getLeagueByCodeMock, getYearReviewMock, listChampionshipProfilesMock, listChampionshipYearsMock, listContestResultsMock, listCupSeasonsMock, listCupsMock, listPerpetualTrophiesMock, listRecordsMock, refreshTokenMock, sendYearReviewMock } = vi.hoisted(() => ({
   crownCupMock: vi.fn(),
   getChampionshipCalendarMock: vi.fn(),
   getChampionshipMock: vi.fn(),
@@ -42,6 +43,7 @@ const { crownCupMock, getChampionshipCalendarMock, getChampionshipMock, getHisto
   getCurrentUserMock: vi.fn(),
   getLeagueByCodeMock: vi.fn(),
   getYearReviewMock: vi.fn(),
+  listChampionshipProfilesMock: vi.fn(),
   listChampionshipYearsMock: vi.fn(),
   listContestResultsMock: vi.fn(),
   listCupSeasonsMock: vi.fn(),
@@ -62,6 +64,7 @@ bindApiMocks({
   getLeagueByCode: getLeagueByCodeMock,
   getUser: getCurrentUserMock,
   getYearReview: getYearReviewMock,
+  listChampionshipProfiles: listChampionshipProfilesMock,
   listChampionshipYears: listChampionshipYearsMock,
   listContestResults: listContestResultsMock,
   listCupSeasons: listCupSeasonsMock,
@@ -119,6 +122,7 @@ function primeViewer(
   getCupProjectionMock.mockResolvedValue(apiSuccess({ projection: buildRunningCupProjection() }));
   listChampionshipYearsMock.mockResolvedValue(apiSuccess({ years: [{ year: 2026, isOver: false, leaders: [] }, { year: 2024, isOver: true, leaders: [] }] }));
   getChampionshipCalendarMock.mockResolvedValue(apiSuccess(buildChampionshipCalendar()));
+  listChampionshipProfilesMock.mockResolvedValue(apiSuccess(buildChampionshipProfiles()));
   listCupSeasonsMock.mockResolvedValue(apiSuccess({ seasonYears: [2026, 2025] }));
   getChampionshipMock.mockResolvedValue(apiSuccess({ championship }));
   listContestResultsMock.mockResolvedValue(apiSuccess({ contests: YEAR_CONTESTS }));
@@ -201,7 +205,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-  for (const mock of [crownCupMock, getChampionshipCalendarMock, getChampionshipMock, getHistorySummaryMock, getCupProjectionMock, getCupSquadPointsMock, getCurrentUserMock, getLeagueByCodeMock, getYearReviewMock, listChampionshipYearsMock, listCupSeasonsMock, listCupsMock, listPerpetualTrophiesMock, listRecordsMock, refreshTokenMock, sendYearReviewMock]) {
+  for (const mock of [crownCupMock, getChampionshipCalendarMock, getChampionshipMock, getHistorySummaryMock, getCupProjectionMock, getCupSquadPointsMock, getCurrentUserMock, getLeagueByCodeMock, getYearReviewMock, listChampionshipProfilesMock, listChampionshipYearsMock, listCupSeasonsMock, listCupsMock, listPerpetualTrophiesMock, listRecordsMock, refreshTokenMock, sendYearReviewMock]) {
     mock.mockReset();
   }
 });
@@ -327,7 +331,7 @@ describe('Championships › Championship', () => {
     expect(row.getByText('Yours')).toBeInTheDocument();
     expect(screen.getByTestId('championship-progress')).toHaveTextContent('3 contests final');
     fireEvent.click(within(screen.getByRole('region', { name: 'Finishes in 2026' })).getByRole('button', { name: 'How this section works' }));
-    expect(screen.getByText(/Points table: Standard\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Points: Standard\. Contests counted: All contests\./)).toBeInTheDocument();
   });
 
   it('narrows the standings to the squads whose name matches the search', async () => {

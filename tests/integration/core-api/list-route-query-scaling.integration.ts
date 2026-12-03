@@ -16,6 +16,7 @@ import {
   teardownIntegrationTests,
 } from '../helpers';
 import {
+  ChampionshipProfilesResponseSchema,
   ChampionshipResponseSchema,
   ChampionshipYearListResponseSchema,
   ContestListResponseSchema,
@@ -427,6 +428,15 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
       },
       call: ({ league, cup, commissioner }) => get(`/api/v1/leagues/${league.id}/cups/${cup.id}`, commissioner),
       rowsShown: (response) => okBody(response, CupResponseSchema).cup.standings.length,
+    });
+  });
+
+  it("GET a league's championship profiles: the same statements for 2 final contests counted as for 20", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/championship/profiles',
+      seed: (contestsPerYear) => seedTrophyRoom({ years: 1, contestsPerYear }),
+      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/championship/profiles?year=${String(LAST_SEEDED_YEAR)}`, commissioner),
+      rowsShown: (response) => okBody(response, ChampionshipProfilesResponseSchema).finalContestCount,
     });
   });
 

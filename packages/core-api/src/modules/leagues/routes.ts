@@ -208,7 +208,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
       tags: ['Leagues'],
       summary: 'Update the league\'s championship settings',
       description:
-        `Allows a commissioner to set an active league's championship name and points table (#841, #863) in one request. Cups score on read, so they follow the new table at once; the championship keeps the points each contest earned when it went final. 400 CUP_CUSTOM_POINTS_INVALID when CUSTOM has no points or another scale sends some; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league. ${describePlanFeatureGate([PlanFeature.CUP_SETTINGS])} Changing hallOfLameVisible also needs RECORD_BOOK, the same 403 otherwise.`,
+        `Allows a commissioner to set an active league's championship name, points profile and championship profile (#841, #2035) in one request. Send platformPointsProfileId to pick a platform profile or the league's own, or customPoints (1st place first) for the league's own custom points, never both. Open cups and the open championship year score on read, so they follow the new profiles at once; crowned cups and closed years keep the profiles they froze. 400 CUP_CUSTOM_POINTS_INVALID when neither or both are sent, or the custom points are out of range or rise; 422 POINTS_PROFILE_NOT_ALLOWED for a profile the league cannot pick; 422 CHAMPIONSHIP_PROFILE_NOT_FOUND for an unknown championship profile; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league. ${describePlanFeatureGate([PlanFeature.CUP_SETTINGS])} Changing hallOfLameVisible also needs RECORD_BOOK, the same 403 otherwise.`,
       operationId: 'updateLeagueCupSettings',
       body: schemaRef('UpdateLeagueCupSettingsRequest'),
       response: {
@@ -217,6 +217,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
+        422: schemaRef('ErrorEnvelope'),
       },
     },
     preHandler: [requireCommissioner(membershipRepo), requirePlanFeatures(opts.planEntitlements, [PlanFeature.CUP_SETTINGS])],

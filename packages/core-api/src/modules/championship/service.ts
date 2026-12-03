@@ -108,7 +108,7 @@ export interface ChampionshipServiceDeps {
 }
 
 /** A championship profile, with how many of a year's final contests it counts. */
-export interface ChampionshipProfileChoiceView {
+interface ChampionshipProfileChoiceView {
   profile: ChampionshipProfile;
   countedContestCount: number;
 }
@@ -132,7 +132,7 @@ export interface ChampionshipScoring {
 }
 
 /** A finish as a championship year counts it: with its points, or left out when its profile does not count it. */
-export type ScoredFinish = SettledContestSquadFinish & { points: number };
+type ScoredFinish = SettledContestSquadFinish & { points: number };
 
 /** Owns the league championship: the one writer of each squad's stored finish, at settlement. */
 export class ChampionshipService {
@@ -322,7 +322,7 @@ export class ChampionshipService {
  * The finishes each one's year counts, with their points (`countedChampionshipFinishes`), in the
  * order read. The one place the championship scores a finish.
  */
-export function scoreFinishes(scoring: ChampionshipScoring, finishes: readonly SettledContestSquadFinish[]): ScoredFinish[] {
+function scoreFinishes(scoring: ChampionshipScoring, finishes: readonly SettledContestSquadFinish[]): ScoredFinish[] {
   return finishes.flatMap((finish) => countedChampionshipFinishes(scoring.profilesOf(finish.championshipYear), [finish], scoring.cupContestIds));
 }
 

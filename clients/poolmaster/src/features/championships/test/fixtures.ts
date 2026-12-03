@@ -1,4 +1,4 @@
-import type { ChampionshipCalendarResponse, ChampionshipDto, ChampionshipStandingRowDto, ContestResultSummaryDto, CupContestRowDto, CupDto, CupProjectionDto, CupStandingRowDto, SquadChampionshipDto, SquadCupDto, SquadHistoryDto, SquadYearDto } from '@/lib/api';
+import type { ChampionshipCalendarResponse, ChampionshipDto, ChampionshipProfilesResponse, ChampionshipStandingRowDto, ContestResultSummaryDto, CupContestRowDto, CupDto, CupProjectionDto, CupStandingRowDto, SquadChampionshipDto, SquadCupDto, SquadHistoryDto, SquadYearDto } from '@/lib/api';
 
 /** A cup standings row; points in tenths. */
 export function buildCupStanding(overrides: Partial<CupStandingRowDto> = {}): CupStandingRowDto {
@@ -140,6 +140,7 @@ export function buildRunningChampionship(overrides: Partial<ChampionshipDto> = {
     isOver: false,
     contestsCounted: 3,
     contestsToGo: 2,
+    matrixPlaces: 10,
     standings: [
       buildChampionshipStanding({
         ...bandits, position: 1, tied: false, displayPosition: '1', points: 2450,
@@ -289,4 +290,52 @@ export function buildChampionshipCalendar(overrides: Partial<ChampionshipCalenda
     ],
     ...overrides,
   };
+}
+
+/** A points profile's places, 1st first. */
+function placesOf(points: readonly number[]) {
+  return points.map((value, index) => ({ place: index + 1, points: value }));
+}
+
+/**
+ * What the championship settings pick from, as the API lists it: the three platform points
+ * profiles with their previews, both championship profiles, and 2026's five final contests, of
+ * which Cup contests counts three.
+ */
+export function buildChampionshipProfiles(overrides: Partial<ChampionshipProfilesResponse> = {}): ChampionshipProfilesResponse {
+  return {
+    pointsProfiles: [
+      { id: 'a0000000-0000-4000-8000-000000000003', code: 'FIELD_BEATEN', kind: 'FIELD_BEATEN', pointsAfterTable: 0, places: [], preview: placesOf([12, 11, 10, 9, 8, 7, 6, 5, 4, 3]) },
+      {
+        id: 'a0000000-0000-4000-8000-000000000001',
+        code: 'STANDARD',
+        kind: 'TABLE',
+        pointsAfterTable: 5,
+        places: placesOf([100, 80, 65, 55, 48, 42, 37, 33, 30, 27, 25, 23, 21, 19, 17, 15, 13, 11, 9, 7]),
+        preview: placesOf([100, 80, 65, 55, 48, 42, 37, 33, 30, 27]),
+      },
+      {
+        id: 'a0000000-0000-4000-8000-000000000002',
+        code: 'TOP_TEN',
+        kind: 'TABLE',
+        pointsAfterTable: 0,
+        places: placesOf([25, 18, 15, 12, 10, 8, 6, 4, 2, 1]),
+        preview: placesOf([25, 18, 15, 12, 10, 8, 6, 4, 2, 1]),
+      },
+    ],
+    championshipProfiles: [
+      { id: 'b0000000-0000-4000-8000-000000000001', code: 'ALL_CONTESTS', counting: 'ALL_FINISHES', countedContestCount: 5 },
+      { id: 'b0000000-0000-4000-8000-000000000002', code: 'CUP_CONTESTS', counting: 'CUP_CONTESTS', countedContestCount: 3 },
+    ],
+    finalContestCount: 5,
+    previewEntryCount: 12,
+    customPointsMaxPlaces: 50,
+    customPointsMax: 1000,
+    ...overrides,
+  };
+}
+
+/** A league's own custom points, as the profiles list ends with them while the league is on them. */
+export function buildCustomPointsProfile(points: readonly number[], id = 'custom-profile-1') {
+  return { id, code: null, kind: 'TABLE' as const, pointsAfterTable: 0, places: placesOf(points), preview: placesOf([...points, ...Array.from({ length: Math.max(0, 10 - points.length) }, () => 0)]).slice(0, 10) };
 }

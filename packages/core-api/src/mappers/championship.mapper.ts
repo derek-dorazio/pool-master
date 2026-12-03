@@ -84,7 +84,7 @@ export function toChampionshipCalendarResponse(calendar: ChampionshipCalendar): 
 }
 
 /** A points profile with its settings preview (#2035). */
-export function toPointsProfileDto(profile: PointsProfile): PointsProfileDto {
+function toPointsProfileDto(profile: PointsProfile): PointsProfileDto {
   return {
     id: profile.id,
     code: profile.code,

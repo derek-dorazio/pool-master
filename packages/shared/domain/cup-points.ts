@@ -17,7 +17,7 @@ export const CUSTOM_POINTS_MAX_PLACES = 50;
 /** The most whole points one place can earn on a league's custom points. */
 export const CUSTOM_POINTS_MAX = 1000;
 /** How many places a points profile's preview shows. */
-export const POINTS_PREVIEW_PLACES = 10;
+const POINTS_PREVIEW_PLACES = 10;
 /** The ranked field a preview scores FIELD_BEATEN on, since its points depend on how many entered. */
 export const POINTS_PREVIEW_ENTRY_COUNT = 12;
 
@@ -76,7 +76,6 @@ export function customPointsProblem(places: readonly PointsProfilePlace[]): stri
     if (!Number.isInteger(row.points) || row.points < 0 || row.points > CUSTOM_POINTS_MAX) {
       return `Each place earns a whole number of points from 0 to ${String(CUSTOM_POINTS_MAX)}.`;
     }
-    // poolmaster-allow-position: the place above, in place order.
     const above = index === 0 ? undefined : sorted.at(index - 1);
     if (above !== undefined && row.points > above.points) return 'A place never earns more than the place above it.';
   }

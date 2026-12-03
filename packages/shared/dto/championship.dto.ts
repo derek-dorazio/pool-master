@@ -114,9 +114,8 @@ export const PointsProfilePlaceDtoSchema = z.object({
   place: z.number().int().min(1).describe('The finishing place, 1 best.'),
   points: z.number().int().min(0).describe('Whole points the place earns.'),
 }).describe('What one place earns on a points profile.');
-export type PointsProfilePlaceDto = z.infer<typeof PointsProfilePlaceDtoSchema>;
 
-export const PointsProfileDtoSchema = z.object({
+const PointsProfileDtoSchema = z.object({
   id: z.uuid(),
   code: z.string().nullable().describe('A platform profile\'s key, such as STANDARD, which its display strings are keyed by; null for the league\'s own custom points.'),
   kind: z.enum(PointsProfileKind).describe('TABLE: each place\'s points from `places`, then `pointsAfterTable` for every place after them. FIELD_BEATEN: one point per entry finished behind, plus one.'),
@@ -126,7 +125,7 @@ export const PointsProfileDtoSchema = z.object({
 }).describe('A points profile: a table of what each finishing place earns in cups and the championship. Profiles never change; a league\'s custom points are a profile of its own, made new on each change.');
 export type PointsProfileDto = z.infer<typeof PointsProfileDtoSchema>;
 
-export const ChampionshipProfileDtoSchema = z.object({
+const ChampionshipProfileDtoSchema = z.object({
   id: z.uuid(),
   code: z.string().describe('The profile\'s key, such as ALL_CONTESTS, which its display strings are keyed by.'),
   counting: z.enum(ChampionshipCounting).describe('Which finishes the championship counts: every contest\'s, or only those of contests that count in a sports league cup.'),
