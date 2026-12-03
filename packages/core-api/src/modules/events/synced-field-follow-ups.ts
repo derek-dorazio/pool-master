@@ -55,13 +55,12 @@ export class SyncedFieldFollowUps {
     const slate = await this.deps.providerGames.afterFieldLoad({
       ...ref,
       ...(payload.games !== undefined && { games: payload.games.map((game) => ({ ...game, scheduledAt: dateOrNull(game.scheduledAt) })) }),
-      ...(payload.bracket !== undefined && { bracket: payload.bracket.map((match) => ({ ...match, scheduledAt: dateOrNull(match.scheduledAt) })) }),
     });
     const valuation = await this.deps.valuation.afterFieldLoad(ref);
     const { stats, warnings: valuationWarnings } = fieldValuationReport(valuation);
     // The slate answers null both for no games listed and for a sync that failed (it logs and
     // swallows the error), so whether the provider listed any tells the two apart.
-    const listed = payload.games !== undefined || payload.bracket !== undefined;
+    const listed = payload.games !== undefined;
     const gamesFailed = listed && slate === null;
     if (listed) await this.checkGames(payload, gamesFailed);
     await this.checkOrder(payload, valuation);

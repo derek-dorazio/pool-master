@@ -176,7 +176,6 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
 
       const detail = await harness.adapter.getEventDetails('2025', feedScope('nba', '2025'));
 
-      expect(detail?.bracket).toBeUndefined();
       expect(detail?.games?.map((game) => [game.roundNumber, game.homeTeamExternalId, game.awayTeamExternalId])).toEqual([
         [undefined, '20', '6'],
         [undefined, '8', '10'],
@@ -190,7 +189,6 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
 
       const detail = await harness.adapter.getEventDetails('2023', feedScope('nba', '2023'));
 
-      expect(detail?.bracket).toBeUndefined();
       expect(detail?.participants.every((participant) => participant.seed === undefined)).toBe(true);
       expect(detail).not.toHaveProperty('rounds');
       expect(detail?.games).toHaveLength(15);

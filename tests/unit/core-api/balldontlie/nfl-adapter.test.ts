@@ -153,7 +153,6 @@ describe('BalldontlieAdapter (NFL)', () => {
       expect(detail?.participants).toHaveLength(14);
       expect(detail?.participants.slice(0, 2).map((team) => [team.externalId, team.seed])).toEqual([['17', undefined], ['3', undefined]]);
       expect(detail?.games?.map((game) => [game.games[0]?.providerGameId, game.slotCode, game.roundNumber])).toEqual([['403601', 'POST:1', undefined], ['403602', 'POST:1', undefined], ['403603', 'POST:2', undefined]]);
-      expect(detail?.bracket).toBeUndefined();
       expect(requestLine(harness.api)).toEqual([
         '/nfl/v1/games?season_types[]=2&season_types[]=3&seasons[]=2026&per_page=100',
         '/nfl/v1/standings?season=2026',
@@ -172,7 +171,6 @@ describe('BalldontlieAdapter (NFL)', () => {
       expect(detail?.participants).toHaveLength(5);
       expect(detail?.participants.map((team) => team.externalId)).not.toContain('901');
       expect(detail?.games?.map((game) => game.games[0]?.providerGameId)).toEqual(['403601', '403602', '403603']);
-      expect(detail?.bracket).toBeUndefined();
     });
 
     it('gives a Divisional game listed before any Wild Card game has both teams its own POST:2 code, never the first round counted from the weeks played', async () => {

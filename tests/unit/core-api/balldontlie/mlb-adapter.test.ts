@@ -119,7 +119,6 @@ describe('BalldontlieAdapter (MLB)', () => {
       expect(detail?.participants).toHaveLength(8);
       expect(detail?.participants.every((participant) => participant.seed === undefined)).toBe(true);
       expect(detail?.games).toHaveLength(4);
-      expect(detail?.bracket).toBeUndefined();
       expect(requestLine(harness.api).filter((line) => !line.startsWith('/mlb/v1/games'))).toEqual([]);
     });
 

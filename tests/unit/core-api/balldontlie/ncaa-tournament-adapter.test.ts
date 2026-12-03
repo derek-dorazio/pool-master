@@ -142,7 +142,6 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
       // Two First Four games in this bracket: 62 teams placed straight into the round of 64, and 4 who play in.
       expect(detail?.participants).toHaveLength(66);
       expect(detail?.games).toHaveLength(32);
-      expect(detail?.bracket).toBeUndefined();
     });
 
     it('gives a women\'s tournament its games and no bracket, as the men\'s', async () => {
@@ -151,7 +150,6 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
 
       const detail = await harness.adapter.getEventDetails('2025', feedScope('ncaaw', '2025'));
 
-      expect(detail?.bracket).toBeUndefined();
       expect(detail?.games?.every((game) => game.slotCode !== undefined && game.slotCode.startsWith('POST:') && game.roundNumber === undefined)).toBe(true);
     });
 

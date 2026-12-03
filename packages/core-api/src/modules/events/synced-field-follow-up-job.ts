@@ -11,7 +11,6 @@
 import { z } from 'zod';
 import {
   BackgroundJobType,
-  MatchSide,
   isSportEventStatusFinished,
   type BackgroundJobRequest,
 } from '@poolmaster/shared/domain';
@@ -28,15 +27,6 @@ const ProviderScheduledGameSchema = z.object({
   scheduledAt: z.iso.datetime().nullable(),
 });
 
-const ProviderBracketMatchSchema = z.object({
-  roundNumber: z.number().int(),
-  matchNumber: z.number().int(),
-  homeTeamExternalId: z.string().min(1).nullable(),
-  awayTeamExternalId: z.string().min(1).nullable(),
-  scheduledAt: z.iso.datetime().nullable(),
-  advancesTo: z.object({ roundNumber: z.number().int(), matchNumber: z.number().int(), side: z.enum(MatchSide) }).nullable(),
-});
-
 export const SyncEventGamesAndTiersJobPayloadSchema = z.object({
   sportEventId: z.string().min(1),
   /** The provider and its event id the field came from, which the games are matched by. */
@@ -44,8 +34,6 @@ export const SyncEventGamesAndTiersJobPayloadSchema = z.object({
   externalId: z.string().min(1),
   /** The provider's games of the event, when it listed any. */
   games: z.array(ProviderScheduledGameSchema).optional(),
-  /** A fixed-shape playoff's whole bracket, when the provider gave one. */
-  bracket: z.array(ProviderBracketMatchSchema).optional(),
 });
 export type SyncEventGamesAndTiersJobPayload = z.infer<typeof SyncEventGamesAndTiersJobPayloadSchema>;
 
@@ -62,7 +50,6 @@ export function syncEventGamesAndTiersJob(jobs: Pick<BackgroundJobQueue, 'reques
     providerId: synced.providerId,
     externalId: synced.externalId,
     ...(synced.games !== undefined && { games: synced.games.map((game) => ({ ...game, scheduledAt: isoOrNull(game.scheduledAt) })) }),
-    ...(synced.bracket !== undefined && { bracket: synced.bracket.map((match) => ({ ...match, scheduledAt: isoOrNull(match.scheduledAt) })) }),
   }, {
     dedupeKey: `${BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS}:${synced.sportEvent.id}`,
   });

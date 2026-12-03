@@ -2050,7 +2050,10 @@
       "file": "scripts/retired-names.json",
       "key": "assertScoringFitsEvent",
       "now": 0,
-      "reason": "retired by #2018",
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "playoffsScopeId",
       "now": 0,
       "reason": "retired by #2182"
@@ -2143,8 +2146,10 @@
       "file": "scripts/retired-names.json",
       "key": "eventRoundOf",
       "now": 0,
-      "reason": "retired by #2442",
-      "reason": "retired by #2182",
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "FINISHED_SLOT_STATUSES",
       "now": 0,
       "reason": "retired by #2158"
@@ -2160,6 +2165,18 @@
       "key": "unfinishedSeasonSlotCount",
       "now": 0,
       "reason": "retired by #2158"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ProviderBracketMatch",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ProviderBracketMatchSchema",
+      "now": 0,
+      "reason": "retired by #2442"
     }
   ]
 }

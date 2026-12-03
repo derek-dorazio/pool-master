@@ -113,7 +113,6 @@ describe('BalldontlieAdapter (NHL)', () => {
       const detail = await harness.adapter.getEventDetails('2024', feedScope('nhl', '2024'));
 
       expect(detail?.games).toHaveLength(15);
-      expect(detail?.bracket).toBeUndefined();
       expect(detail?.participants.every((participant) => participant.seed === undefined)).toBe(true);
     });
 
