@@ -6,10 +6,11 @@
 ALTER TYPE "PrismaProviderSyncFindingKind" ADD VALUE 'CHAMPION_UNDETERMINED';
 ALTER TYPE "PrismaProviderSyncFindingKind" ADD VALUE 'CHAMPION_CHANGED';
 
--- A year close still waiting was queued with the old payload (an event and its slot), which no
--- longer parses; a Season's phase completing queues the new one. The refresh this migration
--- queues completes every phase whose competitions are done, so a year that should close does.
-DELETE FROM "background_jobs" WHERE "type" = 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' AND "status" = 'QUEUED';
+-- A year close still waiting, or FAILED and open to a retry, was queued with the old payload (an
+-- event and its slot), which no longer parses; a Season's phase completing queues the new one. The
+-- refresh this migration queues completes every phase whose competitions are done, so a year that
+-- should close does.
+DELETE FROM "background_jobs" WHERE "type" = 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' AND "status" IN ('QUEUED', 'FAILED');
 
 -- The two refresh jobs. The enum is swapped rather than extended, because the jobs below are
 -- inserted in this same transaction and Postgres cannot use a value added in it. The existing

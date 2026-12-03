@@ -120,6 +120,10 @@ export class SeasonCompetitionStatusService {
     return { changedCount: 1 };
   }
 
+  /**
+   * Runs on every refresh of an undetermined competition. That is safe: the raise upserts the open
+   * finding of each FINAL slot (it only bumps lastSeenAt and seenCount), so a root admin is told once.
+   */
   private async raiseUndetermined(state: SeasonCompetitionStatusState, seasonSlotIds: readonly string[]): Promise<void> {
     this.deps.logger?.warn(
       { action: 'events.seasonCompetition.championUndetermined', data: { seasonCompetitionId: state.seasonCompetitionId, seasonSlotIds } },

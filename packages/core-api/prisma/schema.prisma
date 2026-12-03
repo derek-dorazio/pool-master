@@ -4695,7 +4695,9 @@ model SportLeagueSeasonCompetition {
   status                   PrismaSeasonCompetitionStatus @default(SCHEDULED)
   /// The participant who won it; null until COMPLETED, and always null for a competition with no
   /// FINAL slot. Rewritten when the feed corrects the FINAL (CHAMPION_CHANGED), cleared when the
-  /// competition reopens (`seasonChampionOf`).
+  /// competition reopens (`seasonChampionOf`). Found by the slot definition's `slotKind = FINAL`,
+  /// not by `awardsTrophy`: awardsTrophy decides a single-slot trophy (a bowl), while a
+  /// competition's champion is always the winner of its FINAL.
   /// Source: COMPUTED (`SeasonCompetitionStatusService`, from the FINAL slot's match). Write: UPDATED.
   championParticipantId    String?                       @map("champion_participant_id") @db.Uuid
   createdAt                DateTime                      @default(now()) @map("created_at") @db.Timestamptz
