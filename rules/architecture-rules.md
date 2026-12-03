@@ -431,7 +431,8 @@ Building toward ADR-0011:
   included. There is no admin-correction marker for event details (Derek, 2026-11-13, choosing
   provider-wins over a kept admin correction). Results are not covered: an admin's game result
   still stands over a provider final (#1531).
-- Build it on the per-league readers (scope ids, `match_keyword`, the shared writers). The
+- Build it on the one adapter path (each read names its league by its feed scope, a schedule is
+  read by Season), `match_keyword` and the shared writers. The
   retired `EVENTSCHEDULE`, `EVENTRESULTS` and rankings feeds and the provider-owned `FULL` scope
   stay removed; do not re-add them, put them behind a flag, or keep them as a fallback.
 - Status keeps coming from the lifecycle scheduler reading the event's dates; the sync's part is

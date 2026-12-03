@@ -6,8 +6,6 @@ import { ncaabBracketListSchema, ncaaBracketListSchema, ncaaTeamListSchema, type
 import {
   NCAA_MEN,
   NCAA_WOMEN,
-  ncaaTournamentScopeId,
-  parseNcaaTournamentScope,
   toNcaaFieldParticipants,
   toNcaaGameScoreUpdates,
   toNcaaScheduledGames,
@@ -23,35 +21,16 @@ const [firstFour2025, duke2025, , championship2025] = bracket2025;
 const bracket2026 = bracketIn('bracket-2026-partial.json');
 const [final2026, live2026, , unknown2026, halfDecided2026, championship2026] = bracket2026;
 const womens2025 = bracketIn('bracket-2025.json', 'ncaaw');
-const SEASON_2025 = { league: NCAA_MEN, season: 2025 };
-const SEASON_2026 = { league: NCAA_MEN, season: 2026 };
-const WOMENS_2025 = { league: NCAA_WOMEN, season: 2025 };
 
 function withState(game: NcaaBracketGame, status_state: CompetitionStatusState): NcaaBracketGame {
   return { ...game, status_state };
 }
 
-describe('NCAA tournament scopes', () => {
-  it('names a season\'s men\'s and women\'s tournaments by league, and reads each name back', () => {
-    expect(ncaaTournamentScopeId(SEASON_2025)).toBe('ncaab-2025-tournament');
-    expect(ncaaTournamentScopeId(WOMENS_2025)).toBe('ncaaw-2025-tournament');
-    expect(parseNcaaTournamentScope('ncaab-2025-tournament')).toEqual(SEASON_2025);
-    expect(parseNcaaTournamentScope('ncaaw-2025-tournament')).toEqual(WOMENS_2025);
-  });
-
-  it('reads a golf tournament id, an NFL scope or a malformed id as no NCAA tournament', () => {
-    expect(parseNcaaTournamentScope('41')).toBeNull();
-    expect(parseNcaaTournamentScope('nfl-2025-postseason')).toBeNull();
-    expect(parseNcaaTournamentScope('ncaab-25-tournament')).toBeNull();
-    expect(parseNcaaTournamentScope('ncaaf-2025-tournament')).toBeNull();
-  });
-});
-
 describe('an NCAA men\'s tournament as an event', () => {
-  it('spans the First Four to the championship', () => {
-    expect(toNcaaTournamentEvent(SEASON_2025, bracket2025)).toEqual({
-      externalId: 'ncaab-2025-tournament',
-      idKind: ProviderEventIdKind.EVENT,
+  it('is the Season\'s slate under the Season\'s provider id, spanning the First Four to the championship', () => {
+    expect(toNcaaTournamentEvent(NCAA_MEN, '2025', bracket2025)).toEqual({
+      externalId: '2025',
+      idKind: ProviderEventIdKind.SEASON_SLATE,
       providerId: 'balldontlie',
       sport: Sport.BASKETBALL,
       name: 'NCAA Men\'s Tournament',
@@ -66,15 +45,15 @@ describe('an NCAA men\'s tournament as an event', () => {
   });
 
   it('leaves its undated championship left out of the dates', () => {
-    expect(toNcaaTournamentEvent(SEASON_2026, bracket2026)).toMatchObject({
+    expect(toNcaaTournamentEvent(NCAA_MEN, '2026', bracket2026)).toMatchObject({
       startDate: new Date('2027-03-18T16:15:00.000Z'),
       endDate: new Date('2027-03-20T17:00:00.000Z'),
     });
   });
 
   it('refuses a bracket with no dated game, naming the season', () => {
-    expect(() => toNcaaTournamentEvent(SEASON_2026, [championship2026])).toThrow(BalldontlieContractError);
-    expect(() => toNcaaTournamentEvent(SEASON_2026, [championship2026])).toThrow('the 2026 bracket has no game with a date');
+    expect(() => toNcaaTournamentEvent(NCAA_MEN, '2026', [championship2026])).toThrow(BalldontlieContractError);
+    expect(() => toNcaaTournamentEvent(NCAA_MEN, '2026', [championship2026])).toThrow('the 2026 bracket has no game with a date');
   });
 });
 
@@ -163,9 +142,9 @@ describe('NCAA men\'s tournament game scores', () => {
 
 describe('the NCAA women\'s tournament, whose bracket numbers the First Four round 0 and the championship round 6', () => {
   it('is an event of its own, spanning its round 0 First Four to its round 6 championship', () => {
-    expect(toNcaaTournamentEvent(WOMENS_2025, womens2025)).toEqual({
-      externalId: 'ncaaw-2025-tournament',
-      idKind: ProviderEventIdKind.EVENT,
+    expect(toNcaaTournamentEvent(NCAA_WOMEN, '2025', womens2025)).toEqual({
+      externalId: '2025',
+      idKind: ProviderEventIdKind.SEASON_SLATE,
       providerId: 'balldontlie',
       sport: Sport.BASKETBALL,
       name: 'NCAA Women\'s Tournament',

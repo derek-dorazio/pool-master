@@ -6,7 +6,7 @@
  * the vendor's document.
  */
 
-import type { DateRange, ProviderParticipant, ProviderPlayoffSeed, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { ProviderParticipant, ProviderPlayoffSeed, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { BalldontlieClient } from './balldontlie-client';
 import { NflSeasonType, nflGameListSchema, nflPlayerListSchema, nflStandingListSchema, nflTeamListSchema, type NflGame } from './nfl-contract';
 import {
@@ -27,27 +27,15 @@ const TEAMS_PATH = '/nfl/v1/teams';
 const STANDINGS_PATH = '/nfl/v1/standings';
 const ACTIVE_PLAYERS_PATH = '/nfl/v1/players/active';
 
-/** A range spanning more seasons than this reads none: every NFL game ever played is no catalog. */
-const MAX_SEASONS_READ = 3;
-
 export class NflReader {
   constructor(private readonly client: BalldontlieClient) {}
 
   /**
-   * One season's events, when `season` names it (the events sync asks for a Season by its id here,
-   * #2003); otherwise the events whose games are played inside `dateRange`. An NFL season runs from
-   * September into the next February, so a range reads the seasons from the year before it starts
-   * to the year it ends. With neither, or a range too wide to walk, it reads none: nothing here
-   * works out a season from today's date.
+   * One Season's slate, the season the events sync asks for by its Season's id (#2003). Nothing
+   * here works out a season from a date.
    */
-  async upcomingEvents(dateRange?: DateRange, season?: number): Promise<SportEvent[]> {
-    if (season !== undefined) return toNflSportEvents(season, await this.seasonGames(season));
-    const events: SportEvent[] = [];
-    for (const each of this.seasonsFor(dateRange)) {
-      events.push(...toNflSportEvents(each, await this.seasonGames(each)));
-    }
-    // A season's regular season is one event, so it is in the range while any of its games is.
-    return events.filter((event) => !dateRange || (event.startDate <= dateRange.to && (event.endDate ?? event.startDate) >= dateRange.from));
+  async seasonEvents(season: number): Promise<SportEvent[]> {
+    return toNflSportEvents(season, await this.seasonGames(season));
   }
 
   private seasonGames(season: number): Promise<NflGame[]> {
@@ -106,12 +94,5 @@ export class NflReader {
   async roster(): Promise<ProviderRosterPlayer[]> {
     const players = await this.client.getAllPages(ACTIVE_PLAYERS_PATH, {}, nflPlayerListSchema);
     return players.map((player) => toNflRosterPlayer(player, ACTIVE_PLAYERS_PATH));
-  }
-
-  private seasonsFor(dateRange?: DateRange): number[] {
-    if (!dateRange) return [];
-    const first = dateRange.from.getUTCFullYear() - 1;
-    const count = dateRange.to.getUTCFullYear() - first + 1;
-    return count <= MAX_SEASONS_READ ? Array.from({ length: count }, (_, index) => first + index) : [];
   }
 }

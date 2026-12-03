@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Prisma } from '@prisma/client';
-import { EventGrouping, ProviderCode, ProviderEventIdKind, providerSourceIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonSlotStatus, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { EventGrouping, ProviderCode, ProviderEventIdKind, providerSourceIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonSlotStatus, SlotProviderMatchType, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { PrismaProviderSyncRunRepository, PrismaSportEventRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
@@ -14,6 +14,7 @@ import { BALLDONTLIE_TEST_LEAGUES, BALLDONTLIE_TEST_PROVIDER_ID } from '../../su
 import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationBackgroundJobs, integrationSportEventServices, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
+import { migrationStatements } from '../../support/put-back-sql';
 import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
 import { nameSlotDefinitionFor, syncSlotsFor, type TestSlotWindow } from '../../support/sync-slots';
@@ -906,12 +907,12 @@ describe('A root admin confirms a Season slot\'s games through the API, and the 
 });
 
 describe('The events sync places a series playoffs\' games by the bracket match their two teams hold (#2182)', () => {
-  /** A series game as the series adapters send it: no code, its two teams by feed id. */
+  /** A series game as the series adapters send it, on its Season's slate: no code, its two teams by feed id. */
   const series = (teams: readonly [string, string], start: string, end = start) => ({ code: null, startsAt: new Date(start), endsAt: new Date(end), teams });
   const slate = (plays: ReturnType<typeof series>[]) => {
     const starts = plays.map((each) => each.startsAt.getTime());
     const ends = plays.map((each) => each.endsAt.getTime());
-    return { externalId: 'nba-2026-postseason', idKind: ProviderEventIdKind.EVENT, name: 'NBA Playoffs', venue: null, startDate: new Date(Math.min(...starts)), endDate: new Date(Math.max(...ends)), providerSlots: plays };
+    return { externalId: '2026', idKind: ProviderEventIdKind.SEASON_SLATE, name: 'NBA Playoffs', venue: null, startDate: new Date(Math.min(...starts)), endDate: new Date(Math.max(...ends)), providerSlots: plays };
   };
 
   /**
@@ -1321,6 +1322,119 @@ describe('Migration 036500 deletes the copies of a Season\'s provider id from it
 
     expect(String(failure)).toContain('1 event(s) hold their Season\'s provider id and have no Season slot to be found by; nothing deleted');
     expect(await getPrisma().sportEventProviderMapping.count({ where: { sportEventId: { in: [weekOne, weekTwo] } } })).toBe(2);
+  });
+});
+
+describe('Migration 044100 drops the ids the adapter built for a game league\'s events and Formula 1\'s prefix (#2182)', () => {
+  const STATEMENTS = migrationStatements(join(__dirname, '../../../packages/core-api/prisma/migrations/20271218044100_one_adapter_path/migration.sql'));
+
+  class Rollback extends Error {}
+
+  /** Moves an event's provider id under a new mapping of its league to the provider league with the code, holding the id given. */
+  async function holdUnder(sportLeagueId: string, sportEventId: string, providerLeagueCode: string, externalId: string) {
+    const prisma = getPrisma();
+    const mappingId = await syncLeagueTo(prisma, sportLeagueId, providerLeagueCode);
+    await prisma.sportEventProviderMapping.upsert({
+      where: { sportEventId_providerId: { sportEventId, providerId: BALLDONTLIE_TEST_PROVIDER_ID } },
+      create: { sportEventId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, sportLeagueProviderMappingId: mappingId, externalId },
+      update: { sportLeagueProviderMappingId: mappingId, externalId },
+    });
+    return mappingId;
+  }
+
+  /** The migration run in a transaction that is rolled back: the event ids and slot codes left, or the error it raised. */
+  async function migrate(eventIds: readonly string[], mappingIds: readonly string[], before: (tx: Prisma.TransactionClient) => Promise<unknown> = async () => undefined) {
+    let held: Array<{ sportEventId: string; externalId: string }> = [];
+    let codes: Array<string | null> = [];
+    let failure: unknown = null;
+    await getPrisma().$transaction(async (tx) => {
+      await before(tx);
+      try {
+        for (const statement of STATEMENTS) await tx.$executeRawUnsafe(statement);
+      } catch (error) {
+        failure = error;
+        throw new Rollback();
+      }
+      held = await tx.sportEventProviderMapping.findMany({ where: { sportEventId: { in: [...eventIds] } }, select: { sportEventId: true, externalId: true }, orderBy: { externalId: 'asc' } });
+      codes = (await tx.sportLeagueCompetitionSlotProviderMapping.findMany({ where: { sportLeagueProviderMappingId: { in: [...mappingIds] } }, select: { providerValue: true } })).map((row) => row.providerValue);
+      throw new Rollback();
+    }).catch((error: unknown) => {
+      if (!(error instanceof Rollback)) throw error;
+    });
+    return { held, codes, failure };
+  }
+
+  /** A postseason event of a league on its Season slot, its id moved under the provider league with the code, as the adapter built it. */
+  async function postseasonHolding(providerLeagueCode: string, externalId: string) {
+    const playoffs = await weekLeague(['POST:1']);
+    await runSync(buildSync({ events: [seasonSlateEvent('2027', 'Playoffs', [play('POST:1', '2028-04-18T21:30:00Z')])] }), playoffs.league.id);
+    const [event] = await getPrisma().sportEvent.findMany({ where: { sportLeagueId: playoffs.league.id }, select: { id: true } });
+    await holdUnder(playoffs.league.id, event.id, providerLeagueCode, externalId);
+    return event.id;
+  }
+
+  it('deletes a series postseason\'s and an NCAA tournament\'s built id, so each is found by its Season slots, and keeps a golf tournament\'s own id', async () => {
+    const nba = await postseasonHolding('nba', 'nba-2027-postseason');
+    const ncaab = await postseasonHolding('ncaab', 'ncaab-2027-tournament');
+    const tour = await golfTour(['the memorial tournament']);
+    await runSync(buildSync({ events: [tournament('41', 'The Memorial Tournament', [play('41', '2027-06-03T12:00:00Z', '2027-06-06T23:00:00Z')])] }), tour.league.id);
+    const [memorial] = await getPrisma().sportEvent.findMany({ where: { sportLeagueId: tour.league.id }, select: { id: true } });
+
+    const { held, failure } = await migrate([nba, ncaab, memorial.id], []);
+
+    expect(failure).toBeNull();
+    expect(held).toEqual([{ sportEventId: memorial.id, externalId: '41' }]);
+  });
+
+  it('leaves a migrated postseason the one event of its league, found again by its Season slot on the next sync of the Season\'s slate', async () => {
+    const nba = await postseasonHolding('nba', 'nba-2027-postseason');
+    const league = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: nba }, select: { sportLeagueId: true } });
+    const before = await eventsWithSlots(league.sportLeagueId);
+
+    for (const statement of STATEMENTS) await getPrisma().$executeRawUnsafe(statement);
+    await runSync(buildSync({ events: [seasonSlateEvent('2027', 'Playoffs', [play('POST:1', '2028-04-18T21:30:00Z')])] }), league.sportLeagueId);
+
+    expect(await getPrisma().sportEvent.count({ where: { sportLeagueId: league.sportLeagueId } })).toBe(1);
+    expect(await eventsWithSlots(league.sportLeagueId)).toEqual(before);
+    expect(await getPrisma().sportEventProviderMapping.count({ where: { sportEventId: nba } })).toBe(0);
+  });
+
+  it('refuses, changing nothing, when a series league\'s event mapping holds an id the adapter never built', async () => {
+    const nba = await postseasonHolding('nba', '2027');
+
+    const { failure } = await migrate([nba], []);
+
+    expect(String(failure)).toContain('1 event mapping(s) of a series or NCAA tournament league hold an id this adapter never built; nothing changed');
+    expect(await getPrisma().sportEventProviderMapping.count({ where: { sportEventId: nba } })).toBe(1);
+  });
+
+  it('gives a Formula 1 weekend and its slot code the vendor\'s own id, dropping the prefix the adapter added', async () => {
+    const tour = await golfTour(['monaco grand prix']);
+    await runSync(buildSync({ events: [tournament('1108', 'Monaco Grand Prix', [play('1108', '2027-05-28T11:30:00Z', '2027-05-30T15:00:00Z')])] }), tour.league.id);
+    const [monaco] = await getPrisma().sportEvent.findMany({ where: { sportLeagueId: tour.league.id }, select: { id: true } });
+    const f1MappingId = await holdUnder(tour.league.id, monaco.id, 'f1', 'f1-1108');
+    const [definitionId] = tour.definitionIds;
+    await getPrisma().sportLeagueCompetitionSlotProviderMapping.create({
+      data: { sportLeagueId: tour.league.id, sportLeagueCompetitionSlotId: definitionId, sportLeagueProviderMappingId: f1MappingId, matchType: SlotProviderMatchType.PROVIDER_CODE, providerValue: 'f1-1108' },
+    });
+
+    const { held, codes, failure } = await migrate([monaco.id], [f1MappingId]);
+
+    expect(failure).toBeNull();
+    expect(held).toEqual([{ sportEventId: monaco.id, externalId: '1108' }]);
+    expect(codes).toEqual(['1108']);
+  });
+
+  it('refuses, changing nothing, when a postseason holding a built id has no Season slot to be found by', async () => {
+    const nba = await postseasonHolding('nba', 'nba-2027-postseason');
+
+    const { failure } = await migrate([nba], [], async (tx) => {
+      await tx.sportEventRound.deleteMany({ where: { sportEventId: nba } });
+      await tx.sportEventSlot.deleteMany({ where: { sportEventId: nba } });
+    });
+
+    expect(String(failure)).toContain('1 event(s) hold a built postseason or tournament id and have no Season slot to be found by; nothing changed');
+    expect(await getPrisma().sportEventProviderMapping.count({ where: { sportEventId: nba } })).toBe(1);
   });
 });
 

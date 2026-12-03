@@ -2,11 +2,10 @@
  * Pure mappings from BALLDONTLIE's NCAA basketball tournament responses, men's and women's, to
  * the provider port's shapes (#1496). No I/O.
  *
- * PoolMaster's event is one season's tournament (`ncaab-2025-tournament` for the men's,
- * `ncaaw-2025-tournament` for the women's, played in March and April 2026), read from the
- * vendor's bracket: its games, the teams' seeds and scores. The scope id is the event's
- * externalId, as an NFL scope's is. The season is the year the season starts, as the vendor
- * numbers it.
+ * PoolMaster's event is one season's tournament (the 2025 season's played in March and April
+ * 2026), read from the vendor's bracket: its games, the teams' seeds and scores. It is the
+ * Season's slate, named by the Season's provider id (`SEASON_SLATE`, #2182), and found by its
+ * Season slots. The season is the year the season starts, as the vendor numbers it.
  *
  * The two brackets number their rounds differently (the men's First Four is round 1, the
  * women's round 0), so each league names its own. PoolMaster's event starts at the First Four,
@@ -32,7 +31,7 @@ import { ProviderSeasonType, providerSlotCode, slotPlaysOf } from './provider-sl
 
 /** One of the vendor's NCAA basketball leagues and how its bracket numbers its rounds. */
 export interface NcaaTournamentLeague {
-  /** The vendor's path segment (`/ncaab/v1/...`), and the prefix of its scope and team ids. */
+  /** The vendor's path segment (`/ncaab/v1/...`). */
   key: 'ncaab' | 'ncaaw';
   eventName: string;
   firstFourRound: number;
@@ -60,8 +59,6 @@ export const NCAA_WOMEN: NcaaTournamentLeague = {
   bracketRegions: false,
 };
 
-export const NCAA_TOURNAMENT_LEAGUES: readonly NcaaTournamentLeague[] = [NCAA_MEN, NCAA_WOMEN];
-
 /** PoolMaster's round of a vendor round: the First Four is round 1. */
 function eventRoundOf(league: NcaaTournamentLeague, vendorRound: number): number {
   return vendorRound - league.firstFourRound + 1;
@@ -69,26 +66,6 @@ function eventRoundOf(league: NcaaTournamentLeague, vendorRound: number): number
 
 export const bracketPathOf = (league: NcaaTournamentLeague) => `/${league.key}/v1/bracket`;
 export const teamsPathOf = (league: NcaaTournamentLeague) => `/${league.key}/v1/teams`;
-
-/** One season's tournament in one league. */
-export interface NcaaTournamentScope {
-  league: NcaaTournamentLeague;
-  season: number;
-}
-
-const SCOPE_ID_PATTERN = new RegExp(`^(${NCAA_TOURNAMENT_LEAGUES.map((league) => league.key).join('|')})-(\\d{4})-tournament$`);
-
-export function ncaaTournamentScopeId(scope: NcaaTournamentScope): string {
-  return `${scope.league.key}-${String(scope.season)}-tournament`;
-}
-
-/** The scope an event id names, or null when it names no NCAA tournament. */
-export function parseNcaaTournamentScope(eventId: string): NcaaTournamentScope | null {
-  const match = SCOPE_ID_PATTERN.exec(eventId);
-  const league = match && NCAA_TOURNAMENT_LEAGUES.find((each) => each.key === match[1]);
-  return match && league ? { league, season: Number(match[2]) } : null;
-}
-
 
 /** A field the document leaves optional but without which a row cannot be used. */
 function required<Value>(value: Value | null | undefined, path: string, row: string, field: string): Value {
@@ -103,15 +80,14 @@ const gameName = (game: NcaaBracketGame) => `bracket game ${game.game_id === und
 /**
  * One event for a season's bracket, which must hold at least one game with a date.
  */
-export function toNcaaTournamentEvent(scope: NcaaTournamentScope, games: readonly NcaaBracketGame[]): SportEvent {
-  const { league } = scope;
+export function toNcaaTournamentEvent(league: NcaaTournamentLeague, providerSeasonId: string, games: readonly NcaaBracketGame[]): SportEvent {
   const times = games.flatMap((game) => (game.date ? [Date.parse(game.date)] : []));
   if (times.length === 0) {
-    throw new BalldontlieContractError(bracketPathOf(league), [`the ${String(scope.season)} bracket has no game with a date`]);
+    throw new BalldontlieContractError(bracketPathOf(league), [`the ${providerSeasonId} bracket has no game with a date`]);
   }
   return {
-    externalId: ncaaTournamentScopeId(scope),
-    idKind: ProviderEventIdKind.EVENT,
+    externalId: providerSeasonId,
+    idKind: ProviderEventIdKind.SEASON_SLATE,
     providerId: BALLDONTLIE_PROVIDER_ID,
     sport: Sport.BASKETBALL,
     name: league.eventName,
