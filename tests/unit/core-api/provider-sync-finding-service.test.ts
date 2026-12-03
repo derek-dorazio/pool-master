@@ -84,13 +84,18 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
   const raised: ProviderSyncFindingRaise[][] = [];
   const resolved: ProviderSyncFindingResolveFilter[] = [];
   const escalated: Array<{ filter: ProviderSyncFindingResolveFilter; severity: ProviderSyncFindingSeverity }> = [];
+  const waived: Array<{ filter: ProviderSyncFindingResolveFilter; change: unknown }> = [];
   const repository: ProviderSyncFindingRepository = {
     raise: async (raises) => {
       raised.push([...raises]);
       return raises.map((raise, index) => ({ id: `raised-${String(index)}`, kind: raise.kind, severity: raise.severity, sportLeagueId: raise.sportLeagueId }));
     },
+    findWaivedValues: async ({ kind, sportEventId, providerValues }) => new Set(rows
+      .filter((row) => row.kind === kind && row.sportEvent?.id === sportEventId && row.status === ProviderSyncFindingStatus.WAIVED && row.providerValue !== null && providerValues.includes(row.providerValue))
+      .map((row) => row.providerValue ?? '')),
     resolveOpen: async (filter) => { resolved.push(filter); return 0; },
     escalateOpen: async (filter, severity) => { escalated.push({ filter, severity }); return 0; },
+    waiveOpen: async (filter, change) => { waived.push({ filter, change }); return 0; },
     findAll: async () => rows,
     findById: async (id) => rows.find((row) => row.id === id) ?? null,
     setStatus: async (id, change) => {
@@ -101,7 +106,7 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
     },
     deleteResolvedBatchBefore: async () => 0,
   };
-  return { repository, rows, raised, resolved, escalated };
+  return { repository, rows, raised, resolved, escalated, waived };
 }
 
 /** The PGA's NAME_PATTERN definitions through its mapping to BALLDONTLIE, and the patterns added (#2011). */
@@ -319,6 +324,51 @@ describe('ProviderSyncFindingService raising', () => {
 
     expect(table.raised).toEqual([]);
     expect(table.resolved).toEqual([{ kind: ProviderSyncFindingKind.WEBHOOK_SECRET_MISSING, providerId: PROVIDER.id }]);
+  });
+});
+
+describe('ProviderSyncFindingService holding a synced Game\'s periods for a root admin (#2476)', () => {
+  it('raises the Game\'s PERIOD_SCORES_DISAGREE finding at each Provider mapping it and waives it in the admin\'s name with a note, so the sync leaves the admin\'s periods', async () => {
+    const { findings, table } = service();
+
+    await findings.holdGamePeriodsForRootAdmin({ sportLeagueId: LEAGUE.id, sportEventId: 'event-1', mappings: [{ providerId: PROVIDER.id, externalId: 'g1' }], userId: 'admin-1' });
+
+    expect(table.raised).toEqual([[{
+      kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, severity: ProviderSyncFindingSeverity.INFO, sportLeagueId: LEAGUE.id, sportEventId: 'event-1',
+      providerId: PROVIDER.id, providerValue: 'g1', providerValueName: null,
+    }]]);
+    expect(table.waived).toEqual([{
+      filter: { kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, sportEventId: 'event-1', providerValues: ['g1'] },
+      change: { waiveNote: expect.stringContaining('root admin'), changedByUserId: 'admin-1', changedAt: NOW },
+    }]);
+  });
+
+  it('writes nothing for a Game no Provider maps', async () => {
+    const { findings, table } = service();
+
+    await findings.holdGamePeriodsForRootAdmin({ sportLeagueId: LEAGUE.id, sportEventId: 'event-1', mappings: [], userId: 'admin-1' });
+
+    expect([table.raised, table.waived]).toEqual([[], []]);
+  });
+
+  it('reads which of an event\'s Games hold a WAIVED finding at the source\'s Provider, and none for a source with no Provider row', async () => {
+    const { findings, table } = service();
+    table.rows.push(finding({ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, status: ProviderSyncFindingStatus.WAIVED, providerValue: 'g1', sportEvent: { id: 'event-1' } as never }));
+    const input = { kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, sportEventId: 'event-1', providerValues: ['g1', 'g2'] };
+
+    await expect(findings.waivedValuesOfSource(providerSourceIdOf(PROVIDER.code), input)).resolves.toEqual(new Set(['g1']));
+    await expect(findings.waivedValuesOfSource('mock-contest-feed', input)).resolves.toEqual(new Set());
+  });
+
+  it('resolves an event\'s OPEN findings about the Games a sync found fixed, and touches none for no Game or an unknown source', async () => {
+    const { findings, table } = service();
+    const input = { kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, sportLeagueId: LEAGUE.id, sportEventId: 'event-1', providerValues: ['g1'] };
+
+    await findings.resolveOfEventValuesOfSource(providerSourceIdOf(PROVIDER.code), input);
+    await findings.resolveOfEventValuesOfSource(providerSourceIdOf(PROVIDER.code), { ...input, providerValues: [] });
+    await findings.resolveOfEventValuesOfSource('mock-contest-feed', input);
+
+    expect(table.resolved).toEqual([{ ...input, providerId: PROVIDER.id }]);
   });
 });
 

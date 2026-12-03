@@ -58,8 +58,18 @@ export interface ProviderSyncFindingRepository {
    * opens again; a WAIVED one stays waived. Returns the findings that are newly OPEN.
    */
   raise(raises: readonly ProviderSyncFindingRaise[], seenAt: Date): Promise<ProviderSyncFindingOpened[]>;
+  /**
+   * The provider values of an event's WAIVED findings of one kind, among those given (#2476): the
+   * subjects a root admin set aside, which the sync then leaves as the admin left them. One read.
+   */
+  findWaivedValues(filter: { kind: ProviderSyncFindingKind; sportEventId: string; providerId: string; providerValues: readonly string[] }): Promise<Set<string>>;
   /** Resolves the OPEN findings the filter names, as the sync; returns how many. */
   resolveOpen(filter: ProviderSyncFindingResolveFilter, resolvedAt: Date): Promise<number>;
+  /**
+   * Waives the OPEN findings the filter names as a root admin's own step (#2476): one statement.
+   * Returns how many changed.
+   */
+  waiveOpen(filter: ProviderSyncFindingResolveFilter, change: Omit<ProviderSyncFindingStatusChange, 'status'>): Promise<number>;
   /**
    * Gives the OPEN findings the filter names a new severity, as a sighting (#2355): one statement,
    * and no finding opens. Returns how many changed.

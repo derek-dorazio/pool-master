@@ -369,6 +369,8 @@ export interface TestRoundSlot {
   periods?: { unit: PeriodUnit; count: number };
   /** Whether its games are played at a neutral site (#2154); at home unless given. */
   isNeutralSite?: boolean;
+  /** Whether it takes squares (#2476); not unless given. */
+  squaresEligible?: boolean;
 }
 
 /**

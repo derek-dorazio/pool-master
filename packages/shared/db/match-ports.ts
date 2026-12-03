@@ -216,6 +216,11 @@ export interface SportEventRoundMatchGameSync {
   mapped: readonly { sportEventRoundMatchGameId: string; externalId: string }[];
   moved: readonly { id: string; movedToGameId: string }[];
   scores: readonly SportEventRoundMatchGameScoreWrite[];
+  /**
+   * Games whose periods of play the sync replaces (#2476), its shoot-out kept: each with every
+   * period it now has, none to clear them. A Game left out keeps its periods.
+   */
+  periods: readonly GamePeriodScoresWrite[];
 }
 
 /** Repository port for the Games of an event's matches (#2007) and their provider ids. */
@@ -224,6 +229,8 @@ export interface SportEventRoundMatchGameRepository {
   findBySportEvent(sportEventId: string, providerCode: ProviderCode): Promise<ProviderMappedGame[]>;
   /** The Games the provider's game ids are mapped to, in any event: one per id at most. */
   findByProviderExternalIds(providerCode: ProviderCode, externalIds: readonly string[]): Promise<ProviderMappedGame[]>;
+  /** The provider ids a Game is mapped to, at every Provider (#2476): one read. */
+  findProviderIdsOfGame(gameId: string): Promise<{ providerId: string; externalId: string }[]>;
   /** One score sync's writes, all or none, with the jobs that follow them. */
   applySync(sync: SportEventRoundMatchGameSync, jobs?: readonly BackgroundJobRequest[]): Promise<void>;
   /** Records when a provider's notification about each of these Games arrived (#1499). */

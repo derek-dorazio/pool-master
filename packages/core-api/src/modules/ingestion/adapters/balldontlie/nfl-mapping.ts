@@ -19,6 +19,7 @@ import { NFL_GAMES_ENDPOINT, type NflGame, type NflPlayer, type NflStanding, typ
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { teamConference } from './team-conference';
 import { participantFeedId } from './participant-feed-id';
+import { feedPeriodScores, type FeedPeriods } from './period-scores';
 import { gamePlaceOf, slotPlaysOf } from './provider-slot-places';
 
 /** Teams each conference sends to the postseason, seeded 1 to 7; the 1 seed's bye skips the Wild Card. */
@@ -245,6 +246,25 @@ export function toGameScoreUpdates(games: readonly NflGame[]): GameScoreUpdate[]
       state,
       homeScore: started ? game.home_team_score ?? null : null,
       awayScore: started ? game.visitor_team_score ?? null : null,
+      ...feedPeriodScores({ state, ...nflPeriodsOf(game) }),
     }];
   });
+}
+
+/**
+ * An NFL game's quarters and overtime as its document sends them (#2476). The document names no
+ * period in play, so they are taken only once the game is final; the overtime only where a team
+ * scored in it, since its one total is all the feed says of it.
+ */
+function nflPeriodsOf(game: NflGame): Pick<FeedPeriods, 'regular' | 'overtime'> {
+  const overtime = { home: game.home_team_ot, away: game.visitor_team_ot };
+  return {
+    regular: [
+      { home: game.home_team_q1, away: game.visitor_team_q1 },
+      { home: game.home_team_q2, away: game.visitor_team_q2 },
+      { home: game.home_team_q3, away: game.visitor_team_q3 },
+      { home: game.home_team_q4, away: game.visitor_team_q4 },
+    ],
+    overtime: (overtime.home ?? 0) + (overtime.away ?? 0) > 0 ? [overtime] : [],
+  };
 }

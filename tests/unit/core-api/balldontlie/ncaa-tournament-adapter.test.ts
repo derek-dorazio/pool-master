@@ -36,8 +36,23 @@ function bracketRoute(rows: readonly BracketRow[]): FakeRoute {
   };
 }
 
+const gameRow = z.looseObject({ date: z.string() });
+type GameRow = z.infer<typeof gameRow>;
+const gamesIn = (file: string, league = 'ncaab') => z.object({ data: z.array(gameRow) }).parse(readBalldontlieFixture(league, file)).data;
+const tournamentDay = gamesIn('games-tournament-day-2027.json');
+
+/** The games list of the days asked for (`dates[]`), on one page. */
+function gamesRoute(rows: readonly GameRow[]): FakeRoute {
+  return ({ query }) => {
+    const days = new Set(query.getAll('dates[]'));
+    return { body: { data: rows.filter((row) => days.has(row.date.slice(0, 10))), meta: { per_page: Number(query.get('per_page') ?? '25') } } };
+  };
+}
+
 const defaultRoutes: Record<string, FakeRoute> = {
   '/ncaab/v1/bracket': bracketRoute(brackets),
+  '/ncaab/v1/games': gamesRoute(tournamentDay),
+  '/ncaaw/v1/games': gamesRoute([]),
   '/ncaab/v1/teams': () => ({ body: readBalldontlieFixture('ncaab', 'teams.json') }),
   '/ncaaw/v1/bracket': bracketRoute(womensBrackets),
   '/ncaaw/v1/teams': () => ({ body: readBalldontlieFixture('ncaaw', 'teams.json') }),
@@ -192,6 +207,26 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
     ]);
   });
 
+  it('takes a bracket game the day\'s games list also holds from that list, with the halves it says are over, and leaves out a list game the bracket does not hold', async () => {
+    const harness = setup(defaultRoutes, Date.UTC(2027, 2, 18, 20));
+    restore = harness.restore;
+
+    const result = await harness.adapter.getLiveScores('2026', feedScope('ncaab', '2026'));
+
+    const games = result.category === 'GAME' ? result.games : [];
+    expect(games.map((game) => [game.providerGameId, game.state, game.homeScore, game.awayScore, game.periodScores])).toEqual([
+      ['401900101', ProviderGameState.FINAL, 81, 58, [
+        { kind: 'REGULAR', periodNumber: 1, home: 38, away: 30 },
+        { kind: 'REGULAR', periodNumber: 2, home: 43, away: 28 },
+      ]],
+      // The second half is in play: only the first is over.
+      ['401900102', ProviderGameState.IN_PROGRESS, 44, 47, [{ kind: 'REGULAR', periodNumber: 1, home: 33, away: 36 }]],
+      // A game the day's list does not hold yet keeps the bracket's state, with no periods.
+      ['401900103', ProviderGameState.SCHEDULED, null, null, undefined],
+    ]);
+    expect(requestLine(harness.api)).toContain('/ncaab/v1/games?dates[]=2027-03-17&dates[]=2027-03-18&dates[]=2027-03-19&per_page=100');
+  });
+
   it('gives a women\'s tournament\'s game scores from the women\'s bracket', async () => {
     const harness = setup();
     restore = harness.restore;
@@ -200,7 +235,10 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
 
     expect(result).toMatchObject({ category: 'GAME' });
     expect(result.category === 'GAME' ? result.games.map((game) => game.providerGameId) : []).toEqual(['401856700', '401856710', '401856711', '401856772']);
-    expect(requestLine(harness.api)).toEqual(['/ncaaw/v1/bracket?season=2025&per_page=100']);
+    expect([...requestLine(harness.api)].sort()).toEqual([
+      '/ncaaw/v1/bracket?season=2025&per_page=100',
+      '/ncaaw/v1/games?dates[]=2026-11-09&dates[]=2026-11-10&dates[]=2026-11-11&per_page=100',
+    ]);
   });
 
   it('reads every page of a tournament\'s bracket', async () => {
@@ -212,7 +250,7 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
     const result = await harness.adapter.getLiveScores('2026', feedScope('ncaab', '2026'));
 
     expect(result.category === 'GAME' ? result.games : []).toHaveLength(101);
-    expect(requestLine(harness.api)).toEqual([
+    expect(requestLine(harness.api).filter((line) => line.startsWith('/ncaab/v1/bracket'))).toEqual([
       '/ncaab/v1/bracket?season=2026&per_page=100',
       '/ncaab/v1/bracket?season=2026&per_page=100&cursor=100',
     ]);
