@@ -2,6 +2,7 @@
  * Checks BALLDONTLIE's real API against what PoolMaster's adapter was built from (#1495).
  *
  *   npm run balldontlie:contract-check -- [--season <id>] [--tournament <id>] [--game-league <code> [--slot-codes <codes>]] [--update-spec]
+ *   npm run balldontlie:contract-check -- --distinct-path <path> [--distinct-query <name=value,...>] --distinct <field,...>
  *
  * 1. Downloads the vendor's published document for each league the adapter reads (PGA TOUR, NFL,
  *    NCAAF, NCAAB, NCAAW, NBA, EPL and FIFA) and compares it with the vendored copy the contract tests run against
@@ -17,6 +18,11 @@
  *    where its events are read by their slots' codes, otherwise by the whole Season. Every
  *    response is parsed with the same schemas a sync uses, so a field that drifted fails here with
  *    the path that broke. No season is worked out from today's date.
+ * 3. With `--distinct-path`, reads every page of one endpoint as the vendor sends it, with the query
+ *    named (`seasons[]=2026`), and prints each distinct combination of the dotted `--distinct`
+ *    fields (`stage.name,stage.order`) with how many rows have it. No schema is applied, so it shows
+ *    fields the adapter does not read yet: what a slot's provider code can be mapped to, checked on
+ *    the live feed before a mapping names it (#2182). Nothing else is checked in this mode.
  *
  * Read-only against the vendor. It needs a network that reaches www.balldontlie.io and
  * api.balldontlie.io, which agent containers may not have.
@@ -28,7 +34,9 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { EventGrouping, Sport, type ProviderEventScope } from '@poolmaster/shared/domain';
 import { BalldontlieAdapter } from '../src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
-import { BalldontlieContractError } from '../src/modules/ingestion/adapters/balldontlie/balldontlie-client';
+import { z } from 'zod';
+import { BalldontlieClient, BalldontlieContractError, balldontliePaginationSchema } from '../src/modules/ingestion/adapters/balldontlie/balldontlie-client';
+import { ProviderPayloadRecorder } from '../src/modules/ingestion/adapters/provider-payload-recorder';
 import { countLiveScoreUpdates } from '../src/modules/ingestion/core/live-score-count';
 import { errorMessageWithCause } from '../src/core/error-message';
 
@@ -46,6 +54,9 @@ const { values } = parseArgs({
     season: { type: 'string' },
     'game-league': { type: 'string' },
     'slot-codes': { type: 'string' },
+    'distinct-path': { type: 'string' },
+    'distinct-query': { type: 'string' },
+    distinct: { type: 'string' },
     'update-spec': { type: 'boolean', default: false },
     'requests-per-minute': { type: 'string', default: '5' },
   },
@@ -167,7 +178,49 @@ async function checkLiveApi(apiKey: string): Promise<boolean> {
   return passed;
 }
 
+/** A row's value at a dotted path (`stage.order`), as the vendor sent it; undefined where any step is missing. */
+function valueAt(row: unknown, path: string): unknown {
+  return path.split('.').reduce<unknown>((value, key) => (value !== null && typeof value === 'object' ? (value as Record<string, unknown>)[key] : undefined), row);
+}
+
+/** Prints each distinct combination of the fields across every page of one endpoint, with its row count. */
+async function printDistinct(apiKey: string, path: string, query: string | undefined, fields: readonly string[]): Promise<void> {
+  const client = new BalldontlieClient({
+    providerId: 'balldontlie-contract-check',
+    connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: Number(values['requests-per-minute']) }),
+    apiKey,
+    payloads: new ProviderPayloadRecorder('balldontlie.contractCheck'),
+  });
+  const params = new Map<string, string[]>();
+  for (const pair of query?.split(',') ?? []) {
+    const at = pair.indexOf('=');
+    if (at > 0) params.set(pair.slice(0, at), [...(params.get(pair.slice(0, at)) ?? []), pair.slice(at + 1)]);
+  }
+  const rows = await client.getAllPages(path, Object.fromEntries(params), z.object({ data: z.array(z.unknown()), meta: balldontliePaginationSchema.optional() }));
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    const key = fields.map((field) => {
+      const value = valueAt(row, field);
+      return `${field}=${value === undefined ? 'missing' : JSON.stringify(value)}`;
+    }).join('  ');
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  console.log(`${path}: ${String(rows.length)} rows`);
+  for (const [key, count] of [...counts].sort(([a], [b]) => a.localeCompare(b))) console.log(`  ${String(count).padStart(5)}  ${key}`);
+}
+
 async function main(): Promise<void> {
+  const distinctPath = values['distinct-path'];
+  if (distinctPath !== undefined) {
+    const apiKey = process.env['BALLDONTLIE_API_KEY']?.trim();
+    if (!apiKey || !values.distinct) {
+      console.error('--distinct-path needs BALLDONTLIE_API_KEY and --distinct <field,...>.');
+      process.exitCode = 1;
+      return;
+    }
+    await printDistinct(apiKey, distinctPath, values['distinct-query'], values.distinct.split(','));
+    return;
+  }
   let specOk = true;
   for (const league of Object.keys(LEAGUES) as League[]) {
     specOk = await checkSpec(league) && specOk;

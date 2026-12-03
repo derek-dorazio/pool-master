@@ -186,6 +186,13 @@ The first things to check once a key exists, each read by `npm run balldontlie:c
   history entered once, never synced. The matches list holds every knockout match from the
   start, a side null until decided. `/group_standings` gives each team's `position` in its group
   (`group.name`, "A" to "L"), read only by a root admin's seed load.
+  Two checks on the live 2026 edition, before the first deploy that syncs it (#2182):
+  `npm run balldontlie:contract-check -- --distinct-path /fifa/worldcup/v1/matches --distinct-query 'seasons[]=2026' --distinct stage.name,stage.order`
+  must list the round of 32 at order 2 up to the final at 7 (a third-place match at 6); and
+  `... --distinct stage.name,group.name,round_number,round_name` says whether a group stage
+  match states its matchday. If `round_number` is 1 to 3 on group matches (24 matches each), the
+  matchday slots map to it; if not, a root admin places the group matches through the
+  confirmed-games route.
 - FIFA: `home_score` is the score after extra time, and `home_score_penalties` the shoot-out's,
   set only when a shoot-out was taken.
 - FIFA: a nation's `name` is the name the site's World Cup teams are loaded under ("United
