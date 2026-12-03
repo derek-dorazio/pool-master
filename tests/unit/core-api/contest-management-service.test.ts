@@ -2166,6 +2166,18 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
   });
 
+  it('refuses to create a roster contest from a setup that scores no participant, an invariant every migration and write keeps, writing nothing', async () => {
+    const { contestCoreRepo, service, templateRepo } = raceService();
+    const template = expectDefined(await templateRepo.findById('99999999-9999-4999-8999-999999999999'), 'the race template');
+    jest.mocked(templateRepo.findById).mockResolvedValue({ ...template, scoring: CORRECT_PICK_SCORING });
+
+    await expect(service.createContest({ leagueId: 'league-1' }, raceRequest({
+      templateId: '99999999-9999-4999-8999-999999999999',
+      configuration: { ...drawRules, countedScores: 1 },
+    }))).rejects.toThrow('scores by CORRECT_PICK, which scores no participant');
+    expect(contestCoreRepo.create).not.toHaveBeenCalled();
+  });
+
   /** A basketball random draw, its template scored by knockout round points doubling each round. */
   function basketballService(bracketProblem: string | null = null, knockoutProblem: string | null = bracketProblem) {
     const contestCoreRepo = createContestRepo();
