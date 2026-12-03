@@ -35,10 +35,8 @@ import {
   SportEventStatus,
   SquadMembershipStatus,
   TeamIconKey,
-  parseContestScoringSettings,
   type Contest,
   type ContestConfiguration,
-  type ParticipantContestScoringRule,
   type SportEvent,
 } from '@poolmaster/shared/domain';
 import { buildContest, buildCoveredSlot, buildMembership, buildUser } from '../../factories';
@@ -51,13 +49,13 @@ import {
   fakeContestRepo,
   fakeLeagueMembershipRepo,
   fakeLeagueRepo,
-  fakeParticipantContestScoringRuleRepo,
   fakeSportEventRepo,
   fakeSquadMembershipRepo,
   fakeSquadRepo,
   fakeUserRepo,
 } from '../../support/repo-fakes';
 import { mockFn } from '../../support/mock-fn';
+import { CORRECT_PICK_SCORING, TEST_SCORING } from '../../support/scoring-fixtures';
 import { fakeLogger } from '../../support/fake-logger';
 import { InMemoryLeaderboardSnapshots } from '../../support/in-memory-leaderboard-snapshots';
 import type { MailDeliveryProvider } from '../../../packages/core-api/src/modules/email/mail-delivery';
@@ -97,6 +95,7 @@ function createMockContestConfigurationRepo(
       contestId: 'c-1',
       contestType: SharedDomainEnums.ContestType.TIERED,
       tiebreaker: null,
+      scoring: TEST_SCORING,
       createdAt: new Date(),
       updatedAt: new Date(),
       ...updates,
@@ -228,7 +227,6 @@ function buildService(deps: Partial<ContestServiceDeps> = {}): ContestService {
     seats: NO_BRACKET_SEATS,
     contests: createMockContestRepo(),
     configurations: createMockContestConfigurationRepo(),
-    scoringRules: fakeParticipantContestScoringRuleRepo(),
     entries: createMockEntryRepo(),
     expansions: { findHighestBands: async () => new Map() },
     picks: fakeContestEntryPickRepo(),
@@ -378,6 +376,7 @@ const GOLF_TIEBREAKER_CONFIGURATION: ContestConfiguration = {
   contestId: 'contest-1',
   templateId: 'template-1',
   tiebreaker: { kind: SharedDomainEnums.TiebreakerKind.WINNING_SCORE_TO_PAR, min: -30, max: 10 },
+  scoring: TEST_SCORING,
   createdAt: new Date('2026-01-01'),
   updatedAt: new Date('2026-01-01'),
 };
@@ -1236,14 +1235,9 @@ describe('ContestService', () => {
           id: 'config-1',
           contestId: 'contest-1',
           configJson: { countedScores: 2 },
-          rounds: 4,
+          // Every configuration carries its scoring (#246, #2018); there is no golf fallback.
+          scoring: TEST_SCORING,
         }),
-      });
-      // Every configuration carries its scoring rule (#246); there is no golf fallback.
-      const scoringRuleRepo = fakeParticipantContestScoringRuleRepo({
-        findByContestConfiguration: jest.fn().mockResolvedValue([
-          storedScoringRule({ participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', config: { unplayedRoundToPar: 8 }, sortOrder: 1, active: true }),
-        ]),
       });
       const listEventParticipants = jest.fn().mockResolvedValue([
         buildGolfFieldView({
@@ -1321,7 +1315,6 @@ describe('ContestService', () => {
       const service = buildService({
         contests: contestRepo,
         configurations: configurationRepo,
-        scoringRules: scoringRuleRepo,
         memberships: membershipRepo,
         squads: createMockSquadRepo(),
         squadMemberships: createMockSquadMembershipRepo(),
@@ -1332,7 +1325,7 @@ describe('ContestService', () => {
 
       const { board: result } = await service.getLeaderboard('contest-1', 'user-1');
 
-      expect(result.scoringDefinitionId).toBe('GOLF_RELATIVE_TO_PAR_TOTAL');
+      expect(result.scoringDefinitionId).toBe('STROKES_TO_PAR_TOTAL');
       expect(result.countingRule).toEqual({ type: 'BEST_N', count: 2, pickCount: null });
       expect(result.entries.map((entry) => [entry.entryId, entry.totalScore, entry.position])).toEqual([
         ['entry-2', -9, 1],
@@ -2167,13 +2160,10 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       id: 'config-1',
       contestId: 'contest-1',
       configJson: { countedScores: 2 },
-      rounds: 4,
+      scoring: TEST_SCORING,
       ...overrides,
     }),
   });
-  const rules = (rows: StoredScoringRuleInput[]) =>
-    fakeParticipantContestScoringRuleRepo({ findByContestConfiguration: jest.fn().mockResolvedValue(rows.map(storedScoringRule)) });
-  const golfRule = [{ participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', config: { unplayedRoundToPar: 8 }, sortOrder: 1, active: true }];
 
   it.each([ContestStatus.DRAFT, ContestStatus.OPEN])('refuses to show a %s contest\'s leaderboard while picks are hidden', async (status) => {
     const service = buildService({ contests: contestRepoFor({ status }), memberships: member() });
@@ -2205,35 +2195,21 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       contests: contestRepoFor(),
       memberships: member(),
       configurations: configuration({ configJson: {} }),
-      scoringRules: rules(golfRule),
     });
 
     await expect(service.getLeaderboard('contest-1', 'user-1'))
       .rejects.toMatchObject({ code: 'CONTEST_LEADERBOARD_COUNTING_RULE_MISSING' });
   });
 
-  it('refuses a contest whose scoring rule names a definition the registry does not know, rather than guessing a direction', async () => {
+  it('refuses a contest whose scoring scores no participant with CONTEST_LEADERBOARD_SCORING_MISMATCH, rather than guessing a direction', async () => {
     const service = buildService({
       contests: contestRepoFor(),
       memberships: member(),
-      configurations: configuration(),
-      scoringRules: rules([{ participantScoringDefinitionId: 'STABLEFORD_POINTS', sortOrder: 1, active: true }]),
+      configurations: configuration({ scoring: CORRECT_PICK_SCORING }),
     });
 
     await expect(service.getLeaderboard('contest-1', 'user-1'))
-      .rejects.toMatchObject({ code: 'CONTEST_LEADERBOARD_SCORING_DEFINITION_UNKNOWN' });
-  });
-
-  it('refuses a contest whose scoring rule settings are not a settings object for its definition with 400 CONTEST_LEADERBOARD_SCORING_SETTINGS_INVALID, rather than scoring with defaults', async () => {
-    const service = buildService({
-      contests: contestRepoFor(),
-      memberships: member(),
-      configurations: configuration(),
-      scoringRules: rules([{ participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', config: ['points'], sortOrder: 1, active: true }]),
-    });
-
-    await expect(service.getLeaderboard('contest-1', 'user-1'))
-      .rejects.toMatchObject({ code: 'CONTEST_LEADERBOARD_SCORING_SETTINGS_INVALID' });
+      .rejects.toMatchObject({ code: 'CONTEST_LEADERBOARD_SCORING_MISMATCH' });
   });
 
   it('answers a COMPLETED contest from its frozen standings, not from the live scores, counting picks under the rule as configured', async () => {
@@ -2259,7 +2235,6 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       contests: contestRepoFor({ status: ContestStatus.COMPLETED }),
       memberships: member(),
       configurations: configuration(),
-      scoringRules: rules(golfRule),
       entries: entryRepo,
       standings: fakeContestEntryStandingRepo({
         findByContest: jest.fn().mockResolvedValue([standingRow('entry-2', 1, -9), standingRow('entry-1', 2, -4)]),
@@ -2330,7 +2305,6 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
         contests: contestRepoFor({ sportEventIds: options.events.map(({ id }) => id), status: options.status ?? ContestStatus.ACTIVE }),
         memberships: member(),
         configurations: configuration(),
-        scoringRules: rules(golfRule),
         sportEvents: fakeSportEventRepo({
           findByIds: jest.fn().mockImplementation(async (ids: readonly string[]) => options.events.filter(({ id }) => ids.includes(id))),
         }),
@@ -2453,7 +2427,6 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       contests: contestRepoFor({ status: ContestStatus.COMPLETED }),
       memberships: member(),
       configurations: configuration(),
-      scoringRules: rules(golfRule),
       standings: fakeContestEntryStandingRepo({ findByContest: jest.fn().mockResolvedValue([]) }),
     });
 
@@ -2596,12 +2569,7 @@ describe('ContestService boards read for emails and my entries', () => {
     const listEventParticipants = jest.fn().mockResolvedValue([]);
     const service = buildService({
       configurations: createMockContestConfigurationRepo({
-        findByContest: jest.fn().mockResolvedValue({ id: 'config-1', contestId: 'contest-1', configJson: { countedScores: 2 } }),
-      }),
-      scoringRules: fakeParticipantContestScoringRuleRepo({
-        findByContestConfiguration: jest.fn().mockResolvedValue([
-          storedScoringRule({ participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', config: { unplayedRoundToPar: 8 }, sortOrder: 1, active: true }),
-        ]),
+        findByContest: jest.fn().mockResolvedValue({ id: 'config-1', contestId: 'contest-1', configJson: { countedScores: 2 }, scoring: TEST_SCORING }),
       }),
       eventParticipants: fieldReads(listEventParticipants),
     });
@@ -2760,27 +2728,6 @@ describe('ContestService list reads', () => {
     expect(entries.map((entry) => entry.id)).toEqual(['entry-1']);
   });
 });
-
-interface StoredScoringRuleInput {
-  participantScoringDefinitionId: string;
-  /** The stored `config` column; an empty object when omitted. */
-  config?: unknown;
-  sortOrder: number;
-  active: boolean;
-}
-
-/** A scoring rule as the adapter reads a stored row: its id and config through the definition's schema. */
-function storedScoringRule(input: StoredScoringRuleInput): ParticipantContestScoringRule {
-  return {
-    id: `rule-${input.sortOrder}`,
-    contestConfigurationId: 'config-1',
-    sortOrder: input.sortOrder,
-    active: input.active,
-    scoring: parseContestScoringSettings(input.participantScoringDefinitionId, 'config' in input ? input.config : {}),
-    createdAt: new Date('2026-04-01T00:00:00.000Z'),
-    updatedAt: new Date('2026-04-01T00:00:00.000Z'),
-  };
-}
 
 describe('a squares contest\'s entry window, which closes at its game\'s kickoff', () => {
   const KICKOFF = new Date(STARTED_EVENT.startDate.getTime() + 3 * 60 * 60_000);

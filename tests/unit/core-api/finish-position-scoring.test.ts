@@ -26,8 +26,8 @@ import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 const family = getScoringFamilyModule(ScoringFamily.FINISH_POSITION);
 const RACE: FieldScoringEvent = { sport: Sport.HORSE_RACING, ...sportPlay(Sport.HORSE_RACING), roundCount: 1, status: SportEventStatus.COMPLETED, slotDefinitions: [] };
 const WIN_PLACE_SHOW: ContestScoringSettings = {
-  participantScoringDefinitionId: 'FINISH_POSITION_POINTS',
-  config: { pointsTable: [5, 3, 1], didNotFinishPoints: -1 },
+  scoringDefinition: 'FINISH_POSITION_POINTS',
+  settings: { places: [{ place: 1, points: 5 }, { place: 2, points: 3 }, { place: 3, points: 1 }], didNotFinishPoints: -1 },
 };
 
 interface RunnerInput {
@@ -146,7 +146,7 @@ describe('finish position — unofficial and unscorable results', () => {
   it('leaves every runner unscored under another family\'s scoring definition instead of guessing points', () => {
     expect(scores(
       [{ name: 'Arrow', result: { finishPosition: 1 } }],
-      { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', config: { unplayedRoundToPar: 8 } },
+      { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
     )).toEqual({ Arrow: null });
   });
 

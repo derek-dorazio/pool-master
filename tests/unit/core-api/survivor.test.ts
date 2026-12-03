@@ -163,7 +163,6 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
     domainEvents: testDomainEvents(),
     contests: world.contestRepo(),
     configurations: world.configurationRepo(),
-    scoringRules: world.scoringRuleRepo(),
     entries: world.entryRepo(),
     squadMemberships: world.squadMembershipRepo(),
     sportEvents: seasonReads.sportEvents,

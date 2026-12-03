@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ContestConfigTemplateDto } from '@/lib/api';
-import { RULES_LIMITS } from '@/test/rules-bounds';
+import { RULES_LIMITS, SCORING_BOUNDS } from '@/test/rules-bounds';
 import { sportLeagueFixture } from '@/features/root-admin/sport-test-fixtures';
 import { buildLeagueContestCatalog, buildPublicContestCatalog, contestTypeCount } from './contest-catalog';
 
@@ -27,6 +27,8 @@ function template(templateKey: string, overrides: Partial<ContestConfigTemplateD
     active: true,
     configuration: { contestType: 'TIERED', picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 1 },
     rulesLimits: RULES_LIMITS,
+    scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
+    scoringBounds: SCORING_BOUNDS,
     ...overrides,
   };
 }

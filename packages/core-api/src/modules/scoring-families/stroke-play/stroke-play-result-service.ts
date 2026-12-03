@@ -599,7 +599,7 @@ function standingWritesOf(writes: readonly RoundWrite[], merged: ReadonlyArray<F
       return named.has(standing.sportEventParticipantId) && isOut(standing) ? { ...standing, position: null, displayPosition: null } : standing;
     });
   }
-  const { direction } = PARTICIPANT_SCORING_DEFINITIONS.GOLF_RELATIVE_TO_PAR_TOTAL;
+  const { direction } = PARTICIPANT_SCORING_DEFINITIONS.STROKES_TO_PAR_TOTAL;
   const rankedScore = (standing: FieldStandingWrite): number | null => (isOut(standing) ? null : standing.scoreToPar);
   const sorted = [...byEntry.values()].sort((left, right) =>
     compareScores(direction, rankedScore(left), rankedScore(right))

@@ -389,8 +389,12 @@ describe('Opening a contest (#1355)', () => {
       ['SELECT contest_config_templates', 1],
       ['SELECT contest_configurations', 1],
       ['SELECT contest_draws', 2],
-      // The configuration's scoring configuration and its tiebreaker, read with it (#2018).
+      // The configuration's scoring configuration, each definition's settings table and its
+      // tiebreaker, read with it (#2018): one read each, however many contests.
       ['SELECT contest_scoring_configurations', 1],
+      ['SELECT contest_scoring_finish_points', 1],
+      ['SELECT contest_scoring_game_points', 1],
+      ['SELECT contest_scoring_strokes_to_par', 1],
       ['SELECT contest_scoring_tiebreakers', 1],
       ['SELECT contest_season_slots', 2], // the contest's covered Season slots, which give its events (#2014)
       ['SELECT contest_squares_draws', 2],
@@ -398,7 +402,6 @@ describe('Opening a contest (#1355)', () => {
       ['SELECT contests', 2],
       ['SELECT league_memberships', 1], // the commissioner's own membership is kept from creating the contest (#1438)
       ['SELECT leagues', 1],
-      ['SELECT participant_contest_scoring_rules', 1],
       ['SELECT sport_event_participants', 3],
       ['SELECT sport_event_provider_mappings', 1],
       // The event read counts its Round rows (#2008), and each contest read takes its covered slots'

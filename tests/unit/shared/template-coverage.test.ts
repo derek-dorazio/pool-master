@@ -10,12 +10,11 @@ import {
   SlotKind,
   TemplateCoverageMode,
   TemplateCoverageProblem,
-  UpsetBonusRule,
   compareCoveredSlots,
   contestRoundCoverage,
   coveredRoundNumbers,
   playsKnockoutRounds,
-  coveredRoundValue,
+  coveredRoundPoints,
   coversMatchRound,
   isWeekEvent,
   resolveCoveredSeasonSlots,
@@ -46,9 +45,9 @@ const regular = (overrides: Partial<ContestTemplateSlot> = {}) =>
   slot({ phase: LeaguePhase.REGULAR, sportLeagueCompetitionId: 'regular', competitionCode: 'REGULAR', ...overrides });
 
 describe('templateCoverageProblem', () => {
-  const allListed = { coverageMode: TemplateCoverageMode.ALL_LISTED, contestType: ContestType.TIERED, configJson: {} };
-  const fromSlot = { coverageMode: TemplateCoverageMode.FROM_SLOT, contestType: ContestType.SURVIVOR, configJson: {} };
-  const oneSlot = { coverageMode: TemplateCoverageMode.ONE_SLOT, contestType: ContestType.PICK_EM, configJson: {} };
+  const allListed = { coverageMode: TemplateCoverageMode.ALL_LISTED, contestType: ContestType.TIERED };
+  const fromSlot = { coverageMode: TemplateCoverageMode.FROM_SLOT, contestType: ContestType.SURVIVOR };
+  const oneSlot = { coverageMode: TemplateCoverageMode.ONE_SLOT, contestType: ContestType.PICK_EM };
 
   it("accepts ALL_LISTED over one competition's knockout rounds, and a single tournament", () => {
     expect(templateCoverageProblem(allListed, [slot(), slot({ slotKind: SlotKind.FINAL, key: 'FINAL' })])).toBeNull();
@@ -80,47 +79,11 @@ describe('templateCoverageProblem', () => {
   });
 
   it('refuses a bracket listing a week of games or a field slot, and accepts one over knockout rounds of any phase', () => {
-    const bracket = { coverageMode: TemplateCoverageMode.ONE_SLOT, contestType: ContestType.BRACKET, configJson: {} };
+    const bracket = { coverageMode: TemplateCoverageMode.ONE_SLOT, contestType: ContestType.BRACKET };
 
     expect(templateCoverageProblem(bracket, [slot({ slotKind: SlotKind.WEEK })])).toBe(TemplateCoverageProblem.BRACKET_OUTSIDE_KNOCKOUT);
     expect(templateCoverageProblem(bracket, [slot({ slotKind: SlotKind.TOURNAMENT, matchFormat: MatchFormat.FIELD })])).toBe(TemplateCoverageProblem.BRACKET_OUTSIDE_KNOCKOUT);
     expect(templateCoverageProblem(bracket, [regular({ slotKind: SlotKind.TOURNAMENT })])).toBeNull();
-  });
-
-  describe('knockout round values', () => {
-    const knockout = (roundValues: number[], coverageMode: TemplateCoverageMode = TemplateCoverageMode.ALL_LISTED) => ({
-      coverageMode,
-      contestType: ContestType.RANDOM_DRAW,
-      configJson: { scoring: { participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS' as const, config: { roundValues, upsetBonus: { rule: UpsetBonusRule.NONE } } } },
-    });
-    const ROUND_OF_32_TO_FINAL = [
-      slot({ key: 'ROUND_OF_32', slotKind: SlotKind.ROUND_OF_32 }),
-      slot({ key: 'ROUND_OF_16', slotKind: SlotKind.ROUND_OF_16 }),
-      slot({ key: 'QUARTERFINAL', slotKind: SlotKind.QUARTERFINAL }),
-      slot({ key: 'SEMIFINAL', slotKind: SlotKind.SEMIFINAL }),
-      slot({ key: 'THIRD_PLACE', slotKind: SlotKind.THIRD_PLACE }),
-      slot({ key: 'FINAL', slotKind: SlotKind.FINAL }),
-    ];
-
-    it('accepts one round value for each listed bracket round, the third-place play-off no round of it, and a week no bracket round either', () => {
-      expect(templateCoverageProblem(knockout([1, 2, 4, 8, 16]), ROUND_OF_32_TO_FINAL)).toBeNull();
-      expect(templateCoverageProblem(knockout([1, 2]), [slot({ key: 'WEEK_1', slotKind: SlotKind.WEEK }), slot({ key: 'SEMIFINAL' }), slot({ key: 'FINAL', slotKind: SlotKind.FINAL })])).toBeNull();
-    });
-
-    it('refuses with ROUND_VALUES_MISMATCH a table one round short, which would score the final nothing, or one round long', () => {
-      expect(templateCoverageProblem(knockout([1, 2, 4, 8]), ROUND_OF_32_TO_FINAL)).toBe(TemplateCoverageProblem.ROUND_VALUES_MISMATCH);
-      expect(templateCoverageProblem(knockout([1, 2, 4, 8, 16, 32]), ROUND_OF_32_TO_FINAL)).toBe(TemplateCoverageProblem.ROUND_VALUES_MISMATCH);
-    });
-
-    it('leaves the round values of a template on one slot at a time, or on a tournament, to the event, whose rounds its slots do not show', () => {
-      expect(templateCoverageProblem(knockout([1, 2], TemplateCoverageMode.ONE_SLOT), ROUND_OF_32_TO_FINAL)).toBeNull();
-      expect(templateCoverageProblem(knockout([1, 2, 4, 8, 16, 32, 64]), [regular({ slotKind: SlotKind.TOURNAMENT })])).toBeNull();
-    });
-
-    it('holds a template scored by another definition to no round count', () => {
-      const tiered = { ...allListed, configJson: { scoring: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL' as const, config: { unplayedRoundToPar: 8 } } } };
-      expect(templateCoverageProblem(tiered, ROUND_OF_32_TO_FINAL)).toBeNull();
-    });
   });
 });
 
@@ -178,16 +141,17 @@ describe('a contest\'s covered rounds (#2014)', () => {
     const wholeTournament = { slotDefinitionIds: tournament.map((each) => each.slot.slotDefinitionId) };
 
     expect(coveredRoundNumbers(wholeTournament, tournament)).toEqual([4, 6]);
-    expect(coveredRoundValue([1, 2], coveredRoundNumbers(wholeTournament, tournament), 6)).toBe(2);
+    expect(coveredRoundPoints({ pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 }, coveredRoundNumbers(wholeTournament, tournament), 6)).toBe(2);
   });
 
   it('plays knockout rounds in every slot kind but a week (a group matchday) and the third-place play-off, a tennis Slam\'s TOURNAMENT slot included (#2241)', () => {
     expect(Object.values(SlotKind).filter((kind) => !playsKnockoutRounds(kind)).sort()).toEqual([SlotKind.THIRD_PLACE, SlotKind.WEEK]);
   });
 
-  it('values a covered round by its place among the covered rounds, and an uncovered or unvalued round at nothing', () => {
-    expect([2, 3, 1].map((roundNumber) => coveredRoundValue([1, 4], [2, 3], roundNumber))).toEqual([1, 4, undefined]);
-    expect(coveredRoundValue([1], [2, 3], 3)).toBeUndefined();
+  it('scores a covered round by its place among the covered rounds, multiplying the points each round after the first, and an uncovered round nothing', () => {
+    const settings = { pointsPerWin: 2, roundMultiplier: 3, upsetBonusPerSeed: 0 };
+
+    expect([2, 3, 1].map((roundNumber) => coveredRoundPoints(settings, [2, 3], roundNumber))).toEqual([2, 6, 0]);
   });
 
   it('reads a contest\'s covered slots\' definitions as its coverage', () => {

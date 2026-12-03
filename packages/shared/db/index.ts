@@ -17,7 +17,6 @@ export type {
   ContestLeaderboardSnapshotRepository,
   ContestLeaderboardSnapshotWrite,
   ContestWinner,
-  ParticipantContestScoringRuleRepository,
 } from './contest-management-ports';
 export type {
   ContestCreate,
@@ -139,6 +138,7 @@ export type {
   SportEventParticipantView,
   FieldReadEvent,
   SportEventLink,
+  CoveredProviderEvent,
   SportEventProviderSummary,
   SportEventAutoReleaseCandidate,
   SportEventReleaseFacts,

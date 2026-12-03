@@ -26,7 +26,7 @@ import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { createMatchRow, rowSideTeam, type MatchRowWithSides } from '../../support/match-rows';
 import { contestOnEvents, contestTemplateId, entrySlotOfEventRow, entrySlotsCreate } from '../../support/contest-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
-import { templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { newScoringConfigurationId, templateScoringConfigurationId } from '../../support/scoring-configuration';
 
 // No mocks.
 
@@ -107,11 +107,10 @@ function liveRosterContest(contestType: RosterType, { tied = false }: { tied?: b
     });
     await prisma.contestConfiguration.create({
       data: {
-        scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
+        scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }),
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
         configJson: ROSTER_RULES[contestType],
-        participantScoringRules: { create: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 1, config: { unplayedRoundToPar: 8 } } },
       },
     });
     const entryIds: string[] = [];
@@ -208,13 +207,10 @@ const liveBracketContest: LiveContestSeed = async (seeded, index) => {
   });
   await prisma.contestConfiguration.create({
     data: {
-      scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
+      scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } }),
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
       configJson: { contestType: ContestType.BRACKET },
-      participantScoringRules: {
-        create: { participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS', sortOrder: 1, config: { roundValues: [1, 2], upsetBonus: { rule: 'NONE' } } },
-      },
     },
   });
   const picksOf = [

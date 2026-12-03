@@ -10,7 +10,7 @@ import type {
   ContestEntryWithSquad,
   SportEventRoundMatchRepository,
 } from '@poolmaster/shared/db';
-import { PickOutcome, SportEventStatus, contestEntrySlotTiebreaker, entryOnlySlotOf, tiebreakerActual, winningScoreToPar, type Contest, type SportEvent } from '@poolmaster/shared/domain';
+import { PickOutcome, ScoringDefinition, SportEventStatus, contestEntrySlotTiebreaker, entryOnlySlotOf, tiebreakerActual, winningScoreToPar, type Contest, type SportEvent } from '@poolmaster/shared/domain';
 import {
   bracketFinal,
   contestCoveredGames,
@@ -104,10 +104,10 @@ export async function loadBracketStandings(
   if (!scoring.ok) {
     throw new BracketScoringUnavailableError(contestId, scoring.reason);
   }
-  if (scoring.scoring.participantScoringDefinitionId !== 'KNOCKOUT_ROUND_POINTS') {
+  if (scoring.scoring.scoringDefinition !== ScoringDefinition.KNOCKOUT_ROUND_POINTS) {
     throw new BracketScoringUnavailableError(contestId, 'NOT_KNOCKOUT_ROUND_POINTS');
   }
-  const settings = scoring.scoring.config;
+  const settings = scoring.scoring.settings;
   const games = eventCancelled ? [] : contestCoveredGames(matches, scoring.coverage);
   const seedOf = knockoutSeeds(field.map((row) => row.entry));
   const withdrawn = withdrawnRowIds(field.map((row) => row.entry), matches);

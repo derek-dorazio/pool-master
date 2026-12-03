@@ -1,7 +1,7 @@
 import { withCoverage } from './covered-slots';
 import { ContestOpening, ContestOpeningReason, ContestType, eventSportDefinition } from '@poolmaster/shared/domain';
 import { sportPlay } from '@/test/sport-play';
-import { RULES_LIMITS, tieredChoices } from '@/test/rules-bounds';
+import { RULES_LIMITS, SCORING_BOUNDS, tieredChoices } from '@/test/rules-bounds';
 import type {
   ContestConfigTemplateDto,
   ContestDto,
@@ -221,6 +221,8 @@ export function buildManagedContest(
       countedScores: 4,
     },
     rulesLimits: RULES_LIMITS,
+    scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
+    scoringBounds: SCORING_BOUNDS,
     salaryCap: null,
     openBlockedBy: null,
     ...overrides,

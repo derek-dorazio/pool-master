@@ -18,6 +18,7 @@ import {
   releaseEvent,
   submitContestEntry,
   selectContestPick,
+  getContestConfiguration,
 } from '@poolmaster/shared/generated/hey-api';
 import { ContestFormat, ContestStatus, ContestType, Sport } from '@poolmaster/shared/domain';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent, setEventSlotsStatus } from './builders';
@@ -169,12 +170,12 @@ describe('SDK Functional: Running World Marathon Majors Top 10 points', () => {
     });
     expect(contest.response?.status).toBe(201);
     const contestId = expectDefined(contest.data).contest.id;
-    // The template's Top 10 points table is the contest's scoring rule.
-    const scoringRule = await getFunctionalPrisma().participantContestScoringRule.findFirstOrThrow({
-      where: { contestConfiguration: { contestId } },
+    // The template's Top 10 place points are the contest's scoring.
+    const configuration = expectDefined((await getContestConfiguration({ client: commissioner.client, path: { id: league.id, contestId } })).data).contest;
+    expect(configuration.scoring).toEqual({
+      scoringDefinition: 'FINISH_POSITION_POINTS',
+      settings: { places: TOP_10_POINTS.map((points, index) => ({ place: index + 1, points })), didNotFinishPoints: 0 },
     });
-    expect(scoringRule.participantScoringDefinitionId).toBe('FINISH_POSITION_POINTS');
-    expect(scoringRule.config).toEqual({ pointsTable: TOP_10_POINTS, didNotFinishPoints: 0 });
 
     expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
 

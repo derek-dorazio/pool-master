@@ -1,5 +1,5 @@
-import { CONTEST_RULES_LIMITS, tieredRosterChoices } from '@poolmaster/shared/domain';
-import type { ContestRulesLimitsDto, TieredRosterChoiceDto } from '@/lib/api';
+import { CONTEST_RULES_LIMITS, contestScoringBounds, tieredRosterChoices } from '@poolmaster/shared/domain';
+import type { ContestRulesLimitsDto, ContestScoringBoundsDto, TieredRosterChoiceDto } from '@/lib/api';
 
 /** The rules limits the API sends on a template or a managed contest (#2107), for fixtures. */
 export const RULES_LIMITS: ContestRulesLimitsDto = { ...CONTEST_RULES_LIMITS };
@@ -8,3 +8,6 @@ export const RULES_LIMITS: ContestRulesLimitsDto = { ...CONTEST_RULES_LIMITS };
 export function tieredChoices(tierSizes: readonly number[]): TieredRosterChoiceDto[] {
   return tieredRosterChoices(tierSizes);
 }
+
+/** The scoring bounds the API sends on a template or a managed contest (#2018), for fixtures. */
+export const SCORING_BOUNDS: ContestScoringBoundsDto = contestScoringBounds();

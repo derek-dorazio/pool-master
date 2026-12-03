@@ -8,8 +8,8 @@ import {
   ScoringFamily,
   Sport,
   SportEventStatus,
+  ScoringDefinition,
   assertNever,
-  eventSportDefinition,
   type ContestScoringSettings,
   type SportLeagueEvent,
 } from '@poolmaster/shared/domain';
@@ -22,18 +22,17 @@ import { FIELD_MATCH_WHERE } from '../../../packages/core-api/src/adapters/seaso
 
 // The scoring-family conformance suite (#606): every family in the registry gets these checks.
 
-/** A contest's scoring on an event: its sport league's default definition, with representative settings. */
+/** A contest's scoring on an event of a family, with representative settings: what its templates use. */
 function defaultScoring(event: SportLeagueEvent): ContestScoringSettings {
-  const participantScoringDefinitionId = expectDefined(eventSportDefinition(event).scoringDefinitions.at(0), `${event.sport}'s scoring definition`);
-  switch (participantScoringDefinitionId) {
-    case 'GOLF_RELATIVE_TO_PAR_TOTAL':
-      return { participantScoringDefinitionId, config: { unplayedRoundToPar: 8 } };
-    case 'FINISH_POSITION_POINTS':
-      return { participantScoringDefinitionId, config: { pointsTable: [5, 3, 1], didNotFinishPoints: 0 } };
-    case 'KNOCKOUT_ROUND_POINTS':
-      return { participantScoringDefinitionId, config: { roundValues: [1, 2, 4, 8], upsetBonus: { rule: 'NONE' } } };
+  switch (event.scoringFamily) {
+    case ScoringFamily.STROKE_PLAY:
+      return { scoringDefinition: ScoringDefinition.STROKES_TO_PAR_TOTAL, settings: { unplayedRoundToPar: 8 } };
+    case ScoringFamily.FINISH_POSITION:
+      return { scoringDefinition: ScoringDefinition.FINISH_POSITION_POINTS, settings: { places: [{ place: 1, points: 5 }, { place: 2, points: 3 }, { place: 3, points: 1 }], didNotFinishPoints: 0 } };
+    case ScoringFamily.HEAD_TO_HEAD:
+      return { scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS, settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } };
     default:
-      return assertNever(participantScoringDefinitionId);
+      return assertNever(event.scoringFamily);
   }
 }
 

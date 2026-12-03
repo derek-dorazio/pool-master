@@ -20,7 +20,6 @@ export const americanFootballSportDefinition: SportDefinition = {
   sport: Sport.FOOTBALL,
   name: 'Football',
   contestTypes: [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW, ContestType.PICK_EM, ContestType.BRACKET, ContestType.SURVIVOR, ContestType.SQUARES],
-  scoringDefinitions: ['KNOCKOUT_ROUND_POINTS'],
   // A four-round bracket reads Wild Card, Divisional, Conference Championship, Super Bowl; a
   // shorter one keeps the names counted back from its final.
 };

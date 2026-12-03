@@ -8,7 +8,6 @@ import type {
   ContestEntryPickRepository,
   ContestEntryRepository,
   ContestEntryWithSquad,
-  ParticipantContestScoringRuleRepository,
 } from '@poolmaster/shared/db';
 import { ContestEntryStatus, contestEntrySlotStatus, contestEntrySlotTiebreaker, contestRoundCoverage, entryOnlySlotOf, tiebreakerActual, winningScoreToPar, type Contest, type ContestRoundCoverage, type ContestScoringSettings, type ContestTiebreaker, type ScoreDirection } from '@poolmaster/shared/domain';
 import type {
@@ -29,7 +28,6 @@ import type { ContestEntryStandingRow } from '../../mappers/contests.mapper';
 export interface ContestLeaderboardReadDeps {
   eventParticipants: Pick<SportEventParticipantService, 'listEventParticipants'>;
   configurations: ContestConfigurationRepository;
-  scoringRules: ParticipantContestScoringRuleRepository;
   entries: ContestEntryRepository;
   picks: ContestEntryPickRepository;
 }
@@ -88,28 +86,22 @@ export function rankContestEvent(input: {
 }
 
 /**
- * The contest's counting and scoring configuration, or null when it has none. Each scoring
- * rule arrives read through its definition's settings schema; `resolveContestScoringDefinition`
- * refuses one that failed it.
+ * The contest's counting and scoring configuration, or null when it has none. Its scoring is read
+ * with the configuration, typed by its definition (#2018).
  */
 export async function loadContestScoringConfiguration(
-  deps: Pick<ContestLeaderboardReadDeps, 'configurations' | 'scoringRules'>,
+  deps: Pick<ContestLeaderboardReadDeps, 'configurations'>,
   contest: Pick<Contest, 'id' | 'coveredSlotDefinitionIds'>,
 ): Promise<ContestScoringConfigurationRow | null> {
   const configuration = await deps.configurations.findByContest(contest.id);
   if (!configuration) {
     return null;
   }
-  const rules = await deps.scoringRules.findByContestConfiguration(configuration.id);
   return {
     configJson: configuration.configJson ?? null,
     coverage: contestRoundCoverage(contest),
     tiebreaker: configuration.tiebreaker,
-    participantScoringRules: rules.map((rule) => ({
-      sortOrder: rule.sortOrder,
-      scoring: rule.scoring,
-      active: rule.active,
-    })),
+    scoring: configuration.scoring,
   };
 }
 

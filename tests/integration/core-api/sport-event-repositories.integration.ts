@@ -1005,6 +1005,38 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     expect(scored.statements).toHaveLength(none.statements.length + 1);
   });
 
+  it('finds the Season\'s events an open or live contest covers by their id at the league\'s provider mapping, leaving out uncovered, finished-contest, test, unlinked, completed and cancelled events, in two indexed statements however many (#2431)', async () => {
+    const league = await syncedLeague(true);
+    const { selectedProviderMappingId } = await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: league.id }, select: { selectedProviderMappingId: true } });
+    const mappingId = expectDefined(selectedProviderMappingId ?? undefined, 'the league\'s selected mapping');
+    const covered = async (daysAhead: number, contestStatus: 'OPEN' | 'ACTIVE' | 'COMPLETED', options: { linked?: boolean; eventStatus?: 'DRAFT' | 'SCHEDULED'; testEvent?: boolean } = {}) => {
+      const event = await draftIn(league.id, daysAhead, options.eventStatus ?? 'SCHEDULED', options.linked ?? true);
+      if (options.testEvent === true) await linkTestSlot(getPrisma(), event);
+      const { contestId } = await createContestFixture(event.id);
+      await getPrisma().contest.update({ where: { id: contestId }, data: { status: contestStatus } });
+      return event;
+    };
+    const open = await covered(3, 'OPEN');
+    const live = await covered(5, 'ACTIVE');
+    await covered(6, 'COMPLETED');
+    await covered(7, 'OPEN', { linked: false });
+    await covered(8, 'OPEN', { testEvent: true });
+    const completed = await covered(9, 'OPEN');
+    await getPrisma().sportEvent.update({ where: { id: completed.id }, data: { status: 'COMPLETED' } });
+    const cancelled = await covered(10, 'OPEN');
+    await getPrisma().sportEvent.update({ where: { id: cancelled.id }, data: { status: 'CANCELLED' } });
+    await draftIn(league.id, 11, 'SCHEDULED');
+    const externalIdOf = async (sportEventId: string) => (await getPrisma().sportEventProviderMapping.findFirstOrThrow({ where: { sportEventId }, select: { externalId: true } })).externalId;
+
+    const { result, statements } = await recordStatements(() => repos().events.findCoveredAtProvider({ sportLeagueSeasonId: open.sportLeagueSeasonId, sportLeagueProviderMappingId: mappingId }));
+
+    const expected = await Promise.all([open, live].map(async (event) => ({ sportEventId: event.id, name: event.name, externalId: await externalIdOf(event.id), startDate: event.startDate, status: 'SCHEDULED' })));
+    expect([...result].sort((left, right) => left.sportEventId.localeCompare(right.sportEventId))).toEqual(expected.sort((left, right) => left.sportEventId.localeCompare(right.sportEventId)));
+    // The ids with their filters, then their events in one read, however many there are.
+    expect(statements).toHaveLength(2);
+    await expect(findUnindexedScans(getPrisma(), statements.map(({ sql }) => ({ sql, test: 'findCoveredAtProvider' })))).resolves.toEqual([]);
+  });
+
   it('keeps the format the feed names on an event, and writes a new one over it (#2430)', async () => {
     const league = await syncedLeague(true);
     const event = await draftIn(league.id, 3);

@@ -21,10 +21,10 @@ import {
   Sport,
   SeasonSlotStatus,
   SportEventStatus,
-  parseContestScoringSettings,
   type BackgroundJobRequest,
   type Contest,
   type ContestCoveredSlot,
+  type ContestScoring,
   type SportEvent,
 } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
@@ -37,7 +37,6 @@ import {
   fakeContestEntryRepo,
   fakeContestEntryStandingRepo,
   fakeContestRepo,
-  fakeParticipantContestScoringRuleRepo,
   fakeSportEventRepo,
   fakeSquaresRepo,
 } from '../../support/repo-fakes';
@@ -45,6 +44,7 @@ import { mockFn } from '../../support/mock-fn';
 import { testDomainEvents } from '../../support/domain-events';
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
 import { golfRound, golfStanding } from '../../support/golf-rounds';
+import { CORRECT_PICK_SCORING, TEST_SCORING } from '../../support/scoring-fixtures';
 import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 
 const MASTERS = 'event-masters';
@@ -92,14 +92,14 @@ function entry(id: string, entryNumber: number, submitted: readonly string[]): C
 /** A Masters contest: entry A leads (-6) and entry B trails (-1). One counted golfer per entry. */
 function world({
   configJson = { contestType: 'TIERED', picksPerTier: 1, countedScores: 1 },
-  scoringRules = [parseContestScoringSettings('GOLF_RELATIVE_TO_PAR_TOTAL', { unplayedRoundToPar: 8 })],
+  scoring = TEST_SCORING,
   contestCount = 1,
   contestType,
   configurationReadFails = false,
   coveredSlots = COVERED_SLOTS,
 }: {
   configJson?: Record<string, unknown>;
-  scoringRules?: ReturnType<typeof parseContestScoringSettings>[];
+  scoring?: ContestScoring;
   contestCount?: number;
   contestType?: ContestType;
   configurationReadFails?: boolean;
@@ -202,20 +202,11 @@ function world({
         contestId: 'majors',
         contestType: 'TIERED',
         configJson,
-        createdAt: T,
-        updatedAt: T,
-      }),
-    }),
-    scoringRules: fakeParticipantContestScoringRuleRepo({
-      findByContestConfiguration: jest.fn().mockResolvedValue(scoringRules.map((scoring, index) => ({
-        id: `rule-${index + 1}`,
-        contestConfigurationId: 'config-majors',
-        sortOrder: index + 1,
-        active: true,
+        tiebreaker: null,
         scoring,
         createdAt: T,
         updatedAt: T,
-      }))),
+      }),
     }),
     entries: fakeContestEntryRepo({
       findByContestWithSquad: mockFn<ContestEntryRepository['findByContestWithSquad']>(async (_contestId, options) =>
@@ -498,8 +489,7 @@ describe('ContestSettlementService.settleContest — contests it leaves alone or
   // no standings, and the contest stays live to be settled again once its configuration is fixed.
   it.each([
     ['no counting rule (countedScores missing)', { configJson: { contestType: 'TIERED', picksPerTier: 1 } }],
-    ['no participant scoring rule', { scoringRules: [] }],
-    ['a scoring rule whose settings are invalid for its definition', { scoringRules: [parseContestScoringSettings('KNOCKOUT_ROUND_POINTS', { roundValues: 'not a table' })] }],
+    ['a scoring that scores no participant', { scoring: CORRECT_PICK_SCORING }],
   ])('skips a contest with %s: no standings are written and it stays ACTIVE', async (_case, options) => {
     const w = world(options);
     w.finish(SLOT);
@@ -511,7 +501,7 @@ describe('ContestSettlementService.settleContest — contests it leaves alone or
 
   it.each([
     ['no counting rule', { configJson: { contestType: 'TIERED', picksPerTier: 1 } }],
-    ['no participant scoring rule', { scoringRules: [] }],
+    ['a scoring that scores no participant', { scoring: CORRECT_PICK_SCORING }],
   ])('skips a contest with %s whose slot was completed by hand before it was played: it stays ACTIVE', async (_case, options) => {
     const w = world({ ...options, coveredSlots: [{ ...TOURNAMENT, sportEventId: null }] });
     w.finish(SLOT);

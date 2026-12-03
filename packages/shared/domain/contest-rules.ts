@@ -157,15 +157,11 @@ export function survivorLivesOf(rules: ContestRules | null | undefined): number 
 const maxEntriesPerSquadSchema = z.number().int().min(1).nullable().optional()
   .describe('Maximum entries a Squad may create. Null means unlimited.');
 
-const scoringSchema = ContestScoringSettingsSchema.optional()
-  .describe("The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.");
-
-const withEntryLimit = { maxEntriesPerSquad: maxEntriesPerSquadSchema, scoring: scoringSchema };
+const withEntryLimit = { maxEntriesPerSquad: maxEntriesPerSquadSchema };
 
 /**
- * Rules with an entries-per-team limit and, optionally, scoring settings: what a template
- * presets, and what a commissioner sends when creating a contest or changing its rules. The
- * scoring settings are stored as the contest's participant scoring rule, not in its rules.
+ * Rules with an entries-per-team limit: what a template presets (its scoring is its own row,
+ * #2018), one shape per contest type.
  */
 export const ContestRulesWithEntryLimitSchema = z.discriminatedUnion('contestType', [
   extendRules(TieredContestRulesSchema, withEntryLimit),
@@ -178,6 +174,28 @@ export const ContestRulesWithEntryLimitSchema = z.discriminatedUnion('contestTyp
   extendRules(BracketContestRulesSchema, withEntryLimit),
 ]);
 export type ContestRulesWithEntryLimit = z.infer<typeof ContestRulesWithEntryLimitSchema>;
+
+const scoringSchema = ContestScoringSettingsSchema.optional()
+  .describe("The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.");
+
+const withEntryLimitAndScoring = { maxEntriesPerSquad: maxEntriesPerSquadSchema, scoring: scoringSchema };
+
+/**
+ * Rules with an entries-per-team limit and, optionally, scoring settings: what a commissioner
+ * sends when creating a contest or changing its rules. The scoring settings are stored on the
+ * contest's scoring configuration (#2018), not in its rules.
+ */
+export const ContestRulesRequestSchema = z.discriminatedUnion('contestType', [
+  extendRules(TieredContestRulesSchema, withEntryLimitAndScoring),
+  extendRules(BudgetContestRulesSchema, withEntryLimitAndScoring),
+  extendRules(RandomDrawContestRulesSchema, withEntryLimitAndScoring),
+  extendRules(PickEmContestRulesSchema, withEntryLimitAndScoring),
+  extendRules(SquaresContestRulesSchema, withEntryLimitAndScoring),
+  // Last, with bracket: see the note above `ContestRulesSchema`.
+  extendRules(SurvivorContestRulesSchema, withEntryLimitAndScoring),
+  extendRules(BracketContestRulesSchema, withEntryLimitAndScoring),
+]);
+export type ContestRulesRequest = z.infer<typeof ContestRulesRequestSchema>;
 
 /**
  * Whether a budget roster can be filled under a cap: the `rosterSize` cheapest prices summed in
