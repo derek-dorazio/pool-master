@@ -86,6 +86,9 @@ export class PrismaLeagueInvitationRepository implements LeagueInvitationReposit
     // Counted against the row as last seen, in one statement that also marks the last use: a
     // second taker whose count is stale waits on the first's row, finds no match, reads it again
     // and tries once more, so a used-up invitation refuses it and an open one counts it too.
+    // The loop ends: each pass that finds no match follows another taker's committed use, so the
+    // count only rises, and a limited link runs out of uses (an unlimited one matches once the
+    // takers ahead of this one have committed).
     let seen: Pick<LeagueInvitation, 'status' | 'maxUses' | 'currentUses'> = invitation;
     for (;;) {
       if (seen.status !== SharedInvitationStatus.PENDING) return null;
