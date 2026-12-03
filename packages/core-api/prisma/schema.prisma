@@ -3817,11 +3817,8 @@ model SportLeagueProviderMapping {
   eventMappings   SportEventProviderMapping[]
   seasonSlotLinks SportLeagueSeasonCompetitionSlotProviderMapping[]
   placedGames     SportLeagueSeasonCompetitionSlotGameProviderMapping[]
-<<<<<<< HEAD
   scoredFormats   SportLeagueProviderMappingScoredFormat[]
-=======
   seedGroupValues SportLeagueCompetitionSeedGroupProviderMapping[]
->>>>>>> origin/main
 
   @@unique([sportLeagueId, providerLeagueId])
   /// The target of SportLeague's composite key to its selected mapping.
