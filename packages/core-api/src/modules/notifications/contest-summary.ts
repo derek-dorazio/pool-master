@@ -101,6 +101,7 @@ export async function summarizeContest(deps: ContestSummaryDeps, contest: Contes
       rules.contestType === ContestType.BUDGET_PICK
         ? (await deps.tiers.salaryCaps([first.id], { coveredSlotDefinitionIds: contestRoundCoverage(contest).slotDefinitionIds })).get(first.id) ?? null
         : null,
+      configuration.scoring,
     ),
     entriesPerMember: formatEntriesPerTeamSentence(configuration.maxEntriesPerSquad),
     closesAt,

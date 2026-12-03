@@ -9,7 +9,7 @@ import {
 } from '../../packages/core-api/src/adapters/contest-scoring-rows';
 import { CORRECT_PICK_SCORING, TEST_SCORING } from './scoring-fixtures';
 
-export { CORRECT_PICK_SCORING, DOUBLING_KNOCKOUT_SCORING, TEST_SCORING } from './scoring-fixtures';
+export { CORRECT_PICK_SCORING, DOUBLING_KNOCKOUT_SCORING, PICK_EM_ATS_SCORING, PICK_EM_SCORING, TEST_SCORING } from './scoring-fixtures';
 
 /** What writing a scoring configuration needs of a client or transaction. */
 type ScoringConfigurationDb = Pick<Prisma.TransactionClient, 'contestScoringConfiguration'>;

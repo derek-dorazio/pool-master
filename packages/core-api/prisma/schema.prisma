@@ -473,6 +473,13 @@ enum PrismaScoringDefinition {
   SQUARES_PERIOD_WIN
 }
 
+/// What a correct game pick names (#720, #2018): STRAIGHT_UP, the game's winner;
+/// AGAINST_THE_SPREAD, the team that covers its spread. Mirrors the domain `GamePickBasis`.
+enum PrismaGamePickBasis {
+  STRAIGHT_UP
+  AGAINST_THE_SPREAD
+}
+
 /// What a contest's tiebreaker guess is of (#368, #2018): WINNING_SCORE_TO_PAR, the event winner's
 /// total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker Game. Mirrors
 /// the domain `TiebreakerKind`.
@@ -2529,25 +2536,31 @@ model ContestScoringFinishPlacePoints {
   @@map("contest_scoring_finish_place_points")
 }
 
-/// A KNOCKOUT_ROUND_POINTS configuration's settings (#2018): a win in the contest's round n (n
-/// counting its covered rounds in play order) scores pointsPerWin × roundMultiplier^(n−1), plus
-/// upsetBonusPerSeed for each seed of difference when a worse seed wins.
-/// Definitive for: what a knockout win scores in a contest or template.
+/// A KNOCKOUT_ROUND_POINTS or CORRECT_PICK configuration's settings (#2018): a win (a knockout) or
+/// a correct pick (a pick'em) in the contest's round n (n counting its covered rounds or weeks in
+/// play order) scores pointsPerWin × roundMultiplier^(n−1), times its confidence in a confidence
+/// pick'em, plus upsetBonusPerSeed for each seed of difference when a worse seed wins a knockout.
+/// A survivor's CORRECT_PICK has no row: it scores survival, not points.
+/// Definitive for: what a knockout win or a correct pick'em pick scores in a contest or template, and what a pick names.
 model ContestScoringGamePoints {
   /// Source: FK (ContestScoringConfiguration). Write: ONCE.
   configurationId   String                  @id @map("configuration_id") @db.Uuid
-  /// Always KNOCKOUT_ROUND_POINTS (database check); with the id, the scoped key to the configuration.
+  /// KNOCKOUT_ROUND_POINTS or CORRECT_PICK (database check); with the id, the scoped key to the configuration.
   /// Source: COPY (ContestScoringConfiguration.scoringDefinition). Write: ONCE.
   scoringDefinition PrismaScoringDefinition @map("scoring_definition")
   /// What a win in the contest's first covered round scores; at least 1.
   /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
   pointsPerWin      Int                     @map("points_per_win")
-  /// What each later round multiplies a win by; at least 1, and 1 scores every round the same.
+  /// What each later round multiplies a win by; at least 1, and 1 scores every round the same. Always 1 for a correct pick (database check): no stored order numbers a pick'em's weeks.
   /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
   roundMultiplier   Int                     @map("round_multiplier")
-  /// What each seed of difference adds when a worse seed wins; at least 0, and 0 is no bonus.
+  /// What each seed of difference adds when a worse seed wins; at least 0, and 0 is no bonus. Always 0 for a correct pick (database check).
   /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
   upsetBonusPerSeed Int                     @map("upset_bonus_per_seed")
+  /// What a correct pick names: the winner, or the team that covers the spread. A knockout's is
+  /// always STRAIGHT_UP (database check).
+  /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
+  pickBasis         PrismaGamePickBasis     @map("pick_basis")
   createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz
   updatedAt         DateTime                @updatedAt @map("updated_at") @db.Timestamptz
 

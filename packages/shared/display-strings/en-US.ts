@@ -252,6 +252,10 @@ export const enUS = {
       FIELD: 'Field',
       MATCHUPS: 'Matchups',
     },
+    GamePickBasis: {
+      STRAIGHT_UP: 'Straight up',
+      AGAINST_THE_SPREAD: 'Against the spread',
+    },
     PickEmMode: {
       STRAIGHT_UP: 'Straight up',
       CONFIDENCE: 'Confidence',

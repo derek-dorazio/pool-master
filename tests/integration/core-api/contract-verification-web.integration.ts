@@ -971,7 +971,7 @@ describe('Contract verification (web)', () => {
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
         maxEntriesPerSquad: 1,
-        configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, againstTheSpread: false },
+        configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE },
       },
     });
     // Entered before the contest has an event, so the entry does not wait on a loaded field.

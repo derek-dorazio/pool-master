@@ -38,7 +38,7 @@ describe('the contest scoring settings migration', () => {
             scoringDefinition: true,
             strokesToPar: { select: { unplayedRoundToPar: true } },
             finishPoints: { select: { didNotFinishPoints: true, places: { select: { place: true, points: true }, orderBy: { place: 'asc' } } } },
-            gamePoints: { select: { pointsPerWin: true, roundMultiplier: true, upsetBonusPerSeed: true } },
+            gamePoints: { select: { scoringDefinition: true, pointsPerWin: true, roundMultiplier: true, upsetBonusPerSeed: true } },
           },
         },
       },
@@ -55,28 +55,30 @@ describe('the contest scoring settings migration', () => {
     expect(mismatched.map((template) => template.templateKey)).toEqual([]);
   });
 
-  it('gives each template exactly its definition\'s settings row, and none to a definition that takes no settings', async () => {
+  it('gives each template exactly its definition\'s settings row, a pick\'em its correct-pick row (18b.2b), and none to a definition that takes no settings', async () => {
     const templates = await seededTemplates();
 
-    const settingsRows = templates.map(({ templateKey, scoringConfiguration: scoring }) => ({
+    const settingsRows = templates.map(({ templateKey, contestType, scoringConfiguration: scoring }) => ({
       templateKey,
+      contestType,
       definition: scoring.scoringDefinition,
       rows: [
         scoring.strokesToPar !== null && ScoringDefinition.STROKES_TO_PAR_TOTAL,
         scoring.finishPoints !== null && ScoringDefinition.FINISH_POSITION_POINTS,
-        scoring.gamePoints !== null && ScoringDefinition.KNOCKOUT_ROUND_POINTS,
+        scoring.gamePoints?.scoringDefinition ?? false,
       ].filter((row) => row !== false),
     }));
     const withSettings = new Set<string>([ScoringDefinition.STROKES_TO_PAR_TOTAL, ScoringDefinition.FINISH_POSITION_POINTS, ScoringDefinition.KNOCKOUT_ROUND_POINTS]);
+    const takesSettings = (definition: string, contestType: string) => withSettings.has(definition) || contestType === ContestType.PICK_EM;
 
-    expect(settingsRows.filter(({ definition, rows }) => JSON.stringify(rows) !== JSON.stringify(withSettings.has(definition) ? [definition] : [])))
+    expect(settingsRows.filter(({ definition, contestType, rows }) => JSON.stringify(rows) !== JSON.stringify(takesSettings(definition, contestType) ? [definition] : [])))
       .toEqual([]);
   });
 
   it('carries the place points across as places 1 to n, never increasing, and every knockout setup as points per win, a multiplier and an upset bonus in range', async () => {
     const templates = await seededTemplates();
     const finish = templates.flatMap((template) => template.scoringConfiguration.finishPoints ?? []);
-    const knockout = templates.flatMap((template) => template.scoringConfiguration.gamePoints ?? []);
+    const knockout = templates.flatMap((template) => template.scoringConfiguration.gamePoints ?? []).filter((row) => row.scoringDefinition === ScoringDefinition.KNOCKOUT_ROUND_POINTS);
 
     expect(finish.length).toBeGreaterThan(0);
     expect(finish.filter(({ places }) => places.some((row, index) => row.place !== index + 1 || (index > 0 && row.points > places[index - 1].points)))).toEqual([]);

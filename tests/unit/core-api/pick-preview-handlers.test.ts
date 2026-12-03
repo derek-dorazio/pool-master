@@ -85,7 +85,7 @@ describe('pick preview handlers', () => {
 
   it('reads the game setup\'s trial picks, an omitted confidence as none, and answers each game with the pick that stands', async () => {
     const { predictions, handlers } = setup(gamesPreview(true));
-    const rules = { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false };
+    const rules = { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP };
 
     const reply = await callHandler(handlers.previewGamePicks, stubRequest({
       params: { id: 'league-1' },

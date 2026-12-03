@@ -5,7 +5,7 @@ import { fixtureSeasonId, keyedSlotDefinitionId, withCurrentSeason, type TestRou
 import { seasonCompetitionFor } from '../support/competitions';
 import { contestOnEvents, fixtureTemplateId, placeEventForTemplate } from '../support/contest-rows';
 import { testSlotDefinitionId, uniqueTestSlotLabel } from '../support/test-slots';
-import { entrySlotIdsOf, type SportEventStatus, TemplateCoverageMode, type ContestRules, type ContestType, type Sport } from '@poolmaster/shared/domain';
+import { entrySlotIdsOf, GamePickBasis, type SportEventStatus, TemplateCoverageMode, type ContestRules, type ContestType, type Sport } from '@poolmaster/shared/domain';
 import {
   createAuthenticatedClient,
   createFunctionalEmail,
@@ -231,13 +231,13 @@ export async function buildLeagueWithCommissioner(overrides?: {
  * covers a slot it lists): the first event's league's default of the contest type. A run's own
  * test league has none, so it gets a copy of a seeded league's, of its sport where one has the
  * type, as the migration that adds a league seeds them (`placeEventsForTemplate` then fits it).
- * `setup.againstTheSpread` asks for a pick'em setup that is, or is not, scored against the spread:
- * whether a spread is offered is the template's config (#2016).
+ * `setup.pickBasis` asks for a pick'em setup that is, or is not, scored against the spread:
+ * whether a spread is offered is the template's scoring (#2016, #2018).
  */
 export async function contestTemplateFor(
   sportEventIds: readonly string[],
   contestType: ContestType,
-  setup: { againstTheSpread?: boolean } = {},
+  setup: { pickBasis?: GamePickBasis } = {},
 ): Promise<string> {
   const prisma = getFunctionalPrisma();
   // poolmaster-allow-position: the template is the first event's league's; the rest share it
@@ -245,7 +245,7 @@ export async function contestTemplateFor(
   if (firstId === undefined) throw new Error('fixture: a contest template needs an event');
   const first = await prisma.sportEvent.findUniqueOrThrow({ where: { id: firstId }, select: { sportLeagueId: true, sportLeague: { select: { sportId: true } } } });
   const order = [{ isDefault: 'desc' as const }, { sortOrder: 'asc' as const }, { id: 'asc' as const }];
-  const configWhere = setup.againstTheSpread === undefined ? {} : { configJson: { path: ['againstTheSpread'], equals: setup.againstTheSpread } };
+  const configWhere = setup.pickBasis === undefined ? {} : { scoringConfiguration: { gamePoints: { pickBasis: setup.pickBasis } } };
   // The league's template listing a slot the events play (a playoff survivor rather than the
   // regular season's), else its default.
   const [owned, played] = await Promise.all([
@@ -257,7 +257,7 @@ export async function contestTemplateFor(
   if (own !== undefined) return placedTemplate(sportEventIds, own.id);
   // Against-the-spread setups are seeded switched off until a feed sends spreads (#2360); the
   // scoring is still exercised on a run's switched-on copy of one.
-  const seeded = { contestType, ...(setup.againstTheSpread !== true && { active: true }), sportLeague: { displayOrder: { not: null } }, ...configWhere };
+  const seeded = { contestType, ...(setup.pickBasis !== GamePickBasis.AGAINST_THE_SPREAD && { active: true }), sportLeague: { displayOrder: { not: null } }, ...configWhere };
   const { configJson, ...source } = await prisma.contestConfigTemplate.findFirst({ where: { ...seeded, sportLeague: { ...seeded.sportLeague, sportId: first.sportLeague.sportId } }, orderBy: order })
     ?? await prisma.contestConfigTemplate.findFirstOrThrow({ where: seeded, orderBy: order });
   // The copy is a new row of the event's league: its own id and timestamps, and no slots yet. One

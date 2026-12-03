@@ -4,7 +4,7 @@
  */
 import { legacyMatch, type HomeAwayFields } from '../../support/match-sides';
 import { expect } from '@jest/globals';
-import { MatchEnding, MatchSide, MatchStatus, PickEmMode, PickOutcome, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { GamePickBasis, MatchEnding, MatchSide, MatchStatus, PickEmMode, PickOutcome, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import { rankPredictionStandings } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/bracket-picks';
 import {
   gameTotalPoints,
@@ -67,7 +67,7 @@ const WEEK = [
 
 describe('scoreGamePicks — a straight-up week', () => {
   it('earns 1 point for each correct pick and nothing for a lost game or a tie, with the game still to play as the only point left to win', () => {
-    const score = scoreGamePicks(WEEK, [pick(1, 'home'), pick(2, 'home'), pick(3, 'home'), pick(4, 'away')], { mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false });
+    const score = scoreGamePicks(WEEK, [pick(1, 'home'), pick(2, 'home'), pick(3, 'home'), pick(4, 'away')], { mode: PickEmMode.STRAIGHT_UP, pickBasis: GamePickBasis.STRAIGHT_UP, pointsPerWin: 1 });
 
     expect(score).toMatchObject({ points: 1, maxPossiblePoints: 2, correctPickCount: 1, decidedPickCount: 3 });
     expect([...score.picks]).toEqual([
@@ -81,8 +81,8 @@ describe('scoreGamePicks — a straight-up week', () => {
 
 describe('scoreGamePicks — a tied game (#2016: no tie picks)', () => {
   it('earns nothing for either team\'s pick on a game that ended level, straight up', () => {
-    const home = scoreGamePicks(WEEK, [pick(3, 'home')], { mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false });
-    const away = scoreGamePicks(WEEK, [pick(3, 'away')], { mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false });
+    const home = scoreGamePicks(WEEK, [pick(3, 'home')], { mode: PickEmMode.STRAIGHT_UP, pickBasis: GamePickBasis.STRAIGHT_UP, pointsPerWin: 1 });
+    const away = scoreGamePicks(WEEK, [pick(3, 'away')], { mode: PickEmMode.STRAIGHT_UP, pickBasis: GamePickBasis.STRAIGHT_UP, pointsPerWin: 1 });
 
     expect(home.picks.get('game-3')).toEqual({ outcome: PickOutcome.BUSTED, points: 0 });
     expect(away.picks.get('game-3')).toEqual({ outcome: PickOutcome.BUSTED, points: 0 });
@@ -90,7 +90,7 @@ describe('scoreGamePicks — a tied game (#2016: no tie picks)', () => {
   });
 
   it('earns nothing for a pick on a game that ended level in a confidence week, whatever its value', () => {
-    const score = scoreGamePicks(WEEK, [pick(1, 'home', 1), pick(3, 'home', 3)], { mode: PickEmMode.CONFIDENCE, againstTheSpread: false });
+    const score = scoreGamePicks(WEEK, [pick(1, 'home', 1), pick(3, 'home', 3)], { mode: PickEmMode.CONFIDENCE, pickBasis: GamePickBasis.STRAIGHT_UP, pointsPerWin: 1 });
 
     expect(score.picks.get('game-3')).toEqual({ outcome: PickOutcome.BUSTED, points: 0 });
     expect(score.points).toBe(1);
@@ -99,7 +99,7 @@ describe('scoreGamePicks — a tied game (#2016: no tie picks)', () => {
 
 describe('scoreGamePicks — a confidence week', () => {
   it('earns a correct pick its confidence value, so the most possible adds the values of the picks still pending', () => {
-    const score = scoreGamePicks(WEEK, [pick(1, 'home', 2), pick(2, 'away', 4), pick(3, 'away', 1), pick(4, 'home', 3)], { mode: PickEmMode.CONFIDENCE, againstTheSpread: false });
+    const score = scoreGamePicks(WEEK, [pick(1, 'home', 2), pick(2, 'away', 4), pick(3, 'away', 1), pick(4, 'home', 3)], { mode: PickEmMode.CONFIDENCE, pickBasis: GamePickBasis.STRAIGHT_UP, pointsPerWin: 1 });
 
     expect(score).toMatchObject({ points: 6, maxPossiblePoints: 9, correctPickCount: 2 });
   });
@@ -107,7 +107,7 @@ describe('scoreGamePicks — a confidence week', () => {
   it('does not score or count a pick on a game no longer in the week, keeping the other picks\' values as submitted', () => {
     // Game 2 was cancelled after the week was submitted, so it is no longer one of the week's games.
     const week = WEEK.filter((each) => each.id !== 'game-2');
-    const score = scoreGamePicks(week, [pick(1, 'home', 2), pick(2, 'away', 4), pick(3, 'away', 1), pick(4, 'home', 3)], { mode: PickEmMode.CONFIDENCE, againstTheSpread: false });
+    const score = scoreGamePicks(week, [pick(1, 'home', 2), pick(2, 'away', 4), pick(3, 'away', 1), pick(4, 'home', 3)], { mode: PickEmMode.CONFIDENCE, pickBasis: GamePickBasis.STRAIGHT_UP, pointsPerWin: 1 });
 
     expect(score).toMatchObject({ points: 2, maxPossiblePoints: 5, decidedPickCount: 2 });
     expect(score.picks.has('game-2')).toBe(false);
@@ -115,6 +115,21 @@ describe('scoreGamePicks — a confidence week', () => {
 });
 
 // #720: margin = home score + home spread - away score; above zero the home team covers.
+describe('scoreGamePicks — points per correct pick (#2018)', () => {
+  it('earns a correct straight-up pick its points per win, and counts each pending pick at that value toward the most possible', () => {
+    const score = scoreGamePicks(WEEK, [pick(1, 'home'), pick(2, 'home'), pick(3, 'home'), pick(4, 'away')], { mode: PickEmMode.STRAIGHT_UP, pickBasis: GamePickBasis.STRAIGHT_UP, pointsPerWin: 3 });
+
+    expect(score).toMatchObject({ points: 3, maxPossiblePoints: 6, correctPickCount: 1 });
+    expect(score.picks.get('game-1')).toEqual({ outcome: PickOutcome.CORRECT, points: 3 });
+  });
+
+  it('earns a correct confidence pick its points per win times its confidence value', () => {
+    const score = scoreGamePicks(WEEK, [pick(1, 'home', 2), pick(2, 'away', 4), pick(3, 'away', 1), pick(4, 'home', 3)], { mode: PickEmMode.CONFIDENCE, pickBasis: GamePickBasis.STRAIGHT_UP, pointsPerWin: 2 });
+
+    expect(score).toMatchObject({ points: 12, maxPossiblePoints: 18, correctPickCount: 2 });
+  });
+});
+
 describe('scoreGamePicks — a week against the spread', () => {
   const spread = (matchNumber: number, homeSpread: number | null, homeScore: number, awayScore: number) =>
     game(matchNumber, {
@@ -136,7 +151,7 @@ describe('scoreGamePicks — a week against the spread', () => {
   ];
 
   it('scores the team that covers the spread, not the winner, and a game landing on the spread as a push worth nothing', () => {
-    const score = scoreGamePicks(ATS_WEEK, [pick(1, 'home'), pick(2, 'home'), pick(3, 'home'), pick(4, 'away')], { mode: PickEmMode.STRAIGHT_UP, againstTheSpread: true });
+    const score = scoreGamePicks(ATS_WEEK, [pick(1, 'home'), pick(2, 'home'), pick(3, 'home'), pick(4, 'away')], { mode: PickEmMode.STRAIGHT_UP, pickBasis: GamePickBasis.AGAINST_THE_SPREAD, pointsPerWin: 1 });
 
     expect(score).toMatchObject({ points: 1, maxPossiblePoints: 2, correctPickCount: 1, decidedPickCount: 3 });
     expect([...score.picks]).toEqual([
@@ -148,13 +163,13 @@ describe('scoreGamePicks — a week against the spread', () => {
   });
 
   it('pushes either side of a game landing on the spread', () => {
-    const score = scoreGamePicks([spread(3, -3, 24, 21)], [pick(3, 'away')], { mode: PickEmMode.STRAIGHT_UP, againstTheSpread: true });
+    const score = scoreGamePicks([spread(3, -3, 24, 21)], [pick(3, 'away')], { mode: PickEmMode.STRAIGHT_UP, pickBasis: GamePickBasis.AGAINST_THE_SPREAD, pointsPerWin: 1 });
 
     expect(score.picks.get('game-3')).toEqual({ outcome: PickOutcome.PUSH, points: 0 });
   });
 
   it('earns a covering pick its confidence value in a confidence pool, a push earning nothing and counting nothing toward the most possible', () => {
-    const score = scoreGamePicks(ATS_WEEK, [pick(1, 'away', 4), pick(2, 'home', 1), pick(3, 'home', 3), pick(4, 'home', 2)], { mode: PickEmMode.CONFIDENCE, againstTheSpread: true });
+    const score = scoreGamePicks(ATS_WEEK, [pick(1, 'away', 4), pick(2, 'home', 1), pick(3, 'home', 3), pick(4, 'home', 2)], { mode: PickEmMode.CONFIDENCE, pickBasis: GamePickBasis.AGAINST_THE_SPREAD, pointsPerWin: 1 });
 
     expect(score).toMatchObject({ points: 5, maxPossiblePoints: 7, correctPickCount: 2 });
   });
@@ -162,7 +177,7 @@ describe('scoreGamePicks — a week against the spread', () => {
   it('pushes a played game with no spread or no score, since no side can be said to cover', () => {
     const noSpread = spread(1, null, 20, 17);
     const noScore = game(2, { status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeSpread: -3 });
-    const score = scoreGamePicks([noSpread, noScore], [pick(1, 'home'), pick(2, 'home')], { mode: PickEmMode.STRAIGHT_UP, againstTheSpread: true });
+    const score = scoreGamePicks([noSpread, noScore], [pick(1, 'home'), pick(2, 'home')], { mode: PickEmMode.STRAIGHT_UP, pickBasis: GamePickBasis.AGAINST_THE_SPREAD, pointsPerWin: 1 });
 
     expect([...score.picks.values()]).toEqual([
       { outcome: PickOutcome.PUSH, points: 0 },
@@ -173,7 +188,7 @@ describe('scoreGamePicks — a week against the spread', () => {
   // #825: a game ended early has no real final score to measure, so its named winner covers.
   it('scores the winner of a walkover as covering, though the game has no score', () => {
     const walkover = (matchNumber: number) => game(matchNumber, { status: MatchStatus.COMPLETED, winnerSide: MatchSide.AWAY, homeSpread: -7, ending: MatchEnding.WALKOVER });
-    const score = scoreGamePicks([walkover(1), walkover(2)], [pick(1, 'away'), pick(2, 'home')], { mode: PickEmMode.STRAIGHT_UP, againstTheSpread: true });
+    const score = scoreGamePicks([walkover(1), walkover(2)], [pick(1, 'away'), pick(2, 'home')], { mode: PickEmMode.STRAIGHT_UP, pickBasis: GamePickBasis.AGAINST_THE_SPREAD, pointsPerWin: 1 });
 
     expect([...score.picks]).toEqual([
       ['game-1', { outcome: PickOutcome.CORRECT, points: 1 }],
@@ -185,7 +200,7 @@ describe('scoreGamePicks — a week against the spread', () => {
     // The home team, favoured by 10.5, leads 3-0 when the away team retires, and 7-0 when it defaults.
     const retired = game(1, { status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: 3, awayScore: 0, homeSpread: -10.5, ending: MatchEnding.RETIREMENT });
     const defaulted = game(2, { status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: 7, awayScore: 0, homeSpread: -10.5, ending: MatchEnding.DEFAULT });
-    const score = scoreGamePicks([retired, defaulted], [pick(1, 'home'), pick(2, 'away')], { mode: PickEmMode.STRAIGHT_UP, againstTheSpread: true });
+    const score = scoreGamePicks([retired, defaulted], [pick(1, 'home'), pick(2, 'away')], { mode: PickEmMode.STRAIGHT_UP, pickBasis: GamePickBasis.AGAINST_THE_SPREAD, pointsPerWin: 1 });
 
     expect([...score.picks]).toEqual([
       ['game-1', { outcome: PickOutcome.CORRECT, points: 1 }],
@@ -194,7 +209,7 @@ describe('scoreGamePicks — a week against the spread', () => {
   });
 
   it('ignores the spread in a pool picked straight up', () => {
-    const score = scoreGamePicks(ATS_WEEK, [pick(1, 'home'), pick(3, 'home')], { mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false });
+    const score = scoreGamePicks(ATS_WEEK, [pick(1, 'home'), pick(3, 'home')], { mode: PickEmMode.STRAIGHT_UP, pickBasis: GamePickBasis.STRAIGHT_UP, pointsPerWin: 1 });
 
     expect(score).toMatchObject({ points: 2, correctPickCount: 2 });
   });

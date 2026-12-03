@@ -121,7 +121,7 @@ async function seedPickedWeek() {
       scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
-      configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
+      configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP },
     },
   });
   // The week's entry slot (#2016): its status and tiebreaker sit on the entry's row for it.
