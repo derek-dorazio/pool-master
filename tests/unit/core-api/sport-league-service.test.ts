@@ -94,6 +94,7 @@ function buildService(overrides: {
     }),
     sportEvents: fakeSportEventRepo(overrides.sportEvents),
     participants: fakeParticipantRepo(overrides.participants),
+    templates: { findOfferedContestTypes: jest.fn().mockResolvedValue(new Map()) },
     seasons: { createTestSlot: jest.fn(), findSlot: jest.fn().mockResolvedValue(null), ...overrides.seasons },
     providers: overrides.providers ?? registeredProviders({}),
     platformTierProfiles: {

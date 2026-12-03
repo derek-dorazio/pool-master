@@ -550,6 +550,7 @@ export function fakeContestConfigTemplateRepo(
 ): ContestConfigTemplateRepository {
   return {
     findById: one(),
+    findOfferedContestTypes: async () => new Map(),
     list: many(),
     update: echoUpdate(),
     findSlotDefinitions: many(),

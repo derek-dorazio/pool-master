@@ -16,6 +16,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type {
+  ContestConfigTemplateRepository,
   ContestRepository,
   SportEventCreate,
   SportEventRoundSchedule,
@@ -56,6 +57,7 @@ import {
   type Sport,
   type SportEvent,
   SportEventStatus,
+  type ContestType,
   type SportLeague,
   type SportEventTierSlot,
   tierSetSlotOf,
@@ -115,6 +117,8 @@ export interface SportEventSummary {
   tierSets: Array<{ slot: SportEventTierSlot; tierCount: number }>;
   /** The Season slots it covers (#2004), in play order; empty for an event with none yet. */
   slots: SportLeagueSeasonSlot[];
+  /** The contest types its sport league's active templates offer, in the league's order (#2020). */
+  offeredContestTypes: ContestType[];
   /** Null unless the read asked for them: see `SportEventAdminCounts`. */
   adminCounts: SportEventAdminCounts | null;
   /**
@@ -278,6 +282,8 @@ export interface SportEventServiceDeps {
   sportEvents: SportEventRepository;
   sportLeagues: SportLeagueRepository;
   sports: SportRepository;
+  /** The contest types each event's sport league offers: its active templates' (#2020). */
+  templates: Pick<ContestConfigTemplateRepository, 'findOfferedContestTypes'>;
   /** The Season slot a test event is made on (#2004). */
   seasons: Pick<SportLeagueSeasonRepository, 'findSlotsByIds' | 'findSyncSlots' | 'findSlotNamePatterns' | 'findSessionTypes' | 'findScoredFormats' | 'linkNameMatchedSlots' | 'recordSyncedSlots'>;
   rounds: SportEventRoundService;
@@ -1140,6 +1146,7 @@ export class SportEventService {
     }));
     await this.deps.rounds.createSchedules(schedules);
     const tiersByEvent = await this.deps.tiers.createDefaultTiers(sportLeague, events.map((event) => event.id));
+    const offeredContestTypes = (await this.deps.templates.findOfferedContestTypes([sportLeague.id])).get(sportLeague.id) ?? [];
     return events.map((event, index): SportEventAdminSummary => {
       const made = tiersByEvent.get(event.id);
       const tiers = made?.tiers ?? [];
@@ -1152,6 +1159,7 @@ export class SportEventService {
         tierSizes: tiers.map(() => 0),
         tierSetSlot: made?.slot ?? null,
         tierSets: (made?.holding ?? []).map((slot) => ({ slot, tierCount: tiers.length })),
+        offeredContestTypes,
         slots: slots.filter((slot) => editions[index]?.event.seasonSlotIds?.includes(slot.id)),
         adminCounts: {
           untieredParticipantCount: 0,
@@ -1186,10 +1194,11 @@ export class SportEventService {
    */
   private async summarize(events: SportEvent[]): Promise<SportEventSummary[]> {
     const ids = events.map((event) => event.id);
-    const [participants, slots, holdingSlots] = await Promise.all([
+    const [participants, slots, holdingSlots, offered] = await Promise.all([
       this.deps.sportEvents.countParticipants(ids),
       this.deps.sportEvents.findSlots(ids),
       this.deps.tiers.holdingSlots(ids),
+      this.deps.templates.findOfferedContestTypes(events.map((event) => event.sportLeagueId)),
     ]);
     const tierSetSlots = new Map(events.flatMap((event): Array<[string, SportEventTierSlot]> => {
       const tierSetSlot = tierSetSlotOf(holdingSlots.get(event.id) ?? []);
@@ -1209,6 +1218,7 @@ export class SportEventService {
         tierSetSlot,
         tierSets: holding.map((slot) => ({ slot, tierCount: tiers.get(slot.id) ?? 0 })),
         slots: slots.get(event.id) ?? [],
+        offeredContestTypes: offered.get(event.sportLeagueId) ?? [],
         adminCounts: null,
       };
     });

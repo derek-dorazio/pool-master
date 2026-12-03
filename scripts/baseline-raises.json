@@ -237,6 +237,12 @@
     },
     {
       "file": "scripts/dead-exports.json",
+      "key": "own:packages/shared/dto/contest-management.dto.ts",
+      "now": 14,
+      "reason": "#2020: ContestOfferingListResponseSchema is exported for the offerings contract verification and query-scaling tests, as the file's other response schemas are"
+    },
+    {
+      "file": "scripts/dead-exports.json",
       "key": "own:packages/shared/dto/slot-tiebreaker.dto.ts",
       "now": 2,
       "reason": "#2048: the two slot tiebreaker response schemas are exported for their functional and query-scaling tests, as other DTO files' response schemas are"
@@ -2135,6 +2141,12 @@
       "key": "pickEmAgainstTheSpread",
       "now": 0,
       "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CONTEST_TYPE_NOT_ALLOWED",
+      "now": 0,
+      "reason": "retired by #2020"
     },
     {
       "file": "scripts/retired-names.json",

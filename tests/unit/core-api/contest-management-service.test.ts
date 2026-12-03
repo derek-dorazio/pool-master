@@ -48,7 +48,6 @@ import {
   CONTEST_SPREAD_NOT_OFFERED,
   CONTEST_NOT_DRAFT,
   CONTEST_SCORING_DEFINITION_NOT_ALLOWED,
-  CONTEST_TYPE_NOT_ALLOWED,
   CONTEST_SQUARES_GAME_INVALID,
   CONTEST_SQUARES_GAME_REQUIRED,
   CONTEST_SQUARES_ONE_ENTRY_PER_SQUAD,
@@ -213,8 +212,9 @@ const PICK_EM_ATS_TEMPLATE_ID = 'template-pick_em-against-the-spread';
  * The Season slots a test contest's coverage resolves from: one per definition asked for, on the
  * test event (every event the reader answers is that one).
  */
-function coverableSeasons(): Pick<SportLeagueSeasonRepository, 'findCoverableSlots'> {
+function coverableSeasons(): Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots'> {
   return {
+    findCurrentSeasonSlots: jest.fn(async () => []),
     findCoverableSlots: jest.fn(async (_seasonId: string, slotDefinitionIds: readonly string[]) => slotDefinitionIds.map((slotDefinitionId) => ({
       id: `season-slot-${slotDefinitionId}`,
       slotDefinitionId,
@@ -283,6 +283,7 @@ function createContestConfigTemplateRepo(scoring: ContestScoringSettings = GOLF_
   };
   return {
     findById: jest.fn(async (id: string) => templateOf(id)),
+    findOfferedContestTypes: jest.fn(async () => new Map()),
     list: jest.fn().mockResolvedValue([template]),
     update: mockFn<ContestConfigTemplateRepository['update']>(async (_id, updates) => ({
       ...template,
@@ -2329,7 +2330,8 @@ describe('ContestManagementService — a contest of several events', () => {
   /** Each event's one Season slot. */
   const slotOf = (sportEventId: string) => `season-slot-${sportEventId}`;
   /** Every event's Season slot, playing the definition the template lists. */
-  const eachEventsSlot = (): Pick<SportLeagueSeasonRepository, 'findCoverableSlots'> => ({
+  const eachEventsSlot = (): Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots'> => ({
+    findCurrentSeasonSlots: jest.fn(async () => []),
     findCoverableSlots: jest.fn(async (_seasonId: string, slotDefinitionIds: readonly string[]) => [MASTERS, PGA, US_OPEN, LPGA_MAJOR, NEXT_MASTERS]
       .flatMap((sportEventId) => slotDefinitionIds.map((slotDefinitionId) => ({
         id: slotOf(sportEventId), slotDefinitionId, seasonCompetitionId: 'season-competition-regular', sportEventId, isTestData: false,
@@ -2361,7 +2363,7 @@ describe('ContestManagementService — a contest of several events', () => {
     /** Each event's salary cap, its covered slot's pricing (#2050). */
     salaryCaps?: Readonly<Record<string, number | null>>;
     configTemplates?: ContestManagementServiceDeps['configTemplates'];
-    seasons?: Pick<SportLeagueSeasonRepository, 'findCoverableSlots'>;
+    seasons?: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots'>;
   } = {}) {
     const contestRepo = createContestRepo();
     const cupsAsked: CupKey[] = [];
@@ -2447,7 +2449,7 @@ describe('ContestManagementService — a contest of several events', () => {
   });
 
   it('refuses a contest on an event holding no slot its template lists with 422 CONTEST_COVERAGE_NO_LISTED_SLOT, creating nothing', async () => {
-    const { service, contestRepo } = build({ seasons: { findCoverableSlots: jest.fn().mockResolvedValue([]) } });
+    const { service, contestRepo } = build({ seasons: { findCurrentSeasonSlots: jest.fn(async () => []), findCoverableSlots: jest.fn().mockResolvedValue([]) } });
 
     await expect(service.createContest({ leagueId: 'league-1' }, tiered([MASTERS])))
       .rejects.toMatchObject({ code: 'CONTEST_COVERAGE_NO_LISTED_SLOT', statusCode: 422 });
@@ -2730,12 +2732,12 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
   });
 
-  it('refuses a pick\'em contest on a sport that offers no pick\'em (baseball) with 422 CONTEST_TYPE_NOT_ALLOWED, writing nothing', async () => {
+  it('makes a pick\'em contest in any sport whose league has a pick\'em template (baseball here): the league\'s templates say what it offers, never the sport', async () => {
     const { contestCoreRepo, service } = pickEmService({ gameCount: 3, sport: Sport.BASEBALL });
 
-    await expect(service.createContest({ leagueId: 'league-1' }, pickEmRequest({ configuration: pickEmRules })))
-      .rejects.toMatchObject({ code: CONTEST_TYPE_NOT_ALLOWED, statusCode: 422 });
-    expect(contestCoreRepo.create).not.toHaveBeenCalled();
+    await service.createContest({ leagueId: 'league-1' }, pickEmRequest({ configuration: pickEmRules }));
+
+    expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({ contestType: ContestType.PICK_EM }), PLATINUM_SEASON_LIMIT);
   });
 
   it('creates a PREDICTION pick\'em contest on an event with games, storing only its contest type and mode', async () => {

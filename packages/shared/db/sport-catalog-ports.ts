@@ -918,6 +918,12 @@ export interface SportLeagueCurrentSeasonFacts {
 }
 
 /** A Season slot as coverage resolution reads it (#2014); its place comes from the template's slot. */
+/** A Season slot of its league's current Season, with its competition and the event on it (#2020). */
+export interface CurrentSeasonSlot extends SeasonSlotWithEvent {
+  /** The Season competition it is in. */
+  seasonCompetitionId: string;
+}
+
 export interface CoverableSeasonSlotRow {
   id: string;
   slotDefinitionId: string;
@@ -945,6 +951,12 @@ export interface SportLeagueSeasonRepository {
    * resolved from. One read.
    */
   findCoverableSlots(sportLeagueSeasonId: string, slotDefinitionIds: readonly string[]): Promise<CoverableSeasonSlotRow[]>;
+  /**
+   * The Season slots playing any of the definitions in each one's sport league's current Season,
+   * each with its Season, competition and the event on it (#2020): what a league's offerings are
+   * resolved from. One read, however many leagues and definitions.
+   */
+  findCurrentSeasonSlots(slotDefinitionIds: readonly string[]): Promise<CurrentSeasonSlot[]>;
   /** Season slots by id, each with its Season and the event on it, in one read; an unknown id is left out (#2006). */
   findSlotsByIds(seasonSlotIds: readonly string[]): Promise<SeasonSlotWithEvent[]>;
   /**

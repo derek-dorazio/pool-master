@@ -10,6 +10,7 @@ import type {
 import type { SportEventTierGroup, SportEventTierService } from '../events/sport-event-tier-service';
 import type { ContestOpenedNotice } from '../notifications/contest-notices';
 import type { DomainEvents } from '../domain-events';
+import { offeringsOf, type ContestOffering } from './offerings';
 import { ContestLifecycle } from '../contests/contest-lifecycle';
 import type { CupService } from '../cups/service';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
@@ -46,7 +47,6 @@ import {
   CONTEST_NOT_DRAFT,
   CONTEST_RULES_CONTEST_TYPE_MISMATCH,
   CONTEST_SCORING_DEFINITION_NOT_ALLOWED,
-  CONTEST_TYPE_NOT_ALLOWED,
   CONTEST_SPREAD_NOT_OFFERED,
   CONTEST_SQUARES_GAME_INVALID,
   CONTEST_SQUARES_ONE_ENTRY_PER_SQUAD,
@@ -86,8 +86,6 @@ import {
   ContestType,
   canFillBudgetRoster,
   coversOneEvent,
-  eventSportDefinition,
-  sportAllowsContestType,
   getTieredRosterSize,
   tieredRosterChoices,
   contestFormatForContestType,
@@ -191,8 +189,8 @@ export interface ContestManagementServiceDeps {
   configurations: ContestConfigurationRepository;
   tiers: SportEventTierService;
   sportEventReader: ContestCreateSportEventReader;
-  /** The Season slots a new contest's coverage is resolved from (#2014). */
-  seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots'>;
+  /** The Season slots a new contest's coverage is resolved from (#2014), and a league's offerings (#2020). */
+  seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots'>;
   /** Makes the cup a new contest counts toward, when its league has none yet (#841). */
   cups: Pick<CupService, 'ensureCup'>;
   /** The league's plan caps (#947): how many sports leagues a year its contests may use. */
@@ -303,7 +301,7 @@ export class ContestManagementService {
   private readonly contestConfigurationRepo: ContestConfigurationRepository;
   private readonly sportEventTierService: SportEventTierService;
   private readonly sportEventReader: ContestCreateSportEventReader;
-  private readonly seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots'>;
+  private readonly seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots'>;
   private readonly cups: Pick<CupService, 'ensureCup'>;
   private readonly planEntitlements: Pick<PlanEntitlementsService, 'forLeague'>;
   private readonly championshipYears: Pick<LeagueChampionshipYearRepository, 'isClosed' | 'findClosedYears'>;
@@ -327,6 +325,22 @@ export class ContestManagementService {
     this.contestOpened = deps.contestOpened;
     this.contestLifecycle = new ContestLifecycle(deps.contests, deps.domainEvents);
     this.now = deps.now ?? (() => new Date());
+  }
+
+  /**
+   * What a commissioner can make a contest of now (#2020): every active template, of one sport
+   * league or all, with the slots of its league's current Season a contest of it would cover
+   * (`offeringsOf`). Three reads, however many templates, slots and events: the templates, their
+   * slots in the current Seasons, and those slots' events.
+   */
+  async listOfferings(input: { sportLeagueId?: string }): Promise<ContestOffering[]> {
+    const templates = await this.contestConfigTemplateRepo.list({ active: true, ...(input.sportLeagueId !== undefined && { sportLeagueId: input.sportLeagueId }) });
+    const seasonSlots = await this.seasons.findCurrentSeasonSlots([...new Set(templates.flatMap((template) => template.slots.map((slot) => slot.id)))]);
+    const sportEventIds = [...new Set(seasonSlots.flatMap((row) => (row.sportEventId === null ? [] : [row.sportEventId])))];
+    const events = sportEventIds.length === 0 ? [] : await this.sportEventReader.findByIds(sportEventIds);
+    const offerings = offeringsOf(templates, seasonSlots, new Map(events.map((event) => [event.id, event])), this.now());
+    this.logger.debug({ sportLeagueId: input.sportLeagueId, templateCount: templates.length, offeringCount: offerings.length }, 'contest management offerings listed');
+    return offerings;
   }
 
   /**
@@ -1128,18 +1142,8 @@ export class ContestManagementService {
     // One sport league, so one sport: the first event answers the sport's questions, and every
     // event is checked where the events can differ (tiers, prices, rounds).
     const sportEvent = this.assertOneSportLeague(sportEvents);
-    const definition = eventSportDefinition(sportEvent);
-    if (!sportAllowsContestType(definition, rules.contestType)) {
-      this.logger.warn({
-        sportEventId: sportEvent.id,
-        sport: sportEvent.sport,
-        contestType: rules.contestType,
-      }, 'contest management rules refused for a contest type the sport does not offer');
-      throw new ContestManagementError(
-        `A ${sportEvent.sport} contest can't use ${rules.contestType} selection.`,
-        CONTEST_TYPE_NOT_ALLOWED,
-      );
-    }
+    // The league offers the contest's type: it is made from one of the league's active templates
+    // of that type (resolveCreateConfiguration and the league check), never the sport's list (#2020).
     if (rules.contestType === ContestType.PICK_EM) {
       const scoring = this.resolveCorrectPickScoring(sportEvent, scoringInput);
       const againstTheSpread = scoring.settings.pickBasis === GamePickBasis.AGAINST_THE_SPREAD;

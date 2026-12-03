@@ -55,6 +55,7 @@ function templateStore(rows: ContestConfigTemplate[], definitions: Record<string
   const store = new Map(rows.map((row) => [row.id, row]));
   const repository: ContestConfigTemplateRepository = {
     findById: async (id) => store.get(id) ?? null,
+    findOfferedContestTypes: async () => new Map(),
     list: async (input = {}) => [...store.values()]
       // No format filter: every template is ROSTER while that enum has one member.
       .filter((row) =>
