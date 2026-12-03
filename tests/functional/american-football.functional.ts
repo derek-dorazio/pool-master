@@ -161,8 +161,9 @@ describe('SDK Functional: American football', () => {
     expect((await superBowlOf()).periodScores).toEqual(asLoaded);
 
     // The kept admin result routes write only on a test event (#2074): the loader scored this one
-    // because it covers a test slot. Cut loose from its test slot, every kept write is
-    // 409 SPORT_EVENT_NOT_TEST_DATA and changes nothing; linked again, the write goes through.
+    // because it covers a test slot. Cut loose from its test slot, every kept write but a period
+    // score (a root admin's one-off remediation on a synced Game, #2476) is 409
+    // SPORT_EVENT_NOT_TEST_DATA and changes nothing; linked again, the write goes through.
     const db = getFunctionalPrisma();
     // The season already holds the synced slot beside each test one, so the event's slot links are
     // moved onto those synced slots instead: an event covering no test slot is one the feed scores.
@@ -187,7 +188,6 @@ describe('SDK Functional: American football', () => {
       loadEventBracket({ client: a, path: { eventId: event.id }, body: { matches: [bracketMatch({ matchNumber: 1, roundNumber: 1, homeSportEventParticipantId: null, awaySportEventParticipantId: null, isNeutralSite: false, scheduledDate: null, advancesTo: null })] } }),
       updateEventBracketMatch({ client: a, path: matchPath, body: { isNeutralSite: true } }),
       recordEventMatchResult({ client: a, path: matchPath, body: resultBody({ winnerSide: 'AWAY', homeScore: 13, awayScore: 29 }) }),
-      recordEventMatchPeriodScore({ client: a, path: superBowlQuarter(2), body: periodBody({ homeScore: 0, awayScore: 9 }) }),
       cancelEventMatch({ client: a, path: matchPath }),
       setEventRoundMatchups({ client: a, path: { eventId: event.id, roundNumber: 2 }, body: { matches: [matchup({ matchNumber: 1, homeSportEventParticipantId: seahawks, awaySportEventParticipantId: rowOf('Los Angeles Rams') })] } }),
       applyEventGolfRoundScores({ client: a, path: { eventId: event.id, roundNumber: 1 }, body: { rows: [{ participantId: ANY_UUID, strokes: 70, scoreToPar: -2, status: 'FINISHED' }] } }),

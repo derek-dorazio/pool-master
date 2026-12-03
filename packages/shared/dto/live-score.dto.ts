@@ -63,7 +63,7 @@ export type GolfRoundUpdate = z.infer<typeof GolfRoundUpdateSchema>;
  * from 1, with the points each team the provider lists scored in it. A shoot-out is not a period
  * here: it has its own fields.
  */
-export const GamePeriodScoreUpdateSchema = z.object({
+const GamePeriodScoreUpdateSchema = z.object({
   kind: z.enum([PeriodKind.REGULAR, PeriodKind.OVERTIME]),
   periodNumber: z.number().int().min(1).describe('The period\'s number within its kind: the first quarter is REGULAR 1, the first overtime OVERTIME 1.'),
   home: z.number().int().min(0).describe('The points the team the provider lists at home scored in the period.'),
