@@ -194,6 +194,7 @@ export function ManageContestPage() {
         event={event}
         leagueCode={leagueCode}
         teamCount={activeTeamCount}
+        tiebreaker={managedContest.tiebreaker}
         tierCount={tierCount}
       />
 

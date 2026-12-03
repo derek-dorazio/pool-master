@@ -1889,6 +1889,48 @@
       "key": "own:packages/core-api/src/modules/ingestion/adapters/balldontlie/fifa-world-cup-contract.ts",
       "now": 7,
       "reason": "#2182 (10h.3a): fifaStandingSchema is exported for the FIFA contract test's component check, as the file's other component schemas are"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "GAME_PICKS_TIEBREAKER_MAX",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "tiebreakerMax",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "WINNING_SCORE_OPTIONS",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "contestEntryTiebreaker",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "entryTiebreaker",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "parseBracketTiebreaker",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "GolfTiebreakerSchema",
+      "now": 0,
+      "reason": "retired by #2018"
     }
   ]
 }

@@ -33,6 +33,7 @@ are covered by the `sports/` row, not one row each.
 | Which provider sessions are played as Rounds | `provider-sessions.ts` | `sessionRounds` |
 | Slot status from its matches, event status from its slots | `slot-status.ts` | `seasonSlotStatusOf`, `sportEventStatusOfSlots` |
 | A slot's tiebreaker game | `slot-tiebreaker.ts` | `chooseSlotTiebreakerGame` |
+| A contest tiebreaker: whether a guess is taken, the actual value, the distance and tie order, the guess as words | `contest-scoring.ts` | `tiebreakerGuessIssue`, `tiebreakerActual`, `winningScoreToPar`, `tiebreakerDistance`, `rankSortedStandings`, `formatTiebreakerGuess`; the kind and range are `ContestScoringTiebreaker` rows |
 | Event lifecycle transitions | `sport-event-lifecycle.ts` | `isDeclaredSportEventTransition` |
 | Release ready checks and the auto-release window | `release-checks.ts` | `releaseCheckHoldOf`, `isWithinAutoReleaseWindow` |
 | Whether an event plays matches or a field | `event-match-format.ts` | `eventPlaysMatches`, `eventPlaysField` |

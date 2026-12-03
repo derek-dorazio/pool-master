@@ -179,6 +179,7 @@ export function CreateContestPage() {
           participant={sportVocabulary(draft.sportDefinition).participant}
           rulesError={draft.rulesError}
           contestType={values.contestType}
+          tiebreaker={draft.templatesQuery.data?.find((candidate) => candidate.id === values.selectedTemplateId)?.tiebreaker ?? null}
           tierCount={draft.tierCount}
         />
       )}

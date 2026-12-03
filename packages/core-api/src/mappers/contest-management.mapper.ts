@@ -20,6 +20,7 @@ export function mapContestConfigTemplateDto(
     active: template.active,
     configuration: template.configJson,
     rulesLimits: { ...CONTEST_RULES_LIMITS },
+    tiebreaker: template.tiebreaker,
   };
 }
 

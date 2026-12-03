@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ContestTiebreakerDtoSchema } from './contest-tiebreaker.dto';
 import { registerSchema } from './schema-registry';
 import { TieredRosterChoiceDtoSchema } from './events.dto';
 import {
@@ -43,11 +44,6 @@ export const GolfFixedCutRuleSchema = z.object({
   fixedScore: z.number().int().min(0).describe('Fallback score assigned when a golfer misses the cut.'),
 }).describe('Golf cut rule for first-pass contests.');
 export type GolfFixedCutRuleDto = z.infer<typeof GolfFixedCutRuleSchema>;
-
-export const GolfTiebreakerSchema = z.object({
-  type: z.literal('PREDICT_WINNING_SCORE'),
-}).describe('Golf tiebreaker configuration. Teams predict the winning to-par score.');
-export type GolfTiebreakerDto = z.infer<typeof GolfTiebreakerSchema>;
 
 export const GolfContestTierSchema = z.object({
   tierKey: z.string().min(1).describe('Stable tier key such as A, B, or C.'),
@@ -276,6 +272,7 @@ export const ContestConfigTemplateDtoSchema = z.object({
   active: z.boolean().describe('Whether the template is currently selectable.'),
   configuration: ContestConfigurationRequestSchema.describe('Seeded configuration payload copied into a contest instance when the template is chosen.'),
   rulesLimits: ContestRulesLimitsDtoSchema.describe('The bounds and defaults of the rules a contest from the template may set (#2107).'),
+  tiebreaker: ContestTiebreakerDtoSchema.nullable().describe('The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.'),
 }).describe('Seeded commissioner-facing contest configuration template.');
 export type ContestConfigTemplateDto = z.infer<typeof ContestConfigTemplateDtoSchema>;
 
@@ -371,6 +368,7 @@ export const ContestManagementDetailDtoSchema = z.object({
   createdAt: z.iso.datetime().describe('When the contest was created.'),
   updatedAt: z.iso.datetime().describe('When the contest was last updated.'),
   templateId: z.uuid().nullable().optional().describe('Seeded template chosen when the contest was created, if any.'),
+  tiebreaker: ContestTiebreakerDtoSchema.nullable().describe('The contest\'s tiebreaker (#368), copied from its template: what an entry guesses and the range a save takes. Null when it has none.'),
 }).describe('Golf-first contest-management detail returned to commissioner tooling.');
 export type ContestManagementDetailDto = z.infer<
   typeof ContestManagementDetailDtoSchema

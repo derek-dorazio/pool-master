@@ -61,6 +61,8 @@ import {
   hasSportEventStarted,
   matchHomeAwayOf,
   type HomeAway,
+  type ContestTiebreaker,
+  tiebreakerGuessIssue,
 } from '@poolmaster/shared/domain';
 import { slotLabel } from '@poolmaster/shared/display-strings';
 import type {
@@ -222,6 +224,8 @@ export interface GamePicksView {
   tiebreakerMatchId: string | null;
   /** The entry's tiebreaker for the event; null when not given, or hidden until its game is revealed. */
   tiebreakerValue: number | null;
+  /** The contest's tiebreaker (#368): what the guess is of and its range; null when it has none. */
+  tiebreaker: ContestTiebreaker | null;
   /** Points so far and the most still possible; null while hidden or where the type is not scored yet. */
   points: number | null;
   maxPossiblePoints: number | null;
@@ -419,8 +423,13 @@ export class PredictionService {
   async saveGamePicks(input: SaveGamePicksInput): Promise<GamePicksView> {
     const context = await this.loadWeek(input);
     this.assertCanChange(context, input.actorUserId);
-    if (input.tiebreakerValue !== undefined && !this.isTiebreakerOpen(context)) {
-      throw selectionErrors.tiebreakerLocked(context.entry.id);
+    if (input.tiebreakerValue !== undefined) {
+      if (!this.isTiebreakerOpen(context)) throw selectionErrors.tiebreakerLocked(context.entry.id);
+      // The guess is the contest's tiebreaker's, within its range (#2018).
+      const tiebreaker = context.configuration?.tiebreaker ?? null;
+      const issue = tiebreakerGuessIssue(tiebreaker, input.tiebreakerValue);
+      if (issue === 'NOT_TAKEN') throw selectionErrors.tiebreakerNotTaken(context.entry.id);
+      if (issue === 'OUT_OF_RANGE' && tiebreaker !== null) throw selectionErrors.tiebreakerOutOfRange(context.entry.id, tiebreaker);
     }
 
     const gamesById = new Map(context.games.map((game) => [game.id, game]));
@@ -723,14 +732,21 @@ export class PredictionService {
     }
   }
 
-  private findWeekIssues(context: WeekContext, predictions: readonly WeekPrediction[], tiebreakerValue: number | null) {
-    return context.engine.findWeekIssues({
+  /**
+   * Everything stopping the week being submitted: the engine's issues, and a missing guess when
+   * the contest has a tiebreaker (#2018), whatever the contest type.
+   */
+  private findWeekIssues(context: WeekContext, predictions: readonly WeekPrediction[], tiebreakerValue: number | null): PredictionIssue[] {
+    const issues = context.engine.findWeekIssues({
       configuration: context.configuration?.configJson,
       gameMatchIds: context.games.map((game) => game.id),
       predictions,
-      tiebreakerValue,
       season: context.season,
     });
+    const tiebreaker = context.configuration?.tiebreaker ?? null;
+    return tiebreaker !== null && tiebreakerValue === null
+      ? [...issues, { kind: PredictionIssueKind.TIEBREAKER_MISSING }]
+      : issues;
   }
 
   /**
@@ -1056,6 +1072,7 @@ export class PredictionService {
       canSubmit,
       pickedCount: viewGames.filter((game) => game.pick !== null).length,
       gameCount: games.length,
+      tiebreaker: context.configuration?.tiebreaker ?? null,
       tiebreakerMatchId: context.tiebreakerGame?.id ?? null,
       tiebreakerValue: ownEntry || this.isTiebreakerRevealed(context) ? contestEntrySlotTiebreaker(entry, context.entrySlotId) : null,
       points: everyPickShown ? score?.points ?? null : null,
@@ -1159,6 +1176,7 @@ export class PredictionService {
     const scoring = resolveContestScoringDefinition({
       configJson: context.configuration?.configJson ?? null,
       coverage: contestRoundCoverage(context.contest),
+      tiebreaker: context.configuration?.tiebreaker ?? null,
       participantScoringRules: rules,
     });
     return context.engine.scorePicks({

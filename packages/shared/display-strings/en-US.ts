@@ -225,6 +225,10 @@ export const enUS = {
       SQUARES: 'Squares',
       CLUTCH_CARD: 'Clutch Card',
     },
+    TiebreakerKind: {
+      WINNING_SCORE_TO_PAR: 'Winning score relative to par',
+      GAME_TOTAL_POINTS: 'Total points',
+    },
     TemplateCoverageMode: {
       ONE_SLOT: 'One of these',
       ALL_LISTED: 'All of these',
@@ -1078,6 +1082,8 @@ export const enUS = {
     CONTEST_SCORING_DEFINITION_NOT_ALLOWED: 'That scoring is not offered for this contest.',
     CONTEST_SCORING_ROUNDS_MISMATCH: 'The scoring does not match the event\'s rounds.',
     CONTEST_SCORING_SETTINGS_REQUIRED: 'This contest needs its scoring settings.',
+    CONTEST_TIEBREAKER_NOT_TAKEN: 'This contest has no tiebreaker to guess.',
+    CONTEST_TIEBREAKER_OUT_OF_RANGE: 'That tiebreaker guess is outside the range this contest takes.',
     CONTEST_TYPE_NOT_ALLOWED: 'That pick type is not offered for this event.',
     CONTEST_SPREAD_NOT_OFFERED: 'This contest cannot be scored against the spread.',
     CONTEST_SQUARES_GAME_INVALID: 'That game cannot be used for squares.',

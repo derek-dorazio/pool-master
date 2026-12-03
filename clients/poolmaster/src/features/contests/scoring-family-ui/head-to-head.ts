@@ -88,7 +88,6 @@ export function formatKnockoutStatus(
 
 export const headToHeadUi: ScoringFamilyUi = {
   // The tiebreaker (one total-points prediction) arrives with bracket pools.
-  entryTiebreaker: null,
   leaderboard(response, sport, context) {
     const showsBonus = response.upsetBonus;
     // Opponents go by their short name where the field has one, so a result fits a phone row.

@@ -387,6 +387,9 @@ describe('Opening a contest (#1355)', () => {
       ['SELECT contest_config_templates', 1],
       ['SELECT contest_configurations', 1],
       ['SELECT contest_draws', 2],
+      // The configuration's scoring configuration and its tiebreaker, read with it (#2018).
+      ['SELECT contest_scoring_configurations', 1],
+      ['SELECT contest_scoring_tiebreakers', 1],
       ['SELECT contest_season_slots', 2], // the contest's covered Season slots, which give its events (#2014)
       ['SELECT contest_squares_draws', 2],
       ['SELECT contest_squares_games', 2],

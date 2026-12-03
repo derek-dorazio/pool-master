@@ -15,6 +15,7 @@ import {
 import { insertTestSportLeague } from '../support/test-sport-league';
 import { testSlotsToSet } from '../../packages/core-api/scripts/seed-golf/seed-golf-data';
 import { COVERED_SLOT_ORDER } from '../../packages/core-api/src/adapters/prisma-contest-repository';
+import { copiedScoringConfigurationId, templateScoringConfigurationId } from '../support/scoring-configuration';
 
 function describeSdkFailure(result: {
   response?: Response | undefined;
@@ -264,6 +265,8 @@ export async function contestTemplateFor(
   const copy = await prisma.contestConfigTemplate.create({
     data: {
       ...source, id: undefined, createdAt: undefined, updatedAt: undefined, configJson: configJson ?? {}, sportLeagueId: first.sportLeagueId, active: true,
+      // The copy keeps the seeded template's tiebreaker, on a scoring configuration of its own (#2018).
+      scoringConfigurationId: await copiedScoringConfigurationId(prisma, source.scoringConfigurationId),
       ...(sportEventIds.length > 1 && { coverageMode: TemplateCoverageMode.ALL_LISTED }),
     },
     select: { id: true },
@@ -327,6 +330,7 @@ export async function seedContestFixture(leagueId: string, options: {
   });
   await prisma.contestConfiguration.create({
     data: {
+      scoringConfigurationId: await templateScoringConfigurationId(prisma, await fixtureTemplateId(prisma, { sportLeagueId: season.sportLeagueId, contestType: options.contestType })),
       contestId: contest.id,
       templateId: await fixtureTemplateId(prisma, { sportLeagueId: season.sportLeagueId, contestType: options.contestType }),
       maxEntriesPerSquad: 1,

@@ -101,6 +101,8 @@ export interface ContestEntryStandingRow {
   squadId: string;
   squadName: string;
   score: number | null;
+  /** The entry's tiebreaker guess for the event (#368); null when it gave none. */
+  tiebreakerValue: number | null;
   position: number | null;
   displayPosition: string | null;
   countingPickLimit: number;

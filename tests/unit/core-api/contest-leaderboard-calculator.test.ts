@@ -41,6 +41,7 @@ describe('contest scoring definition', () => {
   const configuration = (rules: Array<{ participantScoringDefinitionId: string; config?: unknown; sortOrder: number; active: boolean }>) => ({
     configJson: null,
     coverage: { slotDefinitionIds: ['def-tournament'] },
+    tiebreaker: null,
     participantScoringRules: rules.map((rule) => ({
       sortOrder: rule.sortOrder,
       active: rule.active,
@@ -117,12 +118,13 @@ describe('contest leaderboard ranking direction', () => {
     displayPosition: null,
     countingPickLimit: 2,
     scoredPickCount: 2,
+    tiebreakerValue: null,
     picks: [],
   });
   const entries = [entry('high', 1, 4), entry('low', 2, -6), entry('unscored', 3, null)];
 
   it('puts the lowest total in first position when lower is better, with unscored entries unranked', () => {
-    const ranked = rankContestEntryStandings(entries, 'LOWER_IS_BETTER');
+    const ranked = rankContestEntryStandings(entries, 'LOWER_IS_BETTER', null);
 
     expect(ranked.map((row) => [row.entryId, row.position])).toEqual([
       ['low', 1],
@@ -132,12 +134,82 @@ describe('contest leaderboard ranking direction', () => {
   });
 
   it('puts the highest total in first position when higher is better', () => {
-    const ranked = rankContestEntryStandings(entries, 'HIGHER_IS_BETTER');
+    const ranked = rankContestEntryStandings(entries, 'HIGHER_IS_BETTER', null);
 
     expect(ranked.map((row) => [row.entryId, row.position])).toEqual([
       ['high', 1],
       ['low', 2],
       ['unscored', null],
+    ]);
+  });
+});
+
+describe('contest tiebreaker on tied totals', () => {
+  const entry = (entryId: string, entryNumber: number, score: number | null, tiebreakerValue: number | null) => ({
+    entryId,
+    entryName: entryId,
+    entryNumber,
+    squadId: `squad-${entryId}`,
+    squadName: `Squad ${entryId}`,
+    score,
+    tiebreakerValue,
+    position: null,
+    displayPosition: null,
+    countingPickLimit: 2,
+    scoredPickCount: 2,
+    picks: [],
+  });
+
+  it('orders entries tied on score by the guess closest to the actual value, the closer one placed first', () => {
+    const ranked = rankContestEntryStandings(
+      [entry('far', 1, -6, -20), entry('close', 2, -6, -11), entry('ahead', 3, -9, -30)],
+      'LOWER_IS_BETTER',
+      -12,
+    );
+
+    expect(ranked.map((row) => [row.entryId, row.displayPosition])).toEqual([
+      ['ahead', '1'],
+      ['close', '2'],
+      ['far', '3'],
+    ]);
+  });
+
+  it('keeps entries tied on score and on the distance of their guess sharing the place', () => {
+    const ranked = rankContestEntryStandings(
+      [entry('under', 1, -6, -14), entry('over', 2, -6, -10)],
+      'LOWER_IS_BETTER',
+      -12,
+    );
+
+    expect(ranked.map((row) => [row.entryId, row.displayPosition])).toEqual([
+      ['under', 'T1'],
+      ['over', 'T1'],
+    ]);
+  });
+
+  it('ranks an entry with no guess after every tied entry with one', () => {
+    const ranked = rankContestEntryStandings(
+      [entry('none', 1, 10, null), entry('guessed', 2, 10, 50)],
+      'HIGHER_IS_BETTER',
+      12,
+    );
+
+    expect(ranked.map((row) => [row.entryId, row.displayPosition])).toEqual([
+      ['guessed', '1'],
+      ['none', '2'],
+    ]);
+  });
+
+  it('leaves tied entries sharing the place while the actual value is not known, or the contest has no tiebreaker', () => {
+    const ranked = rankContestEntryStandings(
+      [entry('a', 1, -6, -11), entry('b', 2, -6, -20)],
+      'LOWER_IS_BETTER',
+      null,
+    );
+
+    expect(ranked.map((row) => [row.entryId, row.displayPosition])).toEqual([
+      ['a', 'T1'],
+      ['b', 'T1'],
     ]);
   });
 });
@@ -155,6 +227,7 @@ describe('settled contest standings', () => {
     displayPosition: position === null ? null : String(position),
     countingPickLimit: 2,
     scoredPickCount: 2,
+    tiebreakerValue: null,
     picks: [],
   });
 
@@ -191,7 +264,7 @@ describe('settled contest standings', () => {
 describe('settled contest standings — order among equals', () => {
   const live = (entryId: string, entryNumber: number, entryName: string) => ({
     entryId, entryName, entryNumber, squadId: 's', squadName: 'S', score: null, position: null, displayPosition: null,
-    countingPickLimit: 1, scoredPickCount: 0, picks: [],
+    countingPickLimit: 1, scoredPickCount: 0, tiebreakerValue: null, picks: [],
   });
 
   it('orders entries sharing a frozen place by entry number, then name, then id', () => {
@@ -209,6 +282,7 @@ describe('contest counting rule', () => {
   const config = (configJson: ContestRules | null) => ({
     configJson,
     coverage: { slotDefinitionIds: ['def-tournament'] },
+    tiebreaker: null,
     participantScoringRules: [],
   });
 
@@ -281,6 +355,7 @@ describe('an entry\'s standing from its picks', () => {
     name: 'Sunday Charge',
     squadId: 'squad-1',
     squad: { name: 'Birdie Brigade' },
+    tiebreakerValue: null,
     picks: picks.map((pick) => ({
       id: pick.id,
       sportEventParticipantId: pick.sep,
@@ -385,7 +460,7 @@ describe('contest totals across events', () => {
       score('entry-a', 'masters', -6), score('entry-a', 'pga', 2),
       score('entry-b', 'masters', -1), score('entry-b', 'pga', -8),
       score('entry-c', 'masters', 3), score('entry-c', 'pga', 1),
-    ], 'LOWER_IS_BETTER');
+    ], 'LOWER_IS_BETTER', null);
 
     expect(totals.map((total) => [total.entryId, total.score, total.position, total.scoredPickCount])).toEqual([
       ['entry-b', -9, 1, 8],
@@ -398,7 +473,7 @@ describe('contest totals across events', () => {
     const totals = rankContestTotals(entries.slice(0, 2), [
       score('entry-a', 'race-1', 10), score('entry-a', 'race-2', 5),
       score('entry-b', 'race-1', 4), score('entry-b', 'race-2', 20),
-    ], 'HIGHER_IS_BETTER');
+    ], 'HIGHER_IS_BETTER', null);
 
     expect(totals.map((total) => [total.entryId, total.score, total.position])).toEqual([['entry-b', 24, 1], ['entry-a', 15, 2]]);
   });
@@ -407,7 +482,7 @@ describe('contest totals across events', () => {
     const totals = rankContestTotals(entries, [
       score('entry-a', 'masters', -2), score('entry-a', 'pga', null, 0),
       score('entry-b', 'pga', -1),
-    ], 'LOWER_IS_BETTER');
+    ], 'LOWER_IS_BETTER', null);
 
     expect(totals.map((total) => [total.entryId, total.score, total.position])).toEqual([
       ['entry-a', -2, 1],
@@ -420,13 +495,13 @@ describe('contest totals across events', () => {
     const totals = rankContestTotals(entries.slice(0, 2), [
       score('entry-a', 'masters', -3), score('entry-a', 'pga', -1),
       score('entry-b', 'masters', -2), score('entry-b', 'pga', -2),
-    ], 'LOWER_IS_BETTER');
+    ], 'LOWER_IS_BETTER', null);
 
     expect(totals.map((total) => [total.score, total.position, total.displayPosition])).toEqual([[-4, 1, 'T1'], [-4, 1, 'T1']]);
   });
 
   it('gives a one-event contest\'s total as that event\'s score', () => {
-    const [total] = rankContestTotals(entries.slice(0, 1), [score('entry-a', 'masters', -7, 3)], 'LOWER_IS_BETTER');
+    const [total] = rankContestTotals(entries.slice(0, 1), [score('entry-a', 'masters', -7, 3)], 'LOWER_IS_BETTER', null);
 
     expect(total).toMatchObject({ entryId: 'entry-a', score: -7, position: 1, scoredPickCount: 3 });
   });
@@ -434,7 +509,7 @@ describe('contest totals across events', () => {
   it('answers a settled contest\'s totals from its frozen standings, in their order, with an unstood entry last', () => {
     const live = rankContestTotals(entries, [
       score('entry-a', 'masters', -10), score('entry-b', 'masters', -1), score('entry-c', 'masters', 0),
-    ], 'LOWER_IS_BETTER');
+    ], 'LOWER_IS_BETTER', null);
 
     const settled = applySettledContestTotals(live, [
       { contestEntryId: 'entry-b', position: 1, displayPosition: '1', scoredPickCount: 8, score: -9 },
@@ -455,7 +530,7 @@ describe('contest totals across events', () => {
       { id: 'b', entryNumber: 1, name: 'Alpha' },
       { id: 'a', entryNumber: 1, name: 'Alpha' },
     ];
-    const live = rankContestTotals(named, named.map((entry) => score(entry.id, 'masters', -3)), 'LOWER_IS_BETTER');
+    const live = rankContestTotals(named, named.map((entry) => score(entry.id, 'masters', -3)), 'LOWER_IS_BETTER', null);
     expect(live.map((total) => total.entryId)).toEqual(['a', 'b', 'c', 'd']);
 
     const tied = { position: 1, displayPosition: 'T1', countingPickLimit: 1, scoredPickCount: 1, score: -3 };

@@ -8,13 +8,17 @@ import {
   compareScores,
   getTieredRosterSize,
   PARTICIPANT_SCORING_DEFINITIONS,
-  rankSortedScores,
+  rankSortedStandings,
+  compareTieOrders,
+  tiebreakerDistance,
   ContestType,
   UpsetBonusRule,
   type ContestRoundCoverage,
   type ContestScoringSettings,
   type ContestScoringSettingsParse,
   type ContestRules,
+  type ContestTiebreaker,
+  type Contest,
   type ParticipantScoringDefinition,
   type ParticipantScoringDefinitionId,
   type ScoreDirection,
@@ -42,6 +46,8 @@ export interface ContestScoringConfigurationRow {
   configJson: ContestRules | null;
   /** The rounds the contest covers (#2014), from its template's listed slots. */
   coverage: ContestRoundCoverage;
+  /** The contest's tiebreaker (#368, #2018); null when it has none. */
+  tiebreaker: ContestTiebreaker | null;
   participantScoringRules: Array<{
     sortOrder: number;
     /** The rule's definition and settings, as read through the definition's settings schema. */
@@ -57,6 +63,8 @@ export interface ContestLeaderboardEntryInput {
   name: string;
   squadId: string;
   squad: { name: string };
+  /** The entry's tiebreaker guess for the event (#368), from its slot row; null when none. */
+  tiebreakerValue: number | null;
   picks: Array<{
     id: string;
     sportEventParticipantId: string;
@@ -278,6 +286,7 @@ export function buildContestEntryStanding(
     score: countingScores.length > 0
       ? countingScores.reduce((sum, score) => sum + score, 0)
       : null,
+    tiebreakerValue: entry.tiebreakerValue,
     position: null,
     displayPosition: null,
     countingPickLimit: countingRule.count,
@@ -287,21 +296,26 @@ export function buildContestEntryStanding(
 }
 
 /**
- * Ranks a contest's entry standings by score, ties sharing a place (`rankSortedScores`); every
- * leaderboard reads this order.
+ * Ranks a contest's entry standings by score; entries tied on score are ordered by how close
+ * their tiebreaker guess is to the event's actual value (#368, `tiebreakerDistance`), and those
+ * still level share a place (`rankSortedStandings`). `tiebreakerActual` is null while the value
+ * is not known or the contest has no tiebreaker. Every leaderboard reads this order.
  */
 export function rankContestEntryStandings(
   entries: ContestEntryStandingRow[],
   direction: ScoreDirection,
+  tiebreakerActual: number | null,
 ): ContestEntryStandingRow[] {
-  const sorted = [...entries].sort((left, right) =>
-    compareScores(direction, left.score, right.score)
-    || left.entryNumber - right.entryNumber
-    || left.entryName.localeCompare(right.entryName)
-    || left.entryId.localeCompare(right.entryId),
+  const withDistance = entries.map((entry) => ({ entry, distance: tiebreakerDistance(entry.tiebreakerValue, tiebreakerActual) }));
+  const sorted = withDistance.sort((left, right) =>
+    compareScores(direction, left.entry.score, right.entry.score)
+    || compareTieOrders(left.distance, right.distance)
+    || left.entry.entryNumber - right.entry.entryNumber
+    || left.entry.entryName.localeCompare(right.entry.entryName)
+    || left.entry.entryId.localeCompare(right.entry.entryId),
   );
-  const ranks = rankSortedScores(sorted.map((entry) => entry.score));
-  return sorted.map((entry, index) => ({ ...entry, ...ranks[index] }));
+  const ranks = rankSortedStandings(sorted.map(({ entry, distance }) => ({ score: entry.score, tieOrder: distance })));
+  return sorted.map(({ entry }, index) => ({ ...entry, ...ranks[index] }));
 }
 
 /** An entry's score in one event of its contest, live or frozen (#713). */
@@ -327,12 +341,16 @@ export interface ContestEntryTotal {
 /**
  * The contest total (#713): each entry's scores in the events it submitted, summed, and ranked
  * by the contest's scoring direction. An entry with no score in any event is unscored. In a
- * one-event contest the total is that event's score, ranked as the event ranks it.
+ * one-event contest the total is that event's score, ranked as the event ranks it: pass the
+ * event's places (`oneEventPlaces`, entry id to position) so tied totals keep the order the
+ * event's tiebreaker gave them (#368). Over several events a guess belongs to one of them, so
+ * pass null and tied totals share their place.
  */
 export function rankContestTotals<Entry extends Pick<ContestLeaderboardEntryInput, 'id' | 'entryNumber' | 'name'>>(
   entries: readonly Entry[],
   eventScores: readonly ContestEntryEventScore[],
   direction: ScoreDirection,
+  oneEventPlaces: ReadonlyMap<string, number | null> | null,
 ): Array<ContestEntryTotal & { entry: Entry }> {
   const scoresByEntry = new Map<string, ContestEntryEventScore[]>();
   for (const eventScore of eventScores) {
@@ -348,16 +366,29 @@ export function rankContestTotals<Entry extends Pick<ContestLeaderboardEntryInpu
       entryNumber: entry.entryNumber,
       score: scored.length > 0 ? scored.reduce((sum, score) => sum + score, 0) : null,
       scoredPickCount: scores.reduce((sum, eventScore) => sum + eventScore.scoredPickCount, 0),
+      tieOrder: oneEventPlaces === null ? 0 : oneEventPlaces.get(entry.id) ?? Number.POSITIVE_INFINITY,
     };
   });
   const sorted = totals.sort((left, right) =>
     compareScores(direction, left.score, right.score)
+    || compareTieOrders(left.tieOrder, right.tieOrder)
     || left.entryNumber - right.entryNumber
     || left.entryName.localeCompare(right.entryName)
     || left.entryId.localeCompare(right.entryId),
   );
-  const ranks = rankSortedScores(sorted.map((entry) => entry.score));
-  return sorted.map((entry, index) => ({ ...entry, ...ranks[index] }));
+  const ranks = rankSortedStandings(sorted.map((total) => ({ score: total.score, tieOrder: total.tieOrder })));
+  return sorted.map(({ tieOrder: _tieOrder, ...total }, index) => ({ ...total, ...ranks[index] }));
+}
+
+/**
+ * The places of a contest's one covered slot, by entry id, for `rankContestTotals`; null when it
+ * covers several, whose tied totals share their place (#368).
+ */
+export function oneSlotPlaces(
+  contest: Pick<Contest, 'coveredSlots'>,
+  places: readonly { entryId: string; position: number | null }[],
+): ReadonlyMap<string, number | null> | null {
+  return contest.coveredSlots.length === 1 ? new Map(places.map((place) => [place.entryId, place.position])) : null;
 }
 
 /** A settled entry's frozen standing, as settlement wrote it. */

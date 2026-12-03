@@ -178,6 +178,7 @@ function EditContestForm({
           participant={participant}
           rulesError={parsedPreview.error}
           contestType={contestType}
+          tiebreaker={managedContest.tiebreaker}
           tierCount={tierCount}
         />
       )}

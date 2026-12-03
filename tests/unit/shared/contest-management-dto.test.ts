@@ -164,13 +164,12 @@ describe('contest-management dto schemas', () => {
         },
         playoffHandling: 'EXCLUDE_PLAYOFF_HOLES',
         displayScoring: 'TO_PAR',
-        tiebreaker: {
-          type: 'PREDICT_WINNING_SCORE',
-        },
       },
+      tiebreaker: { kind: 'WINNING_SCORE_TO_PAR', min: -30, max: 10 },
     });
 
     expect(template.name).toContain('Select one');
+    expect(template.tiebreaker).toEqual({ kind: 'WINNING_SCORE_TO_PAR', min: -30, max: 10 });
     // Every template is one sport league's: one with no league is not a template the API answers.
     expect(ContestConfigTemplateDtoSchema.safeParse({ ...template, sportLeagueId: null }).success).toBe(false);
   });
@@ -188,6 +187,7 @@ describe('contest-management dto schemas', () => {
         openBlockedBy: null,
         rulesLimits: { rosterSizeMax: 10, picksPerEntryMax: 5, maxSquaresPerEntryMax: 10, livesMax: 2, livesDefault: 1 },
         cupWeight: 'NORMAL',
+        tiebreaker: null,
         configuration: {
           id: 'config-1',
           contestId: 'contest-1',

@@ -157,7 +157,7 @@ describe('request read memo over contests, teams and events (#1200)', () => {
         configuration: await configurations.findByContest(contest.id),
         team: await squadMemberships.findByLeagueAndUser(league.id, user.id),
       };
-      await configurations.create({ contestId: contest.id, templateId });
+      await configurations.create({ contestId: contest.id, templateId }, null);
       await squadMemberships.create({
         squadId: squad.id, leagueId: league.id, userId: user.id, status: SquadMembershipStatus.ACTIVE, joinedAt: new Date(),
       });
@@ -176,7 +176,7 @@ describe('request read memo over contests, teams and events (#1200)', () => {
   it('reads no contest and no configuration after the request deletes the contest', async () => {
     const { contest } = await seed();
     const { contests, configurations } = repos();
-    await configurations.create({ contestId: contest.id, templateId: await contestTemplateId(getPrisma(), contest.id) });
+    await configurations.create({ contestId: contest.id, templateId: await contestTemplateId(getPrisma(), contest.id) }, null);
 
     const after = await runWithReadMemo(async () => {
       await contests.findById(contest.id);

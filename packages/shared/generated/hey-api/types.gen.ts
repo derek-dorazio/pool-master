@@ -4711,6 +4711,24 @@ export type TeamOwnerInvitationPreviewResponse = {
 };
 
 /**
+ * A contest's tiebreaker: entries tied on score in a slot are ordered by the guess closest to the actual value; entries still tied, or with no guess, share their place or follow.
+ */
+export type ContestTiebreakerDto = {
+    /**
+     * What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+     */
+    kind: 'WINNING_SCORE_TO_PAR' | 'GAME_TOTAL_POINTS';
+    /**
+     * The lowest guess a save takes.
+     */
+    min: number;
+    /**
+     * The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE.
+     */
+    max: number;
+};
+
+/**
  * Where a match stands. COMPLETED once its result is in; CANCELLED when it was never played; POSTPONED when it was put off before it began and is still to be played, at its scheduledDate once a new time is set.
  */
 export type MatchStatusDto = 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'POSTPONED';
@@ -14730,6 +14748,23 @@ export type ContestManagementDetailDto = {
      * Seeded template chosen when the contest was created, if any.
      */
     templateId?: string | null;
+    /**
+     * The contest's tiebreaker (#368), copied from its template: what an entry guesses and the range a save takes. Null when it has none.
+     */
+    tiebreaker: {
+        /**
+         * What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+         */
+        kind: 'WINNING_SCORE_TO_PAR' | 'GAME_TOTAL_POINTS';
+        /**
+         * The lowest guess a save takes.
+         */
+        min: number;
+        /**
+         * The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE.
+         */
+        max: number;
+    } | null;
 };
 
 /**
@@ -15357,6 +15392,23 @@ export type ContestConfigTemplateDto = {
          */
         livesDefault: number;
     };
+    /**
+     * The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.
+     */
+    tiebreaker: {
+        /**
+         * What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+         */
+        kind: 'WINNING_SCORE_TO_PAR' | 'GAME_TOTAL_POINTS';
+        /**
+         * The lowest guess a save takes.
+         */
+        min: number;
+        /**
+         * The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE.
+         */
+        max: number;
+    } | null;
 };
 
 /**
@@ -15635,6 +15687,23 @@ export type ContestManagementResponse = {
          * Seeded template chosen when the contest was created, if any.
          */
         templateId?: string | null;
+        /**
+         * The contest's tiebreaker (#368), copied from its template: what an entry guesses and the range a save takes. Null when it has none.
+         */
+        tiebreaker: {
+            /**
+             * What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+             */
+            kind: 'WINNING_SCORE_TO_PAR' | 'GAME_TOTAL_POINTS';
+            /**
+             * The lowest guess a save takes.
+             */
+            min: number;
+            /**
+             * The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE.
+             */
+            max: number;
+        } | null;
     };
 };
 
@@ -16236,6 +16305,23 @@ export type ContestConfigTemplateListResponse = {
              */
             livesDefault: number;
         };
+        /**
+         * The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.
+         */
+        tiebreaker: {
+            /**
+             * What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+             */
+            kind: 'WINNING_SCORE_TO_PAR' | 'GAME_TOTAL_POINTS';
+            /**
+             * The lowest guess a save takes.
+             */
+            min: number;
+            /**
+             * The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE.
+             */
+            max: number;
+        } | null;
     }>;
 };
 
@@ -17317,6 +17403,23 @@ export type ContestConfigTemplateResponse = {
              */
             livesDefault: number;
         };
+        /**
+         * The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.
+         */
+        tiebreaker: {
+            /**
+             * What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+             */
+            kind: 'WINNING_SCORE_TO_PAR' | 'GAME_TOTAL_POINTS';
+            /**
+             * The lowest guess a save takes.
+             */
+            min: number;
+            /**
+             * The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE.
+             */
+            max: number;
+        } | null;
     };
 };
 
@@ -19851,6 +19954,23 @@ export type SelectionStateResponse = {
     selectedEntryId?: string | null;
     selectedEntryName?: string | null;
     tiebreakerValue?: number | null;
+    /**
+     * The contest's tiebreaker (#368): what the viewed entry guesses and the range a save takes; null when the contest has none, and its entries guess nothing.
+     */
+    tiebreaker: {
+        /**
+         * What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+         */
+        kind: 'WINNING_SCORE_TO_PAR' | 'GAME_TOTAL_POINTS';
+        /**
+         * The lowest guess a save takes.
+         */
+        min: number;
+        /**
+         * The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE.
+         */
+        max: number;
+    } | null;
     selectionGroups?: Array<{
         groupId: string;
         groupName: string;
@@ -20011,7 +20131,7 @@ export type SaveGamePicksRequest = {
         confidence?: number | null;
     }>;
     /**
-     * The event's tiebreaker: the total points the entry expects in its tiebreaker game (`tiebreakerMatchId`: a bracket's final, a pick'em week's last game), both teams together. Required before submit; null clears it, omitted leaves it as it is. Refused with 409 CONTEST_ENTRY_LOCKED once that game's pick has locked.
+     * The event's tiebreaker guess, of what the contest's `tiebreaker` names: the total points of its tiebreaker game (`tiebreakerMatchId`: a bracket's final, a pick'em week's game its slot names), both teams together. Required before submit when the contest has a tiebreaker; null clears it, omitted leaves it as it is. Refused with 409 CONTEST_ENTRY_LOCKED once that game's pick has locked, 409 CONTEST_TIEBREAKER_NOT_TAKEN on a contest with none, and 422 CONTEST_TIEBREAKER_OUT_OF_RANGE outside its range.
      */
     tiebreakerValue?: number | null;
 };
@@ -20459,9 +20579,22 @@ export type GamePicksResponse = {
      */
     tiebreakerValue: number | null;
     /**
-     * The highest tiebreaker a save takes; 0 is the lowest. A higher one is refused with 400.
+     * The contest's tiebreaker (#368): what the guess is of and the range a save takes. Null when the contest has none, and its entries submit without a guess.
      */
-    tiebreakerMax: number;
+    tiebreaker: {
+        /**
+         * What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+         */
+        kind: 'WINNING_SCORE_TO_PAR' | 'GAME_TOTAL_POINTS';
+        /**
+         * The lowest guess a save takes.
+         */
+        min: number;
+        /**
+         * The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE.
+         */
+        max: number;
+    } | null;
     /**
      * Points so far: a bracket's round values and upset bonuses, a pick'em pick's 1 point, or its confidence value, for each correct pick. Null on another team's entry until all its picks are revealed.
      */
@@ -20890,10 +21023,6 @@ export type GamePickPreviewResponse = {
      * The game an entry's tiebreaker would guess the total points of: a bracket's final, a pick'em week's last game. Null where there is none.
      */
     tiebreakerMatchId: string | null;
-    /**
-     * The highest tiebreaker an entry's save would take; 0 is the lowest.
-     */
-    tiebreakerMax: number;
     /**
      * The games an entry would pick, in game-number order: cancelled games left out.
      */
@@ -30667,6 +30796,23 @@ export type EventPageOfferDto = {
              */
             livesDefault: number;
         };
+        /**
+         * The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.
+         */
+        tiebreaker: {
+            /**
+             * What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+             */
+            kind: 'WINNING_SCORE_TO_PAR' | 'GAME_TOTAL_POINTS';
+            /**
+             * The lowest guess a save takes.
+             */
+            min: number;
+            /**
+             * The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE.
+             */
+            max: number;
+        } | null;
     };
     /**
      * Where the offer sits on its page, first first.
@@ -31369,6 +31515,23 @@ export type EventPageDto = {
                  */
                 livesDefault: number;
             };
+            /**
+             * The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.
+             */
+            tiebreaker: {
+                /**
+                 * What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+                 */
+                kind: 'WINNING_SCORE_TO_PAR' | 'GAME_TOTAL_POINTS';
+                /**
+                 * The lowest guess a save takes.
+                 */
+                min: number;
+                /**
+                 * The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE.
+                 */
+                max: number;
+            } | null;
         };
         /**
          * Where the offer sits on its page, first first.
@@ -32076,6 +32239,23 @@ export type EventPageResponse = {
                      */
                     livesDefault: number;
                 };
+                /**
+                 * The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.
+                 */
+                tiebreaker: {
+                    /**
+                     * What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+                     */
+                    kind: 'WINNING_SCORE_TO_PAR' | 'GAME_TOTAL_POINTS';
+                    /**
+                     * The lowest guess a save takes.
+                     */
+                    min: number;
+                    /**
+                     * The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE.
+                     */
+                    max: number;
+                } | null;
             };
             /**
              * Where the offer sits on its page, first first.
@@ -32798,6 +32978,23 @@ export type EventPageListResponse = {
                      */
                     livesDefault: number;
                 };
+                /**
+                 * The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.
+                 */
+                tiebreaker: {
+                    /**
+                     * What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+                     */
+                    kind: 'WINNING_SCORE_TO_PAR' | 'GAME_TOTAL_POINTS';
+                    /**
+                     * The lowest guess a save takes.
+                     */
+                    min: number;
+                    /**
+                     * The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE.
+                     */
+                    max: number;
+                } | null;
             };
             /**
              * Where the offer sits on its page, first first.
@@ -40923,6 +41120,10 @@ export type UpdateContestEntryErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    422: ErrorEnvelope;
 };
 
 export type UpdateContestEntryError = UpdateContestEntryErrors[keyof UpdateContestEntryErrors];
@@ -46895,6 +47096,10 @@ export type SaveGamePicksErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    422: ErrorEnvelope;
 };
 
 export type SaveGamePicksError = SaveGamePicksErrors[keyof SaveGamePicksErrors];
