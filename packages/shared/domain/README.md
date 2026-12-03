@@ -32,6 +32,7 @@ are covered by the `sports/` row, not one row each.
 | Matching a provider's games to Season slots | `slot-matching.ts` | `matchProviderSlots`, `placeSlotsByName` |
 | Which provider sessions are played as Rounds | `provider-sessions.ts` | `sessionRounds` |
 | Slot status from its matches, event status from its slots | `slot-status.ts` | `seasonSlotStatusOf`, `sportEventStatusOfSlots` |
+| Season competition status from its real slots, Season phase status from its competitions, a competition's champion from its FINAL | `season-competition-status.ts` | `seasonCompetitionStatusOf`, `seasonPhaseStatusOf`, `seasonChampionOf` |
 | A slot's tiebreaker game | `slot-tiebreaker.ts` | `chooseSlotTiebreakerGame` |
 | A contest tiebreaker: whether a guess is taken, the actual value, the distance and tie order, the guess as words | `contest-scoring.ts` | `tiebreakerGuessIssue`, `tiebreakerActual`, `winningScoreToPar`, `tiebreakerDistance`, `rankSortedStandings`, `formatTiebreakerGuess`; the kind and range are `ContestScoringTiebreaker` rows |
 | Event lifecycle transitions | `sport-event-lifecycle.ts` | `isDeclaredSportEventTransition` |
@@ -90,7 +91,8 @@ A fact the database stores is written by one service; every other caller goes th
 |---|---|
 | `SportEvent.status` | `EventLifecycleService` (`events/event-lifecycle-service.ts`) |
 | `Contest.status` | `ContestLifecycle` (`contests/contest-lifecycle.ts`) |
-| Season slot status and dates, Season competition status | `SlotStatusService` (`events/slot-status-service.ts`) |
+| Season slot status and dates | `SlotStatusService` (`events/slot-status-service.ts`) |
+| Season competition and phase status, a competition's champion | `SeasonCompetitionStatusService` (`events/season-competition-status-service.ts`) |
 | A slot's tiebreaker game | `SlotTiebreakerService` (`events/slot-tiebreaker-service.ts`) |
 | Season bracket seats | `BracketSeatService` (`events/bracket-seat-service.ts`) |
 | A seated event's playoff seeds (read from its Season seats; a field row holds none) | `readSeatSeeds` (`packages/core-api/src/adapters/seat-seeds.ts`), which every field read and the League page's event facts call |
