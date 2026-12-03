@@ -1,4 +1,4 @@
-import { ContestType, Sport } from '../enums';
+import { Sport } from '../enums';
 import type { SportDefinition } from './sport-definition';
 
 /**
@@ -12,6 +12,5 @@ import type { SportDefinition } from './sport-definition';
 export const autoRacingSportDefinition: SportDefinition = {
   sport: Sport.AUTO_RACING,
   name: 'Auto racing',
-  contestTypes: [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW],
   // A race weekend run as several numbered races would read "Race 2".
 };

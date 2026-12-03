@@ -31,11 +31,12 @@ import {
   mapSportLeaguePositionToDto,
   mapSportLeagueStructureToDto,
   mapSportLeagueSyncToDto,
+  mapSportContestTypesToDto,
   mapSportLeagueToDto,
 } from '../../mappers';
 import type { SportLeaguePageService } from '../sport-catalog/sport-league-page';
 import type { SportLeagueOverviewService } from '../sport-catalog/sport-league-overview';
-import type { SportLeagueService } from '../sport-catalog/sport-league-service';
+import { sportContestTypesOf, type SportLeagueService } from '../sport-catalog/sport-league-service';
 
 type SportLeagueParams = { Params: { sportLeagueId: string } };
 
@@ -102,7 +103,7 @@ export function buildSportLeagueHandlers(
       const { sport, isActive } = request.query;
       return lists.get(`${sport ?? ''}:${isActive ?? ''}`, new Date(), async () => {
         const rows = await sportLeagues.listSportLeagues({ sport, isActive });
-        return { sportLeagues: rows.map(mapSportLeagueToDto) };
+        return { sportLeagues: rows.map(mapSportLeagueToDto), sports: sportContestTypesOf(rows).map(mapSportContestTypesToDto) };
       });
     },
 

@@ -1,4 +1,4 @@
-import type { ContestType, Sport } from '../enums';
+import type { Sport } from '../enums';
 
 /** A noun in its singular and plural, as the audience says it, read from the display strings. */
 export interface SportNoun {
@@ -15,6 +15,4 @@ export interface SportDefinition {
   sport: Sport;
   /** The sport's name as a heading or menu entry reads it: "Golf", "Horse racing". */
   name: string;
-  /** Contest types a commissioner may choose for this sport. Each has an engine. */
-  contestTypes: readonly [ContestType, ...ContestType[]];
 }

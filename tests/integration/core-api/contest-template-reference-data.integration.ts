@@ -17,8 +17,6 @@ import {
   knockoutRoundPoints,
   ScoringDefinition,
   getTieredRosterSize,
-  sportAllowsContestType,
-  sportLeagueDefinitionOf,
   placeInRanges,
   templateCoverageProblem,
   type ContestRoundCoverage,
@@ -858,12 +856,11 @@ describe('Every seeded contest template, whatever its sport', () => {
     });
   }
 
-  it('parses as its own contest type\'s rules, one the sport offers, scored by a definition the sport offers or one that needs no settings', async () => {
+  it('parses as its own contest type\'s rules, scored by a definition the sport offers or one that needs no settings', async () => {
     const templates = await activeTemplates();
 
     expect(new Set(templates.map((template) => template.sportLeague.sport.sport))).toEqual(new Set(SCORED_SPORTS));
     const problems = templates.flatMap((template) => {
-      const definition = sportLeagueDefinitionOf(template.sportLeague.sport.sport, template.sportLeague);
       const parsed = ContestRulesWithEntryLimitSchema.safeParse(template.configJson);
       if (!parsed.success) {
         return [`${template.templateKey}: rules do not parse`];
@@ -872,9 +869,6 @@ describe('Every seeded contest template, whatever its sport', () => {
       const found: string[] = [];
       if (rules.contestType !== template.contestType) {
         found.push(`${template.templateKey}: ${rules.contestType} rules on a ${template.contestType} template`);
-      }
-      if (!sportAllowsContestType(definition, rules.contestType)) {
-        found.push(`${template.templateKey}: ${template.sportLeague.sport.sport} offers no ${rules.contestType} selection`);
       }
       // A squares contest scores by the quarters its boxes win, and pick'em and survivor by their
       // own picks; every other contest type by a participant scoring definition (#2018).
@@ -985,13 +979,12 @@ describe('Every seeded contest template, whatever its sport', () => {
     const scopes = leagues.filter((league) => SCORED_SPORTS.includes(league.sport.sport) && !LEAGUES_PLAYED_ONLY_IN_WEEKS.includes(league.name)).map((league) => ({
       name: league.name,
       sport: league.sport.sport,
-      definition: sportLeagueDefinitionOf(league.sport.sport, league),
       offered: templates.filter((template) => template.sportLeagueId === league.id),
     }));
 
-    const problems = scopes.flatMap(({ name, definition, offered }) => [
+    const problems = scopes.flatMap(({ name, offered }) => [
       ...(offered.some((template) => template.isDefault) ? [] : [`${name}: no default preset`]),
-      ...(sportAllowsContestType(definition, ContestType.RANDOM_DRAW) && !offered.some((template) => template.contestType === ContestType.RANDOM_DRAW)
+      ...(!offered.some((template) => template.contestType === ContestType.RANDOM_DRAW)
         ? [`${name}: no ${ContestType.RANDOM_DRAW} preset`]
         : []),
     ]);

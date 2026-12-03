@@ -1,18 +1,13 @@
 import {
   getSportDefinition,
-  isPredictionContestType,
-  ContestType,
   Sport,
   SPORT_DEFINITIONS,
-  sportAllowsContestType,
-  type SportDefinition,
   sportVocabulary,
 } from '@poolmaster/shared/domain';
-import { getSelectionEngine } from '../../../packages/core-api/src/modules/selections/selection-engines/registry';
-import { getPredictionEngine } from '../../../packages/core-api/src/modules/selections/prediction-engines/registry';
 
 // The registry conformance suite (#602): every sport definition is checked here, so a sport
-// added to the registry gets these checks without anyone writing them.
+// added to the registry gets these checks without anyone writing them. Which contest types a
+// sport league offers is its active templates' (#2020), not the registry's.
 
 const definitions = Object.values(SPORT_DEFINITIONS);
 
@@ -22,17 +17,6 @@ describe.each(definitions.map((definition) => [definition.sport, definition] as 
     expect(getSportDefinition(sport)).toBe(definition);
   });
 
-  it('allows only contest types that have an engine, each listed once', () => {
-    expect(new Set(definition.contestTypes).size).toBe(definition.contestTypes.length);
-    for (const contestType of definition.contestTypes) {
-      // Squares (#711) has no engine: its own service claims boxes and draws the digits.
-      if (contestType === ContestType.SQUARES) continue;
-      const engine = isPredictionContestType(contestType)
-        ? getPredictionEngine(contestType)
-        : getSelectionEngine(contestType);
-      expect(engine.contestType).toBe(contestType);
-    }
-  });
 
 
   it('has a name and every sport word filled in, its own or the generic one', () => {
@@ -98,11 +82,6 @@ describe('sport registry', () => {
     expect([sportVocabulary(autoRacing).rider, sportVocabulary(autoRacing).topPlaces]).toEqual([undefined, undefined]);
   });
 
-  it('gives a new auto race one round, and five tiers of eight so a 40-car field fills each exactly', () => {
-    const autoRacing = getSportDefinition(Sport.AUTO_RACING);
-
-    expect(autoRacing.contestTypes).toEqual([ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW]);
-  });
 
   it('names cycling, holds its races in a tour, calls a rider a rider, and names no rider column or top places, and reads the generic Eliminated', () => {
     const cycling = getSportDefinition(Sport.CYCLING);
@@ -120,11 +99,6 @@ describe('sport registry', () => {
     expect([sportVocabulary(cycling).rider, sportVocabulary(cycling).topPlaces]).toEqual([undefined, undefined]);
   });
 
-  it('gives a new cycling race one round, not one per stage, and five tiers of ten with the last taking the rest', () => {
-    const cycling = getSportDefinition(Sport.CYCLING);
-
-    expect(cycling.contestTypes).toEqual([ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW]);
-  });
 
   it('names running, holds its races in a series, calls a runner a runner, and names no rider column or top places, and reads the generic Eliminated', () => {
     const running = getSportDefinition(Sport.RUNNING);
@@ -142,22 +116,9 @@ describe('sport registry', () => {
     expect([sportVocabulary(running).rider, sportVocabulary(running).topPlaces]).toEqual([undefined, undefined]);
   });
 
-  it('gives a new running race one round, and four tiers of six with the last taking the rest of an elite field', () => {
-    const running = getSportDefinition(Sport.RUNNING);
-
-    expect(running.contestTypes).toEqual([ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW]);
-  });
 
 });
 
-describe('sportAllowsContestType', () => {
-  it('refuses a contest type the sport definition does not list, and allows one it does', () => {
-    const tieredOnly: SportDefinition = { ...getSportDefinition(Sport.GOLF), contestTypes: [ContestType.TIERED] };
-
-    expect(sportAllowsContestType(tieredOnly, ContestType.BUDGET_PICK)).toBe(false);
-    expect(sportAllowsContestType(tieredOnly, ContestType.TIERED)).toBe(true);
-  });
-});
 
 describe('basketball', () => {
   const basketball = getSportDefinition(Sport.BASKETBALL);
@@ -167,12 +128,6 @@ describe('basketball', () => {
   });
 
 
-  it('offers the three roster contest types, pick\'em, bracket, survivor and squares', () => {
-    expect(basketball.contestTypes).toEqual([
-      ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW, ContestType.PICK_EM, ContestType.BRACKET,
-      ContestType.SURVIVOR, ContestType.SQUARES,
-    ]);
-  });
 
   it('calls a participant a team and the moment entries close the opening tip-off', () => {
     expect(sportVocabulary(basketball).participant).toEqual({ one: 'team', many: 'teams' });
@@ -189,12 +144,6 @@ describe('American football', () => {
   });
 
 
-  it('offers the three roster contest types, pick\'em, bracket, survivor and squares', () => {
-    expect(americanFootball.contestTypes).toEqual([
-      ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW, ContestType.PICK_EM, ContestType.BRACKET,
-      ContestType.SURVIVOR, ContestType.SQUARES,
-    ]);
-  });
 
   it('calls the event the playoffs and the moment entries close the first kickoff', () => {
     expect(sportVocabulary(americanFootball).event).toEqual({ one: 'playoffs', many: 'playoffs' });
@@ -210,11 +159,6 @@ describe('hockey', () => {
   });
 
 
-  it('offers the three roster contest types, bracket, survivor and squares, and no pick\'em, since it has no weeks of games', () => {
-    expect(hockey.contestTypes).toEqual([
-      ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW, ContestType.BRACKET, ContestType.SURVIVOR, ContestType.SQUARES,
-    ]);
-  });
 
   it('calls the event the playoffs, a game a game, and the moment entries close the opening puck drop', () => {
     expect(sportVocabulary(hockey).event).toEqual({ one: 'playoffs', many: 'playoffs' });
@@ -231,9 +175,6 @@ describe('baseball', () => {
   });
 
 
-  it('offers the three roster contest types, bracket and survivor, and no squares or pick\'em, since every round is a series', () => {
-    expect(baseball.contestTypes).toEqual([ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW, ContestType.BRACKET, ContestType.SURVIVOR]);
-  });
 
   it('calls the event the postseason, a match a series, and the moment entries close the first pitch', () => {
     expect(sportVocabulary(baseball).event).toEqual({ one: 'postseason', many: 'postseasons' });
@@ -255,11 +196,6 @@ describe('soccer', () => {
   });
 
 
-  it('offers the three roster contest types, pick\'em, bracket, survivor and squares', () => {
-    expect(soccer.contestTypes).toEqual([
-      ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW, ContestType.PICK_EM, ContestType.BRACKET, ContestType.SURVIVOR, ContestType.SQUARES,
-    ]);
-  });
 
   it('calls the event a tournament, its sport league a competition, and the moment entries close the first kickoff', () => {
     expect(sportVocabulary(soccer).event).toEqual({ one: 'tournament', many: 'tournaments' });
@@ -278,11 +214,6 @@ describe('tennis', () => {
   });
 
 
-  it('offers the three roster contest types, bracket and survivor, and no pick\'em or squares', () => {
-    expect(tennis.contestTypes).toEqual([
-      ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW, ContestType.BRACKET, ContestType.SURVIVOR,
-    ]);
-  });
 
   it('calls a competitor a player, the event a draw, its sport league a tour, a knocked-out player Out, and a draw place filled later a qualifier place', () => {
     expect(sportVocabulary(tennis).participant).toEqual({ one: 'player', many: 'players' });
