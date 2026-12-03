@@ -67,4 +67,17 @@ describe('medalsOf (#2022)', () => {
   it('counts nothing for no finishes', () => {
     expect(medalsOf([])).toEqual({ firsts: 0, seconds: 0, thirds: 0, topTens: 0 });
   });
+  it('gives each squad of a mixed tally medals that agree with its finish matrix: 1sts, 2nds and 3rds as its first three columns, top tens as the matrix total', () => {
+    const finish = (squadId: string, place: number, weight: CupWeight = CupWeight.NORMAL) => ({ squadId, place, points: 100, weight });
+    const tallies = tallyChampionship(['a', 'b', 'c'], [
+      finish('a', 1), finish('a', 1), finish('a', 2), finish('a', 3), finish('a', 10), finish('a', 11),
+      finish('b', 2), finish('b', 3), finish('b', 3), finish('b', 1, CupWeight.NOT_COUNTED),
+      finish('c', 14),
+    ]);
+
+    for (const tally of tallies) {
+      expect([tally.medals.firsts, tally.medals.seconds, tally.medals.thirds]).toEqual(tally.finishes.slice(0, 3));
+      expect(tally.medals.topTens).toBe(tally.finishes.reduce((total, count) => total + count, 0));
+    }
+  });
 });
