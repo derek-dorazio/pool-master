@@ -1,3 +1,4 @@
+import { ownEventName } from '../../support/provider-own-event';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { testDomainEvents } from '../../support/domain-events';
 import {
@@ -94,7 +95,7 @@ describe('IngestionPersistence', () => {
       providerSlots: [],
       participants: [{ externalId: golferId, providerId: 'balldontlie', sport: Sport.GOLF, name: `Golfer ${golferId}`, status: SportEventParticipantStatus.ACTIVE, ranking: 3, metadata: {} }],
     };
-    await linkedProviderEvent(getPrisma(), { providerId: detail.providerId, externalId, name: detail.name, startDate: detail.startDate });
+    await linkedProviderEvent(getPrisma(), { providerId: detail.providerId, externalId, name: ownEventName(detail), startDate: detail.startDate });
     return detail;
   }
   const withRebuilds = () => new IngestionPersistence(getAppPrisma(), testDomainEvents({ queue: integrationBackgroundJobs().queue }));
@@ -228,7 +229,7 @@ describe('IngestionPersistence', () => {
     await linkedProviderEvent(prisma, {
       providerId: detail.providerId,
       externalId: detail.externalId,
-      name: detail.name,
+      name: ownEventName(detail),
       startDate: detail.startDate,
     });
 
@@ -290,7 +291,7 @@ describe('IngestionPersistence', () => {
     const event = await linkedProviderEvent(prisma, {
       providerId: detail.providerId,
       externalId: detail.externalId,
-      name: detail.name,
+      name: ownEventName(detail),
       startDate: detail.startDate,
     });
 
@@ -567,7 +568,7 @@ describe('IngestionPersistence', () => {
     const event = await linkedProviderEvent(prisma, {
       providerId: first.providerId,
       externalId: first.externalId,
-      name: first.name,
+      name: ownEventName(first),
       startDate: first.startDate,
     });
     await persistLinked(persistence, first);
@@ -588,7 +589,7 @@ describe('IngestionPersistence', () => {
     // The feed states no status for this golfer.
     const withdrawn = { ...rankedGolfer('ingestion-status-kept-1', 7), status: undefined };
     const first = rankedFieldDetail('integration-status-kept', [withdrawn]);
-    const event = await linkedProviderEvent(prisma, { providerId: first.providerId, externalId: first.externalId, name: first.name, startDate: first.startDate });
+    const event = await linkedProviderEvent(prisma, { providerId: first.providerId, externalId: first.externalId, name: ownEventName(first), startDate: first.startDate });
     await persistLinked(persistence, first);
     const row = await prisma.sportEventParticipant.findFirstOrThrow({ where: { sportEventId: event.id } });
     expect(row.status).toBe(SportEventParticipantStatus.ACTIVE);
@@ -603,7 +604,7 @@ describe('IngestionPersistence', () => {
     const prisma = getPrisma();
     const persistence = new IngestionPersistence(getAppPrisma(), testDomainEvents());
     const first = rankedFieldDetail('integration-status-sent', [rankedGolfer('ingestion-status-sent-1', 9)]);
-    const event = await linkedProviderEvent(prisma, { providerId: first.providerId, externalId: first.externalId, name: first.name, startDate: first.startDate });
+    const event = await linkedProviderEvent(prisma, { providerId: first.providerId, externalId: first.externalId, name: ownEventName(first), startDate: first.startDate });
     await persistLinked(persistence, first);
 
     await persistLinked(persistence, rankedFieldDetail('integration-status-sent', [{ ...rankedGolfer('ingestion-status-sent-1', 9), status: SportEventParticipantStatus.WITHDRAWN }]));
@@ -618,7 +619,7 @@ describe('IngestionPersistence', () => {
     const event = await linkedProviderEvent(prisma, {
       providerId: first.providerId,
       externalId: first.externalId,
-      name: first.name,
+      name: ownEventName(first),
       startDate: first.startDate,
     });
     await persistLinked(persistence, first);
@@ -653,7 +654,7 @@ describe('IngestionPersistence', () => {
     const event = await linkedProviderEvent(prisma, {
       providerId: detail.providerId,
       externalId: detail.externalId,
-      name: detail.name,
+      name: ownEventName(detail),
       startDate: detail.startDate,
     });
 
@@ -701,7 +702,7 @@ describe('IngestionPersistence', () => {
     const event = await linkedProviderEvent(prisma, {
       providerId: 'balldontlie',
       externalId: 'integration-batched-sync',
-      name: field(2).name,
+      name: ownEventName(field(2)),
       startDate: field(2).startDate,
     });
     const stamps = async () => {
@@ -765,7 +766,7 @@ describe('IngestionPersistence', () => {
     const prisma = getPrisma();
     const golfer = (externalId: string, tour: string) => ({ ...rankedGolfer(externalId), name: `League ${externalId}`, metadata: { tour } });
     const detail = rankedFieldDetail('integration-event-league', [golfer('ingestion-league-a', 'pga'), golfer('ingestion-league-b', 'NO-SUCH-LEAGUE')]);
-    const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId: detail.externalId, name: detail.name, startDate: detail.startDate });
+    const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId: detail.externalId, name: ownEventName(detail), startDate: detail.startDate });
     const { sportLeagueId } = event;
 
     const { statements } = await recordStatements(() => persistLinked(new IngestionPersistence(getAppPrisma(), testDomainEvents()), detail));

@@ -5,7 +5,6 @@
  * (#1545). The games and teams endpoints name no paid tier in the vendor's document.
  */
 
-import { Sport } from '@poolmaster/shared/domain';
 import { BalldontlieContractError, type BalldontlieClient } from './balldontlie-client';
 import {
   NBA_CONFERENCES,
@@ -16,16 +15,9 @@ import {
   type NbaGame,
   type NbaTeam,
 } from './nba-contract';
-import { type PlayoffGame, type PlayoffsLeague, type PlayoffTeam } from './series-playoffs';
+import { type PlayoffGame, type PlayoffTeam } from './series-playoffs';
 import type { PlayoffsSource } from './series-playoffs-reader';
 import { teamConference } from './team-conference';
-
-// poolmaster-allow-test-export: its mapping test maps the league's games through it until the per-league files fold into the one path
-export const NBA_PLAYOFFS: PlayoffsLeague = {
-  key: 'nba',
-  sport: Sport.BASKETBALL,
-  eventName: 'NBA Playoffs',
-};
 
 const GAMES_PATH = '/nba/v1/games';
 const TEAMS_PATH = '/nba/v1/teams';
@@ -80,7 +72,6 @@ export function toNbaPlayoffGame(game: NbaGame): PlayoffGame {
 export function nbaPlayoffsSource(client: BalldontlieClient): PlayoffsSource {
   const gamesOf = async (season: number, seasonType: string) => (await client.getAllPages(GAMES_PATH, { 'seasons[]': [season], season_type: seasonType }, nbaGameListSchema)).map(toNbaPlayoffGame);
   return {
-    league: NBA_PLAYOFFS,
     games: (season) => gamesOf(season, NBA_PLAYOFFS_SEASON_TYPE),
     playInGames: (season) => gamesOf(season, NBA_PLAY_IN_SEASON_TYPE),
     async teams() {

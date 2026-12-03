@@ -99,8 +99,8 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
       ];
 
       expect(events.map((event) => [event.externalId, event.idKind, event.name])).toEqual([
-        ['2025', ProviderEventIdKind.SEASON_SLATE, 'NCAA Men\'s Tournament'],
-        ['2025', ProviderEventIdKind.SEASON_SLATE, 'NCAA Women\'s Tournament'],
+        ['2025', ProviderEventIdKind.SEASON_SLATE, undefined],
+        ['2025', ProviderEventIdKind.SEASON_SLATE, undefined],
       ]);
       expect(seasonsRead(harness.api, 'ncaab')).toEqual(['2025']);
       expect(seasonsRead(harness.api, 'ncaaw')).toEqual(['2025']);
@@ -127,7 +127,7 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
 
       const detail = await harness.adapter.getEventDetails('2025', feedScope('ncaaw', '2025'));
 
-      expect(detail).toMatchObject({ externalId: '2025', name: 'NCAA Women\'s Tournament' });
+      expect(detail).toMatchObject({ externalId: '2025', idKind: ProviderEventIdKind.SEASON_SLATE });
       expect(detail?.participants).toHaveLength(7);
       expect(detail?.participants.map((team) => team.externalId)).toEqual(['2390', '2569', '41', '2636', '150', '2655', '2579']);
       expect(requestLine(harness.api)).toEqual(['/ncaaw/v1/bracket?season=2025&per_page=100']);
@@ -150,7 +150,7 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
 
       const detail = await harness.adapter.getEventDetails('2025', feedScope('ncaaw', '2025'));
 
-      expect(detail?.games?.every((game) => (game.roundNumber ?? 0) >= 1)).toBe(true);
+      expect(detail?.games?.every((game) => game.slotCode !== undefined && game.slotCode.startsWith('POST:') && game.roundNumber === undefined)).toBe(true);
     });
 
     it('gives nothing for a season whose bracket the vendor has not published', async () => {

@@ -7,6 +7,7 @@
  * but the driver list and the events sync reports the league refused.
  */
 
+import type { Sport } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { BalldontlieClient } from './balldontlie-client';
@@ -33,7 +34,8 @@ import {
 const F1_DRIVERS_PATH = '/f1/v1/drivers';
 
 export class F1Reader {
-  constructor(private readonly client: BalldontlieClient) {}
+  /** `sport` is the league's Provider league row's (#2442). */
+  constructor(private readonly client: BalldontlieClient, private readonly sport: Sport) {}
 
   /**
    * One season's Grand Prix weekends, the season the events sync asks for by its Season's id
@@ -43,7 +45,7 @@ export class F1Reader {
   async seasonEvents(season: number): Promise<SportEvent[]> {
     const events = (await this.client.getAllPages(F1_EVENTS_PATH, { season }, f1EventListSchema)).filter(isSchedulableF1Event);
     const sessions = await this.sessionsOf(events.map((event) => event.id));
-    return events.map((event) => toF1Event(event, sessions.filter((session) => session.event.id === event.id)));
+    return events.map((event) => toF1Event(this.sport, event, sessions.filter((session) => session.event.id === event.id)));
   }
 
   /**
@@ -56,15 +58,15 @@ export class F1Reader {
     if (event === undefined || !isSchedulableF1Event(event)) return null;
     const [sessions, standings] = await Promise.all([this.sessionsOf([eventId]), this.standingsFor(event.season)]);
     return {
-      ...toF1Event(event, sessions),
-      participants: standings.map((standing) => toF1Driver(standing.driver, standing.position ?? undefined)),
+      ...toF1Event(this.sport, event, sessions),
+      participants: standings.map((standing) => toF1Driver(this.sport, standing.driver, standing.position ?? undefined)),
     };
   }
 
   /** Every driver the vendor lists. */
   async drivers(): Promise<ProviderParticipant[]> {
     const drivers = await this.client.getAllPages(F1_DRIVERS_PATH, {}, f1DriverListSchema);
-    return drivers.map((driver) => toF1Driver(driver));
+    return drivers.map((driver) => toF1Driver(this.sport, driver));
   }
 
   /** Every session of the weekend with each driver's result in it, read in one paged request. */

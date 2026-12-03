@@ -11,7 +11,7 @@
  * Team ids are the provider's own (`participantFeedId`, #2040), mapped per sport league.
  */
 
-import { ProviderEventIdKind, Sport } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, type Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -23,12 +23,6 @@ import { participantFeedId } from './participant-feed-id';
 
 export const NCAAF_GAMES_PATH = '/ncaaf/v1/games';
 export const NCAAF_TEAMS_PATH = '/ncaaf/v1/teams';
-
-/**
- * The name a season's slate is listed by: the vendor names none. The events the sync makes from it
- * are each named by their competition (#2154): the College Football Playoff, the bowl games.
- */
-const slateName = (season: number) => `College football ${String(season)} season`;
 
 /** A field the document leaves optional but without which a row cannot be used. */
 function required<Value>(value: Value | undefined, path: string, row: string, field: string): Value {
@@ -46,14 +40,13 @@ const gameName = (game: NcaafGame) => `game ${game.id === undefined ? '(no id)' 
  * 10h.2d), as the NFL's is: its events are found by their Season slots and hold no copy of the id. Each game is a play with no code and
  * its two teams.
  */
-export function toNcaafSeasonEvent(season: number, games: readonly NcaafGame[]): SportEvent {
+export function toNcaafSeasonEvent(sport: Sport, season: number, games: readonly NcaafGame[]): SportEvent {
   const times = games.map((game) => Date.parse(required(game.date, NCAAF_GAMES_PATH, gameName(game), 'date')));
   return {
     externalId: String(season),
     idKind: ProviderEventIdKind.SEASON_SLATE,
     providerId: BALLDONTLIE_PROVIDER_ID,
-    sport: Sport.FOOTBALL,
-    name: slateName(season),
+    sport,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
     providerSlots: games.map((game, index) => ({
@@ -95,12 +88,12 @@ function teamFeedIdsOf(game: NcaafGame): [home: string, visitor: string] {
   ];
 }
 
-export function toNcaafTeamParticipant(team: NcaafTeam, path: string): ProviderParticipant {
+export function toNcaafTeamParticipant(sport: Sport, team: NcaafTeam, path: string): ProviderParticipant {
   const id = required(team.id, path, 'a team', 'id');
   return {
     externalId: participantFeedId(id),
     providerId: BALLDONTLIE_PROVIDER_ID,
-    sport: Sport.FOOTBALL,
+    sport,
     name: required(team.full_name, path, `team ${String(id)}`, 'full_name'),
     ...(team.abbreviation ? { abbreviation: team.abbreviation } : {}),
     ...teamConference(team.conference),
@@ -113,11 +106,11 @@ export function toNcaafTeamParticipant(team: NcaafTeam, path: string): ProviderP
  * seated teams (its competition's field comes from seats, 10h.2d), so these only refresh the rows
  * already there.
  */
-export function teamsOfGames(games: readonly NcaafGame[]): ProviderParticipant[] {
+export function teamsOfGames(sport: Sport, games: readonly NcaafGame[]): ProviderParticipant[] {
   const field = new Map<string, ProviderParticipant>();
   for (const game of games) {
     for (const team of [required(game.home_team, NCAAF_GAMES_PATH, gameName(game), 'home_team'), required(game.visitor_team, NCAAF_GAMES_PATH, gameName(game), 'visitor_team')]) {
-      const participant = toNcaafTeamParticipant(team, NCAAF_GAMES_PATH);
+      const participant = toNcaafTeamParticipant(sport, team, NCAAF_GAMES_PATH);
       field.set(participant.externalId, participant);
     }
   }

@@ -186,7 +186,7 @@ describe('providerSyncFindingActions for missing rating history', () => {
 });
 
 describe('a finding kind\'s own-row subject columns', () => {
-  it('declares for every kind which of our own rows it names, the rating finding its team and the slot findings (the three a Re-settle corrects and the two a FINAL\'s champion raises among them), their slot', () => {
+  it('declares for every kind which of our own rows it names, the rating finding its team and the slot findings (the three a Re-settle corrects, the two a FINAL\'s champion raises and the unnamed-event finding among them), their slot', () => {
     // A raise naming none of our rows fits every kind but those that declare one; each of those
     // fits once it names exactly its own column.
     const needing = Object.values(ProviderSyncFindingKind).filter((kind) => providerSyncFindingSubjectMismatch({ kind }) !== null);
@@ -201,6 +201,7 @@ describe('a finding kind\'s own-row subject columns', () => {
       ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT,
       ProviderSyncFindingKind.SLOT_HAS_NO_GAMES,
       ProviderSyncFindingKind.TIEBREAKER_GAME_REPLACED,
+      ProviderSyncFindingKind.EVENT_NAME_MISSING,
       ProviderSyncFindingKind.CHAMPION_UNDETERMINED,
       ProviderSyncFindingKind.CHAMPION_CHANGED,
     ].sort());
@@ -211,6 +212,7 @@ describe('a finding kind\'s own-row subject columns', () => {
       [ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT]: 'seasonSlotId',
       [ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT]: 'seasonSlotId',
       [ProviderSyncFindingKind.SLOT_HAS_NO_GAMES]: 'seasonSlotId',
+      [ProviderSyncFindingKind.EVENT_NAME_MISSING]: 'seasonSlotId',
       [ProviderSyncFindingKind.CHAMPION_UNDETERMINED]: 'seasonSlotId',
       [ProviderSyncFindingKind.CHAMPION_CHANGED]: 'seasonSlotId',
     });
