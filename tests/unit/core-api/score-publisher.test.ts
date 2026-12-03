@@ -38,6 +38,7 @@ type UnmappedRaise = Parameters<LiveScorePublisherDeps['findings']['raiseUnmappe
 function recordingFindings() {
   const raised: UnmappedRaise[] = [];
   const raisedOfSource: Parameters<LiveScorePublisherDeps['findings']['raiseOfSource']>[] = [];
+  const resolvedOfSource: Parameters<LiveScorePublisherDeps['findings']['resolveOfEventValuesOfSource']>[] = [];
   return {
     raised,
     raisedOfSource,
@@ -45,6 +46,9 @@ function recordingFindings() {
     // A live score write raises a corrected result through the Match result writer, tested beside it.
     raise: async () => undefined,
     raiseOfSource: async (...args: Parameters<LiveScorePublisherDeps['findings']['raiseOfSource']>) => { raisedOfSource.push(args); },
+    waivedValuesOfSource: async () => new Set<string>(),
+    resolvedOfSource,
+    resolveOfEventValuesOfSource: async (...args: Parameters<LiveScorePublisherDeps['findings']['resolveOfEventValuesOfSource']>) => { resolvedOfSource.push(args); return 0; },
   };
 }
 
@@ -417,7 +421,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
 
     it('still returns the written scores, and logs ingestion.syncFinding.raiseFailed, when raising the unmapped findings fails', async () => {
       const logger = fakeLogger();
-      const findings = { raiseUnmappedParticipants: async () => { throw new Error('connection reset'); }, raiseOfSource: async () => undefined, raise: async () => undefined };
+      const findings = { ...recordingFindings(), raiseUnmappedParticipants: async () => { throw new Error('connection reset'); } };
 
       const written = await publishLiveScoreUpdate(result, SCOPE, { contestActivation: NO_CONTEST_ACTIVATION, findings, logger,
         prisma: asPrismaClient({ sportEvent: buildSportEventStub() }),

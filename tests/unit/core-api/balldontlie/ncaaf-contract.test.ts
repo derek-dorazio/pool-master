@@ -25,6 +25,7 @@ const contractGaps = contractGapsAgainst(spec, new Map());
 const fixtures: Array<[file: string, path: string, adapterSchema: z.ZodType]> = [
   ['teams.json', '/ncaaf/v1/teams', ncaafTeamListSchema],
   ['games-2025-season.json', '/ncaaf/v1/games', ncaafGameListSchema],
+  ['games-periods.json', '/ncaaf/v1/games', ncaafGameListSchema],
   ['games-2026-season-partial.json', '/ncaaf/v1/games', ncaafGameListSchema],
 ];
 

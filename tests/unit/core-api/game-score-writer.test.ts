@@ -1,5 +1,5 @@
 import { BackgroundJobType, CompetitionFieldSource, ProviderSyncFindingKind, HomeAway, MatchSide, MatchStatus, PeriodKind, ProviderCode, ProviderGameState, type BackgroundJobRequest, type SportEventRoundMatch } from '@poolmaster/shared/domain';
-import type { GameScoreUpdate } from '@poolmaster/shared/dto';
+import type { GamePeriodScoreUpdate, GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { MatchStatusWrite, ProviderMappedGame, SportEventRoundMatchGameScoreWrite, SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
 import { writeGameScores, type GameScoreWriterDeps } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/game-score-writer';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
@@ -80,7 +80,7 @@ function mappedOf(applySync: jest.Mock<Promise<void>, [SportEventRoundMatchGameS
   return applySync.mock.calls.flatMap(([sync]) => sync.mapped.map((each): [string, string] => [each.sportEventRoundMatchGameId, each.externalId]));
 }
 
-function writer(matches: SportEventRoundMatch[], unmappedTeams: readonly string[] = [], elsewhere: readonly ProviderMappedGame[] = []) {
+function writer(matches: SportEventRoundMatch[], unmappedTeams: readonly string[] = [], elsewhere: readonly ProviderMappedGame[] = [], waived: readonly string[] = []) {
   const recordResult = jest.fn<ReturnType<GameScoreWriterDeps['results']['recordResult']>, Parameters<GameScoreWriterDeps['results']['recordResult']>>()
     .mockResolvedValue([]);
   const findByIds = jest.fn(async (ids: readonly string[]) => ids.map((id) => ({ id, participantId: id.replace('sep-', 'p-') })));
@@ -89,6 +89,8 @@ function writer(matches: SportEventRoundMatch[], unmappedTeams: readonly string[
     .map((externalId) => ({ id: `map-${externalId}`, providerId, externalId, participantId: externalId.replace('bdl-', 'p-') })));
   const logger = fakeLogger();
   const applySync = jest.fn<Promise<void>, [SportEventRoundMatchGameSync, (readonly BackgroundJobRequest[])?]>().mockResolvedValue();
+  const waivedValuesOfSource = jest.fn(async (_source: string, input: { providerValues: readonly string[] }) => new Set(input.providerValues.filter((value) => waived.includes(value))));
+  const raiseIfSettled = jest.fn(async (_sportEventId: string, _seasonSlotIds: Iterable<string>) => undefined);
   const applyStatuses = jest.fn<Promise<void>, [readonly MatchStatusWrite[]]>().mockResolvedValue();
   /** The jobs each status write carried, beside the statuses `applyStatuses` records. */
   const statusJobs: BackgroundJobRequest[][] = [];
@@ -104,11 +106,13 @@ function writer(matches: SportEventRoundMatch[], unmappedTeams: readonly string[
     eventParticipants: { findByIds },
     mappings: { findByProviderExternalIds },
     results: { recordResult },
+    findings: { waivedValuesOfSource },
+    settledSlots: { raiseIfSettled },
     domainEvents: testDomainEvents(),
     now: () => NOW,
     logger,
   } as unknown as GameScoreWriterDeps;
-  return { deps, recordResult, findByIds, findByProviderExternalIds, applySync, applyStatuses, statusJobs, logger };
+  return { deps, recordResult, findByIds, findByProviderExternalIds, applySync, applyStatuses, statusJobs, logger, waivedValuesOfSource, raiseIfSettled };
 }
 
 const NOW = new Date('2027-01-10T20:00:00.000Z');
@@ -761,5 +765,136 @@ describe('writeGameScores', () => {
     expect(findByIds).toHaveBeenCalledWith(['sep-BUF', 'sep-KC', 'sep-DAL', 'sep-PHI']);
     expect(findByProviderExternalIds).toHaveBeenCalledTimes(1);
     expect(findByProviderExternalIds).toHaveBeenCalledWith(ProviderCode.BALLDONTLIE, { sportEventId: 'event-1' }, ['bdl-KC', 'bdl-BUF', 'bdl-PHI', 'bdl-DAL']);
+  });
+});
+
+describe('writeGameScores: a game\'s periods from the feed (#2476)', () => {
+  /** Quarters, as a league of four periods plays them. */
+  const QUARTERS = { unit: 'QUARTER', count: 4 } as const;
+  /** The bracket, every slot played in four quarters. */
+  const quartered = () => bracket().map((match) => ({ ...match, slot: { ...match.slot, periods: QUARTERS } }));
+  /** KC (home) 24 - BUF (away) 20, by quarter. */
+  const QUARTER_POINTS: GamePeriodScoreUpdate[] = [
+    { kind: 'REGULAR', periodNumber: 1, home: 7, away: 3 },
+    { kind: 'REGULAR', periodNumber: 2, home: 7, away: 7 },
+    { kind: 'REGULAR', periodNumber: 3, home: 3, away: 7 },
+    { kind: 'REGULAR', periodNumber: 4, home: 7, away: 3 },
+  ];
+  const final = (periodScores: GamePeriodScoreUpdate[]) => ({ ...game('g1', 'KC', 'BUF', 24, 20), periodScores });
+  const periodsOf = (applySync: ReturnType<typeof writer>['applySync']) => applySync.mock.calls.flatMap(([sync]) => sync.periods.map((each) => [each.gameId, each.sides.map((side) => [side.sideNumber, side.periodScores.map((period) => period.score)])]));
+  /** The match's sides: the bracket puts the away team on side 1 and the home team on side 2. */
+  const [AWAY_SIDE, HOME_SIDE] = [1, 2];
+  /** The bracket with the first match's Game holding these periods, as a live sync wrote them. */
+  const holding = (periods: readonly GamePeriodScoreUpdate[]) => {
+    const [m1, ...rest] = quartered();
+    const held = { ...m1, games: m1.games.map((stored) => ({ ...stored, sideResults: stored.sideResults.map((side) => ({
+      ...side,
+      periodScores: periods.map(({ kind, periodNumber, home, away }) => ({ kind, periodNumber, score: side.sideNumber === HOME_SIDE ? home : away })),
+    })) })) };
+    return [held, ...rest];
+  };
+
+  it('writes a final game\'s quarters with its Game on each team\'s side, before its result, and resolves any finding that they did not fit', async () => {
+    const { deps, applySync, recordResult, waivedValuesOfSource } = writer(quartered());
+
+    const result = await writeGameScores(deps, EVENT, [final(QUARTER_POINTS)]);
+
+    expect(periodsOf(applySync)).toEqual([['m1-g1', [[HOME_SIDE, [7, 7, 3, 7]], [AWAY_SIDE, [3, 7, 7, 3]]]]]);
+    expect(applySync.mock.invocationCallOrder[0]).toBeLessThan(recordResult.mock.invocationCallOrder[0]);
+    expect(result.resolvedGameFindings).toEqual([{ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, providerValue: 'g1' }]);
+    expect(result.gameFindings).toEqual([]);
+    // One read of the waived findings for the batch's games with periods.
+    expect(waivedValuesOfSource).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears the periods a final game\'s Game held from while it was played, and raises a finding, when the final periods do not add up to its score, so a squares contest on it waits', async () => {
+    const { deps, applySync } = writer(holding(QUARTER_POINTS.slice(0, 3)));
+
+    const result = await writeGameScores(deps, EVENT, [final(QUARTER_POINTS.map((period) => (period.periodNumber === 4 ? { ...period, home: 6 } : period)))]);
+
+    expect(periodsOf(applySync)).toEqual([['m1-g1', [[HOME_SIDE, []], [AWAY_SIDE, []]]]]);
+    expect(result.gameFindings).toEqual([{ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, providerValue: 'g1' }]);
+    expect(result.resolvedGameFindings).toEqual([]);
+  });
+
+  it('counts a final game with more periods of play than its slot has as not fitting', async () => {
+    const { deps, applySync } = writer(holding(QUARTER_POINTS.slice(0, 3)));
+
+    const result = await writeGameScores(deps, EVENT, [final([...QUARTER_POINTS.slice(0, 3), { kind: 'REGULAR', periodNumber: 4, home: 4, away: 3 }, { kind: 'REGULAR', periodNumber: 5, home: 3, away: 0 }])]);
+
+    expect(periodsOf(applySync)).toEqual([['m1-g1', [[HOME_SIDE, []], [AWAY_SIDE, []]]]]);
+    expect(result.gameFindings).toEqual([{ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, providerValue: 'g1' }]);
+  });
+
+  it('leaves the periods of a game whose finding a root admin waived as the admin entered them, live or final, fitting or not, and raises nothing for it', async () => {
+    const live = { ...game('g1', 'KC', 'BUF', 14, 10, ProviderGameState.IN_PROGRESS), periodScores: QUARTER_POINTS.slice(0, 2) };
+    for (const update of [live, final(QUARTER_POINTS), final(QUARTER_POINTS.slice(0, 3))]) {
+      const { deps, applySync, waivedValuesOfSource } = writer(quartered(), [], [], ['g1']);
+
+      const result = await writeGameScores(deps, EVENT, [update]);
+
+      expect(periodsOf(applySync)).toEqual([]);
+      expect(waivedValuesOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, sportEventId: EVENT_ID, providerValues: ['g1'] });
+      expect(result.gameFindings).toEqual([]);
+      expect(result.resolvedGameFindings).toEqual([]);
+    }
+  });
+
+  it('writes a game in play\'s periods over so far, unchecked, and writes nothing when its Game already holds them', async () => {
+    const live = { ...game('g1', 'KC', 'BUF', 14, 10, ProviderGameState.IN_PROGRESS), periodScores: QUARTER_POINTS.slice(0, 2) };
+    const first = writer(quartered());
+    await writeGameScores(first.deps, EVENT, [live]);
+    expect(periodsOf(first.applySync)).toEqual([['m1-g1', [[HOME_SIDE, [7, 7]], [AWAY_SIDE, [3, 7]]]]]);
+
+    const second = writer(holding(QUARTER_POINTS.slice(0, 2)));
+    await writeGameScores(second.deps, EVENT, [live]);
+    expect(periodsOf(second.applySync)).toEqual([]);
+  });
+
+  it('writes no periods of a game not yet started, or of a game in play whose Game is already decided, and reads no waived finding for either', async () => {
+    const scheduled = { ...game('g1', 'KC', 'BUF', 0, 0, ProviderGameState.SCHEDULED), periodScores: QUARTER_POINTS.slice(0, 1) };
+    const upcoming = writer(quartered());
+    await writeGameScores(upcoming.deps, EVENT, [scheduled]);
+    expect(periodsOf(upcoming.applySync)).toEqual([]);
+    expect(upcoming.waivedValuesOfSource).not.toHaveBeenCalled();
+
+    const [m1, ...rest] = quartered();
+    const decided = { ...m1, games: m1.games.map((stored) => ({ ...stored, status: MatchStatus.COMPLETED })) };
+    const live = { ...game('g1', 'KC', 'BUF', 14, 10, ProviderGameState.IN_PROGRESS), periodScores: QUARTER_POINTS.slice(0, 2) };
+    const late = writer([decided, ...rest]);
+    await writeGameScores(late.deps, EVENT, [live]);
+    expect(periodsOf(late.applySync)).toEqual([]);
+  });
+
+  it('clears the periods of a final game the feed sends none for on a slot that takes squares, and raises a finding, so a squares contest on it waits rather than settling on nothing', async () => {
+    const [m1, ...rest] = holding(QUARTER_POINTS.slice(0, 3));
+    const { deps, applySync } = writer([{ ...m1, slot: { ...m1.slot, squaresEligible: true } }, ...rest]);
+
+    const result = await writeGameScores(deps, EVENT, [game('g1', 'KC', 'BUF', 24, 20)]);
+
+    expect(periodsOf(applySync)).toEqual([['m1-g1', [[HOME_SIDE, []], [AWAY_SIDE, []]]]]);
+    expect(result.gameFindings).toEqual([{ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, providerValue: 'g1' }]);
+  });
+
+  it('writes nothing, and raises nothing, of a game whose feed sends no periods on a slot that takes no squares, or of a slot kept by no period', async () => {
+    const none = writer(quartered().map((match) => ({ ...match, slot: { ...match.slot, squaresEligible: false } })));
+    const result = await writeGameScores(none.deps, EVENT, [game('g1', 'KC', 'BUF', 24, 20)]);
+    expect(periodsOf(none.applySync)).toEqual([]);
+    expect(result.gameFindings).toEqual([]);
+
+    const unperiodized = writer(bracket());
+    await writeGameScores(unperiodized.deps, EVENT, [final(QUARTER_POINTS)]);
+    expect(periodsOf(unperiodized.applySync)).toEqual([]);
+  });
+
+  it('treats periods arriving on a Game already decided as that Game deciding again, settling its squares contests, and first checks for a settled squares contest on the Game', async () => {
+    const [m1, ...rest] = quartered();
+    const decided = { ...m1, status: MatchStatus.COMPLETED, games: m1.games.map((stored) => ({ ...stored, status: MatchStatus.COMPLETED })) };
+    const { deps, applySync, raiseIfSettled } = writer([decided, ...rest]);
+
+    await writeGameScores(deps, EVENT, [final(QUARTER_POINTS)]);
+
+    expect(raiseIfSettled).toHaveBeenCalledWith(EVENT_ID, [], [{ id: 'm1-g1', seasonSlotId: decided.slot.seasonSlotId }]);
+    expect(applySync.mock.calls[0][1]).toEqual(expect.arrayContaining([expect.objectContaining({ type: BackgroundJobType.SETTLE_GAME_CONTESTS })]));
   });
 });

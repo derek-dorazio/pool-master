@@ -8,5 +8,8 @@ export const NO_SETTLED_SLOTS: { settledSlots: Pick<SettledSlotCorrections, 'rai
   settledSlots: { raiseIfSettled: () => Promise.resolve() },
 };
 
-/** A findings service that raises nothing, for writers handed one they never use. */
-export const NO_FINDINGS_RAISED: { raise: () => Promise<void> } = { raise: () => Promise.resolve() };
+/** A findings service that raises nothing and holds no waived finding, for writers handed one they never use. */
+export const NO_FINDINGS_RAISED: { raise: () => Promise<void>; waivedValuesOfSource: () => Promise<Set<string>> } = {
+  raise: () => Promise.resolve(),
+  waivedValuesOfSource: () => Promise.resolve(new Set<string>()),
+};

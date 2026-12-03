@@ -43,6 +43,19 @@ export const ncaafGameSchema = z.object({
   visitor_team: ncaafTeamSchema.optional(),
   home_score: z.number().int().optional(),
   away_score: z.number().int().optional(),
+  /** The period in play, counted on from the fourth quarter into overtime (#2476). */
+  period: z.number().int().optional(),
+  // Each quarter's points, and every overtime's as one total (#2476).
+  home_score_q1: z.number().int().nullable().optional(),
+  home_score_q2: z.number().int().nullable().optional(),
+  home_score_q3: z.number().int().nullable().optional(),
+  home_score_q4: z.number().int().nullable().optional(),
+  home_score_ot: z.number().int().nullable().optional(),
+  away_score_q1: z.number().int().nullable().optional(),
+  away_score_q2: z.number().int().nullable().optional(),
+  away_score_q3: z.number().int().nullable().optional(),
+  away_score_q4: z.number().int().nullable().optional(),
+  away_score_ot: z.number().int().nullable().optional(),
 });
 export type NcaafGame = z.infer<typeof ncaafGameSchema>;
 

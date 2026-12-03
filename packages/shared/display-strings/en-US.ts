@@ -418,6 +418,7 @@ export const enUS = {
       COVERED_EVENT_UNLISTED: 'Covered event dropped by the feed',
       EVENT_NAME_MISSING: 'Event has no name to take',
       ROSTER_TEAM_NOT_IN_SEASON: 'Roster team not in Season',
+      PERIOD_SCORES_DISAGREE: 'Period scores do not fit the game',
     },
     ProviderSyncFindingAction: {
       MAP_PARTICIPANT: 'Map participant',
