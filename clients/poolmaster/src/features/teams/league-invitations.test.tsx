@@ -191,7 +191,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
 
   it('keeps an email invite past its expiry out of Pending and lists it under Expired, still offering Resend', async () => {
     listLeagueInvitationsMock.mockResolvedValue({
-      data: { invitations: [emailInvite({ expiresAt: '2026-01-01T00:00:00.000Z' }), joinLink()] },
+      data: { invitations: [emailInvite({ status: 'EXPIRED', expiresAt: '2026-01-01T00:00:00.000Z' }), joinLink()] },
     });
 
     renderInvitations();
@@ -210,7 +210,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
 
   it('offers no Copy on an expired invite, since its link no longer works', async () => {
     listLeagueInvitationsMock.mockResolvedValue({
-      data: { invitations: [emailInvite({ expiresAt: '2026-01-01T00:00:00.000Z' })] },
+      data: { invitations: [emailInvite({ status: 'EXPIRED', expiresAt: '2026-01-01T00:00:00.000Z' })] },
     });
 
     renderInvitations();
@@ -222,7 +222,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
 
   it('says there are no pending invites when every invite has expired, rather than that nothing matches', async () => {
     listLeagueInvitationsMock.mockResolvedValue({
-      data: { invitations: [emailInvite({ expiresAt: '2026-01-01T00:00:00.000Z' })] },
+      data: { invitations: [emailInvite({ status: 'EXPIRED', expiresAt: '2026-01-01T00:00:00.000Z' })] },
     });
 
     renderInvitations();
@@ -232,7 +232,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
 
   it('says there are no expired invites to show when a search under Expired finds nothing, not that none have expired', async () => {
     listLeagueInvitationsMock.mockResolvedValue({
-      data: { invitations: [emailInvite({ expiresAt: '2026-01-01T00:00:00.000Z' })] },
+      data: { invitations: [emailInvite({ status: 'EXPIRED', expiresAt: '2026-01-01T00:00:00.000Z' })] },
     });
 
     renderInvitations();
