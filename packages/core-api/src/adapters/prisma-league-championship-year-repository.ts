@@ -10,7 +10,7 @@ import type {
   LeagueChampionshipYearKey,
   LeagueChampionshipYearRepository,
 } from '@poolmaster/shared/db';
-import { type ChampionshipCalendarInput, ContestStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
+import { type ChampionshipCalendarInput, ContestStatus, SeasonCompetitionStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
 import { neverOpeningDraft } from './never-opening-draft';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 
@@ -18,9 +18,9 @@ import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 const UNFINISHED_SLOT_STATUSES = [SeasonSlotStatus.SCHEDULED, SeasonSlotStatus.IN_PROGRESS];
 
 /**
- * The one rule for the Season slots that hold a league's championship year open, as the year close
- * counts them and the calendar names them: still to play, in the given Seasons, and either synced
- * or a test slot one of the league's counted contests covers.
+ * The Season slots the calendar names as holding a league's championship year open: still to play,
+ * in the given Seasons, and either synced or a test slot one of the league's counted contests
+ * covers. The year close itself reads the Season phases' status (#2158), which these slots move.
  */
 function unfinishedYearSlotsWhere(counted: Prisma.ContestWhereInput, season: Prisma.SportLeagueSeasonWhereInput): Prisma.SportLeagueSeasonCompetitionSlotWhereInput {
   return {
@@ -115,16 +115,21 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
       select: { status: true, sportLeagueSeason: { select: { sportLeagueId: true } } },
     });
     const sportLeagueIds = [...new Set(contests.map((contest) => contest.sportLeagueSeason.sportLeagueId))];
-    // Every synced slot of the year counts, placed on an event or not: a round not yet drawn has
-    // no event, and a closed year never reopens, so a year must never close before its last slot.
-    // A slot that will never be played is cancelled (feed or root admin), which releases the year.
-    const unfinishedSeasonSlotCount = sportLeagueIds.length === 0 ? 0 : await this.prisma.sportLeagueSeasonCompetitionSlot.count({
-      where: unfinishedYearSlotsWhere(counted, { championshipYear, sportLeagueId: { in: sportLeagueIds } }),
+    // Every phase of the year that has a real slot counts, its slots placed on an event or not: a
+    // round not yet drawn has no event, and a closed year never reopens, so a year must never close
+    // before its last phase. A slot that will never be played is cancelled (feed or root admin),
+    // which finishes it (#2158).
+    const unfinishedSeasonPhaseCount = sportLeagueIds.length === 0 ? 0 : await this.prisma.sportLeagueSeasonPhase.count({
+      where: {
+        status: { not: SeasonCompetitionStatus.COMPLETED },
+        season: { championshipYear, sportLeagueId: { in: sportLeagueIds } },
+        competitions: { some: { slots: { some: { isTestData: false } } } },
+      },
     });
     return {
       contestCount: contests.length,
       unfinishedContestCount: contests.filter((contest) => contest.status !== ContestStatus.COMPLETED).length,
-      unfinishedSeasonSlotCount,
+      unfinishedSeasonPhaseCount,
     };
   }
 
@@ -141,15 +146,10 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
     return this.prisma.contest.findUnique({ where: { id: contestId }, select: { leagueId: true, championshipYear: true } });
   }
 
-  async findLeagueYearsOfSeasonSlot(seasonSlotId: string): Promise<LeagueChampionshipYearKey[]> {
-    const slot = await this.prisma.sportLeagueSeasonCompetitionSlot.findUnique({
-      where: { id: seasonSlotId },
-      select: { sportLeagueSeasonId: true },
-    });
-    if (slot === null) return [];
+  async findLeagueYearsOfSeason(sportLeagueSeasonId: string): Promise<LeagueChampionshipYearKey[]> {
     // One key per league: a Season has one championship year, so its contests all share it.
     const rows = await this.prisma.contest.findMany({
-      where: { sportLeagueSeasonId: slot.sportLeagueSeasonId },
+      where: { sportLeagueSeasonId },
       select: { leagueId: true, championshipYear: true },
       distinct: ['leagueId'],
       orderBy: { leagueId: 'asc' },

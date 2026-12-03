@@ -238,6 +238,8 @@ enum PrismaBackgroundJobType {
   SYNC_LEAGUE_ROSTER
   REFRESH_SLOT_STATUS
   REFRESH_EVENT_STATUS
+  REFRESH_SEASON_COMPETITION_STATUS
+  REFRESH_SEASON_PHASE_STATUS
   CLOSE_LEAGUE_CHAMPIONSHIP_YEAR
   CLOSE_SEASON_CHAMPIONSHIP_YEARS
   REOPEN_EVENT_CONTESTS
@@ -617,6 +619,8 @@ enum PrismaProviderSyncFindingKind {
   RESULT_CHANGED_AFTER_SETTLEMENT
   EVENT_ROUNDS_UNLISTED
   SLOT_HAS_NO_GAMES
+  CHAMPION_UNDETERMINED
+  CHAMPION_CHANGED
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -4600,8 +4604,9 @@ model SportLeagueSeasonPhase {
   sportLeagueSeasonId String                        @map("sport_league_season_id") @db.Uuid
   /// Source: FK (SportLeaguePhase). Write: ONCE.
   sportLeaguePhaseId  String                        @map("sport_league_phase_id") @db.Uuid
-  /// How far the phase has got this Season (#2153); slice 14 (#2013) moves it.
-  /// Source: COMPUTED (`SlotStatusService`, from its slots). Write: SYNCED.
+  /// How far the phase has got this Season (#2153), from its competitions that have a real Season
+  /// slot (`seasonPhaseStatusOf`); it moves either way, as they do.
+  /// Source: COMPUTED (`SeasonCompetitionStatusService`, from its competitions). Write: SYNCED.
   status              PrismaSeasonCompetitionStatus @default(SCHEDULED)
   createdAt           DateTime                      @default(now()) @map("created_at") @db.Timestamptz
   updatedAt           DateTime                      @updatedAt @map("updated_at") @db.Timestamptz
@@ -4617,9 +4622,9 @@ model SportLeagueSeasonPhase {
 }
 
 /// One competition of one Season (#2153): every competition definition of the league, with how
-/// far it has got and its champion. Slice 14 (#2013) moves the status and sets the champion from
-/// the FINAL slot's match. Database check: the champion is set only once the competition is
-/// COMPLETED.
+/// far it has got and its champion. `SeasonCompetitionStatusService` (#2158) moves the status from
+/// its real Season slots and sets the champion from the FINAL slot's match. Database check: the
+/// champion is set only once the competition is COMPLETED.
 /// Definitive for: how far a competition has got in one Season, and its champion.
 model SportLeagueSeasonCompetition {
   id                       String                        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -4633,11 +4638,13 @@ model SportLeagueSeasonCompetition {
   sportLeaguePhaseId       String                        @map("sport_league_phase_id") @db.Uuid
   /// Source: FK (SportLeagueCompetition). Write: ONCE.
   sportLeagueCompetitionId String                        @map("sport_league_competition_id") @db.Uuid
-  /// Source: COMPUTED (`SlotStatusService`, from its slots). Write: SYNCED.
+  /// From its real Season slots (`seasonCompetitionStatusOf`); it moves either way, as they do.
+  /// Source: COMPUTED (`SeasonCompetitionStatusService`, from its slots). Write: SYNCED.
   status                   PrismaSeasonCompetitionStatus @default(SCHEDULED)
   /// The participant who won it; null until COMPLETED, and always null for a competition with no
-  /// FINAL slot.
-  /// Source: COMPUTED (`SlotStatusService`, from the FINAL slot's match). Write: ONCE.
+  /// FINAL slot. Rewritten when the feed corrects the FINAL (CHAMPION_CHANGED), cleared when the
+  /// competition reopens (`seasonChampionOf`).
+  /// Source: COMPUTED (`SeasonCompetitionStatusService`, from the FINAL slot's match). Write: UPDATED.
   championParticipantId    String?                       @map("champion_participant_id") @db.Uuid
   createdAt                DateTime                      @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                DateTime                      @updatedAt @map("updated_at") @db.Timestamptz

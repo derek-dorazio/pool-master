@@ -43,6 +43,7 @@ import { resolveMappedParticipantFindingsHandler } from '../ingestion/findings/m
 import { refreshDecidedGameSlotTiebreakersHandler, refreshSlotTiebreakersHandler } from '../events/slot-tiebreaker-job';
 import { recheckRemindersOnGameDecidedHandler, recheckRemindersOnGamesChangedHandler } from '../notifications/recheck-reminders-job';
 import { voidUnplayedGamePicksHandler } from '../selections/void-game-picks-job';
+import { refreshFinalChampionHandler, refreshSeasonCompetitionStatusHandler, refreshSeasonPhaseStatusHandler } from '../events/season-competition-status-job-requests';
 import { catchUpEventStatusHandler, refreshEventStatusHandler, refreshSlotStatusHandler, releasedEventStatusHandler } from '../events/status-refresh-job-requests';
 import { closeLeagueChampionshipYearHandler, closeSeasonChampionshipYearsHandler } from '../championship/year-close-job-requests';
 import { scoreChangedGamePlayersHandler, scoreUnscoredRatingGamesHandler } from '../player-scores/score-game-players-job';
@@ -74,14 +75,19 @@ export const DOMAIN_EVENT_HANDLERS = {
   ],
   [DomainEventType.SPORT_EVENT_FIELD_SYNCED]: [syncGamesThenTierFieldHandler],
   [DomainEventType.PARTICIPANT_PROVIDER_MAPPED]: [resolveMappedParticipantFindingsHandler],
-  // Status bubbles up (#2013): a Match that moved refreshes its event's slots, and a slot that moved its event.
-  [DomainEventType.MATCH_STATUS_CHANGED]: [refreshSlotStatusHandler],
+  // Status bubbles up (#2013): a Match that moved refreshes its event's slots, and a slot that moved
+  // its event; a result written in a FINAL slot moves its competition's champion (#2158).
+  [DomainEventType.MATCH_STATUS_CHANGED]: [refreshSlotStatusHandler, refreshFinalChampionHandler],
   [DomainEventType.GAMES_POSTPONED_OR_MOVED]: [voidUnplayedGamePicksHandler],
   // The entries that guessed a replaced tiebreaker game are told; their guess stays (#2016).
   [DomainEventType.SLOT_TIEBREAKER_GAMES_CHANGED]: [tellTiebreakerGameChangedHandler],
   // A completed slot's Games join the rating windows (#2028). A finished slot settles the contests
   // covering it (18.A), after they go live, so each is told it went live before it is told it finished.
-  [DomainEventType.SEASON_SLOT_STATUS_CHANGED]: [refreshEventStatusHandler, activateSlotContestsHandler, settleFinishedSlotContestsHandler, closeSeasonChampionshipYearsHandler, rateLeagueOnSlotCompletedHandler],
+  // A slot that moved refreshes its Season competition, which refreshes its phase (#2158); a
+  // completed phase can close its Season's championship years.
+  [DomainEventType.SEASON_SLOT_STATUS_CHANGED]: [refreshEventStatusHandler, activateSlotContestsHandler, settleFinishedSlotContestsHandler, refreshSeasonCompetitionStatusHandler, rateLeagueOnSlotCompletedHandler],
+  [DomainEventType.SEASON_COMPETITION_STATUS_CHANGED]: [refreshSeasonPhaseStatusHandler],
+  [DomainEventType.SEASON_PHASE_STATUS_CHANGED]: [closeSeasonChampionshipYearsHandler],
   // A slot moved later reopens the live contests whose cutoff moved back past now (#2015).
   [DomainEventType.SEASON_SLOTS_RESCHEDULED]: [reopenRescheduledSlotContestsHandler],
   [DomainEventType.SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON]: [catchUpEventStatusHandler],

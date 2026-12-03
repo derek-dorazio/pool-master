@@ -16,7 +16,7 @@ export class PrismaSlotStatusRepository implements SlotStatusRepository {
     const [slots, matches] = await Promise.all([
       this.prisma.sportEventSlot.findMany({
         where: { sportEventId },
-        select: { id: true, sportLeagueSeasonCompetitionSlotId: true, feedFinalAt: true, seasonSlot: { select: { status: true, sportLeagueId: true, isTestData: true } } },
+        select: { id: true, sportLeagueSeasonCompetitionSlotId: true, feedFinalAt: true, seasonSlot: { select: { status: true, sportLeagueId: true, isTestData: true, sportLeagueSeasonCompetitionId: true } } },
         orderBy: { id: 'asc' },
       }),
       this.prisma.sportEventRoundMatch.findMany({
@@ -32,6 +32,7 @@ export class PrismaSlotStatusRepository implements SlotStatusRepository {
     }
     return slots.map((slot) => ({
       seasonSlotId: slot.sportLeagueSeasonCompetitionSlotId,
+      seasonCompetitionId: slot.seasonSlot.sportLeagueSeasonCompetitionId,
       sportLeagueId: slot.seasonSlot.sportLeagueId,
       status: slot.seasonSlot.status,
       isTestData: slot.seasonSlot.isTestData,

@@ -329,7 +329,10 @@
     "contestEntryTiebreaker": "#2018 (18b.1): ContestConfiguration.tiebreaker",
     "entryTiebreaker": "#2018 (18b.1): ContestConfiguration.tiebreaker, not the sport's UI",
     "parseBracketTiebreaker": "#2018 (18b.1): parseTiebreakerGuess with the contest's range",
-    "GolfTiebreakerSchema": "#2018 (18b.1): ContestScoringTiebreaker"
+    "GolfTiebreakerSchema": "#2018 (18b.1): ContestScoringTiebreaker",
+    "FINISHED_SLOT_STATUSES": "#2158 (14c): the year close follows the Season phase status (seasonPhaseStatusOf), not slot statuses",
+    "findLeagueYearsOfSeasonSlot": "#2158 (14c): findLeagueYearsOfSeason",
+    "unfinishedSeasonSlotCount": "#2158 (14c): unfinishedSeasonPhaseCount"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -659,5 +662,8 @@
   "contestEntryTiebreaker": 0,
   "entryTiebreaker": 0,
   "parseBracketTiebreaker": 0,
-  "GolfTiebreakerSchema": 0
+  "GolfTiebreakerSchema": 0,
+  "FINISHED_SLOT_STATUSES": 0,
+  "findLeagueYearsOfSeasonSlot": 0,
+  "unfinishedSeasonSlotCount": 0
 }

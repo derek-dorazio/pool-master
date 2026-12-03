@@ -383,6 +383,8 @@ export const enUS = {
       RESULT_CHANGED_AFTER_SETTLEMENT: 'Result changed after settlement',
       EVENT_ROUNDS_UNLISTED: 'Event rounds not listed yet',
       SLOT_HAS_NO_GAMES: 'Slot ended with no games',
+      CHAMPION_UNDETERMINED: 'Champion undetermined',
+      CHAMPION_CHANGED: 'Champion changed',
     },
     ProviderSyncFindingAction: {
       MAP_PARTICIPANT: 'Map participant',
@@ -833,6 +835,8 @@ export const enUS = {
       SYNC_LEAGUE_ROSTER: 'Roster',
       REFRESH_SLOT_STATUS: 'Slot status',
       REFRESH_EVENT_STATUS: 'Event status',
+      REFRESH_SEASON_COMPETITION_STATUS: 'Season competition status',
+      REFRESH_SEASON_PHASE_STATUS: 'Season phase status',
       CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: 'Championship year close',
       CLOSE_SEASON_CHAMPIONSHIP_YEARS: 'Season championship year close',
       REOPEN_EVENT_CONTESTS: 'Contests reopen for a later start',

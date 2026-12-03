@@ -1493,6 +1493,23 @@ export const ProviderSyncFindingKind = {
    * one placed by code that the feed never lists has no finding (raised as a Feed question).
    */
   SLOT_HAS_NO_GAMES: 'SLOT_HAS_NO_GAMES',
+  /**
+   * A Season competition completed and its FINAL slot names no single winner (#2158): the FINAL was
+   * cancelled or has no result, it holds more than one Match, or the competition has two real FINAL
+   * slots (a data error). No champion is written; one is never guessed from a score or a date.
+   * WARNING, raised by the Season competition status refresh. Subject: league, the FINAL's event
+   * when it has one, and each FINAL Season slot; no Provider. It resolves when a later refresh finds
+   * exactly one winner.
+   */
+  CHAMPION_UNDETERMINED: 'CHAMPION_UNDETERMINED',
+  /**
+   * A completed competition's champion changed (#2158): the feed corrected its FINAL's result (a
+   * walkover reversed, a protest upheld). The champion follows the feed at once, since no contest
+   * settles it; contests covering the FINAL still change only through Re-settle (18.B). INFO, so a
+   * root admin sees it. Raised by the Season competition status refresh. Subject: league, the
+   * FINAL's event and its Season slot; no Provider.
+   */
+  CHAMPION_CHANGED: 'CHAMPION_CHANGED',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');
@@ -2570,9 +2587,13 @@ export const BackgroundJobType = {
   REFRESH_SLOT_STATUS: 'REFRESH_SLOT_STATUS',
   /** Recomputes one event's status from its slots after one of them moved (#2013). */
   REFRESH_EVENT_STATUS: 'REFRESH_EVENT_STATUS',
+  /** Recomputes a Season competition's status and champion from its Season slots, after a slot moved or its FINAL's result was written; or every competition of one Season (#2158). */
+  REFRESH_SEASON_COMPETITION_STATUS: 'REFRESH_SEASON_COMPETITION_STATUS',
+  /** Recomputes a Season phase's status from its competitions after one of them moved (#2158). */
+  REFRESH_SEASON_PHASE_STATUS: 'REFRESH_SEASON_PHASE_STATUS',
   /** Closes a contest's league championship year once nothing in it is unfinished, after the contest went final (#2021). */
   CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR',
-  /** Closes the championship year of each league with a contest in a Season, after one of its slots moved (#2021). */
+  /** Closes the championship year of each league with a contest in a Season, after one of its phases completed (#2021, #2158). */
   CLOSE_SEASON_CHAMPIONSHIP_YEARS: 'CLOSE_SEASON_CHAMPIONSHIP_YEARS',
   /** Takes one event's live contests back to OPEN when their cutoff moved back past now: a slot or the event rescheduled later (#2015). */
   REOPEN_EVENT_CONTESTS: 'REOPEN_EVENT_CONTESTS',

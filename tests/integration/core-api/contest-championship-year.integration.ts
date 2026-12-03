@@ -11,7 +11,8 @@ import { join } from 'node:path';
 import { SeasonSlotStatus, Sport } from '@poolmaster/shared/domain';
 import { PrismaLeagueChampionshipYearRepository } from '../../../packages/core-api/src/adapters';
 import { ChampionshipYearCloseService } from '../../../packages/core-api/src/modules/championship/year-close-service';
-import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { SeasonCompetitionRefreshOf } from '../../../packages/core-api/src/modules/events/season-competition-status-job-requests';
+import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationSeasonCompetitionStatuses, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
@@ -135,8 +136,22 @@ async function footballYear() {
       seasonSlots: { create: { sportLeagueSeasonCompetitionSlotId: seasonSlotId } },
     },
   });
-  const finish = (seasonSlotId: string) => prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { status: SeasonSlotStatus.COMPLETED } });
-  return { league, sportLeague, sportLeagueSeasonId, divisional, superBowl, contest, finish, key: { leagueId: league.id, championshipYear: 2025 } };
+  // The slot statuses bubble up as their jobs carry them (#2158): every competition of the Season,
+  // then every phase, through the one writer of both.
+  const bubble = async () => {
+    const statuses = integrationSeasonCompetitionStatuses(getAppPrisma());
+    await statuses.refreshCompetitions({ of: SeasonCompetitionRefreshOf.SEASON, sportLeagueId: sportLeague.id, sportLeagueSeasonId });
+    const phases = await prisma.sportLeagueSeasonPhase.findMany({ where: { sportLeagueSeasonId }, select: { id: true } });
+    for (const phase of phases) {
+      // poolmaster-allow-query-in-loop: a Season's few phases, each refreshed as its own job would
+      await statuses.refreshPhase(phase.id);
+    }
+  };
+  const finish = async (seasonSlotId: string) => {
+    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { status: SeasonSlotStatus.COMPLETED } });
+    await bubble();
+  };
+  return { league, sportLeague, sportLeagueSeasonId, divisional, superBowl, contest, finish, bubble, key: { leagueId: league.id, championshipYear: 2025 } };
 }
 
 const closer = (now: Date) => new ChampionshipYearCloseService({ years: new PrismaLeagueChampionshipYearRepository(getAppPrisma()), now: () => now });
@@ -144,15 +159,15 @@ const closer = (now: Date) => new ChampionshipYearCloseService({ years: new Pris
 describe('the championship year close against Postgres (#2021)', () => {
   const AFTER_SUPER_BOWL = new Date('2026-02-10T12:00:00.000Z');
 
-  it('holds the year open while its Super Bowl slot is still to play, then closes it once that slot and every contest are final, reached from the slot', async () => {
+  it('holds the year open while its Super Bowl slot is still to play, then closes it once that slot\'s phase completes and every contest is final, reached from the Season', async () => {
     const year = await footballYear();
     await year.contest('Divisional pool', 'COMPLETED', year.divisional.seasonSlotId);
     await year.finish(year.divisional.seasonSlotId);
 
-    await expect(closer(AFTER_SUPER_BOWL).closeSeasonYears(year.divisional.seasonSlotId)).resolves.toEqual({ changedCount: 0 });
+    await expect(closer(AFTER_SUPER_BOWL).closeSeasonYears(year.sportLeagueSeasonId)).resolves.toEqual({ changedCount: 0 });
 
     await year.finish(year.superBowl.seasonSlotId);
-    await expect(closer(AFTER_SUPER_BOWL).closeSeasonYears(year.superBowl.seasonSlotId)).resolves.toEqual({ changedCount: 1 });
+    await expect(closer(AFTER_SUPER_BOWL).closeSeasonYears(year.sportLeagueSeasonId)).resolves.toEqual({ changedCount: 1 });
     expect(await new PrismaLeagueChampionshipYearRepository(getAppPrisma()).findClosedYears(year.league.id)).toEqual([{ championshipYear: 2025, closedAt: AFTER_SUPER_BOWL }]);
   });
 
@@ -174,19 +189,20 @@ describe('the championship year close against Postgres (#2021)', () => {
     await year.finish(year.divisional.seasonSlotId);
     await year.finish(year.superBowl.seasonSlotId);
     await testSlotIdIn(getPrisma(), year.sportLeague.id, year.sportLeagueSeasonId, new Date('2026-02-15T20:00:00.000Z'), null, false);
+    await year.bubble();
 
     await expect(new PrismaLeagueChampionshipYearRepository(getAppPrisma()).readYearState(year.key, AFTER_SUPER_BOWL))
-      .resolves.toEqual({ contestCount: 1, unfinishedContestCount: 0, unfinishedSeasonSlotCount: 1 });
+      .resolves.toEqual({ contestCount: 1, unfinishedContestCount: 0, unfinishedSeasonPhaseCount: 1 });
     await expect(closer(AFTER_SUPER_BOWL).closeYear(year.key)).resolves.toBe(false);
   });
 
-  it('reads a year with no contests as holding nothing, so it never closes, and finds no league years for a slot or contest that is gone', async () => {
+  it('reads a year with no contests as holding nothing, so it never closes, and finds no league years for a Season or contest that is gone', async () => {
     const year = await footballYear();
     const repo = new PrismaLeagueChampionshipYearRepository(getAppPrisma());
 
-    await expect(repo.readYearState(year.key, AFTER_SUPER_BOWL)).resolves.toEqual({ contestCount: 0, unfinishedContestCount: 0, unfinishedSeasonSlotCount: 0 });
+    await expect(repo.readYearState(year.key, AFTER_SUPER_BOWL)).resolves.toEqual({ contestCount: 0, unfinishedContestCount: 0, unfinishedSeasonPhaseCount: 0 });
     await expect(closer(AFTER_SUPER_BOWL).closeYear(year.key)).resolves.toBe(false);
-    await expect(repo.findLeagueYearsOfSeasonSlot(randomUUID())).resolves.toEqual([]);
+    await expect(repo.findLeagueYearsOfSeason(randomUUID())).resolves.toEqual([]);
     await expect(closer(AFTER_SUPER_BOWL).closeContestYear(randomUUID())).resolves.toEqual({ changedCount: 0 });
   });
 
@@ -199,7 +215,7 @@ describe('the championship year close against Postgres (#2021)', () => {
     await year.finish(year.superBowl.seasonSlotId);
     const repo = new PrismaLeagueChampionshipYearRepository(getAppPrisma());
 
-    await expect(repo.readYearState(year.key, AFTER_SUPER_BOWL)).resolves.toEqual({ contestCount: 1, unfinishedContestCount: 0, unfinishedSeasonSlotCount: 0 });
+    await expect(repo.readYearState(year.key, AFTER_SUPER_BOWL)).resolves.toEqual({ contestCount: 1, unfinishedContestCount: 0, unfinishedSeasonPhaseCount: 0 });
     await expect(closer(AFTER_SUPER_BOWL).closeYear(year.key)).resolves.toBe(true);
     await expect(repo.close(year.key, new Date('2026-03-01T12:00:00.000Z'))).resolves.toBe(false);
     expect(await repo.findClosedYears(year.league.id)).toEqual([{ championshipYear: 2025, closedAt: AFTER_SUPER_BOWL }]);

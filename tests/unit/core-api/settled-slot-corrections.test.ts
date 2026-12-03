@@ -10,7 +10,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { SettledSlotCorrections } from '../../../packages/core-api/src/modules/scoring-families/settled-slot-corrections';
 
 const slot = (seasonSlotId: string, status: SeasonSlotStatus): SlotStatusState => ({
-  seasonSlotId, sportLeagueId: 'league-1', status, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED],
+  seasonSlotId, seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED],
 });
 
 function setup(slots: SlotStatusState[]) {

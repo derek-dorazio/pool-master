@@ -1931,6 +1931,24 @@
       "key": "GolfTiebreakerSchema",
       "now": 0,
       "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "FINISHED_SLOT_STATUSES",
+      "now": 0,
+      "reason": "retired by #2158"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findLeagueYearsOfSeasonSlot",
+      "now": 0,
+      "reason": "retired by #2158"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "unfinishedSeasonSlotCount",
+      "now": 0,
+      "reason": "retired by #2158"
     }
   ]
 }
