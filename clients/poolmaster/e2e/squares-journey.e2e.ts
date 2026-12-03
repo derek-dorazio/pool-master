@@ -134,10 +134,12 @@ test('act 1: the root admin releases an American football event of one game betw
     }
 
     // A league is added by migration, so a journey plays in a seeded one, on its own test slots (#2004).
+    // Squares are played only on slots the league marks for them (#2476): the NFL's postseason
+    // rounds, never a regular-season week, so the game is a test Super Bowl.
     const sportLeague = await findSeededSportLeagueThroughApi(api, headers, 'FOOTBALL', run.tourUrlSegment);
     const event = await createTestEventThroughApi(api, headers, {
       sportLeagueId: sportLeague.id,
-      slotKind: 'WEEK',
+      slotKind: 'FINAL',
       slotLabel: run.tournamentName,
       name: run.tournamentName,
       startsAt: KICKOFF,
