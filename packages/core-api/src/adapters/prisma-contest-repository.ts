@@ -101,6 +101,17 @@ const CONTEST_INCLUDE = {
   squaresDraw: { select: { drawnAt: true } },
 } as const;
 
+/** A status filter as a where on a contest's status: empty when it names no status. */
+function statusWhere(filter: ContestStatusFilter | undefined): Pick<Prisma.ContestWhereInput, 'status'> {
+  if (!filter?.statuses && !filter?.excludeStatuses?.length) return {};
+  return {
+    status: {
+      ...(filter.statuses && { in: [...filter.statuses] }),
+      ...(filter.excludeStatuses?.length && { notIn: [...filter.excludeStatuses] }),
+    },
+  };
+}
+
 export class PrismaContestRepository implements ContestRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
@@ -222,12 +233,7 @@ export class PrismaContestRepository implements ContestRepository {
     const rows = await this.prisma.contest.findMany({
       where: {
         ...coversEventWhere(sportEventId),
-        ...((filter?.statuses || filter?.excludeStatuses?.length) && {
-          status: {
-            ...(filter.statuses && { in: [...filter.statuses] }),
-            ...(filter.excludeStatuses?.length && { notIn: [...filter.excludeStatuses] }),
-          },
-        }),
+        ...statusWhere(filter),
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       include: CONTEST_INCLUDE,
@@ -240,12 +246,7 @@ export class PrismaContestRepository implements ContestRepository {
     const rows = await this.prisma.contest.findMany({
       where: {
         squaresGame: { sportEventRoundMatchGameId: { in: [...gameIds] } },
-        ...((filter?.statuses || filter?.excludeStatuses?.length) && {
-          status: {
-            ...(filter.statuses && { in: [...filter.statuses] }),
-            ...(filter.excludeStatuses?.length && { notIn: [...filter.excludeStatuses] }),
-          },
-        }),
+        ...statusWhere(filter),
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       include: CONTEST_INCLUDE,
@@ -261,14 +262,7 @@ export class PrismaContestRepository implements ContestRepository {
       where: {
         sportLeagueSeasonId: slot.sportLeagueSeasonId,
         sportLeagueSeasonCompetitionSlotId: seasonSlotId,
-        ...((filter?.statuses || filter?.excludeStatuses?.length) && {
-          contest: {
-            status: {
-              ...(filter.statuses && { in: [...filter.statuses] }),
-              ...(filter.excludeStatuses?.length && { notIn: [...filter.excludeStatuses] }),
-            },
-          },
-        }),
+        contest: statusWhere(filter),
       },
       orderBy: [{ contest: { createdAt: 'asc' } }, { contestId: 'asc' }],
       select: { contestId: true },
