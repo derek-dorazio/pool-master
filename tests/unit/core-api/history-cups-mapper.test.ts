@@ -400,21 +400,19 @@ describe('history mappers', () => {
     expect(record.nextBest).toEqual({ value: 2, holders: [{ squad: { squadId: 'squad-birdies', squadName: 'Birdies', squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }, year: 2024, contestId: null, contestName: null }] });
   });
 
-  it('shows a perpetual trophy with a plate per year and each plate\'s winners', () => {
+  it('shows a perpetual trophy by its template and slots, with a plate per Season by its name and each plate\'s winners', () => {
+    const trophy = { templateId: 'masters-tiered', slotDefinitionIds: ['masters'], name: 'Masters Tiered', templateName: 'Tiered majors pool', sportLeagueName: 'PGA Tour', contestType: ContestType.TIERED };
     expect(toPerpetualTrophyDto({
-      trophyId: 'masters',
-      name: 'Masters Tournament',
-      sportLeagueName: 'PGA Tour',
-      contestType: ContestType.TIERED,
-      plates: [{ year: 2026, contestId: 'masters-2026', winners: [eagles] }, { year: 2025, contestId: 'masters-2025', winners: [] }],
-    })).toEqual({
-      trophyId: 'masters',
-      name: 'Masters Tournament',
-      sportLeagueName: 'PGA Tour',
-      contestType: ContestType.TIERED,
+      ...trophy,
       plates: [
-        { year: 2026, contestId: 'masters-2026', winners: [{ squadId: 'squad-eagles', squadName: 'Eagles', squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }] },
-        { year: 2025, contestId: 'masters-2025', winners: [] },
+        { seasonId: 's-2026', seasonName: '2026', year: 2026, contestIds: ['masters-2026'], winners: [eagles] },
+        { seasonId: 's-2025', seasonName: '2025', year: 2025, contestIds: ['masters-2025'], winners: [] },
+      ],
+    })).toEqual({
+      ...trophy,
+      plates: [
+        { seasonId: 's-2026', seasonName: '2026', year: 2026, contestIds: ['masters-2026'], winners: [{ squadId: 'squad-eagles', squadName: 'Eagles', squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }] },
+        { seasonId: 's-2025', seasonName: '2025', year: 2025, contestIds: ['masters-2025'], winners: [] },
       ],
     });
   });

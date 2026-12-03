@@ -23,7 +23,7 @@ import {
 
 import type { ChampionshipService, ChampionshipStandingView, ChampionshipYearView } from '../championship/service';
 import type { CupService, CupStandingView, CupView } from '../cups/service';
-import { buildPerpetualTrophies, type PerpetualTrophy } from './perpetual-trophies';
+import { buildPerpetualTrophies, type PerpetualPlate, type PerpetualTrophy } from './perpetual-trophies';
 import { rankRecords, type RecordStand } from './records';
 
 type HistoryLogger = Pick<FastifyBaseLogger, 'debug' | 'warn'>;
@@ -176,21 +176,19 @@ export interface RecordView {
   nextBest: RecordStandView | null;
 }
 
-/** A plate of a perpetual trophy (#874): the year's contest and its winners, none for no result. */
-export interface PerpetualPlateView {
-  year: number;
-  contestId: string;
+/** A plate of a perpetual trophy (#874, #2024): a Season's contests on it and their winners, none for no result. */
+export interface PerpetualPlateView extends Omit<PerpetualPlate, 'winnerSquadIds' | 'previousSeasonId'> {
   /** In name order. */
   winners: Squad[];
 }
 
-/** One perpetual trophy (#874): a contest the league runs every year, with a plate per year. */
+/** One perpetual trophy (#874, #2024): a contest setup the league runs Season after Season, with a plate per Season. */
 export interface PerpetualTrophyView extends Omit<PerpetualTrophy, 'plates'> {
   plates: PerpetualPlateView[];
 }
 
 export interface HistoryServiceDeps {
-  finishes: Pick<ChampionshipRepository, 'findByLeague' | 'findByLeagueYear' | 'findFinalContests' | 'findSeriesContests' | 'findSquadPlaces' | 'countContestEntries' | 'findEnteredContestIds'>;
+  finishes: Pick<ChampionshipRepository, 'findByLeague' | 'findByLeagueYear' | 'findFinalContests' | 'findSquadPlaces' | 'countContestEntries' | 'findEnteredContestIds' | 'findTrophyContests'>;
   squads: Pick<SquadRepository, 'findById' | 'findByLeague'>;
   leagues: Pick<LeagueRepository, 'findById'>;
   championship: Pick<ChampionshipService, 'getAllYears' | 'getYear' | 'listYears'>;
@@ -251,18 +249,18 @@ export class HistoryService {
    * the league hides them. A squad that has since gone inactive still holds its records.
    */
   async getRecords(leagueId: string): Promise<RecordView[]> {
-    const [finishes, championshipYears, squads, league, seriesContests] = await Promise.all([
+    const [finishes, championshipYears, squads, league, trophyContests] = await Promise.all([
       this.deps.finishes.findByLeague(leagueId),
       this.deps.championship.listYears(leagueId),
       this.deps.squads.findByLeague(leagueId, true),
       this.deps.leagues.findById(leagueId),
-      this.deps.finishes.findSeriesContests(leagueId),
+      this.deps.finishes.findTrophyContests(leagueId),
     ]);
     // The route has checked membership, so the league is there; were it gone, the Hall of Lame stays hidden.
     const hallOfLame = league?.hallOfLameVisible ?? false;
     const ranked = rankRecords(finishes, championshipYears
       .filter((row) => row.isOver)
-      .map((row) => ({ year: row.year, championSquadIds: row.leaders.map((squad) => squad.id) })), buildPerpetualTrophies(seriesContests, finishes), { hallOfLame });
+      .map((row) => ({ year: row.year, championSquadIds: row.leaders.map((squad) => squad.id) })), buildPerpetualTrophies(trophyContests, finishes), { hallOfLame });
     const contestIds = [...new Set(ranked.flatMap((record) => [record.best, ...(record.nextBest === null ? [] : [record.nextBest])])
       .flatMap((stand) => stand.holders.flatMap((holder) => holder.contestId ?? [])))];
     const contests = contestIds.length === 0 ? [] : await this.deps.finishes.findFinalContests(leagueId, { contestIds });
@@ -282,22 +280,26 @@ export class HistoryService {
   }
 
   /**
-   * The league's perpetual trophies (#874): every contest of one event it has run in two or more
-   * years, on the same slot definitions and contest type (#2010), with a plate per year naming its winners. A week of
-   * games and a contest not counted earn none. A squad that has since gone inactive keeps its plates.
+   * The league's perpetual trophies (#874, #2024): one per template (and, for a ONE_SLOT contest,
+   * the slots it covers) from its first Season, with a plate per Season naming its winners. A ONE_SLOT
+   * contest on a slot that awards no trophy (a week, an early round) earns none. A squad that has
+   * since gone inactive keeps its plates.
    */
   async getPerpetualTrophies(leagueId: string): Promise<PerpetualTrophyView[]> {
     const [contests, finishes, squads] = await Promise.all([
-      this.deps.finishes.findSeriesContests(leagueId),
+      this.deps.finishes.findTrophyContests(leagueId),
       this.deps.finishes.findByLeague(leagueId),
       this.deps.squads.findByLeague(leagueId, true),
     ]);
     const squadsById = new Map(squads.map((squad) => [squad.id, squad]));
     const trophies = buildPerpetualTrophies(contests, finishes).map((trophy) => ({
       ...trophy,
-      plates: trophy.plates.map(({ winnerSquadIds, ...plate }) => ({
-        ...plate,
-        winners: winnerSquadIds
+      plates: trophy.plates.map((plate) => ({
+        seasonId: plate.seasonId,
+        seasonName: plate.seasonName,
+        year: plate.year,
+        contestIds: plate.contestIds,
+        winners: plate.winnerSquadIds
           .flatMap((squadId) => squadsById.get(squadId) ?? [])
           .sort((left, right) => left.name.localeCompare(right.name)),
       })),

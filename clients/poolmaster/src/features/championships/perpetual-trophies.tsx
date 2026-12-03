@@ -1,11 +1,12 @@
 import { Award } from 'lucide-react';
 import { ErrorState, Icon, SectionCard, SectionRow, SectionRows } from '@/features/shared/ui';
-import { describePlateWinners, describeWonPlate, perpetualTrophyName, type WonPlate } from './perpetual-trophy-view';
+import { describePlateWinners, describeWonPlate, perpetualTrophyKey, type WonPlate } from './perpetual-trophy-view';
 import { usePerpetualTrophiesQuery } from './use-championship-query';
 
 /**
- * Perpetual trophies on the Trophy case (#874): one per contest the league runs every year, with
- * a plate per year naming its winners. Nothing shows until a contest has run in two years.
+ * Perpetual trophies on the Trophy case (#874, #2024): one per contest setup the league runs Season
+ * after Season, from its first Season, with a plate per Season naming its winners. The names come
+ * from the API.
  */
 export function PerpetualTrophies({ leagueId }: { leagueId: string }) {
   const trophiesQuery = usePerpetualTrophiesQuery(leagueId);
@@ -23,12 +24,12 @@ export function PerpetualTrophies({ leagueId }: { leagueId: string }) {
       {trophies.map((trophy) => (
         <SectionCard
           headingLevel={3}
-          key={`${trophy.trophyId}-${trophy.contestType}`}
-          testId={`perpetual-trophy-${trophy.trophyId}-${trophy.contestType}`}
+          key={perpetualTrophyKey(trophy)}
+          testId={`perpetual-trophy-${perpetualTrophyKey(trophy)}`}
           title={(
             <>
               <Icon icon={Award} size={18} tone="primary" />
-              {perpetualTrophyName(trophy)}
+              {trophy.name}
             </>
           )}
           trailing={trophy.sportLeagueName}
@@ -37,9 +38,9 @@ export function PerpetualTrophies({ leagueId }: { leagueId: string }) {
             {trophy.plates.map((plate) => (
               <SectionRow
                 facts={describePlateWinners(plate)}
-                key={plate.contestId}
-                name={plate.year}
-                testId={`perpetual-plate-${plate.contestId}`}
+                key={plate.seasonId}
+                name={plate.seasonName}
+                testId={`perpetual-plate-${plate.seasonId}`}
               />
             ))}
           </SectionRows>
@@ -53,14 +54,14 @@ export function PerpetualTrophies({ leagueId }: { leagueId: string }) {
 export function SquadPerpetualPlates({ plates }: { plates: WonPlate[] }) {
   return plates.map((won) => (
     <SectionRow
-      key={won.plate.contestId}
+      key={`${perpetualTrophyKey(won.trophy)}-${won.plate.seasonId}`}
       name={(
         <>
           <Icon icon={Award} inline size={16} tone="muted" />
           {describeWonPlate(won)}
         </>
       )}
-      testId={`squad-history-plate-${won.plate.contestId}`}
+      testId={`squad-history-plate-${perpetualTrophyKey(won.trophy)}-${won.plate.seasonId}`}
     />
   ));
 }

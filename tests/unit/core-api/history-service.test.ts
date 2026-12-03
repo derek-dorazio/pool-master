@@ -24,7 +24,7 @@ import {
   HistorySquadNotFoundError,
   HistorySquadRequiredError,
 } from '../../../packages/core-api/src/modules/history/service';
-import { InMemoryChampionship } from '../../support/in-memory-championship';
+import { InMemoryChampionship, buildTrophyContest } from '../../support/in-memory-championship';
 import { fakeLeagueRepo, fakeSquadRepo } from '../../support/repo-fakes';
 import { buildLeague } from '../../factories';
 
@@ -115,28 +115,16 @@ describe('HistoryService (#837)', () => {
     ]);
   });
 
-  it('names each perpetual trophy plate\'s winners as squads, in name order', async () => {
+  it('names each perpetual trophy plate\'s winners as squads, in name order, by its Season', async () => {
     const { finish, finishes, service } = build();
-    for (const year of [2024, 2025]) {
-      finishes.seriesContests.push({ leagueId: LEAGUE, contest: {
-        id: `masters-${year}`,
-        contestType: ContestType.TIERED,
-        slotDefinitionIds: ['masters'],
-        eventName: 'Masters Tournament',
-        slotName: null,
-        sportLeagueName: 'PGA Tour',
-        championshipYear: year,
-        completedAt: new Date(`${year}-04-14T00:00:00.000Z`),
-        games: { count: 0, roundCount: 0, sendingWinnerOn: 0 },
-      } });
-    }
+    for (const year of [2024, 2025]) finishes.trophyContests.push({ leagueId: LEAGUE, contest: buildTrophyContest(`masters-${year}`, year) });
     finish('masters-2024', 2024, [['eagles', 1, 2], ['bogeys', 1, 2]]);
     finish('masters-2025', 2025, [['birdies', 1, 1], ['eagles', 2, 1]]);
 
     const trophies = await service.getPerpetualTrophies(LEAGUE);
 
-    expect(trophies.map((trophy) => [trophy.name, trophy.plates.map((plate) => [plate.year, plate.contestId, plate.winners.map((squad) => squad.name)])])).toEqual([
-      ['Masters Tournament', [[2025, 'masters-2025', ['Birdies']], [2024, 'masters-2024', ['Bogeys', 'Eagles']]]],
+    expect(trophies.map((trophy) => [trophy.name, trophy.plates.map((plate) => [plate.seasonName, plate.contestIds, plate.winners.map((squad) => squad.name)])])).toEqual([
+      ['Masters Tiered', [['2025', ['masters-2025'], ['Birdies']], ['2024', ['masters-2024'], ['Bogeys', 'Eagles']]]],
     ]);
   });
 
@@ -144,17 +132,7 @@ describe('HistoryService (#837)', () => {
     const { contest, finish, finishes, service } = build();
     for (const year of [2024, 2025]) {
       contest(`masters-${year}`, `${year}-04-14T00:00:00.000Z`, { name: `Masters Pick 6 ${year}` });
-      finishes.seriesContests.push({ leagueId: LEAGUE, contest: {
-        id: `masters-${year}`,
-        contestType: ContestType.TIERED,
-        slotDefinitionIds: ['masters'],
-        eventName: 'Masters Tournament',
-        slotName: null,
-        sportLeagueName: 'PGA Tour',
-        championshipYear: year,
-        completedAt: new Date(`${year}-04-14T00:00:00.000Z`),
-        games: { count: 0, roundCount: 0, sendingWinnerOn: 0 },
-      } });
+      finishes.trophyContests.push({ leagueId: LEAGUE, contest: buildTrophyContest(`masters-${year}`, year) });
       finish(`masters-${year}`, year, [['eagles', 1, 1], ['birdies', 2, 1]]);
     }
 
