@@ -244,6 +244,33 @@ export const PlayInOutcomeOrder = explicitOrder<PlayInOutcome>({
 });
 
 /**
+ * How a competition is decided (#2430), whatever the sport: individuals or teams, ranked on a
+ * score or paired in matches. A provider may send it with an event (BALLDONTLIE's PGA
+ * `format_type`), and a league's provider mapping lists the formats it scores; an event of any
+ * other format is neither offered nor released.
+ */
+export const CompetitionFormat = {
+  /** Individuals ranked on a score (stroke play, a race). */
+  INDIVIDUAL_SCORE: 'INDIVIDUAL_SCORE',
+  /** Individuals paired in matches (match play). */
+  INDIVIDUAL_MATCH: 'INDIVIDUAL_MATCH',
+  /** Teams ranked on a score (team stroke play: the Zurich Classic). */
+  TEAM_SCORE: 'TEAM_SCORE',
+  /** Teams paired in matches (a team cup). */
+  TEAM_MATCH: 'TEAM_MATCH',
+  /** A format the feed names that none of the above is: never scored until it is placed. */
+  OTHER: 'OTHER',
+} as const;
+export type CompetitionFormat = (typeof CompetitionFormat)[keyof typeof CompetitionFormat];
+export const CompetitionFormatOrder = explicitOrder<CompetitionFormat>({
+  [CompetitionFormat.INDIVIDUAL_SCORE]: 0,
+  [CompetitionFormat.INDIVIDUAL_MATCH]: 1,
+  [CompetitionFormat.TEAM_SCORE]: 2,
+  [CompetitionFormat.TEAM_MATCH]: 3,
+  [CompetitionFormat.OTHER]: 4,
+});
+
+/**
  * Which of a competition's Season slots share one sport event (#2182): all of them (a playoff,
  * a soccer tournament's matchdays and knockout), or one event per slot (a regular season's weeks,
  * a tour's tournaments). Read when the season import creates events from the feed's games.
@@ -1071,6 +1098,11 @@ export const ReleaseCheckKey = {
   SEATS_FILLED: 'SEATS_FILLED',
   /** Its sport league offers at least one active contest setup, so a contest can be made on it. Value: how many. */
   CONTEST_SETUPS_ON: 'CONTEST_SETUPS_ON',
+  /**
+   * Its sport league's provider scores the format the feed names for it (#2430): an event we cannot
+   * score is never released. Only judged on an event whose feed names a format. Value: the format.
+   */
+  FORMAT_SCORED: 'FORMAT_SCORED',
 } as const;
 export type ReleaseCheckKey = (typeof ReleaseCheckKey)[keyof typeof ReleaseCheckKey];
 /** Check order: the order the checks are judged and listed in. */
@@ -1084,6 +1116,7 @@ export const ReleaseCheckKeyOrder = explicitOrder<ReleaseCheckKey>({
   [ReleaseCheckKey.SEEDS_PRESENT]: 6,
   [ReleaseCheckKey.SEATS_FILLED]: 7,
   [ReleaseCheckKey.CONTEST_SETUPS_ON]: 8,
+  [ReleaseCheckKey.FORMAT_SCORED]: 9,
 });
 
 /**
@@ -1493,6 +1526,16 @@ export const ProviderSyncFindingKind = {
    * one placed by code that the feed never lists has no finding (raised as a Feed question).
    */
   SLOT_HAS_NO_GAMES: 'SLOT_HAS_NO_GAMES',
+  /**
+   * A provider event whose format its league's provider mapping does not score (#2430): the
+   * Zurich Classic's team stroke play on a feed scored as individual stroke play. The events sync
+   * never offers it, so it has no event and no contest: INFO. An event made before its feed named
+   * such a format is held at release (the FORMAT_SCORED ready check), and is an ERROR, since it may
+   * already be released with contests on it. Raised by the events sync. Subject: league, Provider
+   * and the provider's event id. It resolves once the feed no longer sends the event with an
+   * unscored format.
+   */
+  EVENT_FORMAT_NOT_SCORED: 'EVENT_FORMAT_NOT_SCORED',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');

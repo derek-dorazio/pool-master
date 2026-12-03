@@ -1,5 +1,5 @@
 import { ProviderEventIdKind } from '@poolmaster/shared/domain';
-import { GameSideStatus, Sport } from '../../../../packages/shared/domain';
+import { CompetitionFormat, GameSideStatus, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import {
   pgaTournamentCompetitorListSchema,
@@ -43,6 +43,7 @@ describe('BALLDONTLIE PGA tournament to sport event', () => {
       startDate: new Date('2026-08-06T00:00:00.000Z'),
       endDate: new Date('2026-08-09T00:00:00.000Z'),
       rounds: 4,
+      format: CompetitionFormat.INDIVIDUAL_SCORE,
       providerSlots: [
         { code: '40', startsAt: new Date('2026-08-06T00:00:00.000Z'), endsAt: new Date('2026-08-09T00:00:00.000Z') },
       ],
@@ -69,6 +70,17 @@ describe('BALLDONTLIE PGA tournament to sport event', () => {
     expect(() => requireStrokePlay(bmw)).not.toThrow();
     expect(() => requireStrokePlay(tournament(44))).toThrow(new UnsupportedPgaFormatError(44, 'TEAM_STROKE'));
     expect(() => requireStrokePlay({ ...bmw, format_type: null })).toThrow('BALLDONTLIE tournament 41 is of no stated format; only STROKE_PLAY tournaments can be scored.');
+  });
+
+  it('names each tournament\'s format as the feed states it, so a team stroke play tournament reads as team stroke play and no stated format as another format', () => {
+    const formatOf = (format_type: PgaTournament['format_type']) => toSportEvent({ ...bmw, format_type }).format;
+    expect(toSportEvent(tournament(44)).format).toBe(CompetitionFormat.TEAM_SCORE);
+    expect(formatOf('STROKE_PLAY')).toBe(CompetitionFormat.INDIVIDUAL_SCORE);
+    expect(formatOf('MATCH_PLAY')).toBe(CompetitionFormat.INDIVIDUAL_MATCH);
+    expect(formatOf('TEAM_STROKE')).toBe(CompetitionFormat.TEAM_SCORE);
+    expect(formatOf('TEAM_CUP')).toBe(CompetitionFormat.TEAM_MATCH);
+    expect(formatOf('UNKNOWN_SPECIAL_FORMAT')).toBe(CompetitionFormat.OTHER);
+    expect(formatOf(null)).toBe(CompetitionFormat.OTHER);
   });
 });
 

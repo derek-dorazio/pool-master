@@ -261,7 +261,7 @@ export const LeagueInvitationDtoSchema = z.object({
     .describe('Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED.'),
   maxUses: z.number().int().describe('Maximum accepted joins allowed for the invitation.'),
   currentUses: z.number().int().describe('How many times the invitation has already been accepted.'),
-  invitedBy: z.string().describe('User ID of the commissioner or actor that issued the invite.'),
+  invitedBy: z.string().nullable().describe('User ID of the commissioner or actor that issued the invite; null once that account is deleted.'),
   expiresAt: DateTimeSchema.nullable().optional().describe('When the invite stops being valid, if it expires.'),
   acceptedAt: DateTimeSchema.nullable().optional().describe('When the invitation was accepted, if applicable.'),
   acceptedBy: z.string().nullable().optional().describe('User ID that accepted the invite, when known.'),

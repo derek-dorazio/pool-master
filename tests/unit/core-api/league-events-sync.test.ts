@@ -5,6 +5,7 @@ import type { SyncableSportLeagueSeason } from '@poolmaster/shared/db';
 import {
   BackgroundJobStatus,
   BackgroundJobType,
+  CompetitionFormat,
   ProviderCode,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
@@ -51,8 +52,8 @@ function seasonsOf(overrides: Partial<Record<'last' | 'current' | 'next', Partia
   return { last: season(2025, overrides.last), current: season(2026, overrides.current), next: season(2027, overrides.next) };
 }
 
-function providerEvent(externalId: string) {
-  return { externalId, idKind: ProviderEventIdKind.EVENT, name: `Event ${externalId}`, venue: null, startDate: new Date('2026-12-01T00:00:00Z'), endDate: null, providerSlots: [] };
+function providerEvent(externalId: string, format?: CompetitionFormat): { externalId: string; idKind: ProviderEventIdKind; name: string; venue: null; startDate: Date; endDate: null; providerSlots: never[]; format?: CompetitionFormat } {
+  return { externalId, idKind: ProviderEventIdKind.EVENT, name: `Event ${externalId}`, venue: null, startDate: new Date('2026-12-01T00:00:00Z'), endDate: null, providerSlots: [], ...(format !== undefined && { format }) };
 }
 
 function created(name: string): ProviderSeasonImport['created'][number] {
@@ -100,7 +101,7 @@ function build(options: {
         slotsNeedingDates: null,
         slotsWithoutConferenceTeams: null,
         unplacedNames: [],
-        eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: [],
+        eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: [], unscoredFormats: [],
       })),
     keepProviderEventsCurrent: options.keepProviderEventsCurrent ?? jest.fn(async (): Promise<ProviderEventDetailsChange[]> => []),
   };
@@ -431,7 +432,7 @@ describe('LeagueEventsSync', () => {
         slotsNeedingDates: null,
         slotsWithoutConferenceTeams: null,
         unplacedNames: [],
-        eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: [],
+        eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: [], unscoredFormats: [],
       }));
       const { sync, findings } = build({ leagues: [pga], seasons, importProviderSeason });
 
@@ -473,7 +474,7 @@ describe('LeagueEventsSync', () => {
         slotsNeedingDates: null,
         slotsWithoutConferenceTeams: null,
         unplacedNames: [],
-        eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: [],
+        eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: [], unscoredFormats: [],
       }));
       const { sync, findings } = build({ leagues: [pga], seasons, importProviderSeason });
 
@@ -516,7 +517,7 @@ describe('LeagueEventsSync', () => {
           { normalizedName: 'twin championship', name: 'Twin Championship', reason: 'AMBIGUOUS' },
           { normalizedName: 'masters tournament', name: 'Masters Tournament', reason: 'SEASON_COMPETITION_MISSING' },
         ],
-        eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: [],
+        eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: [], unscoredFormats: [],
       }));
       const { sync, findings } = build({ leagues: [pga], seasons, importProviderSeason });
 
@@ -536,7 +537,7 @@ describe('LeagueEventsSync', () => {
       const listSeasonEvents: ListSeasonEvents = jest.fn(async (_league: string, _season: string) => [providerEvent('masters'), providerEvent('open')]);
       const importProviderSeason = jest.fn(async (): Promise<ProviderSeasonImport> => ({
         created: [], skipped: [{ externalId: 'open', name: 'The Open', reason: 'NO_ROUNDS_LISTED' }], unmatched: [], placed: [], unplaced: [], conflicted: [], slotsNeedingDates: null, slotsWithoutConferenceTeams: null, unplacedNames: [],
-        eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: [],
+        eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: [], unscoredFormats: [],
       }));
       const { sync, findings } = build({ leagues: [pga], seasons, listSeasonEvents, importProviderSeason });
 
@@ -546,6 +547,41 @@ describe('LeagueEventsSync', () => {
         { kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, severity: ProviderSyncFindingSeverity.INFO, sportLeagueId: pga.id, sportEventId: null, providerValue: 'open', providerValueName: 'The Open' },
       ]);
       expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId: pga.id, providerValues: ['masters'] });
+    });
+
+    it('raises EVENT_FORMAT_NOT_SCORED for each event of a format its provider does not score, INFO for one left unmade and ERROR for one already made, and resolves every other of the league\'s in one statement (#2430)', async () => {
+      const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+      const own = seasonsOf();
+      const pga = syncedLeague(seasons, {}, own);
+      const listSeasonEvents: ListSeasonEvents = jest.fn(async (_league: string, _season: string) => [
+        providerEvent('zurich', CompetitionFormat.TEAM_SCORE), providerEvent('made', CompetitionFormat.TEAM_SCORE), providerEvent('masters', CompetitionFormat.INDIVIDUAL_SCORE),
+      ]);
+      const importProviderSeason = jest.fn(async (): Promise<ProviderSeasonImport> => ({
+        created: [], skipped: [{ externalId: 'zurich', name: 'Zurich Classic', reason: 'FORMAT_NOT_SCORED' }], unmatched: [], placed: [], unplaced: [], conflicted: [], slotsNeedingDates: null, slotsWithoutConferenceTeams: null, unplacedNames: [],
+        eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: [],
+        unscoredFormats: [{ externalId: 'zurich', name: 'Zurich Classic', format: CompetitionFormat.TEAM_SCORE, linked: false }, { externalId: 'made', name: 'Made Classic', format: CompetitionFormat.OTHER, linked: true }],
+      }));
+      const { sync, findings } = build({ leagues: [pga], seasons, listSeasonEvents, importProviderSeason });
+
+      await sync.run({ sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+
+      expect(findings.raiseOfSource).toHaveBeenCalledWith('balldontlie', [
+        { kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED, severity: ProviderSyncFindingSeverity.INFO, sportLeagueId: pga.id, sportEventId: null, providerValue: 'zurich', providerValueName: 'Zurich Classic: Team stroke play' },
+        { kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED, severity: ProviderSyncFindingSeverity.ERROR, sportLeagueId: pga.id, sportEventId: null, providerValue: 'made', providerValueName: 'Made Classic: Unnamed or unknown format' },
+      ]);
+      expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED, sportLeagueId: pga.id, exceptProviderValues: ['zurich', 'made'] });
+    });
+
+    it('resolves every open EVENT_FORMAT_NOT_SCORED of the league once the feed sends no format at all, raising none (#2430)', async () => {
+      const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+      const own = seasonsOf();
+      const pga = syncedLeague(seasons, {}, own);
+      const { sync, findings } = build({ leagues: [pga], seasons });
+
+      await sync.run({ sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+
+      expect(findings.raiseOfSource).not.toHaveBeenCalledWith('balldontlie', expect.arrayContaining([expect.objectContaining({ kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED })]));
+      expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED, sportLeagueId: pga.id, exceptProviderValues: [] });
     });
 
     it('resolves EVENT_ROUNDS_UNLISTED only for an event made or already linked, and turns an event\'s that started while it waited into a WARNING, never resolving it', async () => {
@@ -561,7 +597,7 @@ describe('LeagueEventsSync', () => {
           { externalId: 'memorial', name: 'The Memorial', reason: 'SLOT_TAKEN' },
         ],
         unmatched: [], placed: [], unplaced: [], conflicted: [], slotsNeedingDates: null, slotsWithoutConferenceTeams: null, unplacedNames: [],
-        eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: [],
+        eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: [], unscoredFormats: [],
       }));
       const { sync, findings } = build({ leagues: [pga], seasons, listSeasonEvents, importProviderSeason });
 
@@ -580,7 +616,7 @@ describe('LeagueEventsSync', () => {
       const changed = jest.fn<Promise<ProviderSeasonImport['changedAfterCompleted']>, []>();
       const importProviderSeason = jest.fn(async (): Promise<ProviderSeasonImport> => ({
         created: [], skipped: [], unmatched: [], placed: [], unplaced: [], conflicted: [], slotsNeedingDates: null, slotsWithoutConferenceTeams: null, unplacedNames: [],
-        eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: await changed(),
+        eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: await changed(), unscoredFormats: [],
       }));
       const { sync, findings } = build({ leagues: [pga], seasons, importProviderSeason });
       changed.mockResolvedValueOnce([{ sportEventId: 'week-5-event', seasonSlotId: 'week-5' }, { sportEventId: 'week-5-event', seasonSlotId: 'week-6' }]).mockResolvedValueOnce([]);
@@ -601,7 +637,7 @@ describe('LeagueEventsSync', () => {
       const pga = syncedLeague(seasons, {}, own);
       const needing = jest.fn<Promise<string[] | null>, []>();
       const importProviderSeason = jest.fn(async (): Promise<ProviderSeasonImport> => ({
-        created: [], skipped: [], unmatched: [], placed: [], unplaced: [], conflicted: [], slotsNeedingDates: await needing(), slotsWithoutConferenceTeams: null, unplacedNames: [], eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: [],
+        created: [], skipped: [], unmatched: [], placed: [], unplaced: [], conflicted: [], slotsNeedingDates: await needing(), slotsWithoutConferenceTeams: null, unplacedNames: [], eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: [], unscoredFormats: [],
       }));
       const { sync, findings } = build({ leagues: [pga], seasons, importProviderSeason });
       const runOnce = () => sync.run({ sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
@@ -636,7 +672,7 @@ describe('LeagueEventsSync', () => {
       const pga = syncedLeague(seasons, {}, own);
       const empty = jest.fn<Promise<string[] | null>, []>();
       const importProviderSeason = jest.fn(async (): Promise<ProviderSeasonImport> => ({
-        created: [], skipped: [], unmatched: [], placed: [], unplaced: [], conflicted: [], slotsNeedingDates: null, slotsWithoutConferenceTeams: await empty(), unplacedNames: [], eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: [],
+        created: [], skipped: [], unmatched: [], placed: [], unplaced: [], conflicted: [], slotsNeedingDates: null, slotsWithoutConferenceTeams: await empty(), unplacedNames: [], eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: [], unscoredFormats: [],
       }));
       const { sync, findings } = build({ leagues: [pga], seasons, importProviderSeason });
       const runOnce = () => sync.run({ sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
@@ -736,7 +772,7 @@ describe('LeagueEventsSync', () => {
         slotsNeedingDates: null,
         slotsWithoutConferenceTeams: null,
         unplacedNames: [],
-        eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: [],
+        eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: [], unscoredFormats: [],
       }));
       const { sync, syncRuns } = build({ leagues: [pga], seasons, importProviderSeason });
 

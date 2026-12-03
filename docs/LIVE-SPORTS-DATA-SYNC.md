@@ -356,8 +356,8 @@ For each provider event:
 
 | Status | Provider may change |
 |---|---|
-| `DRAFT`, `SCHEDULED` | name, venue, start, end |
-| `IN_PROGRESS` | name, venue, end |
+| `DRAFT`, `SCHEDULED` | name, venue, start, end, format |
+| `IN_PROGRESS` | name, venue, end, format |
 | `COMPLETED`, `CANCELLED` | nothing |
 
 On a synced event the admin's Edit details shows name, venue and dates read-only
@@ -728,6 +728,14 @@ column. Each finding names its sport league; its event, Provider row and the fee
   `DIVISION_UNMAPPED`. Both are WARNINGs on the league, Provider and code, one per code. Conferences
   and divisions are definitions added by migration (inclusion only, as positions are), so the fix
   is a migration, then Resolve.
+- **Formats not scored (#2430).** A feed that names how an event is decided (BALLDONTLIE's PGA
+  `format_type`, read as `CompetitionFormat`) has it checked against the formats its league's
+  selected provider mapping scores (`sport_league_provider_mapping_scored_formats`, inclusion only,
+  added by migration). An event of a format with no row is never made, and raises
+  `EVENT_FORMAT_NOT_SCORED` (INFO) on the league, Provider and the provider's event id; one already
+  made whose feed now names such a format raises it as an ERROR, keeps the new format, and is held
+  at release by the `FORMAT_SCORED` ready check. It resolves once the feed no longer sends the
+  event with an unscored format. A feed that names no format is judged on none.
 - **Alert.** An ERROR that opens logs `ingestion.syncFinding.errorOpened`; a CloudWatch metric
   filter and alarm (`infrastructure/terraform/monitoring.tf`) send it to the alerts topic.
 - **Retention.** The nightly cleanup deletes RESOLVED findings 90 days after they were resolved,

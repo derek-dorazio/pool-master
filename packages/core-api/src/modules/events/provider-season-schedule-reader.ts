@@ -11,7 +11,7 @@ import { SELECTED_PROVIDER_MAPPING_INCLUDE, toSelectedProviderMapping } from '..
 import { LeagueProviderNotResolvedError, ProviderRegistry, type LeagueProviderSource } from '../ingestion/core/provider-registry';
 import { ProviderLeagueRefusedError, ProviderLeagueUnknownError, type ProviderParticipant, type ProviderPlayerGameStats, type ProviderPlayoffSeed, type ProviderRosterPlayer, type SportDataProvider } from '../ingestion/core/provider-interface';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
-import { ParticipantType, type ProviderEventIdKind, type ProviderSession, type ProviderSlotPlay, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
+import { ParticipantType, type CompetitionFormat, type ProviderEventIdKind, type ProviderSession, type ProviderSlotPlay, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
 
 export class ProviderSeasonScheduleError extends Error {
   constructor(
@@ -37,6 +37,8 @@ export interface ProviderEventDetailSummary {
   sessions?: ProviderSession[];
   /** How many rounds the provider lists for it (a golf tournament's), where it lists them (#2355). */
   rounds?: number;
+  /** How it is decided, where the provider names it (#2430). */
+  format?: CompetitionFormat;
 }
 
 export class ProviderSeasonScheduleReader {
@@ -81,6 +83,7 @@ export class ProviderSeasonScheduleReader {
         providerSlots: event.providerSlots,
         ...(event.sessions !== undefined && { sessions: event.sessions }),
         ...(event.rounds !== undefined && { rounds: event.rounds }),
+        ...(event.format !== undefined && { format: event.format }),
       }));
   }
 

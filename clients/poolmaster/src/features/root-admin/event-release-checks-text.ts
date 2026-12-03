@@ -1,4 +1,4 @@
-import { tierLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, tierLabel } from '@poolmaster/shared/display-strings';
 import { assertNever, ReleaseCheckKey, SportEventReleaseAtKind } from '@poolmaster/shared/domain';
 import { formatDateTimeDisplay, type DisplayPreferences } from '@/features/shared/ui';
 import type { ReleaseCheckDto, SportEventOverviewDto } from '@/lib/api';
@@ -28,6 +28,8 @@ export function releaseCheckValueText(check: ReleaseCheckDto): string {
       ].join('; ');
     case ReleaseCheckKey.CONTEST_SETUPS_ON:
       return `${plural(check.value, 'contest template')} on`;
+    case ReleaseCheckKey.FORMAT_SCORED:
+      return enumLabel('CompetitionFormat', check.value);
     default:
       return assertNever(check);
   }

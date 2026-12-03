@@ -3,7 +3,7 @@ import { SlotStatusService } from '../../../packages/core-api/src/modules/events
 import { SlotResettleService } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
 import { expect, jest } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
-import { BackgroundJobType, EventGrouping, MatchFormat, SeasonSlotStatus, SlotKind, SlotWindowStatus, Sport, SportEventStatus, type SportEvent, type SportLeague, HomeAway, SportEventParticipantStatus, ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { BackgroundJobType, CompetitionFormat, EventGrouping, MatchFormat, SeasonSlotStatus, SlotKind, SlotWindowStatus, Sport, SportEventStatus, type SportEvent, type SportLeague, HomeAway, SportEventParticipantStatus, ProviderEventIdKind } from '@poolmaster/shared/domain';
 import type { ContestRepository } from '@poolmaster/shared/db';
 import { EventLifecycleService } from '../../../packages/core-api/src/modules/events/event-lifecycle-service';
 import type { SportEventChangedNotice } from '../../../packages/core-api/src/modules/notifications';
@@ -365,6 +365,32 @@ describe('SportEventService.importProviderSeason', () => {
     expect(first.created).toEqual([]);
     expect(first.skipped).toEqual([{ externalId: 'pga-2026-a', name: 'Alpha Open', reason: 'NO_ROUNDS_LISTED' }]);
     expect(second.created.map(({ event }) => event.roundCount)).toEqual([3]);
+  });
+
+  it('makes no event for a tournament of a format its provider does not score, reporting it as FORMAT_NOT_SCORED, and makes one of a scored format with that format (#2430)', async () => {
+    const { store, service, sportLeague } = setup();
+    slotsFor(store, sportLeague, slate.slice(0, 2));
+    store.scoredFormatsByMapping.set('provider-mapping', [CompetitionFormat.INDIVIDUAL_SCORE]);
+    const team = { ...slate[0], format: CompetitionFormat.TEAM_SCORE };
+    const individual = { ...slate[1], format: CompetitionFormat.INDIVIDUAL_SCORE };
+
+    const result = await service.importProviderSeason(importOf(sportLeague, [team, individual]));
+
+    expect(result.skipped).toEqual([{ externalId: 'pga-2026-a', name: 'Alpha Open', reason: 'FORMAT_NOT_SCORED' }]);
+    expect(result.unscoredFormats).toEqual([{ externalId: 'pga-2026-a', name: 'Alpha Open', format: CompetitionFormat.TEAM_SCORE, linked: false }]);
+    expect(result.created.map(({ event }) => ({ externalId: feedIdOf(event), format: event.format }))).toEqual([{ externalId: 'pga-2026-b', format: CompetitionFormat.INDIVIDUAL_SCORE }]);
+  });
+
+  it('reports an event already made whose feed now names a format its provider does not score as unscored and linked, leaving the event in place (#2430)', async () => {
+    const { store, service, sportLeague } = setup();
+    slotsFor(store, sportLeague, [slate[0]]);
+    store.scoredFormatsByMapping.set('provider-mapping', [CompetitionFormat.INDIVIDUAL_SCORE]);
+    await service.importProviderSeason(importOf(sportLeague, [slate[0]]));
+
+    const again = await service.importProviderSeason(importOf(sportLeague, [{ ...slate[0], format: CompetitionFormat.TEAM_SCORE }]));
+
+    expect(again.skipped).toEqual([{ externalId: 'pga-2026-a', name: 'Alpha Open', reason: 'ALREADY_LINKED' }]);
+    expect(again.unscoredFormats).toEqual([{ externalId: 'pga-2026-a', name: 'Alpha Open', format: CompetitionFormat.TEAM_SCORE, linked: true }]);
   });
 
   it('gives a one-slot head-to-head event whose feed states no round count one round, its slot, never a made-up four (#2355)', async () => {
@@ -882,6 +908,17 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     expect(changes).toEqual([{ sportEventId: eventId, externalId: 'pga-2026-a', changed: ['name', 'venue', 'startDate', 'endDate'] }]);
     expect(await sportEvents.findById(eventId)).toEqual(expect.objectContaining({ name: 'Alpha Invitational', venue: 'B Links', startDate: moved.startDate, endDate: moved.endDate }));
     expect(notice.sportEventChangedJobs).toHaveBeenCalledWith({ id: eventId, startDate: moved.startDate }, { kind: 'RESCHEDULED', previousStart: listed.startDate }, { reopening: new Set() });
+  });
+
+  it('writes the format the feed names over a released event\'s, and keeps it when a later feed names none (#2430)', async () => {
+    const { service, sportLeague, sportEvents, eventId } = await linkedEvent(SportEventStatus.SCHEDULED);
+
+    const named = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [{ ...listed, format: CompetitionFormat.TEAM_SCORE }] });
+    const silent = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [listed] });
+
+    expect(named.map((change) => change.changed)).toEqual([['format']]);
+    expect(silent).toEqual([]);
+    expect(await sportEvents.findById(eventId)).toEqual(expect.objectContaining({ format: CompetitionFormat.TEAM_SCORE }));
   });
 
   it('keeps the name of an event its competition names, writing the provider\'s slate name over it never, though it still takes the provider\'s venue (#2154)', async () => {
