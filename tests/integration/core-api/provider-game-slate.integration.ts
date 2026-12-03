@@ -1,9 +1,10 @@
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { MatchSide, ProviderSyncFindingKind, ProviderSyncFindingStatus, Sport, SportEventStatus, sideNumberOfMatchSide } from '@poolmaster/shared/domain';
+import { HomeAway, MatchSide, ProviderSyncFindingKind, ProviderSyncFindingStatus, Sport, SportEventStatus, sideNumberOfMatchSide } from '@poolmaster/shared/domain';
 import { PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
-import type { ProviderBracketMatch, ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
+import type { ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
+import type { BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices } from '../helpers';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
@@ -18,10 +19,11 @@ import { SeasonSlotBracketSeatsResponseSchema } from '@poolmaster/shared/dto';
 import { get, okBody } from '../list-route-seeds';
 import { describeScalingDifference, expectConstantQueries, expectSameStatementCount, LARGE_SEED, measureQueryScaling, SMALL_SEED } from '../query-scaling';
 
-// A synced league's game week and fixed-shape playoff take their games from its provider (ADR
-// 0011, #1728), against real Postgres: the draft's matches written through the bracket's own
-// load, each side the field row of the team the provider names, a released week's moved kickoff
-// written to its match, and a released playoff's reseeded round placed from the provider's games.
+// A synced league's game week takes its games from its provider (ADR 0011, #1728), and a playoff
+// its bracket from its Season seats (#2182), against real Postgres: the draft's matches written
+// through the bracket's own load, each side the field row of the team the provider names, a
+// released week's moved kickoff written to its match, and a released playoff's reseeded round
+// placed from the provider's games.
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -261,7 +263,7 @@ describe('Provider game slate (#1728)', () => {
     expect(await matchesOf(event.id)).toEqual([]);
   });
 
-  it('loads a synced draft playoff\'s whole bracket, its final alone at a neutral site as its slot says, then places its reseeded round from the provider\'s games once the round before is played', async () => {
+  it('places a released playoff\'s reseeded round from the provider\'s games once the round before is played, with their kickoffs', async () => {
     const prisma = getPrisma();
     const sport = await prisma.sport.upsert({
       where: { sport: Sport.FOOTBALL },
@@ -301,38 +303,31 @@ describe('Provider game slate (#1728)', () => {
       // poolmaster-allow-query-in-loop: seven test fixture teams
       row.set(seed, (await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id, seedNumber: seed } })).id);
     }
-    const slot = (matchNumber: number, roundNumber: number, home: number | null, away: number | null, advancesTo: ProviderBracketMatch['advancesTo'] = null): ProviderBracketMatch => ({
+    const seedRow = (seed: number) => row.get(seed) ?? null;
+    // The draft's bracket, as its seats or a root admin load it: the final alone at a neutral site.
+    const side = (seed: number | null, matchSide: MatchSide, neutral: boolean) => ({
+      sideNumber: sideNumberOfMatchSide(matchSide), sportEventParticipantId: seed === null ? null : seedRow(seed), homeAway: neutral ? HomeAway.NONE : matchSide === MatchSide.HOME ? HomeAway.HOME : HomeAway.AWAY,
+    });
+    const slot = (matchNumber: number, roundNumber: number, home: number | null, away: number | null, advancesTo: BracketMatchInput['advancesTo'] = null): BracketMatchInput => ({
       matchNumber,
       roundNumber,
-      homeTeamExternalId: home === null ? null : team(home),
-      awayTeamExternalId: away === null ? null : team(away),
-      scheduledAt: roundNumber === 1 ? KICKOFF : null,
+      sides: [side(home, MatchSide.HOME, roundNumber === 3), side(away, MatchSide.AWAY, roundNumber === 3)],
+      isNeutralSite: roundNumber === 3,
+      scheduledDate: roundNumber === 1 ? KICKOFF : null,
       advancesTo,
     });
-    const bracket = [
+    const final = (matchSide: MatchSide) => ({ roundNumber: 3, matchNumber: 1, sideNumber: sideNumberOfMatchSide(matchSide) });
+    const { providerGames, bracket } = integrationSportEventServices();
+    await bracket.loadBracket(event.id, [
       slot(1, 1, 2, 7), slot(2, 1, 3, 6), slot(3, 1, 4, 5),
       // Each round numbers its games from 1 (#2161).
-      slot(1, 2, 1, null, { roundNumber: 3, matchNumber: 1, side: MatchSide.HOME }), slot(2, 2, null, null, { roundNumber: 3, matchNumber: 1, side: MatchSide.AWAY }),
+      slot(1, 2, 1, null, final(MatchSide.HOME)), slot(2, 2, null, null, final(MatchSide.AWAY)),
       slot(1, 3, null, null),
-    ];
+    ]);
     const game = (id: string, roundNumber: number, home: number, away: number, at: Date): ProviderScheduledGame => ({
       games: [{ providerGameId: id, gameNumber: 1 }], roundNumber, homeTeamExternalId: team(home), awayTeamExternalId: team(away), scheduledAt: at,
     });
     const wildCard = [game('w1', 1, 2, 7, KICKOFF), game('w2', 1, 3, 6, KICKOFF), game('w3', 1, 4, 5, KICKOFF)];
-    const { providerGames } = integrationSportEventServices();
-    const sides = async () => (await matchesOf(event.id)).map(([matchNumber, home, away]) => [matchNumber, home, away]);
-
-    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId: externalId, games: wildCard, bracket }))
-      .resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 6 });
-    const seedRow = (seed: number) => row.get(seed) ?? null;
-    expect(await sides()).toEqual([
-      [1, seedRow(2), seedRow(7)], [2, seedRow(3), seedRow(6)], [3, seedRow(4), seedRow(5)],
-      [1, seedRow(1), null], [2, null, null], [1, null, null],
-    ]);
-    // Only the final's slot says neutral site (#2154), so only its Game is played by neither side at home.
-    const sites = await prisma.sportEventRoundMatchGame.findMany({ where: { sportEventId: event.id }, select: { isNeutralSite: true, match: { select: { sportEventRound: { select: { roundNumber: true } } } } } });
-    expect([...new Set(sites.filter((each) => each.isNeutralSite).map((each) => each.match.sportEventRound.roundNumber))]).toEqual([3]);
-    expect(sites.filter((each) => !each.isNeutralSite)).toHaveLength(5);
 
     // Released, and the Wild Card played: the 2 and 4 seeds win at home, the 6 seed away.
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
@@ -352,7 +347,6 @@ describe('Provider game slate (#1728)', () => {
       providerId: PROVIDER,
       externalId: externalId,
       games: [...wildCard, game('d1', 2, 1, 6, divisionalKickoff), game('d2', 2, 2, 4, divisionalKickoff)],
-      bracket,
     })).resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 2, matchNumber: 1 }, { roundNumber: 2, matchNumber: 2 }] });
     expect((await matchesOf(event.id)).slice(3, 5)).toEqual([
       [1, seedRow(1), seedRow(6), divisionalKickoff.toISOString()],

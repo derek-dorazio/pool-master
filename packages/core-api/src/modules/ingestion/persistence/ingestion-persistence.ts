@@ -331,7 +331,6 @@ export class IngestionPersistence {
       providerId: detail.providerId,
       externalId: detail.externalId,
       ...(feed.games !== undefined && { games: feed.games }),
-      ...(detail.bracket !== undefined && { bracket: detail.bracket }),
     });
 
     // A draft's field is its placed games' teams alone (#2221): a team whose game left its slots
