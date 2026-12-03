@@ -34,6 +34,10 @@ export async function requireRootAdmin(request: FastifyRequest, reply: FastifyRe
     return;
   }
   const user = await withRootAdminFlag(claims, request.server.authUserReads);
+  if (user === null) {
+    await sendError(reply, 401, 'AUTH_ACCESS_TOKEN_INVALID', 'Invalid or expired access token');
+    return;
+  }
   if (user.isRootAdmin) {
     // A job this route queues records ADMIN and the admin (#1861).
     actsAs(request, JobTrigger.ADMIN);

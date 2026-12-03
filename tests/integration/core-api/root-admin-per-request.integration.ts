@@ -58,4 +58,16 @@ describe('root admin is read from the user row on each request', () => {
 
     expect((await customerUsers(member.headers)).statusCode).toBe(200);
   });
+
+  it('refuses with 401 an access token whose account was deleted while the token was still valid', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    expect((await customerUsers(admin.headers)).statusCode).toBe(200);
+
+    await getPrisma().user.delete({ where: { id: admin.user.id } });
+    const refused = await customerUsers(admin.headers);
+    const signedInRoute = await getApp().inject({ method: 'GET', url: API_ROUTES.leagues.list, headers: admin.headers });
+
+    expect([refused.statusCode, signedInRoute.statusCode]).toEqual([401, 401]);
+    expect(refused.json<ErrorEnvelope>().error.code).toBe('AUTH_ACCESS_TOKEN_INVALID');
+  });
 });

@@ -53,7 +53,7 @@ async function buildIngestionSyncApp() {
   const app = Fastify({ logger: false, ajv: FASTIFY_AJV_OPTIONS });
   const providerService = createIngestionServiceMock();
   const providerSettings = { updateProvider: jest.fn(), updateLeague: jest.fn() };
-  // No `user.findUnique` stub: authorization reads the token claim and never the row (A10).
+  // Root admin comes from the auth guard's user reads below (A10, #2407), not from Prisma.
   // The decoration stays because the module expects the instance to carry a Prisma client.
   const prisma = {} as unknown as PrismaClient;
 

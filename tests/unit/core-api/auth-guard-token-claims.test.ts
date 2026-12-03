@@ -17,10 +17,10 @@ function bearer(payload: object): Record<string, string> {
   return { authorization: `Bearer ${jwt.sign(payload, JWT_SECRET, { expiresIn: '15m' })}` };
 }
 
-async function buildApp() {
+async function buildApp(users = authUserReads()) {
   const app = Fastify({ logger: false, ajv: FASTIFY_AJV_OPTIONS });
   app.setErrorHandler(globalErrorHandler);
-  await app.register(authGuard, { users: authUserReads() });
+  await app.register(authGuard, { users });
   app.get('/whoami', async (request) => ({ userId: requireAuthUser(request).userId }));
   // A route the guard skips, so the handler runs with no user: the case `requireAuthUser` covers.
   app.get('/health/whoami', async (request) => ({ userId: requireAuthUser(request).userId }));
@@ -34,6 +34,14 @@ describe('auth guard token claims (#153)', () => {
     const response = await app.inject({ method: 'GET', url: '/whoami', headers: bearer({ sub: 'user-1', email: 'u@example.test' }) });
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({ userId: 'user-1' });
+    await app.close();
+  });
+
+  it('refuses with 401 a valid token whose user no longer exists, as when the account was deleted while the token lived', async () => {
+    const app = await buildApp({ findById: () => Promise.resolve(null) });
+    const response = await app.inject({ method: 'GET', url: '/whoami', headers: bearer({ sub: 'gone-1', email: 'gone@example.test' }) });
+    expect(response.statusCode).toBe(401);
+    expect(response.json()).toMatchObject({ error: { code: 'AUTH_ACCESS_TOKEN_INVALID' } });
     await app.close();
   });
 

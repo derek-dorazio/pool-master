@@ -269,7 +269,6 @@ export class AuthService {
       return this.issueTokens(
         stored.user.id,
         stored.user.email,
-        stored.user.isRootAdmin,
         stored.sessionId,
         tx,
       );
@@ -346,7 +345,7 @@ export class AuthService {
    * refresh continues one and does not.
    */
   private async startSession(user: User): Promise<TokenPair> {
-    const tokens = await this.issueTokens(user.id, user.email, user.isRootAdmin === true);
+    const tokens = await this.issueTokens(user.id, user.email);
     try {
       await this.users.recordSignIn(user.id, new Date());
     } catch (error) {
@@ -363,7 +362,6 @@ export class AuthService {
   private async issueTokens(
     userId: string,
     email: string,
-    isRootAdmin: boolean,
     sessionId: string = randomUUID(),
     db: Pick<Prisma.TransactionClient, 'refreshToken'> = this.prisma,
   ): Promise<TokenPair> {
@@ -372,13 +370,12 @@ export class AuthService {
       data: {
         userId,
         sessionId,
-        isRootAdmin,
       },
     }, 'Issuing auth tokens');
     const now = Math.floor(Date.now() / 1000);
 
     const accessToken = jwt.sign(
-      { sub: userId, email, isRootAdmin, sid: sessionId, iat: now, exp: now + ACCESS_TOKEN_EXPIRY } satisfies jwt.JwtPayload,
+      { sub: userId, email, sid: sessionId, iat: now, exp: now + ACCESS_TOKEN_EXPIRY } satisfies jwt.JwtPayload,
       this.jwtSecret,
     );
 

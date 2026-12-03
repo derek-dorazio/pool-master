@@ -212,10 +212,15 @@ export function verifyAccessToken(accessToken: string, jwtSecret: string): Acces
  * The token's user with their root-admin flag read from their user row (A10, #2407), so a
  * demotion takes effect on the next request rather than when the access token expires. The read
  * is the request's memoised user read, shared with every later read of the same user.
+ *
+ * Null when the token names no user any more (the account was deleted while the token was still
+ * valid): every caller answers that as an invalid token. An inactive account still passes, as it
+ * signs in to reactivate or delete itself (A9).
  */
-export async function withRootAdminFlag(claims: AccessTokenClaims, users: AuthUserReads): Promise<AuthUser> {
+export async function withRootAdminFlag(claims: AccessTokenClaims, users: AuthUserReads): Promise<AuthUser | null> {
   const user = await users.findById(claims.userId);
-  return { ...claims, isRootAdmin: user?.isRootAdmin === true };
+  if (user === null) return null;
+  return { ...claims, isRootAdmin: user.isRootAdmin === true };
 }
 
 // ---------------------------------------------------------------------------
@@ -242,7 +247,7 @@ function authGuardPlugin(fastify: FastifyInstance, opts: AuthGuardOptions): void
       // Optional auth binding should never block a public route.
       return;
     }
-    request.authUser = await withRootAdminFlag(claims, opts.users);
+    request.authUser = (await withRootAdminFlag(claims, opts.users)) ?? undefined;
   }
 
   fastify.addHook('preHandler', async (request: FastifyRequest, reply: FastifyReply) => {
@@ -282,7 +287,11 @@ function authGuardPlugin(fastify: FastifyInstance, opts: AuthGuardOptions): void
       }
     }
 
-    request.authUser = await withRootAdminFlag(claims, opts.users);
+    const authUser = await withRootAdminFlag(claims, opts.users);
+    if (authUser === null) {
+      return sendError(reply, 401, 'AUTH_ACCESS_TOKEN_INVALID', 'Invalid or expired access token');
+    }
+    request.authUser = authUser;
   });
 }
 
