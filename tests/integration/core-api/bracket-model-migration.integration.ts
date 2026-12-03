@@ -5,7 +5,7 @@
  * mocks.
  */
 import { expect } from '@jest/globals';
-import { bracketFromSeats, SlotKind } from '@poolmaster/shared/domain';
+import { bracketFromSeats, PlayInLinkTargetKind, SlotKind, type PlayInLink } from '@poolmaster/shared/domain';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
@@ -153,14 +153,33 @@ describe('every seeded postseason reads as a bracket (#2182)', () => {
     const competitions = await prisma.sportLeagueCompetition.findMany({
       // A competition whose bracket is seated: one with seed groups but no seats (a draw's quarters) has none to read.
       where: { slots: { some: { bracketSeats: { some: {} } } } },
-      select: { code: true, sportLeagueId: true, slots: { select: { id: true, slotKind: true, pairing: true, bracketSeats: { select: { id: true, seedGroupId: true, seed: true, matchNumber: true, startingSideNumber: true } } } } },
+      select: {
+        code: true,
+        sportLeagueId: true,
+        slots: {
+          select: {
+            id: true, slotKind: true, pairing: true,
+            bracketSeats: { select: { id: true, seedGroupId: true, seed: true, matchNumber: true, startingSideNumber: true } },
+            playInLinks: { select: { matchNumber: true, outcome: true, toDefinitionSeatId: true, toMatchNumber: true, toSideNumber: true } },
+          },
+        },
+      },
     });
-    // The six of 034500, the NCAA men's and women's tournaments (042600) and the World Cup (043800).
-    expect(competitions).toHaveLength(9);
+    // The six of 034500, the NCAA men's and women's tournaments (042600), the World Cup (043800) and
+    // the five men's conference tournaments (#2155), whose opening rounds feed seats by play-in links.
+    expect(competitions).toHaveLength(14);
     for (const competition of competitions) {
       const slots = competition.slots.map((each) => ({ slotId: each.id, slotKind: each.slotKind, pairing: each.pairing }));
       const seats = competition.slots.flatMap((each) => each.bracketSeats.map(({ id, ...seat }) => ({ ...seat, seatId: id, slotId: each.id, participantId: null, teamSetAt: null })));
-      const { matches, problems } = bracketFromSeats(slots, seats);
+      const links: PlayInLink[] = competition.slots.flatMap((each) => each.playInLinks.map((link) => ({
+        slotId: each.id,
+        matchNumber: link.matchNumber,
+        outcome: link.outcome,
+        target: link.toDefinitionSeatId === null
+          ? { kind: PlayInLinkTargetKind.SIDE, matchNumber: link.toMatchNumber ?? 0, sideNumber: link.toSideNumber ?? 0 }
+          : { kind: PlayInLinkTargetKind.SEAT, seatId: link.toDefinitionSeatId },
+      })));
+      const { matches, problems } = bracketFromSeats(slots, seats, links);
       expect({ league: competition.sportLeagueId, problems }).toEqual({ league: competition.sportLeagueId, problems: [] });
       expect({ league: competition.sportLeagueId, finals: matches.filter((match) => match.slotId === slots.find((each) => each.slotKind === SlotKind.FINAL)?.slotId).length }).toEqual({ league: competition.sportLeagueId, finals: 1 });
     }

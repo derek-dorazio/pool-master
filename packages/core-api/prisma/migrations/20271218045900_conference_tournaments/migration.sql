@@ -274,7 +274,7 @@ INSERT INTO "conference_tournament_template_kinds" VALUES
 
 CREATE TEMPORARY TABLE "conference_tournament_new_templates" ON COMMIT DROP AS
 SELECT gen_random_uuid() AS "template_id", gen_random_uuid() AS "configuration_id", c."id" AS "competition_id", c."order_index",
-  t."key_prefix" || '-' || k."suffix" AS "template_key", c."name" || ': ' || k."label" AS "name",
+  t."key_prefix" || '-' || k."suffix" AS "template_key", 'Bracket: ' || c."name" || ', ' || k."label" AS "name",
   'Pick the winner of every game to the final before the first one starts. A right pick scores 1 point '
     || CASE WHEN k."round_multiplier" = 1 THEN 'in every round.'
        ELSE 'in the ' || t."first_round" || ', doubling each round to ' || t."doubled_to" || ' for the Championship'
