@@ -26,6 +26,12 @@ export class PrismaLeagueMembershipRepository implements LeagueMembershipReposit
     return rows.map(mapToMembership);
   }
 
+  async lockLeague(leagueId: string): Promise<void> {
+    // FOR NO KEY UPDATE, not FOR UPDATE: it leaves rows that reference the league free to be written.
+    // poolmaster-allow-raw-sql: a row lock (SELECT … FOR NO KEY UPDATE): Prisma has no row locks
+    await this.prisma.$queryRaw`SELECT id FROM "leagues" WHERE id = ${leagueId}::uuid FOR NO KEY UPDATE`;
+  }
+
   async findByLeagues(leagueIds: readonly string[], roles?: readonly LeagueRole[]): Promise<LeagueMembership[]> {
     if (leagueIds.length === 0) return [];
     const rows = await this.prisma.leagueMembership.findMany({
