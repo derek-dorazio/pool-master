@@ -62,6 +62,8 @@ import type {
   EmailMessageRepository,
   InvitationEmailTransaction,
   LeagueInvitationRepository,
+  LeagueJoinRepositories,
+  LeagueJoinTransaction,
   LeagueMembershipRepository,
   LeagueRepository,
   MembershipRepositories,
@@ -77,7 +79,8 @@ import type {
   SquadRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
-import type { Contest, ContestEntry } from '@poolmaster/shared/domain';
+import type { Contest, ContestEntry, LeagueInvitation } from '@poolmaster/shared/domain';
+import { InvitationStatus } from '@poolmaster/shared/domain';
 
 /** Echoes a create input back with the fields a repository would have assigned. */
 function echoCreate(idPrefix: string) {
@@ -233,6 +236,32 @@ export function passThroughMembershipTransaction<D extends MembershipRepositorie
 }
 
 /**
+ * A league or invitation service's deps with a pass-through `joins` over their own fakes, for
+ * service tests that assert results rather than atomicity. The `squads` and `squadMemberships`
+ * given, or neutral fakes, take the joiner's team; the in-memory league world's `joins` is the
+ * one that rolls back.
+ */
+export function withPassThroughJoins<D extends {
+  leagues: Pick<LeagueRepository, 'create'>;
+  memberships: Pick<LeagueMembershipRepository, 'create' | 'update'>;
+  invitations?: Pick<LeagueInvitationRepository, 'recordUse'>;
+  squads?: SquadRepository;
+  squadMemberships?: SquadMembershipRepository;
+}>(deps: D): Omit<D, 'squads' | 'squadMemberships'> & { joins: LeagueJoinTransaction } {
+  const { squads = fakeSquadRepo(), squadMemberships = fakeSquadMembershipRepo(), ...rest } = deps;
+  return {
+    ...rest,
+    joins: passThroughLeagueJoins({
+      leagues: deps.leagues,
+      leagueMemberships: deps.memberships,
+      squads,
+      squadMemberships,
+      leagueInvitations: deps.invitations ?? fakeLeagueInvitationRepo(),
+    }),
+  };
+}
+
+/**
  * An `InvitationEmailTransaction` that writes straight to the invitations and outbox given, for
  * service tests that assert results rather than atomicity. It rolls back nothing; the in-memory
  * league world's `invitationEmails` is the one that rolls back.
@@ -244,10 +273,15 @@ export function passThroughInvitationEmails(
   return { run: async (work) => work({ invitations, emails }) };
 }
 
+/**
+ * `recordUse` defaults to the database's rule worked on the fake's own `findById` (by the given
+ * invitation's id) and `update`:
+ * no use for a missing, non-PENDING or used-up invitation, and the last use marks it ACCEPTED.
+ */
 export function fakeLeagueInvitationRepo(
   overrides: Partial<LeagueInvitationRepository> = {},
 ): LeagueInvitationRepository {
-  return {
+  const repo: LeagueInvitationRepository = {
     findById: one(),
     findOutstandingByLeague: many(),
     findByCode: one(),
@@ -255,8 +289,27 @@ export function fakeLeagueInvitationRepo(
     create: echoCreate('league-invitation'),
     createMany: echoCreateMany('league-invitation'),
     update: echoUpdate(),
+    recordUse: jest.fn(async (seen: LeagueInvitation, use: { acceptedBy: string; acceptedAt: Date }) => {
+      const invitation = await repo.findById(seen.id);
+      if (!invitation || invitation.status !== InvitationStatus.PENDING) return null;
+      const limited = invitation.maxUses > 0;
+      if (limited && invitation.currentUses >= invitation.maxUses) return null;
+      const currentUses = invitation.currentUses + 1;
+      const lastUse = limited && currentUses >= invitation.maxUses;
+      return repo.update(invitation.id, { ...use, currentUses, ...(lastUse ? { status: InvitationStatus.ACCEPTED } : {}) });
+    }),
     ...overrides,
   };
+  return repo;
+}
+
+/**
+ * A `LeagueJoinTransaction` that runs its work straight against the service's own fakes, for
+ * service tests that assert results rather than atomicity. It rolls back nothing; the in-memory
+ * league world's `joins` is the one that rolls back.
+ */
+export function passThroughLeagueJoins(repos: LeagueJoinRepositories): LeagueJoinTransaction {
+  return { run: async (work) => work(repos) };
 }
 
 const noCounts = () => jest.fn().mockResolvedValue(new Map());

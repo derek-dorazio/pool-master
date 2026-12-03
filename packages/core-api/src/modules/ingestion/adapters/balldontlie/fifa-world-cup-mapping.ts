@@ -1,58 +1,36 @@
 /**
  * Pure mappings from BALLDONTLIE's FIFA World Cup responses to the provider port's shapes
- * (#1496). No I/O.
+ * (#1496, 10h.3a). No I/O.
  *
- * PoolMaster's World Cup event is an edition's knockout bracket (`fifa-wc-2026-knockout`): its
- * group stage is not a bracket, and a match with a group is left out. The vendor lists every
- * knockout match from the start, a side null until it is decided, so the bracket is complete
- * once every listed match is done. The play-off for third place is listed too; it fits no
- * match of the site's bracket, so its game links to none and it is no round.
- *
- * The bracket and its games come from the feed (#1728). The rounds are the knockout stages in the
- * vendor's stage order, the first knockout stage round 1: the round of 32 from 2026, the round of
- * 16 before. Each later match names the earlier matches its sides come from
- * (`home_team_source`, "Winner of Match 89") until a side is decided, when the source goes and the
- * team stands there instead, so a side links to the match its source names or, once decided, to
- * the match its team won the round before.
+ * PoolMaster's World Cup event is an edition's tournament competition: its group matchdays and its
+ * knockout rounds. The vendor's edition is one provider event under its own season id (`2026`),
+ * each match coded by `WORLD_CUP_MATCHES_ENDPOINT`'s row, so a knockout match places on the Season
+ * slot its stage's code maps to. A group stage match has no code until its matchday is fed, and
+ * places on no slot. The bracket is the Season's seats (10h.3a), never the feed's: the feed's
+ * sources and teams are a check, by the game linking only to the match its two teams hold.
  *
  * A knockout match level after extra time is settled by a shoot-out, whose scores the vendor
  * gives apart from the match score (`home_score_penalties`); they go on the game for the writer
  * to name the winner by (#1532).
  *
- * Team ids are the provider's own (`participantFeedId`, #2040), mapped per sport league.
+ * The field is the edition's teams (the whole-field sweepstakes and the matchday pick'em read it),
+ * from the vendor's teams list for the edition. Team ids are the provider's own
+ * (`participantFeedId`, #2040), mapped per sport league.
  */
 
-import { MatchSide, ProviderEventIdKind, Sport } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
-import type { ProviderBracketMatch, ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
+import type { ProviderParticipant, ProviderPlayoffSeed, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
 import { CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
-import type { FifaMatch, FifaMatchTeamSource, FifaTeam } from './fifa-world-cup-contract';
+import { WORLD_CUP_MATCHES_ENDPOINT, type FifaMatch, type FifaStanding, type FifaTeam } from './fifa-world-cup-contract';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { participantFeedId } from './participant-feed-id';
-import { ProviderSeasonType, providerSlotCode, slotPlaysOf } from './provider-slot-codes';
+import { gameSlotCodeOf, slotPlaysOf } from './provider-slot-codes';
 
-export const FIFA_WC_MATCHES_PATH = '/fifa/worldcup/v1/matches';
+export const FIFA_WC_MATCHES_PATH = WORLD_CUP_MATCHES_ENDPOINT.path;
 export const FIFA_WC_TEAMS_PATH = '/fifa/worldcup/v1/teams';
-
-
-/** One World Cup edition's knockout bracket, by the edition's year. */
-export interface WorldCupScope {
-  season: number;
-}
-
-const SCOPE_ID_PATTERN = /^fifa-wc-(\d{4})-knockout$/;
-
-export function worldCupScopeId(scope: WorldCupScope): string {
-  return `fifa-wc-${String(scope.season)}-knockout`;
-}
-
-/** The scope an event id names, or null when it names no World Cup bracket. */
-export function parseWorldCupScope(eventId: string): WorldCupScope | null {
-  const match = SCOPE_ID_PATTERN.exec(eventId);
-  return match ? { season: Number(match[1]) } : null;
-}
-
+export const FIFA_WC_STANDINGS_PATH = '/fifa/worldcup/v1/group_standings';
 
 /** A field the document leaves optional but without which a row cannot be used. */
 function required<Value>(value: Value | null | undefined, path: string, row: string, field: string): Value {
@@ -64,73 +42,36 @@ function required<Value>(value: Value | null | undefined, path: string, row: str
 
 const matchName = (match: FifaMatch) => `match ${match.id === undefined ? '(no id)' : String(match.id)}`;
 
-/** The knockout matches: every match with no group. */
-export function knockoutMatchesOf(matches: readonly FifaMatch[]): FifaMatch[] {
-  return matches.filter((match) => match.group === undefined || match.group === null);
-}
-
-/** The vendor's mark on the play-off for third place, its stage name or a side from a semifinal's loser. */
-const THIRD_PLACE_STAGE = /third/i;
-const LOSER_SOURCE = 'loser';
-const WINNER_SOURCE = 'winner';
-
-function isThirdPlace(match: FifaMatch): boolean {
-  return THIRD_PLACE_STAGE.test(match.stage?.name ?? '')
-    || match.home_team_source?.type === LOSER_SOURCE
-    || match.away_team_source?.type === LOSER_SOURCE;
-}
-
-/** The knockout matches of the site's bracket: every one but the play-off for third place. */
-export function bracketMatchesOf(knockout: readonly FifaMatch[]): FifaMatch[] {
-  return knockout.filter((match) => !isThirdPlace(match));
-}
-
 /**
- * Each bracket match's round: its stage's place among the bracket's stages, the first knockout
- * stage round 1. Null when a partial listing cannot tell the rounds: a knockout match names no
- * stage order, the knockout stages skip one, or the bracket's matches are not one fewer than two
- * to the power of its rounds.
+ * One event of matches, which must be at least one, by the id and name it is given: an edition's,
+ * or a slot event's read by its slots' codes (#2182), which keeps the id it was asked by. Only a
+ * coded match places a slot.
  */
-function roundsOf(knockout: readonly FifaMatch[]): { count: number; of: (match: FifaMatch) => number } | null {
-  const orders = knockout.flatMap((match) => (match.stage?.order === undefined ? [] : [match.stage.order]));
-  const allStages = new Set(orders);
-  if (orders.length !== knockout.length || Math.max(...allStages) - Math.min(...allStages) + 1 !== allStages.size) return null;
-  const bracketMatches = bracketMatchesOf(knockout);
-  const stages = [...new Set(bracketMatches.map((match) => match.stage?.order ?? Number.NaN))].sort((left, right) => left - right);
-  if (bracketMatches.length !== 2 ** stages.length - 1) return null;
-  return { count: stages.length, of: (match) => stages.indexOf(match.stage?.order ?? Number.NaN) + 1 };
-}
-
-/** One event for an edition's knockout matches, which must be at least one. */
-export function toWorldCupEvent(scope: WorldCupScope, matches: readonly FifaMatch[]): SportEvent {
-  const rounds = roundsOf(matches)?.count;
+export function toWorldCupGamesEvent(externalId: string, name: string, matches: readonly FifaMatch[]): SportEvent {
   const times = matches.map((match) => Date.parse(required(match.datetime, FIFA_WC_MATCHES_PATH, matchName(match), 'datetime')));
   return {
-    externalId: worldCupScopeId(scope),
-    idKind: ProviderEventIdKind.EVENT,
+    externalId,
+    // A slot game league's events are read by the Season's slot codes (#2338): the id names its slate.
+    idKind: ProviderEventIdKind.SEASON_SLATE,
     providerId: BALLDONTLIE_PROVIDER_ID,
     sport: Sport.SOCCER,
-    name: 'FIFA World Cup',
+    name,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
-    ...(rounds !== undefined && { rounds }),
-    // A knockout match's code is its stage's place in the vendor's order of the edition's stages.
-    providerSlots: slotPlaysOf(matches.flatMap((match, index) => (match.stage?.order === undefined
-      ? []
-      : [{ code: providerSlotCode(ProviderSeasonType.POSTSEASON, match.stage.order), start: times[index] }]))),
+    providerSlots: slotPlaysOf(matches.flatMap((match, index) => {
+      const code = gameSlotCodeOf(WORLD_CUP_MATCHES_ENDPOINT, match);
+      return code === null ? [] : [{ code, start: times[index] }];
+    })),
   };
 }
 
-/** Each edition's knockout bracket among the matches, as one event each, earliest first. */
-export function toWorldCupEvents(matches: readonly FifaMatch[]): SportEvent[] {
-  const bySeason = new Map<number, FifaMatch[]>();
-  for (const match of knockoutMatchesOf(matches)) {
-    const season = required(match.season?.year, FIFA_WC_MATCHES_PATH, matchName(match), 'season year');
-    bySeason.set(season, [...bySeason.get(season) ?? [], match]);
-  }
-  return [...bySeason]
-    .map(([season, knockout]) => toWorldCupEvent({ season }, knockout))
-    .sort((left, right) => left.startDate.getTime() - right.startDate.getTime());
+/**
+ * An edition's matches as its one event under the provider's own season id (#2182, 10h.3a); none
+ * while no match has a code.
+ */
+export function toWorldCupSeasonEvents(season: number, matches: readonly FifaMatch[]): SportEvent[] {
+  const placed = matches.filter((match) => gameSlotCodeOf(WORLD_CUP_MATCHES_ENDPOINT, match) !== null);
+  return placed.length === 0 ? [] : [toWorldCupGamesEvent(String(season), `FIFA World Cup ${String(season)}`, placed)];
 }
 
 export function toWorldCupTeamParticipant(team: FifaTeam, path: string): ProviderParticipant {
@@ -145,22 +86,9 @@ export function toWorldCupTeamParticipant(team: FifaTeam, path: string): Provide
   };
 }
 
-/** The teams of the knockout matches decided so far, each once, in the order they first appear. */
-export function toWorldCupFieldParticipants(matches: readonly FifaMatch[]): ProviderParticipant[] {
-  const field = new Map<string, ProviderParticipant>();
-  for (const match of matches) {
-    for (const team of [match.home_team, match.away_team]) {
-      if (!team) continue;
-      const participant = toWorldCupTeamParticipant(team, FIFA_WC_MATCHES_PATH);
-      field.set(participant.externalId, participant);
-    }
-  }
-  return [...field.values()];
-}
-
 /**
- * Each knockout match with both teams decided, with its state, its score and any shoot-out's,
- * for the GAME live-score category. A match whose state the vendor calls `unknown` is left out.
+ * Each match with both teams decided, with its state, its score and any shoot-out's, for the GAME
+ * live-score category. A match whose state the vendor calls `unknown` is left out.
  */
 export function toWorldCupGameScoreUpdates(matches: readonly FifaMatch[]): GameScoreUpdate[] {
   return matches.flatMap((match) => {
@@ -181,91 +109,44 @@ export function toWorldCupGameScoreUpdates(matches: readonly FifaMatch[]): GameS
   });
 }
 
-type DecidedTeam = FifaTeam & { id: number };
-
-const decided = (team: FifaTeam | null | undefined): DecidedTeam | null => (team?.id === undefined ? null : team as DecidedTeam);
-
 /**
- * The bracket's matches with both teams decided, each in its round (#1728), for a synced event's
- * matches to take their kickoffs from; their slots say neutral site (#2154), the hosts' included.
- * None while the rounds cannot be told (`roundsOf`).
+ * Each coded match with both teams decided, with its code (#2341): the schedule sync puts it in
+ * the event's round whose Season slot the code maps to, and links it to the match its two teams
+ * hold there, so a match the seats do not pair is no match's game (10h.2d). Its slot says neutral
+ * site (#2154), the hosts' included.
  */
-export function toWorldCupScheduledGames(knockout: readonly FifaMatch[]): ProviderScheduledGame[] {
-  const bracketMatches = bracketMatchesOf(knockout);
-  const rounds = roundsOf(knockout);
-  if (!rounds) return [];
-  return bracketMatches.flatMap((match) => {
-    const home = decided(match.home_team);
-    const away = decided(match.away_team);
-    if (!home || !away || match.id === undefined) return [];
+export function toWorldCupScheduledGames(matches: readonly FifaMatch[]): ProviderScheduledGame[] {
+  return matches.flatMap((match) => {
+    const slotCode = gameSlotCodeOf(WORLD_CUP_MATCHES_ENDPOINT, match);
+    const home = match.home_team?.id;
+    const away = match.away_team?.id;
+    if (slotCode === null || home === undefined || away === undefined) return [];
     return [{
-      games: [{ providerGameId: String(match.id), gameNumber: 1 }],
-      roundNumber: rounds.of(match),
-      homeTeamExternalId: participantFeedId(home.id),
-      awayTeamExternalId: participantFeedId(away.id),
+      games: [{ providerGameId: String(required(match.id, FIFA_WC_MATCHES_PATH, 'a match', 'id')), gameNumber: 1 }],
+      slotCode,
+      homeTeamExternalId: participantFeedId(home),
+      awayTeamExternalId: participantFeedId(away),
       scheduledAt: match.datetime ? new Date(match.datetime) : null,
     }];
   });
 }
 
 /**
- * The edition's whole knockout bracket (#1728), numbered as an admin loads it: the first round's
- * matches in bracket order, each two consecutive ones' winners meeting next, then each later
- * round below them the same way, to the final. The order is read back from the final, each match
- * placing the match its home side comes from before the one its away side comes from, and each
- * side keeps the vendor's home and away. No match has a region; their slots say neutral site (#2154).
- *
- * Null until the first round's teams are all decided, and whenever the matches do not make one
- * bracket: rounds that cannot be told (`roundsOf`), a round not half the one before, or a side
- * that links to no match of the round before.
+ * Each team's place in its group from an edition's group standings (10h.3a), as its seed and the
+ * feed's group value, read only when a root admin loads the Season's seats: the seed load reads
+ * the group through its provider mapping row, and seats a team only where a seat of that group
+ * holds that seed (a group's winner and runner-up). A third-placed team's seat takes its group each
+ * Season, from FIFA's published bracket, so no place here fills it. The standings say where each
+ * team stands now; the root admin loads them once the group stage is over.
  */
-export function toWorldCupBracket(knockout: readonly FifaMatch[]): ProviderBracketMatch[] | null {
-  const bracketMatches = bracketMatchesOf(knockout);
-  const rounds = roundsOf(knockout);
-  if (!rounds) return null;
-  const byRound = new Map<number, FifaMatch[]>();
-  for (const match of bracketMatches) byRound.set(rounds.of(match), [...byRound.get(rounds.of(match)) ?? [], match]);
-  for (let round = 1; round <= rounds.count; round += 1) {
-    if (byRound.get(round)?.length !== 2 ** (rounds.count - round)) return null;
-  }
-  const firstRound = byRound.get(1) ?? [];
-  if (firstRound.some((match) => !decided(match.home_team) || !decided(match.away_team))) return null;
-
-  /** The match of the round before that a side comes from: its source's, or the one its team won. */
-  const feeder = (match: FifaMatch, team: FifaTeam | null | undefined, source: FifaMatchTeamSource | null | undefined): FifaMatch | null => {
-    const before = byRound.get(rounds.of(match) - 1) ?? [];
-    const sourceNumber = source?.type === WINNER_SOURCE ? source.source_match_number : null;
-    if (sourceNumber !== null && sourceNumber !== undefined) return before.find((each) => each.match_number === sourceNumber) ?? null;
-    const id = decided(team)?.id;
-    return id === undefined ? null : before.find((each) => each.home_team?.id === id || each.away_team?.id === id) ?? null;
-  };
-
-  // Each round's order, from the final back to the first round.
-  const levels: FifaMatch[][] = [byRound.get(rounds.count) ?? []];
-  for (let round = rounds.count; round > 1; round -= 1) {
-    const level: FifaMatch[] = [];
-    for (const match of levels[0]) {
-      const home = feeder(match, match.home_team, match.home_team_source);
-      const away = feeder(match, match.away_team, match.away_team_source);
-      if (!home || !away) return null;
-      level.push(home, away);
-    }
-    if (new Set(level).size !== level.length) return null;
-    levels.unshift(level);
-  }
-
-  // Each match is numbered within its round (#2161), in the draw's order.
-  return levels.flatMap((level, index) => level.map((match, position): ProviderBracketMatch => {
-    const next = index + 1 < levels.length ? levels[index + 1][Math.floor(position / 2)] : null;
-    const home = index === 0 ? decided(match.home_team) : null;
-    const away = index === 0 ? decided(match.away_team) : null;
+export function toWorldCupPlayoffSeeds(standings: readonly FifaStanding[]): ProviderPlayoffSeed[] {
+  return standings.map((standing) => {
+    const team = required(standing.team?.id, FIFA_WC_STANDINGS_PATH, 'a standing', 'team id');
+    const row = `team ${String(team)}'s standing`;
     return {
-      roundNumber: index + 1,
-      matchNumber: position + 1,
-      homeTeamExternalId: home ? participantFeedId(home.id) : null,
-      awayTeamExternalId: away ? participantFeedId(away.id) : null,
-      scheduledAt: match.datetime ? new Date(match.datetime) : null,
-      advancesTo: next ? { roundNumber: index + 2, matchNumber: Math.floor(position / 2) + 1, side: position % 2 === 0 ? MatchSide.HOME : MatchSide.AWAY } : null,
+      externalId: participantFeedId(team),
+      seed: required(standing.position, FIFA_WC_STANDINGS_PATH, row, 'position'),
+      groupValue: required(standing.group?.name, FIFA_WC_STANDINGS_PATH, row, 'group name'),
     };
-  }));
+  });
 }

@@ -354,8 +354,8 @@ For each provider event:
 
 | Status | Provider may change |
 |---|---|
-| `DRAFT`, `SCHEDULED` | name, venue, start, end |
-| `IN_PROGRESS` | name, venue, end |
+| `DRAFT`, `SCHEDULED` | name, venue, start, end, format |
+| `IN_PROGRESS` | name, venue, end, format |
 | `COMPLETED`, `CANCELLED` | nothing |
 
 On a synced event the admin's Edit details shows name, venue and dates read-only
@@ -449,7 +449,7 @@ earliest one.
 | College Football Playoff | Games only: the CFP feed has no committee seeds, so a root admin seats the bracket and the sync links games to its matches. |
 | NBA, NHL, MLB playoffs | Each series as one game, and the teams its games have; the bracket is the Season's seats. The feed sends no seed, so a root admin sets them (`set-bracket-seeds` skill); until then `BRACKET_SEATS_EMPTY` stays open. |
 | WNBA playoffs | As the NBA. Its provider league sends seeds (`playoff_seed` in `/wnba/v1/standings`), so a root admin loads them into the seats with one press. |
-| World Cup knockout | Single games, bracket read back from the final through each match's team sources (`toWorldCupBracket`); third place is left out. |
+| World Cup knockout | Single games from `/fifa/worldcup/v1/matches`, each placed by its stage's `order` (`POST:n`, through the games endpoint table) on the Season slot that code maps to; the field is the edition's teams. The bracket is the Season's seats (10h.3a): a root admin loads each group's winner and runner-up from `/group_standings` (`position`, the feed's group read through its `SportLeagueCompetitionSeedGroupProviderMapping` row; a group value with no row raises `SEED_GROUP_UNMAPPED` and seats nothing) and seats the eight thirds with their groups from FIFA's published bracket (`set-bracket-seeds` skill). The feed's sources are never read as the bracket: a game links only to the match its two teams hold. |
 
 **Nothing seeds a seat on its own** (#2182, 10h.2c.4). A provider league's `playoff_seeds` says
 whether its provider sends seeds (BALLDONTLIE's NFL and WNBA are `SENT`). For a `SENT` league the
@@ -726,6 +726,14 @@ column. Each finding names its sport league; its event, Provider row and the fee
   `DIVISION_UNMAPPED`. Both are WARNINGs on the league, Provider and code, one per code. Conferences
   and divisions are definitions added by migration (inclusion only, as positions are), so the fix
   is a migration, then Resolve.
+- **Formats not scored (#2430).** A feed that names how an event is decided (BALLDONTLIE's PGA
+  `format_type`, read as `CompetitionFormat`) has it checked against the formats its league's
+  selected provider mapping scores (`sport_league_provider_mapping_scored_formats`, inclusion only,
+  added by migration). An event of a format with no row is never made, and raises
+  `EVENT_FORMAT_NOT_SCORED` (INFO) on the league, Provider and the provider's event id; one already
+  made whose feed now names such a format raises it as an ERROR, keeps the new format, and is held
+  at release by the `FORMAT_SCORED` ready check. It resolves once the feed no longer sends the
+  event with an unscored format. A feed that names no format is judged on none.
 - **Alert.** An ERROR that opens logs `ingestion.syncFinding.errorOpened`; a CloudWatch metric
   filter and alarm (`infrastructure/terraform/monitoring.tf`) send it to the alerts topic.
 - **Retention.** The nightly cleanup deletes RESOLVED findings 90 days after they were resolved,
@@ -811,7 +819,7 @@ nothing (#2005).
 | NCAA men / women | `ncaab` / `ncaaw` | `ncaab-<season>-tournament`, `ncaaw-…` | raw team id | `GAME` | `ncaa-tournament-*` |
 | NBA / NHL / MLB / WNBA playoffs | `nba` / `nhl` / `mlb` / `wnba` | `<league>-<season>-postseason` | raw team id | `GAME`, as series | `<league>-*`, `series-playoffs*.ts` |
 | Premier League | `epl` | `<season>` (matchweeks by slot code) | raw team id | `GAME` (draws allowed) | `epl-*`, `soccer-contract.ts` |
-| FIFA World Cup | `worldcup` | `fifa-wc-<year>-knockout` | raw team id | `GAME` with shoot-outs | `fifa-world-cup-*` |
+| FIFA World Cup | `worldcup` | `<season>` (the edition, read by its slots' codes) | raw team id | `GAME` with shoot-outs | `fifa-world-cup-*` |
 | Formula 1 | `f1` | `f1-<vendor event id>` | raw driver id | `RACE` | `f1-*` |
 
 A participant id is the provider's raw feed id, never prefixed (#2040). The same raw id can name a

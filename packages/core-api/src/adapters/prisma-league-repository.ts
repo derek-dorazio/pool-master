@@ -55,18 +55,8 @@ export class PrismaLeagueRepository implements LeagueRepository {
     return rows.map(mapToLeague);
   }
 
-  async create(league: Omit<League, 'id' | 'createdAt' | 'updatedAt' | 'cupPointsScale' | 'cupCustomPoints' | 'hallOfLameVisible' | 'plan' | 'planRenewsAt' | 'mutedSportLeagueIds' | 'eventEmailDelivery'>): Promise<League> {
-    const row = await this.prisma.league.create({
-      data: {
-        leagueCode: league.leagueCode,
-        name: league.name,
-        description: league.description,
-        isActive: league.isActive,
-        iconKey: league.iconKey,
-        cupName: league.cupName,
-      },
-    });
-    return mapToLeague(row);
+  async create(league: NewLeague): Promise<League> {
+    return createLeagueRow(this.prisma, league);
   }
 
   async changePlan(
@@ -242,4 +232,21 @@ function leagueSearchWhere(filters: LeagueSearchFilters): Prisma.LeagueWhereInpu
     ...(search ? { name: { contains: search, mode: 'insensitive' as const } } : {}),
     ...(typeof filters.isActive === 'boolean' ? { isActive: filters.isActive } : {}),
   };
+}
+
+type NewLeague = Parameters<LeagueRepository['create']>[0];
+
+/** Writes a new league, on the client or inside a transaction (#2405: league creation's own). */
+export async function createLeagueRow(client: PrismaClient | Prisma.TransactionClient, league: NewLeague): Promise<League> {
+  const row = await client.league.create({
+    data: {
+      leagueCode: league.leagueCode,
+      name: league.name,
+      description: league.description,
+      isActive: league.isActive,
+      iconKey: league.iconKey,
+      cupName: league.cupName,
+    },
+  });
+  return mapToLeague(row);
 }

@@ -156,8 +156,8 @@ describe('LeagueStructureSeasonSlotsSection, a slot\'s seeds', () => {
     groups: [{ id: 'league', code: 'LEAGUE', name: 'League', conferenceId: null, namedPerSeason: false, seasonName: null, shownName: 'League' }],
     teams: [{ participantId: 'p-owls', name: 'Owls' }, { participantId: 'p-hawks', name: 'Hawks' }],
     seats: [
-      { id: 'seat-1', seedGroupId: 'league', seed: 1, matchNumber: 1, participantId: null },
-      { id: 'seat-2', seedGroupId: 'league', seed: 2, matchNumber: 1, participantId: null },
+      { id: 'seat-1', seedGroupId: 'league', groupSetPerSeason: false, seed: 1, matchNumber: 1, participantId: null },
+      { id: 'seat-2', seedGroupId: 'league', groupSetPerSeason: false, seed: 2, matchNumber: 1, participantId: null },
     ],
     providerSeeds: 'NOT_SENT' as const,
   };
@@ -179,6 +179,26 @@ describe('LeagueStructureSeasonSlotsSection, a slot\'s seeds', () => {
     await waitFor(() => expect(setSeatsMock).toHaveBeenCalledTimes(1));
     expect(setSeatsMock.mock.calls[0]?.[0]).toMatchObject({ path: { seasonSlotId: 'round-1' }, body: { seats: [{ seatId: 'seat-1', participantId: 'p-owls' }] } });
     await waitFor(() => expect(screen.queryByTestId('root-admin-season-slot-seats-dialog')).not.toBeInTheDocument());
+  });
+
+  it('sets a seat whose group the Season sets with a group picked beside its team, and gives a seat with a fixed group no group field', async () => {
+    const third = { id: 'seat-3', seedGroupId: null, groupSetPerSeason: true, seed: 3, matchNumber: 2, participantId: null };
+    const withThird = { ...seats, seats: [...seats.seats, third] };
+    getSeatsMock.mockImplementation(() => ({ data: { slot: withThird } }));
+    setSeatsMock.mockImplementation(() => ({ data: { slot: withThird } }));
+    renderIn(<LeagueStructureSeasonSlotsSection seasons={[seeded]} />);
+
+    await userEvent.click(screen.getByTestId('root-admin-league-structure-season-slot-round-1-seeds'));
+    const dialog = await screen.findByTestId('root-admin-season-slot-seats-dialog');
+    expect(within(dialog).queryByTestId('root-admin-season-slot-seats-dialog-seat-group-seat-1')).not.toBeInTheDocument();
+    const group = within(dialog).getByTestId('root-admin-season-slot-seats-dialog-seat-group-seat-3');
+    expect(within(group).getAllByRole('option').map((option) => option.textContent)).toEqual(['No group', 'League']);
+    await userEvent.selectOptions(group, 'league');
+    await userEvent.selectOptions(within(dialog).getByTestId('root-admin-season-slot-seats-dialog-seat-seat-3'), 'p-hawks');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save seeds' }));
+
+    await waitFor(() => expect(setSeatsMock).toHaveBeenCalledTimes(1));
+    expect(setSeatsMock.mock.calls[0]?.[0]).toMatchObject({ body: { seats: [{ seatId: 'seat-3', participantId: 'p-hawks', seedGroupId: 'league' }] } });
   });
 
   it('loads the seeds a provider sends into the seats with one press, and keeps the dialog open to review them', async () => {

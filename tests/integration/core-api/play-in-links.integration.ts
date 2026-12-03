@@ -86,7 +86,7 @@ describe('play-in links (10h.2f.2)', () => {
   it('lets a seat a seated play-in fills wait for the play-in: release is not held by it, though it holds until its link is set', async () => {
     const fixture = await playInPlayoff();
     const { seats, providerGames } = integrationSportEventServices();
-    const releaseFacts = () => new PrismaSportEventRepository(getAppPrisma()).findReleaseFacts({ id: fixture.event.id, sportLeagueId: fixture.event.sportLeagueId, pairsBySeed: false });
+    const releaseFacts = () => new PrismaSportEventRepository(getAppPrisma()).findReleaseFacts({ id: fixture.event.id, sportLeagueId: fixture.event.sportLeagueId, pairsBySeed: false, format: null });
     await providerGames.afterFieldLoad({ sportEventId: fixture.event.id, providerId: SYNCED_PROVIDER_ID, externalId: fixture.externalId, games: [] });
     expect(await openEmptySeatWarnings(fixture.event.id)).toBe(1);
     expect((await releaseFacts()).emptySeatCount).toBe(2);
@@ -104,7 +104,7 @@ describe('play-in links (10h.2f.2)', () => {
 
     await seats.setPlayInLinks(fixture.playIn.id, [toSeat(1, fixture.seedSeat[4]), toSeat(2, fixture.seedSeat[3])], 'root-admin');
 
-    const facts = await new PrismaSportEventRepository(getAppPrisma()).findReleaseFacts({ id: fixture.event.id, sportLeagueId: fixture.event.sportLeagueId, pairsBySeed: false });
+    const facts = await new PrismaSportEventRepository(getAppPrisma()).findReleaseFacts({ id: fixture.event.id, sportLeagueId: fixture.event.sportLeagueId, pairsBySeed: false, format: null });
     // The empty play-in seat, and the semifinal seat its match fills.
     expect(facts.emptySeatCount).toBe(2);
   });
@@ -143,7 +143,7 @@ describe('play-in links (10h.2f.2)', () => {
     const { seats } = integrationSportEventServices();
     await seats.setPlayInLinks(fixture.playIn.id, [toSeat(1, fixture.seedSeat[4])], 'root-admin');
 
-    await expect(seats.setSeasonSlotSeats(fixture.semifinal.id, [{ seatId: fixture.seedSeat[4], participantId: fixture.playInTeams[0].participantId }], 'root-admin'))
+    await expect(seats.setSeasonSlotSeats(fixture.semifinal.id, [{ seatId: fixture.seedSeat[4], participantId: fixture.playInTeams[0].participantId, seedGroupId: null }], 'root-admin'))
       .rejects.toMatchObject({ code: 'BRACKET_SEAT_FED_BY_PLAY_IN', statusCode: 422 });
   });
 

@@ -7,6 +7,8 @@ import {
   fifaMatchTeamSourceSchema,
   fifaSeasonSchema,
   fifaStageSchema,
+  fifaStandingListSchema,
+  fifaStandingSchema,
   fifaTeamListSchema,
   fifaTeamSchema,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/fifa-world-cup-contract';
@@ -31,6 +33,7 @@ const fixtures: Array<[file: string, path: string, adapterSchema: z.ZodType]> = 
   ['matches-2022.json', '/fifa/worldcup/v1/matches', fifaMatchListSchema],
   ['matches-2026-partial.json', '/fifa/worldcup/v1/matches', fifaMatchListSchema],
   ['matches-2026-knockout.json', '/fifa/worldcup/v1/matches', fifaMatchListSchema],
+  ['group-standings-2026.json', '/fifa/worldcup/v1/group_standings', fifaStandingListSchema],
 ];
 
 describe('BALLDONTLIE FIFA World Cup contract', () => {
@@ -53,6 +56,7 @@ describe('BALLDONTLIE FIFA World Cup contract', () => {
     ['FIFAGroup', fifaGroupSchema],
     ['FIFAStage', fifaStageSchema],
     ['FIFAMatchTeamSource', fifaMatchTeamSourceSchema],
+    ['FIFAStanding', fifaStandingSchema],
     ['Pagination', balldontliePaginationSchema],
   ])('documents every field read from %s with a type, nullability and value set the adapter accepts', (component, adapterSchema) => {
     const ours = z.toJSONSchema(adapterSchema, { io: 'input' }) as Record<string, unknown>;

@@ -5,11 +5,10 @@
 import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
+  LeagueJoinTransaction,
   LeagueMembershipRepository,
   LeagueRepository,
   LeagueSearchFilters,
-  SquadMembershipRepository,
-  SquadRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
 import type {
@@ -84,8 +83,8 @@ export interface LeagueListQuery {
 export interface LeagueServiceDeps {
   leagues: LeagueRepository;
   memberships: LeagueMembershipRepository;
-  squads?: SquadRepository;
-  squadMemberships?: SquadMembershipRepository;
+  /** Writes a new league, its commissioner and their team together (#2405). */
+  joins: LeagueJoinTransaction;
   users: UserRepository;
   prisma?: PrismaClient;
   logger?: FastifyBaseLogger;
@@ -131,24 +130,36 @@ export class LeagueService {
     // #202 — `input.createdBy` is not written to the League. It is the userId that
     // becomes the first COMMISSIONER membership below, which is the authoritative
     // record of who runs the league (§12).
-    const league = await this.deps.leagues.create({
-      leagueCode: input.leagueCode,
-      name: input.name,
-      description: input.description?.trim() || undefined,
-      isActive: true,
-      iconKey: LeagueIconKey.TROPHY,
-      // The championship's name until the commissioner renames it (#863).
-      cupName: `${input.name} Cup`,
+    // Read outside the transaction, so the request's read of the creator is shared (#2405).
+    const creator = await this.deps.users.findById(input.createdBy);
+    // One transaction (#2405): a creator whose team cannot be made leaves no league behind.
+    const { league, membership } = await this.deps.joins.run(async (repos) => {
+      const league = await repos.leagues.create({
+        leagueCode: input.leagueCode,
+        name: input.name,
+        description: input.description?.trim() || undefined,
+        isActive: true,
+        iconKey: LeagueIconKey.TROPHY,
+        // The championship's name until the commissioner renames it (#863).
+        cupName: `${input.name} Cup`,
+      });
+      const membership = await repos.leagueMemberships.create({
+        leagueId: league.id,
+        userId: input.createdBy,
+        role: LeagueRole.COMMISSIONER,
+        status: LeagueMembershipStatus.ACTIVE,
+        joinedAt: new Date(),
+      });
+      await ensureDefaultSquadForLeagueMember({
+        leagueId: league.id,
+        userId: input.createdBy,
+        squadRepo: repos.squads,
+        squadMembershipRepo: repos.squadMemberships,
+        owner: creator,
+        logger: this.logger,
+      });
+      return { league, membership };
     });
-    const membership = await this.deps.memberships.create({
-      leagueId: league.id,
-      userId: input.createdBy,
-      role: LeagueRole.COMMISSIONER,
-      status: LeagueMembershipStatus.ACTIVE,
-      joinedAt: new Date(),
-    });
-
-    await this.ensureDefaultSquad(league.id, input.createdBy);
 
     this.logger?.info({
       action: 'league.create.success',
@@ -544,26 +555,6 @@ export class LeagueService {
     const membership = await this.deps.memberships.findByLeagueAndUser(league.id, userId);
     return { league, membership };
   }
-
-  private async ensureDefaultSquad(leagueId: string, userId: string): Promise<void> {
-    if (!this.deps.squads || !this.deps.squadMemberships) {
-      this.logger?.debug({
-        action: 'league.ensureDefaultSquad.skipped',
-        data: { leagueId, userId },
-      }, 'Skipped default squad provisioning because dependencies are unavailable');
-      return;
-    }
-
-    await ensureDefaultSquadForLeagueMember({
-      leagueId,
-      userId,
-      squadRepo: this.deps.squads,
-      squadMembershipRepo: this.deps.squadMemberships,
-      users: this.deps.users,
-      logger: this.logger,
-    });
-  }
-
 }
 
 export class LeagueNotFoundError extends Error {

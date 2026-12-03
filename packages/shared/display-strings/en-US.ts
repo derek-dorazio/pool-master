@@ -95,6 +95,13 @@ export const enUS = {
       WINNER: 'Winner',
       LOSER: 'Loser',
     },
+    CompetitionFormat: {
+      INDIVIDUAL_SCORE: 'Individual stroke play',
+      INDIVIDUAL_MATCH: 'Individual match play',
+      TEAM_SCORE: 'Team stroke play',
+      TEAM_MATCH: 'Team match play',
+      OTHER: 'Unnamed or unknown format',
+    },
     SeasonSlotStatus: {
       SCHEDULED: 'Scheduled',
       IN_PROGRESS: 'In progress',
@@ -320,6 +327,7 @@ export const enUS = {
       SEEDS_PRESENT: 'Every participant seeded',
       SEATS_FILLED: 'Every bracket seat filled',
       CONTEST_SETUPS_ON: 'Contest template on',
+      FORMAT_SCORED: 'Format scored',
     },
     ReleaseCheckHold: {
       EVERY_RELEASE: 'Every release',
@@ -372,6 +380,7 @@ export const enUS = {
       SYNC_FAILED: 'Sync failed',
       CONFERENCE_UNMAPPED: 'Unknown conference',
       DIVISION_UNMAPPED: 'Unknown division',
+      SEED_GROUP_UNMAPPED: 'Unknown seed group',
       CONFERENCE_TEAMS_MISSING: 'Conference has no teams',
       PROVIDER_PLAN_HAS_NO_STATS: 'Plan has no player stats',
       BOX_SCORE_PLAYER_NOT_IN_GAME: 'Box score player not in game',
@@ -389,6 +398,7 @@ export const enUS = {
       RESULT_CHANGED_AFTER_SETTLEMENT: 'Result changed after settlement',
       EVENT_ROUNDS_UNLISTED: 'Event rounds not listed yet',
       SLOT_HAS_NO_GAMES: 'Slot ended with no games',
+      EVENT_FORMAT_NOT_SCORED: 'Event format not scored',
     },
     ProviderSyncFindingAction: {
       MAP_PARTICIPANT: 'Map participant',
@@ -1005,6 +1015,9 @@ export const enUS = {
     BRACKET_ROUND_ALREADY_PLAYED: 'This round has already been played.',
     BRACKET_ROUND_NOT_FINISHED: 'The round before has not finished yet.',
     BRACKET_SEAT_NOT_IN_SLOT: 'That seat is not in this slot.',
+    BRACKET_SEAT_GROUP_FIXED: 'That seat\'s group is set by the bracket, so it can\'t take one.',
+    BRACKET_SEAT_GROUP_REQUIRED: 'That seat takes its group with its team: set both, or clear both.',
+    BRACKET_SEAT_GROUP_SEED_TAKEN: 'Another seat already holds that seed of that group.',
     BRACKET_SEAT_TEAM_NOT_IN_GROUP: 'That team is not in the seat\'s conference.',
     BRACKET_SEAT_TEAM_NOT_IN_SEASON: 'That team is not one of the league\'s teams this season.',
     BRACKET_SEAT_TEAM_TAKEN: 'That team already holds another seat.',

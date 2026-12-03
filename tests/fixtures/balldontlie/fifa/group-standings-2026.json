@@ -1,0 +1,8 @@
+{
+  "data": [
+    { "season": { "id": 3, "year": 2026 }, "team": { "id": 15, "name": "Mexico", "abbreviation": "MEX" }, "group": { "id": 21, "name": "A" }, "position": 1, "played": 3, "won": 2, "drawn": 1, "lost": 0, "goals_for": 5, "goals_against": 1, "goal_difference": 4, "points": 7 },
+    { "season": { "id": 3, "year": 2026 }, "team": { "id": 16, "name": "Switzerland", "abbreviation": "SUI" }, "group": { "id": 21, "name": "A" }, "position": 2, "played": 3, "won": 1, "drawn": 1, "lost": 1, "goals_for": 3, "goals_against": 3, "goal_difference": 0, "points": 4 },
+    { "season": { "id": 3, "year": 2026 }, "team": { "id": 33, "name": "Spain", "abbreviation": "ESP" }, "group": { "id": 22, "name": "B" }, "position": 1, "played": 3, "won": 3, "drawn": 0, "lost": 0, "goals_for": 8, "goals_against": 1, "goal_difference": 7, "points": 9 },
+    { "season": { "id": 3, "year": 2026 }, "team": { "id": 23, "name": "Morocco", "abbreviation": "MAR" }, "group": { "id": 22, "name": "B" }, "position": 3, "played": 3, "won": 1, "drawn": 0, "lost": 2, "goals_for": 2, "goals_against": 4, "goal_difference": -2, "points": 3 }
+  ]
+}

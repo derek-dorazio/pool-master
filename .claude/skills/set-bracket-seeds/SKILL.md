@@ -83,6 +83,31 @@ inferred*).
    to the 7 seat, its loser and the 9-10 winner to the third game, that game's winner to the 8
    seat. Seat seeds 7 to 10 of each conference before the play-in, as for any seeded seat; leave
    the main round's 7 and 8 seats empty, since the play-in fills them. Set links only to correct one.
+   **The FIFA World Cup.** The round of 32's 32 seats are laid out in FIFA's published pairings,
+   numbered in our bracket order so match 2n-1's and 2n's winners meet in the round of 16. Press
+   **Load seeds from provider** once FIFA's group stage is over: it seats each group's winner
+   and runner-up from the feed's group standings, reading the feed's group through its mapping
+   row (a group value with no row seats nothing and raises `SEED_GROUP_UNMAPPED`: raise it with
+   the owner, a migration adds the row). Which eight thirds qualify, and which seat each takes,
+   is FIFA's: read it from FIFA's published round of 32, never work it out from the standings or
+   FIFA's table of combinations. A third's seat shows `groupSetPerSeason: true` and takes its group
+   with its team: `{ seatId, participantId, seedGroupId }` (422 BRACKET_SEAT_GROUP_REQUIRED for one
+   without the other, BRACKET_SEAT_GROUP_SEED_TAKEN for a second third of one group,
+   BRACKET_SEAT_GROUP_FIXED for a group on any other seat). In the Seeds dialog a third's seat has a
+   group picker beside its team. Read FIFA's bracket by its match numbers through this table;
+   FIFA's numbers are in no key:
+
+   | Ours | FIFA | Pairing | Ours | FIFA | Pairing |
+   |---|---|---|---|---|---|
+   | 1 | 74 | 1E v a third | 9 | 76 | 1C v 2F |
+   | 2 | 77 | 1I v a third | 10 | 78 | 2E v 2I |
+   | 3 | 73 | 2A v 2B | 11 | 79 | 1A v a third |
+   | 4 | 75 | 1F v 2C | 12 | 80 | 1L v a third |
+   | 5 | 83 | 2K v 2L | 13 | 86 | 1J v 2H |
+   | 6 | 84 | 1H v 2J | 14 | 88 | 2D v 2G |
+   | 7 | 81 | 1D v a third | 15 | 85 | 1B v a third |
+   | 8 | 82 | 1G v a third | 16 | 87 | 1K v a third |
+
 4. **Load the bracket.** The bracket is built from the seats on the event's next field sync; with
    no event yet, the league's next events sync places the first round by the seats and makes the
    event. Run Sync now to load it at once.

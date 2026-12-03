@@ -58,6 +58,8 @@ export type {
   LeaguePlanChange,
   MembershipRepositories,
   MembershipTransaction,
+  LeagueJoinRepositories,
+  LeagueJoinTransaction,
   ParticipantProviderMappingRepository,
   ProviderMappingScope,
   ParticipantFeedId,
@@ -114,7 +116,7 @@ export type {
   SportEventRoundMatchWrite,
 } from './match-ports';
 export type { SlotTiebreakerGame, SlotTiebreakerRepository, SlotTiebreakerState, SlotTiebreakerWrite } from './slot-tiebreaker-ports';
-export type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketRound, EventBracketSeats, EventSeedGroup, PlayInMatchAdvances, PlayInSeatPickVoids, SeasonSeatTeam, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView } from './bracket-seat-ports';
+export type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketRound, EventBracketSeats, EventSeedGroup, PlayInMatchAdvances, PlayInSeatPickVoids, SeasonSeatGroup, SeasonSeatTeam, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView } from './bracket-seat-ports';
 export type { SlotStatusRepository, SlotStatusSetBy, SlotStatusState } from './slot-status-ports';
 export type {
   ParticipantMatchQuery,

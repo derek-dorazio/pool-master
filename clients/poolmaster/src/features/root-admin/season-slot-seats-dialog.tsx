@@ -7,7 +7,7 @@ import { throwApiError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
-import { groupNameChanges, groupNameValuesOf, namedGroupsOf, seatChanges, seatLabel, seatValuesOf, type GroupNameValues, type SeatValues } from './season-slot-seats-form';
+import { groupNameChanges, groupNameValuesOf, namedGroupsOf, seatChanges, seatGroupValuesOf, seatLabel, seatValuesOf, type GroupNameValues, type SeatGroupValues, type SeatValues } from './season-slot-seats-form';
 
 const logger = getLogger().child({ feature: 'root-admin-season-slot-seats' });
 
@@ -18,7 +18,8 @@ const logger = getLogger().child({ feature: 'root-admin-season-slot-seats' });
  * published bracket. Once the slot's event is released the seats are read-only. Set before the
  * postseason's event exists, they let the sync place its first round; once the event exists, its
  * bracket follows on its next field sync. A region named afresh each Season (March Madness's) takes
- * its name here too, and can be corrected even after release (10h.2f).
+ * its name here too, and can be corrected even after release (10h.2f). A seat whose group the
+ * Season sets (a World Cup third's) takes its group beside its team (10h.3a).
  */
 export function SeasonSlotSeatsDialog({
   invalidates,
@@ -40,15 +41,18 @@ export function SeasonSlotSeatsDialog({
   const currentNames = groupNameValuesOf(seats);
   const namesForm = useForm<GroupNameValues>({ values: currentNames });
   const nameValues = namesForm.watch();
+  const currentGroups = seatGroupValuesOf(seats);
+  const groupsForm = useForm<SeatGroupValues>({ values: currentGroups });
+  const groupValues = groupsForm.watch();
 
   const saveMutation = useInvalidatingMutation({
-    mutationFn: async ({ values, names }: { values: SeatValues; names: GroupNameValues }) => {
+    mutationFn: async ({ values, names, groups }: { values: SeatValues; names: GroupNameValues; groups: SeatGroupValues }) => {
       const nameWrites = groupNameChanges(names, currentNames);
       if (nameWrites.length > 0) {
         const response = await setSeasonSeedGroupNames({ path: { seasonSlotId: seats.seasonSlotId }, body: { names: nameWrites } });
         if (!response.data?.groups) throwApiError(response.error, 'The region names response is missing data.');
       }
-      const seatWrites = seats.editable ? seatChanges(values, current) : [];
+      const seatWrites = seats.editable ? seatChanges(values, current, groups, currentGroups) : [];
       if (seatWrites.length > 0) {
         const response = await setSeasonSlotBracketSeats({ path: { seasonSlotId: seats.seasonSlotId }, body: { seats: seatWrites } });
         if (!response.data?.slot) throwApiError(response.error, 'The bracket seats response is missing data.');
@@ -73,14 +77,14 @@ export function SeasonSlotSeatsDialog({
 
   return (
     <FormModal
-      canSave={(seats.editable && form.formState.isDirty && seatChanges(form.getValues(), current).length > 0)
+      canSave={(seats.editable && seatChanges(form.watch(), current, groupValues, currentGroups).length > 0)
         || groupNameChanges(nameValues, currentNames).length > 0}
       error={saveMutation.error ?? loadMutation.error}
       errorFallback="We could not save the seeds."
       isPending={saveMutation.isPending || loadMutation.isPending}
       onCancel={onClose}
       onOpenChange={(open) => !open && onClose()}
-      onSave={() => void form.handleSubmit((values) => saveMutation.mutate({ values, names: namesForm.getValues() }))()}
+      onSave={() => void form.handleSubmit((values) => saveMutation.mutate({ values, names: namesForm.getValues(), groups: groupsForm.getValues() }))()}
       open
       pendingLabel="Saving..."
       saveLabel="Save seeds"
@@ -114,10 +118,18 @@ export function SeasonSlotSeatsDialog({
         ))}
         {seats.seats.map((seat) => (
           <FormField key={seat.id} label={seatLabel(seat, seat.seedGroupId === null ? undefined : groupOf.get(seat.seedGroupId))}>
-            <Select data-testid={`${testId}-seat-${seat.id}`} disabled={!seats.editable} {...form.register(seat.id)}>
-              <option value="">Empty</option>
-              {seats.teams.map((team) => <option key={team.participantId} value={team.participantId}>{team.name}</option>)}
-            </Select>
+            <div className="grid gap-2">
+              {seat.groupSetPerSeason && (
+                <Select aria-label="Group" data-testid={`${testId}-seat-group-${seat.id}`} disabled={!seats.editable} {...groupsForm.register(seat.id)}>
+                  <option value="">No group</option>
+                  {seats.groups.map((group) => <option key={group.id} value={group.id}>{group.shownName}</option>)}
+                </Select>
+              )}
+              <Select data-testid={`${testId}-seat-${seat.id}`} disabled={!seats.editable} {...form.register(seat.id)}>
+                <option value="">Empty</option>
+                {seats.teams.map((team) => <option key={team.participantId} value={team.participantId}>{team.name}</option>)}
+              </Select>
+            </div>
           </FormField>
         ))}
       </div>

@@ -280,10 +280,12 @@ jobs:
   # `jest --shard` splits by test file; every file must pass alone in either shard, which is
   # the isolation rules/testing-rules.md §9A already requires. `service-integration-tests`
   # below is the single verdict for branch protection and the deploy chain.
+  # 25 minutes since #2430: shard 4 had reached the old 20-minute limit with every suite
+  # passed; rebalancing into a fifth shard is #2441.
   service-integration-test-shards:
     name: service-integration-tests (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:

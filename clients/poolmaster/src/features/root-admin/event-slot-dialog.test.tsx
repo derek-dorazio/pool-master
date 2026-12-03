@@ -181,8 +181,8 @@ describe('EventSlotDialog, a postseason slot\'s seeds', () => {
     groups: [{ id: 'west', name: 'West', conferenceId: 'conf-west' }],
     teams: [{ participantId: 'p-owls', name: 'Owls' }, { participantId: 'p-hawks', name: 'Hawks' }],
     seats: [
-      { id: 'seat-1', seedGroupId: 'west', seed: 1, matchNumber: 1, participantId: 'p-owls' },
-      { id: 'seat-2', seedGroupId: 'west', seed: 2, matchNumber: 1, participantId: null },
+      { id: 'seat-1', seedGroupId: 'west', groupSetPerSeason: false, seed: 1, matchNumber: 1, participantId: 'p-owls' },
+      { id: 'seat-2', seedGroupId: 'west', groupSetPerSeason: false, seed: 2, matchNumber: 1, participantId: null },
     ],
   });
 
@@ -232,7 +232,7 @@ describe('EventSlotDialog, a postseason slot\'s seeds', () => {
     const slot = seats(true);
     getSeatsMock.mockImplementation(() => ({ data: { slot: {
       ...slot,
-      seats: [...slot.seats, { id: 'seat-3', seedGroupId: 'east', seed: 1, matchNumber: 2, participantId: null }],
+      seats: [...slot.seats, { id: 'seat-3', seedGroupId: 'east', groupSetPerSeason: false, seed: 1, matchNumber: 2, participantId: null }],
     } } }));
     listTiebreakersMock.mockImplementation(() => ({ data: { slots: [] } }));
     renderDialog(SEMIFINAL);

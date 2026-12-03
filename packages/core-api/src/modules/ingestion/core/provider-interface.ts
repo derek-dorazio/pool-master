@@ -10,7 +10,7 @@
  * result with Zod and persists it through the event's scoring family.
  */
 
-import type { MatchSide, ProviderCode, ProviderEventIdKind, ProviderEventScope, SportEventParticipantStatus, ProviderSlotPlay, ProviderSession, Sport, SportStat } from '@poolmaster/shared/domain';
+import type { CompetitionFormat, MatchSide, ProviderCode, ProviderEventIdKind, ProviderEventScope, SportEventParticipantStatus, ProviderSlotPlay, ProviderSession, Sport, SportStat } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import { JobErrorType } from '@poolmaster/shared/domain';
 
@@ -230,6 +230,12 @@ export interface SportEvent {
    * Rounds; the provider lists all it has, and never chooses. Left out where it lists none.
    */
   sessions?: ProviderSession[];
+  /**
+   * How the event is decided, where the provider names it (#2430): BALLDONTLIE's PGA `format_type`.
+   * Left out by a feed that names none; an event of a format its league's provider mapping does
+   * not score is neither offered nor released.
+   */
+  format?: CompetitionFormat;
 }
 
 export interface SportEventDetail extends SportEvent {
@@ -322,6 +328,11 @@ export interface ProviderPlayerGameStats {
 export interface ProviderPlayoffSeed {
   externalId: string;
   seed: number;
+  /**
+   * The feed's own value for the group the seed is in (10h.3a, a World Cup group's "A"), which a
+   * seed group's provider mapping row reads; null for a league whose seeds have no groups.
+   */
+  groupValue: string | null;
 }
 
 /** One player of a provider league's roster (#2025), as the feed sends them. */

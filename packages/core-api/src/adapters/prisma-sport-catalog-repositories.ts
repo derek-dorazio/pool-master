@@ -72,7 +72,7 @@ import type {
   SportLeagueProviderMapping,
   SportLeagueSeasonSlot,
   SlotPricing,
-  SlotTierSettings,
+  SlotTierSettings, CompetitionFormat
 } from '@poolmaster/shared/domain';
 import { chooseTierSetSlot, chooseTierSetSlots, compareCoveredSlots, TIER_SET_CONTEST_TYPES, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, providerCodeOfSourceId, providerSourceIdOf, requireProviderCodeOfSourceId, slotPeriodsOf, SeasonSlotStatus, slotTierLayoutOf, SportEventParticipantStatus, STARTED_SEASON_SLOT_STATUSES, seatsHoldingRelease, SportEventStatus, ValuationSource } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
@@ -426,6 +426,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
           name: input.name,
           venue: input.venue ?? null,
           location: input.location ?? null,
+          format: input.format ?? null,
           startDate: input.startDate,
           endDate: input.endDate ?? null,
           status: input.status,
@@ -490,6 +491,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
         ...(updates.name !== undefined && { name: updates.name }),
         ...(updates.venue !== undefined && { venue: updates.venue }),
         ...(updates.location !== undefined && { location: updates.location }),
+        ...(updates.format !== undefined && { format: updates.format }),
         ...(updates.startDate !== undefined && { startDate: updates.startDate }),
         ...(updates.endDate !== undefined && { endDate: updates.endDate }),
         ...(updates.autoLifecycleEnabled !== undefined && { autoLifecycleEnabled: updates.autoLifecycleEnabled }),
@@ -667,8 +669,8 @@ export class PrismaSportEventRepository implements SportEventRepository {
     return numbers;
   }
 
-  async findReleaseFacts(event: { id: string; sportLeagueId: string; pairsBySeed: boolean }): Promise<SportEventReleaseFacts> {
-    const [scheduledRoundCount, setups, seats] = await Promise.all([
+  async findReleaseFacts(event: { id: string; sportLeagueId: string; pairsBySeed: boolean; format: CompetitionFormat | null }): Promise<SportEventReleaseFacts> {
+    const [scheduledRoundCount, setups, seats, scoredFormatRows] = await Promise.all([
       this.prisma.sportEventRound.count({ where: { sportEventId: event.id } }),
       // The setups a commissioner could make a contest on the event from: every setup belongs to one
       // sport league (#1825), a few dozen at most. Each with how many of its slots the event plays,
@@ -683,7 +685,11 @@ export class PrismaSportEventRepository implements SportEventRepository {
       // The Season seats on the event's slots (#2182): a postseason has a few dozen at most.
       this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findMany({
         where: { seasonSlot: { eventSlot: { sportEventId: event.id } } },
-        select: { id: true, sportLeagueSeasonCompetitionSlotId: true, matchNumber: true, startingSideNumber: true, seasonTeamId: true },
+        select: { id: true, sportLeagueSeasonCompetitionSlotId: true, seedGroupId: true, seed: true, matchNumber: true, startingSideNumber: true, seasonTeamId: true },
+      }),
+      // The format the feed names, among those its sport league's selected provider scores (#2430).
+      event.format === null ? Promise.resolve(null) : this.prisma.sportLeagueProviderMappingScoredFormat.count({
+        where: { format: event.format, sportLeagueProviderMapping: { selectedBy: { is: { id: event.sportLeagueId } } } },
       }),
     ]);
     const contestSetupCount = setups.length;
@@ -695,7 +701,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
       select: PLAY_IN_LINK_SELECT,
     });
     const emptySeatCount = seats.length === 0 ? null : seatsHoldingRelease(
-      seats.map((seat) => ({ seatId: seat.id, slotId: seat.sportLeagueSeasonCompetitionSlotId, matchNumber: seat.matchNumber, startingSideNumber: seat.startingSideNumber, participantId: seat.seasonTeamId })),
+      seats.map((seat) => ({ seatId: seat.id, slotId: seat.sportLeagueSeasonCompetitionSlotId, seedGroupId: seat.seedGroupId, seed: seat.seed, matchNumber: seat.matchNumber, startingSideNumber: seat.startingSideNumber, participantId: seat.seasonTeamId })),
       links.map(toPlayInLink),
     );
     // A seated event's groups that take a name each Season and have none in the event's (10h.2f).
@@ -710,7 +716,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
     const unseededParticipantCount = event.pairsBySeed && emptySeatCount === null
       ? await this.prisma.sportEventParticipant.count({ where: { sportEventId: event.id, status: SportEventParticipantStatus.ACTIVE, seedNumber: null, ...FIELD_ROWS } })
       : 0;
-    return { scheduledRoundCount, contestSetupCount, rosterSetupCount, unseededParticipantCount, emptySeatCount, unnamedSeedGroups: unnamedSeedGroups.map((group) => group.name) };
+    return { scheduledRoundCount, contestSetupCount, rosterSetupCount, unseededParticipantCount, emptySeatCount, unnamedSeedGroups: unnamedSeedGroups.map((group) => group.name), formatScored: scoredFormatRows === null ? null : scoredFormatRows > 0 };
   }
 
   async findAutoReleaseCandidates(now: Date, horizon: Date): Promise<SportEventAutoReleaseCandidate[]> {
@@ -1669,6 +1675,7 @@ function toSportEvent(row: Prisma.SportEventGetPayload<{ include: typeof SPORT_E
     name: row.name,
     venue: row.venue ?? undefined,
     location: row.location ?? undefined,
+    ...(row.format !== null && { format: row.format }),
     startDate: row.startDate,
     endDate: row.endDate ?? undefined,
     status: row.status,
