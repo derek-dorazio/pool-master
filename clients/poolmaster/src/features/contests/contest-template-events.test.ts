@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { ContestType } from '@poolmaster/shared/domain';
-import { contestEventsFor } from './contest-template-events';
-import { buildSportEvent, openingsBeforeStart, openingsUnderWay } from './test/contest-admin-fixtures';
+import type { SportEventDto } from '@/lib/api';
+import { contestEventsForTemplate } from './contest-template-events';
+import { buildSportEvent, openingsBeforeStart, openingsUnderWay, templateSlotFixture } from './test/contest-admin-fixtures';
+
+/** The events a template of the contest type covering every event's slot is offered on. */
+function contestEventsFor(events: readonly SportEventDto[], contestType: ContestType) {
+  return contestEventsForTemplate(events.map((event) => ({ ...event, slotDefinitionIds: ['slot-any'] })), { slots: [templateSlotFixture('slot-any')], contestType });
+}
 
 // Contest setup lists an event under a format exactly when the API's opening for it is OPEN
 // (#1929): the page works out nothing from the event's status or readiness itself.

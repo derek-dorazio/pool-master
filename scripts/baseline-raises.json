@@ -2204,6 +2204,12 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "suggestContestName",
+      "now": 0,
+      "reason": "retired by #2020 (19.3b)"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "AGAINST_THE_SPREAD_HINT",
       "now": 0,
       "reason": "retired by #2018"
