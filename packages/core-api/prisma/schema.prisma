@@ -631,6 +631,7 @@ enum PrismaProviderSyncFindingKind {
   EVENT_ROUNDS_UNLISTED
   SLOT_HAS_NO_GAMES
   EVENT_FORMAT_NOT_SCORED
+  COVERED_EVENT_UNLISTED
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
