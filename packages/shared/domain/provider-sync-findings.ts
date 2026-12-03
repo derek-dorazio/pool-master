@@ -139,6 +139,7 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.SLOT_HAS_NO_GAMES]: [],
   [ProviderSyncFindingKind.CHAMPION_UNDETERMINED]: [],
   [ProviderSyncFindingKind.CHAMPION_CHANGED]: [],
+  [ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED]: [],
 };
 
 /** A subject column that names one of our own rows (#2347), as opposed to what the feed sent. */
@@ -195,6 +196,7 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.SLOT_HAS_NO_GAMES]: ['seasonSlotId'],
   [ProviderSyncFindingKind.CHAMPION_UNDETERMINED]: ['seasonSlotId'],
   [ProviderSyncFindingKind.CHAMPION_CHANGED]: ['seasonSlotId'],
+  [ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED]: [],
 };
 
 /**

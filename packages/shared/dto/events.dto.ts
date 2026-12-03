@@ -3,6 +3,7 @@ import { registerSchema } from './schema-registry';
 import {
   ProviderCode,
   AutoReleaseCheckOutcome,
+  CompetitionFormat,
   ContestOpening,
   ContestOpeningReason,
   ContestStatus,
@@ -82,6 +83,7 @@ export const ReleaseCheckDtoSchema = z.discriminatedUnion('key', [
     unnamedSeedGroups: z.array(z.string()).describe('The seed groups that take a name each Season (a March Madness region) and have none this Season, by the group\'s own name ("Region 1").'),
   }), 'SEATS_FILLED, only on an event whose Season\'s postseason has bracket seats, once its field is loaded: how many seats hold no team, and which seed groups still need this Season\'s name; no empty seat and no unnamed group passes. The feed fills a seat where it sends seeds and a root admin fills the rest. It holds every release inside its sport league\'s automatic release window before the next slot to start, and is a warning before then.'),
   releaseCheck(ReleaseCheckKey.CONTEST_SETUPS_ON, z.number().int(), 'CONTEST_SETUPS_ON: how many active contest setups the event\'s sport league offers; at least one passes.'),
+  releaseCheck(ReleaseCheckKey.FORMAT_SCORED, z.enum(CompetitionFormat), 'FORMAT_SCORED, only on an event whose feed names how it is decided: that format; it passes when the sport league\'s provider scores it. It holds every release: an event we cannot score is never released.'),
 ]).describe('One ready check of a draft event\'s release, keyed by which check it is.');
 export type ReleaseCheckDto = z.infer<typeof ReleaseCheckDtoSchema>;
 

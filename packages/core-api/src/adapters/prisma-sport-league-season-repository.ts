@@ -17,7 +17,7 @@ import type {
   TestSeasonSlotCreate,
   TestSlotCreateResult,
 } from '@poolmaster/shared/db';
-import { SportEventStatus, type SlotNamePattern, type SportLeagueSeason, type SyncSeasonSlot } from '@poolmaster/shared/domain';
+import { SportEventStatus, type CompetitionFormat, type SlotNamePattern, type SportLeagueSeason, type SyncSeasonSlot } from '@poolmaster/shared/domain';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
@@ -248,6 +248,14 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       orderBy: { providerSessionType: 'asc' },
     });
     return rows.map((row) => row.providerSessionType);
+  }
+
+  async findScoredFormats(sportLeagueProviderMappingId: string): Promise<CompetitionFormat[]> {
+    const rows = await this.prisma.sportLeagueProviderMappingScoredFormat.findMany({
+      where: { sportLeagueProviderMappingId },
+      select: { format: true },
+    });
+    return rows.map((row) => row.format);
   }
 
   async findEventSessionTypes(sportEventId: string): Promise<string[]> {

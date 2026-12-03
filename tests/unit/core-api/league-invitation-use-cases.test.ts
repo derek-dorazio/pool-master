@@ -418,7 +418,7 @@ describe('InvitationService — accepting', () => {
     expect(world.membershipOf(league.id, commissioner.id)?.role).toBe(LeagueRole.COMMISSIONER);
   });
 
-  it('brings a removed member back as an ACTIVE MEMBER on their original, reactivated team', async () => {
+  it('brings a removed member back as an ACTIVE MEMBER on their original, reactivated team, dated by this join on both memberships', async () => {
     const { world, commissioner, league, service } = setup();
     const former = world.addUser({ email: 'invitee@example.com' });
     const { membership, squad } = world.addMember({ league, user: former, role: LeagueRole.COMMISSIONER });
@@ -426,6 +426,9 @@ describe('InvitationService — accepting', () => {
     const formerSquadMembership = expectDefined(world.squadMembershipOf(league.id, former.id));
     world.tables.squadMemberships.patch(formerSquadMembership.id, { status: SquadMembershipStatus.INACTIVE });
     world.tables.squads.patch(squad.id, { isActive: false });
+    const firstJoin = new Date('2024-03-01T12:00:00.000Z');
+    world.tables.memberships.patch(membership.id, { joinedAt: firstJoin });
+    world.tables.squadMemberships.patch(formerSquadMembership.id, { joinedAt: firstJoin });
     const invitation = seedInvitation(world, league, commissioner);
 
     const rejoined = await service.acceptInvitation(invitation.inviteCode, former.id);
@@ -440,6 +443,9 @@ describe('InvitationService — accepting', () => {
       status: SquadMembershipStatus.ACTIVE,
     });
     expect(world.tables.squads.get(squad.id)?.isActive).toBe(true);
+    // The latest join (#2408): the commissioners' join email counts a rejoin as today's join.
+    expect(world.membershipOf(league.id, former.id)?.joinedAt.getTime()).toBeGreaterThan(firstJoin.getTime());
+    expect(world.squadMembershipOf(league.id, former.id)?.joinedAt.getTime()).toBeGreaterThan(firstJoin.getTime());
   });
 
   it('marks a past-expiry invitation EXPIRED and refuses it with LEAGUE_INVITATION_EXPIRED, then keeps refusing it', async () => {

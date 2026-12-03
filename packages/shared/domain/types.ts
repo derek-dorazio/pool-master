@@ -136,7 +136,8 @@ export interface SquadOwnerInvitation extends DomainEntity {
   email: string;
   inviteCode: string;
   status: SquadOwnerInvitationStatus;
-  invitedBy: string;
+  /** Who sent it; null once that account is deleted. */
+  invitedBy: string | null;
   expiresAt?: Date;
   acceptedAt?: Date;
   acceptedBy?: string;
@@ -152,7 +153,8 @@ export interface LeagueInvitation extends DomainEntity {
   status: InvitationStatus;
   maxUses: number;
   currentUses: number;
-  invitedBy: string;
+  /** Who sent it; null once that account is deleted. */
+  invitedBy: string | null;
   expiresAt?: Date;
   acceptedAt?: Date;
   acceptedBy?: string;

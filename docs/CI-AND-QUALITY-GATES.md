@@ -106,7 +106,8 @@ with a ten-minute floor:
 | `changes`, `all-contract-gates`, `service-lint-typecheck`, `service-unit-tests`, `schema-migration-drift`, `service-build`, `service-mock-provider-build`, health-issue jobs | under 2 min | 10 |
 | `poolmaster-unit-tests` | 2 min | 15 |
 | `service-image-smoke` | not yet measured | 15 |
-| `service-integration-tests (1/4)`–`(4/4)` and `service-functional-api-tests (1/3)`–`(3/3)` shards | 5.5–7.5 min (functional 1/2 took 10.5 when there were two shards, 2026-11-12) | 20 |
+| `service-integration-tests (1/4)`–`(4/4)` shards | up to 20 min by 2026-12-03 (migration tests of about 20 s each; shard 4 hit the old 20-minute limit with every suite passed) | 25 |
+| `service-functional-api-tests (1/3)`–`(3/3)` shards | 5.5–7.5 min (functional 1/2 took 10.5 when there were two shards, 2026-11-12) | 20 |
 | `poolmaster-browser-e2e-local` | 4–9 min | 25 |
 | `poolmaster-build` | 1–12 min | 30 |
 | `deploy-publish-images` | 4–5 min | 20 |

@@ -6536,8 +6536,8 @@ export interface components {
             maxUses: number;
             /** @description How many times the invitation has already been accepted. */
             currentUses: number;
-            /** @description User ID of the commissioner or actor that issued the invite. */
-            invitedBy: string;
+            /** @description User ID of the commissioner or actor that issued the invite; null once that account is deleted. */
+            invitedBy: string | null;
             /**
              * Format: date-time
              * @description When the invite stops being valid, if it expires.
@@ -7227,8 +7227,8 @@ export interface components {
                 maxUses: number;
                 /** @description How many times the invitation has already been accepted. */
                 currentUses: number;
-                /** @description User ID of the commissioner or actor that issued the invite. */
-                invitedBy: string;
+                /** @description User ID of the commissioner or actor that issued the invite; null once that account is deleted. */
+                invitedBy: string | null;
                 /**
                  * Format: date-time
                  * @description When the invite stops being valid, if it expires.
@@ -7293,8 +7293,8 @@ export interface components {
                 maxUses: number;
                 /** @description How many times the invitation has already been accepted. */
                 currentUses: number;
-                /** @description User ID of the commissioner or actor that issued the invite. */
-                invitedBy: string;
+                /** @description User ID of the commissioner or actor that issued the invite; null once that account is deleted. */
+                invitedBy: string | null;
                 /**
                  * Format: date-time
                  * @description When the invite stops being valid, if it expires.
@@ -7355,8 +7355,8 @@ export interface components {
                 maxUses: number;
                 /** @description How many times the invitation has already been accepted. */
                 currentUses: number;
-                /** @description User ID of the commissioner or actor that issued the invite. */
-                invitedBy: string;
+                /** @description User ID of the commissioner or actor that issued the invite; null once that account is deleted. */
+                invitedBy: string | null;
                 /**
                  * Format: date-time
                  * @description When the invite stops being valid, if it expires.
@@ -7417,8 +7417,8 @@ export interface components {
                 maxUses: number;
                 /** @description How many times the invitation has already been accepted. */
                 currentUses: number;
-                /** @description User ID of the commissioner or actor that issued the invite. */
-                invitedBy: string;
+                /** @description User ID of the commissioner or actor that issued the invite; null once that account is deleted. */
+                invitedBy: string | null;
                 /**
                  * Format: date-time
                  * @description When the invite stops being valid, if it expires.
@@ -7520,8 +7520,11 @@ export interface components {
             inviteCode: string;
             /** @enum {string} */
             status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
-            /** Format: uuid */
-            invitedBy: string;
+            /**
+             * Format: uuid
+             * @description Who sent it; null once that account is deleted.
+             */
+            invitedBy: string | null;
             /** Format: uuid */
             acceptedBy?: string | null;
             /**
@@ -7569,8 +7572,11 @@ export interface components {
                 inviteCode: string;
                 /** @enum {string} */
                 status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
-                /** Format: uuid */
-                invitedBy: string;
+                /**
+                 * Format: uuid
+                 * @description Who sent it; null once that account is deleted.
+                 */
+                invitedBy: string | null;
                 /** Format: uuid */
                 acceptedBy?: string | null;
                 /**
@@ -7618,8 +7624,11 @@ export interface components {
                 inviteCode: string;
                 /** @enum {string} */
                 status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
-                /** Format: uuid */
-                invitedBy: string;
+                /**
+                 * Format: uuid
+                 * @description Who sent it; null once that account is deleted.
+                 */
+                invitedBy: string | null;
                 /** Format: uuid */
                 acceptedBy?: string | null;
                 /**
@@ -9824,7 +9833,7 @@ export interface components {
                         id: string;
                     };
                     /** @description The ready checks that held it, in check order. */
-                    failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON")[];
+                    failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON" | "FORMAT_SCORED")[];
                 }[];
             })[];
             /** @description The first to last event of its event year under way now; between seasons, of the next one to start; with no next one known, of the latest one. Cancelled events are left out. Null while it has no events. */
@@ -9949,7 +9958,7 @@ export interface components {
                             id: string;
                         };
                         /** @description The ready checks that held it, in check order. */
-                        failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON")[];
+                        failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON" | "FORMAT_SCORED")[];
                     }[];
                 })[];
                 /** @description The first to last event of its event year under way now; between seasons, of the next one to start; with no next one known, of the latest one. Cancelled events are left out. Null while it has no events. */
@@ -10108,7 +10117,7 @@ export interface components {
                 /** @enum {string} */
                 outcome: "RELEASED" | "HELD";
                 /** @description The ready checks that held it, in check order; empty when released. */
-                failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON")[];
+                failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON" | "FORMAT_SCORED")[];
             } | null;
             /** @description How many participants its field holds; null until a field loads. */
             fieldSize: number | null;
@@ -10189,7 +10198,7 @@ export interface components {
                         id: string;
                     };
                     /** @description The ready checks that held it, in check order. */
-                    failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON")[];
+                    failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON" | "FORMAT_SCORED")[];
                 }[];
             })[];
             /**
@@ -10247,7 +10256,7 @@ export interface components {
                     /** @enum {string} */
                     outcome: "RELEASED" | "HELD";
                     /** @description The ready checks that held it, in check order; empty when released. */
-                    failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON")[];
+                    failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON" | "FORMAT_SCORED")[];
                 } | null;
                 /** @description How many participants its field holds; null until a field loads. */
                 fieldSize: number | null;
@@ -10328,7 +10337,7 @@ export interface components {
                             id: string;
                         };
                         /** @description The ready checks that held it, in check order. */
-                        failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON")[];
+                        failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON" | "FORMAT_SCORED")[];
                     }[];
                 })[];
                 /**
@@ -10479,7 +10488,7 @@ export interface components {
                         id: string;
                     };
                     /** @description The ready checks that held it, in check order. */
-                    failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON")[];
+                    failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON" | "FORMAT_SCORED")[];
                 }[];
             })[];
             /**
@@ -10652,7 +10661,7 @@ export interface components {
                             id: string;
                         };
                         /** @description The ready checks that held it, in check order. */
-                        failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON")[];
+                        failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON" | "FORMAT_SCORED")[];
                     }[];
                 })[];
                 /**
@@ -12384,6 +12393,21 @@ export interface components {
             holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
             /** @description CONTEST_SETUPS_ON: how many active contest setups the event's sport league offers; at least one passes. */
             value: number;
+        } | {
+            /** @enum {string} */
+            key: "FORMAT_SCORED";
+            /** @description Whether the check passed. */
+            passed: boolean;
+            /**
+             * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+             * @enum {string}
+             */
+            holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
+            /**
+             * @description FORMAT_SCORED, only on an event whose feed names how it is decided: that format; it passes when the sport league's provider scores it. It holds every release: an event we cannot score is never released.
+             * @enum {string}
+             */
+            value: "INDIVIDUAL_SCORE" | "INDIVIDUAL_MATCH" | "TEAM_SCORE" | "TEAM_MATCH" | "OTHER";
         };
         /** @description Whether one contest type can start a contest on the event now, and why not. */
         SportEventContestOpeningDto: {
@@ -12416,7 +12440,7 @@ export interface components {
              */
             outcome: "RELEASED" | "HELD";
             /** @description The ready checks that held it, in check order; empty when RELEASED. */
-            failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON")[];
+            failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON" | "FORMAT_SCORED")[];
         };
         /** @description The provider's id for an event, written by the events sync when it created the event from the provider's schedule. (Admin-only: operational detail no member surface reads.) */
         SportEventProviderMappingDto: {
@@ -12929,6 +12953,21 @@ export interface components {
                 holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
                 /** @description CONTEST_SETUPS_ON: how many active contest setups the event's sport league offers; at least one passes. */
                 value: number;
+            } | {
+                /** @enum {string} */
+                key: "FORMAT_SCORED";
+                /** @description Whether the check passed. */
+                passed: boolean;
+                /**
+                 * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+                 * @enum {string}
+                 */
+                holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
+                /**
+                 * @description FORMAT_SCORED, only on an event whose feed names how it is decided: that format; it passes when the sport league's provider scores it. It holds every release: an event we cannot score is never released.
+                 * @enum {string}
+                 */
+                value: "INDIVIDUAL_SCORE" | "INDIVIDUAL_MATCH" | "TEAM_SCORE" | "TEAM_MATCH" | "OTHER";
             })[] | null;
             /** @description The latest automatic release try, as the sweep stored it, so a page shows the last try without judging the checks again. Null until the first try, and once a root admin releases the event by hand. The checks as they stand now are releaseChecks. (Admin-only: operational detail no member surface reads.) */
             lastAutoReleaseCheck: {
@@ -12943,7 +12982,7 @@ export interface components {
                  */
                 outcome: "RELEASED" | "HELD";
                 /** @description The ready checks that held it, in check order; empty when RELEASED. */
-                failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON")[];
+                failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON" | "FORMAT_SCORED")[];
             } | null;
             /** @description The root admin's counts: release readiness and the contest count across every league. Null for anyone but a root admin, whose reads alone count them. */
             adminCounts: {
@@ -13422,6 +13461,21 @@ export interface components {
                     holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
                     /** @description CONTEST_SETUPS_ON: how many active contest setups the event's sport league offers; at least one passes. */
                     value: number;
+                } | {
+                    /** @enum {string} */
+                    key: "FORMAT_SCORED";
+                    /** @description Whether the check passed. */
+                    passed: boolean;
+                    /**
+                     * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+                     * @enum {string}
+                     */
+                    holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
+                    /**
+                     * @description FORMAT_SCORED, only on an event whose feed names how it is decided: that format; it passes when the sport league's provider scores it. It holds every release: an event we cannot score is never released.
+                     * @enum {string}
+                     */
+                    value: "INDIVIDUAL_SCORE" | "INDIVIDUAL_MATCH" | "TEAM_SCORE" | "TEAM_MATCH" | "OTHER";
                 })[] | null;
                 /** @description The latest automatic release try, as the sweep stored it, so a page shows the last try without judging the checks again. Null until the first try, and once a root admin releases the event by hand. The checks as they stand now are releaseChecks. (Admin-only: operational detail no member surface reads.) */
                 lastAutoReleaseCheck: {
@@ -13436,7 +13490,7 @@ export interface components {
                      */
                     outcome: "RELEASED" | "HELD";
                     /** @description The ready checks that held it, in check order; empty when RELEASED. */
-                    failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON")[];
+                    failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON" | "FORMAT_SCORED")[];
                 } | null;
                 /** @description The root admin's counts: release readiness and the contest count across every league. Null for anyone but a root admin, whose reads alone count them. */
                 adminCounts: {
@@ -13894,6 +13948,21 @@ export interface components {
                     holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
                     /** @description CONTEST_SETUPS_ON: how many active contest setups the event's sport league offers; at least one passes. */
                     value: number;
+                } | {
+                    /** @enum {string} */
+                    key: "FORMAT_SCORED";
+                    /** @description Whether the check passed. */
+                    passed: boolean;
+                    /**
+                     * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+                     * @enum {string}
+                     */
+                    holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
+                    /**
+                     * @description FORMAT_SCORED, only on an event whose feed names how it is decided: that format; it passes when the sport league's provider scores it. It holds every release: an event we cannot score is never released.
+                     * @enum {string}
+                     */
+                    value: "INDIVIDUAL_SCORE" | "INDIVIDUAL_MATCH" | "TEAM_SCORE" | "TEAM_MATCH" | "OTHER";
                 })[] | null;
                 /** @description The latest automatic release try, as the sweep stored it, so a page shows the last try without judging the checks again. Null until the first try, and once a root admin releases the event by hand. The checks as they stand now are releaseChecks. (Admin-only: operational detail no member surface reads.) */
                 lastAutoReleaseCheck: {
@@ -13908,7 +13977,7 @@ export interface components {
                      */
                     outcome: "RELEASED" | "HELD";
                     /** @description The ready checks that held it, in check order; empty when RELEASED. */
-                    failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON")[];
+                    failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON" | "FORMAT_SCORED")[];
                 } | null;
                 /** @description The root admin's counts: release readiness and the contest count across every league. Null for anyone but a root admin, whose reads alone count them. */
                 adminCounts: {
@@ -31204,7 +31273,7 @@ export interface components {
              * @description What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
              * @enum {string}
              */
-            kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED";
+            kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED";
             /**
              * @description ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
              * @enum {string}
@@ -31351,7 +31420,7 @@ export interface components {
                  * @description What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
                  * @enum {string}
                  */
-                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED";
+                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED";
                 /**
                  * @description ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
                  * @enum {string}
@@ -31453,7 +31522,7 @@ export interface components {
                  * @description What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
                  * @enum {string}
                  */
-                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED";
+                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED";
                 /**
                  * @description ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
                  * @enum {string}

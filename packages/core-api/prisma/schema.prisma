@@ -621,6 +621,7 @@ enum PrismaProviderSyncFindingKind {
   SLOT_HAS_NO_GAMES
   CHAMPION_UNDETERMINED
   CHAMPION_CHANGED
+  EVENT_FORMAT_NOT_SCORED
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -663,6 +664,7 @@ enum PrismaReleaseCheckKey {
   SEEDS_PRESENT
   SEATS_FILLED
   CONTEST_SETUPS_ON
+  FORMAT_SCORED
 }
 
 /// What started a background job or a provider sync run (#1861; sync runs since #1819). A sync
@@ -1058,7 +1060,9 @@ model LeagueMembership {
   role      PrismaLeagueRole             @default(MEMBER)
   /// Source: SYSTEM (joining) | MEMBER (a member leaves, a commissioner removes one or inactivates their squad). Write: UPDATED.
   status    PrismaLeagueMembershipStatus @default(ACTIVE)
-  /// Source: SYSTEM. Write: ONCE.
+  /// The member's latest join (#2408): set on joining and again when a member who left comes back,
+  /// so the commissioners' "who joined today" email counts a rejoin.
+  /// Source: SYSTEM. Write: UPDATED.
   joinedAt  DateTime                     @default(now()) @map("joined_at") @db.Timestamptz
   createdAt DateTime                     @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime                     @updatedAt @map("updated_at") @db.Timestamptz
@@ -1119,7 +1123,9 @@ model SquadMembership {
   userId    String                      @map("user_id") @db.Uuid
   /// Source: SYSTEM (joining) | MEMBER (an owner leaves, a commissioner removes or replaces one). Write: UPDATED.
   status    PrismaSquadMembershipStatus @default(ACTIVE)
-  /// Source: SYSTEM. Write: ONCE.
+  /// The owner's latest join of the team (#2408): set on joining and again when an owner who left
+  /// comes back.
+  /// Source: SYSTEM. Write: UPDATED.
   joinedAt  DateTime                    @default(now()) @map("joined_at") @db.Timestamptz
   createdAt DateTime                    @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime                    @updatedAt @map("updated_at") @db.Timestamptz
@@ -1155,20 +1161,22 @@ model LeagueInvitation {
   maxUses     Int                          @default(1) @map("max_uses")
   /// Source: SYSTEM (each acceptance). Write: UPDATED.
   currentUses Int                          @default(0) @map("current_uses")
-  /// Source: FK (User). Write: ONCE.
-  invitedBy   String                       @map("invited_by") @db.Uuid
+  /// Who sent it; null once that account is deleted, so the invitation outlives them.
+  /// Source: FK (User; cleared by SYSTEM when the account is deleted). Write: UPDATED.
+  invitedBy   String?                      @map("invited_by") @db.Uuid
   /// Source: SYSTEM (email) | MEMBER (commissioner, link expiry). Write: UPDATED.
   expiresAt   DateTime?                    @map("expires_at") @db.Timestamptz
   /// Source: SYSTEM. Write: ONCE.
   acceptedAt  DateTime?                    @map("accepted_at") @db.Timestamptz
-  /// Source: FK (User). Write: ONCE.
+  /// The last account to use it; null once that account is deleted, so a shared link stays usable.
+  /// Source: FK (User; each acceptance; cleared by SYSTEM when the account is deleted). Write: UPDATED.
   acceptedBy  String?                      @map("accepted_by") @db.Uuid
   createdAt   DateTime                     @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime                     @updatedAt @map("updated_at") @db.Timestamptz
 
   league   League @relation(fields: [leagueId], references: [id])
-  inviter  User   @relation("InvitedBy", fields: [invitedBy], references: [id])
-  acceptor User?  @relation("AcceptedBy", fields: [acceptedBy], references: [id])
+  inviter  User?  @relation("InvitedBy", fields: [invitedBy], references: [id], onDelete: SetNull)
+  acceptor User?  @relation("AcceptedBy", fields: [acceptedBy], references: [id], onDelete: SetNull)
 
   emailMessages EmailMessage[]
 
@@ -1297,13 +1305,15 @@ model SquadOwnerInvitation {
   inviteCode           String                           @unique @map("invite_code") @db.VarChar(100)
   /// Source: SYSTEM (acceptance, a newer invitation replacing it) | MEMBER (revoke). Write: UPDATED.
   status               PrismaSquadOwnerInvitationStatus @default(PENDING)
-  /// Source: FK (User). Write: ONCE.
-  invitedBy            String                           @map("invited_by") @db.Uuid
+  /// Who sent it; null once that account is deleted, so the invitation outlives them.
+  /// Source: FK (User; cleared by SYSTEM when the account is deleted). Write: UPDATED.
+  invitedBy            String?                          @map("invited_by") @db.Uuid
   /// Source: SYSTEM. Write: UPDATED.
   expiresAt            DateTime?                        @map("expires_at") @db.Timestamptz
   /// Source: SYSTEM. Write: ONCE.
   acceptedAt           DateTime?                        @map("accepted_at") @db.Timestamptz
-  /// Source: FK (User). Write: ONCE.
+  /// Null until accepted, and once the accepting account is deleted.
+  /// Source: FK (User; cleared by SYSTEM when the account is deleted). Write: UPDATED.
   acceptedBy           String?                          @map("accepted_by") @db.Uuid
   /// The owner the invitee replaces; null for a co-owner invitation, or once that user is deleted.
   /// Source: FK (User; a commissioner replaces an owner). Write: UPDATED.
@@ -1313,8 +1323,8 @@ model SquadOwnerInvitation {
 
   league      League @relation(fields: [leagueId], references: [id])
   squad       Squad  @relation(fields: [squadId], references: [id])
-  inviter     User   @relation("SquadOwnerInvitedBy", fields: [invitedBy], references: [id])
-  acceptor    User?  @relation("SquadOwnerAcceptedBy", fields: [acceptedBy], references: [id])
+  inviter     User?  @relation("SquadOwnerInvitedBy", fields: [invitedBy], references: [id], onDelete: SetNull)
+  acceptor    User?  @relation("SquadOwnerAcceptedBy", fields: [acceptedBy], references: [id], onDelete: SetNull)
   replacedFor User?  @relation("SquadOwnerReplacementFor", fields: [replacementForUserId], references: [id], onDelete: SetNull)
 
   @@index([leagueId, status])
@@ -2944,6 +2954,13 @@ model SportEvent {
   endDate                 DateTime?                      @map("end_date") @db.Timestamptz
   /// Source: SYSTEM (the lifecycle scheduler and the automatic release) | ADMIN (release, status edit). Write: UPDATED.
   status                  PrismaSportEventStatus         @default(SCHEDULED)
+  /// How the event is decided, as its provider's feed names it (#2430): individuals or teams, on
+  /// a score or in matches. Null where the feed sends no format (most leagues): then nothing is
+  /// judged on it. Release is held while it is not one its provider mapping scores
+  /// (`SportLeagueProviderMappingScoredFormat`). A value the feed sends replaces it; a feed that
+  /// omits it keeps it.
+  /// Source: FEED (the provider event's format). Write: SYNCED.
+  format                  PrismaCompetitionFormat?
   /// The event's sport league (#2010): its Season is one of this league's, by a composite key.
   /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId           String                         @map("sport_league_id") @db.Uuid
@@ -3812,6 +3829,7 @@ model SportLeagueProviderMapping {
   eventMappings   SportEventProviderMapping[]
   seasonSlotLinks SportLeagueSeasonCompetitionSlotProviderMapping[]
   placedGames     SportLeagueSeasonCompetitionSlotGameProviderMapping[]
+  scoredFormats   SportLeagueProviderMappingScoredFormat[]
   seedGroupValues SportLeagueCompetitionSeedGroupProviderMapping[]
 
   @@unique([sportLeagueId, providerLeagueId])
@@ -4021,6 +4039,30 @@ model SportLeagueConferenceDivisionProviderMapping {
   @@map("sport_league_division_provider_mappings")
 }
 
+/// A competition format a sport league's provider scores (#2430): PGA TOUR's BALLDONTLIE mapping
+/// scores individual stroke play, so a team stroke play tournament (the Zurich Classic) is
+/// neither offered by the events sync nor released. Inclusion only: an event whose feed names a
+/// format with no row here is not scored. An event whose feed names no format is judged on none.
+/// Set by migration.
+/// Definitive for: which competition formats a sport league's provider scores.
+model SportLeagueProviderMappingScoredFormat {
+  id                           String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
+  sportLeagueId                String                  @map("sport_league_id") @db.Uuid
+  /// Source: FK (SportLeagueProviderMapping). Write: ONCE.
+  sportLeagueProviderMappingId String                  @map("sport_league_provider_mapping_id") @db.Uuid
+  /// Source: MIGRATION. Write: ONCE.
+  format                       PrismaCompetitionFormat
+  createdAt                    DateTime                @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                    DateTime                @updatedAt @map("updated_at") @db.Timestamptz
+
+  sportLeagueProviderMapping SportLeagueProviderMapping @relation(fields: [sportLeagueId, sportLeagueProviderMappingId], references: [sportLeagueId, id], onDelete: Cascade, map: "provider_scored_formats_provider_mapping_fkey")
+
+  @@unique([sportLeagueProviderMappingId, format], map: "provider_scored_formats_value_key")
+  @@index([sportLeagueId, sportLeagueProviderMappingId], map: "provider_scored_formats_provider_mapping_idx")
+  @@map("sport_league_provider_mapping_scored_formats")
+}
+
 /// A provider's session type a sport league's events play as Rounds (#2045, plan §3): BALLDONTLIE's
 /// F1 `Race`, so a Grand Prix's one Round is its race and its practice, qualifying and sprint are
 /// not synced. Inclusion only: a session of a type with no row is not played. A league whose feed
@@ -4085,6 +4127,16 @@ enum PrismaSeriesFormat {
   SINGLE_GAME
   BEST_OF
   AGGREGATE
+}
+
+/// How a competition is decided (#2430): individuals or teams, on a score or in matches.
+/// Mirrors the domain `CompetitionFormat`.
+enum PrismaCompetitionFormat {
+  INDIVIDUAL_SCORE
+  INDIVIDUAL_MATCH
+  TEAM_SCORE
+  TEAM_MATCH
+  OTHER
 }
 
 /// How a slot's winners meet in the next slot (#2002): by the bracket's fixed links, or reseeded

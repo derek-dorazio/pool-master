@@ -28,6 +28,9 @@ describe('releaseCheckValueText', () => {
     expect(releaseCheckValueText({ key: 'BRACKET_COMPLETE', passed: false, holds: 'EVERY_RELEASE', value: ['seed the East'] })).toBe('seed the East');
     expect(releaseCheckValueText({ key: 'SEEDS_PRESENT', passed: false, holds: 'NOTHING', value: 3 })).toBe('3 participants without a seed');
     expect(releaseCheckValueText({ key: 'CONTEST_SETUPS_ON', passed: true, holds: 'AUTOMATIC_RELEASE', value: 2 })).toBe('2 contest templates on');
+    expect(releaseCheckValueText({ key: 'SEATS_FILLED', passed: true, holds: 'EVERY_RELEASE', value: { emptySeats: 0, unnamedSeedGroups: [] } })).toBe('0 bracket seats empty');
+    expect(releaseCheckValueText({ key: 'SEATS_FILLED', passed: false, holds: 'EVERY_RELEASE', value: { emptySeats: 2, unnamedSeedGroups: ['Region 1'] } })).toBe('2 bracket seats empty; No name this season: Region 1');
+    expect(releaseCheckValueText({ key: 'FORMAT_SCORED', passed: false, holds: 'EVERY_RELEASE', value: 'TEAM_SCORE' })).toBe('Team stroke play');
   });
 });
 

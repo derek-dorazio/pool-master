@@ -41,7 +41,7 @@ export const TeamOwnerInvitationDtoSchema = z.object({
     SquadOwnerInvitationStatus.EXPIRED,
     SquadOwnerInvitationStatus.REVOKED,
   ]),
-  invitedBy: z.uuid(),
+  invitedBy: z.uuid().nullable().describe('Who sent it; null once that account is deleted.'),
   acceptedBy: z.uuid().optional().nullable(),
   acceptedAt: DateTimeSchema.optional().nullable(),
   expiresAt: DateTimeSchema.optional().nullable(),

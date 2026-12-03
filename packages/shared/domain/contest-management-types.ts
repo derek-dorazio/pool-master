@@ -2,6 +2,7 @@
 
 import type {
   TemplateCoverageMode,
+  CompetitionFormat,
   LeaguePhase,
   MatchFormat,
   SlotKind,
@@ -46,6 +47,11 @@ export interface SportEvent extends DomainEntity {
   name: string;
   venue?: string;
   location?: string;
+  /**
+   * How it is decided, as its provider's feed names it (#2430); absent where the feed names none,
+   * when nothing is judged on it. Release holds an event whose format its provider does not score.
+   */
+  format?: CompetitionFormat;
   startDate: Date;
   endDate?: Date;
   status: SportEventStatus;
