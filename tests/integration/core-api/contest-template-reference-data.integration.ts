@@ -1,5 +1,7 @@
 import {
   ContestRulesWithEntryLimitSchema,
+  contestPickBasis,
+  GamePickBasis,
   EventGrouping,
   LeaguePhase,
   MatchEnding,
@@ -639,8 +641,8 @@ describe('Seeded soccer week templates', () => {
     });
 
     expect(templates.map((template) => [template.templateKey, template.contestType, template.coverageMode, template.isDefault, template.configJson])).toEqual([
-      ['premier-league-pick-em-straight-up', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, true, { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', againstTheSpread: false, maxEntriesPerSquad: 1 }],
-      ['premier-league-pick-em-confidence', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, false, { contestType: 'PICK_EM', mode: 'CONFIDENCE', againstTheSpread: false, maxEntriesPerSquad: 1 }],
+      ['premier-league-pick-em-straight-up', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, true, { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', maxEntriesPerSquad: 1 }],
+      ['premier-league-pick-em-confidence', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, false, { contestType: 'PICK_EM', mode: 'CONFIDENCE', maxEntriesPerSquad: 1 }],
       ['premier-league-survivor', ContestType.SURVIVOR, TemplateCoverageMode.FROM_SLOT, true, { contestType: 'SURVIVOR', reuseTeamsOnceAllUsed: true, maxEntriesPerSquad: 1 }],
     ]);
     expect(templates.map((template) => template.description).join(' ')).toMatch(/or a draw/);
@@ -1112,8 +1114,10 @@ describe('The seeded NCAA Men\'s Football league and its knockout templates', ()
       ['bowls-random-draw-straight-up', ContestType.RANDOM_DRAW, false, ['BOWLS BOWLS']],
     ]);
     expect(templates.every((template) => template.coverageMode === TemplateCoverageMode.ONE_SLOT)).toBe(true);
-    const pickEm = templates.filter((template) => template.contestType === ContestType.PICK_EM).map((template) => ContestRulesWithEntryLimitSchema.parse(template.configJson));
-    expect(pickEm.map((rules) => rules.contestType === ContestType.PICK_EM && rules.againstTheSpread)).toEqual([false, true, false, true]);
+    const pickEm = templates.filter((template) => template.contestType === ContestType.PICK_EM);
+    expect(pickEm.map((template) => contestPickBasis(scoringOf(template.id)))).toEqual([
+      GamePickBasis.STRAIGHT_UP, GamePickBasis.AGAINST_THE_SPREAD, GamePickBasis.STRAIGHT_UP, GamePickBasis.AGAINST_THE_SPREAD,
+    ]);
     // The sweepstakes deals one bowl team each, and a bowl win scores its one round value.
     const sweepstakesTemplate = expectDefined(templates.find((template) => template.contestType === ContestType.RANDOM_DRAW), 'the bowls sweepstakes');
     expect(ContestRulesWithEntryLimitSchema.parse(sweepstakesTemplate.configJson)).toMatchObject({ contestType: ContestType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 1 });
@@ -1597,8 +1601,8 @@ describe('Against-the-spread pick\'em waits for a spread feed (#2360)', () => {
     const nflPickEm = offered.filter((template) => template.sportLeagueId === nfl.id && template.configJson.contestType === ContestType.PICK_EM);
 
     expect(nflPickEm.length).toBeGreaterThan(0);
-    expect(offered.filter((template) => template.configJson.contestType === ContestType.PICK_EM && template.configJson.againstTheSpread).map((template) => template.templateKey)).toEqual([]);
-    const spreadSetups = await getPrisma().contestConfigTemplate.findMany({ where: { configJson: { path: ['againstTheSpread'], equals: true } }, select: { templateKey: true, active: true }, orderBy: { templateKey: 'asc' } });
+    expect(offered.filter((template) => contestPickBasis(template.scoring) === GamePickBasis.AGAINST_THE_SPREAD).map((template) => template.templateKey)).toEqual([]);
+    const spreadSetups = await getPrisma().contestConfigTemplate.findMany({ where: { scoringConfiguration: { gamePoints: { pickBasis: GamePickBasis.AGAINST_THE_SPREAD } } }, select: { templateKey: true, active: true }, orderBy: { templateKey: 'asc' } });
     expect(spreadSetups).toEqual([
       { templateKey: 'bowls-pick-em-against-the-spread', active: false },
       { templateKey: 'conference-championships-pick-em-against-the-spread', active: false },

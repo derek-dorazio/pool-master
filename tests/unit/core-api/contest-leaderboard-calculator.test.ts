@@ -60,7 +60,7 @@ describe('contest scoring definition', () => {
   });
 
   it('refuses to rank a contest scored by correct picks or squares period wins by participant, as NOT_PARTICIPANT_SCORED', () => {
-    expect(resolveContestScoringDefinition(configuration({ scoringDefinition: 'CORRECT_PICK' }))).toEqual({ ok: false, reason: 'NOT_PARTICIPANT_SCORED' });
+    expect(resolveContestScoringDefinition(configuration({ scoringDefinition: 'CORRECT_PICK', settings: null }))).toEqual({ ok: false, reason: 'NOT_PARTICIPANT_SCORED' });
     expect(resolveContestScoringDefinition(configuration({ scoringDefinition: 'SQUARES_PERIOD_WIN' }))).toEqual({ ok: false, reason: 'NOT_PARTICIPANT_SCORED' });
   });
 });
@@ -299,7 +299,7 @@ describe('a full entry\'s pick count, the M of "best N of M"', () => {
 
   it('is unknown for a contest with no lineup rules', () => {
     expect(resolveLineupSize(null, [])).toBeNull();
-    expect(resolveLineupSize({ contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP', againstTheSpread: false }, [])).toBeNull();
+    expect(resolveLineupSize({ contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP' }, [])).toBeNull();
   });
 });
 

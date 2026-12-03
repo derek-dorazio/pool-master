@@ -10,6 +10,7 @@ import {
   type ContestScoring,
   type ContestScoringSettings,
   ScoringDefinition,
+  GamePickBasis,
   MatchSide,
   SlotKind,
   MatchStatus,
@@ -77,7 +78,7 @@ import {
   fakeContestRepo,
 } from '../../support/repo-fakes';
 import { mockFn } from '../../support/mock-fn';
-import { CORRECT_PICK_SCORING, DOUBLING_KNOCKOUT_SCORING, knockoutScoring } from '../../support/scoring-fixtures';
+import { CORRECT_PICK_SCORING, DOUBLING_KNOCKOUT_SCORING, PICK_EM_ATS_SCORING, PICK_EM_SCORING, knockoutScoring } from '../../support/scoring-fixtures';
 import { fakeLogger } from '../../support/fake-logger';
 import { expectDefined } from '../../support/expect-defined';
 import { EIGHT_SEEDS, bracketMatches, eightTeamBracket, withResults } from '../../support/bracket-fixtures';
@@ -229,7 +230,7 @@ const GOLF_TEMPLATE_SCORING: ContestScoringSettings = { scoringDefinition: 'STRO
 
 /** How each prediction and squares setup scores; a roster setup scores by the template's participant scoring. */
 const PREDICTION_TEMPLATE_SCORING: Partial<Record<ContestType, ContestScoring>> = {
-  [ContestType.PICK_EM]: CORRECT_PICK_SCORING,
+  [ContestType.PICK_EM]: PICK_EM_SCORING,
   [ContestType.SURVIVOR]: CORRECT_PICK_SCORING,
   [ContestType.SQUARES]: { scoringDefinition: ScoringDefinition.SQUARES_PERIOD_WIN },
   [ContestType.BRACKET]: DOUBLING_KNOCKOUT_SCORING,
@@ -271,8 +272,8 @@ function createContestConfigTemplateRepo(scoring: ContestScoringSettings = GOLF_
   const templateOf = (id: string) => {
     if (id === PICK_EM_ATS_TEMPLATE_ID) {
       return {
-        ...template, id, contestType: ContestType.PICK_EM, templateKey: id, tiebreaker: null, scoring: CORRECT_PICK_SCORING,
-        configJson: { maxEntriesPerSquad: 1, contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: true },
+        ...template, id, contestType: ContestType.PICK_EM, templateKey: id, tiebreaker: null, scoring: PICK_EM_ATS_SCORING,
+        configJson: { maxEntriesPerSquad: 1, contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP },
       };
     }
     const contestType = Object.values(ContestType).find((type) => templateIdFor(type) === id);
@@ -2650,7 +2651,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
     jest.useRealTimers();
   });
 
-  const pickEmRules = { contestType: ContestType.PICK_EM, maxEntriesPerSquad: 1, mode: PickEmMode.CONFIDENCE, againstTheSpread: false } as const;
+  const pickEmRules = { contestType: ContestType.PICK_EM, maxEntriesPerSquad: 1, mode: PickEmMode.CONFIDENCE } as const;
   const pickEmRequest = (overrides: Partial<CreateContestRequest> = {}): CreateContestRequest => ({
     templateId: templateIdFor(ContestType.PICK_EM),
     name: 'Week 1 Confidence',
@@ -2676,10 +2677,11 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
       undecidedGameCount: options.undecidedGameCount,
       gamesWithoutSpreadCount: options.gamesWithoutSpreadCount,
     });
+    const templateRepo = createContestConfigTemplateRepo();
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       contests: contestCoreRepo,
-      configTemplates: createContestConfigTemplateRepo(),
+      configTemplates: templateRepo,
       configurations: contestConfigurationRepo,
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
@@ -2688,17 +2690,35 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
     });
-    return { contestCoreRepo, contestConfigurationRepo, reader, service };
+    return { contestCoreRepo, contestConfigurationRepo, reader, service, templateRepo };
   }
 
-  // A pick'em pool scores by its mode (#717), so the commissioner sets no scoring for it.
-  it('creates a pick\'em contest scored by its setup\'s correct picks, with no settings', async () => {
+  // A pick'em takes its setup's correct-pick settings when it is sent none (#2018).
+  it('creates a pick\'em contest scored by its setup\'s correct-pick settings when it is sent none', async () => {
     const { contestCoreRepo, contestConfigurationRepo, service } = pickEmService({ gameCount: 3 });
 
     await service.createContest({ leagueId: 'league-1' }, pickEmRequest());
 
     expect(contestCoreRepo.create).toHaveBeenCalled();
-    expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({ scoring: CORRECT_PICK_SCORING }), null);
+    expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({ scoring: PICK_EM_SCORING }), null);
+  });
+
+  it('creates a pick\'em contest with the correct-pick settings it is sent, in place of its setup\'s', async () => {
+    const { contestConfigurationRepo, service } = pickEmService({ gameCount: 3 });
+    const scoring = { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 3, pickBasis: GamePickBasis.STRAIGHT_UP } } as const;
+
+    await service.createContest({ leagueId: 'league-1' }, pickEmRequest({ configuration: { ...pickEmRules, scoring } }));
+
+    expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({ scoring }), null);
+  });
+
+  it('refuses to create a pick\'em contest from a setup with no pick\'em settings, an invariant every migration and write keeps, writing nothing', async () => {
+    const { contestCoreRepo, service, templateRepo } = pickEmService({ gameCount: 3 });
+    const template = expectDefined(await templateRepo.findById(templateIdFor(ContestType.PICK_EM)), 'the pick\'em template');
+    jest.mocked(templateRepo.findById).mockResolvedValue({ ...template, scoring: CORRECT_PICK_SCORING });
+
+    await expect(service.createContest({ leagueId: 'league-1' }, pickEmRequest())).rejects.toThrow('with no pick\'em settings');
+    expect(contestCoreRepo.create).not.toHaveBeenCalled();
   });
 
   it('refuses a pick\'em contest sent participant scoring settings, since it scores correct picks, with 422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED, writing nothing', async () => {
@@ -2727,7 +2747,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
       contestType: ContestType.PICK_EM,
     }), PLATINUM_SEASON_LIMIT);
     expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
-      configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, againstTheSpread: false },
+      configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE },
     }), null);
   });
 
@@ -2748,21 +2768,31 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
   });
 
   // #720: picks against the spread need every game's spread before the week joins the contest.
-  it('creates a pick\'em contest against the spread on a released week whose games all have a spread, storing the option', async () => {
+  it('creates a pick\'em contest against the spread from its setup\'s scoring on a released week whose games all have a spread, storing the pick basis', async () => {
     const { contestConfigurationRepo, reader, service } = pickEmService({ gameCount: 3 });
 
-    await service.createContest({ leagueId: 'league-1' }, pickEmRequest({ templateId: PICK_EM_ATS_TEMPLATE_ID, configuration: { ...pickEmRules, againstTheSpread: true } }));
+    await service.createContest({ leagueId: 'league-1' }, pickEmRequest({ templateId: PICK_EM_ATS_TEMPLATE_ID, configuration: pickEmRules }));
 
     expect(reader.countGamesWithoutSpread).toHaveBeenCalledWith('11111111-1111-1111-1111-111111111111');
     expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
-      configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, againstTheSpread: true },
+      configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE },
+      scoring: PICK_EM_ATS_SCORING,
     }), null);
+  });
+
+  it('creates a straight-up pick\'em contest from a setup against the spread when it is sent straight-up settings, reading no spreads', async () => {
+    const { contestConfigurationRepo, reader, service } = pickEmService({ gameCount: 3 });
+
+    await service.createContest({ leagueId: 'league-1' }, pickEmRequest({ templateId: PICK_EM_ATS_TEMPLATE_ID, configuration: { ...pickEmRules, scoring: PICK_EM_SCORING } }));
+
+    expect(reader.countGamesWithoutSpread).not.toHaveBeenCalled();
+    expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({ scoring: PICK_EM_SCORING }), null);
   });
 
   it('refuses a pick\'em contest against the spread on a released week with a game lacking a spread with 422 CONTEST_EVENT_SPREAD_MISSING, writing nothing', async () => {
     const { contestCoreRepo, service } = pickEmService({ gameCount: 3, gamesWithoutSpreadCount: 1 });
 
-    await expect(service.createContest({ leagueId: 'league-1' }, pickEmRequest({ templateId: PICK_EM_ATS_TEMPLATE_ID, configuration: { ...pickEmRules, againstTheSpread: true } })))
+    await expect(service.createContest({ leagueId: 'league-1' }, pickEmRequest({ templateId: PICK_EM_ATS_TEMPLATE_ID, configuration: pickEmRules })))
       .rejects.toMatchObject({ code: CONTEST_EVENT_SPREAD_MISSING, statusCode: 422 });
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
   });
@@ -2772,7 +2802,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
   it('refuses a pick\'em contest against the spread from a template that does not offer the spread with 422 CONTEST_SPREAD_NOT_OFFERED, never reading spreads or writing anything', async () => {
     const { contestCoreRepo, reader, service } = pickEmService({ gameCount: 3 });
 
-    await expect(service.createContest({ leagueId: 'league-1' }, pickEmRequest({ configuration: { ...pickEmRules, againstTheSpread: true } })))
+    await expect(service.createContest({ leagueId: 'league-1' }, pickEmRequest({ configuration: { ...pickEmRules, scoring: PICK_EM_ATS_SCORING } })))
       .rejects.toMatchObject({ code: CONTEST_SPREAD_NOT_OFFERED, statusCode: 422 });
     expect(reader.countGamesWithoutSpread).not.toHaveBeenCalled();
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
@@ -2845,6 +2875,17 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
       templateId: templateIdFor(ContestType.SURVIVOR),
       configuration: { contestType: ContestType.SURVIVOR, maxEntriesPerSquad: 1 },
     }))).rejects.toMatchObject({ code: CONTEST_EVENT_HAS_NO_GAMES, statusCode: 422 });
+    expect(contestCoreRepo.create).not.toHaveBeenCalled();
+  });
+  // A survivor contest has no scoring settings (#2018): it scores correct picks, one a week.
+  it('refuses a survivor contest sent pick\'em scoring settings with 422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED, writing nothing', async () => {
+    const { contestCoreRepo, service } = pickEmService({ gameCount: 3 });
+
+    await expect(service.createContest({ leagueId: 'league-1' }, pickEmRequest({
+      contestType: ContestType.SURVIVOR,
+      templateId: templateIdFor(ContestType.SURVIVOR),
+      configuration: { contestType: ContestType.SURVIVOR, maxEntriesPerSquad: 1, scoring: PICK_EM_SCORING },
+    }))).rejects.toMatchObject({ code: CONTEST_SCORING_DEFINITION_NOT_ALLOWED, statusCode: 422 });
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
   });
 });
@@ -3220,7 +3261,7 @@ describe('ContestManagementService squares rules (#711)', () => {
     await expect(service.createContest({ leagueId: 'league-1' }, squaresRequest({
       contestType: ContestType.PICK_EM,
       templateId: templateIdFor(ContestType.PICK_EM),
-      configuration: { contestType: ContestType.PICK_EM, maxEntriesPerSquad: 1, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
+      configuration: { contestType: ContestType.PICK_EM, maxEntriesPerSquad: 1, mode: PickEmMode.STRAIGHT_UP },
     }))).rejects.toMatchObject({ code: CONTEST_SQUARES_GAME_INVALID });
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
   });

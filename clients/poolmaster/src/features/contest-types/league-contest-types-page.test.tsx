@@ -62,7 +62,7 @@ function template(templateKey: string, overrides: Record<string, unknown>) {
 const TEMPLATES = [
   template('nfl-tiered-doubling', { id: 'tpl-nfl-tiered' }),
   template('nfl-tiered-doubling-upset-bonus', { id: 'tpl-nfl-tiered-upset', isDefault: false, sortOrder: 2 }),
-  template('nfl-pick-em-straight-up', { id: 'tpl-nfl-pick-em', slots: [templateSlotFixture(WEEK_SLOT_ID)], contestFormat: 'PREDICTION', contestType: 'PICK_EM', configuration: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', againstTheSpread: false, maxEntriesPerSquad: 1 } }),
+  template('nfl-pick-em-straight-up', { id: 'tpl-nfl-pick-em', slots: [templateSlotFixture(WEEK_SLOT_ID)], contestFormat: 'PREDICTION', contestType: 'PICK_EM', configuration: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', maxEntriesPerSquad: 1 } }),
   template('nba-tiered-doubling', { id: 'tpl-nba-tiered', slots: [templateSlotFixture(sportSlotId('BASKETBALL'))], sportLeagueId: NBA }),
 ];
 

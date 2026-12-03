@@ -153,7 +153,7 @@ function EditContestForm({
 
   const parsedPreview = parseRules(values);
   const previewRules = parsedPreview.configuration
-    ? membersWillSeeRules(parsedPreview.configuration, null, { participant, salaryCap, tierCount })
+    ? membersWillSeeRules(parsedPreview.configuration, null, { participant, salaryCap, setupScoring: managedContest.scoring, tierCount })
     : null;
 
   const errorMessage = rulesError
@@ -178,6 +178,7 @@ function EditContestForm({
           participant={participant}
           rulesError={parsedPreview.error}
           contestType={contestType}
+          scoring={managedContest.scoring}
           tiebreaker={managedContest.tiebreaker}
           tierCount={tierCount}
         />

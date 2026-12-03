@@ -1,4 +1,4 @@
-import { ScoringDefinition, type ContestScoring, type ContestScoringSettings, type KnockoutRoundPointsSettings } from '@poolmaster/shared/domain';
+import { GamePickBasis, ScoringDefinition, type ContestScoring, type ContestScoringSettings, type KnockoutRoundPointsSettings, type PickEmScoring } from '@poolmaster/shared/domain';
 
 /**
  * The scoring a test's configuration holds when the test does not say (#2018): golf's total
@@ -15,8 +15,20 @@ export const DOUBLING_KNOCKOUT_SCORING: ContestScoring = {
   settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 },
 };
 
-/** Pick'em and survivor: correct picks, with no settings. */
-export const CORRECT_PICK_SCORING: ContestScoring = { scoringDefinition: ScoringDefinition.CORRECT_PICK };
+/** Survivor: correct picks, with no settings (#2018). */
+export const CORRECT_PICK_SCORING: ContestScoring = { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: null };
+
+/** Pick'em straight up, a correct pick scoring 1 (#2018). */
+export const PICK_EM_SCORING: PickEmScoring = {
+  scoringDefinition: ScoringDefinition.CORRECT_PICK,
+  settings: { pointsPerWin: 1, pickBasis: GamePickBasis.STRAIGHT_UP },
+};
+
+/** Pick'em against the spread, a correct pick scoring 1 (#720, #2018). */
+export const PICK_EM_ATS_SCORING: PickEmScoring = {
+  scoringDefinition: ScoringDefinition.CORRECT_PICK,
+  settings: { pointsPerWin: 1, pickBasis: GamePickBasis.AGAINST_THE_SPREAD },
+};
 
 /** Knockout round points with these settings, as a configuration holds them. */
 export function knockoutScoring(settings: KnockoutRoundPointsSettings): ContestScoringSettings {

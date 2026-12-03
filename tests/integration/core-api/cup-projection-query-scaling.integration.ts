@@ -142,7 +142,7 @@ function liveRosterContest(contestType: RosterType, { tied = false }: { tied?: b
 }
 
 const PREDICTION_RULES = {
-  [ContestType.PICK_EM]: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
+  [ContestType.PICK_EM]: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP },
   [ContestType.SURVIVOR]: { contestType: ContestType.SURVIVOR },
 } as const;
 

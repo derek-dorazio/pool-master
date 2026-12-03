@@ -44,7 +44,7 @@ import { mockFn } from '../../support/mock-fn';
 import { testDomainEvents } from '../../support/domain-events';
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
 import { golfRound, golfStanding } from '../../support/golf-rounds';
-import { CORRECT_PICK_SCORING, TEST_SCORING } from '../../support/scoring-fixtures';
+import { CORRECT_PICK_SCORING, PICK_EM_SCORING, TEST_SCORING } from '../../support/scoring-fixtures';
 import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 
 const MASTERS = 'event-masters';
@@ -527,7 +527,7 @@ describe('ContestSettlementService.settleContest — contests it leaves alone or
   });
 
   it('fails the settlement of a pick\'em contest whose finished week\'s event is not found, freezing nothing', async () => {
-    const w = world({ contestType: ContestType.PICK_EM, configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false } });
+    const w = world({ contestType: ContestType.PICK_EM, configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP }, scoring: PICK_EM_SCORING });
     w.events.delete(MASTERS);
     w.finish(SLOT);
 
