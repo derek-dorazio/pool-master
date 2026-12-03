@@ -332,7 +332,7 @@ describe('one profile costs the same statements whatever rows it holds', () => {
     });
   });
 
-  it('GET one pricing profile: its league count, the profile and its sources in three statements, the sources a list no longer than the order sources', async () => {
+  it('GET one pricing profile: the caller\'s user row (#2407), then its league count, the profile and its sources in three statements, the sources a list no longer than the order sources', async () => {
     const { sources, ...write } = pricingWrite(`Fixed pricing ${randomUUID().slice(0, 8)}`);
     const profile = await getPrisma().platformPricingProfile.create({ data: { ...write, sources: sourceRows(sources) } });
     const rootAdmin = await createTestUser({ isRootAdmin: true });
@@ -342,7 +342,7 @@ describe('one profile costs the same statements whatever rows it holds', () => {
       fixedBy: 'the order sources, each listed at most once',
       call: () => get(`/api/v1/pricing-profiles/${profile.id}`, rootAdmin),
       rowsShown: (response) => okBody(response, PlatformPricingProfileResponseSchema).platformPricingProfile.sources.length,
-      statements: 3,
+      statements: 4,
     });
   });
 });

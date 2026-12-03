@@ -121,6 +121,12 @@ afterAll(async () => {
 });
 beforeEach(() => cleanupTestData());
 
+/**
+ * The root admin check reads the caller's user row once per request (#2407), so a role revoked or
+ * an account deleted takes effect at once: every pinned count below holds it.
+ */
+const CALLER_USER_READ = 1;
+
 async function golf() {
   return getPrisma().sport.upsert({
     where: { sport: Sport.GOLF },
@@ -770,7 +776,7 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
         expect(syncs.map((sync) => [sync.kind, sync.health])).toEqual([['EVENTS', 'OK'], ['FIELD', 'OK'], ['SCORES', 'OK']]);
         return syncs.length;
       },
-      statements: 11,
+      statements: CALLER_USER_READ + 11,
     });
   });
 
@@ -831,7 +837,7 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
       fixedBy: 'the actions an OPEN unmapped participant offers',
       call: () => get(`/api/v1/ingestion/sync-findings/${finding.id}`, rootAdmin),
       rowsShown: (response) => okBody(response, ProviderSyncFindingResponseSchema).finding.actions.length,
-      statements: 6,
+      statements: CALLER_USER_READ + 6,
     });
   });
 });
@@ -863,7 +869,7 @@ describe('fixed-length root admin lists cost the same statements every time', ()
         expect(groups.filter((group) => group.updatedBy !== null)).toHaveLength(2);
         return groups.length;
       },
-      statements: 1,
+      statements: CALLER_USER_READ + 1,
     });
   });
 
@@ -880,18 +886,18 @@ describe('fixed-length root admin lists cost the same statements every time', ()
         if (group.key !== 'PLAN_CONFIG') throw new Error(`Read ${group.key} instead of the plan settings.`);
         return Object.keys(group.value.caps).length;
       },
-      statements: 1,
+      statements: CALLER_USER_READ + 1,
     });
   });
 
-  it('GET the ingestion schedule: every sync kind\'s policy from the settings in memory, with no query', async () => {
+  it('GET the ingestion schedule: every sync kind\'s policy from the settings in memory, with no query beyond the caller\'s user row', async () => {
     const rootAdmin = await createTestUser({ isRootAdmin: true });
     await expectFixedQueries({
       route: 'GET /api/v1/platform/ingestion-schedule',
       fixedBy: 'the sync kinds',
       call: () => get('/api/v1/platform/ingestion-schedule', rootAdmin),
       rowsShown: (response) => Object.keys(okBody(response, IngestionScheduleConfigSchema)).length,
-      statements: 0,
+      statements: CALLER_USER_READ + 0,
     });
   });
 
@@ -902,7 +908,7 @@ describe('fixed-length root admin lists cost the same statements every time', ()
       fixedBy: 'the system email template keys',
       call: () => get('/api/v1/platform/emails/', rootAdmin),
       rowsShown: (response) => okBody(response, SystemEmailListResponseSchema).emails.length,
-      statements: 2,
+      statements: CALLER_USER_READ + 2,
     });
   });
 
@@ -920,7 +926,7 @@ describe('fixed-length root admin lists cost the same statements every time', ()
       },
       // The events' links read each event's provider ids, Season, league and its sync provider
       // (mapping, provider league, provider): one read each for all of them (#2004).
-      statements: 16,
+      statements: CALLER_USER_READ + 16,
     });
   });
 });
