@@ -173,6 +173,7 @@ export class LeagueRosterSync {
     const unmappedTeams = new Map<string, string>();
     const teamsNotInSeason = new Set<string>();
     let teamNotInSeason = 0;
+    let teamUnmapped = 0;
     const newPlayers: Array<{ participantId: string; externalId: string; name: string }> = [];
     const renamedPlayers: Array<{ participantId: string; name: string }> = [];
     const newRows: RosterRowWrite[] = [];
@@ -184,8 +185,10 @@ export class LeagueRosterSync {
       const seasonTeamId = ids.seasonTeamIdByExternalId.get(teamExternalId);
       if (seasonTeamId === undefined) {
         const mappedTeamId = ids.participantIdByTeamExternalId.get(teamExternalId);
-        if (mappedTeamId === undefined) unmappedTeams.set(teamExternalId, player.teamName ?? `${player.name}'s team`);
-        else {
+        if (mappedTeamId === undefined) {
+          unmappedTeams.set(teamExternalId, player.teamName ?? `${player.name}'s team`);
+          teamUnmapped += 1;
+        } else {
           teamsNotInSeason.add(mappedTeamId);
           teamNotInSeason += 1;
         }
@@ -240,13 +243,13 @@ export class LeagueRosterSync {
       providerValueName: null,
       participantId,
     })));
-    // A team the Season now lists, or the feed no longer names, has its warning resolved.
+    // A team the Season now lists, or the feed no longer names, has its warning resolved. This runs
+    // only on a pass the feed answered: a failed read throws before the roster is written.
     await this.options.findings.resolveOfLeague({
       kind: ProviderSyncFindingKind.ROSTER_TEAM_NOT_IN_SEASON,
       sportLeagueId: league.sportLeagueId,
       exceptParticipantIds: [...teamsNotInSeason],
     });
-    const teamUnmapped = placed.length - seenPlayerIds.length - teamNotInSeason;
     return {
       listed: players.length,
       rostered: seenPlayerIds.length,
