@@ -241,6 +241,7 @@ export const ContestEntryStandingDtoSchema = z.object({
   squadId: z.string().describe('Squad identifier.'),
   squadName: z.string().describe('Squad display name.'),
   position: z.number().int().nullable().describe('The entry\'s rank in the contest by its total, direction-free: 1 is best in every sport. Null while unscored.'),
+  tied: z.boolean().describe('Whether another entry shares this place; false while unscored.'),
   displayPosition: z.string().nullable().describe('Position as shown, "T" prefixed for a tie.'),
   countingPickLimit: z.number().int().min(0).describe('How many picks count toward the shown event\'s score under the counting rule: its N.'),
   scoredPickCount: z.number().int().min(0).describe('How many of the entry\'s picks in the shown event currently have an event standing.'),
@@ -335,6 +336,7 @@ export type ContestEntryListResponse = z.infer<typeof ContestEntryListResponseSc
 export const ContestEntryPlaceDtoSchema = z.object({
   entryId: z.string().describe('The entry placed: one of the response\'s `entries`.'),
   position: z.number().int().min(1).describe('The entry\'s place in its contest as its leaderboard stands, 1 best in every sport; entries level share it.'),
+  tied: z.boolean().describe('Whether another entry shares this place.'),
   displayPosition: z.string().describe('The place as the leaderboard shows it, "T3" when shared.'),
 }).describe('One entry\'s place in a live contest, the same place its leaderboard shows (#1565).');
 export type ContestEntryPlaceDto = z.infer<typeof ContestEntryPlaceDtoSchema>;

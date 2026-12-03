@@ -18705,6 +18705,8 @@ export interface components {
             squadName: string;
             /** @description The entry's rank in the contest by its total, direction-free: 1 is best in every sport. Null while unscored. */
             position: number | null;
+            /** @description Whether another entry shares this place; false while unscored. */
+            tied: boolean;
             /** @description Position as shown, "T" prefixed for a tie. */
             displayPosition: string | null;
             /** @description How many picks count toward the shown event's score under the counting rule: its N. */
@@ -19034,6 +19036,8 @@ export interface components {
                 squadName: string;
                 /** @description The entry's rank in the contest by its total, direction-free: 1 is best in every sport. Null while unscored. */
                 position: number | null;
+                /** @description Whether another entry shares this place; false while unscored. */
+                tied: boolean;
                 /** @description Position as shown, "T" prefixed for a tie. */
                 displayPosition: string | null;
                 /** @description How many picks count toward the shown event's score under the counting rule: its N. */
@@ -19586,6 +19590,8 @@ export interface components {
             entryId: string;
             /** @description The entry's place in its contest as its leaderboard stands, 1 best in every sport; entries level share it. */
             position: number;
+            /** @description Whether another entry shares this place. */
+            tied: boolean;
             /** @description The place as the leaderboard shows it, "T3" when shared. */
             displayPosition: string;
         };
@@ -19653,6 +19659,8 @@ export interface components {
                 entryId: string;
                 /** @description The entry's place in its contest as its leaderboard stands, 1 best in every sport; entries level share it. */
                 position: number;
+                /** @description Whether another entry shares this place. */
+                tied: boolean;
                 /** @description The place as the leaderboard shows it, "T3" when shared. */
                 displayPosition: string;
             }[];
@@ -19996,6 +20004,8 @@ export interface components {
                 livesLost: number;
                 /** @description The entry's place: entries still in first, then by lives left, then by weeks survived. Entries out in the same week share a place, as do entries still in at the end with the same lives left. */
                 position: number;
+                /** @description Whether another entry shares this place. */
+                tied: boolean;
                 /** @description The place as shown, "T2" when shared. */
                 displayPosition: string;
                 /** @description The entry's result for each of the contest's weeks, in week order. */
@@ -20105,6 +20115,8 @@ export interface components {
                 squadName: string;
                 /** @description The entry's place in the season, by total points. Entries level share a place. Null until a week the entry submitted has started. */
                 position: number | null;
+                /** @description Whether another entry shares this place; false while unplaced. */
+                tied: boolean;
                 /** @description The place as shown, "T2" when shared. */
                 displayPosition: string | null;
                 /** @description The season total so far: the sum of the entry's points over the weeks that have started. */
@@ -20124,6 +20136,8 @@ export interface components {
                     points: number | null;
                     /** @description The entry's place in the week: by points, then, once the week's last game is played, by how close its tiebreaker was to that game's total points. Null where points is. */
                     position: number | null;
+                    /** @description Whether another entry shares this place; false while unplaced. */
+                    tied: boolean;
                     /** @description The place as shown, "T2" when shared. */
                     displayPosition: string | null;
                     /** @description Whether the entry won the week: first place once the week has settled. */
@@ -20176,6 +20190,8 @@ export interface components {
                 squadName: string;
                 /** @description The entry's place: by points, then, once the final is played, by how close its tiebreaker was to the final's total points. Entries still level share a place. */
                 position: number;
+                /** @description Whether another entry shares this place. */
+                tied: boolean;
                 /** @description The place as shown, "T2" when shared. */
                 displayPosition: string;
                 /** @description Points so far: each correct pick's round value plus any upset bonus. */

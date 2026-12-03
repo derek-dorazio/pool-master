@@ -19208,6 +19208,10 @@ export type ContestEntryStandingDto = {
      */
     position: number | null;
     /**
+     * Whether another entry shares this place; false while unscored.
+     */
+    tied: boolean;
+    /**
      * Position as shown, "T" prefixed for a tie.
      */
     displayPosition: string | null;
@@ -19660,6 +19664,10 @@ export type ContestLeaderboardResponse = {
          * The entry's rank in the contest by its total, direction-free: 1 is best in every sport. Null while unscored.
          */
         position: number | null;
+        /**
+         * Whether another entry shares this place; false while unscored.
+         */
+        tied: boolean;
         /**
          * Position as shown, "T" prefixed for a tie.
          */
@@ -20344,6 +20352,10 @@ export type ContestEntryPlaceDto = {
      */
     position: number;
     /**
+     * Whether another entry shares this place.
+     */
+    tied: boolean;
+    /**
      * The place as the leaderboard shows it, "T3" when shared.
      */
     displayPosition: string;
@@ -20427,6 +20439,10 @@ export type MyContestEntriesResponse = {
          * The entry's place in its contest as its leaderboard stands, 1 best in every sport; entries level share it.
          */
         position: number;
+        /**
+         * Whether another entry shares this place.
+         */
+        tied: boolean;
         /**
          * The place as the leaderboard shows it, "T3" when shared.
          */
@@ -20892,6 +20908,10 @@ export type SurvivorLeaderboardResponse = {
          */
         position: number;
         /**
+         * Whether another entry shares this place.
+         */
+        tied: boolean;
+        /**
          * The place as shown, "T2" when shared.
          */
         displayPosition: string;
@@ -21031,6 +21051,10 @@ export type PickEmLeaderboardResponse = {
          */
         position: number | null;
         /**
+         * Whether another entry shares this place; false while unplaced.
+         */
+        tied: boolean;
+        /**
          * The place as shown, "T2" when shared.
          */
         displayPosition: string | null;
@@ -21059,6 +21083,10 @@ export type PickEmLeaderboardResponse = {
              * The entry's place in the week: by points, then, once the week's last game is played, by how close its tiebreaker was to that game's total points. Null where points is.
              */
             position: number | null;
+            /**
+             * Whether another entry shares this place; false while unplaced.
+             */
+            tied: boolean;
             /**
              * The place as shown, "T2" when shared.
              */
@@ -21129,6 +21157,10 @@ export type BracketLeaderboardResponse = {
          * The entry's place: by points, then, once the final is played, by how close its tiebreaker was to the final's total points. Entries still level share a place.
          */
         position: number;
+        /**
+         * Whether another entry shares this place.
+         */
+        tied: boolean;
         /**
          * The place as shown, "T2" when shared.
          */

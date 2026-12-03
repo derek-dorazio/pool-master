@@ -29,6 +29,7 @@ import {
   type ContestStatus,
   contestFormatForContestType,
   entrySlotOfCoveredSlot,
+  markSharedPlaces,
   type ParticipantScoringDefinitionId,
   type ContestType,
   type SportEventStatus,
@@ -431,13 +432,14 @@ export function toContestLeaderboardResponse(
     unplayedRoundToPar: leaderboard.unplayedRoundToPar,
     currentRound: leaderboard.currentRound,
     participants: leaderboard.participants.map(mapSportEventParticipantToDto),
-    entries: leaderboard.entries.map((entry) => ({
+    entries: markSharedPlaces(leaderboard.entries).map((entry) => ({
       entryId: entry.entryId,
       entryName: entry.entryName,
       entryNumber: entry.entryNumber,
       squadId: entry.squadId,
       squadName: entry.squadName,
       position: entry.position,
+      tied: entry.tied,
       displayPosition: entry.displayPosition,
       countingPickLimit: entry.countingPickLimit,
       scoredPickCount: entry.scoredPickCount,

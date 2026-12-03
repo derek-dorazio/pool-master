@@ -33,7 +33,7 @@ const entriesByContestId = new Map<string, ContestEntryDto[]>([
   [fullAndIn.id, [entry(fullAndIn.id)]],
   [live.id, [entry(live.id)]],
 ]);
-const bestPlaceByContestId = new Map<string, ContestEntryPlaceDto>([[live.id, { entryId: 'live-1', position: 3, displayPosition: '3' }]]);
+const bestPlaceByContestId = new Map<string, ContestEntryPlaceDto>([[live.id, { entryId: 'live-1', position: 3, tied: false, displayPosition: '3' }]]);
 
 function drawList(props: Partial<ComponentProps<typeof CurrentContestList>> = {}) {
   render(

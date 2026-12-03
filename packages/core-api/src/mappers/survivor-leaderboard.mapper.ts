@@ -4,6 +4,7 @@
  */
 
 import type { HomeAway, MatchStatus, SportEventStatus, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
+import { markSharedPlaces } from '@poolmaster/shared/domain';
 import type { SurvivorLeaderboardResponse } from '@poolmaster/shared/dto';
 
 export interface SurvivorLeaderboardWeekRow {
@@ -78,7 +79,7 @@ export function toSurvivorLeaderboardResponse(model: SurvivorLeaderboardModel): 
   return {
     contestId: model.contestId,
     weeks: model.weeks.map((week) => ({ ...week, startDate: week.startDate.toISOString() })),
-    entries: model.entries.map((entry) => ({
+    entries: markSharedPlaces(model.entries).map((entry) => ({
       ...entry,
       weeks: entry.weeks.map((week) => ({
         ...week,

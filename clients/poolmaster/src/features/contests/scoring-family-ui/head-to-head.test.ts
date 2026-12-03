@@ -73,7 +73,7 @@ function bracketLeaderboard(picks: ScoredContestEntryPickDto[]): ContestLeaderbo
     squadId: 'squad-1',
     squadName: 'Squad',
     position: 1,
-    displayPosition: '1',
+    tied: false, displayPosition: '1',
     countingPickLimit: 4,
     scoredPickCount: picks.length,
     totalScore: 6,
