@@ -5,12 +5,12 @@ import type {
   ContestRepository,
   ContestYearLimits,
   LeagueChampionshipYearRepository,
-  ParticipantContestScoringRuleRepository,
   SportLeagueSeasonRepository,
 } from '@poolmaster/shared/db';
 import type { SportEventTierGroup, SportEventTierService } from '../events/sport-event-tier-service';
 import type { ContestOpenedNotice } from '../notifications/contest-notices';
 import type { DomainEvents } from '../domain-events';
+import { offeringsOf, type ContestOffering } from './offerings';
 import { ContestLifecycle } from '../contests/contest-lifecycle';
 import type { CupService } from '../cups/service';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
@@ -47,9 +47,6 @@ import {
   CONTEST_NOT_DRAFT,
   CONTEST_RULES_CONTEST_TYPE_MISMATCH,
   CONTEST_SCORING_DEFINITION_NOT_ALLOWED,
-  CONTEST_SCORING_ROUNDS_MISMATCH,
-  CONTEST_SCORING_SETTINGS_REQUIRED,
-  CONTEST_TYPE_NOT_ALLOWED,
   CONTEST_SPREAD_NOT_OFFERED,
   CONTEST_SQUARES_GAME_INVALID,
   CONTEST_SQUARES_ONE_ENTRY_PER_SQUAD,
@@ -62,11 +59,12 @@ import type {
   ContestConfigTemplate,
   ContestConfiguration,
   ContestRoundCoverage,
+  ContestScoring,
   ContestScoringSettings,
+  ContestScoringRequest,
+  PickEmScoring,
   ContestRules,
-  ParticipantContestScoringRule,
   ParticipantType,
-  ParticipantScoringDefinitionId,
   ScoringFamily,
   SportEventStatus,
   TieredContestRules,
@@ -88,13 +86,16 @@ import {
   ContestType,
   canFillBudgetRoster,
   coversOneEvent,
-  eventSportDefinition,
-  sportAllowsContestType,
   getTieredRosterSize,
   tieredRosterChoices,
   contestFormatForContestType,
   isContestFormatValidForEvent,
-  UpsetBonusRule,
+  ScoringDefinition,
+  contestScoringBounds,
+  isParticipantScoring,
+  contestPickBasis,
+  isPickEmScoring,
+  GamePickBasis,
   isOverSportLeagueCap,
   PlanCap,
   survivorLivesOf,
@@ -126,16 +127,8 @@ export interface ContestCreateSportEventState {
   /** Whether the event plays matches (`eventPlaysMatches`): a field-only event takes roster contests only. */
   playsMatches: boolean;
   participantCount: number;
-  /** The event's round count, which a knockout round-points table must match (#699); null when unset. */
-  rounds: number | null;
   /** The slot definitions its Season slots play (#2010): a contest whose template lists every one covers all its rounds (#2014). */
   slotDefinitionIds: string[];
-  /**
-   * Whether every slot it plays is a knockout round's (`playsKnockoutRounds`, #2241): then its round
-   * count is its knockout's. A soccer tournament's group matchdays are rounds that knockout round
-   * points do not score.
-   */
-  playsOnlyKnockoutRounds: boolean;
   /** Its sport league's participant type and scoring family (#2001). Read through `eventSportDefinition`. */
   participantType: ParticipantType;
   scoringFamily: ScoringFamily;
@@ -167,8 +160,6 @@ export interface ContestCreateSportEventReader {
   isSlotFieldDecided(sportEventId: string, seasonSlotId: string): Promise<boolean>;
   /** Why knockout round points cannot score the event (no knockout round, or knockout games forming no bracket nor a slate of one-off games), or null when they can (#2225, #2241). */
   findKnockoutProblem(sportEventId: string): Promise<string | null>;
-  /** How many of the event's knockout rounds, by its rounds' slots, a contest of this coverage covers (#2014, #2241): known before any game is placed. */
-  countCoveredRounds(sportEventId: string, coverage: ContestRoundCoverage): Promise<number>;
   /** The Games a squares contest can be played on at `now` (`squaresGameChoices`, #2050), default first. */
   findSquaresGameChoices(sportEventId: string, now: Date): Promise<SquaresGameChoice[]>;
   /** When a contest with this cutoff closes on the event (#721): at its start, or at its squares game's kickoff. */
@@ -196,11 +187,10 @@ export interface ContestManagementServiceDeps {
   contests: ContestRepository;
   configTemplates: ContestConfigTemplateRepository;
   configurations: ContestConfigurationRepository;
-  scoringRules: ParticipantContestScoringRuleRepository;
   tiers: SportEventTierService;
   sportEventReader: ContestCreateSportEventReader;
-  /** The Season slots a new contest's coverage is resolved from (#2014). */
-  seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots'>;
+  /** The Season slots a new contest's coverage is resolved from (#2014), and a league's offerings (#2020). */
+  seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots'>;
   /** Makes the cup a new contest counts toward, when its league has none yet (#841). */
   cups: Pick<CupService, 'ensureCup'>;
   /** The league's plan caps (#947): how many sports leagues a year its contests may use. */
@@ -294,12 +284,11 @@ const ONE_EVENT_REFUSALS: Readonly<Record<OneEventContestType, { message: string
 };
 
 /**
- * Whether a template's setup offers a spread (#2016, plan §9c): a pick'em setup whose config is
- * scored against the spread. A league's templates say it, never its sport.
+ * Whether a template's setup offers a spread (#2016, plan §9c): a pick'em setup whose scoring
+ * picks against the spread (#2018). A league's templates say it, never its sport.
  */
-function templateOffersSpread(template: Pick<ContestConfigTemplate, 'configJson'>): boolean {
-  const { configJson } = template;
-  return configJson.contestType === ContestType.PICK_EM && configJson.againstTheSpread;
+function templateOffersSpread(template: Pick<ContestConfigTemplate, 'scoring'>): boolean {
+  return contestPickBasis(template.scoring) === GamePickBasis.AGAINST_THE_SPREAD;
 }
 
 /**
@@ -310,10 +299,9 @@ export class ContestManagementService {
   private readonly contestRepo: ContestRepository;
   private readonly contestConfigTemplateRepo: ContestConfigTemplateRepository;
   private readonly contestConfigurationRepo: ContestConfigurationRepository;
-  private readonly participantContestScoringRuleRepo: ParticipantContestScoringRuleRepository;
   private readonly sportEventTierService: SportEventTierService;
   private readonly sportEventReader: ContestCreateSportEventReader;
-  private readonly seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots'>;
+  private readonly seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots'>;
   private readonly cups: Pick<CupService, 'ensureCup'>;
   private readonly planEntitlements: Pick<PlanEntitlementsService, 'forLeague'>;
   private readonly championshipYears: Pick<LeagueChampionshipYearRepository, 'isClosed' | 'findClosedYears'>;
@@ -327,7 +315,6 @@ export class ContestManagementService {
     this.contestRepo = deps.contests;
     this.contestConfigTemplateRepo = deps.configTemplates;
     this.contestConfigurationRepo = deps.configurations;
-    this.participantContestScoringRuleRepo = deps.scoringRules;
     this.sportEventTierService = deps.tiers;
     this.sportEventReader = deps.sportEventReader;
     this.seasons = deps.seasons;
@@ -338,6 +325,22 @@ export class ContestManagementService {
     this.contestOpened = deps.contestOpened;
     this.contestLifecycle = new ContestLifecycle(deps.contests, deps.domainEvents);
     this.now = deps.now ?? (() => new Date());
+  }
+
+  /**
+   * What a commissioner can make a contest of now (#2020): every active template, of one sport
+   * league or all, with the slots of its league's current Season a contest of it would cover
+   * (`offeringsOf`). Three reads, however many templates, slots and events: the templates, their
+   * slots in the current Seasons, and those slots' events.
+   */
+  async listOfferings(input: { sportLeagueId?: string }): Promise<ContestOffering[]> {
+    const templates = await this.contestConfigTemplateRepo.list({ active: true, ...(input.sportLeagueId !== undefined && { sportLeagueId: input.sportLeagueId }) });
+    const seasonSlots = await this.seasons.findCurrentSeasonSlots([...new Set(templates.flatMap((template) => template.slots.map((slot) => slot.id)))]);
+    const sportEventIds = [...new Set(seasonSlots.flatMap((row) => (row.sportEventId === null ? [] : [row.sportEventId])))];
+    const events = sportEventIds.length === 0 ? [] : await this.sportEventReader.findByIds(sportEventIds);
+    const offerings = offeringsOf(templates, seasonSlots, new Map(events.map((event) => [event.id, event])), this.now());
+    this.logger.debug({ sportLeagueId: input.sportLeagueId, templateCount: templates.length, offeringCount: offerings.length }, 'contest management offerings listed');
+    return offerings;
   }
 
   /**
@@ -417,7 +420,7 @@ export class ContestManagementService {
       sportEvents,
       resolvedConfiguration.configuration,
       () => Promise.resolve(template),
-      { requested: resolvedConfiguration.scoring, kept: null },
+      { requested: resolvedConfiguration.scoring, base: template.scoring },
       // The contest covers the slots its template lists (#2014).
       { slotDefinitionIds: template.slots.map((slot) => slot.id) },
     );
@@ -459,18 +462,13 @@ export class ContestManagementService {
 
     // The contest gets its own scoring configuration, a copy of its template's, made by this create
     // and never shared (#2018): the service is the guard, as no key across the two tables can be.
-    const configuration = await this.contestConfigurationRepo.create({
+    await this.contestConfigurationRepo.create({
       contestId: contest.id,
       templateId: template.id,
       configJson,
       maxEntriesPerSquad: resolvedConfiguration.configuration.maxEntriesPerSquad,
-    }, template.tiebreaker);
-
-    await syncDerivedScoring(
-      configuration,
       scoring,
-      this.participantContestScoringRuleRepo,
-    );
+    }, template.tiebreaker);
     await this.cups.ensureCup({ leagueId: context.leagueId, seasonYear: championshipYear, sportLeagueId: sportEvent.sportLeagueId });
 
     this.logger.info({
@@ -589,15 +587,16 @@ export class ContestManagementService {
     }
     assertRulesMatchContestType(input, contest.contestType);
     this.assertOneEntryPerSquadForSquares(contest.contestType, input.maxEntriesPerSquad);
-    // A rules change that does not send scoring keeps the contest's (its points table, say).
+    // A rules change that does not send scoring keeps the contest's (its place points, say).
     const { configJson, scoring } = await this.resolveContestRules(await this.findContestSportEvents(contest), input, () => this.templateOf(contestId, configuration), {
       requested: input.scoring,
-      kept: currentScoring(await this.participantContestScoringRuleRepo.findByContestConfiguration(configuration.id)),
+      base: configuration.scoring,
     }, contestRoundCoverage(contest));
 
     await this.contestConfigurationRepo.update(configuration.id, {
       configJson,
       maxEntriesPerSquad: input.maxEntriesPerSquad,
+      ...(input.scoring !== undefined && { scoring }),
     });
 
     const refreshedConfiguration =
@@ -606,12 +605,6 @@ export class ContestManagementService {
       this.logger.error({ contestId }, 'contest management update configuration refresh missing configuration');
       throw new ContestManagementError('Contest configuration not found', 'CONTEST_NOT_FOUND', 404);
     }
-
-    await syncDerivedScoring(
-      refreshedConfiguration,
-      scoring,
-      this.participantContestScoringRuleRepo,
-    );
 
     this.logger.info({
       contestId,
@@ -685,7 +678,7 @@ export class ContestManagementService {
     // The events may have changed since the rules were saved: their tiers, or which golfers are
     // still in the field. Rules nobody could enter are refused here too.
     await this.resolveContestRules(sportEvents, ensureTypedConfiguration(configuration), () => this.templateOf(contestId, configuration), {
-      kept: currentScoring(await this.participantContestScoringRuleRepo.findByContestConfiguration(configuration.id)),
+      base: configuration.scoring,
     }, contestRoundCoverage(contest));
 
     // Compare-and-set: of two presses racing, only one moves the contest.
@@ -788,7 +781,7 @@ export class ContestManagementService {
     // The rules are checked against the new events as at create: a budget contest's roster must
     // fit under the new event's cap, which it reads from that event's slot and never stores (#2050).
     await this.resolveContestRules(sportEvents, ensureTypedConfiguration(configuration), () => Promise.resolve(template), {
-      kept: currentScoring(await this.participantContestScoringRuleRepo.findByContestConfiguration(configuration.id)),
+      base: configuration.scoring,
     }, { slotDefinitionIds: template.slots.map((slot) => slot.id) });
 
     // The write checks Set up again under the contest row lock, which opening's guarded status
@@ -1138,32 +1131,25 @@ export class ContestManagementService {
     sportEvents: readonly ContestCreateSportEventState[],
     rules: ContestRules,
     /**
-     * The template the contest is made from: whether its setup offers a spread is its config
-     * (#2016). Read only for a pool against the spread, so the other contests pay no read for it.
+     * The template the contest is made from: whether its setup offers a spread is its scoring's
+     * pick basis (#2016, #2018). Read only for a pool against the spread, so the other contests
+     * pay no read for it.
      */
-    template: () => Promise<Pick<ContestConfigTemplate, 'configJson'>>,
+    template: () => Promise<Pick<ContestConfigTemplate, 'scoring'>>,
     scoringInput: ContestScoringInput,
     coverage: ContestRoundCoverage,
-  ): Promise<{ configJson: ContestRules; scoring: ContestScoringSettings }> {
+  ): Promise<{ configJson: ContestRules; scoring: ContestScoring }> {
     // One sport league, so one sport: the first event answers the sport's questions, and every
     // event is checked where the events can differ (tiers, prices, rounds).
     const sportEvent = this.assertOneSportLeague(sportEvents);
-    const definition = eventSportDefinition(sportEvent);
-    if (!sportAllowsContestType(definition, rules.contestType)) {
-      this.logger.warn({
-        sportEventId: sportEvent.id,
-        sport: sportEvent.sport,
-        contestType: rules.contestType,
-      }, 'contest management rules refused for a contest type the sport does not offer');
-      throw new ContestManagementError(
-        `A ${sportEvent.sport} contest can't use ${rules.contestType} selection.`,
-        CONTEST_TYPE_NOT_ALLOWED,
-      );
-    }
+    // The league offers the contest's type: it is made from one of the league's active templates
+    // of that type (resolveCreateConfiguration and the league check), never the sport's list (#2020).
     if (rules.contestType === ContestType.PICK_EM) {
+      const scoring = this.resolveCorrectPickScoring(sportEvent, scoringInput);
+      const againstTheSpread = scoring.settings.pickBasis === GamePickBasis.AGAINST_THE_SPREAD;
       // A pool is scored against the spread only where its template's setup offers it (#792, #2016):
       // the league's templates say which setups have a spread, never the sport.
-      if (rules.againstTheSpread && !templateOffersSpread(await template())) {
+      if (againstTheSpread && !templateOffersSpread(await template())) {
         this.logger.warn({ sportEventId: sportEvent.id, sport: sportEvent.sport }, 'contest management rules refused against-the-spread picks on a template that offers no spread');
         throw new ContestManagementError(
           'This contest setup isn\'t scored against the spread.',
@@ -1175,49 +1161,45 @@ export class ContestManagementService {
         await this.assertEventHasGames(each.id);
         await this.assertEventGamesDecided(each.id);
         // Picks against the spread need every game's spread before the week joins the contest (#720).
-        if (rules.againstTheSpread) {
+        if (againstTheSpread) {
           await this.assertEventGamesSpread(each.id);
         }
       }
       return {
-        configJson: { contestType: rules.contestType, mode: rules.mode, againstTheSpread: rules.againstTheSpread },
-        scoring: this.resolvePickEmScoring(sportEvent, scoringInput),
+        configJson: { contestType: rules.contestType, mode: rules.mode },
+        scoring,
       };
     }
     if (rules.contestType === ContestType.SURVIVOR) {
       // A survivor entry picks one team a week to win its game (#719): every week needs its games,
       // with both teams known. A playoff's rounds are each a week (#785), so only its first round's
       // teams must be known: the later rounds' come from the results. No pick earns points: the
-      // leaderboard and settlement count weeks survived. The rule is still stored because every
-      // contest carries one (a configuration's scoring is required), so a survivor contest keeps
-      // pick'em's one-point default.
+      // leaderboard and settlement count weeks survived: its setup scores by CORRECT_PICK.
       for (const each of sportEvents) {
         await this.assertEventHasGames(each.id);
         await this.assertEventGamesDecided(each.id, { openingRoundOnly: true });
       }
       return {
         configJson: { contestType: rules.contestType, reuseTeamsOnceAllUsed: rules.reuseTeamsOnceAllUsed ?? true, lives: survivorLivesOf(rules) },
-        scoring: this.resolvePickEmScoring(sportEvent, scoringInput),
+        scoring: this.resolveFixedScoring(sportEvent, scoringInput),
       };
     }
     if (rules.contestType === ContestType.SQUARES) {
-      // A squares box wins by the game's score, not by a pick (#711): no scoring definition applies.
-      // Every contest still stores a rule, so squares keeps pick'em's one-point default, as survivor does.
+      // A squares box wins by the game's score, not by a pick (#711): its setup scores by
+      // SQUARES_PERIOD_WIN, which has no settings.
       return {
         configJson: { contestType: rules.contestType, maxSquaresPerEntry: rules.maxSquaresPerEntry },
-        scoring: this.resolvePickEmScoring(sportEvent, scoringInput),
+        scoring: this.resolveFixedScoring(sportEvent, scoringInput),
       };
     }
     const scoring = this.resolveContestScoring(sportEvent, scoringInput);
     for (const each of sportEvents) {
       // Knockout round points score how far a team went (#715): a regular-season week plays no
-      // knockout round, so there is no round to reach. Checked before the round values, which a
-      // week, with no knockout round to give one to, could never match. A bracket makes the same
-      // check below, in its own words, since its entry picks every game.
-      if (scoring.participantScoringDefinitionId === 'KNOCKOUT_ROUND_POINTS' && rules.contestType !== ContestType.BRACKET) {
+      // knockout round, so there is no round to reach. A bracket makes the same check below, in its
+      // own words, since its entry picks every game.
+      if (scoring.scoringDefinition === ScoringDefinition.KNOCKOUT_ROUND_POINTS && rules.contestType !== ContestType.BRACKET) {
         await this.assertEventIsKnockout(each.id);
       }
-      await this.assertScoringFitsEvent(each, scoring, coverage);
     }
     switch (rules.contestType) {
       case ContestType.TIERED:
@@ -1325,102 +1307,71 @@ export class ContestManagementService {
   }
 
   /**
-   * How a contest is scored: the scoring definition and settings it was sent (or its template
-   * presets), else the ones it already has. The definition must be one the event's sport offers
-   * (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). The server picks no settings for any definition
-   * (#2255): a points table, a knockout table or golf's unplayed-round score is the commissioner's
-   * choice or the template's preset, so a contest with none is refused (422
-   * CONTEST_SCORING_SETTINGS_REQUIRED). The settings themselves were parsed by their definition's
-   * schema on the way in, so they are valid settings of that definition.
+   * How a participant-scored contest is scored (#2018): the settings it was sent, else the ones it
+   * starts from (its template's at create, its own afterwards). The definition is the setup's: a
+   * request may change its settings but never which definition scores it (422
+   * CONTEST_SCORING_DEFINITION_NOT_ALLOWED). The settings were parsed by their definition's schema
+   * on the way in, so they are valid settings of that definition.
    */
   private resolveContestScoring(
     sportEvent: ContestCreateSportEventState,
-    { requested, kept }: ContestScoringInput,
+    { requested, base }: ContestScoringInput,
   ): ContestScoringSettings {
-    const definition = eventSportDefinition(sportEvent);
-    const offered = (id: ParticipantScoringDefinitionId) => definition.scoringDefinitions.includes(id);
-    if (requested) {
-      if (!offered(requested.participantScoringDefinitionId)) {
-        this.logger.warn({
-          sportEventId: sportEvent.id,
-          sport: sportEvent.sport,
-          participantScoringDefinitionId: requested.participantScoringDefinitionId,
-        }, 'contest management scoring refused for a definition the sport does not offer');
-        throw new ContestManagementError(
-          `A ${sportEvent.sport} contest can't be scored by ${requested.participantScoringDefinitionId}.`,
-          CONTEST_SCORING_DEFINITION_NOT_ALLOWED,
-        );
-      }
-      return requested;
+    if (!isParticipantScoring(base)) {
+      // Every roster and bracket setup scores participants: its migration and every write give it settings.
+      throw new Error(`A ${sportEvent.sport} roster or bracket contest's setup scores by ${base.scoringDefinition}, which scores no participant`);
     }
-    if (kept && offered(kept.participantScoringDefinitionId)) {
-      return kept;
+    if (requested === undefined) {
+      return base;
     }
+    if (!isParticipantScoring(requested) || requested.scoringDefinition !== base.scoringDefinition) {
+      throw this.scoringDefinitionNotAllowed(sportEvent, requested, base);
+    }
+    return requested;
+  }
+  /**
+   * A survivor's or squares contest's scoring: its setup's, which takes no settings, so a sent
+   * scoring is refused (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED) whatever its definition.
+   */
+  private resolveFixedScoring(sportEvent: ContestCreateSportEventState, { requested, base }: ContestScoringInput): ContestScoring {
+    if (requested !== undefined) {
+      this.logger.warn({ sportEventId: sportEvent.id, requested: requested.scoringDefinition, setup: base.scoringDefinition }, 'contest management scoring refused for a contest whose scoring takes no settings');
+      throw new ContestManagementError(
+        `This contest is scored by ${base.scoringDefinition}, which takes no settings.`,
+        CONTEST_SCORING_DEFINITION_NOT_ALLOWED,
+      );
+    }
+    return base;
+  }
+
+  /**
+   * A pick'em's scoring (#2018): the settings it was sent, else the ones it starts from. Every
+   * pick'em setup has its settings: its migration and every write give it them.
+   */
+  private resolveCorrectPickScoring(sportEvent: ContestCreateSportEventState, { requested, base }: ContestScoringInput): PickEmScoring {
+    if (!isPickEmScoring(base)) {
+      throw new Error(`A ${sportEvent.sport} pick'em setup scores by ${base.scoringDefinition} with no pick'em settings`);
+    }
+    if (requested === undefined) {
+      return base;
+    }
+    if (requested.scoringDefinition !== ScoringDefinition.CORRECT_PICK) {
+      throw this.scoringDefinitionNotAllowed(sportEvent, requested, base);
+    }
+    return requested;
+  }
+
+  /** 422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED: a request may change its setup's settings, never which definition scores it. */
+  private scoringDefinitionNotAllowed(sportEvent: ContestCreateSportEventState, requested: ContestScoringRequest, base: ContestScoring): ContestManagementError {
     this.logger.warn({
       sportEventId: sportEvent.id,
-      sport: sportEvent.sport,
-      participantScoringDefinitions: definition.scoringDefinitions,
-    }, 'contest management scoring refused: no scoring settings were sent and the contest has none');
-    throw new ContestManagementError(
-      `A ${sportEvent.sport} contest needs its scoring settings: send scoring, or create the contest from a template.`,
-      CONTEST_SCORING_SETTINGS_REQUIRED,
+      requested: requested.scoringDefinition,
+      setup: base.scoringDefinition,
+    }, 'contest management scoring refused for a definition other than its setup\'s');
+    return new ContestManagementError(
+      `This contest is scored by ${base.scoringDefinition}, so it can't be scored by ${requested.scoringDefinition}.`,
+      CONTEST_SCORING_DEFINITION_NOT_ALLOWED,
     );
-  }
-
-  /**
-   * A pick'em contest's stored scoring rule. A pick'em pool scores by its mode (#717): a correct
-   * pick is worth a point, or its confidence value, whatever rule the contest carries, so the
-   * commissioner sets no scoring table and the rule is never checked against a week's rounds. Every
-   * contest stores a rule: one sent is held to the definitions the sport offers, like any contest's
-   * (`resolveContestScoring`); one the contest already has is kept; otherwise the rule says what
-   * straight up scores, one point.
-   */
-  private resolvePickEmScoring(sportEvent: ContestCreateSportEventState, scoringInput: ContestScoringInput): ContestScoringSettings {
-    if (scoringInput.requested) {
-      return this.resolveContestScoring(sportEvent, { requested: scoringInput.requested });
-    }
-    return scoringInput.kept ?? {
-      participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS',
-      config: { roundValues: [1], upsetBonus: { rule: UpsetBonusRule.NONE } },
-    };
-  }
-
-  /**
-   * Settings that must agree with the event (#699, design Q3.3): a knockout round-points table has
-   * one value per round the contest covers (#2014), so a short table never quietly scores a late
-   * round as 0 (422 CONTEST_SCORING_ROUNDS_MISMATCH). A contest covering every round of the event
-   * gives one per round of it; one whose template leaves the play-in out, one per round after it.
-   * The other definitions' settings fit any event.
-   */
-  private async assertScoringFitsEvent(sportEvent: ContestCreateSportEventState, scoring: ContestScoringSettings, coverage: ContestRoundCoverage): Promise<void> {
-    switch (scoring.participantScoringDefinitionId) {
-      case 'GOLF_RELATIVE_TO_PAR_TOTAL':
-      case 'FINISH_POSITION_POINTS':
-        return;
-      case 'KNOCKOUT_ROUND_POINTS': {
-        const valueCount = scoring.config.roundValues.length;
-        // A contest covering every slot of an event played in knockout rounds only covers all its
-        // rounds; one whose template leaves a slot out (a play-in), or an event with group
-        // matchdays (#2241), reads which knockout rounds its rounds' slots cover.
-        const listed = coverage.slotDefinitionIds;
-        const coversAll = sportEvent.slotDefinitionIds.every((id) => listed.includes(id));
-        const rounds = coversAll && sportEvent.playsOnlyKnockoutRounds
-          ? sportEvent.rounds
-          : await this.sportEventReader.countCoveredRounds(sportEvent.id, coverage);
-        if (valueCount === rounds) {
-          return;
-        }
-        this.logger.warn({
-          sportEventId: sportEvent.id,
-          rounds,
-          roundValues: valueCount,
-        }, 'contest management scoring refused: the round values do not match the rounds the contest covers');
-        throw new ContestManagementError(
-          `The round values give ${valueCount} round(s), but the event has ${rounds ?? 'no'} rounds the contest covers: give one value per round.`,
-          CONTEST_SCORING_ROUNDS_MISMATCH,
-        );
-      }
-    }
   }
 
   /**
@@ -1598,36 +1549,13 @@ function assertRulesMatchContestType(rules: ContestRules, contestType: ContestTy
   }
 }
 
-async function syncDerivedScoring(
-  configuration: ContestConfiguration,
-  scoring: ContestScoringSettings,
-  participantRuleRepo: ParticipantContestScoringRuleRepository,
-): Promise<void> {
-  // A configuration without typed rules is refused before its scoring rule is replaced.
-  ensureTypedConfiguration(configuration);
-  await participantRuleRepo.deleteByContestConfiguration(configuration.id);
-
-  await participantRuleRepo.create({
-    contestConfigurationId: configuration.id,
-    sortOrder: 1,
-    scoring,
-    active: true,
-  });
-}
-
-/** What a contest's scoring is resolved from: the settings sent, and the ones it already has. */
+/**
+ * What a contest's scoring is resolved from (#2018): the settings sent, if any, and the scoring it
+ * starts from: its template's at create, its own afterwards.
+ */
 interface ContestScoringInput {
-  requested?: ContestScoringSettings;
-  kept?: ContestScoringSettings | null;
-}
-
-/** A configuration's current scoring: its first active rule, when that rule reads as valid. */
-function currentScoring(rules: readonly ParticipantContestScoringRule[]): ContestScoringSettings | null {
-  const rule = [...rules]
-    .filter((candidate) => candidate.active)
-    .sort((left, right) => left.sortOrder - right.sortOrder)
-    .at(0);
-  return rule?.scoring.success ? rule.scoring.data : null;
+  requested?: ContestScoringRequest;
+  base: ContestScoring;
 }
 
 function buildContestManagementDetail(
@@ -1646,6 +1574,7 @@ function buildContestManagementDetail(
     templateId?: string | null;
     configJson?: ContestRules;
     maxEntriesPerSquad?: number | null;
+    scoring: ContestScoring;
     tiebreaker: ContestTiebreaker | null;
   },
   sportEvents: ContestManagementSportEventDto[],
@@ -1658,6 +1587,8 @@ function buildContestManagementDetail(
     leagueId: contest.leagueId,
     sportEvents,
     rulesLimits: { ...CONTEST_RULES_LIMITS },
+    scoring: configuration.scoring,
+    scoringBounds: contestScoringBounds(),
     salaryCap,
     openBlockedBy,
     name: contest.name,
@@ -1698,10 +1629,10 @@ function ensureTypedConfiguration(configuration: {
 }
 
 /**
- * A create's configuration and scoring. The template seeds both, and the request's configuration
- * replaces its rules; the request's scoring, when sent, replaces the template's preset, and when
- * not, the preset still applies, so choosing a template and adjusting its rules keeps its points
- * table.
+ * A create's configuration and the scoring it sends. The template seeds both, and the request's
+ * configuration replaces its rules; the request's scoring, when sent, replaces the template's
+ * settings, and when not, the template's still apply (#2018), so choosing a template and adjusting
+ * its rules keeps its place points.
  */
 async function resolveCreateConfiguration(
   input: CreateContestRequest,
@@ -1709,7 +1640,7 @@ async function resolveCreateConfiguration(
 ): Promise<{
   template: ContestConfigTemplate;
   configuration: ContestConfigurationRequest;
-  scoring?: ContestScoringSettings;
+  scoring?: ContestScoringRequest;
 }> {
   // Every contest is made from a template (#2014): its slots are what the contest covers.
   if (input.templateId === undefined) {
@@ -1734,6 +1665,6 @@ async function resolveCreateConfiguration(
   return {
     template,
     configuration: input.configuration ?? template.configJson,
-    scoring: input.configuration?.scoring ?? template.configJson.scoring,
+    scoring: input.configuration?.scoring,
   };
 }

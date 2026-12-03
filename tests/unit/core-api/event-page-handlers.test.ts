@@ -3,6 +3,7 @@
  * kept follows its soonest offer cutoff, and a copy this task kept is read afresh once an offer
  * in it has closed, so no page shows a closed contest as open.
  */
+import { TEST_SCORING } from '../../support/scoring-fixtures';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { EventPageRepository } from '@poolmaster/shared/db';
 import { ContestOpening, ContestType, Sport, type EventPage, type EventPageOffer, TemplateCoverageMode } from '@poolmaster/shared/domain';
@@ -22,6 +23,7 @@ const OFFER: EventPageOffer = {
     id: 'cw-tiered',
     coverageMode: TemplateCoverageMode.ONE_SLOT,
     tiebreaker: null,
+    scoring: TEST_SCORING,
     slots: [],
     sportLeagueId: 'cw',
     contestType: ContestType.TIERED,

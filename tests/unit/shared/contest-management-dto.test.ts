@@ -7,6 +7,7 @@ import {
   CreateContestRequestSchema,
   ListContestConfigTemplatesQuerySchema,
 } from '../../../packages/shared/dto';
+import { contestScoringBounds } from '@poolmaster/shared/domain';
 
 describe('contest-management dto schemas', () => {
   it('accepts a create carrying a configuration and no template', () => {
@@ -41,23 +42,37 @@ describe('contest-management dto schemas', () => {
     expect(lives(1.5)).toBe(false);
   });
 
-  it('accepts a PREDICTION create with confidence pick\'em rules, keeping the mode and the spread option', () => {
+  it('accepts a PREDICTION create with confidence pick\'em rules and its correct-pick scoring, keeping the mode and the pick basis', () => {
+    const scoring = { scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 2, pickBasis: 'AGAINST_THE_SPREAD' } } as const;
     const parsed = CreateContestRequestSchema.parse({
       name: 'Week 1 confidence',
       sportEventIds: ['11111111-1111-4111-8111-111111111111'],
       contestType: 'PICK_EM',
-      configuration: { contestType: 'PICK_EM', mode: 'CONFIDENCE', againstTheSpread: true },
+      configuration: { contestType: 'PICK_EM', mode: 'CONFIDENCE', scoring },
     });
 
-    expect(parsed.configuration).toEqual({ contestType: 'PICK_EM', mode: 'CONFIDENCE', againstTheSpread: true });
+    expect(parsed.configuration).toEqual({ contestType: 'PICK_EM', mode: 'CONFIDENCE', scoring });
   });
 
-  it('refuses pick\'em rules that do not say whether the pool scores against the spread', () => {
+  it('keeps no spread flag in pick\'em rules: whether a pool is against the spread is its scoring\'s pick basis', () => {
+    expect(CreateContestRequestSchema.parse({
+      name: 'Week 1 confidence',
+      sportEventIds: ['11111111-1111-4111-8111-111111111111'],
+      contestType: 'PICK_EM',
+      configuration: { contestType: 'PICK_EM', mode: 'CONFIDENCE', againstTheSpread: true },
+    }).configuration).toEqual({ contestType: 'PICK_EM', mode: 'CONFIDENCE' });
+  });
+
+  it.each([
+    ['no correct-pick settings', { scoringDefinition: 'CORRECT_PICK', settings: null }],
+    ['a correct pick scoring nothing', { scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 0, pickBasis: 'STRAIGHT_UP' } }],
+    ['an unknown pick basis', { scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 1, pickBasis: 'MONEYLINE' } }],
+  ])('refuses pick\'em scoring with %s', (_label, scoring) => {
     expect(CreateContestRequestSchema.safeParse({
       name: 'Week 1 confidence',
       sportEventIds: ['11111111-1111-4111-8111-111111111111'],
       contestType: 'PICK_EM',
-      configuration: { contestType: 'PICK_EM', mode: 'CONFIDENCE' },
+      configuration: { contestType: 'PICK_EM', mode: 'CONFIDENCE', scoring },
     }).success).toBe(false);
   });
 
@@ -141,6 +156,8 @@ describe('contest-management dto schemas', () => {
       isDefault: true,
       active: true,
       rulesLimits: { rosterSizeMax: 10, picksPerEntryMax: 5, maxSquaresPerEntryMax: 10, livesMax: 2, livesDefault: 1 },
+      scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
+      scoringBounds: contestScoringBounds(),
       configuration: {
         maxEntriesPerSquad: 1,
         contestType: 'TIERED',
@@ -188,6 +205,8 @@ describe('contest-management dto schemas', () => {
         rulesLimits: { rosterSizeMax: 10, picksPerEntryMax: 5, maxSquaresPerEntryMax: 10, livesMax: 2, livesDefault: 1 },
         cupWeight: 'NORMAL',
         tiebreaker: null,
+        scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
+        scoringBounds: contestScoringBounds(),
         configuration: {
           id: 'config-1',
           contestId: 'contest-1',

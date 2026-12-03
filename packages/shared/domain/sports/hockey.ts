@@ -1,4 +1,4 @@
-import { ContestType, Sport } from '../enums';
+import { Sport } from '../enums';
 import type { SportDefinition } from './sport-definition';
 
 /**
@@ -16,8 +16,6 @@ import type { SportDefinition } from './sport-definition';
 export const hockeySportDefinition: SportDefinition = {
   sport: Sport.HOCKEY,
   name: 'Hockey',
-  contestTypes: [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW, ContestType.BRACKET, ContestType.SURVIVOR, ContestType.SQUARES],
-  scoringDefinitions: ['KNOCKOUT_ROUND_POINTS'],
   // Playoff games play overtime to a goal, so none ends in a shoot-out (#791).
   // A four-round bracket reads Regional Semifinals, Regional Finals, Frozen Four, National
   // Championship; a shorter one keeps the names counted back from its final.

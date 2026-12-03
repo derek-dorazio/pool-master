@@ -31,11 +31,11 @@ export interface PickEmWeekCellView {
 }
 
 /** "1st", or "T2nd" for a place shared. */
-function formatPlace(cell: Pick<PickEmBoardEntryWeek, 'displayPosition' | 'position'>): string | null {
+function formatPlace(cell: Pick<PickEmBoardEntryWeek, 'position' | 'tied'>): string | null {
   if (cell.position === null) {
     return null;
   }
-  return `${cell.displayPosition?.startsWith('T') ? 'T' : ''}${formatOrdinal(cell.position)}`;
+  return `${cell.tied ? 'T' : ''}${formatOrdinal(cell.position)}`;
 }
 
 /**

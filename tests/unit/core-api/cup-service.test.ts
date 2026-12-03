@@ -402,19 +402,22 @@ describe('CupService (#841)', () => {
       ]);
     });
 
-    it('gives squads sharing a place the same trophy', async () => {
+    it('gives squads sharing a place the same trophy, and its frozen standings still mark that place shared once reopened', async () => {
       const { cups, service, contest } = build();
       await service.ensureCup(KEY);
       contest('masters', [['eagles', 1], ['birdies', 2], ['bogeys', 3]]);
       contest('open', [['birdies', 1], ['eagles', 2], ['bogeys', 3]]);
+      const cupId = cups.cups[0]?.id ?? '';
 
-      const crowned = await service.crown(LEAGUE, cups.cups[0]?.id ?? '');
+      const crowned = await service.crown(LEAGUE, cupId);
+      const reopened = await service.getCup(LEAGUE, cupId);
 
       expect(crowned.standings.map((row) => [row.squad.name, row.displayPosition, row.trophy])).toEqual([
         ['Birdies', 'T1', CupTrophy.CHAMPION],
         ['Eagles', 'T1', CupTrophy.CHAMPION],
         ['Bogeys', '3', CupTrophy.THIRD],
       ]);
+      expect(reopened.standings.map((row) => [row.squad.name, row.tied])).toEqual([['Birdies', true], ['Eagles', true], ['Bogeys', false]]);
     });
 
     it('keeps a crowned cup on the points table it was crowned on, and leaves a contest final later out as after the crowning', async () => {

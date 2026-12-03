@@ -63,8 +63,10 @@ no seed, so a sport seeded by odds needs only its odds before pricing.
    Reusing a family is the normal case and needs no new tables. A **new** family is a model
    change and a much larger slice: stop and confirm with the user.
 2. **Participant type.** Individual or team.
-3. **Contest types.** List the ones the sport offers in its definition's `contestTypes`;
-   contest create refuses any other. What fits follows the scoring family:
+3. **Contest types.** A sport league offers the contest types of its active templates, and
+   nothing else: seed a template for each type it offers. The API answers a league's and a
+   sport's offered types from those rows; the registry lists none. What fits follows the scoring
+   family:
    - Every sport: the roster picks, `TIERED`, `BUDGET_PICK` and `RANDOM_DRAW`.
    - A sport played in games (head to head) can add the prediction types: `BRACKET`, a knockout
      bracket pool, picked from the first round to the final before it starts; `PICK_EM`, the winner of every game of each week,
@@ -85,7 +87,9 @@ no seed, so a sport seeded by odds needs only its odds before pricing.
 4. **Results source.** A new provider follows `rules/architecture-rules.md` §3 *Provider and
    Adapter Registry Discipline*. A new BALLDONTLIE league's code also goes into `LEAGUE_CODES` in
    `scripts/check-balldontlie-league-names.mjs`, in the same PR as its `provider_league` row, or
-   that scanner cannot see the league's name in the adapter.
+   that scanner cannot see the league's name in the adapter. Its endpoint paths are one row of
+   `BALLDONTLIE_PATHS` (`balldontlie-endpoints.ts`), under its code; no other adapter file
+   spells a path.
 5. **Vocabulary.** Check `rules/domain-model-concepts.md` §2 *Vocabulary* so product terms
    keep their meaning.
 
@@ -141,20 +145,18 @@ In order:
    exhaustive map that lacks the sport now fails. Fix each.
    Its words go in the display strings, not the definition: a `sport.<SPORT>` entry in
    `en-US.ts` for every role it uses (`rules/ux-rules.md` §16 *Display Strings*).
-   A sport whose family lands before its scoring may register with no scoring definitions;
-   contest create then refuses it until the scoring slice adds one.
+   A sport whose family lands before its scoring gets no contest templates until the scoring
+   slice adds its definition: a contest is scored by its template's definition, never the sport's.
 3. **Scoring definitions.** If the sport needs a new participant scoring definition, add it to
    the exhaustive scoring-definition record with its direction, unit and formatters, and its
    contest settings schema to the settings record (the empty object when it takes none).
-   Direction is declared once there and nowhere else. Settings that have no sensible default
-   (a points table is the commissioner's choice) make contest create require them, from the
-   request or a template preset (`CONTEST_SCORING_SETTINGS_REQUIRED`), so ship the presets as
-   contest templates carrying them in `config_json.scoring`, in the reference-data migration.
-   Make every settings field required, never defaulted: the settings travel in a discriminated
-   union, and a JSON Schema `default` inside a `oneOf` is not applied (Ajv strict mode refuses
-   it). In a nested union whose arms differ in fields (an upset bonus of none, or of a
-   multiplier), list the arm with the extra field first: request validation tries the arms in
-   order and strips a field the arm it is trying does not declare, so the field never arrives.
+   Direction is declared once there and nowhere else. Every contest takes its template's
+   scoring, so each template the reference-data migration seeds gets its scoring configuration's
+   definition and that definition's typed settings row (one table per definition with settings,
+   keyed by the configuration and its definition), and each setting its bounds in
+   `CONTEST_SCORING_BOUNDS`, which the API sends the form. Make every settings field required,
+   never defaulted: the settings travel in a discriminated union, and a JSON Schema `default`
+   inside a `oneOf` is not applied (Ajv strict mode refuses it).
 4. **Scoring family.** Reusing one: nothing beyond the registry entry. New one: implement the
    scoring-family interface, add its extension tables beside the core round and standing rows
    (one table set per family, never per sport), and register it in the scoring-family registry
@@ -244,7 +246,7 @@ down: a lesson that was true mid-series may not be by the end.
 
 - **Reading an event's definition off its sport alone.** The participant type and scoring
   family are the sport league's, so anything decided for an event (its family, contest
-  types, scoring definitions, tiers, rounds) reads `eventSportDefinition(event)`, and whether
+  types, tiers, rounds) reads `eventSportDefinition(event)`, and whether
   it plays matches reads its slots' match format through `eventPlaysMatches(event)`. Whatever builds an event shape
   for a service (contest setup's event reader) carries the league's two along; the types
   require them, so a reader that drops them does not compile.

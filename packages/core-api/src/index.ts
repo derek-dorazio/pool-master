@@ -44,6 +44,8 @@ import { SlotTiebreakerService } from './modules/events/slot-tiebreaker-service'
 import { PrismaSlotTiebreakerRepository } from './adapters/prisma-slot-tiebreaker-repository';
 import { SlotStatusService } from './modules/events/slot-status-service';
 import { PrismaSlotStatusRepository } from './adapters/prisma-slot-status-repository';
+import { PrismaSeasonCompetitionStatusRepository } from './adapters/prisma-season-competition-status-repository';
+import { SeasonCompetitionStatusService } from './modules/events/season-competition-status-service';
 import { PrismaContestResettleRepository } from './adapters/prisma-contest-resettle-repository';
 import { SlotResettleService } from './modules/events/slot-resettle-service';
 import { ChampionshipYearCloseService } from './modules/championship/year-close-service';
@@ -283,6 +285,13 @@ export function buildApp(options: BuildAppOptions = {}) {
     slots: new PrismaSlotStatusRepository(prisma),
     sportEvents: new PrismaSportEventRepository(prisma),
     eventLifecycle: eventLifecycleService,
+    domainEvents,
+    findings: syncFindings,
+    logger: app.log,
+  });
+  // Season competition and phase status, and the champion (#2158): the slots' status bubbles on up.
+  const seasonCompetitionStatuses = new SeasonCompetitionStatusService({
+    statuses: new PrismaSeasonCompetitionStatusRepository(prisma),
     domainEvents,
     findings: syncFindings,
     logger: app.log,
@@ -568,8 +577,10 @@ export function buildApp(options: BuildAppOptions = {}) {
       SYNC_EVENT_BOX_SCORES: (payload, context) => eventBoxScoreSync.run(payload, context),
       REFRESH_SLOT_STATUS: (payload) => slotStatuses.refreshSlots(payload.sportEventId),
       REFRESH_EVENT_STATUS: (payload) => slotStatuses.refreshEvent(payload.sportEventId),
+      REFRESH_SEASON_COMPETITION_STATUS: (payload) => seasonCompetitionStatuses.refreshCompetitions(payload),
+      REFRESH_SEASON_PHASE_STATUS: (payload) => seasonCompetitionStatuses.refreshPhase(payload.seasonPhaseId),
       CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeContestYear(payload.contestId),
-      CLOSE_SEASON_CHAMPIONSHIP_YEARS: (payload) => championshipYears.closeSeasonYears(payload.seasonSlotId),
+      CLOSE_SEASON_CHAMPIONSHIP_YEARS: (payload) => championshipYears.closeSeasonYears(payload.sportLeagueSeasonId),
       REOPEN_EVENT_CONTESTS: (payload) => eventLifecycleService.reopenEventContests(payload),
       SCORE_GAME_PLAYERS: async (payload) => {
         const counts = await gamePlayerScores.scoreGames(payload);

@@ -212,7 +212,7 @@ function leaderboardResponse(entryTotalScore = -5) {
       sportEventId: 'event-1',
       sport: 'GOLF',
       ...sportPlay(Sport.GOLF),
-      scoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL',
+      scoringDefinitionId: 'STROKES_TO_PAR_TOTAL',
       countingRule: { type: 'BEST_N', count: 1, pickCount: 6 },
       upsetBonus: false,
       unplayedRoundToPar: 8,
@@ -399,6 +399,7 @@ describe('ContestLeaderboardPage', () => {
       ...base,
       sport: 'BASKETBALL',
       ...sportPlay(Sport.BASKETBALL),
+      boardLayout: 'MATCHUPS',
       scoringDefinitionId: 'KNOCKOUT_ROUND_POINTS',
       upsetBonus: true,
       unplayedRoundToPar: null,
@@ -924,7 +925,7 @@ describe('ContestLeaderboardPage', () => {
     await screen.findByTestId('contest-leaderboard-position-entry-1');
     // A golf board reads no games, so it passes no games context; the contest's status says whether it is live.
     expect(buildLeaderboardView).toHaveBeenCalledWith(
-      expect.objectContaining({ contestId: 'contest-1', scoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL' }),
+      expect.objectContaining({ contestId: 'contest-1', scoringDefinitionId: 'STROKES_TO_PAR_TOTAL' }),
       undefined,
       expect.objectContaining({ isLive: true }),
     );
@@ -938,7 +939,7 @@ describe('ContestLeaderboardPage', () => {
         sportEventId: 'event-1',
         sport: 'GOLF',
         ...sportPlay(Sport.GOLF),
-        scoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL',
+        scoringDefinitionId: 'STROKES_TO_PAR_TOTAL',
         countingRule: { type: 'BEST_N', count: 1, pickCount: 6 },
         upsetBonus: false,
         unplayedRoundToPar: 8,
@@ -966,7 +967,7 @@ describe('ContestLeaderboardPage', () => {
         sportEventId: 'event-1',
         sport: 'GOLF',
         ...sportPlay(Sport.GOLF),
-        scoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL',
+        scoringDefinitionId: 'STROKES_TO_PAR_TOTAL',
         countingRule: { type: 'BEST_N', count: 1, pickCount: 6 },
         upsetBonus: false,
         unplayedRoundToPar: 8,

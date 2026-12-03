@@ -98,7 +98,7 @@ function SeasonDialog({ onClose, season }: { onClose: () => void; season: SportL
   );
 }
 
-/** Each of the Season's competitions in play order, by code, with its status ("CFP · Scheduled"). */
+/** Each of the Season's competitions in play order, by code, with its status and any champion ("CFP · Completed · Ohio State"). */
 function competitionsText(season: SportLeagueSeasonDto) {
   const competitions = seasonCompetitionsOf(season);
   return competitions.length === 0
@@ -107,7 +107,7 @@ function competitionsText(season: SportLeagueSeasonDto) {
       <ul className="space-y-1">
         {competitions.map((competition) => (
           <li data-testid={`root-admin-league-structure-season-competition-${competition.code}`} key={competition.id}>
-            {`${competition.code} · ${enumLabel('SeasonCompetitionStatus', competition.status)}`}
+            {[competition.code, enumLabel('SeasonCompetitionStatus', competition.status), competition.championName].filter((part) => part !== null).join(' · ')}
           </li>
         ))}
       </ul>

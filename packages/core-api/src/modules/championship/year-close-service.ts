@@ -1,16 +1,16 @@
 /**
  * The championship year close (#2021, plan §9c): a league's year closes when every contest in it
  * is final (drafts that can never open aside) and every Season of that year, in the sport leagues
- * the league ran contests in, has finished its last slot. Closed once, stored once
+ * the league ran contests in, has completed every phase it plays (#2158). Closed once, stored once
  * (`LeagueChampionshipYear`), and never reopened; no clock decides it. Run by the jobs a contest
- * going final and a Season slot moving queue (`year-close-job-requests.ts`).
+ * going final and a Season phase completing queue (`year-close-job-requests.ts`).
  */
 
 import type { LeagueChampionshipYearKey, LeagueChampionshipYearRepository } from '@poolmaster/shared/db';
 import type { FastifyBaseLogger } from 'fastify';
 
 export interface ChampionshipYearCloseServiceDeps {
-  years: Pick<LeagueChampionshipYearRepository, 'isClosed' | 'readYearState' | 'close' | 'findContestYear' | 'findLeagueYearsOfSeasonSlot'>;
+  years: Pick<LeagueChampionshipYearRepository, 'isClosed' | 'readYearState' | 'close' | 'findContestYear' | 'findLeagueYearsOfSeason'>;
   now?: () => Date;
   logger?: Pick<FastifyBaseLogger, 'debug' | 'info'>;
 }
@@ -35,9 +35,9 @@ export class ChampionshipYearCloseService {
     return { changedCount: await this.closeYear(key) ? 1 : 0 };
   }
 
-  /** Closes the year of each league with a contest in the Season slot's Season, when nothing holds it open. */
-  async closeSeasonYears(seasonSlotId: string): Promise<YearCloseResult> {
-    const keys = await this.deps.years.findLeagueYearsOfSeasonSlot(seasonSlotId);
+  /** Closes the year of each league with a contest in the Season, when nothing holds it open. */
+  async closeSeasonYears(sportLeagueSeasonId: string): Promise<YearCloseResult> {
+    const keys = await this.deps.years.findLeagueYearsOfSeason(sportLeagueSeasonId);
     let changedCount = 0;
     for (const key of keys) {
       if (await this.closeYear(key)) changedCount += 1;
@@ -50,7 +50,7 @@ export class ChampionshipYearCloseService {
     if (await this.deps.years.isClosed(key)) return false;
     const now = this.now();
     const state = await this.deps.years.readYearState(key, now);
-    if (state.contestCount === 0 || state.unfinishedContestCount > 0 || state.unfinishedSeasonSlotCount > 0) {
+    if (state.contestCount === 0 || state.unfinishedContestCount > 0 || state.unfinishedSeasonPhaseCount > 0) {
       this.deps.logger?.debug({ action: 'championship.year.open', data: { ...key, ...state } }, 'Championship year still open');
       return false;
     }

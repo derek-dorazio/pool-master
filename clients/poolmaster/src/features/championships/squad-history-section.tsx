@@ -6,7 +6,7 @@ import { buildLeagueChampionshipsPath, buildLeaguePointsRacePath } from '@/featu
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { hasPlanFeature } from '@/features/plans/plan-features';
 import { PlanLockedNotice } from '@/features/plans/plan-locked-notice';
-import { ErrorState, Icon, LoadingState, MetricGrid, MetricTile, SectionBody, SectionCard, SectionEmpty, SectionRow, SectionRows, YearPicker } from '@/features/shared/ui';
+import { ErrorState, Icon, LoadingState, MetricGrid, MetricTile, SectionBody, SectionCard, SectionEmpty, SectionNote, SectionRow, SectionRows, YearPicker } from '@/features/shared/ui';
 import { historyYearTitle } from './championship-view';
 import { SquadPerpetualPlates } from './perpetual-trophies';
 import { SquadRecords } from './record-book';
@@ -88,10 +88,13 @@ export function SquadHistorySection({
             title="Trophy case"
           >
             <SectionBody>
-              <MetricGrid className="grid-cols-3">
+              {/* The medals count every contest the team placed in, counted toward the Championship or not. */}
+              <SectionNote testId="squad-history-medals-scope">All contests</SectionNote>
+              <MetricGrid className="sm:grid-cols-4">
                 <div data-testid="squad-history-medal-firsts"><MetricTile label="Contest 1sts" value={historyQuery.data.medals.firsts} /></div>
                 <div data-testid="squad-history-medal-seconds"><MetricTile label="Contest 2nds" value={historyQuery.data.medals.seconds} /></div>
                 <div data-testid="squad-history-medal-thirds"><MetricTile label="Contest 3rds" value={historyQuery.data.medals.thirds} /></div>
+                <div data-testid="squad-history-medal-top-tens"><MetricTile label="Contest top 10s" value={historyQuery.data.medals.topTens} /></div>
               </MetricGrid>
             </SectionBody>
             {trophies.length || plates.length ? (

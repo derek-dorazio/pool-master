@@ -9,7 +9,7 @@
  * have their teams. A team picked in one round is used for every other.
  */
 
-import { PickEmMode, ContestType } from '@poolmaster/shared/domain';
+import { GamePickBasis, PickEmMode, ContestType } from '@poolmaster/shared/domain';
 import { holderOf, predictedSideOf, realSides } from '../../scoring-families/head-to-head/bracket-picks';
 import { PickWindow } from '../../contests/entry-window';
 import { scoreGamePicks } from '../../scoring-families/head-to-head/game-picks';
@@ -46,8 +46,9 @@ export const survivorPredictionEngine: PredictionEngine = {
 
   scorePicks({ games, predictions }) {
     // The week's pick is marked right or wrong as a straight-up pick is, 1 point when its team
-    // wins: what the week screen shows. Who is still standing is the season read's.
-    return scoreGamePicks(games, predictions, { mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false });
+    // wins: what the week screen shows. A survivor contest has no scoring settings (#2018): who
+    // is still standing is the season read's.
+    return scoreGamePicks(games, predictions, { mode: PickEmMode.STRAIGHT_UP, pickBasis: GamePickBasis.STRAIGHT_UP, pointsPerWin: 1 });
   },
 
   acceptsConfidence({ confidence }) {

@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ContestType, type Sport, type SportNoun } from '@poolmaster/shared/domain';
+import { ContestType, type ContestScoring, type Sport, type SportNoun } from '@poolmaster/shared/domain';
 import type { ContestConfigurationRequest } from '@poolmaster/shared/dto';
 import { useRef, useState } from 'react';
 import {
@@ -134,18 +134,20 @@ function RosterPickPreview({
 function GamePickPreview({
   event,
   leagueId,
+  pickBasis,
   rules,
   tiebreaker: setupTiebreaker,
 }: {
   event: PickPreviewEvent;
   leagueId: string;
+  pickBasis: GamePickPreviewRequest['pickBasis'];
   rules: GamePickPreviewRequest['rules'];
   tiebreaker: ContestTiebreakerDto | null;
 }) {
   const [picks, setPicks] = useState<GamePickPreviewRequest['picks']>([]);
   const [tiebreakerText, setTiebreakerText] = useState('');
   const [tiebreakerValue, setTiebreakerValue] = useState<number | null>(null);
-  const request: GamePickPreviewRequest = { sportEventId: event.id, rules, picks };
+  const request: GamePickPreviewRequest = { sportEventId: event.id, rules, picks, ...(pickBasis === undefined ? {} : { pickBasis }) };
   const previewQuery = useQuery({
     ...previewQueryDefaults,
     queryKey: QueryKeys.pickPreviews.games(leagueId, request),
@@ -215,6 +217,7 @@ export function PickPreviewAction({
   participant,
   rulesError,
   contestType,
+  scoring,
   surface = 'default',
   tierCount,
   tiebreaker,
@@ -227,6 +230,8 @@ export function PickPreviewAction({
   participant: SportNoun;
   rulesError: string | null;
   contestType: ContestType;
+  /** The setup's scoring, from its template or its contest: whether its picks count against the spread; null before a template is chosen. */
+  scoring: ContestScoring | null;
   /** `inverse` on a navy panel, such as a set-up contest's status panel. */
   surface?: 'default' | 'inverse';
   tierCount: number;
@@ -234,7 +239,7 @@ export function PickPreviewAction({
   tiebreaker: ContestTiebreakerDto | null;
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  const previewRules = configuration ? previewRulesFor(configuration) : null;
+  const previewRules = configuration ? previewRulesFor(configuration, scoring) : null;
   const reason = pickPreviewUnavailableReason({ event, participant, rulesError, contestType, tierCount })
     ?? (previewRules === null ? 'Finish the rules to preview the picks page.' : null);
   const shownName = contestName.trim() || 'Untitled contest';
@@ -269,7 +274,7 @@ export function PickPreviewAction({
                   sportEventId={event.id}
                 />
               ) : (
-                <GamePickPreview event={event} leagueId={leagueId} rules={previewRules.rules} tiebreaker={tiebreaker} />
+                <GamePickPreview event={event} leagueId={leagueId} pickBasis={previewRules.pickBasis} rules={previewRules.rules} tiebreaker={tiebreaker} />
               )}
             </div>
           )}

@@ -10,6 +10,8 @@
  * - a string literal that is one of the vendor's league codes (`'nba'`), or that names one as a
  *   path segment (`'/nba/v1/games'`);
  * - a member of the `Sport` enum (`Sport.BASKETBALL`);
+ * - a league's row of the endpoint table reached by its code in code (`BALLDONTLIE_PATHS.nba`),
+ *   anywhere but the table's own file: a reader reaches its row by its league row's code;
  * - a round count or bracket shape: `firstFourRound`, `championshipRound`, `seriesCount`,
  *   `seriesLength`, or a constant whose name holds `ROUNDS` (an enum member read through its enum,
  *   `ProviderWebhookEventSet.GOLF_ROUNDS`, is not one).
@@ -43,6 +45,7 @@ const NAMES = [
   // A quoted league code, alone or as a path segment.
   new RegExp(`(['"\`])(?:${CODES})\\1|(['"\`])[^'"\`\\n]*/(?:${CODES})/`, 'g'),
   new RegExp(String.raw`\bSport\.[A-Z][A-Z_]*\b`, 'g'),
+  new RegExp(String.raw`\bBALLDONTLIE_PATHS\.[a-z]\w*`, 'g'),
   new RegExp(String.raw`\b(?:firstFourRound|championshipRound|seriesCount|seriesLength)\b|(?<![.\w])[A-Z][A-Z_]*ROUNDS[A-Z_]*\b`, 'g'),
 ];
 const MARKER = /poolmaster-allow-league-name(?![\w-])\s*:\s*\S/;

@@ -5,7 +5,7 @@
  * every one on a tie, and the next best value's holders.
  */
 
-import { CupWeight, RecordType, isHallOfLameRecord, type LeagueYearFinish } from '@poolmaster/shared/domain';
+import { CupWeight, RecordType, isHallOfLameRecord, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
 import type { PerpetualTrophy } from './perpetual-trophies';
 
 /** One way a squad could hold a record: its value, and the year or contest it was set in. */
@@ -43,7 +43,7 @@ export const LAST_PLACE_MIN_SQUADS = 3;
  * not counted are left out, as everywhere.
  */
 export function rankRecords(
-  finishes: readonly LeagueYearFinish[],
+  finishes: readonly SettledContestSquadFinish[],
   championships: readonly ChampionshipYearChampions[],
   trophies: readonly PerpetualTrophy[],
   { hallOfLame }: { hallOfLame: boolean },
@@ -58,7 +58,7 @@ export function rankRecords(
     [RecordType.MOST_WINS_IN_A_YEAR]: winsByYear(wins),
     [RecordType.MOST_WINS_ALL_TIME]: countBySquad(wins.map((finish) => finish.squadId)),
     [RecordType.LONGEST_PODIUM_RUN]: podiumRuns(counted),
-    [RecordType.BIGGEST_FIELD_WON]: wins.map((finish) => ({ squadId: finish.squadId, value: finish.rankedEntryCount, year: finish.year, contestId: finish.contestId })),
+    [RecordType.BIGGEST_FIELD_WON]: wins.map((finish) => ({ squadId: finish.squadId, value: finish.rankedEntryCount, year: finish.championshipYear, contestId: finish.contestId })),
     [RecordType.REPEAT_WINNER]: trophies.flatMap(repeatWins).filter((candidate) => candidate.value >= 2),
     [RecordType.MOST_RUNNER_UPS]: countBySquad(counted.filter((finish) => finish.place === 2).map((finish) => finish.squadId)),
     [RecordType.MOST_FOURTHS]: countBySquad(counted.filter((finish) => finish.place === 4).map((finish) => finish.squadId)),
@@ -89,12 +89,12 @@ function countBySquad(squadIds: readonly string[]): RecordCandidate[] {
 }
 
 /** Each squad's wins in each year it won. */
-function winsByYear(wins: readonly LeagueYearFinish[]): RecordCandidate[] {
+function winsByYear(wins: readonly SettledContestSquadFinish[]): RecordCandidate[] {
   const counts = new Map<string, RecordCandidate>();
   for (const finish of wins) {
-    const key = `${finish.squadId}:${String(finish.year)}`;
+    const key = `${finish.squadId}:${String(finish.championshipYear)}`;
     const known = counts.get(key);
-    counts.set(key, { squadId: finish.squadId, value: (known?.value ?? 0) + 1, year: finish.year, contestId: null });
+    counts.set(key, { squadId: finish.squadId, value: (known?.value ?? 0) + 1, year: finish.championshipYear, contestId: null });
   }
   return [...counts.values()];
 }
@@ -133,15 +133,15 @@ function repeatWins(trophy: PerpetualTrophy): RecordCandidate[] {
 }
 
 /** Each squad's longest run of contests on the podium, of those it placed in, ending in its year. */
-function podiumRuns(counted: readonly LeagueYearFinish[]): RecordCandidate[] {
-  const bySquad = new Map<string, LeagueYearFinish[]>();
+function podiumRuns(counted: readonly SettledContestSquadFinish[]): RecordCandidate[] {
+  const bySquad = new Map<string, SettledContestSquadFinish[]>();
   for (const finish of counted) bySquad.set(finish.squadId, [...(bySquad.get(finish.squadId) ?? []), finish]);
   return [...bySquad].map(([squadId, rows]) => {
     let run = 0;
     let best: RecordCandidate = { squadId, value: 0, year: null, contestId: null };
     for (const finish of rows) {
       run = finish.place <= 3 ? run + 1 : 0;
-      if (run > 0 && run >= best.value) best = { squadId, value: run, year: finish.year, contestId: null };
+      if (run > 0 && run >= best.value) best = { squadId, value: run, year: finish.championshipYear, contestId: null };
     }
     return best;
   });
@@ -151,8 +151,8 @@ function podiumRuns(counted: readonly LeagueYearFinish[]): RecordCandidate[] {
  * The squads last in each contest of three or more squads: the worst place any squad finished in
  * it (each squad's best entry), every squad on it on a tie. A contest everyone won has no last.
  */
-function lastPlaces(counted: readonly LeagueYearFinish[]): LeagueYearFinish[] {
-  const byContest = new Map<string, LeagueYearFinish[]>();
+function lastPlaces(counted: readonly SettledContestSquadFinish[]): SettledContestSquadFinish[] {
+  const byContest = new Map<string, SettledContestSquadFinish[]>();
   for (const finish of counted) byContest.set(finish.contestId, [...(byContest.get(finish.contestId) ?? []), finish]);
   return [...byContest.values()].flatMap((rows) => {
     const worst = Math.max(...rows.map((finish) => finish.place));
@@ -163,15 +163,15 @@ function lastPlaces(counted: readonly LeagueYearFinish[]): LeagueYearFinish[] {
 }
 
 /** Each squad's longest run of contests placed in without a win, ending in its year (the latest on a tie). */
-function droughts(counted: readonly LeagueYearFinish[]): RecordCandidate[] {
-  const bySquad = new Map<string, LeagueYearFinish[]>();
+function droughts(counted: readonly SettledContestSquadFinish[]): RecordCandidate[] {
+  const bySquad = new Map<string, SettledContestSquadFinish[]>();
   for (const finish of counted) bySquad.set(finish.squadId, [...(bySquad.get(finish.squadId) ?? []), finish]);
   return [...bySquad].map(([squadId, rows]) => {
     let run = 0;
     let best: RecordCandidate = { squadId, value: 0, year: null, contestId: null };
     for (const finish of rows) {
       run = finish.place === 1 ? 0 : run + 1;
-      if (run > 0 && run >= best.value) best = { squadId, value: run, year: finish.year, contestId: null };
+      if (run > 0 && run >= best.value) best = { squadId, value: run, year: finish.championshipYear, contestId: null };
     }
     return best;
   });

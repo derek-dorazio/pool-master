@@ -32,6 +32,8 @@ export interface ProviderSyncFindingResolveFilter {
    * than the one given, none counting as other (#2388): those a raise naming the new one replaces.
    */
   movedFrom?: ReadonlyArray<{ sportEventId: string; providerValue: string; participantId: string | null }>;
+  /** The findings about an event of this Season (#2431): those a Season's events sync checks. */
+  sportLeagueSeasonId?: string;
   /** The findings naming this Season slot (18.B): those a Re-settle of it corrects. */
   seasonSlotId?: string;
   /**

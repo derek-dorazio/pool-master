@@ -100,7 +100,7 @@ export interface ContestSettlementDeps extends BracketStandingsReadDeps {
   standings: ContestEntryStandingRepository;
   slotStandings: ContestEntrySlotStandingRepository;
   squares: Pick<ContestSquaresRepository, 'findSquares' | 'findDraw' | 'replaceWinners'>;
-  championship: Pick<ChampionshipService, 'recordContest' | 'correctContest'>;
+  championship: Pick<ChampionshipService, 'recordContestFinishes'>;
   /**
    * What follows settlement's writes: a contest's completion queues its final results email job
    * and its boards' rebuild (#845 F1, F2, #1387, #1949, #1973), and a slot's frozen standings
@@ -641,13 +641,10 @@ export class ContestSettlementService {
   private async complete(contest: Contest, completedAt: Date): Promise<boolean> {
     const final = await readFinalStandings(this.deps, contest);
     const ranked = final.entries.flatMap(({ squadId, position }) => (position === null ? [] : [{ squadId, position }]));
-    // Only a re-settle (18.B) reaches a contest already final: its finishes are written again, and
+    await this.deps.championship.recordContestFinishes(contest, ranked);
+    // Only a re-settle (18.B) reaches a contest already final: its finishes were written again, and
     // it stays COMPLETED, its final results told once.
-    if (contest.status === ContestStatus.COMPLETED) {
-      await this.deps.championship.correctContest(contest, completedAt, ranked);
-      return false;
-    }
-    await this.deps.championship.recordContest(contest, completedAt, ranked);
+    if (contest.status === ContestStatus.COMPLETED) return false;
     // Its handler tells the league F1 or F2, the final results, by a job written with the move.
     return this.contestLifecycle.transition(contest.id, {
       from: SETTLEABLE,

@@ -1,6 +1,6 @@
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
-import { ContestEntryStatus, ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { BoardLayout, ContestEntryStatus, ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { ContestLeaderboardResponseSchema } from '@poolmaster/shared/dto';
 import {
   type ContestSportEventRow,
@@ -144,7 +144,7 @@ describe('toContestLeaderboardResponse', () => {
       sportEventId: 'event-1',
       sport: Sport.GOLF,
       ...sportPlay(Sport.GOLF),
-      scoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL',
+      scoringDefinitionId: 'STROKES_TO_PAR_TOTAL',
       countingRule: { type: 'BEST_N', count: 4, pickCount: 6 },
       upsetBonus: false,
       unplayedRoundToPar: 8,
@@ -155,6 +155,8 @@ describe('toContestLeaderboardResponse', () => {
     });
 
     expect(response.sport).toBe(Sport.GOLF);
+    // A stroke-play board is laid out as a field, read from its scoring family.
+    expect(response.boardLayout).toBe(BoardLayout.FIELD);
     expect(ContestLeaderboardResponseSchema.parse(response).sport).toBe(Sport.GOLF);
     // The contest's unplayed-round score and the field's round, for the footnote and the header.
     expect(response).toMatchObject({ unplayedRoundToPar: 8, currentRound: { roundNumber: 2, isComplete: false } });
@@ -217,7 +219,7 @@ describe('toContestLeaderboardResponse per-sport pick detail', () => {
     sportEventId: 'event-1',
     sport,
     ...sportPlay(sport),
-    scoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL',
+    scoringDefinitionId: 'STROKES_TO_PAR_TOTAL',
     countingRule: { type: 'BEST_N', count: 4, pickCount: 6 },
     upsetBonus: false,
     unplayedRoundToPar: null,
@@ -338,7 +340,7 @@ describe('contest entry mappers', () => {
     expect(toContestEntryDetailResponse('contest-1', entry, true)).toEqual({ contestId: 'contest-1', picksRevealed: true, entry });
     expect(toContestEntryListResponse({ contestId: 'contest-1', entries: [entry, entry], picksRevealed: false }))
       .toEqual({ contestId: 'contest-1', total: 2, picksRevealed: false, entries: [entry, entry] });
-    const place = { entryId: entry.id, position: 2, displayPosition: '2' };
+    const place = { entryId: entry.id, position: 2, tied: false, displayPosition: '2' };
     expect(toMyContestEntriesResponse({ entries: [entry], places: [place] })).toEqual({ entries: [entry], places: [place] });
   });
 

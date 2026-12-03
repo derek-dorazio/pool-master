@@ -29,6 +29,7 @@ import {
   type ContestStatus,
   contestFormatForContestType,
   entrySlotOfCoveredSlot,
+  markSharedPlaces,
   type ParticipantScoringDefinitionId,
   type ContestType,
   type SportEventStatus,
@@ -38,6 +39,7 @@ import {
   type ContestLeaderboardCountingRule,
   type ParticipantScore,
 } from '../modules/contests/contest-leaderboard-calculator';
+import { getScoringFamilyModule } from '../modules/scoring-families/registry';
 import type { SportEventParticipantView } from '../modules/events/sport-event-participant-service';
 import { mapSportEventParticipantToDto } from './sport-event-participants.mapper';
 
@@ -423,19 +425,21 @@ export function toContestLeaderboardResponse(
     sport: leaderboard.sport,
     participantType: leaderboard.participantType,
     scoringFamily: leaderboard.scoringFamily,
+    boardLayout: getScoringFamilyModule(leaderboard.scoringFamily).boardLayout,
     scoringDefinitionId: leaderboard.scoringDefinitionId,
     countingRule: leaderboard.countingRule,
     upsetBonus: leaderboard.upsetBonus,
     unplayedRoundToPar: leaderboard.unplayedRoundToPar,
     currentRound: leaderboard.currentRound,
     participants: leaderboard.participants.map(mapSportEventParticipantToDto),
-    entries: leaderboard.entries.map((entry) => ({
+    entries: markSharedPlaces(leaderboard.entries).map((entry) => ({
       entryId: entry.entryId,
       entryName: entry.entryName,
       entryNumber: entry.entryNumber,
       squadId: entry.squadId,
       squadName: entry.squadName,
       position: entry.position,
+      tied: entry.tied,
       displayPosition: entry.displayPosition,
       countingPickLimit: entry.countingPickLimit,
       scoredPickCount: entry.scoredPickCount,

@@ -28,6 +28,7 @@ import {
   MatchSideOutcome,
   PeriodKind,
   PeriodUnit,
+  ContestType,
 } from '@poolmaster/shared/domain';
 import { CUP_CUSTOM_POINTS_MAX, CUP_CUSTOM_POINTS_MAX_PLACES, SportLeaguePositionDtoSchema } from '@poolmaster/shared/dto';
 import { buildLeague, buildProviderMapping, buildUser } from '../../factories';
@@ -41,7 +42,7 @@ import { toGamePickPreviewResponse, toGamePicksResponse } from '../../../package
 import { mapGolfRoundScorePreviewToDto } from '../../../packages/core-api/src/mappers/golf-scores.mapper';
 import { toLeagueDto } from '../../../packages/core-api/src/mappers/leagues.mapper';
 import { toPlanFeatureGroupDtos } from '../../../packages/core-api/src/mappers/plans.mapper';
-import { toPickEmLeaderboardSnapshotResponse } from '../../../packages/core-api/src/mappers/pick-em-leaderboard.mapper';
+import { toPickEmLeaderboardResponse, toPickEmLeaderboardSnapshotResponse, type PickEmLeaderboardEntryRow } from '../../../packages/core-api/src/mappers/pick-em-leaderboard.mapper';
 import { mapRaceResultPreviewToDto } from '../../../packages/core-api/src/mappers/race-results.mapper';
 import { toSelectionGroupDto } from '../../../packages/core-api/src/mappers/selections.mapper';
 import {
@@ -163,6 +164,25 @@ describe('mapSportEventRoundMatchToDto', () => {
     expect(expectDefined(mapSportEventRoundMatchToDto(homeOnly).games[0]).sideResults.map((result) => [result.sideNumber, result.periodScores])).toEqual([
       [HOME_SIDE, [{ kind: PeriodKind.REGULAR, periodNumber: 1, score: 7 }]],
     ]);
+  });
+});
+
+describe('toPickEmLeaderboardResponse', () => {
+  function entry(entryId: string, position: number, weekPosition: number): PickEmLeaderboardEntryRow {
+    return {
+      entryId, entryName: entryId, entryNumber: 1, squadId: `squad-${entryId}`, squadName: entryId, position, displayPosition: String(position), totalPoints: 10,
+      weeks: [{ contestSeasonSlotId: 'week-1', sportEventId: 'event-1', submitted: true, points: 5, position: weekPosition, displayPosition: String(weekPosition), weeklyWinner: weekPosition === 1, correctPickCount: 5, missedPicks: [] }],
+      currentWeekPicks: [],
+    };
+  }
+
+  it('marks an entry tied when another entry shares its season place, and a week tied when another entry shares its place that week', () => {
+    const response = toPickEmLeaderboardResponse({
+      contestId: 'contest-1', currentWeekId: 'week-1', mode: 'STRAIGHT_UP', againstTheSpread: false, weeks: [],
+      entries: [entry('a', 1, 2), entry('b', 1, 2), entry('c', 3, 1)],
+    });
+
+    expect(response.entries.map((row) => [row.entryId, row.tied, row.weeks[0]?.tied])).toEqual([['a', true, true], ['b', true, true], ['c', false, false]]);
   });
 });
 
@@ -395,21 +415,22 @@ describe('sport catalog mappers', () => {
     expect(mapSportToDto(sport)).toEqual({ id: 's1', sport: 'GOLF', createdAt: ISO, updatedAt: ISO });
   });
 
-  it('sends a sport league with its counts, and its sport\'s name and ways of picking', () => {
+  it('sends a sport league with its counts, its sport\'s name, and the ways of picking its own templates offer', () => {
+    const offered = [ContestType.PICK_EM, ContestType.SURVIVOR];
     const summary = {
-      id: 'sl1', sportId: 's1', sport: 'FOOTBALL', name: 'NFL', participantCount: 32, sportEventCount: 18, createdAt: AT, updatedAt: AT,
+      id: 'sl1', sportId: 's1', sport: 'FOOTBALL', name: 'NFL', participantCount: 32, sportEventCount: 18, contestTypes: offered, createdAt: AT, updatedAt: AT,
     } as unknown as SportLeagueSummary;
 
     const dto = mapSportLeagueToDto(summary);
 
     expect(dto).toEqual(expect.objectContaining({ participantCount: 32, sportEventCount: 18, createdAt: ISO }));
     expect(dto.sportName).toBe(getSportDefinition(Sport.FOOTBALL).name);
-    expect(dto.contestTypes).toEqual(getSportDefinition(Sport.FOOTBALL).contestTypes);
-    expect(dto.contestTypes).not.toBe(getSportDefinition(Sport.FOOTBALL).contestTypes);
+    expect(dto.contestTypes).toEqual(offered);
+    expect(dto.contestTypes).not.toBe(offered);
   });
 
   it('sends a sport league\'s selected provider mapping as a copy with the provider\'s name, and null for a league not synced', () => {
-    const base = { id: 'sl1', sportId: 's1', sport: 'FOOTBALL', name: 'NFL', participantCount: 0, sportEventCount: 0, createdAt: AT, updatedAt: AT };
+    const base = { id: 'sl1', sportId: 's1', sport: 'FOOTBALL', name: 'NFL', participantCount: 0, sportEventCount: 0, contestTypes: [], createdAt: AT, updatedAt: AT };
     const mapping = buildProviderMapping({ providerLeagueCode: 'nfl', providerLeagueName: 'NFL' });
 
     const synced = mapSportLeagueToDto({ ...base, selectedProviderMapping: mapping } as unknown as SportLeagueSummary);

@@ -50,7 +50,7 @@ describe('MoreContestsCard', () => {
   it('lists the contests gone final lately after the current ones, with the team\'s finish, each opening its page', () => {
     drawCard({
       finals: [
-        buildContestResult({ contestId: 'week-11', name: 'Week 11 Pick\'em', rankedEntryCount: 14, squadFinish: { displayPlace: '5', place: 5, points: 0 } }),
+        buildContestResult({ contestId: 'week-11', name: 'Week 11 Pick\'em', rankedEntryCount: 14, squadFinish: { tied: false, displayPlace: '5', place: 5, points: 0 } }),
         buildContestResult({ contestId: 'masters', name: 'Masters Tiered', rankedEntryCount: 9, squadFinish: null }),
       ],
       hasHeroes: true,

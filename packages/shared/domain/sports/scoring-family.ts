@@ -6,7 +6,7 @@
 export const ScoringFamily = {
   /** Lowest total wins, counted in strokes: golf. */
   STROKE_PLAY: 'STROKE_PLAY',
-  /** Points by finishing place from the contest's points table: horse racing (#622). */
+  /** Points by finishing place from the contest's place points: horse racing (#622). */
   FINISH_POSITION: 'FINISH_POSITION',
   /**
    * Results are matches, who beat whom (#698): basketball's bracket now, later pick'em seasons.

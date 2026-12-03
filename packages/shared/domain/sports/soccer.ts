@@ -1,4 +1,4 @@
-import { ContestType, Sport } from '../enums';
+import { Sport } from '../enums';
 import type { SportDefinition } from './sport-definition';
 
 /**
@@ -17,10 +17,6 @@ import type { SportDefinition } from './sport-definition';
 export const soccerSportDefinition: SportDefinition = {
   sport: Sport.SOCCER,
   name: 'Soccer',
-  contestTypes: [
-    ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW, ContestType.PICK_EM, ContestType.BRACKET, ContestType.SURVIVOR, ContestType.SQUARES,
-  ],
-  scoringDefinitions: ['KNOCKOUT_ROUND_POINTS'],
   // Soccer has no spread to pick against.
   // A four-round knockout reads Round of 16, Quarter-finals, Semi-finals, Final; a five-round one
   // starts at the Round of 32.

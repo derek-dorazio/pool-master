@@ -3,6 +3,7 @@
  * and its own, and the path built from both, for the page and for the page a retired one sends
  * readers on to.
  */
+import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { ContestOpeningReason, EventPageOfferState, ContestType, Sport, type EventPage, type EventPageOffer, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import { toEventPageDto } from '../../../packages/core-api/src/mappers/event-pages.mapper';
 
@@ -20,6 +21,7 @@ const OFFER: EventPageOffer = {
     id: 'cw-tiered',
     coverageMode: TemplateCoverageMode.ONE_SLOT,
     tiebreaker: null,
+    scoring: TEST_SCORING,
     slots: [],
     sportLeagueId: 'cw',
     contestType: ContestType.TIERED,

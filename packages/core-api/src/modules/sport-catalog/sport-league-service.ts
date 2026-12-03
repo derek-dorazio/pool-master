@@ -9,6 +9,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   ParticipantRanking,
+  ContestConfigTemplateRepository,
   ParticipantRepository,
   PlatformPricingProfileRepository,
   PlatformRatingProfileRepository,
@@ -26,6 +27,7 @@ import {
   type ProviderCode,
   type ProviderLeagueSettings,
   type ProviderSettings,
+  type ContestType,
   type Sport,
   type SportConfig,
   type SportLeague,
@@ -43,6 +45,33 @@ export interface SportLeagueSummary extends SportLeague {
   participantCount: number;
   /** Events of the sport league, every year. */
   sportEventCount: number;
+  /** The contest types its active templates offer, in its own order (#2020). */
+  contestTypes: ContestType[];
+}
+
+/** The contest types a sport offers (#2020): every type any of its active sport leagues offers. */
+export interface SportContestTypes {
+  sport: Sport;
+  contestTypes: ContestType[];
+}
+
+/**
+ * Each sport among `sportLeagues`, in the sports' display order, with the contest types its active
+ * sport leagues offer: the leagues in their display order (unordered ones after, by name), each
+ * league's types in its own template order, each type once (#2020). A sport whose leagues offer
+ * none, or are all switched off, has an empty list.
+ */
+export function sportContestTypesOf(sportLeagues: readonly SportLeagueSummary[]): SportContestTypes[] {
+  const leagues = [...sportLeagues].sort((left, right) => left.sportDisplayOrder - right.sportDisplayOrder
+    || (left.displayOrder ?? Number.MAX_SAFE_INTEGER) - (right.displayOrder ?? Number.MAX_SAFE_INTEGER)
+    || left.name.localeCompare(right.name));
+  const bySport = new Map<Sport, Set<ContestType>>();
+  for (const sportLeague of leagues) {
+    const offered = bySport.get(sportLeague.sport) ?? new Set<ContestType>();
+    if (sportLeague.isActive) sportLeague.contestTypes.forEach((contestType) => offered.add(contestType));
+    bySport.set(sportLeague.sport, offered);
+  }
+  return [...bySport.entries()].map(([sport, offered]) => ({ sport, contestTypes: [...offered] }));
 }
 
 /**
@@ -61,6 +90,8 @@ export interface SportLeagueServiceDeps {
   sportLeagues: SportLeagueRepository;
   sportEvents: SportEventRepository;
   participants: ParticipantRepository;
+  /** Which contest types each sport league's active templates offer (#2020). */
+  templates: Pick<ContestConfigTemplateRepository, 'findOfferedContestTypes'>;
   /** Where a labelled test slot is added (#2004) and removed (#2075). */
   seasons: Pick<SportLeagueSeasonRepository, 'createTestSlot' | 'findSlot'>;
   /** Which providers can sync a sport league's events (ADR 0011). */
@@ -336,10 +367,11 @@ export class SportLeagueService {
 
   private async summarize(sportLeagues: SportLeague[]): Promise<SportLeagueSummary[]> {
     const ids = sportLeagues.map((sportLeague) => sportLeague.id);
-    const [sportRows, participantCounts, eventCounts] = await Promise.all([
+    const [sportRows, participantCounts, eventCounts, offered] = await Promise.all([
       this.deps.sports.findAll(),
       this.deps.participants.countBySportLeagues(ids),
       this.deps.sportEvents.countBySportLeagues(ids),
+      this.deps.templates.findOfferedContestTypes(ids),
     ]);
     const sportsById = new Map(sportRows.map((sportRow) => [sportRow.id, sportRow]));
     return sportLeagues.map((sportLeague) => {
@@ -351,6 +383,7 @@ export class SportLeagueService {
         sportDisplayOrder: sportRow.displayOrder,
         participantCount: participantCounts.get(sportLeague.id) ?? 0,
         sportEventCount: eventCounts.get(sportLeague.id) ?? 0,
+        contestTypes: offered.get(sportLeague.id) ?? [],
       };
     });
   }

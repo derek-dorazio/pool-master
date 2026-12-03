@@ -4,11 +4,11 @@ import { withHomeAway, homeAwayOf } from '../../support/match-sides';
 import { testDomainEvents } from '../../support/domain-events';
 import { expect, jest } from '@jest/globals';
 import type { ContestRepository } from '@poolmaster/shared/db';
-import { compareMatchPlaces, EventGrouping, isAtPlace, matchIsNeutralSite, MatchSide, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, type SportEventStatus as Status, HomeAway } from '@poolmaster/shared/domain';
+import { compareMatchPlaces, EventGrouping, isAtPlace, matchIsNeutralSite, MatchSide, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, type SportEventStatus as Status, HomeAway, sideNumberOfMatchSide } from '@poolmaster/shared/domain';
 import { ProviderGameSlateService } from '../../../packages/core-api/src/modules/events/provider-game-slate';
-import { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
+import { SportEventBracketService, type BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { SportEventRoundService } from '../../../packages/core-api/src/modules/events/sport-event-round-service';
-import type { ProviderBracketMatch, ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
+import type { ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { InMemorySportEvents, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { fakeLogger } from '../../support/fake-logger';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
@@ -20,7 +20,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 // Postgres in provider-game-slate.integration.
 
 const PROVIDER = 'balldontlie';
-/** An event none of whose slots has a bracket seat: its bracket is the provider's. */
+/** An event none of whose slots has a bracket seat: only a one-round event loads the provider's games. */
 const NO_SEATS = { seatedBracket: () => Promise.resolve({ kind: 'NONE' as const }), followLoadedBracket: () => Promise.resolve() };
 /** The provider's ids for the regular-season week and the postseason the tests sync. */
 const WEEK_EVENT = 'nfl-2026-week-11';
@@ -43,6 +43,8 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
   // The week's slot is played at a neutral site when its definition says so (#2154).
   if (neutralSite) store.neutralSiteSlots.add(store.eventSlotOf(event.id).id);
   void store.addRounds(event.id, Array.from({ length: rounds }, (_, index) => ({ roundNumber: index + 1, scheduledDate: KICKOFF })));
+  // The week's games name their place by the provider's code, which its Season slot maps (#2442).
+  store.feedScopes.set(event.id, { providerLeagueCode: 'nfl', providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT, slotCodes: [{ seasonSlotId: store.eventSlotOf(event.id).id, code: 'REG:11' }] });
   const field = Object.fromEntries(TEAMS.map((name) => {
     const team = store.addParticipant(sport.id, name, { participantType: 'TEAM' });
     void store.mappingRepo().bind({ participantId: team.id, sportLeagueId: team.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: `team-${name}`, participantType: 'TEAM', mappedAt: KICKOFF });
@@ -79,7 +81,7 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
 }
 
 function game(id: string, home: string, away: string, hoursAfterKickoff: number): ProviderScheduledGame {
-  return { games: [{ providerGameId: id, gameNumber: 1 }], roundNumber: 1, homeTeamExternalId: `team-${home}`, awayTeamExternalId: `team-${away}`, scheduledAt: new Date(KICKOFF.getTime() + hoursAfterKickoff * HOUR) };
+  return { games: [{ providerGameId: id, gameNumber: 1 }], slotCode: 'REG:11', homeTeamExternalId: `team-${home}`, awayTeamExternalId: `team-${away}`, scheduledAt: new Date(KICKOFF.getTime() + hoursAfterKickoff * HOUR) };
 }
 
 const WEEK = [game('g2', 'Packers', 'Vikings', 3), game('g1', 'Bears', 'Lions', 0)];
@@ -334,12 +336,23 @@ describe('ProviderGameSlateService', () => {
       // Its FINAL's definition says neutral site (#2154), as the Super Bowl's does.
       store.neutralSiteSlots.add(slots[2]);
       void store.addRounds(event.id, [1, 2, 3].map((roundNumber) => ({ roundNumber, scheduledDate: roundDefault(roundNumber) })), (roundNumber) => slots[slotIndexOfRound(roundNumber)]);
+      // Each round's games name it by the provider's code, which its Season slot maps (#2442).
+      store.feedScopes.set(event.id, { providerLeagueCode: 'nfl', providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT, slotCodes: slots.map((seasonSlotId, index) => ({ seasonSlotId, code: `POST:${String(index + 1)}` })) });
       const field = new Map(SEEDS.map((seed) => {
         const participant = store.addParticipant(sport.id, `Seed ${seed}`, { participantType: 'TEAM' });
         void store.mappingRepo().bind({ participantId: participant.id, sportLeagueId: participant.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: team(seed), participantType: 'TEAM', mappedAt: KICKOFF });
         return [seed, store.addToField(event.id, participant.id, { seedNumber: seed }).id] as const;
       }));
       const rowOf = (seed: number) => field.get(seed) ?? '';
+      // The bracket a root admin seated: the draft loads it, whatever games the provider sends.
+      let seatedShape: readonly SeatedMatch[] = SEATED;
+      const seatBracket = (shape: readonly SeatedMatch[]) => {
+        seatedShape = shape;
+      };
+      const seats = {
+        seatedBracket: () => Promise.resolve({ kind: 'SEATED' as const, bracket: seatedShape.map((match) => bracketInputOf(match, rowOf)), fieldSeats: null }),
+        followLoadedBracket: () => Promise.resolve(),
+      };
       let sequence = 0;
       const bracket = new SportEventBracketService({ domainEvents: testDomainEvents(),
         sportEvents: store.sportEventRepo(),
@@ -360,13 +373,13 @@ describe('ProviderGameSlateService', () => {
         games: store.gameRepo(),
         field: store.fieldRepo(),
         mappings: store.mappingRepo(),
-        seats: NO_SEATS,
+        seats,
         bracket,
         rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
         logger,
       });
-      const sync = (games: readonly ProviderScheduledGame[], shape: readonly ProviderBracketMatch[] = BRACKET) =>
-        service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: POSTSEASON_EVENT, games, bracket: shape });
+      const sync = (games: readonly ProviderScheduledGame[]) =>
+        service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: POSTSEASON_EVENT, games });
       const sides = () => store.matchRows
         .slice()
         .sort(compareMatchPlaces)
@@ -381,37 +394,48 @@ describe('ProviderGameSlateService', () => {
       };
       const roundDates = async () => (await store.roundRepo().findBySportEvent(event.id))
         .map((round) => [round.roundNumber, round.scheduledDate.toISOString()]);
-      return { store, event, slots, rowOf, bracket, service, logger, sync, sides, playWildCard, roundDates };
+      return { store, event, slots, rowOf, bracket, service, logger, sync, seatBracket, sides, playWildCard, roundDates };
     }
 
-    const slot = (matchNumber: number, roundNumber: number, home: number | null, away: number | null, fill: Partial<ProviderBracketMatch> = {}): ProviderBracketMatch => ({
-      matchNumber,
-      roundNumber,
-      homeTeamExternalId: home === null ? null : team(home),
-      awayTeamExternalId: away === null ? null : team(away),
-      scheduledAt: null,
-      advancesTo: null,
-      ...fill,
+    /** A seated match: its place, its two seeds (null while not known), and where its winner goes. */
+    interface SeatedMatch { roundNumber: number; matchNumber: number; home: number | null; away: number | null; scheduledDate: Date | null; advancesTo: BracketMatchInput['advancesTo'] }
+    const slot = (matchNumber: number, roundNumber: number, home: number | null, away: number | null, fill: Partial<SeatedMatch> = {}): SeatedMatch => ({
+      matchNumber, roundNumber, home, away, scheduledDate: null, advancesTo: null, ...fill,
     });
-    const BRACKET = [
-      slot(1, 1, 2, 7, { scheduledAt: KICKOFF }),
-      slot(2, 1, 3, 6, { scheduledAt: KICKOFF }),
-      slot(3, 1, 4, 5, { scheduledAt: KICKOFF }),
+    const bracketInputOf = (match: SeatedMatch, rowOf: (seed: number) => string): BracketMatchInput => {
+      // The final at a neutral site, as its slot says (#2154), where neither side is home or away.
+      const isNeutralSite = match.roundNumber === 3;
+      return {
+      roundNumber: match.roundNumber,
+      matchNumber: match.matchNumber,
+      sides: [
+        { sideNumber: sideNumberOfMatchSide(MatchSide.HOME), sportEventParticipantId: match.home === null ? null : rowOf(match.home), homeAway: isNeutralSite ? HomeAway.NONE : HomeAway.HOME },
+        { sideNumber: sideNumberOfMatchSide(MatchSide.AWAY), sportEventParticipantId: match.away === null ? null : rowOf(match.away), homeAway: isNeutralSite ? HomeAway.NONE : HomeAway.AWAY },
+      ],
+      isNeutralSite,
+      scheduledDate: match.scheduledDate,
+      advancesTo: match.advancesTo,
+      };
+    };
+    const SEATED: readonly SeatedMatch[] = [
+      slot(1, 1, 2, 7, { scheduledDate: KICKOFF }),
+      slot(2, 1, 3, 6, { scheduledDate: KICKOFF }),
+      slot(3, 1, 4, 5, { scheduledDate: KICKOFF }),
       // Each round numbers its games from 1 (#2161).
-      slot(1, 2, 1, null, { advancesTo: { roundNumber: 3, matchNumber: 1, side: MatchSide.HOME } }),
-      slot(2, 2, null, null, { advancesTo: { roundNumber: 3, matchNumber: 1, side: MatchSide.AWAY } }),
+      slot(1, 2, 1, null, { advancesTo: { roundNumber: 3, matchNumber: 1, sideNumber: sideNumberOfMatchSide(MatchSide.HOME) } }),
+      slot(2, 2, null, null, { advancesTo: { roundNumber: 3, matchNumber: 1, sideNumber: sideNumberOfMatchSide(MatchSide.AWAY) } }),
       slot(1, 3, null, null),
     ];
     const playoffGame = (id: string, roundNumber: number, home: number, away: number, hoursAfterKickoff = 0): ProviderScheduledGame => ({
       games: [{ providerGameId: id, gameNumber: 1 }],
-      roundNumber,
+      slotCode: `POST:${String(roundNumber)}`,
       homeTeamExternalId: team(home),
       awayTeamExternalId: team(away),
       scheduledAt: new Date(KICKOFF.getTime() + hoursAfterKickoff * HOUR),
     });
     const WILD_CARD = [playoffGame('w1', 1, 2, 7), playoffGame('w2', 1, 3, 6), playoffGame('w3', 1, 4, 5)];
 
-    it('loads a synced draft playoff\'s whole bracket, first round to final, with its links and no seed group, only the final at a neutral site as its slot says', async () => {
+    it('loads a seated draft playoff\'s whole bracket from its seats, first round to final, with its links and no seed group, only the final at a neutral site as its slot says', async () => {
       const { sync, sides, rowOf, store, event } = playoffSetup();
 
       await expect(sync(WILD_CARD)).resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 6 });
@@ -430,9 +454,10 @@ describe('ProviderGameSlateService', () => {
     });
 
     it('dates each round of a loaded playoff by its earliest kickoff, and leaves a round with no kickoff yet where it is', async () => {
-      const { sync, roundDates } = playoffSetup();
+      const { sync, seatBracket, roundDates } = playoffSetup();
+      seatBracket(SEATED.map((match) => (match.roundNumber === 1 ? { ...match, scheduledDate: new Date(KICKOFF.getTime() + match.matchNumber * HOUR) } : match)));
 
-      await sync([playoffGame('w1', 1, 2, 7, 3), playoffGame('w2', 1, 3, 6, 1), playoffGame('w3', 1, 4, 5, 5)], BRACKET.map((match) => (match.roundNumber === 1 ? { ...match, scheduledAt: new Date(KICKOFF.getTime() + match.matchNumber * HOUR) } : match)));
+      await sync([playoffGame('w1', 1, 2, 7, 3), playoffGame('w2', 1, 3, 6, 1), playoffGame('w3', 1, 4, 5, 5)]);
 
       expect(await roundDates()).toEqual([
         [1, new Date(KICKOFF.getTime() + HOUR).toISOString()],
@@ -441,7 +466,7 @@ describe('ProviderGameSlateService', () => {
       ]);
     });
 
-    it('keeps a draft bracket of the provider\'s shape and only moves a Wild Card kickoff the provider moved', async () => {
+    it('keeps a seated draft bracket and only moves a Wild Card kickoff the provider moved', async () => {
       const { sync, store, event } = playoffSetup();
       await sync(WILD_CARD);
       const idsBefore = store.matchRows.map((match) => match.id);
@@ -451,25 +476,13 @@ describe('ProviderGameSlateService', () => {
       expect(store.matchRows.map((match) => match.id)).toEqual(idsBefore);
     });
 
-    it('keeps an admin\'s draft bracket when the provider sends games but no bracket, only moving a kickoff the provider moved', async () => {
-      const { sync, service, sides, store, event } = playoffSetup();
+    it('reloads a draft bracket when its seats change who plays whom', async () => {
+      const { sync, seatBracket, sides, rowOf, event } = playoffSetup();
       await sync(WILD_CARD);
-      const before = sides();
-      const idsBefore = store.matchRows.map((match) => match.id);
+      seatBracket(SEATED.map((match) => (isAtPlace(match, { roundNumber: 1, matchNumber: 2 }) ? slot(2, 1, 3, 5, { scheduledDate: KICKOFF })
+        : isAtPlace(match, { roundNumber: 1, matchNumber: 3 }) ? slot(3, 1, 4, 6, { scheduledDate: KICKOFF }) : match)));
 
-      await expect(service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: POSTSEASON_EVENT, games: [playoffGame('w1', 1, 2, 7, 2), WILD_CARD[1], WILD_CARD[2]] as ProviderScheduledGame[] }))
-        .resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 1, matchNumber: 1 }] });
-      expect(sides()).toEqual(before);
-      expect(store.matchRows.map((match) => match.id)).toEqual(idsBefore);
-    });
-
-    it('reloads a draft bracket when the provider\'s seeds change who plays whom', async () => {
-      const { sync, sides, rowOf, event } = playoffSetup();
-      await sync(WILD_CARD);
-      const reseeded = BRACKET.map((match) => (isAtPlace(match, { roundNumber: 1, matchNumber: 2 }) ? slot(2, 1, 3, 5, { scheduledAt: KICKOFF })
-        : isAtPlace(match, { roundNumber: 1, matchNumber: 3 }) ? slot(3, 1, 4, 6, { scheduledAt: KICKOFF }) : match));
-
-      await expect(sync([], reseeded)).resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 6 });
+      await expect(sync([])).resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 6 });
       expect(sides().slice(1, 3)).toEqual([[1, 2, rowOf(3), rowOf(5)], [1, 3, rowOf(4), rowOf(6)]]);
     });
 
@@ -557,30 +570,6 @@ describe('ProviderGameSlateService', () => {
         .resolves.toEqual({ outcome: 'UNCHANGED', sportEventId: event.id });
       expect(propose).not.toHaveBeenCalled();
       expect(sides()[4]).toEqual([2, 2, null, null]);
-    });
-
-    it('reads no bracket on a released playoff, so a side the bracket names that has left the field (a filled play-in place) holds up no games', async () => {
-      const { sync, store, event } = playoffSetup();
-      await sync(WILD_CARD);
-      await store.sportEventRepo().update(event.id, { status: SportEventStatus.SCHEDULED });
-
-      await expect(sync([playoffGame('w1', 1, 2, 7, 2), WILD_CARD[1], WILD_CARD[2]] as ProviderScheduledGame[], BRACKET.map((match) => (isAtPlace(match, { roundNumber: 2, matchNumber: 1 }) ? slot(1, 2, 8, null) : match))))
-        .resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 1, matchNumber: 1 }] });
-    });
-
-    it('leaves the bracket unloaded while a team the bracket names is not in the field yet', async () => {
-      const { sync, sides } = playoffSetup();
-
-      await expect(sync([], BRACKET.map((match) => (isAtPlace(match, { roundNumber: 2, matchNumber: 1 }) ? slot(1, 2, 8, null) : match))))
-        .resolves.toEqual({ outcome: 'SKIPPED', reason: 'TEAMS_NOT_IN_FIELD' });
-      expect(sides()).toEqual([]);
-    });
-
-    it('syncs an event detail that carries a bracket but no games after a field load', async () => {
-      const { service, event } = playoffSetup();
-
-      await expect(service.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId: POSTSEASON_EVENT, bracket: BRACKET }))
-        .resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 6 });
     });
   });
 });

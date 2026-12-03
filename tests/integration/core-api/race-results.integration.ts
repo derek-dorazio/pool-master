@@ -26,7 +26,7 @@ import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
 import { finishSlotsAndSettle } from '../finish-slots';
-import { templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { newScoringConfigurationId } from '../../support/scoring-configuration';
 
 // The finish-position extension (#622) against real Postgres: what the admin's finishing order
 // leaves in the tables, that it is all or none, the constraints the table holds on its own, and a
@@ -315,17 +315,13 @@ describe('horse racing contest — read and settled from the finishing order', (
     });
     await prisma.contestConfiguration.create({
       data: {
-        scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
+        scoringConfigurationId: await newScoringConfigurationId(prisma, {
+          scoringDefinition: 'FINISH_POSITION_POINTS',
+          settings: { places: [{ place: 1, points: 5 }, { place: 2, points: 3 }, { place: 3, points: 1 }], didNotFinishPoints: 0 },
+        }),
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
         configJson: { contestType: 'BUDGET_PICK', rosterSize: 2, countedScores: 2, salaryCap: 100 },
-        participantScoringRules: {
-          create: {
-            participantScoringDefinitionId: 'FINISH_POSITION_POINTS',
-            sortOrder: 1,
-            config: { pointsTable: [5, 3, 1], didNotFinishPoints: 0 },
-          },
-        },
       },
     });
     const [winners, scratch] = await Promise.all([

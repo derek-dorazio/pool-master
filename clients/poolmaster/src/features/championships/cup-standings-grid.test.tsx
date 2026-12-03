@@ -7,7 +7,7 @@ import { CupStandingsGrid } from './cup-standings-grid';
 
 function standing(squadId: string, squadName: string, position: number, movement: number | null): CupStandingRowDto {
   return {
-    squadId, squadName, squadIconKey: TeamIconKey.CAPTAIN_SMILE_OCEAN, squadIsActive: true, position, displayPosition: String(position),
+    squadId, squadName, squadIconKey: TeamIconKey.CAPTAIN_SMILE_OCEAN, squadIsActive: true, position, tied: false, displayPosition: String(position),
     points: 100 - position, wins: 0, podiums: 0, contestsCounted: 1, movement, pointsAfter: [], trophy: null,
   };
 }
@@ -15,7 +15,7 @@ function standing(squadId: string, squadName: string, position: number, movement
 const ROWS = [standing('squad-1', 'Casey Crushers', 1, 2), standing('squad-2', 'Birdie Bandits', 2, null), standing('squad-3', 'Eagle Eyes', 3, -1)];
 
 function projected(squadId: string, position: number): CupProjectedStandingDto {
-  return { squadId, position, displayPosition: String(position), points: 200 - position, gained: 10, movement: 0 };
+  return { squadId, position, tied: false, displayPosition: String(position), points: 200 - position, gained: 10, movement: 0 };
 }
 
 function renderGrid(props: Partial<Parameters<typeof CupStandingsGrid>[0]> = {}) {

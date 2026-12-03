@@ -9,9 +9,6 @@
 import {
   MatchSide,
   MatchStatus,
-  parseContestScoringSettings,
-  type KnockoutRoundPointsSettings,
-  type ParticipantContestScoringRule,
   type SportEventRoundMatch,
   type SportEventRoundSlot,
 } from '@poolmaster/shared/domain';
@@ -158,15 +155,3 @@ export function bracketSeatPick(matchNumber: number, seasonSeatId: string): { sp
   return { sportEventRoundMatchId: `m${matchNumber}`, sportEventParticipantId: null, fedSeasonSeatId: seasonSeatId };
 }
 
-/** A contest configuration's knockout round-points rule, read back as the adapter reads it. */
-export function knockoutScoringRule(contestConfigurationId: string, config: KnockoutRoundPointsSettings): ParticipantContestScoringRule {
-  return {
-    id: `rule-${contestConfigurationId}`,
-    contestConfigurationId,
-    sortOrder: 1,
-    active: true,
-    scoring: parseContestScoringSettings('KNOCKOUT_ROUND_POINTS', config),
-    createdAt: T0,
-    updatedAt: T0,
-  };
-}

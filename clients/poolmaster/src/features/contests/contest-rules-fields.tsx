@@ -175,11 +175,9 @@ function RandomDrawRulesInputs({
 
 const PICK_EM_MODES = Object.values(PickEmMode);
 
-const AGAINST_THE_SPREAD_HINT = 'Pick the team that covers each game\'s spread. A game that lands exactly on the spread scores nothing.';
-
 const SURVIVOR_REUSE_TEAMS_HINT = 'Each entry starts again once it has picked every team. It matters only when the contest has more weeks than the league has teams.';
 
-/** The pick'em inputs (#716): straight up or ranked by confidence, and against the spread or not (#720). */
+/** The pick'em inputs (#716): straight up or ranked by confidence. Against the spread is the template's scoring (#2018). */
 function PickEmRulesInputs({
   onChange,
   values,
@@ -206,18 +204,6 @@ function PickEmRulesInputs({
           value={values.pickEmMode}
         />
       </FormField>
-      <Text as="div" className="space-y-1">
-        <label className="flex items-center gap-3 font-medium text-foreground">
-          <Checkbox
-            aria-describedby="contest-pick-em-against-the-spread-hint"
-            checked={values.pickEmAgainstTheSpread}
-            data-testid="contest-pick-em-against-the-spread"
-            onChange={(event) => onChange({ pickEmAgainstTheSpread: event.target.checked })}
-          />
-          <span>Against the spread</span>
-        </label>
-        <Text as="p" id="contest-pick-em-against-the-spread-hint" size="inherit" tone="muted">{AGAINST_THE_SPREAD_HINT}</Text>
-      </Text>
     </div>
   );
 }

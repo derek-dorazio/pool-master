@@ -1,3 +1,4 @@
+import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportEventSlots } from '../../support/sport-play';
 import { ContestEntryStatus, ContestStatus, CupWeight, ContestType, Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type {
@@ -116,6 +117,7 @@ function configuration(overrides: Partial<ContestConfiguration> = {}): ContestCo
     id: 'config-1',
     templateId: 'template-1',
     tiebreaker: null,
+    scoring: TEST_SCORING,
     contestId: CONTEST_ID,
     // Every tier takes the contest's picksPerTier (#479): two tiers × 2 is a roster of 4.
     configJson: { contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 3 },

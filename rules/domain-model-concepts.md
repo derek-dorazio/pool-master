@@ -106,8 +106,8 @@ Two readings of this chain have both been held at once, so it is worth stating p
   pool and every sport, soccer's draws included. A pick on a game that ends level earns nothing
   in pick'em, and a survivor pick on one is out. Only a game of a week can end level; a bracket
   match always has a winner.
-- **A pool against the spread scores the team that covers** (`againstTheSpread`, #720), in
-  either mode. Each game carries its spread on side 1, the other side's its opposite ("Bills +3.5", "Chiefs -3.5"); a
+- **A pool against the spread scores the team that covers** (its scoring's `pickBasis`
+  `AGAINST_THE_SPREAD`, #720, #2018), in either mode. Each game carries its spread on side 1, the other side's its opposite ("Bills +3.5", "Chiefs -3.5"); a
   team covers when its score plus its spread beats the other team's. A game landing exactly on
   the spread is a **push**, worth nothing to either side. A game ended early (a retirement,
   walkover or default, #825) has no real final score, so its winner covers.
@@ -212,8 +212,8 @@ Rules that are not choices (the small-field even split) stay in code, not in a d
 |---|---|---|---|
 | `Contest` | contest | One league's game on the Season slots it covers: format, contest type and scoring | The `SportEvent`s that play those slots |
 | `ContestSeasonSlot` | what a contest covers (a week, a round, a tournament) | One Season slot a contest covers, resolved from its template and event at creation and again when its event or starting slot changes in Set up, fixed once it opens; play order comes from the slot | The Season slot itself, which every contest on it shares |
-| `ContestConfiguration` | contest settings | The contest's rules: roster size, picks per tier, entries per member, counting picks, prizes, and its scoring (a scoring definition and its settings, such as a racing points table) | `ContestConfigTemplate`, a global starting point it may be created from: sport-wide, or one sport league's own preset (`sportLeagueId`) |
-| `ContestScoringConfiguration` | (not shown) | A template's or contest configuration's typed scoring settings, one per owner (#2018); its `ContestScoringTiebreaker` child is the tiebreaker's kind and guess range, copied from template to contest at creation | The untyped `configJson` rules beside it |
+| `ContestConfiguration` | contest settings | The contest's rules: roster size, picks per tier, entries per member, counting picks, prizes, and its scoring (a scoring definition and its settings, such as a race's place points) | `ContestConfigTemplate`, a global starting point it may be created from: sport-wide, or one sport league's own preset (`sportLeagueId`) |
+| `ContestScoringConfiguration` | (not shown) | A template's or contest configuration's scoring, one per owner (#2018): its scoring definition, with that definition's typed settings row when it takes settings (to-par, finish points with their place rows, or knockout game points; correct picks and squares take none), and its `ContestScoringTiebreaker` child, the tiebreaker's kind and guess range; all copied from template to contest at creation | The untyped `configJson` rules beside it |
 | `ContestEntry` | entry | One lineup a squad submits to one contest. A squad may hold several (`entryNumber`) | The squad itself |
 | `ContestEntryEvent` | entry status (submitted, not submitted) | An entry's draft/submitted status for one event of its contest | The entry itself |
 | `ContestEntryPick` | pick, lineup | One field member chosen on one entry. The entry's picks for an event are its lineup for that event | A `SportEventParticipant`, which it points at |
@@ -222,7 +222,7 @@ Rules that are not choices (the small-field even split) stay in code, not in a d
 | `ContestEntrySlotStanding` | event result | An entry's result in one covered slot of its contest, frozen when its play settles (#2016). A pick'em or survivor week's result is kept on its own covered slot (18.A0); until 18.A settles slot by slot, any other contest's event result is kept on the event's first covered slot | `ContestEntryStanding`, the contest total |
 | `ContestEntryStanding` | standings, final result | An entry's contest total (the sum of its event results), frozen when the contest settles | `SportEventParticipantStanding`, a field member's position in the event |
 | `Cup` | cup, "2026 PGA Tour Cup", points race | One sports league's season-long points race in a league (#841): its standings are worked out from the frozen places of the league's contests of that season and sports league | The league championship, which counts every contest of a calendar year |
-| `LeagueYearFinish` | championship, "2026 Derek's Pool Cup", league championship | One squad's finish in one settled contest for the league championship (#863), written once at settlement with the points it earned then; the championship year is the calendar year the contest went final, US Eastern | A sports league cup, which counts one season of one sports league and is worked out on read |
+| `ContestSquadFinish` | championship, "2026 Derek's Pool Cup", league championship | One squad's finish in one settled contest for the league championship (#863, #2022), written once at settlement by `ChampionshipService.recordContestFinishes` with the points it earned then (replaced on a Re-settle); its league and championship year are its contest's, held by a key scoped to the contest, and when it settled is the contest's `settledAt`. A squares contest has none | A sports league cup, which counts one season of one sports league and is worked out on read |
 
 ### Words that mean more than one thing
 

@@ -13,10 +13,12 @@ import {
   CupWeight,
   SummaryTile,
   TrophyKind,
+  medalsOf,
   trophyForPlace,
+  type Medals,
   type RecordType,
   type ContestType,
-  type LeagueYearFinish,
+  type SettledContestSquadFinish,
   type Squad,
 } from '@poolmaster/shared/domain';
 
@@ -144,7 +146,8 @@ export type SquadTrophyView =
 export interface SquadHistoryView {
   squad: Squad;
   /** Counted contests it finished 1st, 2nd and 3rd in, all time. */
-  medals: { firsts: number; seconds: number; thirds: number };
+  /** Its medals over every contest it placed in, counted or not: "All contests" (#2022). */
+  medals: Medals;
   /** Newest first; within a year the championship first, then cups by sports league. */
   trophies: SquadTrophyView[];
   /** Every year the league has a championship or a cup season, newest first. */
@@ -185,7 +188,7 @@ export interface PerpetualTrophyView extends Omit<PerpetualTrophy, 'plates'> {
 }
 
 export interface HistoryServiceDeps {
-  finishes: Pick<ChampionshipRepository, 'findByLeague' | 'findByLeagueYear' | 'findFinalContests' | 'findSeriesContests'>;
+  finishes: Pick<ChampionshipRepository, 'findByLeague' | 'findByLeagueYear' | 'findFinalContests' | 'findSeriesContests' | 'findSquadPlaces'>;
   squads: Pick<SquadRepository, 'findById' | 'findByLeague'>;
   leagues: Pick<LeagueRepository, 'findById'>;
   championship: Pick<ChampionshipService, 'getAllYears' | 'getYear' | 'listYears'>;
@@ -313,13 +316,14 @@ export class HistoryService {
   }
 
   /**
-   * A squad's whole history for its squad page (#872): its contest medals all time, its trophy
+   * A squad's whole history for its squad page (#872): its medals over every contest it placed in
+   * (#2022, counted or not), its trophy
    * shelf (championship podiums in years that are over, crowned cups' trophies), and its rows of
    * every year the league has a championship or a cup season in, newest first.
    */
   async getSquadHistory(leagueId: string, squadId: string): Promise<SquadHistoryView> {
     const squad = await this.requireLeagueSquad(leagueId, squadId, 'history.squadHistory.squadNotFound');
-    const seasons = await this.deps.cups.listLeagueSeasons(leagueId);
+    const [seasons, places] = await Promise.all([this.deps.cups.listLeagueSeasons(leagueId), this.deps.finishes.findSquadPlaces(leagueId, squadId)]);
     // Every year read at once, each as its own Championship tab and Cups page read it.
     const championships = await this.deps.championship.getAllYears(leagueId, seasons.map((season) => season.seasonYear));
     const cupsBySeason = new Map(seasons.map((season) => [season.seasonYear, season.cups]));
@@ -328,12 +332,7 @@ export class HistoryService {
     this.deps.logger?.debug({ action: 'history.squadHistory', data: { leagueId, squadId, yearCount: years.length, trophyCount: trophies.length } }, 'Read a squad\'s history');
     return {
       squad,
-      // Summed from the years' championship rows, so they always match the Championship tab.
-      medals: {
-        firsts: sumFinishes(years, 0),
-        seconds: sumFinishes(years, 1),
-        thirds: sumFinishes(years, 2),
-      },
+      medals: medalsOf(places),
       trophies,
       years,
     };
@@ -397,7 +396,7 @@ export class HistoryService {
     // A contest settles once it is final, so a finish settled before `finishedSince` belongs to a
     // contest that went final before it too.
     const finishes = await this.deps.finishes.findByLeagueYear(leagueId, year, finishedSince);
-    const byContest = new Map<string, LeagueYearFinish[]>();
+    const byContest = new Map<string, SettledContestSquadFinish[]>();
     for (const finish of finishes) {
       byContest.set(finish.contestId, [...(byContest.get(finish.contestId) ?? []), finish]);
     }
@@ -445,7 +444,7 @@ export class HistoryService {
   }
 }
 
-function resultCount(rows: readonly LeagueYearFinish[]): ContestResultCount {
+function resultCount(rows: readonly SettledContestSquadFinish[]): ContestResultCount {
   const first = rows.at(0);
   if (first === undefined) return ContestResultCount.NO_RESULT;
   return first.weight === CupWeight.NOT_COUNTED ? ContestResultCount.NOT_COUNTED : ContestResultCount.COUNTED;
@@ -467,11 +466,6 @@ function mostOf(tile: SummaryTile, wins: readonly Squad[]): HistorySummaryTileVi
     count,
     squads: byName([...counts.values()].filter((row) => row.count === count && count > 0).map((row) => row.squad)),
   };
-}
-
-/** How many times the squad finished in a place (0 for 1st) over its championship rows. */
-function sumFinishes(years: SquadYearView[], placeIndex: number): number {
-  return years.reduce((total, year) => total + (year.championship?.standing.finishes[placeIndex] ?? 0), 0);
 }
 
 /** A squad's rows of a year's championship and cups. */

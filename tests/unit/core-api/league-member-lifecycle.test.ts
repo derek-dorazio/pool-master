@@ -268,4 +268,25 @@ describe('league member lifecycle helpers', () => {
     // never called is how this test proves the branch is gone rather than merely unreached.
     expect(membershipRepo.findByUser).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['has no membership in the league', null],
+    ['already left the league', { status: LeagueMembershipStatus.INACTIVE }],
+  ])('skips a member who %s, writing nothing and inactivating no team', async (_case, membership) => {
+    const membershipRepo = createMembershipRepo({
+      findByLeagueAndUser: jest.fn().mockResolvedValue(membership === null ? null : buildMembership({
+        id: 'membership-1',
+        leagueId: 'league-1',
+        userId: 'user-1',
+        role: LeagueRole.MEMBER,
+        ...membership,
+      })),
+      update: jest.fn(),
+    });
+
+    const result = await inactivateLeagueMemberUnit({ leagueId: 'league-1', userId: 'user-1', membershipRepo });
+
+    expect(membershipRepo.update).not.toHaveBeenCalled();
+    expect(result).toEqual({ inactivatedSquadId: null });
+  });
 });

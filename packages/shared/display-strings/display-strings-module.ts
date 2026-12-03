@@ -60,7 +60,10 @@ export type SharedEnums = {
   GolfRoundScoreChange: Enums.GolfRoundScoreChange;
   ContestType: Enums.ContestType;
   TiebreakerKind: Enums.TiebreakerKind;
+  ScoringDefinition: Enums.ScoringDefinition;
   TemplateCoverageMode: Enums.TemplateCoverageMode;
+  BoardLayout: Enums.BoardLayout;
+  GamePickBasis: Enums.GamePickBasis;
   PickEmMode: Enums.PickEmMode;
   PickOutcome: Enums.PickOutcome;
   PredictionVoidReason: Enums.PredictionVoidReason;

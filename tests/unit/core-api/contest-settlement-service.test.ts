@@ -21,10 +21,10 @@ import {
   Sport,
   SeasonSlotStatus,
   SportEventStatus,
-  parseContestScoringSettings,
   type BackgroundJobRequest,
   type Contest,
   type ContestCoveredSlot,
+  type ContestScoring,
   type SportEvent,
 } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
@@ -37,7 +37,6 @@ import {
   fakeContestEntryRepo,
   fakeContestEntryStandingRepo,
   fakeContestRepo,
-  fakeParticipantContestScoringRuleRepo,
   fakeSportEventRepo,
   fakeSquaresRepo,
 } from '../../support/repo-fakes';
@@ -45,6 +44,7 @@ import { mockFn } from '../../support/mock-fn';
 import { testDomainEvents } from '../../support/domain-events';
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
 import { golfRound, golfStanding } from '../../support/golf-rounds';
+import { CORRECT_PICK_SCORING, PICK_EM_SCORING, TEST_SCORING } from '../../support/scoring-fixtures';
 import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 
 const MASTERS = 'event-masters';
@@ -92,14 +92,14 @@ function entry(id: string, entryNumber: number, submitted: readonly string[]): C
 /** A Masters contest: entry A leads (-6) and entry B trails (-1). One counted golfer per entry. */
 function world({
   configJson = { contestType: 'TIERED', picksPerTier: 1, countedScores: 1 },
-  scoringRules = [parseContestScoringSettings('GOLF_RELATIVE_TO_PAR_TOTAL', { unplayedRoundToPar: 8 })],
+  scoring = TEST_SCORING,
   contestCount = 1,
   contestType,
   configurationReadFails = false,
   coveredSlots = COVERED_SLOTS,
 }: {
   configJson?: Record<string, unknown>;
-  scoringRules?: ReturnType<typeof parseContestScoringSettings>[];
+  scoring?: ContestScoring;
   contestCount?: number;
   contestType?: ContestType;
   configurationReadFails?: boolean;
@@ -126,22 +126,19 @@ function world({
   const slotStandings: ContestEntrySlotStandingResult[] = [];
   const standings: ContestEntryStandingResult[] = [];
   // What the championship was handed at each recording, with the places frozen by then.
-  const recorded: Array<{ contestId: string; settledAt: Date; positions: Array<number | null | undefined>; statusThen: ContestStatus; ranked: ReadonlyArray<{ squadId: string; position: number }> }> = [];
+  // What the championship finish writer was handed at each call, with the places frozen by then
+  // and the status it was handed: COMPLETED is a Re-settle, which replaces the finishes.
+  const recorded: Array<{ contestId: string; positions: Array<number | null | undefined>; statusThen: ContestStatus; ranked: ReadonlyArray<{ squadId: string; position: number }> }> = [];
   const championship = {
     failNext: false,
     beforeRecord: null as null | (() => void),
-    recordContest: async (recording: Contest, settledAt: Date, ranked: ReadonlyArray<{ squadId: string; position: number }>) => {
+    recordContestFinishes: async (recording: Contest, ranked: ReadonlyArray<{ squadId: string; position: number }>) => {
       championship.beforeRecord?.();
       if (championship.failNext) {
         championship.failNext = false;
         throw new Error('championship write failed');
       }
-      recorded.push({ contestId: recording.id, settledAt, positions: standings.map((row) => row.position), statusThen: contestOf(recording.id).status, ranked });
-      return standings.length;
-    },
-    corrected: [] as Array<{ contestId: string; settledAt: Date; positions: Array<number | null> }>,
-    correctContest: async (correcting: Contest, settledAt: Date) => {
-      championship.corrected.push({ contestId: correcting.id, settledAt, positions: standings.map((row) => row.position) });
+      recorded.push({ contestId: recording.id, positions: standings.map((row) => row.position), statusThen: recording.status, ranked });
       return standings.length;
     },
   };
@@ -202,20 +199,11 @@ function world({
         contestId: 'majors',
         contestType: 'TIERED',
         configJson,
-        createdAt: T,
-        updatedAt: T,
-      }),
-    }),
-    scoringRules: fakeParticipantContestScoringRuleRepo({
-      findByContestConfiguration: jest.fn().mockResolvedValue(scoringRules.map((scoring, index) => ({
-        id: `rule-${index + 1}`,
-        contestConfigurationId: 'config-majors',
-        sortOrder: index + 1,
-        active: true,
+        tiebreaker: null,
         scoring,
         createdAt: T,
         updatedAt: T,
-      }))),
+      }),
     }),
     entries: fakeContestEntryRepo({
       findByContestWithSquad: mockFn<ContestEntryRepository['findByContestWithSquad']>(async (_contestId, options) =>
@@ -343,7 +331,7 @@ describe('ContestSettlementService.settleContest — a field contest on one even
     await settle(w);
 
     expect(w.recorded).toEqual([{
-      contestId: 'majors', settledAt: T, positions: [1, 2], statusThen: ContestStatus.ACTIVE,
+      contestId: 'majors', positions: [1, 2], statusThen: ContestStatus.ACTIVE,
       ranked: [{ squadId: 'squad-entry-a', position: 1 }, { squadId: 'squad-entry-b', position: 2 }],
     }]);
   });
@@ -405,7 +393,7 @@ describe('ContestSettlementService.settleContest — a field contest on one even
 describe('ContestSettlementService.resettleContest — a slot settled again after a correction (18.B)', () => {
   const CORRECTED_AT = new Date('2026-04-20T12:00:00.000Z');
 
-  it('rewrites the frozen standings and totals of a COMPLETED contest from the corrected scores, corrects its championship finishes and keeps it COMPLETED without moving it', async () => {
+  it('rewrites the frozen standings and totals of a COMPLETED contest from the corrected scores, hands the championship finish writer the new places on the COMPLETED contest so it replaces them, and keeps it COMPLETED without moving it', async () => {
     const w = world();
     w.finish(SLOT);
     await settle(w);
@@ -418,8 +406,10 @@ describe('ContestSettlementService.resettleContest — a slot settled again afte
     expect(w.standings.map((row) => [row.contestEntryId, row.totalScore, row.position])).toEqual([['entry-a', -1, 2], ['entry-b', -6, 1]]);
     expect(w.contest().status).toBe(ContestStatus.COMPLETED);
     expect(w.moves).toHaveLength(movesBefore);
-    expect(w.championship.corrected).toEqual([{ contestId: 'majors', settledAt: CORRECTED_AT, positions: [2, 1] }]);
-    expect(w.recorded.map((row) => row.contestId)).toEqual(['majors']);
+    expect(w.recorded.map(({ contestId, statusThen, positions }) => ({ contestId, statusThen, positions }))).toEqual([
+      { contestId: 'majors', statusThen: ContestStatus.ACTIVE, positions: [1, 2] },
+      { contestId: 'majors', statusThen: ContestStatus.COMPLETED, positions: [2, 1] },
+    ]);
     expect(summary).toMatchObject({ contestId: 'majors', slotsSettled: 1, standingsUpserted: 2, completed: false });
   });
 
@@ -431,7 +421,7 @@ describe('ContestSettlementService.resettleContest — a slot settled again afte
 
     await expect(w.service.resettleContest('majors', { seasonSlotId: 'another-slot', settleAt: CORRECTED_AT })).resolves.toMatchObject({ slotsSettled: 0 });
     expect(frozenRows(w.slotStandings)).toEqual([['entry-a', -6, 1], ['entry-b', -1, 2]]);
-    expect(w.championship.corrected.map((row) => row.positions)).not.toContainEqual([2, 1]);
+    expect(w.recorded.map((row) => row.positions)).not.toContainEqual([2, 1]);
     await expect(w.service.resettleContest('gone', { seasonSlotId: SLOT, settleAt: CORRECTED_AT })).resolves.toMatchObject({ slotsSettled: 0, standingsUpserted: 0 });
   });
 });
@@ -498,8 +488,7 @@ describe('ContestSettlementService.settleContest — contests it leaves alone or
   // no standings, and the contest stays live to be settled again once its configuration is fixed.
   it.each([
     ['no counting rule (countedScores missing)', { configJson: { contestType: 'TIERED', picksPerTier: 1 } }],
-    ['no participant scoring rule', { scoringRules: [] }],
-    ['a scoring rule whose settings are invalid for its definition', { scoringRules: [parseContestScoringSettings('KNOCKOUT_ROUND_POINTS', { roundValues: 'not a table' })] }],
+    ['a scoring that scores no participant', { scoring: CORRECT_PICK_SCORING }],
   ])('skips a contest with %s: no standings are written and it stays ACTIVE', async (_case, options) => {
     const w = world(options);
     w.finish(SLOT);
@@ -511,7 +500,7 @@ describe('ContestSettlementService.settleContest — contests it leaves alone or
 
   it.each([
     ['no counting rule', { configJson: { contestType: 'TIERED', picksPerTier: 1 } }],
-    ['no participant scoring rule', { scoringRules: [] }],
+    ['a scoring that scores no participant', { scoring: CORRECT_PICK_SCORING }],
   ])('skips a contest with %s whose slot was completed by hand before it was played: it stays ACTIVE', async (_case, options) => {
     const w = world({ ...options, coveredSlots: [{ ...TOURNAMENT, sportEventId: null }] });
     w.finish(SLOT);
@@ -537,7 +526,7 @@ describe('ContestSettlementService.settleContest — contests it leaves alone or
   });
 
   it('fails the settlement of a pick\'em contest whose finished week\'s event is not found, freezing nothing', async () => {
-    const w = world({ contestType: ContestType.PICK_EM, configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false } });
+    const w = world({ contestType: ContestType.PICK_EM, configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP }, scoring: PICK_EM_SCORING });
     w.events.delete(MASTERS);
     w.finish(SLOT);
 

@@ -2,6 +2,12 @@
   "$comment": "The one sanctioned way to raise a rule-scanner baseline, for a PR that makes a scanner stricter: one entry per raised baseline entry, { file, key, now, reason }. rules:check:baseline-ratchet lets that exact count through, and the reviewer sees it in the diff. Delete the entry once the baseline is back at or below its base. See rules/react-ui-rules.md §5 Shared-Component and Helper Adoption Gate.",
   "raises": [
     {
+      "file": "eslint-rules/raw-sql-baseline.json",
+      "key": "packages/core-api/src/adapters/prisma-league-membership-repository.ts",
+      "now": 1,
+      "reason": "#2409: the league row lock the last-commissioner rule takes inside the write's transaction; Prisma has no row locks"
+    },
+    {
       "file": "scripts/retired-names.json",
       "key": "clearEventMatchResult",
       "now": 0,
@@ -234,6 +240,12 @@
       "key": "holdsGame",
       "now": 0,
       "reason": "retired by #2007"
+    },
+    {
+      "file": "scripts/dead-exports.json",
+      "key": "own:packages/shared/dto/contest-management.dto.ts",
+      "now": 14,
+      "reason": "#2020: ContestOfferingListResponseSchema is exported for the offerings contract verification and query-scaling tests, as the file's other response schemas are"
     },
     {
       "file": "scripts/dead-exports.json",
@@ -1934,6 +1946,126 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "ParticipantContestScoringRule",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "participantScoringRules",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "participantContestScoringRule",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "roundValues",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "UpsetBonusRule",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "UpsetBonus",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "parseContestScoringSettings",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "countCoveredRounds",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "playsOnlyKnockoutRounds",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "coveredRoundValue",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CONTEST_SCORING_ROUNDS_MISMATCH",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CONTEST_SCORING_SETTINGS_REQUIRED",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CONTEST_CONFIG_TEMPLATE_ROUND_VALUES_MISMATCH",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ROUND_VALUES_MISMATCH",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "GOLF_RELATIVE_TO_PAR_TOTAL",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "participantScoringDefinitionId",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "FINISH_POSITION_POINTS_TABLE_MAX_PLACES",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "definitionOfEvent",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "resolvePickEmScoring",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "assertScoringFitsEvent",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "playoffsScopeId",
       "now": 0,
       "reason": "retired by #2182"
@@ -1979,6 +2111,294 @@
       "key": "NCAA_TOURNAMENT_LEAGUES",
       "now": 0,
       "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "NFL_PLAYOFFS_NAME",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "slateName",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PlayoffsLeague",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "NBA_PLAYOFFS",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "WNBA_PLAYOFFS",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "NHL_PLAYOFFS",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "MLB_POSTSEASON",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "eventRoundOf",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "FINISHED_SLOT_STATUSES",
+      "now": 0,
+      "reason": "retired by #2158"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findLeagueYearsOfSeasonSlot",
+      "now": 0,
+      "reason": "retired by #2158"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "unfinishedSeasonSlotCount",
+      "now": 0,
+      "reason": "retired by #2158"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ProviderBracketMatch",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ProviderBracketMatchSchema",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "pickEmAgainstTheSpread",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CONTEST_TYPE_NOT_ALLOWED",
+      "now": 0,
+      "reason": "retired by #2020"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "sportAllowsContestType",
+      "now": 0,
+      "reason": "retired by #2020 (19.3a)"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "AGAINST_THE_SPREAD_HINT",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "assertScoringDefinitionKept",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "EPL_TEAMS_PATH",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "EPL_MATCHES_PATH",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "F1_EVENTS_PATH",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "F1_SESSIONS_PATH",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "F1_SESSION_RESULTS_PATH",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "F1_DRIVER_STANDINGS_PATH",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "F1_DRIVERS_PATH",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "FIFA_WC_MATCHES_PATH",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "FIFA_WC_TEAMS_PATH",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "FIFA_WC_STANDINGS_PATH",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "NCAAF_GAMES_PATH",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "NCAAF_TEAMS_PATH",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "bracketPathOf",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "teamsPathOf",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter.ts",
+      "now": 6,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/epl-mapping.ts",
+      "now": 12,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/epl-reader.ts",
+      "now": 3,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/f1-reader.ts",
+      "now": 7,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/fifa-world-cup-mapping.ts",
+      "now": 8,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/fifa-world-cup-reader.ts",
+      "now": 6,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/mlb-mapping.ts",
+      "now": 11,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/nba-mapping.ts",
+      "now": 11,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-mapping.ts",
+      "now": 2,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaaf-mapping.ts",
+      "now": 15,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaaf-reader.ts",
+      "now": 4,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/nfl-mapping.ts",
+      "now": 3,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/nfl-reader.ts",
+      "now": 7,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/nhl-mapping.ts",
+      "now": 11,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/pga-mapping.ts",
+      "now": 4,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-mapping.ts",
+      "now": 12,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
     }
   ]
 }

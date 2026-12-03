@@ -290,7 +290,7 @@ export const EMAIL_TEMPLATE_FIXTURES: { [Key in SystemEmailTemplateKey]: SystemE
     squadName: 'Casey Crushers',
     year: 2026,
     championship: { name: '2026 Office League Cup', place: '2nd', squadCount: 12, points: '612.5', trophy: CupTrophy.RUNNER_UP },
-    medals: { firsts: 4, seconds: 2, thirds: 1, played: 18 },
+    medals: { firsts: 4, seconds: 2, thirds: 1, topTens: 11, played: 18 },
     cups: [
       { name: '2026 NFL Cup', place: '1st', squadCount: 12, points: '240', trophy: CupTrophy.CHAMPION },
       { name: '2026 PGA Tour Cup', place: 'T5', squadCount: 12, points: '180', trophy: null },

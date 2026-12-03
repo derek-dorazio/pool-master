@@ -63,7 +63,7 @@ describe('describeContestNextStep', () => {
 
   it('gives a live contest the team\'s best place, or none when it is not in it', () => {
     const live: ContestDto = { ...open, status: ContestStatus.ACTIVE };
-    const place = { entryId: 'entry-1', position: 3, displayPosition: '3' };
+    const place = { entryId: 'entry-1', position: 3, tied: false, displayPosition: '3' };
 
     expect(nextStep({ contest: live, bestPlace: place })).toEqual({ kind: 'standing', place });
     expect(nextStep({ contest: live })).toEqual({ kind: 'standing', place: null });

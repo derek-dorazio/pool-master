@@ -404,7 +404,8 @@ describe('Contract verification (web)', () => {
 
     await prisma.sportEvent.create({
       data: {
-        ...(await freshEventEdition(prisma)),
+        // On the PGA TOUR, whose seeded templates say which formats it offers (#2020).
+        ...(await freshEventEdition(prisma, { onPgaTour: true })),
         id: eventId,
         name: 'Contract Shallow Event',
         startDate: eventTiming.startDate,
@@ -430,7 +431,7 @@ describe('Contract verification (web)', () => {
         readinessStatus: 'PENDING_FIELD',
       });
       expect(event?.readinessReasons).toContain('FIELD_NOT_LOADED');
-      // The API, not the web, says which formats can start on the event and whether its tiers are locked (#1929).
+      // The API, not the web, says which formats can start on the event (its league's templates', #2020) and whether its tiers are locked (#1929).
       expect(event?.contestOpenings.map((row) => [row.contestType, row.opening])).toEqual([
         ['TIERED', 'NOT_YET'],
         ['BUDGET_PICK', 'NOT_YET'],
@@ -971,7 +972,7 @@ describe('Contract verification (web)', () => {
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
         maxEntriesPerSquad: 1,
-        configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, againstTheSpread: false },
+        configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE },
       },
     });
     // Entered before the contest has an event, so the entry does not wait on a loaded field.

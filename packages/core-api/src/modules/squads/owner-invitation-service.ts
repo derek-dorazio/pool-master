@@ -31,7 +31,7 @@ import type {
 import {
   inactivateLeagueMemberUnit,
   LastCommissionerError,
-  requireAnotherActiveCommissioner,
+  requireCommissionerLeft,
 } from '../leagues/member-lifecycle';
 import {
   emailRecipientOf,
@@ -234,11 +234,14 @@ export class SquadOwnerInvitationService {
 
     const existingUser = await this.findUserByEmail(normalizedEmail);
     await this.rejectIfCurrentLeagueMember(input.leagueId, existingUser?.id);
-    await this.requireAnotherActiveCommissioner(input.leagueId, input.targetUserId);
-
     // One transaction, so a failure part way never leaves the outgoing owner removed with no
     // invitation for their replacement, or the team inactive while it is being handed on.
-    const { invitation, joined } = await this.membershipTransaction.run(async (repos) => {
+    const { invitation, joined } = await this.refusingLastCommissioner(() => this.membershipTransaction.run(async (repos) => {
+      await requireCommissionerLeft({
+        leagueId: input.leagueId,
+        leavingUserIds: [input.targetUserId],
+        leagueMemberships: repos.leagueMemberships,
+      });
       const created = await repos.squadOwnerInvitations.create({
         leagueId: input.leagueId,
         squadId: input.squadId,
@@ -278,7 +281,7 @@ export class SquadOwnerInvitationService {
         }),
         joined,
       };
-    });
+    }));
 
     await this.emailInvitee(invitation, squad, input.actorUserId, existingUser);
     if (joined) await this.memberJoined.tellJoined(joined);
@@ -506,14 +509,10 @@ export class SquadOwnerInvitationService {
     return toInvitationDto(accepted, squad);
   }
 
-  /** The shared last-commissioner rule, raised as this module's operation error. */
-  private async requireAnotherActiveCommissioner(leagueId: string, targetUserId: string) {
+  /** The shared last-commissioner refusal (#218), raised as this module's operation error. */
+  private async refusingLastCommissioner<T>(work: () => Promise<T>): Promise<T> {
     try {
-      await requireAnotherActiveCommissioner({
-        leagueId,
-        targetUserId,
-        membershipRepo: this.membershipRepo,
-      });
+      return await work();
     } catch (err) {
       if (err instanceof LastCommissionerError) {
         throw new SquadOwnerInvitationOperationError(err.message, err.code);

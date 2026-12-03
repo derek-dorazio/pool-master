@@ -33,7 +33,7 @@ export function hasLiveContest(cup: CupDto): boolean {
 
 /** What the greyed "If it ended now" column shows for a squad: "2nd · 25", "T1 · 72.5". */
 export function formatProjectedStanding(
-  row: Pick<CupProjectedStandingDto, 'displayPosition' | 'position' | 'points'>,
+  row: Pick<CupProjectedStandingDto, 'position' | 'tied' | 'points'>,
   locale: string,
 ): string {
   return `${formatPlace(row)} · ${formatCupPoints(row.points, locale)}`;

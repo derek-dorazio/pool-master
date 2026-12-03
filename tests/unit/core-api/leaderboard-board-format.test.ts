@@ -61,6 +61,12 @@ const SHAPE_HASH_BY_FORMAT: Readonly<Record<number, string>> = {
   24: 'e5b793e666e434fa41b1bb8b8e6faf1d0803ab26d69f7f1625ab92899b7f3c20',
   // 18.A0: a pick'em or survivor week is its covered slot; its slot id is always given and names the board's current week.
   25: 'a890a99017bbbf27eb724f663a7f98378f1c49ecc83ff0f3322a73fc16043dd2',
+  // #2018: golf's scoring definition GOLF_RELATIVE_TO_PAR_TOTAL is STROKES_TO_PAR_TOTAL.
+  26: 'ebd00eb8916953e1d9138f8efe92e60f8b7faf33fc79d5048e4f8b72b5ddec95',
+  // #2020: a contest board names its layout (boardLayout, FIELD or MATCHUPS), read from its scoring family.
+  27: '26f90a73d786de087a2455ac8616d4d18b14b2eb8201afa592957312730b22c3',
+  // #2022 (20b part 3b): each board row, and each pick'em week, says whether its place is shared (tied).
+  28: 'b91066d3c551c0de6f86ead2795c687936053d0010a32aef2e3bdeeed9802b6c',
 };
 
 const LEADERBOARD_RESPONSES = ['ContestLeaderboardResponse', 'BracketLeaderboardResponse', 'PickEmLeaderboardResponse', 'SurvivorLeaderboardResponse'];

@@ -48,7 +48,7 @@ import { syncLeagueEventsJob, type SyncLeagueEventsJobPayload } from './league-e
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type { IngestionPersistence } from '../ingestion/persistence/ingestion-persistence';
 import type { ProviderParticipant } from '../ingestion/core/provider-interface';
-import type { ProviderSeasonImport, SportEventService } from './service';
+import type { CoveredEventUnlisted, ProviderSeasonImport, SportEventService } from './service';
 
 /**
  * The provider's refusals a retry cannot fix: the league is unknown, is not synced from the provider, or is
@@ -70,7 +70,7 @@ export interface LeagueEventsSyncOptions {
   seasonSchedule: Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams'>;
   /** Each read Season's team list, from the league's teams (#2182, 10h.2c.3). */
   seasonTeams: Pick<IngestionPersistence, 'persistSeasonTeams'>;
-  sportEvents: Pick<SportEventService, 'importProviderSeason' | 'keepProviderEventsCurrent'>;
+  sportEvents: Pick<SportEventService, 'importProviderSeason' | 'keepProviderEventsCurrent' | 'findCoveredEventsUnlisted'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'resolveOfSource' | 'escalateOfSource' | 'checkRunOutcome'>;
   syncRuns: Pick<ProviderSyncRunRepository, 'create' | 'update' | 'findByBackgroundJobIds'>;
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll' | 'enqueueRequestReturning'>;
@@ -342,11 +342,13 @@ export class LeagueEventsSync {
       seasonSlotId,
     })));
     await this.checkRoundsListed(sportLeagueId, providerId, providerEvents, imported.skipped);
+    await this.checkEventsNamed(sportLeagueId, providerId, season, imported.unnamedSlots);
     // Only a feed that names formats has them judged (#2430); any other league reads nothing more.
     await this.checkFormatsScored(sportLeagueId, providerId, imported.unscoredFormats);
     await this.checkSlotDates(sportLeagueId, providerId, season, imported.slotsNeedingDates);
     await this.checkConferenceTeams(sportLeagueId, providerId, season, imported.slotsWithoutConferenceTeams);
     const updated = await this.options.sportEvents.keepProviderEventsCurrent({ sportLeagueId, providerId, providerEvents, eventNames: imported.eventNames, slateEvents: imported.slateEvents });
+    await this.checkCoveredEventsListed(sportLeagueId, providerId, season, providerEvents.length === 0, await this.options.sportEvents.findCoveredEventsUnlisted({ sportLeagueSeasonId: season.id, sportLeagueProviderMappingId, providerEvents }));
     return { sportLeagueSeasonId: season.id, seasonName: season.name, created: imported.created, skipped: imported.skipped, updated };
   }
 
@@ -387,6 +389,34 @@ export class LeagueEventsSync {
   }
 
   /**
+   * One WARNING EVENT_NAME_MISSING per Season slot a slate's games reached whose event the model
+   * cannot name (#2442): its competition has no name and the feed names none of its games' places,
+   * so no event was made. Each of the Season's resolves once its slot is named or no longer reached.
+   */
+  private async checkEventsNamed(
+    sportLeagueId: string,
+    providerId: string,
+    season: { providerSeasonId: string },
+    unnamed: ProviderSeasonImport['unnamedSlots'],
+  ): Promise<void> {
+    if (unnamed.length > 0) await this.options.findings.raiseOfSource(providerId, unnamed.map(({ seasonSlotId, externalId }) => ({
+      kind: ProviderSyncFindingKind.EVENT_NAME_MISSING,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId,
+      sportEventId: null,
+      providerValue: externalId,
+      providerValueName: null,
+      seasonSlotId,
+    })));
+    await this.options.findings.resolveOfSource(providerId, {
+      kind: ProviderSyncFindingKind.EVENT_NAME_MISSING,
+      sportLeagueId,
+      providerValues: [season.providerSeasonId],
+      exceptSeasonSlotIds: unnamed.map(({ seasonSlotId }) => seasonSlotId),
+    });
+  }
+
+  /**
    * One EVENT_FORMAT_NOT_SCORED per provider event of a format its provider does not score
    * (#2430): INFO for one the import left alone, ERROR for one already made whose feed now names
    * such a format, since it may be released with contests on it.
@@ -403,12 +433,64 @@ export class LeagueEventsSync {
       sportLeagueId,
       sportEventId: null,
       providerValue: row.externalId,
-      providerValueName: `${row.name}: ${enumLabel('CompetitionFormat', row.format)}`,
+      providerValueName: row.name === null ? enumLabel('CompetitionFormat', row.format) : `${row.name}: ${enumLabel('CompetitionFormat', row.format)}`,
     })));
     await this.options.findings.resolveOfSource(providerId, {
       kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED,
       sportLeagueId,
       exceptProviderValues: unscored.map((row) => row.externalId),
+    });
+  }
+
+  /**
+   * One ERROR COVERED_EVENT_UNLISTED per event an open or live contest covers that the feed no
+   * longer lists, before it starts (#2431), for root admins only: no commissioner or member is
+   * told. A listing with no event at all raises one for the Season instead, named by its provider
+   * id, so an outage that empties the feed pages once rather than once per event; it resolves once
+   * the feed lists events again or nothing unstarted is left unlisted. The Season's event findings
+   * resolve in one statement: listed again, no longer covered, completed or cancelled. One still
+   * unlisted once its event has started stays open, but none is raised for an event already under way.
+   */
+  private async checkCoveredEventsListed(
+    sportLeagueId: string,
+    providerId: string,
+    season: SyncableSportLeagueSeason & { providerSeasonId: string },
+    feedListsNothing: boolean,
+    unlisted: readonly CoveredEventUnlisted[],
+  ): Promise<void> {
+    const unstarted = unlisted.filter((event) => !event.started);
+    const seasonDropped = feedListsNothing && unstarted.length > 0;
+    if (seasonDropped) {
+      await this.options.findings.raiseOfSource(providerId, [{
+        kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED,
+        severity: ProviderSyncFindingSeverity.ERROR,
+        sportLeagueId,
+        sportEventId: null,
+        providerValue: season.providerSeasonId,
+        providerValueName: null,
+      }]);
+    } else {
+      if (unstarted.length > 0) await this.options.findings.raiseOfSource(providerId, unstarted.map((event) => ({
+        kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED,
+        severity: ProviderSyncFindingSeverity.ERROR,
+        sportLeagueId,
+        sportEventId: event.sportEventId,
+        providerValue: event.externalId,
+        // The event is named through its own row, never copied here (it would go stale on a rename).
+        providerValueName: null,
+      })));
+      await this.options.findings.resolveOfSource(providerId, {
+        kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED,
+        sportLeagueId,
+        sportEventId: null,
+        providerValues: [season.providerSeasonId],
+      });
+    }
+    await this.options.findings.resolveOfSource(providerId, {
+      kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED,
+      sportLeagueId,
+      sportLeagueSeasonId: season.id,
+      exceptProviderValues: unlisted.map((event) => event.externalId),
     });
   }
 
@@ -424,7 +506,7 @@ export class LeagueEventsSync {
     season: { startsAt: Date; endsAt: Date },
     placed: ProviderSeasonImport['placed'],
   ): Promise<void> {
-    const outside = new Map<string | null, string>();
+    const outside = new Map<string | null, string | null>();
     for (const play of playsOutsideSeason(placed, season)) {
       if (!outside.has(play.code)) outside.set(play.code, play.eventName);
     }
@@ -460,7 +542,8 @@ export class LeagueEventsSync {
       sportLeagueId,
       sportEventId: null,
       providerValue: season.providerSeasonId,
-      providerValueName: [...new Set(inSeason.map((game) => game.eventName))].join(', '),
+      // A slate's games carry no event name (#2442): the finding then names none.
+      providerValueName: [...new Set(inSeason.flatMap((game) => (game.eventName === null ? [] : [game.eventName])))].join(', ') || null,
     }]);
   }
 

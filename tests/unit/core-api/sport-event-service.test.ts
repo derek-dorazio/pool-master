@@ -72,6 +72,7 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     sportEvents,
     sportLeagues: store.sportLeagueRepo(),
     sports: store.sportRepo(),
+    templates: { findOfferedContestTypes: async () => new Map() },
     seasons: seasons?.(store) ?? store.seasonRepo(),
     rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
     tiers: new SportEventTierService({ sportEvents, tiers: store.tierRepo(), valuations: store.valuationRepo(), field: store.fieldRepo(), matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() }),
@@ -402,6 +403,32 @@ describe('SportEventService.importProviderSeason', () => {
     const { created } = await service.importProviderSeason(importOf(sportLeague, [bowl]));
 
     expect(created.map(({ event }) => event.roundCount)).toEqual([1]);
+  });
+
+  it('makes no event from a Season\'s slate whose games reach a competition with no name and carry no play name, skipping it as NO_EVENT_NAME and reporting its slot as unnamed, and names one by its competition once it has one (#2442)', async () => {
+    const unnamed = setup();
+    const slateOfBowl = { ...providerEvent('2026', 'unused', null, new Date('2027-01-01T22:00:00.000Z'), new Date('2027-01-01T22:00:00.000Z'), ProviderEventIdKind.SEASON_SLATE), name: null, rounds: undefined };
+    const [slotId] = slotsFor(unnamed.store, unnamed.sportLeague, [slateOfBowl]);
+    unnamed.store.slotMatchFormats.set(slotId, MatchFormat.HEAD_TO_HEAD);
+
+    const skipped = await unnamed.service.importProviderSeason(importOf(unnamed.sportLeague, [slateOfBowl]));
+
+    expect(skipped.created).toEqual([]);
+    expect(skipped.skipped).toEqual([{ externalId: '2026', name: null, reason: 'NO_EVENT_NAME' }]);
+    expect(skipped.unnamedSlots).toEqual([{ seasonSlotId: slotId, externalId: '2026' }]);
+
+    const named = setup();
+    const [namedSlotId] = slotsFor(named.store, named.sportLeague, [slateOfBowl]);
+    named.store.slotMatchFormats.set(namedSlotId, MatchFormat.HEAD_TO_HEAD);
+    named.store.slotCompetitions.set(namedSlotId, 'bowls-competition');
+    named.store.competitionNames.set('bowls-competition', 'Bowl Games');
+    named.store.competitionGroupings.set('bowls-competition', EventGrouping.ONE_EVENT);
+
+    const made = await named.service.importProviderSeason(importOf(named.sportLeague, [slateOfBowl]));
+
+    expect(made.skipped).toEqual([]);
+    expect(made.created.map(({ event }) => event.name)).toEqual(['Bowl Games']);
+    expect(made.unnamedSlots).toEqual([]);
   });
 
   it('creates a tournament whose feed lists three rounds with three rounds, never the four a 72-hole event plays (#2355)', async () => {
@@ -879,6 +906,48 @@ describe('SportEventService.importProviderSeason by tournament name', () => {
 
     expect(result.unmatched).toEqual([{ code: '17', eventName: 'Masters Tournament 2027' }]);
     expect(result.unplacedNames).toEqual([]);
+  });
+});
+
+describe('SportEventService.findCoveredEventsUnlisted (#2431)', () => {
+  const covered = (externalId: string, startDate: Date, status: SportEventStatus = SportEventStatus.SCHEDULED) => ({ sportEventId: `event-${externalId}`, name: `Open ${externalId}`, externalId, startDate, status });
+
+  it('answers each covered event whose id the feed\'s slate no longer lists, started once under way or past its start, and never one the slate lists', async () => {
+    const { service, store } = setup();
+    const seasonId = 'season-2026';
+    const later = new Date(NOW.getTime() + 86_400_000);
+    store.coveredAtProvider.set(seasonId, [
+      covered('listed', later),
+      covered('dropped', later),
+      covered('dropped-past-start', new Date(NOW.getTime() - 1)),
+      covered('dropped-under-way', later, SportEventStatus.IN_PROGRESS),
+    ]);
+
+    const unlisted = await service.findCoveredEventsUnlisted({
+      sportLeagueSeasonId: seasonId,
+      sportLeagueProviderMappingId: 'mapping',
+      providerEvents: [providerEvent('listed', 'Listed', null, later, null)],
+    });
+
+    expect(unlisted).toEqual([
+      { sportEventId: 'event-dropped', externalId: 'dropped', name: 'Open dropped', started: false },
+      { sportEventId: 'event-dropped-past-start', externalId: 'dropped-past-start', name: 'Open dropped-past-start', started: true },
+      { sportEventId: 'event-dropped-under-way', externalId: 'dropped-under-way', name: 'Open dropped-under-way', started: true },
+    ]);
+  });
+
+  it('compares only the slate\'s ids that name one of our events: a Season slate\'s id lists no event, so a covered event is unlisted beside it', async () => {
+    const { service, store } = setup();
+    const later = new Date(NOW.getTime() + 86_400_000);
+    store.coveredAtProvider.set('season', [covered('week-1', later)]);
+
+    const unlisted = await service.findCoveredEventsUnlisted({
+      sportLeagueSeasonId: 'season',
+      sportLeagueProviderMappingId: 'mapping',
+      providerEvents: [providerEvent('week-1', 'Slate', null, later, null, ProviderEventIdKind.SEASON_SLATE)],
+    });
+
+    expect(unlisted.map((event) => event.externalId)).toEqual(['week-1']);
   });
 });
 

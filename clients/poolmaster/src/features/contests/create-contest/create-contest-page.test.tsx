@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes, useParams } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
-import { RULES_LIMITS, tieredChoices } from '@/test/rules-bounds';
+import { RULES_LIMITS, SCORING_BOUNDS, tieredChoices } from '@/test/rules-bounds';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 import { FormatIllustration } from '@/features/contest-types/illustrations';
 import { sportLeagueFixture } from '@/features/root-admin/sport-test-fixtures';
@@ -15,6 +15,13 @@ import { eventRoundsResponse, roundSlot, TOURNAMENT_ROUND_SLOTS } from '../test/
 import { homeAwayMatchFixture, type HomeAwayMatchFixture } from '../test/match-fixtures';
 import type { SportEventRoundSlotDto } from '@/lib/api';
 import { WEEK_SLOT_ID, openingsUnderWay, sportSlotId, templateSlotFixture, withEventOpenings } from '../test/contest-admin-fixtures';
+import { everySportContestTypes } from '@/test/sport-play';
+
+/** How the templates here score (#2018), as the API sends a template's `scoring`. */
+const GOLF_SCORING = { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } } as const;
+const DOUBLING_SCORING = { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } } as const;
+const CORRECT_PICK_SCORING = { scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 1, pickBasis: 'STRAIGHT_UP' } } as const;
+const SQUARES_SCORING = { scoringDefinition: 'SQUARES_PERIOD_WIN' } as const;
 
 /**
  * A template list read, as Create contest asks it (#2010): the event's league and slot
@@ -101,7 +108,7 @@ const ACTIVE_LEAGUE_IN_EVERY_SPORT = [
 ];
 
 beforeEach(() => {
-  listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: ACTIVE_LEAGUE_IN_EVERY_SPORT } });
+  listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: ACTIVE_LEAGUE_IN_EVERY_SPORT, sports: everySportContestTypes() } });
 });
 
 vi.mock('@/features/auth/auth-context', () => ({
@@ -262,6 +269,8 @@ function primeCommonMocks({ sportLeaguesPerYear = null }: { sportLeaguesPerYear?
           isDefault: true,
           active: true,
           rulesLimits: RULES_LIMITS,
+          scoringBounds: SCORING_BOUNDS,
+          scoring: GOLF_SCORING,
           configuration: {
             maxEntriesPerSquad: 1,
             contestType: 'TIERED',
@@ -283,6 +292,8 @@ function primeCommonMocks({ sportLeaguesPerYear = null }: { sportLeaguesPerYear?
           isDefault: false,
           active: true,
           rulesLimits: RULES_LIMITS,
+          scoringBounds: SCORING_BOUNDS,
+          scoring: GOLF_SCORING,
           configuration: {
             maxEntriesPerSquad: 1,
             contestType: 'TIERED',
@@ -376,10 +387,12 @@ function basketballPresets(): Array<Record<string, unknown>> {
     isDefault: true,
     active: true,
     rulesLimits: RULES_LIMITS,
+    scoringBounds: SCORING_BOUNDS,
+    scoring: contestType === 'PICK_EM' ? CORRECT_PICK_SCORING : DOUBLING_SCORING,
     configuration: { contestType, maxEntriesPerSquad: 1, ...configuration },
   });
   return [
-    preset(BASKETBALL_PICK_EM_TEMPLATE_ID, 'PICK_EM', 'PREDICTION', { mode: 'STRAIGHT_UP', againstTheSpread: false }),
+    preset(BASKETBALL_PICK_EM_TEMPLATE_ID, 'PICK_EM', 'PREDICTION', { mode: 'STRAIGHT_UP' }),
     preset(BASKETBALL_BRACKET_TEMPLATE_ID, 'BRACKET', 'PREDICTION', {}),
   ];
 }
@@ -618,6 +631,8 @@ describe('Commissioner tools › Contests › Create contest', () => {
             isDefault: true,
             active: true,
             rulesLimits: RULES_LIMITS,
+            scoringBounds: SCORING_BOUNDS,
+            scoring: GOLF_SCORING,
             configuration: { maxEntriesPerSquad: 1, contestType: 'TIERED', picksPerTier: 2, countedScores: 10 },
           },
         ],
@@ -702,7 +717,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
       sportLeagueFixture({ id: 'uci', sport: 'CYCLING', name: 'UCI WorldTour', isActive: false }),
       sportLeagueFixture({ id: 'nascar', sport: 'AUTO_RACING', name: 'NASCAR Cup Series', isActive: false }),
       sportLeagueFixture({ id: 'f1', sport: 'AUTO_RACING', name: 'Formula 1' }),
-    ] } });
+    ], sports: everySportContestTypes() } });
     renderCreateContestPage();
     await waitForStartingChoices();
 
@@ -756,7 +771,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
     expect(await screen.findByTestId('contest-pick-em-mode-STRAIGHT_UP')).toBeChecked();
     fireEvent.click(screen.getByTestId('create-contest-event-help'));
     expect(screen.getByTestId('create-contest-event-help-callout')).toHaveTextContent('you add the rest of the season from its Events page');
-    expect(screen.queryByTestId('contest-scoring-round-values')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('contest-scoring-points-per-win')).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('contest-pick-em-mode-CONFIDENCE'));
     await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('Week 1 Pick’em'));
     expect(screen.getByTestId('contest-members-will-see')).toHaveTextContent('Pick the winner of every game, then rank each week’s picks by confidence.');
@@ -768,7 +783,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
       sportEventIds: ['week-1'],
       contestType: 'PICK_EM',
       templateId: BASKETBALL_PICK_EM_TEMPLATE_ID,
-      configuration: { contestType: 'PICK_EM', mode: 'CONFIDENCE', againstTheSpread: false, maxEntriesPerSquad: 1 },
+      configuration: { contestType: 'PICK_EM', mode: 'CONFIDENCE', maxEntriesPerSquad: 1 },
     });
   });
 
@@ -788,10 +803,12 @@ describe('Commissioner tools › Contests › Create contest', () => {
 
     expect(await screen.findByTestId('contest-bracket-rules')).toBeInTheDocument();
     expect(screen.getByText('Points for a correct pick')).toBeInTheDocument();
-    fireEvent.change(screen.getByTestId('contest-scoring-round-values'), { target: { value: '1, 2, 4' } });
+    // The template's settings start the form; the points typed over them are sent.
+    expect(screen.getByTestId('contest-scoring-round-multiplier')).toHaveValue(2);
+    fireEvent.change(screen.getByTestId('contest-scoring-points-per-win'), { target: { value: '10' } });
     await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('March Madness Bracket'));
     expect(screen.getByTestId('contest-members-will-see')).toHaveTextContent(
-      'Fill in the whole bracket before the first game: pick the winner of every game, all the way to the final. Points for a win in each round: 1, 2, 4. 1 entry per member.',
+      'Fill in the whole bracket before the first game: pick the winner of every game, all the way to the final. A win scores 10 points in the first round, doubled each round after. 1 entry per member.',
     );
     await submitOnceReady();
 
@@ -805,8 +822,8 @@ describe('Commissioner tools › Contests › Create contest', () => {
         contestType: 'BRACKET',
         maxEntriesPerSquad: 1,
         scoring: {
-          participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS',
-          config: { roundValues: [1, 2, 4], upsetBonus: { rule: 'NONE' } },
+          scoringDefinition: 'KNOCKOUT_ROUND_POINTS',
+          settings: { pointsPerWin: 10, roundMultiplier: 2, upsetBonusPerSeed: 0 },
         },
       },
     });
@@ -839,6 +856,8 @@ describe('Commissioner tools › Contests › Create contest', () => {
       isDefault: false,
       active: true,
       rulesLimits: RULES_LIMITS,
+      scoringBounds: SCORING_BOUNDS,
+      scoring: DOUBLING_SCORING,
       configuration: { contestType: 'BRACKET', maxEntriesPerSquad: 1 },
       ...overrides,
     });
@@ -939,7 +958,6 @@ describe('Commissioner tools › Contests › Create contest', () => {
     fireEvent.click(screen.getByTestId('contest-sport-BASKETBALL'));
     fireEvent.click(await screen.findByTestId('contest-format-BRACKET'));
     await waitFor(() => expect(screen.getByTestId('contest-event-bb-1')).toBeChecked());
-    fireEvent.change(screen.getByTestId('contest-scoring-round-values'), { target: { value: '1, 2, 4, 8, 16, 32' } });
     await submitOnceReady();
 
     expect(await screen.findByText('This event has already started, so a contest can no longer be made on it.')).toBeInTheDocument();
@@ -959,7 +977,6 @@ describe('Commissioner tools › Contests › Create contest', () => {
     await waitFor(() => expect(screen.getByTestId('contest-template-ncaa-men-pick_em')).toBeChecked());
     fireEvent.click(screen.getByTestId('contest-format-BRACKET'));
     await waitFor(() => expect(screen.getByTestId('contest-template-ncaa-men-bracket')).toBeChecked());
-    fireEvent.change(screen.getByTestId('contest-scoring-round-values'), { target: { value: '1, 2, 4' } });
     await submitOnceReady();
 
     expect(await screen.findByText(/can’t be filled in as a bracket yet/)).toBeInTheDocument();
@@ -1001,6 +1018,8 @@ describe('Commissioner tools › Contests › Create contest › a sport league\
     isDefault: true,
     active: true,
     rulesLimits: RULES_LIMITS,
+    scoringBounds: SCORING_BOUNDS,
+    scoring: GOLF_SCORING,
     configuration: { maxEntriesPerSquad: 1, contestType: 'TIERED', picksPerTier: 1, countedScores: 4 },
   };
   // The LPGA Tour's own copy of the same setup, never its default here.
@@ -1079,6 +1098,8 @@ describe('Commissioner tools › Contests › Create contest › Budget format (
     isDefault: true,
     active: true,
     rulesLimits: RULES_LIMITS,
+    scoringBounds: SCORING_BOUNDS,
+    scoring: GOLF_SCORING,
     configuration: { maxEntriesPerSquad: 1, contestType: 'BUDGET_PICK', rosterSize: 6, countedScores: 4 },
   };
 
@@ -1178,6 +1199,8 @@ describe('Commissioner tools › Contests › Create contest › Sweepstakes for
       isDefault: false,
       active: true,
       rulesLimits: RULES_LIMITS,
+      scoringBounds: SCORING_BOUNDS,
+      scoring: GOLF_SCORING,
       configuration: { maxEntriesPerSquad: 1, contestType: 'RANDOM_DRAW', picksPerEntry: 1, countedScores: 1 },
     },
     {
@@ -1194,6 +1217,8 @@ describe('Commissioner tools › Contests › Create contest › Sweepstakes for
       isDefault: false,
       active: true,
       rulesLimits: RULES_LIMITS,
+      scoringBounds: SCORING_BOUNDS,
+      scoring: GOLF_SCORING,
       configuration: { maxEntriesPerSquad: 1, contestType: 'RANDOM_DRAW', picksPerEntry: 3, countedScores: 2 },
     },
   ];
@@ -1291,15 +1316,13 @@ describe('Commissioner tools › Contests › Create contest for a horse race', 
               isDefault: true,
               active: true,
               rulesLimits: RULES_LIMITS,
+              scoringBounds: SCORING_BOUNDS,
+              scoring: { scoringDefinition: 'FINISH_POSITION_POINTS', settings: { places: [{ place: 1, points: 5 }, { place: 2, points: 3 }, { place: 3, points: 1 }], didNotFinishPoints: 0 } },
               configuration: {
                 maxEntriesPerSquad: 1,
                 contestType: 'TIERED',
                 picksPerTier: 1,
                 countedScores: 3,
-                scoring: {
-                  participantScoringDefinitionId: 'FINISH_POSITION_POINTS',
-                  config: { pointsTable: [5, 3, 1], didNotFinishPoints: 0 },
-                },
               },
             }],
           },
@@ -1315,7 +1338,7 @@ describe('Commissioner tools › Contests › Create contest for a horse race', 
     listEventsMock.mockReset();
   });
 
-  it('offers one sport choice per supported sport and shows no points table for golf, which takes no scoring settings', async () => {
+  it('offers one sport choice per supported sport and shows no place points for golf, which takes no scoring settings', async () => {
     primeRacingMocks();
 
     renderCreateContestPage();
@@ -1323,10 +1346,10 @@ describe('Commissioner tools › Contests › Create contest for a horse race', 
     await waitForStartingChoices();
     expect(screen.getByTestId('contest-sport-GOLF')).toBeChecked();
     expect(screen.getByTestId('contest-sport-HORSE_RACING')).toHaveTextContent('Horse racing');
-    expect(screen.queryByTestId('contest-scoring-points-table')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('contest-scoring-place-points')).not.toBeInTheDocument();
   });
 
-  it('lists the races on choosing horse racing, starts from its preset\'s points table, and sends that table as the contest\'s scoring', async () => {
+  it('lists the races on choosing horse racing, starts from its preset\'s place points, and sends them as the contest\'s scoring', async () => {
     primeRacingMocks();
     createContestMock.mockResolvedValue({ data: { contest: { id: 'contest-race' } } });
 
@@ -1338,7 +1361,7 @@ describe('Commissioner tools › Contests › Create contest for a horse race', 
     await waitFor(() => expect(screen.getByTestId('contest-event-race-1')).toBeChecked());
     expect(screen.getByTestId('contest-event-race-1')).toHaveTextContent('9 horses · 3 tiers');
     await waitFor(() => expect(screen.getByTestId('contest-template-horse-racing-tiered-pick-3')).toBeChecked());
-    expect(screen.getByTestId('contest-scoring-points-table')).toHaveValue('5, 3, 1');
+    expect(screen.getByTestId('contest-scoring-place-points')).toHaveValue('5, 3, 1');
     expect(screen.getByTestId('contest-scoring-did-not-finish-points')).toHaveValue(0);
     fireEvent.click(screen.getByTestId('create-contest-event-help'));
     expect(screen.getByTestId('create-contest-event-help-callout')).toHaveTextContent('Entries close at the post time.');
@@ -1346,7 +1369,7 @@ describe('Commissioner tools › Contests › Create contest for a horse race', 
       'Pick 1 horse from each of 3 tiers. Every score counts. Points by finishing place: 5, 3, 1. 1 entry per member.',
     );
 
-    fireEvent.change(screen.getByTestId('contest-scoring-points-table'), { target: { value: '10, 6, 4, 2' } });
+    fireEvent.change(screen.getByTestId('contest-scoring-place-points'), { target: { value: '10, 6, 4, 2' } });
     await submitOnceReady();
 
     await waitFor(() => expect(createContestMock).toHaveBeenCalledTimes(1));
@@ -1361,8 +1384,8 @@ describe('Commissioner tools › Contests › Create contest for a horse race', 
         countedScores: 3,
         maxEntriesPerSquad: 1,
         scoring: {
-          participantScoringDefinitionId: 'FINISH_POSITION_POINTS',
-          config: { pointsTable: [10, 6, 4, 2], didNotFinishPoints: 0 },
+          scoringDefinition: 'FINISH_POSITION_POINTS',
+          settings: { places: [{ place: 1, points: 10 }, { place: 2, points: 6 }, { place: 3, points: 4 }, { place: 4, points: 2 }], didNotFinishPoints: 0 },
         },
       },
     });
@@ -1375,17 +1398,17 @@ describe('Commissioner tools › Contests › Create contest for a horse race', 
 
     await waitForStartingChoices();
     fireEvent.click(screen.getByTestId('contest-sport-HORSE_RACING'));
-    await waitFor(() => expect(screen.getByTestId('contest-scoring-points-table')).toHaveValue('5, 3, 1'));
+    await waitFor(() => expect(screen.getByTestId('contest-scoring-place-points')).toHaveValue('5, 3, 1'));
 
-    fireEvent.change(screen.getByTestId('contest-scoring-points-table'), { target: { value: '3, 5, 1' } });
+    fireEvent.change(screen.getByTestId('contest-scoring-place-points'), { target: { value: '3, 5, 1' } });
 
     expect(screen.getByTestId('contest-scoring-error')).toHaveTextContent(
       'A better finishing place cannot score fewer points than a worse one.',
     );
     expect(screen.getByTestId('create-contest-submit')).toBeDisabled();
 
-    fireEvent.change(screen.getByTestId('contest-scoring-points-table'), { target: { value: 'win, place' } });
-    expect(screen.getByTestId('contest-scoring-error')).toHaveTextContent('Enter the points table as whole numbers');
+    fireEvent.change(screen.getByTestId('contest-scoring-place-points'), { target: { value: 'win, place' } });
+    expect(screen.getByTestId('contest-scoring-error')).toHaveTextContent('Enter the points for each place as whole numbers');
     expect(createContestMock).not.toHaveBeenCalled();
   });
 });
@@ -1394,9 +1417,9 @@ describe('Commissioner tools › Contests › Create contest for a Formula 1 rac
   const FORMULA_1_LEAGUE_ID = '62500000-0000-4000-8000-000000000001';
   const PRICING = { platformPricingProfileId: '00000000-0000-4000-8000-0000000000b2', salaryCap: 50_000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 };
   const FORMULA_1_SCORING = {
-    participantScoringDefinitionId: 'FINISH_POSITION_POINTS',
-    config: { pointsTable: [25, 18, 15, 12, 10, 8, 6, 4, 2, 1], didNotFinishPoints: 0 },
-  };
+    scoringDefinition: 'FINISH_POSITION_POINTS',
+    settings: { places: [25, 18, 15, 12, 10, 8, 6, 4, 2, 1].map((points, index) => ({ place: index + 1, points })), didNotFinishPoints: 0 },
+  } as const;
   const formula1Preset = (
     id: string,
     templateKey: string,
@@ -1417,7 +1440,9 @@ describe('Commissioner tools › Contests › Create contest for a Formula 1 rac
     isDefault,
     active: true,
     rulesLimits: RULES_LIMITS,
-    configuration: { maxEntriesPerSquad: 1, ...configuration, scoring: FORMULA_1_SCORING },
+    scoringBounds: SCORING_BOUNDS,
+    scoring: FORMULA_1_SCORING,
+    configuration: { maxEntriesPerSquad: 1, ...configuration },
   });
   // The series' presets as the migration seeds them: budget is the default and sorts first.
   const FORMULA_1_PRESETS = [
@@ -1462,7 +1487,7 @@ describe('Commissioner tools › Contests › Create contest for a Formula 1 rac
     listEventsMock.mockReset();
   });
 
-  it('starts a Formula 1 race on Budget with the series\' default budget preset and its F1 points table, not on Tiered', async () => {
+  it('starts a Formula 1 race on Budget with the series\' default budget preset and its F1 place points, not on Tiered', async () => {
     primeFormula1Mocks(PRICING);
     createContestMock.mockResolvedValue({ data: { contest: { id: 'contest-f1' } } });
 
@@ -1477,7 +1502,7 @@ describe('Commissioner tools › Contests › Create contest for a Formula 1 rac
     expect(screen.getByTestId('contest-format-TIERED')).not.toBeChecked();
     expect(screen.getByTestId('contest-budget-roster-size')).toHaveValue(5);
     expect(screen.getByTestId('contest-budget-counted-scores')).toHaveValue(5);
-    expect(screen.getByTestId('contest-scoring-points-table')).toHaveValue('25, 18, 15, 12, 10, 8, 6, 4, 2, 1');
+    expect(screen.getByTestId('contest-scoring-place-points')).toHaveValue('25, 18, 15, 12, 10, 8, 6, 4, 2, 1');
 
     await submitOnceReady();
 
@@ -1690,6 +1715,8 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     isDefault: true,
     active: true,
     rulesLimits: RULES_LIMITS,
+    scoringBounds: SCORING_BOUNDS,
+    scoring: SQUARES_SCORING,
     configuration: { contestType: 'SQUARES', maxSquaresPerEntry: 10, maxEntriesPerSquad: 1 },
   };
 
@@ -1712,7 +1739,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     expect(screen.getByTestId('contest-squares-boxes-per-entry')).toHaveValue(10);
     expect(screen.getByTestId('contest-squares-one-entry')).toBeInTheDocument();
     expect(screen.queryByTestId('contest-max-entries')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('contest-scoring-round-values')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('contest-scoring-points-per-win')).not.toBeInTheDocument();
 
     fireEvent.change(picker, { target: { value: 'game-afc-g1' } });
     await submitOnceReady();
@@ -1769,6 +1796,8 @@ describe('Commissioner tools › Contests › Create contest › templates by na
     sportLeagueId: 'nfl',
     active: true,
     rulesLimits: RULES_LIMITS,
+    scoringBounds: SCORING_BOUNDS,
+    scoring: CORRECT_PICK_SCORING,
     ...overrides,
   });
   const WEEK_TEMPLATES = [
@@ -1782,7 +1811,7 @@ describe('Commissioner tools › Contests › Create contest › templates by na
       description: 'Pick the winner of every game each week. Every right pick scores a point.',
       sortOrder: 1,
       isDefault: true,
-      configuration: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', againstTheSpread: false, maxEntriesPerSquad: 1 },
+      configuration: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', maxEntriesPerSquad: 1 },
     }),
     nflTemplate({
       id: '80200000-0000-4000-8000-000000000002',
@@ -1814,8 +1843,8 @@ describe('Commissioner tools › Contests › Create contest › templates by na
         picksPerTier: 1,
         countedScores: 7,
         maxEntriesPerSquad: 1,
-        scoring: { participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS', config: { roundValues: [1, 2, 4, 8], upsetBonus: { rule: 'NONE' } } },
       },
+      scoring: DOUBLING_SCORING,
     }),
   ];
 

@@ -141,6 +141,8 @@ import { PrismaContestResettleRepository } from '../../packages/core-api/src/ada
 import { SlotResettleService } from '../../packages/core-api/src/modules/events/slot-resettle-service';
 import type { ContestSettlementService } from '../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { SlotStatusService } from '../../packages/core-api/src/modules/events/slot-status-service';
+import { SeasonCompetitionStatusService } from '../../packages/core-api/src/modules/events/season-competition-status-service';
+import { PrismaSeasonCompetitionStatusRepository } from '../../packages/core-api/src/adapters/prisma-season-competition-status-repository';
 import { PrismaProviderSyncFindingRepository } from '../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { PrismaSportLeagueSeasonRepository } from '../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { ParticipantService } from '../../packages/core-api/src/modules/participants/service';
@@ -270,6 +272,21 @@ export function integrationSlotStatuses(
     slots: new PrismaSlotStatusRepository(prisma),
     sportEvents: new PrismaSportEventRepository(prisma),
     eventLifecycle: wiring.eventLifecycle ?? integrationEventLifecycle(prisma),
+    domainEvents: wiring.domainEvents ?? testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }),
+    findings: integrationSyncFindings(prisma),
+  });
+}
+
+/**
+ * The Season competition and phase status service (#2158) as index.ts builds it: its moves'
+ * follow-up jobs on the integration queue, its champion findings through the sync findings.
+ */
+export function integrationSeasonCompetitionStatuses(
+  prisma: PrismaClient = getAppPrisma(),
+  wiring: { domainEvents?: DomainEvents } = {},
+): SeasonCompetitionStatusService {
+  return new SeasonCompetitionStatusService({
+    statuses: new PrismaSeasonCompetitionStatusRepository(prisma),
     domainEvents: wiring.domainEvents ?? testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }),
     findings: integrationSyncFindings(prisma),
   });
@@ -474,6 +491,8 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   const slotStatuses = integrationSlotStatuses(prisma, { eventLifecycle: eventLifecycleService, domainEvents });
   // A root admin's Re-settle of a slot (18.B) and its two jobs, through the one settlement, as index.ts wires it.
   const slotResettles = integrationSlotResettles(prisma, { settlement: contestSettlement, domainEvents });
+  // Season competition and phase status (#2158), as index.ts wires it.
+  const seasonCompetitionStatuses = integrationSeasonCompetitionStatuses(prisma, { domainEvents });
   const runner = backgroundJobs.runWith({
     SYNC_LEAGUE_EVENTS: (payload, context) => leagueEventsSync.run(payload, context),
     CONTEST_STARTED_EMAILS: (payload) => contestEmailJobs.contestStarted(payload),
@@ -491,7 +510,9 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     REBUILD_LEADERBOARDS: async (payload) => ({ changedCount: await leaderboardRebuilder.rebuildLeaderboardSnapshots(leaderboardChangesOf(payload)) }),
     RESOLVE_MAPPED_PARTICIPANT_FINDINGS: resolveMappedParticipantFindingsJobHandler(integrationSyncFindings(prisma)),
     CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeContestYear(payload.contestId),
-    CLOSE_SEASON_CHAMPIONSHIP_YEARS: (payload) => championshipYears.closeSeasonYears(payload.seasonSlotId),
+    REFRESH_SEASON_COMPETITION_STATUS: (payload) => seasonCompetitionStatuses.refreshCompetitions(payload),
+    REFRESH_SEASON_PHASE_STATUS: (payload) => seasonCompetitionStatuses.refreshPhase(payload.seasonPhaseId),
+    CLOSE_SEASON_CHAMPIONSHIP_YEARS: (payload) => championshipYears.closeSeasonYears(payload.sportLeagueSeasonId),
   });
   backgroundJobRunner = runner;
   backgroundJobs.queue.wakes({ wake: () => { if (!backgroundJobsHeld) runner.wake(); } });
@@ -929,15 +950,6 @@ async function cleanupContestArtifacts(
       },
     },
   });
-  await database.participantContestScoringRule.deleteMany({
-    where: {
-      contestConfiguration: {
-        contestId: {
-          in: contestIds,
-        },
-      },
-    },
-  });
   await database.contestConfiguration.deleteMany({
     where: {
       contestId: {
@@ -1110,6 +1122,8 @@ export async function cleanupTestData(): Promise<void> {
   await prisma.participantProviderMapping.deleteMany();
   // A bracket seat's Season team restricts that row's delete (#2182): the seats let go of it first.
   await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { seasonTeamId: { not: null } }, data: { seasonTeamId: null } });
+  // A Season competition's champion restricts its participant's delete (#2158): the competitions let go first.
+  await prisma.sportLeagueSeasonCompetition.updateMany({ where: { championParticipantId: { not: null } }, data: { championParticipantId: null } });
   await prisma.participant.deleteMany();
   // A slot's tiers (SportEventSlotTier) and the rounds must clear
   // before the SportEvent delete below.
