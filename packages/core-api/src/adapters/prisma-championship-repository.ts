@@ -3,12 +3,12 @@
  */
 
 import type { PrismaClient } from '@prisma/client';
-import type { ChampionshipRepository, FinalContest, FinalContestFilter, SeriesContest } from '@poolmaster/shared/db';
+import type { ChampionshipRepository, FinalContest, FinalContestFilter, TrophyContest } from '@poolmaster/shared/db';
 import { compareCoveredSlots, ContestStatus, type ContestSquadFinish, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 
 /** A slot definition with what puts it in play order. */
-const TROPHY_DEFINITION_SELECT = { id: true, key: true, name: true, slotKind: true, weekNumber: true, ...SLOT_PLACE_SELECT } as const;
+const TROPHY_DEFINITION_SELECT = { id: true, key: true, name: true, slotKind: true, weekNumber: true, awardsTrophy: true, ...SLOT_PLACE_SELECT } as const;
 
 const FINISH_SELECT = {
   leagueId: true,
@@ -138,74 +138,70 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
     return rows.map((row) => row.contestId);
   }
 
-  async findSeriesContests(leagueId: string): Promise<SeriesContest[]> {
+  async findTrophyContests(leagueId: string): Promise<TrophyContest[]> {
     const rows = await this.prisma.contest.findMany({
-      where: { leagueId, status: ContestStatus.COMPLETED },
+      // A contest with no template gives no trophy.
+      where: { leagueId, status: ContestStatus.COMPLETED, configuration: { isNot: null } },
       select: {
         id: true,
         contestType: true,
         endsAt: true,
-        sportLeagueSeason: { select: { championshipYear: true, sportLeague: { select: { name: true } } } },
+        configuration: { select: { template: { select: { id: true, name: true, coverageMode: true } } } },
+        sportLeagueSeason: { select: { id: true, name: true, championshipYear: true, sportLeagueId: true, sportLeague: { select: { name: true } } } },
         seasonSlots: {
           select: {
             seasonSlot: {
               select: {
-                eventSlot: {
-                  select: {
-                    sportEvent: {
-                      select: {
-                        id: true,
-                        name: true,
-                        // The slot definitions the event covers key its trophy until #2024 (#2010).
-                        slots: { select: { seasonSlot: { select: { definition: { select: TROPHY_DEFINITION_SELECT } } } } },
-                      },
-                    },
-                  },
-                },
+                definition: { select: TROPHY_DEFINITION_SELECT },
+                eventSlot: { select: { sportEvent: { select: { id: true, name: true } } } },
               },
             },
           },
         },
+        // The final-score box is the last scoring moment (`periodNumber` runs to the final score).
+        squaresWinners: { orderBy: { periodNumber: 'desc' }, take: 1, select: { contestEntry: { select: { squadId: true } } } },
       },
     });
-    // Only a contest on one event has a series: its covered slots' events, each once.
-    const contests = rows.flatMap((row) => {
+    // Each Season's previous one in its sport league: the next lower championship year.
+    const seasons = rows.length === 0 ? [] : await this.prisma.sportLeagueSeason.findMany({
+      where: { sportLeagueId: { in: [...new Set(rows.map((row) => row.sportLeagueSeason.sportLeagueId))] } },
+      select: { id: true, sportLeagueId: true, championshipYear: true },
+      orderBy: { championshipYear: 'asc' },
+    });
+    const previousSeason = new Map<string, string>();
+    const lastSeasonOf = new Map<string, string>();
+    for (const season of seasons) {
+      const last = lastSeasonOf.get(season.sportLeagueId);
+      if (last !== undefined) previousSeason.set(season.id, last);
+      lastSeasonOf.set(season.sportLeagueId, season.id);
+    }
+    return rows.flatMap((row): TrophyContest[] => {
+      const template = row.configuration?.template;
+      if (template === undefined) return [];
+      const definitions = [...new Map(row.seasonSlots.map(({ seasonSlot }) => [seasonSlot.definition.id, seasonSlot.definition])).values()]
+        .map((definition) => ({ ...definition, ...slotPlaceOf(definition) }))
+        .sort(compareCoveredSlots);
       const events = [...new Map(row.seasonSlots.flatMap(({ seasonSlot }) => (seasonSlot.eventSlot ? [seasonSlot.eventSlot.sportEvent] : []))
         .map((event) => [event.id, event])).values()];
-      return events.length === 1 ? events.map((event) => ({ row, event })) : [];
+      const season = row.sportLeagueSeason;
+      return [{
+        id: row.id,
+        templateId: template.id,
+        templateName: template.name,
+        coverageMode: template.coverageMode,
+        contestType: row.contestType,
+        slotDefinitions: definitions.map((definition) => ({ id: definition.id, name: definition.name, awardsTrophy: definition.awardsTrophy })),
+        // poolmaster-allow-position: the contest's one event, named only when it covers exactly one.
+        eventName: events.length === 1 ? events.at(0)?.name ?? null : null,
+        sportLeagueId: season.sportLeagueId,
+        sportLeagueName: season.sportLeague.name,
+        season: { id: season.id, name: season.name, championshipYear: season.championshipYear },
+        previousSeasonId: previousSeason.get(season.id) ?? null,
+        completedAt: row.endsAt,
+        finalBoxSquadId: row.squaresWinners.at(0)?.contestEntry?.squadId ?? null,
+      }];
     });
-    // The games are counted per event and round rather than read game by game.
-    const rounds = contests.length === 0 ? [] : await this.prisma.sportEventRoundMatch.groupBy({
-      by: ['sportEventId', 'sportEventRoundId'],
-      where: { sportEventId: { in: [...new Set(contests.map(({ event }) => event.id))] } },
-      _count: { _all: true, advancesToMatchId: true },
-    });
-    const gamesByEvent = new Map<string, SeriesContest['games']>();
-    for (const round of rounds) {
-      const games = gamesByEvent.get(round.sportEventId) ?? { count: 0, roundCount: 0, sendingWinnerOn: 0 };
-      gamesByEvent.set(round.sportEventId, {
-        count: games.count + round._count._all,
-        roundCount: games.roundCount + 1,
-        sendingWinnerOn: games.sendingWinnerOn + round._count.advancesToMatchId,
-      });
-    }
-    return contests.map(({ row, event }) => ({
-      id: row.id,
-      contestType: row.contestType,
-      ...coveredDefinitions(event.slots.map(({ seasonSlot }) => ({ ...seasonSlot.definition, ...slotPlaceOf(seasonSlot.definition) }))),
-      eventName: event.name,
-      sportLeagueName: row.sportLeagueSeason.sportLeague.name,
-      championshipYear: row.sportLeagueSeason.championshipYear,
-      completedAt: row.endsAt,
-      games: gamesByEvent.get(event.id) ?? { count: 0, roundCount: 0, sendingWinnerOn: 0 },
-    }));
   }
-}
-
-/** An event's slot definitions in play order, and the first one's proper name. */
-function coveredDefinitions(definitions: (Parameters<typeof compareCoveredSlots>[0] & { id: string; name: string | null })[]): Pick<SeriesContest, 'slotDefinitionIds' | 'slotName'> {
-  const inPlayOrder = [...definitions].sort(compareCoveredSlots);
-  return { slotDefinitionIds: inPlayOrder.map((definition) => definition.id), slotName: inPlayOrder[0]?.name ?? null };
 }
 
 /**

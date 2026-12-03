@@ -6,7 +6,7 @@
  */
 
 import { RecordType, isHallOfLameRecord, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
-import type { PerpetualTrophy } from './perpetual-trophies';
+import type { PerpetualPlate, PerpetualTrophy } from './perpetual-trophies';
 
 /** One way a squad could hold a record: its value, and the year or contest it was set in. */
 export interface RecordCandidate {
@@ -110,23 +110,23 @@ function championshipRuns(championships: readonly ChampionshipYearChampions[]): 
 }
 
 /**
- * Each squad's longest run of a perpetual trophy won in consecutive event years, one per trophy it
- * won, ending in its year (the latest on a tie) and naming that year's contest. A year the league
- * didn't run the contest breaks the run, as it does a championship run.
+ * Each squad's longest run of a perpetual trophy won in consecutive Seasons (#2024), one per trophy
+ * it won, ending in its Season (the latest on a tie) and naming that Season's contest completed
+ * last. Seasons follow their sport league's order, so a Season that was never held (no row) is no
+ * gap, while one the league did not run the contest in breaks the run.
  */
 function repeatWins(trophy: PerpetualTrophy): RecordCandidate[] {
-  const wonBySquad = new Map<string, Map<number, string>>();
+  const wonBySquad = new Map<string, Map<string, PerpetualPlate>>();
   for (const plate of trophy.plates) {
     for (const squadId of plate.winnerSquadIds) {
-      const years = wonBySquad.get(squadId) ?? new Map<number, string>();
-      // Plates run newest first, so the first contest seen in a year is its latest.
-      if (!years.has(plate.year)) years.set(plate.year, plate.contestId);
-      wonBySquad.set(squadId, years);
+      wonBySquad.set(squadId, (wonBySquad.get(squadId) ?? new Map<string, PerpetualPlate>()).set(plate.seasonId, plate));
     }
   }
-  return [...wonBySquad].map(([squadId, years]) => {
-    const run = longestRun(squadId, [...years.keys()].sort((left, right) => left - right).map((year) => ({ year, continues: years.has(year - 1) })));
-    return { ...run, contestId: run.year === null ? null : years.get(run.year) ?? null };
+  return [...wonBySquad].map(([squadId, won]) => {
+    const plates = [...won.values()].sort((left, right) => left.year - right.year);
+    const run = longestRun(squadId, plates.map((plate) => ({ year: plate.year, continues: plate.previousSeasonId !== null && won.has(plate.previousSeasonId) })));
+    // The plate's contests run the one completed last first.
+    return { ...run, contestId: plates.find((plate) => plate.year === run.year)?.contestIds.at(0) ?? null };
   });
 }
 

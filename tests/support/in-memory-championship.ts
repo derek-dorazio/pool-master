@@ -3,8 +3,8 @@
  * cup name, the unfinished contest count, the completed
  * contests and the one-event ones with their series (#874), held in plain fields so a service test can settle contests and read a year back.
  */
-import type { ChampionshipRepository, ClosedChampionshipYear, FinalContest, FinalContestFilter, SeriesContest } from '@poolmaster/shared/db';
-import type { ContestSquadFinish, SettledContestSquadFinish } from '@poolmaster/shared/domain';
+import type { ChampionshipRepository, ClosedChampionshipYear, FinalContest, FinalContestFilter, TrophyContest } from '@poolmaster/shared/db';
+import { ContestType, TemplateCoverageMode, type ContestSquadFinish, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
 
 export class InMemoryChampionship implements ChampionshipRepository {
   readonly finishes: SettledContestSquadFinish[] = [];
@@ -19,7 +19,7 @@ export class InMemoryChampionship implements ChampionshipRepository {
   /** The league's closed championship years (#2021), each closed at the start of the next calendar year. */
   readonly closedYears = new Set<number>();
   readonly finalContests: Array<{ leagueId: string; contest: FinalContest }> = [];
-  readonly seriesContests: Array<{ leagueId: string; contest: SeriesContest }> = [];
+  readonly trophyContests: Array<{ leagueId: string; contest: TrophyContest }> = [];
   /** Every entry in the final contests, by its squad: who entered each one. */
   readonly entrySquads: Array<{ contestId: string; squadId: string }> = [];
 
@@ -92,12 +92,35 @@ export class InMemoryChampionship implements ChampionshipRepository {
     return [...new Set(this.entrySquads.filter((row) => row.squadId === squadId && contestIds.includes(row.contestId)).map((row) => row.contestId))];
   }
 
-  async findSeriesContests(leagueId: string): Promise<SeriesContest[]> {
-    return this.seriesContests.filter((row) => row.leagueId === leagueId).map((row) => row.contest);
+  async findTrophyContests(leagueId: string): Promise<TrophyContest[]> {
+    return this.trophyContests.filter((row) => row.leagueId === leagueId).map((row) => row.contest);
   }
 }
 
 /** Ended at or after `since`; a contest with no end is kept, for the service to date by its settlement. */
 function wentFinalSince(contest: FinalContest, since: Date | undefined): boolean {
   return since === undefined || contest.completedAt === null || contest.completedAt >= since;
+}
+
+/**
+ * A completed tiered Masters contest of the given Season, made from the "masters-tiered" template on
+ * the Masters slot, which awards a trophy; each Season's previous one is the year before.
+ */
+export function buildTrophyContest(id: string, championshipYear: number, overrides: Partial<TrophyContest> = {}): TrophyContest {
+  return {
+    id,
+    templateId: 'masters-tiered',
+    templateName: 'Tiered majors pool',
+    coverageMode: TemplateCoverageMode.ONE_SLOT,
+    contestType: ContestType.TIERED,
+    slotDefinitions: [{ id: 'masters', name: 'Masters', awardsTrophy: true }],
+    eventName: `Masters Tournament ${String(championshipYear)}`,
+    sportLeagueId: 'pga',
+    sportLeagueName: 'PGA Tour',
+    season: { id: `season-${String(championshipYear)}`, name: String(championshipYear), championshipYear },
+    previousSeasonId: `season-${String(championshipYear - 1)}`,
+    completedAt: new Date(`${String(championshipYear)}-04-14T00:00:00.000Z`),
+    finalBoxSquadId: null,
+    ...overrides,
+  };
 }

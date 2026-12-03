@@ -79516,15 +79516,28 @@
       "PerpetualTrophyPlateDto": {
         "type": "object",
         "properties": {
+          "seasonId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Season the plate is for."
+          },
+          "seasonName": {
+            "type": "string",
+            "description": "The Season's name, such as \"2025-26\"."
+          },
           "year": {
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "The year of the event the contest was on: the 2026 Masters."
+            "description": "The Season's championship year, which orders the plates."
           },
-          "contestId": {
-            "type": "string",
-            "format": "uuid"
+          "contestIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The Season's contests on the trophy, usually one; the one completed last first."
           },
           "winners": {
             "type": "array",
@@ -79654,28 +79667,42 @@
               "additionalProperties": false,
               "description": "A squad named on the championship: a leader, a champion or a tile holder."
             },
-            "description": "The contest's 1st place squads, every one on a tie, in name order; empty when the contest went final with nobody placed."
+            "description": "Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed."
           }
         },
         "required": [
+          "seasonId",
+          "seasonName",
           "year",
-          "contestId",
+          "contestIds",
           "winners"
         ],
         "additionalProperties": false,
-        "description": "One plate of a perpetual trophy: a year's contest and its winners."
+        "description": "One plate of a perpetual trophy: a Season's winners."
       },
       "PerpetualTrophyDto": {
         "type": "object",
         "properties": {
-          "trophyId": {
+          "templateId": {
             "type": "string",
             "format": "uuid",
-            "description": "The trophy's id until perpetual trophies are kept by template (#2024): the first slot definition, in play order, of the slots its contests cover. Two trophies on the same slots differ by contestType."
+            "description": "The contest setup (template) the trophy's contests are made from: with `slotDefinitionIds`, the trophy's key."
+          },
+          "slotDefinitionIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a ONE_SLOT setup, the slot definitions its contests cover (the Masters tiered and the Memorial tiered are two trophies); empty for a bracket or season-long pool, keyed by its template alone."
           },
           "name": {
             "type": "string",
-            "description": "What the trophy is run on, built by the API: its first slot's proper name, such as \"Masters\", else its newest run's event name. Screens add the way of picking."
+            "description": "The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and the way of picking, such as \"Masters Tiered\"."
+          },
+          "templateName": {
+            "type": "string",
+            "description": "The contest setup's name, which tells two trophies of the same name apart."
           },
           "sportLeagueName": {
             "type": "string"
@@ -79691,23 +79718,35 @@
               "SURVIVOR",
               "SQUARES",
               "CLUTCH_CARD"
-            ],
-            "description": "How the contest is picked: the same slots run as two ways of picking is two trophies."
+            ]
           },
           "plates": {
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
+                "seasonId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The Season the plate is for."
+                },
+                "seasonName": {
+                  "type": "string",
+                  "description": "The Season's name, such as \"2025-26\"."
+                },
                 "year": {
                   "type": "integer",
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991,
-                  "description": "The year of the event the contest was on: the 2026 Masters."
+                  "description": "The Season's championship year, which orders the plates."
                 },
-                "contestId": {
-                  "type": "string",
-                  "format": "uuid"
+                "contestIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "description": "The Season's contests on the trophy, usually one; the one completed last first."
                 },
                 "winners": {
                   "type": "array",
@@ -79837,29 +79876,33 @@
                     "additionalProperties": false,
                     "description": "A squad named on the championship: a leader, a champion or a tile holder."
                   },
-                  "description": "The contest's 1st place squads, every one on a tie, in name order; empty when the contest went final with nobody placed."
+                  "description": "Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed."
                 }
               },
               "required": [
+                "seasonId",
+                "seasonName",
                 "year",
-                "contestId",
+                "contestIds",
                 "winners"
               ],
               "additionalProperties": false,
-              "description": "One plate of a perpetual trophy: a year's contest and its winners."
+              "description": "One plate of a perpetual trophy: a Season's winners."
             },
-            "description": "Newest year first; a year the league did not run it has no plate."
+            "description": "Newest Season first; a Season the league did not run it has no plate."
           }
         },
         "required": [
-          "trophyId",
+          "templateId",
+          "slotDefinitionIds",
           "name",
+          "templateName",
           "sportLeagueName",
           "contestType",
           "plates"
         ],
         "additionalProperties": false,
-        "description": "A perpetual trophy: a contest of one event the league has run in two or more years."
+        "description": "A perpetual trophy: a contest setup the league runs Season after Season, from its first Season."
       },
       "PerpetualTrophyListResponse": {
         "type": "object",
@@ -79869,14 +79912,26 @@
             "items": {
               "type": "object",
               "properties": {
-                "trophyId": {
+                "templateId": {
                   "type": "string",
                   "format": "uuid",
-                  "description": "The trophy's id until perpetual trophies are kept by template (#2024): the first slot definition, in play order, of the slots its contests cover. Two trophies on the same slots differ by contestType."
+                  "description": "The contest setup (template) the trophy's contests are made from: with `slotDefinitionIds`, the trophy's key."
+                },
+                "slotDefinitionIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "description": "For a ONE_SLOT setup, the slot definitions its contests cover (the Masters tiered and the Memorial tiered are two trophies); empty for a bracket or season-long pool, keyed by its template alone."
                 },
                 "name": {
                   "type": "string",
-                  "description": "What the trophy is run on, built by the API: its first slot's proper name, such as \"Masters\", else its newest run's event name. Screens add the way of picking."
+                  "description": "The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and the way of picking, such as \"Masters Tiered\"."
+                },
+                "templateName": {
+                  "type": "string",
+                  "description": "The contest setup's name, which tells two trophies of the same name apart."
                 },
                 "sportLeagueName": {
                   "type": "string"
@@ -79892,23 +79947,35 @@
                     "SURVIVOR",
                     "SQUARES",
                     "CLUTCH_CARD"
-                  ],
-                  "description": "How the contest is picked: the same slots run as two ways of picking is two trophies."
+                  ]
                 },
                 "plates": {
                   "type": "array",
                   "items": {
                     "type": "object",
                     "properties": {
+                      "seasonId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The Season the plate is for."
+                      },
+                      "seasonName": {
+                        "type": "string",
+                        "description": "The Season's name, such as \"2025-26\"."
+                      },
                       "year": {
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991,
-                        "description": "The year of the event the contest was on: the 2026 Masters."
+                        "description": "The Season's championship year, which orders the plates."
                       },
-                      "contestId": {
-                        "type": "string",
-                        "format": "uuid"
+                      "contestIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "description": "The Season's contests on the trophy, usually one; the one completed last first."
                       },
                       "winners": {
                         "type": "array",
@@ -80038,31 +80105,35 @@
                           "additionalProperties": false,
                           "description": "A squad named on the championship: a leader, a champion or a tile holder."
                         },
-                        "description": "The contest's 1st place squads, every one on a tie, in name order; empty when the contest went final with nobody placed."
+                        "description": "Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed."
                       }
                     },
                     "required": [
+                      "seasonId",
+                      "seasonName",
                       "year",
-                      "contestId",
+                      "contestIds",
                       "winners"
                     ],
                     "additionalProperties": false,
-                    "description": "One plate of a perpetual trophy: a year's contest and its winners."
+                    "description": "One plate of a perpetual trophy: a Season's winners."
                   },
-                  "description": "Newest year first; a year the league did not run it has no plate."
+                  "description": "Newest Season first; a Season the league did not run it has no plate."
                 }
               },
               "required": [
-                "trophyId",
+                "templateId",
+                "slotDefinitionIds",
                 "name",
+                "templateName",
                 "sportLeagueName",
                 "contestType",
                 "plates"
               ],
               "additionalProperties": false,
-              "description": "A perpetual trophy: a contest of one event the league has run in two or more years."
+              "description": "A perpetual trophy: a contest setup the league runs Season after Season, from its first Season."
             },
-            "description": "In sports league, name and contest type order."
+            "description": "In sports league, name and setup name order."
           }
         },
         "required": [
@@ -94536,7 +94607,7 @@
         "tags": [
           "History"
         ],
-        "description": "The league's perpetual trophies, worked out on read: one for each contest of one event it has run in two or more years, on the same slot definitions and the same way of picking (by template from #2024), with a plate per year naming its 1st place squads (none for a contest that went final with nobody placed). A week of games (several games, one round, none sending its winner on, such as an NFL regular-season week) earns none, and contests not counted are left out. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has TROPHY_SHELF (root admins too).",
+        "description": "The league's perpetual trophies, worked out on read and never stored: one per contest setup (template) it has run, and for a ONE_SLOT setup per set of slots its contests cover, from its first Season, with a plate per Season naming its winners (1st place squads; for squares, the squad holding the final-score box; none for a contest that went final with nobody placed). A ONE_SLOT contest on a slot that awards no trophy (a week, an early round) earns none; a bracket and a season-long pool always do. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has TROPHY_SHELF (root admins too).",
         "parameters": [
           {
             "schema": {

@@ -34941,16 +34941,27 @@ export type RecordListResponse = {
 };
 
 /**
- * One plate of a perpetual trophy: a year's contest and its winners.
+ * One plate of a perpetual trophy: a Season's winners.
  */
 export type PerpetualTrophyPlateDto = {
     /**
-     * The year of the event the contest was on: the 2026 Masters.
+     * The Season the plate is for.
+     */
+    seasonId: string;
+    /**
+     * The Season's name, such as "2025-26".
+     */
+    seasonName: string;
+    /**
+     * The Season's championship year, which orders the plates.
      */
     year: number;
-    contestId: string;
     /**
-     * The contest's 1st place squads, every one on a tie, in name order; empty when the contest went final with nobody placed.
+     * The Season's contests on the trophy, usually one; the one completed last first.
+     */
+    contestIds: Array<string>;
+    /**
+     * Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed.
      */
     winners: Array<{
         squadId: string;
@@ -34966,33 +34977,49 @@ export type PerpetualTrophyPlateDto = {
 };
 
 /**
- * A perpetual trophy: a contest of one event the league has run in two or more years.
+ * A perpetual trophy: a contest setup the league runs Season after Season, from its first Season.
  */
 export type PerpetualTrophyDto = {
     /**
-     * The trophy's id until perpetual trophies are kept by template (#2024): the first slot definition, in play order, of the slots its contests cover. Two trophies on the same slots differ by contestType.
+     * The contest setup (template) the trophy's contests are made from: with `slotDefinitionIds`, the trophy's key.
      */
-    trophyId: string;
+    templateId: string;
     /**
-     * What the trophy is run on, built by the API: its first slot's proper name, such as "Masters", else its newest run's event name. Screens add the way of picking.
+     * For a ONE_SLOT setup, the slot definitions its contests cover (the Masters tiered and the Memorial tiered are two trophies); empty for a bracket or season-long pool, keyed by its template alone.
+     */
+    slotDefinitionIds: Array<string>;
+    /**
+     * The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and the way of picking, such as "Masters Tiered".
      */
     name: string;
-    sportLeagueName: string;
     /**
-     * How the contest is picked: the same slots run as two ways of picking is two trophies.
+     * The contest setup's name, which tells two trophies of the same name apart.
      */
+    templateName: string;
+    sportLeagueName: string;
     contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
     /**
-     * Newest year first; a year the league did not run it has no plate.
+     * Newest Season first; a Season the league did not run it has no plate.
      */
     plates: Array<{
         /**
-         * The year of the event the contest was on: the 2026 Masters.
+         * The Season the plate is for.
+         */
+        seasonId: string;
+        /**
+         * The Season's name, such as "2025-26".
+         */
+        seasonName: string;
+        /**
+         * The Season's championship year, which orders the plates.
          */
         year: number;
-        contestId: string;
         /**
-         * The contest's 1st place squads, every one on a tie, in name order; empty when the contest went final with nobody placed.
+         * The Season's contests on the trophy, usually one; the one completed last first.
+         */
+        contestIds: Array<string>;
+        /**
+         * Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed.
          */
         winners: Array<{
             squadId: string;
@@ -35013,33 +35040,49 @@ export type PerpetualTrophyDto = {
  */
 export type PerpetualTrophyListResponse = {
     /**
-     * In sports league, name and contest type order.
+     * In sports league, name and setup name order.
      */
     trophies: Array<{
         /**
-         * The trophy's id until perpetual trophies are kept by template (#2024): the first slot definition, in play order, of the slots its contests cover. Two trophies on the same slots differ by contestType.
+         * The contest setup (template) the trophy's contests are made from: with `slotDefinitionIds`, the trophy's key.
          */
-        trophyId: string;
+        templateId: string;
         /**
-         * What the trophy is run on, built by the API: its first slot's proper name, such as "Masters", else its newest run's event name. Screens add the way of picking.
+         * For a ONE_SLOT setup, the slot definitions its contests cover (the Masters tiered and the Memorial tiered are two trophies); empty for a bracket or season-long pool, keyed by its template alone.
+         */
+        slotDefinitionIds: Array<string>;
+        /**
+         * The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and the way of picking, such as "Masters Tiered".
          */
         name: string;
-        sportLeagueName: string;
         /**
-         * How the contest is picked: the same slots run as two ways of picking is two trophies.
+         * The contest setup's name, which tells two trophies of the same name apart.
          */
+        templateName: string;
+        sportLeagueName: string;
         contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
         /**
-         * Newest year first; a year the league did not run it has no plate.
+         * Newest Season first; a Season the league did not run it has no plate.
          */
         plates: Array<{
             /**
-             * The year of the event the contest was on: the 2026 Masters.
+             * The Season the plate is for.
+             */
+            seasonId: string;
+            /**
+             * The Season's name, such as "2025-26".
+             */
+            seasonName: string;
+            /**
+             * The Season's championship year, which orders the plates.
              */
             year: number;
-            contestId: string;
             /**
-             * The contest's 1st place squads, every one on a tie, in name order; empty when the contest went final with nobody placed.
+             * The Season's contests on the trophy, usually one; the one completed last first.
+             */
+            contestIds: Array<string>;
+            /**
+             * Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed.
              */
             winners: Array<{
                 squadId: string;

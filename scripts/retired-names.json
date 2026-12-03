@@ -412,7 +412,13 @@
     "SetContestCupWeightRequest": "#2023 (20c): cup weights removed; every contest counts x1",
     "setContestCupWeight": "#2023 (20c): cup weights removed; every contest counts x1",
     "EditContestCupWeightPage": "#2023 (20c): cup weights removed; every contest counts x1",
-    "buildLeagueAdminContestCupWeightPath": "#2023 (20c): cup weights removed; every contest counts x1"
+    "buildLeagueAdminContestCupWeightPath": "#2023 (20c): cup weights removed; every contest counts x1",
+    "isWeekOfGames": "#2024 (20d): awardsTrophy on the slot definition",
+    "PERPETUAL_TROPHY_MIN_YEARS": "#2024 (20d): a trophy shows from its first Season",
+    "trophyId": "#2024 (20d): a trophy is keyed by templateId and slotDefinitionIds",
+    "perpetualTrophyName": "#2024 (20d): the trophy's name from the API",
+    "SeriesContest": "#2024 (20d): TrophyContest",
+    "findSeriesContests": "#2024 (20d): findTrophyContests"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -825,5 +831,11 @@
   "SetContestCupWeightRequest": 0,
   "setContestCupWeight": 0,
   "EditContestCupWeightPage": 0,
-  "buildLeagueAdminContestCupWeightPath": 0
+  "buildLeagueAdminContestCupWeightPath": 0,
+  "isWeekOfGames": 0,
+  "PERPETUAL_TROPHY_MIN_YEARS": 0,
+  "trophyId": 0,
+  "perpetualTrophyName": 0,
+  "SeriesContest": 0,
+  "findSeriesContests": 0
 }
