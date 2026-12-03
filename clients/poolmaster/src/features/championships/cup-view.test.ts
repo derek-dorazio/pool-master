@@ -130,8 +130,8 @@ describe('cup view', () => {
   it('shows a projected place with its points, and names every live contest the projection counts', () => {
     const projection = buildRunningCupProjection();
 
-    expect(formatProjectedStanding({ position: 2, displayPosition: 'T2', points: 725 }, 'en-US')).toBe('T2 · 72.5');
-    expect(formatProjectedStanding({ position: 3, displayPosition: '3', points: 2000 }, 'en-US')).toBe('3rd · 200');
+    expect(formatProjectedStanding({ position: 2, tied: true, points: 725 }, 'en-US')).toBe('T2 · 72.5');
+    expect(formatProjectedStanding({ position: 3, tied: false, points: 2000 }, 'en-US')).toBe('3rd · 200');
     expect(describeProjection({
       ...projection,
       contests: [...projection.contests, { contestId: 'contest-5', name: 'Wyndham Budget', cupWeight: 'BONUS' }],

@@ -66,6 +66,7 @@ are covered by the `sports/` row, not one row each.
 | Contests on one event (root admin) | `sport-event-contests.ts` | |
 | Squares grid, scoring moments and winners | `squares.ts` | `squaresWinners` |
 | Cup and championship points | `cup-points.ts` | `cupFinishPoints`, `rankCupTallies` |
+| Whether a place is shared (`tied`), on a ranked tally or on any board's rows | `cup-points.ts` | `markSharedPlaces`, over every placed row (`rankTallies` marks through it); screens and emails read `tied`, never a "T" in the display position (#2022) |
 | The league championship tally | `championship.ts` | `tallyChampionship` |
 | Medals (1sts, 2nds, 3rds, top tens) over any finishes | `championship.ts` | `medalsOf`; the tally, the squad page and the year review all read it (#2022) |
 | A league's championship years | `championship-calendar.ts` | `championshipCalendar`; never the clock |

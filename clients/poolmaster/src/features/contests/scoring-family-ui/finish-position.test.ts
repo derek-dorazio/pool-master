@@ -78,7 +78,7 @@ const entry: ContestEntryStandingDto = {
   squadId: 'squad-1',
   squadName: 'Squad',
   position: 1,
-  displayPosition: '1',
+  tied: false, displayPosition: '1',
   countingPickLimit: 3,
   scoredPickCount: 1,
   totalScore: 8,

@@ -42653,6 +42653,10 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "tied": {
+            "type": "boolean",
+            "description": "Whether another entry shares this place; false while unscored."
+          },
           "displayPosition": {
             "description": "Position as shown, \"T\" prefixed for a tie.",
             "type": [
@@ -42882,6 +42886,7 @@
           "squadId",
           "squadName",
           "position",
+          "tied",
           "displayPosition",
           "countingPickLimit",
           "scoredPickCount",
@@ -43628,6 +43633,10 @@
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
                 },
+                "tied": {
+                  "type": "boolean",
+                  "description": "Whether another entry shares this place; false while unscored."
+                },
                 "displayPosition": {
                   "description": "Position as shown, \"T\" prefixed for a tie.",
                   "type": [
@@ -43857,6 +43866,7 @@
                 "squadId",
                 "squadName",
                 "position",
+                "tied",
                 "displayPosition",
                 "countingPickLimit",
                 "scoredPickCount",
@@ -45144,6 +45154,10 @@
             "maximum": 9007199254740991,
             "description": "The entry's place in its contest as its leaderboard stands, 1 best in every sport; entries level share it."
           },
+          "tied": {
+            "type": "boolean",
+            "description": "Whether another entry shares this place."
+          },
           "displayPosition": {
             "type": "string",
             "description": "The place as the leaderboard shows it, \"T3\" when shared."
@@ -45152,6 +45166,7 @@
         "required": [
           "entryId",
           "position",
+          "tied",
           "displayPosition"
         ],
         "additionalProperties": false,
@@ -45326,6 +45341,10 @@
                   "maximum": 9007199254740991,
                   "description": "The entry's place in its contest as its leaderboard stands, 1 best in every sport; entries level share it."
                 },
+                "tied": {
+                  "type": "boolean",
+                  "description": "Whether another entry shares this place."
+                },
                 "displayPosition": {
                   "type": "string",
                   "description": "The place as the leaderboard shows it, \"T3\" when shared."
@@ -45334,6 +45353,7 @@
               "required": [
                 "entryId",
                 "position",
+                "tied",
                 "displayPosition"
               ],
               "additionalProperties": false,
@@ -46375,6 +46395,10 @@
                   "maximum": 9007199254740991,
                   "description": "The entry's place: entries still in first, then by lives left, then by weeks survived. Entries out in the same week share a place, as do entries still in at the end with the same lives left."
                 },
+                "tied": {
+                  "type": "boolean",
+                  "description": "Whether another entry shares this place."
+                },
                 "displayPosition": {
                   "type": "string",
                   "description": "The place as shown, \"T2\" when shared."
@@ -46531,6 +46555,7 @@
                 "livesLeft",
                 "livesLost",
                 "position",
+                "tied",
                 "displayPosition",
                 "weeks"
               ],
@@ -46697,6 +46722,10 @@
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
                 },
+                "tied": {
+                  "type": "boolean",
+                  "description": "Whether another entry shares this place; false while unplaced."
+                },
                 "displayPosition": {
                   "description": "The place as shown, \"T2\" when shared.",
                   "type": [
@@ -46746,6 +46775,10 @@
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
                       },
+                      "tied": {
+                        "type": "boolean",
+                        "description": "Whether another entry shares this place; false while unplaced."
+                      },
                       "displayPosition": {
                         "description": "The place as shown, \"T2\" when shared.",
                         "type": [
@@ -46791,6 +46824,7 @@
                       "submitted",
                       "points",
                       "position",
+                      "tied",
                       "displayPosition",
                       "weeklyWinner",
                       "correctPickCount",
@@ -46844,6 +46878,7 @@
                 "squadId",
                 "squadName",
                 "position",
+                "tied",
                 "displayPosition",
                 "totalPoints",
                 "weeks",
@@ -46926,6 +46961,10 @@
                   "maximum": 9007199254740991,
                   "description": "The entry's place: by points, then, once the final is played, by how close its tiebreaker was to the final's total points. Entries still level share a place."
                 },
+                "tied": {
+                  "type": "boolean",
+                  "description": "Whether another entry shares this place."
+                },
                 "displayPosition": {
                   "type": "string",
                   "description": "The place as shown, \"T2\" when shared."
@@ -47007,6 +47046,7 @@
                 "squadId",
                 "squadName",
                 "position",
+                "tied",
                 "displayPosition",
                 "points",
                 "maxPossiblePoints",

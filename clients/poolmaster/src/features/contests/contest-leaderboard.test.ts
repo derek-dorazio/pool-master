@@ -212,6 +212,7 @@ describe('buildLeaderboardView', () => {
       squadId: 'squad-1',
       squadName: 'Birdie Hunters',
       position: 1,
+      tied: false,
       displayPosition: '1',
       countingPickLimit: 2,
       scoredPickCount: 2,
