@@ -35,6 +35,8 @@ import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/backg
 import { testDomainEvents } from '../../support/domain-events';
 import { inMemoryBackgroundJobs, TEST_JOB_START, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
+import { CORRECT_PICK_SCORING } from '../../support/scoring-fixtures';
+import { PickEmRulesMissingError } from '../../../packages/core-api/src/modules/contests/pick-em-standings';
 
 const HOUR = 60 * 60 * 1000;
 /** The test's clock starts two hours before the week's first kickoff. */
@@ -930,4 +932,14 @@ describe('PredictionService.previewGames on a pick\'em setup, before it is saved
   });
 
 
+});
+
+describe('PredictionService — a pick\'em with no pick\'em settings (#2018)', () => {
+  it('refuses to read a week of a pick\'em whose scoring has no pick\'em settings, rather than reading it straight up', async () => {
+    const context = setup();
+    const configuration = expectDefined([...context.world.configurations.values()].find((row) => row.contestId === context.contest.id));
+    context.world.configurations.set(configuration.id, { ...configuration, scoring: CORRECT_PICK_SCORING });
+
+    await expect(context.service.getGamePicks(context.input)).rejects.toThrow(PickEmRulesMissingError);
+  });
 });

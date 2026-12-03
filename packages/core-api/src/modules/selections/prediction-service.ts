@@ -62,8 +62,9 @@ import {
   type HomeAway,
   type ContestTiebreaker,
   tiebreakerGuessIssue,
-  contestPickBasis,
   GamePickBasis,
+  isPickEmScoring,
+  type ContestScoring,
 } from '@poolmaster/shared/domain';
 import { slotLabel } from '@poolmaster/shared/display-strings';
 import type {
@@ -98,6 +99,7 @@ import {
 } from './prediction-engines/prediction-engine';
 import { selectionErrors, type SelectionError } from './selection-errors';
 import type { GamePicksReceiptNotice } from '../notifications/entry-receipts';
+import { PickEmRulesMissingError } from '../contests/pick-em-standings';
 import { loadSurvivorWeeks, survivorPicksByEntry, survivorWeeksOf } from '../contests/survivor-standings';
 import { survivorRun, survivorTeamsUsedInCycle } from '../scoring-families/head-to-head/survivor';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
@@ -307,6 +309,17 @@ interface WeekChange {
 
 /** A game setup's rules: what a saved contest holds, and what a preview (#1612) is handed unsaved. */
 type GameRules = PickEmContestRules | BracketContestRules | SurvivorContestRules;
+
+/**
+ * Whether a saved week's picks count against the spread (#720, #2018): a pick'em's settings say;
+ * a bracket's and a survivor's picks are straight up. A pick'em with no pick'em settings breaks
+ * the invariant every migration and write keeps, as `loadPickEmScoring` refuses it.
+ */
+function weekPickBasis(contestId: string, rules: GameRules, scoring: ContestScoring | null): GamePickBasis {
+  if (rules.contestType !== ContestType.PICK_EM) return GamePickBasis.STRAIGHT_UP;
+  if (scoring === null || !isPickEmScoring(scoring)) throw new PickEmRulesMissingError(contestId);
+  return scoring.settings.pickBasis;
+}
 
 /**
  * What a game setup's rules make of one event, whether the contest is saved or only previewed
@@ -886,7 +899,7 @@ export class PredictionService {
     if (!sportEvent) throw selectionErrors.eventNotInContest(sportEventId, contestId);
     const rules = configuration?.configJson;
     if (rules?.contestType !== contestType) throw selectionErrors.selectionConfigInvalid(contestId);
-    const setup = this.weekSetup(rules, configuration === null ? GamePickBasis.STRAIGHT_UP : contestPickBasis(configuration.scoring), scope, sportEvent, matches, field, fedPlaces);
+    const setup = this.weekSetup(rules, weekPickBasis(contestId, rules, configuration?.scoring ?? null), scope, sportEvent, matches, field, fedPlaces);
     const now = this.now();
     // The week's picks are those on its own slot's games, voided ones included.
     const weekMatchIds = new Set(matches.filter((match) => coversMatchRound(scope.coverage, match)).map((match) => match.id));

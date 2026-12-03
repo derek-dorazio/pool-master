@@ -17,12 +17,16 @@ function pickEmMode(configuration: ContestRules | undefined): PickEmMode | undef
 
 /**
  * How the contest scores its picks: its mode, from its rules; against the spread (#720) or not,
- * and what a correct pick is worth, from its scoring settings (#2018).
+ * and what a correct pick is worth, from its scoring settings (#2018). Undefined for rules that
+ * are not pick'em rules. Pick'em rules with no pick'em settings break the invariant every
+ * migration and write keeps, as `loadPickEmScoring` refuses them.
  */
 function pickEmScoring(configuration: ContestRules | undefined, scoring: ContestScoring | null): GamePickScoring | undefined {
-  return configuration?.contestType === ContestType.PICK_EM && scoring !== null && isPickEmScoring(scoring)
-    ? { mode: configuration.mode, ...scoring.settings }
-    : undefined;
+  if (configuration?.contestType !== ContestType.PICK_EM) return undefined;
+  if (scoring === null || !isPickEmScoring(scoring)) {
+    throw new Error(`A pick'em contest scores by ${scoring?.scoringDefinition ?? 'nothing'} with no pick'em settings`);
+  }
+  return { mode: configuration.mode, ...scoring.settings };
 }
 
 export const pickEmPredictionEngine: PredictionEngine = {

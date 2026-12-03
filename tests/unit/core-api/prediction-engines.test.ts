@@ -131,12 +131,17 @@ describe('pick\'em engine — resolvePicks, scorePicks and the tiebreaker', () =
     expect(resolved.stranded.map((each) => each.sportEventRoundMatchId)).toEqual(['m2']);
   });
 
-  it('scores a week by its pool\'s mode and pick\'em settings, and cannot score one whose rules or scoring are not pick\'em\'s', () => {
+  it('scores a week by its pool\'s mode and pick\'em settings, and cannot score one whose rules are not pick\'em rules', () => {
     expect(pickEmPredictionEngine.scorePicks({ configuration: STRAIGHT_UP, games, predictions: [], seedOf: EIGHT_SEEDS, withdrawn: NONE_WITHDRAWN, fedSeats: [], scoring: PICK_EM_SCORING }))
       .toMatchObject({ points: 0, maxPossiblePoints: 0 });
     expect(pickEmPredictionEngine.scorePicks({ configuration: undefined, games, predictions: [], seedOf: EIGHT_SEEDS, withdrawn: NONE_WITHDRAWN, fedSeats: [], scoring: PICK_EM_SCORING })).toBeNull();
-    expect(pickEmPredictionEngine.scorePicks({ configuration: STRAIGHT_UP, games, predictions: [], seedOf: EIGHT_SEEDS, withdrawn: NONE_WITHDRAWN, fedSeats: [], scoring: null })).toBeNull();
-    expect(pickEmPredictionEngine.scorePicks({ configuration: STRAIGHT_UP, games, predictions: [], seedOf: EIGHT_SEEDS, withdrawn: NONE_WITHDRAWN, fedSeats: [], scoring: CORRECT_PICK_SCORING })).toBeNull();
+  });
+
+  it('refuses to score pick\'em rules whose scoring has no pick\'em settings, rather than scoring nothing', () => {
+    expect(() => pickEmPredictionEngine.scorePicks({ configuration: STRAIGHT_UP, games, predictions: [], seedOf: EIGHT_SEEDS, withdrawn: NONE_WITHDRAWN, fedSeats: [], scoring: null }))
+      .toThrow('with no pick\'em settings');
+    expect(() => pickEmPredictionEngine.scorePicks({ configuration: STRAIGHT_UP, games, predictions: [], seedOf: EIGHT_SEEDS, withdrawn: NONE_WITHDRAWN, fedSeats: [], scoring: CORRECT_PICK_SCORING }))
+      .toThrow('scores by CORRECT_PICK with no pick\'em settings');
   });
 
   it('takes the game its slot names as the tiebreaker game, not the week\'s last kickoff', () => {
