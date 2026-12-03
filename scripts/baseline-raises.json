@@ -2120,6 +2120,18 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "ProviderBracketMatch",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ProviderBracketMatchSchema",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "pickEmAgainstTheSpread",
       "now": 0,
       "reason": "retired by #2018"

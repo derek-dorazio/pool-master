@@ -363,7 +363,9 @@
     "NCAA_TOURNAMENT_LEAGUES": "#2182 (10h.3b): no list of leagues to match an id against",
     "FINISHED_SLOT_STATUSES": "#2158 (14c): the year close follows the Season phase status (seasonPhaseStatusOf), not slot statuses",
     "findLeagueYearsOfSeasonSlot": "#2158 (14c): findLeagueYearsOfSeason",
-    "unfinishedSeasonSlotCount": "#2158 (14c): unfinishedSeasonPhaseCount"
+    "unfinishedSeasonSlotCount": "#2158 (14c): unfinishedSeasonPhaseCount",
+    "ProviderBracketMatch": "#2442 (10h.4c.1): a postseason's bracket is its Season seats', never the feed's",
+    "ProviderBracketMatchSchema": "#2442 (10h.4c.1): the field follow-up job carries no feed bracket"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -469,8 +471,8 @@
   "homeSpread": 0,
   "predictedHome": 0,
   "predictedAway": 0,
-  "MatchSide": 25,
-  "sideNumberOfMatchSide": 11,
+  "MatchSide": 21,
+  "sideNumberOfMatchSide": 10,
   "matchSideOfSideNumber": 0,
   "teamOnMatchSide": 0,
   "SportEventParticipantRound": 0,
@@ -727,5 +729,7 @@
   "NCAA_TOURNAMENT_LEAGUES": 0,
   "FINISHED_SLOT_STATUSES": 0,
   "findLeagueYearsOfSeasonSlot": 0,
-  "unfinishedSeasonSlotCount": 0
+  "unfinishedSeasonSlotCount": 0,
+  "ProviderBracketMatch": 0,
+  "ProviderBracketMatchSchema": 0
 }
