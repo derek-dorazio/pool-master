@@ -15649,10 +15649,6 @@ export type ContestManagementDetailDto = {
      */
     openBlockedBy: 'EVENT_STARTED' | 'FIELD_NOT_DECIDED' | null;
     /**
-     * How much the contest counts toward its cup and the league championship (#841): NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Fixed once the contest is COMPLETED.
-     */
-    cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
-    /**
      * When the contest was created.
      */
     createdAt: string;
@@ -16550,10 +16546,6 @@ export type ContestManagementResponse = {
          * Why "Open to league" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest's cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide. Null when Open would succeed, and for a contest that is no longer a draft.
          */
         openBlockedBy: 'EVENT_STARTED' | 'FIELD_NOT_DECIDED' | null;
-        /**
-         * How much the contest counts toward its cup and the league championship (#841): NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Fixed once the contest is COMPLETED.
-         */
-        cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
         /**
          * When the contest was created.
          */
@@ -18803,16 +18795,6 @@ export type ContestCoveredSlotDto = {
      * Whether the slot's picks are shown to the whole league (#2016): from its close once the contest is live, at once after a draw, and on a final contest. Present on the one-contest read only.
      */
     isRevealed?: boolean;
-};
-
-/**
- * Request payload for setting how much a contest counts toward its cup and the championship.
- */
-export type SetContestCupWeightRequest = {
-    /**
-     * How much the contest counts toward its cup and the league championship: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all.
-     */
-    cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
 };
 
 /**
@@ -29756,11 +29738,7 @@ export type CupContestRowDto = {
     status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
     contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
     /**
-     * How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
-     */
-    cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
-    /**
-     * COUNTED: final with places, which earned points. NOT_COUNTED: its weight is not counted. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
+     * COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
      */
     count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT' | 'NOT_FINAL' | 'AFTER_CROWNING';
     /**
@@ -29874,11 +29852,7 @@ export type CupDto = {
         status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
         contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
         /**
-         * How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
-         */
-        cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
-        /**
-         * COUNTED: final with places, which earned points. NOT_COUNTED: its weight is not counted. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
+         * COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
          */
         count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT' | 'NOT_FINAL' | 'AFTER_CROWNING';
         /**
@@ -29997,11 +29971,7 @@ export type CupListResponse = {
             status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
             contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
             /**
-             * How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
-             */
-            cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
-            /**
-             * COUNTED: final with places, which earned points. NOT_COUNTED: its weight is not counted. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
+             * COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
              */
             count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT' | 'NOT_FINAL' | 'AFTER_CROWNING';
             /**
@@ -30121,11 +30091,7 @@ export type CupResponse = {
             status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
             contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
             /**
-             * How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
-             */
-            cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
-            /**
-             * COUNTED: final with places, which earned points. NOT_COUNTED: its weight is not counted. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
+             * COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
              */
             count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT' | 'NOT_FINAL' | 'AFTER_CROWNING';
             /**
@@ -30153,7 +30119,6 @@ export type CupResponse = {
 export type CupSquadContestDto = {
     contestId: string;
     name: string;
-    cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
     /**
      * When it went final (instant).
      */
@@ -30197,7 +30162,6 @@ export type CupSquadPointsDto = {
     contests: Array<{
         contestId: string;
         name: string;
-        cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
         /**
          * When it went final (instant).
          */
@@ -30246,7 +30210,6 @@ export type CupSquadPointsResponse = {
         contests: Array<{
             contestId: string;
             name: string;
-            cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
             /**
              * When it went final (instant).
              */
@@ -30308,10 +30271,6 @@ export type CupProjectedStandingDto = {
 export type CupLiveContestDto = {
     contestId: string;
     name: string;
-    /**
-     * The weight the projection scores it at: its own, until it settles.
-     */
-    cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
 };
 
 /**
@@ -30325,10 +30284,6 @@ export type CupProjectionDto = {
     contests: Array<{
         contestId: string;
         name: string;
-        /**
-         * The weight the projection scores it at: its own, until it settles.
-         */
-        cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
     }>;
     /**
      * Best first, one row per squad the standings show.
@@ -30377,10 +30332,6 @@ export type CupProjectionResponse = {
         contests: Array<{
             contestId: string;
             name: string;
-            /**
-             * The weight the projection scores it at: its own, until it settles.
-             */
-            cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
         }>;
         /**
          * Best first, one row per squad the standings show.
@@ -33116,7 +33067,7 @@ export type ContestResultSummaryDto = {
      */
     rankedEntryCount: number;
     /**
-     * COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes.
+     * COUNTED: squads placed and earned championship points. NOT_COUNTED: its places earn nothing, as the championship profile decides (#2035); not written since cup weights went (#2023). NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes.
      */
     count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT' | 'NOT_IN_CHAMPIONSHIP';
     /**
@@ -33184,7 +33135,7 @@ export type ContestResultListResponse = {
          */
         rankedEntryCount: number;
         /**
-         * COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes.
+         * COUNTED: squads placed and earned championship points. NOT_COUNTED: its places earn nothing, as the championship profile decides (#2035); not written since cup weights went (#2023). NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes.
          */
         count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT' | 'NOT_IN_CHAMPIONSHIP';
         /**
@@ -41014,50 +40965,6 @@ export type SetContestCoverageResponses = {
 };
 
 export type SetContestCoverageResponse = SetContestCoverageResponses[keyof SetContestCoverageResponses];
-
-export type SetContestCupWeightData = {
-    body: SetContestCupWeightRequest;
-    path: {
-        id: string;
-        contestId: string;
-    };
-    query?: never;
-    url: '/api/v1/leagues/{id}/contest-management/contests/{contestId}/cup-weight';
-};
-
-export type SetContestCupWeightErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    400: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-    /**
-     * CONTEST_NOT_FOUND — no such contest in this league.
-     */
-    404: ErrorEnvelope;
-    /**
-     * CONTEST_FINAL — the contest is COMPLETED, so its weight is fixed.
-     */
-    409: ErrorEnvelope;
-};
-
-export type SetContestCupWeightError = SetContestCupWeightErrors[keyof SetContestCupWeightErrors];
-
-export type SetContestCupWeightResponses = {
-    /**
-     * Managed-contest detail response.
-     */
-    200: ContestManagementResponse;
-};
-
-export type SetContestCupWeightResponse = SetContestCupWeightResponses[keyof SetContestCupWeightResponses];
 
 export type DeleteContestData = {
     body?: never;

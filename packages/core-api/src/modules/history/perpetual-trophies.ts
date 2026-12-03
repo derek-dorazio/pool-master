@@ -6,7 +6,7 @@
  */
 
 import type { SeriesContest } from '@poolmaster/shared/db';
-import { CupWeight, type SettledContestSquadFinish, type ContestType } from '@poolmaster/shared/domain';
+import type { SettledContestSquadFinish, ContestType } from '@poolmaster/shared/domain';
 
 /** A trophy shows once the league has run its contest in this many years. */
 export const PERPETUAL_TROPHY_MIN_YEARS = 2;
@@ -41,9 +41,8 @@ export function isWeekOfGames(games: SeriesContest['games']): boolean {
 }
 
 /**
- * The league's perpetual trophies, in sports league, name and contest type order. Contests
- * not counted are left out, as everywhere; a contest that went final with nobody placed is a
- * plate with no winner.
+ * The league's perpetual trophies, in sports league, name and contest type order. Every final
+ * contest counts (#2023); a contest that went final with nobody placed is a plate with no winner.
  */
 export function buildPerpetualTrophies(contests: readonly SeriesContest[], finishes: readonly SettledContestSquadFinish[]): PerpetualTrophy[] {
   const winners = new Map<string, string[]>();
@@ -53,7 +52,7 @@ export function buildPerpetualTrophies(contests: readonly SeriesContest[], finis
   const byTrophy = new Map<string, SeriesContest[]>();
   for (const contest of contests) {
     // An event with no Season slot is no contest run again: there is nothing to key it by.
-    if (contest.cupWeight === CupWeight.NOT_COUNTED || isWeekOfGames(contest.games) || contest.slotDefinitionIds.length === 0) continue;
+    if (isWeekOfGames(contest.games) || contest.slotDefinitionIds.length === 0) continue;
     // A map key only, never read back: the definitions the event covers and the way of picking.
     const key = JSON.stringify([[...contest.slotDefinitionIds].sort(), contest.contestType]);
     byTrophy.set(key, [...(byTrophy.get(key) ?? []), contest]);

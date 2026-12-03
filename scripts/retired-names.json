@@ -404,7 +404,14 @@
     "CodedSlotPlay": "#2442 (10h.4b): PlacedSlotPlay, or VendorCodedSlotPlay for name placement",
     "toNflCodedGame": "#2442 (10h.4b): toNflPlacedGame",
     "PLAY_IN_CODE": "#2442 (10h.4b): PLAY_IN_PLACE, the PLAY_IN season type",
-    "playInGames": "#2442 (10h.4b): play-in games are read by the PLAY_IN season type the league's slot mappings name"
+    "playInGames": "#2442 (10h.4b): play-in games are read by the PLAY_IN season type the league's slot mappings name",
+    "cupWeight": "#2023 (20c): cup weights removed; every contest counts x1",
+    "CUP_WEIGHT_COPY": "#2023 (20c): cup weights removed; every contest counts x1",
+    "CUP_WEIGHT_LABELS": "#2023 (20c): cup weights removed; every contest counts x1",
+    "SetContestCupWeightRequest": "#2023 (20c): cup weights removed; every contest counts x1",
+    "setContestCupWeight": "#2023 (20c): cup weights removed; every contest counts x1",
+    "EditContestCupWeightPage": "#2023 (20c): cup weights removed; every contest counts x1",
+    "buildLeagueAdminContestCupWeightPath": "#2023 (20c): cup weights removed; every contest counts x1"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -424,7 +431,7 @@
   "RELEASE_CHECK_LABELS": 0,
   "PROGRESS_UNITS": 2,
   "squaresFromRound": 0,
-  "CupWeight": 84,
+  "CupWeight": 0,
   "cupPointsScale": 36,
   "isCupSeasonOver": 5,
   "playoffYearOffset": 0,
@@ -809,5 +816,12 @@
   "CodedSlotPlay": 0,
   "toNflCodedGame": 0,
   "PLAY_IN_CODE": 0,
-  "playInGames": 0
+  "playInGames": 0,
+  "cupWeight": 0,
+  "CUP_WEIGHT_COPY": 0,
+  "CUP_WEIGHT_LABELS": 0,
+  "SetContestCupWeightRequest": 0,
+  "setContestCupWeight": 0,
+  "EditContestCupWeightPage": 0,
+  "buildLeagueAdminContestCupWeightPath": 0
 }

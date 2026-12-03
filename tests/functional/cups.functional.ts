@@ -31,15 +31,13 @@ import {
   listSportLeagues,
   openContest,
   releaseEvent,
-  setContestCupWeight,
   submitContestEntry,
   selectContestPick,
   updateLeagueCupSettings,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestResultCount, CupContestCount, SummaryTile, CupPointsScale, CupStatus, CupTrophy, CupWeight, RecordType, ContestType, Sport, TrophyKind } from '@poolmaster/shared/domain';
+import { ContestResultCount, CupContestCount, SummaryTile, CupPointsScale, CupStatus, CupTrophy, RecordType, ContestType, Sport, TrophyKind } from '@poolmaster/shared/domain';
 import {
   ChampionshipResponseSchema,
-  ContestManagementResponseSchema,
   ContestResultListResponseSchema,
   ChampionshipYearListResponseSchema,
   CupListResponseSchema,
@@ -69,16 +67,15 @@ import { tierSetSlotPath } from './tier-set-slot';
 // and the commissioner the second, so they finish level on points, wins and podiums and share 1st.
 // The same settlements write the league championship (#863): its year shares 1st the same way,
 // and its drill-through (#837) lists both contests, a squad's, and one cell of its matrix row.
-// Then the commissioner's settings (#841 slice 3): a third race's open contest is set to count
-// double, the settled ones refuse a new weight, and a custom points table rescores the cup at
-// once while the championship keeps the points its contests earned when they settled. Then
-// the third race goes live and the cup's projection (#841 slice 5) counts it as if it ended now.
-// Last, crowning (#841 slice 4): refused while a counted contest is live, then the cup is crowned
-// with both squads sharing the trophy, has no projection, and keeps its points when the table
-// changes again. All years (#837) then lists the 2099 championship year with its championship so
-// far beside the cup and its two champions, and counts the shared cup for both squads. Last, the member's squad
-// page (#872) reads its own championship row and its crowned cup row, and its history shelves
-// the crowned cup.
+// Then the commissioner's settings (#841 slice 3): a contest has no cup weight to set (#2023), and
+// a custom points table rescores the cup at once while the championship keeps the points its
+// contests earned when they settled. Then the third race goes live and the cup's projection
+// (#841 slice 5) counts it as if it ended now. Last, crowning (#841 slice 4): refused while a
+// contest is live; once the third race is final the cup is crowned with the member champion, has
+// no projection, and keeps its points when the table changes again. All years (#837) then lists
+// the 2099 championship year, over, beside the cup and its champion, and the record book counts
+// all three races. Last, the member's squad page (#872) reads its own championship row and its
+// crowned cup row, and its history shelves the championship and the crowned cup.
 
 const RUN = `cups-${Date.now()}`;
 /** The run in a slot definition key, which is upper case words joined by underscores. */
@@ -261,10 +258,10 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     // The race chart's lines: each squad's running total after each counted contest.
     expect(Object.fromEntries(cup.standings.map((row) => [row.squadId === memberSquadId ? 'member' : 'commissioner', row.pointsAfter])))
       .toEqual({ member: [1000, 1800], commissioner: [800, 1800] });
-    expect(cup.contests.map((row) => [row.contestId, row.count, row.cupWeight, row.winners.length])).toEqual([
-      [harbourContest, CupContestCount.COUNTED, CupWeight.NORMAL, 1],
-      [valleyContest, CupContestCount.COUNTED, CupWeight.NORMAL, 1],
-      [coastContest, CupContestCount.NOT_FINAL, CupWeight.NORMAL, 0],
+    expect(cup.contests.map((row) => [row.contestId, row.count, row.winners.length])).toEqual([
+      [harbourContest, CupContestCount.COUNTED, 1],
+      [valleyContest, CupContestCount.COUNTED, 1],
+      [coastContest, CupContestCount.NOT_FINAL, 0],
     ]);
 
     const breakdown = CupSquadPointsResponseSchema.parse(expectDefined((await getCupSquadPoints({
@@ -328,26 +325,12 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     expect(strangerSquad.response?.status).toBe(404);
     expect(strangerSquad.error?.error.code).toBe('SQUAD_NOT_FOUND');
 
-    // --- Cup weight: an open contest takes one; a final contest refuses it -------------------
-    const doubled = await setContestCupWeight({
-      client: commissioner.client,
-      path: { id: league.id, contestId: coastContest },
-      body: { cupWeight: CupWeight.DOUBLE },
+    // --- No cup weight (#2023): every contest counts x1, and the opt-out route is gone ---------
+    const optOut = await commissioner.client.put({
+      url: `/api/v1/leagues/${league.id}/contest-management/contests/${coastContest}/cup-weight`,
+      body: {},
     });
-    expect(ContestManagementResponseSchema.parse(expectDefined(doubled.data)).contest.cupWeight).toBe(CupWeight.DOUBLE);
-    const settledWeight = await setContestCupWeight({
-      client: commissioner.client,
-      path: { id: league.id, contestId: harbourContest },
-      body: { cupWeight: CupWeight.NOT_COUNTED },
-    });
-    expect(settledWeight.response?.status).toBe(409);
-    expect(settledWeight.error?.error.code).toBe('CONTEST_FINAL');
-    const memberWeight = await setContestCupWeight({
-      client: member.client,
-      path: { id: league.id, contestId: coastContest },
-      body: { cupWeight: CupWeight.NORMAL },
-    });
-    expect(memberWeight.response?.status).toBe(403);
+    expect(optOut.response?.status).toBe(404);
 
     // --- Points table: CUSTOM 10 for 1st, 5 for 2nd; each squad has one of each -------------
     const custom = await updateLeagueCupSettings({
@@ -362,7 +345,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     });
     const rescored = CupResponseSchema.parse(expectDefined((await getCup({ client: member.client, path: { id: league.id, cupId } })).data)).cup;
     expect(rescored.standings.map((row) => [row.displayPosition, row.points])).toEqual([['T1', 150], ['T1', 150]]);
-    expect(rescored.contests.find((row) => row.contestId === coastContest)).toMatchObject({ count: CupContestCount.NOT_FINAL, cupWeight: CupWeight.DOUBLE });
+    expect(rescored.contests.find((row) => row.contestId === coastContest)).toMatchObject({ count: CupContestCount.NOT_FINAL });
     const keptChampionship = ChampionshipResponseSchema.parse(expectDefined((await getChampionship({
       client: member.client,
       path: { id: league.id, year },
@@ -371,9 +354,8 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     expect(keptChampionship.standings.map((row) => row.points)).toEqual([1800, 1800]);
 
     // --- Projected points: the Coast race's result is in with the member's Abdi in front, but
-    // the race is still in progress, so its x2 contest is live. The projection counts it as if it
-    // ended now: 20 more for the member, 10 for the
-    // commissioner, who drops from T1 to 2nd ---
+    // the race is still in progress, so its contest is live. The projection counts it as if it
+    // ended now: 10 more for the member, 5 for the commissioner, who drops from T1 to 2nd ---
     await enterSquads(coast, coastContest);
     await setEventSlotsStatus(a, coast, 'IN_PROGRESS');
     await applyResults(coast, { Abdi: 1, Kiplimo: 2, Kipruto: 3, Lemma: 4, Tola: 5 });
@@ -381,10 +363,10 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       client: member.client,
       path: { id: league.id, cupId },
     })).data)).projection;
-    expect(projection.contests).toEqual([{ contestId: coastContest, name: `Coast Picks ${RUN}`, cupWeight: CupWeight.DOUBLE }]);
+    expect(projection.contests).toEqual([{ contestId: coastContest, name: `Coast Picks ${RUN}` }]);
     expect(projection.standings.map((row) => [row.squadId === memberSquadId ? 'member' : 'commissioner', row.displayPosition, row.points, row.gained, row.movement])).toEqual([
-      ['member', '1', 350, 200, 0],
-      ['commissioner', '2', 250, 100, -1],
+      ['member', '1', 250, 100, 0],
+      ['commissioner', '2', 200, 50, -1],
     ]);
 
     // --- Crowning: only the commissioner, and not while the counted Coast contest is live ------
@@ -396,14 +378,15 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       code: 'CUP_HAS_UNFINISHED_CONTESTS',
       details: { contests: [{ contestId: coastContest, name: `Coast Picks ${RUN}`, status: 'ACTIVE' }] },
     });
-    await setContestCupWeight({ client: commissioner.client, path: { id: league.id, contestId: coastContest }, body: { cupWeight: CupWeight.NOT_COUNTED } });
+    // The Coast race goes final, and every contest the cup counts is final.
+    expect((await setEventSlotsStatus(a, coast, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
 
     const crowned = CupResponseSchema.parse(expectDefined((await crown(commissioner.client)).data)).cup;
     expect(crowned.status).toBe(CupStatus.CROWNED);
     expect(crowned.crownedAt).not.toBeNull();
     expect(crowned.standings.map((row) => [row.displayPosition, row.points, row.trophy, row.movement])).toEqual([
-      ['T1', 150, CupTrophy.CHAMPION, null],
-      ['T1', 150, CupTrophy.CHAMPION, null],
+      ['1', 250, CupTrophy.CHAMPION, null],
+      ['2', 200, CupTrophy.RUNNER_UP, null],
     ]);
     const twice = await crown(commissioner.client);
     expect(twice.response?.status).toBe(409);
@@ -421,29 +404,37 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     });
     const kept = CupResponseSchema.parse(expectDefined((await getCup({ client: member.client, path: { id: league.id, cupId } })).data)).cup;
     expect(Object.fromEntries(kept.standings.map((row) => [row.squadId === memberSquadId ? 'member' : 'commissioner', [row.points, row.pointsAfter, row.trophy]])))
-      .toEqual({ member: [150, [100, 150], CupTrophy.CHAMPION], commissioner: [150, [50, 150], CupTrophy.CHAMPION] });
+      .toEqual({ member: [250, [100, 150, 250], CupTrophy.CHAMPION], commissioner: [200, [50, 150, 200], CupTrophy.RUNNER_UP] });
 
-    // --- All years: the 2099 year, its championship so far beside its crowned cup ---
+    // --- All years: the 2099 year, over now every contest is final, its champion beside its crowned cup ---
     const summary = HistorySummaryResponseSchema.parse(expectDefined((await getHistorySummary({ client: member.client, path: { id: league.id } })).data)).summary;
     expect(summary.years.map((row) => [row.year, row.isOver, row.champions.length, row.cups.map((cup) => [cup.name, cup.status, cup.contestsCounted, cup.winners.length])])).toEqual([
-      [SEASON, false, 2, [[`${SEASON} World Marathon Majors (men) Cup`, CupStatus.CROWNED, 2, 2]]],
+      [SEASON, true, 1, [[`${SEASON} World Marathon Majors (men) Cup`, CupStatus.CROWNED, 3, 1]]],
     ]);
     expect(summary.tiles.map((tile) => [tile.tile, tile.count, tile.squads.length])).toEqual([
-      [SummaryTile.MOST_CHAMPIONSHIPS, 0, 0],
-      [SummaryTile.MOST_CUPS, 1, 2],
+      [SummaryTile.MOST_CHAMPIONSHIPS, 1, 1],
+      [SummaryTile.MOST_CUPS, 1, 1],
     ]);
 
-    // --- The record book: each squad won once and was 2nd once, no year is over yet ---
+    // --- The record book: the member won twice and the year, the commissioner once ---
     const readRecords = async () => RecordListResponseSchema.parse(expectDefined((await listRecords({ client: member.client, path: { id: league.id } })).data)).records;
     const records = await readRecords();
-    expect(records.map((record) => [record.type, record.best.value, record.best.holders.map((holder) => [holder.year, holder.contestName]), record.nextBest])).toEqual([
-      [RecordType.MOST_WINS_IN_A_YEAR, 1, [[year, null], [year, null]], null],
-      [RecordType.MOST_WINS_ALL_TIME, 1, [[null, null], [null, null]], null],
-      [RecordType.LONGEST_PODIUM_RUN, 2, [[year, null], [year, null]], null],
-      [RecordType.BIGGEST_FIELD_WON, 2, expect.arrayContaining([[year, `Harbour Picks ${RUN}`], [year, `Valley Picks ${RUN}`]]), null],
-      // The Hall of Lame: no 4th or last place in two-entry contests; each squad went one without a win.
-      [RecordType.MOST_RUNNER_UPS, 1, [[null, null], [null, null]], null],
-      [RecordType.LONGEST_DROUGHT, 1, [[year, null], [year, null]], null],
+    const holderOf = (squadId: string) => (squadId === memberSquadId ? 'member' : 'commissioner');
+    expect(records.map((record) => [
+      record.type,
+      record.best.value,
+      record.best.holders.map((holder) => [holderOf(holder.squad.squadId), holder.year]),
+      record.nextBest === null ? null : [record.nextBest.value, record.nextBest.holders.map((holder) => holderOf(holder.squad.squadId))],
+    ])).toEqual([
+      [RecordType.MOST_CHAMPIONSHIPS, 1, [['member', null]], null],
+      [RecordType.MOST_WINS_IN_A_YEAR, 2, [['member', year]], [1, ['commissioner']]],
+      [RecordType.MOST_WINS_ALL_TIME, 2, [['member', null]], [1, ['commissioner']]],
+      [RecordType.LONGEST_PODIUM_RUN, 3, expect.arrayContaining([['member', year], ['commissioner', year]]), null],
+      [RecordType.BIGGEST_FIELD_WON, 2, expect.arrayContaining([['member', year], ['commissioner', year]]), null],
+      // The Hall of Lame: no 4th or last place in two-entry contests.
+      [RecordType.MOST_RUNNER_UPS, 2, [['commissioner', null]], [1, ['member']]],
+      // Each squad went one contest without a win.
+      [RecordType.LONGEST_DROUGHT, 1, expect.arrayContaining([['member', year], ['commissioner', year]]), null],
     ]);
     // The API says which records are the Hall of Lame's, so the page lists them apart.
     expect(records.filter((record) => record.isHallOfLame).map((record) => record.type)).toEqual([RecordType.MOST_RUNNER_UPS, RecordType.LONGEST_DROUGHT]);
@@ -454,6 +445,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       body: { cupName: 'Harriers Shield', cupPointsScale: CupPointsScale.STANDARD, cupCustomPoints: [], hallOfLameVisible: false },
     });
     expect((await readRecords()).map((record) => record.type)).toEqual([
+      RecordType.MOST_CHAMPIONSHIPS,
       RecordType.MOST_WINS_IN_A_YEAR,
       RecordType.MOST_WINS_ALL_TIME,
       RecordType.LONGEST_PODIUM_RUN,
@@ -471,20 +463,22 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       name: `${year} Harriers Shield`,
       squadCount: 2,
       pointsBehindLeader: 0,
-      contestsCounted: 2,
-      standing: { squadId: memberSquadId, displayPosition: 'T1', points: 1800, movement: 0, played: 2 },
+      contestsCounted: 3,
+      // The Coast contest settled on the custom table, 10 points for 1st; the year is over, so no movement.
+      standing: { squadId: memberSquadId, displayPosition: '1', points: 1900, movement: null, played: 3 },
     });
     expect(thisYear.cups.map((row) => [row.name, row.status, row.standing.displayPosition, row.squadCount, row.standing.points, row.standing.trophy])).toEqual([
-      [`${SEASON} World Marathon Majors (men) Cup`, CupStatus.CROWNED, 'T1', 2, 150, CupTrophy.CHAMPION],
+      [`${SEASON} World Marathon Majors (men) Cup`, CupStatus.CROWNED, '1', 2, 250, CupTrophy.CHAMPION],
     ]);
     const history = SquadHistoryResponseSchema.parse(expectDefined((await getSquadHistory({
       client: member.client,
       path: { id: league.id, squadId: memberSquadId },
     })).data)).squadHistory;
     expect(history.years.map((row) => row.year)).toEqual([SEASON]);
-    expect(history.medals).toEqual({ firsts: 1, seconds: 1, thirds: 0, topTens: 2 });
-    // The shared crowned cup is on the shelf; this year's running championship is not.
+    expect(history.medals).toEqual({ firsts: 2, seconds: 1, thirds: 0, topTens: 3 });
+    // The year's championship and the crowned cup are both on the shelf.
     expect(history.trophies.map((row) => [row.kind, row.year, row.trophy, row.name])).toEqual([
+      [TrophyKind.CHAMPIONSHIP, SEASON, CupTrophy.CHAMPION, `${SEASON} Harriers Shield`],
       [TrophyKind.CUP, SEASON, CupTrophy.CHAMPION, `${SEASON} World Marathon Majors (men) Cup`],
     ]);
     const unknownSquad = await getSquadYear({ client: member.client, path: { id: league.id, squadId: randomUUID() }, query: { year } });

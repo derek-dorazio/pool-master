@@ -108,7 +108,6 @@ describe('contest management handlers', () => {
       getContest: jest.fn(answer),
       updateContestConfiguration: jest.fn(answer),
       openContest: jest.fn(answer),
-      setContestCupWeight: jest.fn(answer),
       setContestCoverage: jest.fn(answer),
     };
   };
@@ -116,7 +115,6 @@ describe('contest management handlers', () => {
     getContest: () => stubRequest({ params: { contestId: 'c1' } }),
     updateContestConfiguration: () => stubRequest({ params: { contestId: 'c1' }, body: { rosterSize: 4 } }),
     openContest: () => stubRequest({ params: { id: 'league-1', contestId: 'c1' } }),
-    setContestCupWeight: () => stubRequest({ params: { id: 'league-1', contestId: 'c1' }, body: { cupWeight: 2 } }),
     setContestCoverage: () => stubRequest({ params: { id: 'league-1', contestId: 'c1' }, body: { sportEventIds: ['e1'], startingSlotId: 's1' } }),
   };
   const names = Object.keys(requests) as Array<keyof typeof requests>;
@@ -130,7 +128,6 @@ describe('contest management handlers', () => {
     }
     expect(fake.updateContestConfiguration).toHaveBeenCalledWith('c1', { rosterSize: 4 });
     expect(fake.openContest).toHaveBeenCalledWith('league-1', 'c1');
-    expect(fake.setContestCupWeight).toHaveBeenCalledWith('league-1', 'c1', 2);
     expect(fake.setContestCoverage).toHaveBeenCalledWith('league-1', 'c1', { sportEventIds: ['e1'], startingSlotId: 's1' });
   });
 
@@ -144,5 +141,17 @@ describe('contest management handlers', () => {
     const handlers = createContestManagementHandlers(service(boom) as unknown as ContestManagementService);
 
     await expect(callHandler(handlers[name], requests[name]())).rejects.toBe(boom);
+  });
+
+  it('lists the offerings for the sport league asked for, with their dates as ISO strings', async () => {
+    const listOfferings = jest.fn((..._args: unknown[]) => Promise.resolve([
+      { templateId: 't1', seasonSlotIds: ['slot-1'], startsAt: new Date('2027-04-08T12:00:00.000Z'), endsAt: null },
+    ]));
+    const handlers = createContestManagementHandlers({ listOfferings } as unknown as ContestManagementService);
+
+    const reply = await callHandler(handlers.listOfferings, stubRequest({ params: { id: 'league-1' }, query: { sportLeagueId: 'golf' } }));
+
+    expect(listOfferings).toHaveBeenCalledWith({ sportLeagueId: 'golf' });
+    expect(reply.body).toEqual({ offerings: [{ templateId: 't1', seasonSlotIds: ['slot-1'], startsAt: '2027-04-08T12:00:00.000Z', endsAt: null }] });
   });
 });

@@ -7,7 +7,6 @@ import {
   ContestEntryStatus,
   ContestStatus,
   ContestFormat,
-  CupWeight,
   ParticipantScoringDefinitionIdSchema,
   ParticipantType,
   ScoringFamily,
@@ -104,11 +103,6 @@ export const ContestCoveredSlotDtoSchema = z.object({
 }).describe('One Season slot a contest covers (#2014): what a screen names it by, its status, the event that plays it and, on the one-contest read, its pick window (#2016).');
 export type ContestCoveredSlotDto = z.infer<typeof ContestCoveredSlotDtoSchema>;
 
-/** Body of the commissioner's cup weight save (#841). */
-export const SetContestCupWeightRequestSchema = z.object({
-  cupWeight: z.enum(CupWeight).describe('How much the contest counts toward its cup and the league championship: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all.'),
-}).describe('Request payload for setting how much a contest counts toward its cup and the championship.');
-export type SetContestCupWeightRequest = z.infer<typeof SetContestCupWeightRequestSchema>;
 
 export const ContestProgressDtoSchema = z.object({
   played: z.number().int().min(0).describe('How many have been played: games, weeks or events, as `unit` says.'),
@@ -362,7 +356,6 @@ registerSchema('UpdateContestEntryRequest', UpdateContestEntryRequestSchema);
 registerSchema('ContestSportEventDto', ContestSportEventDtoSchema);
 registerSchema('SetContestCoverageRequest', SetContestCoverageRequestSchema);
 registerSchema('ContestCoveredSlotDto', ContestCoveredSlotDtoSchema);
-registerSchema('SetContestCupWeightRequest', SetContestCupWeightRequestSchema);
 registerSchema('ContestEntrySlotDto', ContestEntrySlotDtoSchema);
 registerSchema('ContestEntryEventResultDto', ContestEntryEventResultDtoSchema);
 registerSchema('ContestLeaderboardQuery', ContestLeaderboardQuerySchema);

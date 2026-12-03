@@ -6,7 +6,7 @@
  * real route. `rules/testing-rules.md` §9B *Query Scaling Tests* says when a route needs one.
  */
 import { randomUUID } from 'crypto';
-import { ContestStatus, CupWeight, RecordType, ContestType, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestStatus, RecordType, ContestType, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import {
   cleanupTestData,
   createTestUser,
@@ -161,7 +161,7 @@ async function seedTrophyRoom({ years, contestsPerYear, cupPerContest = false, r
         await prisma.contestSquadFinish.create({
           data: {
             leagueId: seeded.league.id, championshipYear: year, squadId: squad.id, contestId: contest.id, place: position + 1, tiedCount: 1,
-            rankedEntryCount: seeded.squads.length, weight: CupWeight.NORMAL, points: Math.max(1000 - position * 50, 0),
+            rankedEntryCount: seeded.squads.length, points: Math.max(1000 - position * 50, 0),
           },
         });
       }

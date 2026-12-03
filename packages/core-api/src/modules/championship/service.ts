@@ -1,8 +1,8 @@
 /**
  * The league championship (#863): every counted contest of every sport, in the calendar year it
  * went final (US Eastern). Unlike a cup, it is stored: each squad's finish is written once, at
- * settlement, with the points it earned then, so a later points table or weight change never
- * shifts a past year. A year freezes itself: once it is over, no contest can go final in it.
+ * settlement, with the points it earned then, so a later points table change never shifts a past
+ * year. Every contest counts x1 (#2023). A year freezes itself: once it is over, no contest can go final in it.
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { ChampionshipRepository, LeagueChampionshipYearRepository, LeagueRepository, SquadRepository } from '@poolmaster/shared/db';
@@ -10,7 +10,6 @@ import {
   type ChampionshipTile,
   ContestStatus,
   ContestType,
-  CupWeight,
   championshipTiles,
   leaguePointsTable,
   type Medals,
@@ -100,13 +99,13 @@ export class ChampionshipService {
 
   /**
    * The one writer of a contest's squad finishes (#2022): each squad once, from its best entry's
-   * frozen place, scored on the league's points table and the contest's weight. Settlement calls
+   * frozen place, scored on the league's points table. Settlement calls
    * it after freezing the places, with the entries it placed, and before completing the contest,
    * so a failure leaves the contest to be settled again; a second first settle writes nothing.
    * A contest already COMPLETED is a Re-settle (18.B): its finishes are replaced as its places now
    * stand. A squares contest has no finishing order and writes none. Answers how many it wrote.
    */
-  async recordContestFinishes(contest: Pick<Contest, 'id' | 'leagueId' | 'cupWeight' | 'championshipYear' | 'status' | 'contestType'>, ranked: readonly RankedContestEntry[]): Promise<number> {
+  async recordContestFinishes(contest: Pick<Contest, 'id' | 'leagueId' | 'championshipYear' | 'status' | 'contestType'>, ranked: readonly RankedContestEntry[]): Promise<number> {
     if (contest.contestType === ContestType.SQUARES) return 0;
     const resettle = contest.status === ContestStatus.COMPLETED;
     const league = await this.deps.leagues.findById(contest.leagueId);
@@ -123,8 +122,7 @@ export class ChampionshipService {
       place: finish.place,
       tiedCount: finish.tiedCount,
       rankedEntryCount: finish.rankedEntryCount,
-      weight: contest.cupWeight,
-      points: cupFinishPoints(leaguePointsTable(league), finish, contest.cupWeight),
+      points: cupFinishPoints(leaguePointsTable(league), finish),
     }));
     const written = resettle
       ? await this.deps.finishes.replaceContestFinishes(contest.id, finishes)
@@ -169,7 +167,7 @@ export class ChampionshipService {
       else rows.push(finish);
     }
     const years = [...new Set([
-      ...finishes.filter((finish) => finish.weight !== CupWeight.NOT_COUNTED).map((finish) => finish.championshipYear),
+      ...finishes.map((finish) => finish.championshipYear),
       ...alsoYears,
     ])].sort((left, right) => right - left);
     this.deps.logger?.debug({ action: 'championship.allYears', data: { leagueId, yearCount: years.length, finishCount: finishes.length } }, 'Read every championship year');
@@ -200,7 +198,6 @@ export class ChampionshipService {
     const squadById = new Map(leagueSquads.map((squad) => [squad.id, squad]));
     const byYear = new Map<number, SettledContestSquadFinish[]>();
     for (const finish of finishes) {
-      if (finish.weight === CupWeight.NOT_COUNTED) continue;
       byYear.set(finish.championshipYear, [...(byYear.get(finish.championshipYear) ?? []), finish]);
     }
     const years = [...byYear].sort(([left], [right]) => right - left).map(([year, rows]) => {
@@ -222,24 +219,23 @@ function yearView(
   finishes: readonly SettledContestSquadFinish[],
   leagueSquads: readonly Squad[],
 ): ChampionshipYearView {
-  const counted = finishes.filter((finish) => finish.weight !== CupWeight.NOT_COUNTED);
-  const placed = new Set(counted.map((finish) => finish.squadId));
+  const placed = new Set(finishes.map((finish) => finish.squadId));
   // Every active squad shows, at 0 until it places; an inactive one shows once it has placed.
   const squads = leagueSquads
     .filter((squad) => squad.isActive || placed.has(squad.id))
     .sort((left, right) => left.name.localeCompare(right.name));
   const squadById = new Map(squads.map((squad) => [squad.id, squad]));
-  const tallies = tallyChampionship(squads.map((squad) => squad.id), counted);
+  const tallies = tallyChampionship(squads.map((squad) => squad.id), finishes);
   const ranked = rankChampionshipTallies(tallies);
   const { isOver } = year;
   // A year that is over is final, as a crowned cup is: no movement.
-  const before = isOver ? null : positionsBeforeLatest(squads.map((squad) => squad.id), counted);
+  const before = isOver ? null : positionsBeforeLatest(squads.map((squad) => squad.id), finishes);
   return {
     leagueId: year.leagueId,
     year: year.year,
     cupName: year.cupName,
     isOver,
-    contestsCounted: new Set(counted.map((finish) => finish.contestId)).size,
+    contestsCounted: new Set(finishes.map((finish) => finish.contestId)).size,
     contestsToGo: isOver ? 0 : year.unfinished,
     standings: ranked.flatMap((row) => {
       const squad = squadById.get(row.squadId);

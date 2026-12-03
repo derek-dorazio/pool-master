@@ -2,7 +2,7 @@
  * The record book (#873): each record ranked from the league's counted contest finishes and its
  * championships of years over, with every holder on a tie and the next best.
  */
-import { CupWeight, RecordType, ContestType, isHallOfLameRecord, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
+import { RecordType, ContestType, isHallOfLameRecord, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
 import type { PerpetualTrophy } from '../../../packages/core-api/src/modules/history/perpetual-trophies';
 import { rankRecords, type RankedRecord } from '../../../packages/core-api/src/modules/history/records';
 
@@ -19,7 +19,6 @@ function finish(squadId: string, place: number, overrides: Partial<SettledContes
     place,
     tiedCount: 1,
     rankedEntryCount: 10,
-    weight: CupWeight.NORMAL,
     points: 100,
     settledAt: new Date(Date.UTC(2025, 0, 1) + settled * 60_000),
     ...overrides,
@@ -67,14 +66,12 @@ describe('rankRecords', () => {
     expect(record(records, RecordType.BACK_TO_BACK_CHAMPIONS)?.nextBest).toBeNull();
   });
 
-  it('counts wins in a year and of all time, a shared 1st counting for each, and leaves out contests not counted', () => {
+  it('counts wins in a year and of all time, a shared 1st counting for each', () => {
     const records = rankBook([
       finish('eagles', 1, { championshipYear: 2024 }),
       finish('eagles', 1, { championshipYear: 2025 }),
       finish('eagles', 1, { championshipYear: 2025, tiedCount: 2 }),
       finish('birdies', 1, { championshipYear: 2025, tiedCount: 2, contestId: 'contest-3' }),
-      finish('birdies', 1, { championshipYear: 2025, weight: CupWeight.NOT_COUNTED }),
-      finish('birdies', 1, { championshipYear: 2025, weight: CupWeight.NOT_COUNTED }),
     ], []);
 
     expect(stand(record(records, RecordType.MOST_WINS_IN_A_YEAR)?.best)).toEqual([2, [['eagles', 2025, null]]]);
@@ -149,13 +146,12 @@ describe('rankRecords', () => {
   });
 
   describe('Hall of Lame', () => {
-    it('counts 2nd and 4th places, a shared place counting for each, and leaves out contests not counted', () => {
+    it('counts 2nd and 4th places, a shared place counting for each', () => {
       const records = rankRecords([
         finish('eagles', 2),
         finish('eagles', 2, { tiedCount: 2 }),
         finish('birdies', 2, { tiedCount: 2, contestId: 'contest-2' }),
         finish('birdies', 4),
-        finish('birdies', 2, { weight: CupWeight.NOT_COUNTED }),
       ], [], [], { hallOfLame: true });
 
       expect(stand(record(records, RecordType.MOST_RUNNER_UPS)?.best)).toEqual([2, [['eagles', null, null]]]);

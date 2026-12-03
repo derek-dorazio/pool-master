@@ -1475,26 +1475,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/leagues/{id}/contest-management/contests/{contestId}/cup-weight": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Set how much a contest counts toward its cup
-         * @description Sets how much the contest counts toward its sports league cup and the league championship (#841) and returns it as getContestConfiguration does. Commissioner only. Allowed while the contest is DRAFT, OPEN or ACTIVE; once it is COMPLETED its weight is fixed, because the championship keeps the points it earned at settlement. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has CUP_SETTINGS (root admins too).
-         */
-        put: operations["setContestCupWeight"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/contests/{contestId}": {
         parameters: {
             query?: never;
@@ -16217,11 +16197,6 @@ export interface components {
              */
             openBlockedBy: "EVENT_STARTED" | "FIELD_NOT_DECIDED" | null;
             /**
-             * @description How much the contest counts toward its cup and the league championship (#841): NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Fixed once the contest is COMPLETED.
-             * @enum {string}
-             */
-            cupWeight: "NORMAL" | "BONUS" | "DOUBLE" | "NOT_COUNTED";
-            /**
              * Format: date-time
              * @description When the contest was created.
              */
@@ -16812,11 +16787,6 @@ export interface components {
                  * @enum {string|null}
                  */
                 openBlockedBy: "EVENT_STARTED" | "FIELD_NOT_DECIDED" | null;
-                /**
-                 * @description How much the contest counts toward its cup and the league championship (#841): NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Fixed once the contest is COMPLETED.
-                 * @enum {string}
-                 */
-                cupWeight: "NORMAL" | "BONUS" | "DOUBLE" | "NOT_COUNTED";
                 /**
                  * Format: date-time
                  * @description When the contest was created.
@@ -18392,14 +18362,6 @@ export interface components {
             isOpen?: boolean;
             /** @description Whether the slot's picks are shown to the whole league (#2016): from its close once the contest is live, at once after a draw, and on a final contest. Present on the one-contest read only. */
             isRevealed?: boolean;
-        };
-        /** @description Request payload for setting how much a contest counts toward its cup and the championship. */
-        SetContestCupWeightRequest: {
-            /**
-             * @description How much the contest counts toward its cup and the league championship: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all.
-             * @enum {string}
-             */
-            cupWeight: "NORMAL" | "BONUS" | "DOUBLE" | "NOT_COUNTED";
         };
         /** @description An entry's status on one covered slot of its contest (#2016): "submit week 6". Pick'em and survivor entries have one per covered slot; every other entry one, for its contest's first covered slot. */
         ContestEntrySlotDto: {
@@ -26177,12 +26139,7 @@ export interface components {
             /** @enum {string} */
             contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
             /**
-             * @description How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
-             * @enum {string}
-             */
-            cupWeight: "NORMAL" | "BONUS" | "DOUBLE" | "NOT_COUNTED";
-            /**
-             * @description COUNTED: final with places, which earned points. NOT_COUNTED: its weight is not counted. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
+             * @description COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
              * @enum {string}
              */
             count: "COUNTED" | "NOT_COUNTED" | "NO_RESULT" | "NOT_FINAL" | "AFTER_CROWNING";
@@ -26276,12 +26233,7 @@ export interface components {
                 /** @enum {string} */
                 contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
                 /**
-                 * @description How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
-                 * @enum {string}
-                 */
-                cupWeight: "NORMAL" | "BONUS" | "DOUBLE" | "NOT_COUNTED";
-                /**
-                 * @description COUNTED: final with places, which earned points. NOT_COUNTED: its weight is not counted. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
+                 * @description COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
                  * @enum {string}
                  */
                 count: "COUNTED" | "NOT_COUNTED" | "NO_RESULT" | "NOT_FINAL" | "AFTER_CROWNING";
@@ -26378,12 +26330,7 @@ export interface components {
                     /** @enum {string} */
                     contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
                     /**
-                     * @description How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
-                     * @enum {string}
-                     */
-                    cupWeight: "NORMAL" | "BONUS" | "DOUBLE" | "NOT_COUNTED";
-                    /**
-                     * @description COUNTED: final with places, which earned points. NOT_COUNTED: its weight is not counted. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
+                     * @description COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
                      * @enum {string}
                      */
                     count: "COUNTED" | "NOT_COUNTED" | "NO_RESULT" | "NOT_FINAL" | "AFTER_CROWNING";
@@ -26481,12 +26428,7 @@ export interface components {
                     /** @enum {string} */
                     contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
                     /**
-                     * @description How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
-                     * @enum {string}
-                     */
-                    cupWeight: "NORMAL" | "BONUS" | "DOUBLE" | "NOT_COUNTED";
-                    /**
-                     * @description COUNTED: final with places, which earned points. NOT_COUNTED: its weight is not counted. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
+                     * @description COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
                      * @enum {string}
                      */
                     count: "COUNTED" | "NOT_COUNTED" | "NO_RESULT" | "NOT_FINAL" | "AFTER_CROWNING";
@@ -26514,8 +26456,6 @@ export interface components {
             /** Format: uuid */
             contestId: string;
             name: string;
-            /** @enum {string} */
-            cupWeight: "NORMAL" | "BONUS" | "DOUBLE" | "NOT_COUNTED";
             /**
              * Format: date-time
              * @description When it went final (instant).
@@ -26546,8 +26486,6 @@ export interface components {
                 /** Format: uuid */
                 contestId: string;
                 name: string;
-                /** @enum {string} */
-                cupWeight: "NORMAL" | "BONUS" | "DOUBLE" | "NOT_COUNTED";
                 /**
                  * Format: date-time
                  * @description When it went final (instant).
@@ -26581,8 +26519,6 @@ export interface components {
                     /** Format: uuid */
                     contestId: string;
                     name: string;
-                    /** @enum {string} */
-                    cupWeight: "NORMAL" | "BONUS" | "DOUBLE" | "NOT_COUNTED";
                     /**
                      * Format: date-time
                      * @description When it went final (instant).
@@ -26621,11 +26557,6 @@ export interface components {
             /** Format: uuid */
             contestId: string;
             name: string;
-            /**
-             * @description The weight the projection scores it at: its own, until it settles.
-             * @enum {string}
-             */
-            cupWeight: "NORMAL" | "BONUS" | "DOUBLE" | "NOT_COUNTED";
         };
         /** @description An open cup's standings if every live contest it counts ended now, scored from each contest's leaderboard as it stands. Nothing is stored: show it greyed, as "if it ended now". */
         CupProjectionDto: {
@@ -26636,11 +26567,6 @@ export interface components {
                 /** Format: uuid */
                 contestId: string;
                 name: string;
-                /**
-                 * @description The weight the projection scores it at: its own, until it settles.
-                 * @enum {string}
-                 */
-                cupWeight: "NORMAL" | "BONUS" | "DOUBLE" | "NOT_COUNTED";
             }[];
             /** @description Best first, one row per squad the standings show. */
             standings: {
@@ -26671,11 +26597,6 @@ export interface components {
                     /** Format: uuid */
                     contestId: string;
                     name: string;
-                    /**
-                     * @description The weight the projection scores it at: its own, until it settles.
-                     * @enum {string}
-                     */
-                    cupWeight: "NORMAL" | "BONUS" | "DOUBLE" | "NOT_COUNTED";
                 }[];
                 /** @description Best first, one row per squad the standings show. */
                 standings: {
@@ -28569,7 +28490,7 @@ export interface components {
             /** @description Entries ranked in it; for a squares contest, every entry in it. 0 when nobody placed. */
             rankedEntryCount: number;
             /**
-             * @description COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes.
+             * @description COUNTED: squads placed and earned championship points. NOT_COUNTED: its places earn nothing, as the championship profile decides (#2035); not written since cup weights went (#2023). NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes.
              * @enum {string}
              */
             count: "COUNTED" | "NOT_COUNTED" | "NO_RESULT" | "NOT_IN_CHAMPIONSHIP";
@@ -28618,7 +28539,7 @@ export interface components {
                 /** @description Entries ranked in it; for a squares contest, every entry in it. 0 when nobody placed. */
                 rankedEntryCount: number;
                 /**
-                 * @description COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes.
+                 * @description COUNTED: squads placed and earned championship points. NOT_COUNTED: its places earn nothing, as the championship profile decides (#2035); not written since cup weights went (#2023). NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes.
                  * @enum {string}
                  */
                 count: "COUNTED" | "NOT_COUNTED" | "NO_RESULT" | "NOT_IN_CHAMPIONSHIP";
@@ -36433,78 +36354,6 @@ export interface operations {
             };
             /** @description SPORT_EVENT_NOT_RELEASED or SPORT_EVENT_FIELD_NOT_LOADED — an event contests cannot be built on yet. CONTEST_FIRST_GAME_STARTED or CONTEST_SQUARES_GAME_STARTED — its cutoff has passed: the event has started, or the squares game has kicked off. CONTEST_EVENTS_LEAGUE_MISMATCH — an event from another sport league. CONTEST_EVENTS_SEASON_MISMATCH — an event of another Season than the contest's, fixed at creation. CONTEST_COVERAGE_NO_LISTED_SLOT, CONTEST_COVERAGE_SLOT_NOT_CHOSEN or CONTEST_COVERAGE_SLOT_NOT_COVERABLE — the events and starting slot do not give the template a slot to cover, as at create. CONTEST_DRAW_SINGLE_EVENT, CONTEST_BRACKET_SINGLE_EVENT or CONTEST_SQUARES_SINGLE_EVENT — a one-event contest given more. CONTEST_TIER_FIELD_OUT_OF_RANGE — the rules do not fit the new event. CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED or CONTEST_EVENT_SPREAD_MISSING — a week that cannot be picked under the pick'em rules. */
             422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-        };
-    };
-    setContestCupWeight: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                contestId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SetContestCupWeightRequest"];
-            };
-        };
-        responses: {
-            /** @description Managed-contest detail response. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContestManagementResponse"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description CONTEST_NOT_FOUND — no such contest in this league. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description CONTEST_FINAL — the contest is COMPLETED, so its weight is fixed. */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };

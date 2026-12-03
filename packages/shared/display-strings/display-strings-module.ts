@@ -137,7 +137,6 @@ export type SharedEnums = {
   BackgroundJobStatus: Enums.BackgroundJobStatus;
   EmailSkipReason: Enums.EmailSkipReason;
   EmailSuppressionReason: Enums.EmailSuppressionReason;
-  CupWeight: Enums.CupWeight;
   EventEmailDelivery: Enums.EventEmailDelivery;
   CupPointsScale: Enums.CupPointsScale;
   CupContestCount: Enums.CupContestCount;
