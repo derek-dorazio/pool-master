@@ -88,10 +88,12 @@ export interface ChampionshipYearState {
   /** Of those, the ones not yet final. */
   unfinishedContestCount: number;
   /**
-   * The year's Season slots still to finish, in the sport leagues of those contests: a test slot
-   * only when one of those contests covers it, since a Season's real slots are what end it.
+   * The year's Season phases not yet COMPLETED, in the sport leagues of those contests (#2158): only
+   * phases with a real Season slot, since a phase with none has nothing to play. A phase's status is
+   * its competitions', and theirs their real slots' (`seasonCompetitionStatusOf`), so a test slot
+   * never holds a year open; a contest covering one holds it until the contest is final.
    */
-  unfinishedSeasonSlotCount: number;
+  unfinishedSeasonPhaseCount: number;
 }
 
 /** A league and one of its championship years. */
@@ -107,8 +109,8 @@ export interface LeagueChampionshipYearRepository {
   readYearState(key: LeagueChampionshipYearKey, now: Date): Promise<ChampionshipYearState>;
   /**
    * What the league's championship calendar is read from: its counted contests by year (drafts
-   * that can never open aside), its closed years, the slots still to finish in its open years (as
-   * `readYearState` counts them) and the current Season year of every active sport league, not
+   * that can never open aside), its closed years, the slots still to finish in its open years (the
+   * ones whose phases hold the year open in `readYearState`) and the current Season year of every active sport league, not
    * only the league's own: a league with no contests has none of its own.
    */
   readCalendarInput(leagueId: string, now: Date): Promise<ChampionshipCalendarInput>;
@@ -116,6 +118,6 @@ export interface LeagueChampionshipYearRepository {
   close(key: LeagueChampionshipYearKey, closedAt: Date): Promise<boolean>;
   /** The league and championship year of a contest; null when it is gone. */
   findContestYear(contestId: string): Promise<LeagueChampionshipYearKey | null>;
-  /** Each league with a contest in the Season slot's Season, with that Season's year. */
-  findLeagueYearsOfSeasonSlot(seasonSlotId: string): Promise<LeagueChampionshipYearKey[]>;
+  /** Each league with a contest in the Season, with that Season's year. */
+  findLeagueYearsOfSeason(sportLeagueSeasonId: string): Promise<LeagueChampionshipYearKey[]>;
 }

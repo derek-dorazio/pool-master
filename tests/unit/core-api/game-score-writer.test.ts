@@ -9,7 +9,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
 import { testDomainEvents } from '../../support/domain-events';
 import { homeAwayResult, withHomeAway, type HomeAwayFields } from '../../support/match-sides';
-import { slotStatusRefreshJob, voidUnplayedGamePicksJob } from '../../support/slot-tiebreaker-jobs';
+import { finalChampionRefreshJob, slotStatusRefreshJob, voidUnplayedGamePicksJob } from '../../support/slot-tiebreaker-jobs';
 
 // A provider's final for a match's Game is written through the admin's result path (#1496); a
 // provider game id is the Game it is mapped to (#2007).
@@ -239,7 +239,7 @@ describe('writeGameScores', () => {
     ]);
     // Each status write carries the refresh of the event's slot statuses (#2013); the postponement
     // also voids the picks on the game (#2016), and the reschedule voids nothing more.
-    expect(statusJobs).toEqual([[slotStatusRefreshJob(EVENT_ID), voidUnplayedGamePicksJob(EVENT_ID)], [slotStatusRefreshJob(EVENT_ID)]]);
+    expect(statusJobs).toEqual([[slotStatusRefreshJob(EVENT_ID), finalChampionRefreshJob(EVENT_ID), voidUnplayedGamePicksJob(EVENT_ID)], [slotStatusRefreshJob(EVENT_ID), finalChampionRefreshJob(EVENT_ID)]]);
   });
 
   it('carries no slot status refresh on a sync that moves no match status', async () => {

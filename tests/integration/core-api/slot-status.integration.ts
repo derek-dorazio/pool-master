@@ -95,16 +95,16 @@ const eventStatus = async (id: string) => (await getPrisma().sportEvent.findUniq
 const queuedTypes = async (sportEventId: string) => (await getPrisma().backgroundJob.findMany({ where: { sportEventId, status: 'QUEUED' }, select: { type: true } })).map((job) => job.type).sort();
 
 describe('status bubbling from Matches to the Season slot to the event (#2013)', () => {
-  it('a Match going live writes one waiting slot refresh, however many writes say so, and the refresh starts the slot with the event refresh in the same write', async () => {
+  it('a Match going live writes one waiting slot refresh and one waiting refresh of the competitions its event plays the FINAL of, however many writes say so, and the refresh starts the slot with the event refresh in the same write', async () => {
     const { event, matchIds, seasonSlotId } = await week(2);
 
     await moveMatches(event.id, [{ id: expectDefined(matchIds[0], 'match'), status: MatchStatus.IN_PROGRESS }]);
     await moveMatches(event.id, [{ id: expectDefined(matchIds[0], 'match'), status: MatchStatus.IN_PROGRESS }]);
-    expect(await queuedTypes(event.id)).toEqual([BackgroundJobType.REFRESH_SLOT_STATUS]);
+    expect(await queuedTypes(event.id)).toEqual([BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS, BackgroundJobType.REFRESH_SLOT_STATUS]);
 
     await expect(service().refreshSlots(event.id)).resolves.toEqual({ changedCount: 1 });
     expect(await seasonSlotStatus(seasonSlotId)).toBe(SeasonSlotStatus.IN_PROGRESS);
-    expect(await queuedTypes(event.id)).toEqual([BackgroundJobType.ACTIVATE_EVENT_CONTESTS, BackgroundJobType.REFRESH_EVENT_STATUS, BackgroundJobType.REFRESH_SLOT_STATUS]);
+    expect(await queuedTypes(event.id)).toEqual([BackgroundJobType.ACTIVATE_EVENT_CONTESTS, BackgroundJobType.REFRESH_EVENT_STATUS, BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS, BackgroundJobType.REFRESH_SLOT_STATUS]);
 
     await expect(service().refreshEvent(event.id)).resolves.toEqual({ changedCount: 1 });
     expect(await eventStatus(event.id)).toBe(SportEventStatus.IN_PROGRESS);
@@ -166,7 +166,7 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     const moved = await new PrismaSlotStatusRepository(getAppPrisma()).transitionStatus(
       seasonSlotId,
       { from: SeasonSlotStatus.IN_PROGRESS, to: SeasonSlotStatus.COMPLETED },
-      [(await testDomainEvents().collect({ type: DomainEventType.SEASON_SLOT_STATUS_CHANGED, sportEventId: event.id, seasonSlotId, sportLeagueId: event.sportLeagueId, isTestSlot: false, from: SeasonSlotStatus.IN_PROGRESS, to: SeasonSlotStatus.COMPLETED, changedAt: new Date() })).jobs].flat(),
+      [(await testDomainEvents().collect({ type: DomainEventType.SEASON_SLOT_STATUS_CHANGED, sportEventId: event.id, seasonSlotId, seasonCompetitionId: randomUUID(), sportLeagueId: event.sportLeagueId, isTestSlot: false, from: SeasonSlotStatus.IN_PROGRESS, to: SeasonSlotStatus.COMPLETED, changedAt: new Date() })).jobs].flat(),
     );
 
     expect(moved).toBe(false);

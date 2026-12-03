@@ -2143,7 +2143,23 @@
       "file": "scripts/retired-names.json",
       "key": "eventRoundOf",
       "now": 0,
-      "reason": "retired by #2442"
+      "reason": "retired by #2442",
+      "reason": "retired by #2182",
+      "key": "FINISHED_SLOT_STATUSES",
+      "now": 0,
+      "reason": "retired by #2158"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findLeagueYearsOfSeasonSlot",
+      "now": 0,
+      "reason": "retired by #2158"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "unfinishedSeasonSlotCount",
+      "now": 0,
+      "reason": "retired by #2158"
     }
   ]
 }
