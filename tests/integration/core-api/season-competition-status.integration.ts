@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import {
   BackgroundJobType,
   HomeAway,
+  JobTrigger,
   LEAGUE_PLAY_BY_SCORING_FAMILY,
   MatchSideOutcome,
   ProviderSyncFindingKind,
@@ -55,7 +56,7 @@ afterAll(async () => {
 beforeEach(() => cleanupTestData());
 
 const KICKOFF = new Date('2027-01-10T18:00:00.000Z');
-const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271218044200_season_competition_status/migration.sql');
+const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271218044330_season_competition_status/migration.sql');
 
 /**
  * A football league's 2027 Season with a PLAYOFFS competition in its postseason (its slots made by
@@ -267,6 +268,38 @@ describe('a Season competition\'s and phase\'s status (#2158)', () => {
     await new PrismaBackgroundJobRepository(getAppPrisma()).claimDue({ now: new Date('2099-01-01T00:00:00.000Z'), limit: 1000, leaseUntil: new Date('2099-01-01T00:05:00.000Z') });
     await queue.enqueueAll((await testDomainEvents().collect(moved)).jobs);
     expect(await refreshes()).toBe(2);
+  });
+});
+
+describe('the Season competition status reads and writes (#2158)', () => {
+  const repository = () => new PrismaSeasonCompetitionStatusRepository(getAppPrisma());
+
+  it('reads no competition and no phase for an id that has none', async () => {
+    await expect(repository().findCompetition(randomUUID())).resolves.toBeNull();
+    await expect(repository().findPhase(randomUUID())).resolves.toBeNull();
+  });
+
+  it('reads a FINAL slot not yet on an event with no event and no Match, and a FINAL side with no team yet with no participant', async () => {
+    const fixture = await season();
+    const unplaced = await fixture.slot(SlotKind.FINAL);
+    await expect(repository().findCompetition(fixture.playoffs)).resolves.toMatchObject({ finalSlots: [{ seasonSlotId: unplaced, sportEventId: null, matches: [] }] });
+
+    const { event, matches } = await bracketEvent(fixture, [unplaced]);
+    await getPrisma().sportEventRoundMatchSide.updateMany({ where: { sportEventRoundMatchId: expectDefined(matches[0], 'final').id, sideNumber: 2 }, data: { sportEventParticipantId: null } });
+
+    const read = await repository().findCompetition(fixture.playoffs);
+    expect(read?.finalSlots).toEqual([{ seasonSlotId: unplaced, sportEventId: event.id, matches: [{ sides: [{ outcome: MatchSideOutcome.PENDING, participantId: expect.any(String) }, { outcome: MatchSideOutcome.PENDING, participantId: null }] }] }]);
+  });
+
+  it('writes nothing and queues no job when another writer moved the phase between the read and the write', async () => {
+    const fixture = await season();
+    const phaseId = await fixture.phaseOf(fixture.playoffs);
+    const refresh = { type: BackgroundJobType.REFRESH_SEASON_PHASE_STATUS, payload: { seasonPhaseId: phaseId }, dedupeKey: `REFRESH_SEASON_PHASE_STATUS:${phaseId}`, start: { trigger: JobTrigger.SYSTEM } };
+
+    await expect(repository().movePhase(phaseId, { from: SeasonCompetitionStatus.IN_PROGRESS, to: SeasonCompetitionStatus.COMPLETED }, [refresh])).resolves.toBe(false);
+
+    expect(await phaseStatus(phaseId)).toBe(SeasonCompetitionStatus.SCHEDULED);
+    expect(await queuedPhaseRefreshes(phaseId)).toEqual([]);
   });
 });
 

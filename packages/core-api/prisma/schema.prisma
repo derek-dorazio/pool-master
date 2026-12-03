@@ -622,6 +622,7 @@ enum PrismaProviderSyncFindingKind {
   CHAMPION_UNDETERMINED
   CHAMPION_CHANGED
   EVENT_FORMAT_NOT_SCORED
+  COVERED_EVENT_UNLISTED
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.

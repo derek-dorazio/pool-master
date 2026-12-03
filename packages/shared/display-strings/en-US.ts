@@ -394,6 +394,7 @@ export const enUS = {
       CHAMPION_UNDETERMINED: 'Champion undetermined',
       CHAMPION_CHANGED: 'Champion changed',
       EVENT_FORMAT_NOT_SCORED: 'Event format not scored',
+      COVERED_EVENT_UNLISTED: 'Covered event dropped by the feed',
     },
     ProviderSyncFindingAction: {
       MAP_PARTICIPANT: 'Map participant',
