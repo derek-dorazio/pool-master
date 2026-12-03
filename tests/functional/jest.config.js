@@ -14,6 +14,8 @@ module.exports = {
   globalTeardown: '<rootDir>/tests/functional/global-teardown.cjs',
   // #1244 — the query budget check runs after every functional test.
   setupFilesAfterEnv: ['<rootDir>/tests/setup.ts', '<rootDir>/tests/functional/query-budget-check.ts'],
+  // #2441 — `--shard` splits by recorded file duration, not by file count.
+  testSequencer: '<rootDir>/tests/support/duration-sequencer.cjs',
   testTimeout: 30000,
   maxWorkers: 1,
   coverageDirectory: '<rootDir>/coverage/service-functional-api',
