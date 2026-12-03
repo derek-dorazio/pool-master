@@ -192,6 +192,10 @@
             ],
             "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
           },
+          "name": {
+            "type": "string",
+            "description": "The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName."
+          },
           "isRootAdmin": {
             "type": "boolean",
             "description": "Whether the user has platform-level root-admin access."
@@ -243,6 +247,7 @@
           "firstName",
           "lastName",
           "status",
+          "name",
           "isRootAdmin"
         ],
         "additionalProperties": false,
@@ -282,6 +287,10 @@
                   "SUSPENDED"
                 ],
                 "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
+              },
+              "name": {
+                "type": "string",
+                "description": "The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName."
               },
               "isRootAdmin": {
                 "type": "boolean",
@@ -334,6 +343,7 @@
               "firstName",
               "lastName",
               "status",
+              "name",
               "isRootAdmin"
             ],
             "additionalProperties": false,
@@ -830,6 +840,10 @@
                 ],
                 "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
               },
+              "name": {
+                "type": "string",
+                "description": "The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName."
+              },
               "isRootAdmin": {
                 "type": "boolean",
                 "description": "Whether the user has platform-level root-admin access."
@@ -881,6 +895,7 @@
               "firstName",
               "lastName",
               "status",
+              "name",
               "isRootAdmin"
             ],
             "additionalProperties": false,
@@ -4118,6 +4133,10 @@
                 ],
                 "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
               },
+              "name": {
+                "type": "string",
+                "description": "The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName."
+              },
               "isRootAdmin": {
                 "type": "boolean",
                 "description": "Whether the user has platform-level root-admin access."
@@ -4169,6 +4188,7 @@
               "firstName",
               "lastName",
               "status",
+              "name",
               "isRootAdmin"
             ],
             "additionalProperties": false,
@@ -4263,6 +4283,10 @@
                 ],
                 "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
               },
+              "name": {
+                "type": "string",
+                "description": "The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName."
+              },
               "isRootAdmin": {
                 "type": "boolean",
                 "description": "Whether the user has platform-level root-admin access."
@@ -4314,6 +4338,7 @@
               "firstName",
               "lastName",
               "status",
+              "name",
               "isRootAdmin"
             ],
             "additionalProperties": false,
@@ -4568,6 +4593,10 @@
                       ],
                       "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                     },
+                    "name": {
+                      "type": "string",
+                      "description": "The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName."
+                    },
                     "isRootAdmin": {
                       "type": "boolean",
                       "description": "Whether the user has platform-level root-admin access."
@@ -4619,6 +4648,7 @@
                     "firstName",
                     "lastName",
                     "status",
+                    "name",
                     "isRootAdmin"
                   ],
                   "additionalProperties": false,
@@ -4894,6 +4924,10 @@
                           ],
                           "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                         },
+                        "name": {
+                          "type": "string",
+                          "description": "The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName."
+                        },
                         "isRootAdmin": {
                           "type": "boolean",
                           "description": "Whether the user has platform-level root-admin access."
@@ -4945,6 +4979,7 @@
                         "firstName",
                         "lastName",
                         "status",
+                        "name",
                         "isRootAdmin"
                       ],
                       "additionalProperties": false,
@@ -5229,6 +5264,10 @@
                             ],
                             "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                           },
+                          "name": {
+                            "type": "string",
+                            "description": "The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName."
+                          },
                           "isRootAdmin": {
                             "type": "boolean",
                             "description": "Whether the user has platform-level root-admin access."
@@ -5280,6 +5319,7 @@
                           "firstName",
                           "lastName",
                           "status",
+                          "name",
                           "isRootAdmin"
                         ],
                         "additionalProperties": false,
@@ -5416,6 +5456,10 @@
                     ],
                     "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                   },
+                  "name": {
+                    "type": "string",
+                    "description": "The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName."
+                  },
                   "isRootAdmin": {
                     "type": "boolean",
                     "description": "Whether the user has platform-level root-admin access."
@@ -5467,6 +5511,7 @@
                   "firstName",
                   "lastName",
                   "status",
+                  "name",
                   "isRootAdmin"
                 ],
                 "additionalProperties": false,
@@ -8791,6 +8836,10 @@
                 ],
                 "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
               },
+              "name": {
+                "type": "string",
+                "description": "The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName."
+              },
               "isRootAdmin": {
                 "type": "boolean",
                 "description": "Whether the user has platform-level root-admin access."
@@ -8842,6 +8891,7 @@
               "firstName",
               "lastName",
               "status",
+              "name",
               "isRootAdmin"
             ],
             "additionalProperties": false,
@@ -9617,6 +9667,10 @@
                     ],
                     "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                   },
+                  "name": {
+                    "type": "string",
+                    "description": "The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName."
+                  },
                   "isRootAdmin": {
                     "type": "boolean",
                     "description": "Whether the user has platform-level root-admin access."
@@ -9668,6 +9722,7 @@
                   "firstName",
                   "lastName",
                   "status",
+                  "name",
                   "isRootAdmin"
                 ],
                 "additionalProperties": false,
@@ -9742,6 +9797,10 @@
                     ],
                     "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                   },
+                  "name": {
+                    "type": "string",
+                    "description": "The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName."
+                  },
                   "isRootAdmin": {
                     "type": "boolean",
                     "description": "Whether the user has platform-level root-admin access."
@@ -9793,6 +9852,7 @@
                   "firstName",
                   "lastName",
                   "status",
+                  "name",
                   "isRootAdmin"
                 ],
                 "additionalProperties": false,
@@ -10155,6 +10215,10 @@
                       ],
                       "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                     },
+                    "name": {
+                      "type": "string",
+                      "description": "The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName."
+                    },
                     "isRootAdmin": {
                       "type": "boolean",
                       "description": "Whether the user has platform-level root-admin access."
@@ -10206,6 +10270,7 @@
                     "firstName",
                     "lastName",
                     "status",
+                    "name",
                     "isRootAdmin"
                   ],
                   "additionalProperties": false,
@@ -10319,6 +10384,10 @@
                       ],
                       "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                     },
+                    "name": {
+                      "type": "string",
+                      "description": "The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName."
+                    },
                     "isRootAdmin": {
                       "type": "boolean",
                       "description": "Whether the user has platform-level root-admin access."
@@ -10370,6 +10439,7 @@
                     "firstName",
                     "lastName",
                     "status",
+                    "name",
                     "isRootAdmin"
                   ],
                   "additionalProperties": false,
@@ -10479,6 +10549,10 @@
                     ],
                     "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                   },
+                  "name": {
+                    "type": "string",
+                    "description": "The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName."
+                  },
                   "isRootAdmin": {
                     "type": "boolean",
                     "description": "Whether the user has platform-level root-admin access."
@@ -10530,6 +10604,7 @@
                   "firstName",
                   "lastName",
                   "status",
+                  "name",
                   "isRootAdmin"
                 ],
                 "additionalProperties": false,
@@ -85553,12 +85628,17 @@
           },
           "lastName": {
             "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "The commissioner's name to show, worked out by the API."
           }
         },
         "required": [
           "userId",
           "firstName",
-          "lastName"
+          "lastName",
+          "name"
         ],
         "additionalProperties": false,
         "description": "The league's longest-serving active commissioner: the one who created it, unless they stepped down."
@@ -85607,12 +85687,17 @@
               },
               "lastName": {
                 "type": "string"
+              },
+              "name": {
+                "type": "string",
+                "description": "The commissioner's name to show, worked out by the API."
               }
             },
             "required": [
               "userId",
               "firstName",
-              "lastName"
+              "lastName",
+              "name"
             ],
             "additionalProperties": false
           },
@@ -85706,12 +85791,17 @@
                     },
                     "lastName": {
                       "type": "string"
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "The commissioner's name to show, worked out by the API."
                     }
                   },
                   "required": [
                     "userId",
                     "firstName",
-                    "lastName"
+                    "lastName",
+                    "name"
                   ],
                   "additionalProperties": false
                 },
@@ -85806,6 +85896,10 @@
           "lastName": {
             "type": "string"
           },
+          "name": {
+            "type": "string",
+            "description": "The name to show for this person, worked out by the API (first and last name, else username, else email)."
+          },
           "isRootAdmin": {
             "type": "boolean",
             "description": "Root admin (true) or member (false). Change it with setUserRootAdmin."
@@ -85865,6 +85959,7 @@
           "username",
           "firstName",
           "lastName",
+          "name",
           "isRootAdmin",
           "status",
           "leagues",
@@ -85897,6 +85992,10 @@
                 },
                 "lastName": {
                   "type": "string"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The name to show for this person, worked out by the API (first and last name, else username, else email)."
                 },
                 "isRootAdmin": {
                   "type": "boolean",
@@ -85957,6 +86056,7 @@
                 "username",
                 "firstName",
                 "lastName",
+                "name",
                 "isRootAdmin",
                 "status",
                 "leagues",

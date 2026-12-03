@@ -40,6 +40,7 @@ type CurrentUserFixture = Pick<
   | 'firstName'
   | 'lastName'
   | 'status'
+  | 'name'
   | 'isRootAdmin'
   | 'createdAt'
 >;
@@ -113,6 +114,7 @@ const baseCurrentUser: CurrentUserFixture = {
   firstName: 'Casey',
   lastName: 'Commissioner',
   status: 'ACTIVE',
+  name: 'Casey Commissioner',
   isRootAdmin: false,
   createdAt: '2026-04-15T00:00:00.000Z',
 };
@@ -226,9 +228,13 @@ export function buildLeagueMembership(
   };
 }
 
+/** A user as the API sends it: its `name` follows the first and last name given, as the API's would. */
 export function buildCurrentUser(overrides: Partial<CurrentUser> = {}): CurrentUser {
+  const firstName = overrides.firstName ?? baseCurrentUser.firstName;
+  const lastName = overrides.lastName ?? baseCurrentUser.lastName;
   return {
     ...baseCurrentUser,
+    name: `${firstName} ${lastName}`.trim(),
     ...overrides,
   };
 }

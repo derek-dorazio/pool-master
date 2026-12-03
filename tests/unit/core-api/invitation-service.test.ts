@@ -33,6 +33,7 @@ import {
 import { mockFn } from '../../support/mock-fn';
 import type { MailDeliveryProvider } from '../../../packages/core-api/src/modules/email/mail-delivery';
 import { asPrismaClient } from '../../support/prisma-double';
+import { fakeLogger } from '../../support/fake-logger';
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
 import { inMemoryEmailMessages } from '../../support/in-memory-email-messages';
 
@@ -408,6 +409,52 @@ describe('InvitationService', () => {
         invitedBy: 'owner-1',
       });
       expect(invitationRepo.create).toHaveBeenNthCalledWith(1, expect.objectContaining({ maxUses: 0 }));
+    });
+
+    it('makes a link that expires the given number of days ahead, logging its days and uses', async () => {
+      const invitationRepo = createMockInvitationRepo();
+      const logger = fakeLogger();
+      const service = new InvitationService(withPassThroughJoins({
+        invitations: invitationRepo,
+        memberships: createMockMembershipRepo(),
+        leagues: createMockLeagueRepo(),
+        users: fakeUserRepo(),
+        contests: NO_CONTESTS,
+        memberJoined: NOBODY_TOLD,
+        logger,
+      }));
+      const before = Date.now();
+
+      await service.generateInviteLink({ leagueId: 'league-1', invitedBy: 'owner-1', expiresInDays: 3 });
+
+      const { expiresAt } = jest.mocked(invitationRepo.create).mock.calls[0][0];
+      expect(expiresAt?.getTime()).toBeGreaterThanOrEqual(before + 3 * 24 * 60 * 60 * 1000);
+      expect(logger.debug).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'leagueInvitation.generateLink.enter', data: expect.objectContaining({ expiresInDays: 3, maxUses: 0 }) }),
+        expect.any(String),
+      );
+    });
+
+    it('logs a link with no expiry or use limit as null days and unlimited uses, and makes it even when the league is not found', async () => {
+      const invitationRepo = createMockInvitationRepo();
+      const logger = fakeLogger();
+      const service = new InvitationService(withPassThroughJoins({
+        invitations: invitationRepo,
+        memberships: createMockMembershipRepo(),
+        leagues: createMockLeagueRepo({ findById: jest.fn().mockResolvedValue(null) }),
+        users: fakeUserRepo(),
+        contests: NO_CONTESTS,
+        memberJoined: NOBODY_TOLD,
+        logger,
+      }));
+
+      await service.generateInviteLink({ leagueId: 'league-1', invitedBy: 'owner-1', maxUses: 4 });
+
+      expect(invitationRepo.create).toHaveBeenNthCalledWith(1, expect.objectContaining({ expiresAt: undefined, maxUses: 4 }));
+      expect(logger.debug).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ expiresInDays: null, maxUses: 4 }) }),
+        expect.any(String),
+      );
     });
   });
 

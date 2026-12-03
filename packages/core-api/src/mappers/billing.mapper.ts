@@ -2,9 +2,9 @@
  * Billing mappers (#987): payment history lines → the DTOs a league's commissioners and the
  * payer read them from.
  */
+import { formatPersonName } from '@poolmaster/shared/domain';
 import type { LeaguePaymentRecord, PayerPaymentRecord } from '@poolmaster/shared/db';
 import type { LeaguePaymentListResponse, UserPaymentListResponse } from '@poolmaster/shared/dto';
-import { formatUserName } from '../modules/email/email-content';
 
 export function toLeaguePaymentListResponse(payments: readonly LeaguePaymentRecord[]): LeaguePaymentListResponse {
   return {
@@ -14,7 +14,7 @@ export function toLeaguePaymentListResponse(payments: readonly LeaguePaymentReco
       amountCents: payment.amountCents,
       description: payment.description,
       contest: payment.contest,
-      payer: payment.payer ? { id: payment.payer.id, name: formatUserName(payment.payer) } : null,
+      payer: payment.payer ? { id: payment.payer.id, name: formatPersonName(payment.payer) } : null,
     })),
   };
 }

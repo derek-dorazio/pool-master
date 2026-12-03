@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { LeagueRole, LeagueMembershipStatus, PlanCap, PlanFeature } from '@poolmaster/shared/domain';
 import { enumLabel } from '@poolmaster/shared/display-strings';
-import { formatUserName } from '@/features/account/user-name';
 import {
   formatDateDisplay,
   IconAvatar,
@@ -81,7 +80,7 @@ export function LeagueSettingsPage() {
   const commissionerNames = useMemo(() => {
     const names = (members ?? [])
       .filter((member) => member.status === LeagueMembershipStatus.ACTIVE && member.role === LeagueRole.COMMISSIONER)
-      .map((member) => formatUserName(member.user.firstName, member.user.lastName));
+      .map((member) => member.user.name);
     return [...new Set(names)].sort((left, right) => left.localeCompare(right));
   }, [members]);
 
