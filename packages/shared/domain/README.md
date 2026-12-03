@@ -50,8 +50,9 @@ are covered by the `sports/` row, not one row each.
 | A participant's current round | `latest-participant-round.ts` | `latestParticipantRound` |
 | Each round's progress | `round-progress.ts` | `roundProgressOf` |
 | The order a field is tiered or priced in | `field-ordering.ts` | `orderField` |
-| Tier profiles and placing a field in tiers | `tier-profiles.ts` | `placeInTiers`, `placeInRanges` |
-| Which contest types read tiers and which slot's tier set | `tier-sets.ts` | `contestTierSetSlot`, `isTierSetEditable` |
+| Tier profiles and placing a field in tiers | `tier-profiles.ts` | `placeByLayout` (the one choice of `placeInTiers` or `placeInRanges`), for team and player sets alike |
+| Which contest types read tiers and which slot's tier set | `tier-sets.ts` | `contestTierSetSlot`, `isTierSetEditable`, `tierSetContestTypes` (which kind of set, FIELD or PLAYER, a contest type picks from) |
+| Which slots hold a player tier set and when each falls due | `tier-sets.ts` | `choosePlayerSetSlots`, `duePlayerSetSlots` |
 | Budget prices on the curve | `budget-pricing.ts` | `priceFieldOnBudgetCurve` |
 | A tiered contest's roster size | `tiered-roster.ts` | `getTieredRosterSize` |
 | Which contest types pick players | `player-picks.ts` | `PLAYER_PICK_CONTEST_TYPES` |
@@ -109,6 +110,7 @@ A fact the database stores is written by one service; every other caller goes th
 | Box score lines | `GamePlayerStatWriter` (`ingestion/stats/game-player-stat-writer.ts`) |
 | Player game scores | `GamePlayerScoreService` (`player-scores/game-player-score-service.ts`) |
 | Player ratings | `PlayerRatingService` (`player-ratings/player-rating-service.ts`) |
+| Player tier sets (a slot's PLAYER set: the players of the teams still in, by rating, laid out by the league's `playerPlatformTierProfileId`) | `PlayerTierSetService` (`events/player-tier-set-service.ts`), run by the BUILD_PLAYER_TIER_SETS job; written only through `PrismaPlayerTierSetRepository` |
 | Tiers and prices of a field | `SportEventTierService` (`events/sport-event-tier-service.ts`) (called by the field sync through `SyncedFieldValuationService`, `events/synced-field-valuation.ts`) |
 | Sync findings | `ProviderSyncFindingService` (`ingestion/findings/provider-sync-finding-service.ts`) |
 | Contest standings and settlement | `ContestSettlementService` (`contests/contest-settlement-service.ts`) |

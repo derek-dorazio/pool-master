@@ -119,7 +119,7 @@ export type DomainEventType = (typeof DomainEventType)[keyof typeof DomainEventT
 export interface SportEventStatusChanged {
   type: typeof DomainEventType.SPORT_EVENT_STATUS_CHANGED;
   /** The event as it stood before the change, so no handler reads it again. */
-  sportEvent: Pick<SportEvent, 'id' | 'startDate'>;
+  sportEvent: Pick<SportEvent, 'id' | 'sportLeagueId' | 'startDate'>;
   from: SportEventStatus;
   to: SportEventStatus;
 }

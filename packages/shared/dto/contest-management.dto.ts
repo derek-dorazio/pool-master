@@ -193,6 +193,9 @@ export const CONTEST_SQUARES_GAME_REQUIRED = 'CONTEST_SQUARES_GAME_REQUIRED';
  */
 export const CONTEST_SQUARES_GAME_INVALID = 'CONTEST_SQUARES_GAME_INVALID';
 
+/** Error code for a Clutch Card given more than one event: its stars are one playoff's players (#2030). */
+export const CONTEST_CLUTCH_CARD_SINGLE_EVENT = 'CONTEST_CLUTCH_CARD_SINGLE_EVENT';
+
 /** Error code for a squares contest given more than one event: it is played on one game (#711). */
 export const CONTEST_SQUARES_SINGLE_EVENT = 'CONTEST_SQUARES_SINGLE_EVENT';
 

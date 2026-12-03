@@ -65,7 +65,7 @@ export interface SportLeagueFilters {
   isActive?: boolean;
 }
 
-export type SportLeagueUpdate = Partial<Pick<SportLeague, 'name' | 'isActive' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId'>> & {
+export type SportLeagueUpdate = Partial<Pick<SportLeague, 'name' | 'isActive' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>> & {
   /**
    * The provider league whose sync the sport league takes (#1997): its mapping to it is made when
    * missing and selected, in the same write. Null stops the sync and keeps the mapping.
@@ -627,6 +627,37 @@ export interface SportEventSlotParticipantValuationRepository {
     pricing: SlotPricing;
     assignments: readonly PriceAssignment[];
   }): Promise<void>;
+}
+
+/** A player row a player tier set places (#2030): the row, its player, and the team row it is on. */
+export interface PlayerSetRow {
+  sportEventParticipantId: string;
+  participantId: string;
+  teamSportEventParticipantId: string;
+}
+
+/** One place in a player set as it is written: its row, its tier by number (null beyond a capped last tier) and its order. */
+export interface PlayerSetPlacement {
+  sportEventParticipantId: string;
+  tierNumber: number | null;
+  tierOrderIndex: number;
+  source: ValuationSource;
+}
+
+/**
+ * A slot's player (PLAYER) tier set (#2030): its tiers and the player rows' valuations in it, the
+ * one reader and writer of that set. A set is written once, whole, and kept as it is.
+ */
+export interface PlayerTierSetRepository {
+  /** Which of these event slots hold a player set already. One read, however many. */
+  findBuiltSlotIds(sportEventSlotIds: readonly string[]): Promise<Set<string>>;
+  /** The event's ACTIVE player rows, in no set order. One read, however many. */
+  findActivePlayerRows(sportEventId: string): Promise<PlayerSetRow[]>;
+  /**
+   * Writes a slot's player set, its tiers and each placed row's valuation, all or none. False, and
+   * nothing written, when the slot holds one already: a set is never written twice.
+   */
+  writeSet(input: { slot: ValuedSlot; tiers: readonly SportEventSlotTierDefinition[]; placements: readonly PlayerSetPlacement[] }): Promise<boolean>;
 }
 
 /** Which participant a result row names: its id, or a feed id one of its provider mappings holds. Never a name (#2114). */

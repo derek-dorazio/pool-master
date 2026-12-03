@@ -37,7 +37,7 @@ const SETTLE_AT = new Date('2026-05-04T23:00:00.000Z');
 function statusChanged(from: SportEventStatus, to: SportEventStatus, overrides: Partial<SportEventStatusChanged> = {}): SportEventStatusChanged {
   return {
     type: DomainEventType.SPORT_EVENT_STATUS_CHANGED,
-    sportEvent: { id: 'sport-event-1', startDate: START },
+    sportEvent: { id: 'sport-event-1', sportLeagueId: 'sport-league-1', startDate: START },
     from,
     to,
     ...overrides,
@@ -120,6 +120,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
         'tell-leagues-event-cancelled',
         'rebuild-event-leaderboards',
         'refresh-released-event-status',
+        'build-player-tier-sets-on-release',
       ],
       SPORT_EVENT_RESCHEDULED: ['tell-leagues-event-rescheduled', 'reopen-rescheduled-event-contests'],
       SPORT_EVENT_RESULTS_CHANGED: ['rebuild-leaderboards-for-changed-results'],
@@ -147,7 +148,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       GAME_PLAYER_STATS_CHANGED: ['score-changed-game-players'],
       GAME_PLAYER_SCORES_WRITTEN: ['rate-league-on-scores-written'],
       PLAYER_FIELD_ROWS_WRITTEN: ['rate-league-on-player-field-rows'],
-      PLAYER_RATINGS_WRITTEN: ['score-unscored-rating-games', 'backfill-rating-box-scores'],
+      PLAYER_RATINGS_WRITTEN: ['score-unscored-rating-games', 'backfill-rating-box-scores', 'build-player-tier-sets-on-ratings'],
       CONTEST_RESULTS_CORRECTED: ['rebuild-corrected-contest-leaderboards', 'tell-commissioners-results-corrected'],
     });
   });
@@ -343,7 +344,7 @@ describe('Status bubbling handlers (#2013)', () => {
 
   it('a released event queues one refresh of its status, so it takes up where its slots stand; no other status move does', async () => {
     const released = DOMAIN_EVENT_HANDLERS.SPORT_EVENT_STATUS_CHANGED.find((handler) => handler.key === 'refresh-released-event-status');
-    const moved = (from: SportEventStatus, to: SportEventStatus) => ({ type: DomainEventType.SPORT_EVENT_STATUS_CHANGED, sportEvent: { id: 'event-1', startDate: new Date('2026-11-28T00:00:00.000Z') }, from, to } as const);
+    const moved = (from: SportEventStatus, to: SportEventStatus) => ({ type: DomainEventType.SPORT_EVENT_STATUS_CHANGED, sportEvent: { id: 'event-1', sportLeagueId: 'sport-league-1', startDate: new Date('2026-11-28T00:00:00.000Z') }, from, to } as const);
 
     expect(released?.when?.(moved(SportEventStatus.DRAFT, SportEventStatus.SCHEDULED))).toBe(true);
     expect(released?.when?.(moved(SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS))).toBe(false);
@@ -470,6 +471,28 @@ describe('The rating box score backfill handler (#2029)', () => {
       dedupeKey: 'BACKFILL_RATING_BOX_SCORES:league-1',
     })]);
     expect(await backfillMissing.jobs(written(null), { queue, sportEventChanged: NOBODY_TOLD })).toEqual([]);
+  });
+});
+
+describe('The player tier set handlers (#2030)', () => {
+  const onRelease = expectDefined(DOMAIN_EVENT_HANDLERS.SPORT_EVENT_STATUS_CHANGED.find((handler) => handler.key === 'build-player-tier-sets-on-release'), 'handler');
+  const onRatings = expectDefined(DOMAIN_EVENT_HANDLERS.PLAYER_RATINGS_WRITTEN.find((handler) => handler.key === 'build-player-tier-sets-on-ratings'), 'handler');
+  const context = () => ({ queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
+  const build = { type: BackgroundJobType.BUILD_PLAYER_TIER_SETS, payload: { sportLeagueId: 'league-1' }, dedupeKey: 'BUILD_PLAYER_TIER_SETS:league-1' };
+
+  it('an event released queues one build of its league\'s due player sets; no other status move does', async () => {
+    const moved = (from: SportEventStatus, to: SportEventStatus) => ({ type: DomainEventType.SPORT_EVENT_STATUS_CHANGED, sportEvent: { id: 'event-1', sportLeagueId: 'league-1', startDate: START }, from, to } as const);
+
+    expect(onRelease.when?.(moved(SportEventStatus.DRAFT, SportEventStatus.SCHEDULED))).toBe(true);
+    expect(onRelease.when?.(moved(SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS))).toBe(false);
+    expect(await onRelease.jobs(moved(SportEventStatus.DRAFT, SportEventStatus.SCHEDULED), context())).toEqual([expect.objectContaining(build)]);
+  });
+
+  it('a league\'s players rated again queue one build of its due player sets, held to one waiting per league', async () => {
+    const written = { type: DomainEventType.PLAYER_RATINGS_WRITTEN, sportLeagueId: 'league-1', unscoredGames: [], missingHistoryProviderCode: null } as const;
+
+    expect(onRatings.when).toBeUndefined();
+    expect(await onRatings.jobs(written, context())).toEqual([expect.objectContaining(build)]);
   });
 });
 
@@ -869,6 +892,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `SPORT_EVENT_STATUS_CHANGED` | `tell-leagues-event-cancelled` | `CONTEST_EVENT_CHANGED_EMAILS` |',
       '| `SPORT_EVENT_STATUS_CHANGED` | `rebuild-event-leaderboards` | `REBUILD_LEADERBOARDS` |',
       '| `SPORT_EVENT_STATUS_CHANGED` | `refresh-released-event-status` | `REFRESH_EVENT_STATUS` |',
+      '| `SPORT_EVENT_STATUS_CHANGED` | `build-player-tier-sets-on-release` | `BUILD_PLAYER_TIER_SETS` |',
       '| `SPORT_EVENT_RESCHEDULED` | `tell-leagues-event-rescheduled` | `CONTEST_EVENT_CHANGED_EMAILS` |',
       '| `SPORT_EVENT_RESCHEDULED` | `reopen-rescheduled-event-contests` | `REOPEN_EVENT_CONTESTS` |',
       '| `SPORT_EVENT_RESULTS_CHANGED` | `rebuild-leaderboards-for-changed-results` | `REBUILD_LEADERBOARDS` |',
@@ -904,6 +928,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `PLAYER_FIELD_ROWS_WRITTEN` | `rate-league-on-player-field-rows` | `RATE_LEAGUE_PLAYERS` |',
       '| `PLAYER_RATINGS_WRITTEN` | `score-unscored-rating-games` | `SCORE_GAME_PLAYERS` |',
       '| `PLAYER_RATINGS_WRITTEN` | `backfill-rating-box-scores` | `BACKFILL_RATING_BOX_SCORES` |',
+      '| `PLAYER_RATINGS_WRITTEN` | `build-player-tier-sets-on-ratings` | `BUILD_PLAYER_TIER_SETS` |',
       '| `CONTEST_RESULTS_CORRECTED` | `rebuild-corrected-contest-leaderboards` | `REBUILD_LEADERBOARDS` |',
       '| `CONTEST_RESULTS_CORRECTED` | `tell-commissioners-results-corrected` | `CONTEST_RESULTS_CORRECTED_EMAILS` |',
       DOMAIN_EVENT_TABLE_END,

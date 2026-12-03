@@ -1,0 +1,183 @@
+import { expect } from '@jest/globals';
+import type { PlayerSetPlacement, PlayerSetRow, ValuedSlot, SportEventSlotTierDefinition } from '@poolmaster/shared/db';
+import {
+  FieldOrderBasis,
+  MatchSideOutcome,
+  MatchStatus,
+  PlatformTierProfileLastTier,
+  SeasonSlotStatus,
+  SportEventStatus,
+  TierProfileType,
+  ValuationSource,
+  type PlatformTierProfile,
+  type SportEvent,
+  type SportEventTierSlot,
+} from '@poolmaster/shared/domain';
+import { PlayerTierSetService, type PlayerTierSetServiceDeps } from '../../../packages/core-api/src/modules/events/player-tier-set-service';
+import { buildSportLeague } from '../../factories';
+
+// The one builder of a league's player tier sets (#2030): which slots it builds, who is in each
+// set, and the order and tiers they take. What the writes do in Postgres is asserted in
+// player-tier-sets.integration.
+
+const PROFILE: PlatformTierProfile = {
+  id: 'profile-stars',
+  code: 'CLUTCH_CARD_STARS',
+  name: '6 tiers of 5, by rating',
+  description: 'Equal groups by player rating.',
+  type: TierProfileType.EQUAL_GROUPS,
+  tierCount: 2,
+  tierSize: 2,
+  lastTier: PlatformTierProfileLastTier.ALL_REMAINING,
+  lastTierMax: null,
+  sources: [FieldOrderBasis.RATING],
+  createdAt: new Date('2026-01-01T00:00:00.000Z'),
+  updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+};
+
+const EVENT = { id: 'event-1', sportLeagueId: 'league-1', status: SportEventStatus.SCHEDULED } as SportEvent;
+
+function slot(id: string, seasonSlotStatus: SeasonSlotStatus, holdsPlayerSet = true): SportEventTierSlot {
+  return { id, sportEventId: EVENT.id, seasonSlotId: `season-${id}`, slotDefinitionId: `definition-${id}`, seasonSlotStatus, holdsTierSet: false, isTierSetSlot: false, holdsPlayerSet, tierLayout: null, pricing: null };
+}
+
+/** A player of a team, as the event's field holds them. */
+function player(participantId: string, team: string): PlayerSetRow {
+  return { sportEventParticipantId: `row-${participantId}`, participantId, teamSportEventParticipantId: team };
+}
+
+/** A completed match of the slot `slotId` that `winner` won over `loser`. */
+function decided(slotId: string, winner: string, loser: string) {
+  return {
+    id: `match-${winner}-${loser}`,
+    status: MatchStatus.COMPLETED,
+    slot: { seasonSlotId: `season-${slotId}` },
+    sides: [
+      { sideNumber: 1, sportEventParticipantId: winner, outcome: MatchSideOutcome.WON, spread: null },
+      { sideNumber: 2, sportEventParticipantId: loser, outcome: MatchSideOutcome.LOST, spread: null },
+    ],
+  };
+}
+
+interface Setup {
+  league?: 'missing';
+  sources?: PlatformTierProfile['sources'];
+  logged?: string[];
+  profileId?: string | null;
+  slots?: SportEventTierSlot[];
+  built?: string[];
+  players?: PlayerSetRow[];
+  matches?: unknown[];
+  ratings?: Record<string, number>;
+  writes?: boolean;
+}
+
+function serviceOver(setup: Setup = {}) {
+  const written: Array<{ slot: ValuedSlot; tiers: readonly SportEventSlotTierDefinition[]; placements: readonly PlayerSetPlacement[] }> = [];
+  const deps: PlayerTierSetServiceDeps = {
+    sportLeagues: { findById: async () => (setup.league === 'missing' ? null : buildSportLeague({ id: 'league-1', playerPlatformTierProfileId: setup.profileId === undefined ? PROFILE.id : setup.profileId })) },
+    platformTierProfiles: { findById: async (id) => (id === PROFILE.id ? { ...PROFILE, sources: setup.sources ?? PROFILE.sources } : null) },
+    sportEvents: { findAll: async () => [EVENT] },
+    tiers: { findTierSlots: async () => new Map([[EVENT.id, setup.slots ?? [slot('wild-card', SeasonSlotStatus.SCHEDULED)]]]) },
+    playerSets: {
+      findBuiltSlotIds: async () => new Set(setup.built ?? []),
+      findActivePlayerRows: async () => setup.players ?? [],
+      writeSet: async (input) => {
+        written.push(input);
+        return setup.writes ?? true;
+      },
+    },
+    matches: { findBySportEvent: async () => (setup.matches ?? []) as never },
+    participants: { findByIds: async (ids) => ids.map((id) => ({ id, name: `Player ${id}` })) as never },
+    ratings: { findFieldRatings: async () => new Map(Object.entries(setup.ratings ?? {})) },
+    logger: { info: (_context: object, message: string) => setup.logged?.push(message), warn: (_context: object, message: string) => setup.logged?.push(message) } as never,
+  };
+  return { service: new PlayerTierSetService(deps), written };
+}
+
+describe('PlayerTierSetService.buildDue', () => {
+  it('builds the first slot\'s set of a released event: players best-rated first, two to a tier, the last tier taking everyone left', async () => {
+    const { service, written } = serviceOver({
+      players: [player('a', 'team-1'), player('b', 'team-1'), player('c', 'team-2'), player('d', 'team-2'), player('e', 'team-3')],
+      ratings: { a: 10, b: 30, c: 20, d: 50, e: 40 },
+    });
+
+    expect(await service.buildDue('league-1')).toEqual({ sportEventSlotIds: ['wild-card'] });
+    expect(written[0]?.tiers).toEqual([{ tierKey: 'tier-1', tierNumber: 1 }, { tierKey: 'tier-2', tierNumber: 2 }]);
+    expect(written[0]?.placements.map(({ sportEventParticipantId, tierNumber, tierOrderIndex }) => [sportEventParticipantId, tierNumber, tierOrderIndex])).toEqual([
+      ['row-d', 1, 1],
+      ['row-e', 1, 2],
+      ['row-b', 2, 3],
+      ['row-c', 2, 4],
+      ['row-a', 2, 5],
+    ]);
+    expect(written[0]?.placements.every((placement) => placement.source === ValuationSource.AUTO_RATING)).toBe(true);
+  });
+
+  it('leaves out the players of a team knocked out in an earlier slot, and keeps a team on a bye', async () => {
+    const { service, written } = serviceOver({
+      slots: [slot('wild-card', SeasonSlotStatus.COMPLETED), slot('divisional', SeasonSlotStatus.SCHEDULED)],
+      built: ['wild-card'],
+      // team-1 beat team-2 in the Wild Card round; team-3 had a bye.
+      matches: [decided('wild-card', 'team-1', 'team-2')],
+      players: [player('a', 'team-1'), player('c', 'team-2'), player('e', 'team-3')],
+      ratings: { a: 10, c: 20, e: 40 },
+    });
+
+    expect(await service.buildDue('league-1')).toEqual({ sportEventSlotIds: ['divisional'] });
+    expect(written[0]?.placements.map((placement) => placement.sportEventParticipantId)).toEqual(['row-e', 'row-a']);
+  });
+
+  it('builds nothing for a league with no player tier profile', async () => {
+    const { service, written } = serviceOver({ profileId: null, players: [player('a', 'team-1')], ratings: { a: 1 } });
+
+    expect(await service.buildDue('league-1')).toEqual({ sportEventSlotIds: [] });
+    expect(written).toEqual([]);
+  });
+
+  it('builds no set when no player of a team still in is on the field, or none of them has a rating', async () => {
+    const empty = serviceOver();
+    const unrated = serviceOver({ players: [player('a', 'team-1')] });
+
+    expect([await empty.service.buildDue('league-1'), await unrated.service.buildDue('league-1')]).toEqual([{ sportEventSlotIds: [] }, { sportEventSlotIds: [] }]);
+    expect([...empty.written, ...unrated.written]).toEqual([]);
+  });
+
+  it('reports no set for a slot another run wrote first', async () => {
+    const { service, written } = serviceOver({ players: [player('a', 'team-1')], ratings: { a: 1 }, writes: false });
+
+    expect(await service.buildDue('league-1')).toEqual({ sportEventSlotIds: [] });
+    expect(written).toHaveLength(1);
+  });
+
+  it('fails loudly when the league names a player tier profile that does not exist', async () => {
+    const { service } = serviceOver({ profileId: 'profile-gone' });
+
+    await expect(service.buildDue('league-1')).rejects.toThrow('Player tier profile profile-gone of sport league league-1 was not found.');
+  });
+
+  it('builds nothing for a sport league that is gone', async () => {
+    const { service, written } = serviceOver({ league: 'missing' });
+
+    expect(await service.buildDue('league-1')).toEqual({ sportEventSlotIds: [] });
+    expect(written).toEqual([]);
+  });
+
+  it('reads no ratings for a profile that orders by odds, and builds no set when no player has odds; it logs why', async () => {
+    const logged: string[] = [];
+    const { service, written } = serviceOver({ sources: [FieldOrderBasis.ODDS], players: [player('a', 'team-1')], ratings: { a: 1 }, logged });
+
+    expect(await service.buildDue('league-1')).toEqual({ sportEventSlotIds: [] });
+    expect(written).toEqual([]);
+    expect(logged).toEqual(['Built no player tier set: no player of a team still in has a value its profile orders by']);
+  });
+
+  it('logs each set it builds, and each it leaves to the run that wrote it first', async () => {
+    const built: string[] = [];
+    const lost: string[] = [];
+    await serviceOver({ players: [player('a', 'team-1')], ratings: { a: 1 }, logged: built }).service.buildDue('league-1');
+    await serviceOver({ players: [player('a', 'team-1')], ratings: { a: 1 }, logged: lost, writes: false }).service.buildDue('league-1');
+
+    expect([built, lost]).toEqual([['Built a player tier set'], ['Left a player tier set another run built first']]);
+  });
+});

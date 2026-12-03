@@ -1,25 +1,26 @@
-import { SeasonSlotStatus, ContestType, SportEventStatus, TemplateCoverageMode } from './enums';
+import { SeasonSlotStatus, ContestType, SportEventStatus, TemplateCoverageMode, TierSetKind } from './enums';
 import type { SportEventTierSlot } from './sport-catalog-types';
 
 /**
- * Whether a contest of each contest type picks from its event's tier set (#2044): a tiered roster
- * by tier, a budget pick by price. The other types read no tiers or prices.
+ * Which tier set a contest of each contest type picks from (#2044, #2030): a tiered roster by tier
+ * and a budget pick by price from its slot's FIELD set (teams, or individuals), a Clutch Card one
+ * player a tier from its slot's PLAYER set. Null for a type that reads no tiers or prices.
  */
-const READS_TIER_SET_BY_CONTEST_TYPE = {
-  [ContestType.TIERED]: true,
-  [ContestType.BUDGET_PICK]: true,
-  [ContestType.RANDOM_DRAW]: false,
-  [ContestType.PICK_EM]: false,
-  [ContestType.BRACKET]: false,
-  [ContestType.SURVIVOR]: false,
-  [ContestType.SQUARES]: false,
-  // Its tiers are of players, built with the contest (#2030); until then no setup reads a tier set.
-  [ContestType.CLUTCH_CARD]: false,
-} as const satisfies Readonly<Record<ContestType, boolean>>;
+const TIER_SET_KIND_BY_CONTEST_TYPE = {
+  [ContestType.TIERED]: TierSetKind.FIELD,
+  [ContestType.BUDGET_PICK]: TierSetKind.FIELD,
+  [ContestType.RANDOM_DRAW]: null,
+  [ContestType.PICK_EM]: null,
+  [ContestType.BRACKET]: null,
+  [ContestType.SURVIVOR]: null,
+  [ContestType.SQUARES]: null,
+  [ContestType.CLUTCH_CARD]: TierSetKind.PLAYER,
+} as const satisfies Readonly<Record<ContestType, TierSetKind | null>>;
 
-/** The contest types whose contests pick from a tier set, from `READS_TIER_SET_BY_CONTEST_TYPE`. */
-export const TIER_SET_CONTEST_TYPES: readonly ContestType[] = Object.values(ContestType)
-  .filter((contestType) => READS_TIER_SET_BY_CONTEST_TYPE[contestType]);
+/** The contest types whose contests pick from a tier set of `kind`, from `TIER_SET_KIND_BY_CONTEST_TYPE`. */
+export function tierSetContestTypes(kind: TierSetKind): ContestType[] {
+  return Object.values(ContestType).filter((contestType) => TIER_SET_KIND_BY_CONTEST_TYPE[contestType] === kind);
+}
 
 /**
  * Whether a contest of a template with each coverage may start at any slot the template lists
@@ -33,7 +34,7 @@ const STARTS_AT_EACH_LISTED_SLOT_BY_COVERAGE = {
   [TemplateCoverageMode.FROM_SLOT]: true,
 } as const satisfies Readonly<Record<TemplateCoverageMode, boolean>>;
 
-/** An active tiered or budget template that lists a slot (`TIER_SET_CONTEST_TYPES`), as the tier-set rule reads it. */
+/** An active template that lists a slot and picks from one of its tier sets (`tierSetContestTypes`), as the tier-set rules read it. */
 export interface TierSetTemplateListing {
   templateId: string;
   coverageMode: TemplateCoverageMode;
@@ -49,21 +50,41 @@ export interface TierSetSlotChoice {
 }
 
 /**
- * Which slots, in play order, active templates give a tier set (#2044): every slot a contest of an
- * active tiered or budget template of its league may start at, as that template's coverage allows
+ * Which slots, in play order, the listings `templatesOf` reads give a set (#2044): every slot a
+ * contest of one of those templates may start at, as its coverage allows
  * (`STARTS_AT_EACH_LISTED_SLOT_BY_COVERAGE`): each listed slot for a template covering one slot or
  * a slot onwards, the first of the event's listed slots for a template covering them all. Empty
- * when no such template lists any.
+ * when none lists any.
  */
-function listedTierSetSlots<Slot extends TierSetSlotChoice>(slotsInPlayOrder: readonly Slot[]): Slot[] {
+function startingSlots<Slot>(slotsInPlayOrder: readonly Slot[], templatesOf: (slot: Slot) => readonly TierSetTemplateListing[]): Slot[] {
   const firstListing = new Map<string, Slot>();
   for (const slot of slotsInPlayOrder) {
-    for (const template of slot.tierSetTemplates) {
+    for (const template of templatesOf(slot)) {
       if (!firstListing.has(template.templateId)) firstListing.set(template.templateId, slot);
     }
   }
-  return slotsInPlayOrder.filter((slot) => slot.tierSetTemplates.some((template) =>
+  return slotsInPlayOrder.filter((slot) => templatesOf(slot).some((template) =>
     STARTS_AT_EACH_LISTED_SLOT_BY_COVERAGE[template.coverageMode] || firstListing.get(template.templateId) === slot));
+}
+
+/** The slots the active tiered or budget templates give a FIELD set (`startingSlots`). */
+function listedTierSetSlots<Slot extends TierSetSlotChoice>(slotsInPlayOrder: readonly Slot[]): Slot[] {
+  return startingSlots(slotsInPlayOrder, (slot) => slot.tierSetTemplates);
+}
+
+/** A slot as the player-set rule reads it (#2030): the active templates that pick players from a tier set and list it. */
+export interface PlayerSetSlotChoice {
+  playerSetTemplates: readonly TierSetTemplateListing[];
+}
+
+/**
+ * Which of an event's slots, in play order, hold a player tier set (#2030): every slot a contest of
+ * an active template picking players from a set (`tierSetContestTypes(PLAYER)`) may start at
+ * (`startingSlots`). Unlike a FIELD set there is no fallback slot: a player set is built only for a
+ * template that reads it. The one rule for which slots hold a player set.
+ */
+export function choosePlayerSetSlots<Slot extends PlayerSetSlotChoice>(slotsInPlayOrder: readonly Slot[]): Slot[] {
+  return startingSlots(slotsInPlayOrder, (slot) => slot.playerSetTemplates);
 }
 
 /**
@@ -131,4 +152,30 @@ export function contestTierSetSlot<Slot extends Pick<SportEventTierSlot, 'holdsT
 ): Slot | undefined {
   return slotsInPlayOrder.find((slot) => slot.holdsTierSet && coveredSlotDefinitionIds.includes(slot.slotDefinitionId))
     ?? tierSetSlotOf(slotsInPlayOrder);
+}
+
+/** The event statuses a player set is built in (#2030): released and not over or cancelled. */
+export const PLAYER_SET_EVENT_STATUSES: readonly SportEventStatus[] = [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS];
+
+/**
+ * Which of an event's player-set slots (`holdsPlayerSet`), in play order, are due a player set
+ * now (#2030, plan §8): the event is released and still to finish, the slot has not started and has
+ * no set yet (`built`, the slots that hold one), and the teams still in entering it are known: it is
+ * the event's first slot, or the slot just before it has COMPLETED. A set once built is kept as it
+ * is, so a slot that holds one is never due again. The one rule for when a player set is built.
+ */
+export function duePlayerSetSlots<Slot extends Pick<SportEventTierSlot, 'id' | 'holdsPlayerSet' | 'seasonSlotStatus'>>(
+  event: { status: SportEventStatus },
+  slotsInPlayOrder: readonly Slot[],
+  built: ReadonlySet<string>,
+): Slot[] {
+  if (!PLAYER_SET_EVENT_STATUSES.includes(event.status)) return [];
+  const due: Slot[] = [];
+  let before: Slot | undefined;
+  for (const slot of slotsInPlayOrder) {
+    const fieldKnown = before === undefined || before.seasonSlotStatus === SeasonSlotStatus.COMPLETED;
+    if (slot.holdsPlayerSet && !built.has(slot.id) && slot.seasonSlotStatus === SeasonSlotStatus.SCHEDULED && fieldKnown) due.push(slot);
+    before = slot;
+  }
+  return due;
 }

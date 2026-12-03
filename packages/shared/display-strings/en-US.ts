@@ -562,6 +562,10 @@ export const enUS = {
       AUTO_RATING: 'Auto rating',
       MANUAL: 'Manual',
     },
+    TierSetKind: {
+      FIELD: 'Team tiers',
+      PLAYER: 'Player tiers',
+    },
     FieldValueSetBy: {
       AUTO: 'Auto',
       MANUAL: 'Manual',
@@ -887,6 +891,7 @@ export const enUS = {
       SYNC_EVENT_BOX_SCORES: 'Box scores',
       RATE_LEAGUE_PLAYERS: 'Player ratings',
       BACKFILL_RATING_BOX_SCORES: 'Box scores for player ratings',
+      BUILD_PLAYER_TIER_SETS: 'Player tiers',
     },
     BackgroundJobKind: {
       SYNC: 'Sync',
@@ -1055,6 +1060,7 @@ export const enUS = {
     CLIENT_LOG_RATE_LIMITED: 'Too many log entries. Wait a minute and try again.',
     CONTEST_BRACKET_SINGLE_EVENT: 'A bracket contest covers exactly one event.',
     CONTEST_BUDGET_FIELD_OUT_OF_RANGE: 'A budget setting is out of range.',
+    CONTEST_CLUTCH_CARD_SINGLE_EVENT: 'A Clutch Card covers exactly one event.',
     CONTEST_BUDGET_SALARY_CAP_MISMATCH: 'The salary cap does not match the event\'s prices.',
     CONTEST_BUDGET_UNFILLABLE: 'No lineup can be filled under this salary cap.',
     CONTEST_COVERAGE_NO_LISTED_SLOT: 'This event has none of the rounds this contest type covers.',
@@ -1253,6 +1259,7 @@ export const enUS = {
     PLATFORM_TIER_PROFILE_IN_USE: 'This tier profile is in use, so it cannot be deleted.',
     PLATFORM_TIER_PROFILE_NAME_TAKEN: 'A tier profile already uses that name.',
     PLATFORM_TIER_PROFILE_NOT_FOUND: 'Tier profile not found.',
+    PLAYER_TIER_PROFILE_NOT_BY_RATING: 'A player tier profile must order players by rating first.',
     PROFILE_FIRST_SOURCES_DIFFER: 'The tier profile and the pricing profile must start with the same order source.',
     PROFILE_RATE_LIMITED: 'Too many requests. Wait a minute and try again.',
     PROVIDER_LEAGUE_NOT_FOUND: 'Provider league not found.',
@@ -1413,6 +1420,9 @@ export const enUS = {
     },
     CONTEST_DRAW_FIELD_OUT_OF_RANGE: {
       contestSetup: 'More scores count than the draw deals each entry. Lower Scores that count, or deal more per entry.',
+    },
+    CONTEST_CLUTCH_CARD_SINGLE_EVENT: {
+      contestSetup: 'A Clutch Card picks one playoff’s players, so it can’t take another event.',
     },
     CONTEST_DRAW_SINGLE_EVENT: {
       contestSetup: 'A sweepstakes deals one event’s field, so it can’t take another event.',
@@ -1785,6 +1795,10 @@ export const enUS = {
     },
   },
   tierProfile: {
+    CLUTCH_CARD_STARS: {
+      name: '6 tiers of 5, by rating',
+      description: 'Players are ranked by their rating, then split into six tiers of five; the last tier takes everyone left.',
+    },
     PLAYOFF_SEEDS_1_4_REST: {
       name: 'Playoff seeds: 1, 2-4, 5+',
       description: 'Tier 1 is the 1 seeds, tier 2 the 2 to 4 seeds, and tier 3 every other playoff team.',

@@ -30,6 +30,7 @@ import {
   PrismaSportLeagueRepository,
   PrismaSportRepository,
   PrismaPlatformTierProfileRepository,
+  PrismaPlayerTierSetRepository,
 } from '../../adapters';
 import { StrokePlayResultService } from '../scoring-families/stroke-play/stroke-play-result-service';
 import type { GameScoreWriterDeps } from '../scoring-families/head-to-head/game-score-writer';
@@ -57,6 +58,7 @@ import { PrismaSlotStatusRepository } from '../../adapters/prisma-slot-status-re
 import { SettledSlotCorrections } from '../scoring-families/settled-slot-corrections';
 import { BracketSeatService } from './bracket-seat-service';
 import { SportEventTierService } from './sport-event-tier-service';
+import { PlayerTierSetService } from './player-tier-set-service';
 
 export function createSportEventTierService(prisma: PrismaClient, logger?: FastifyBaseLogger): SportEventTierService {
   return new SportEventTierService({
@@ -68,6 +70,21 @@ export function createSportEventTierService(prisma: PrismaClient, logger?: Fasti
     participants: new PrismaParticipantRepository(prisma),
     platformTierProfiles: new PrismaPlatformTierProfileRepository(prisma),
     platformPricingProfiles: new PrismaPlatformPricingProfileRepository(prisma),
+    ratings: new PrismaPlayerRatingRepository(prisma),
+    logger,
+  });
+}
+
+/** The builder of a league's due player tier sets (#2030), run by the BUILD_PLAYER_TIER_SETS job. */
+export function createPlayerTierSetService(prisma: PrismaClient, logger?: FastifyBaseLogger): PlayerTierSetService {
+  return new PlayerTierSetService({
+    sportLeagues: new PrismaSportLeagueRepository(prisma),
+    platformTierProfiles: new PrismaPlatformTierProfileRepository(prisma),
+    sportEvents: new PrismaSportEventRepository(prisma),
+    tiers: new PrismaSportEventSlotTierRepository(prisma),
+    playerSets: new PrismaPlayerTierSetRepository(prisma),
+    matches: new PrismaSportEventRoundMatchRepository(prisma),
+    participants: new PrismaParticipantRepository(prisma),
     ratings: new PrismaPlayerRatingRepository(prisma),
     logger,
   });

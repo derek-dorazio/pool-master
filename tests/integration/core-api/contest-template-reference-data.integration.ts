@@ -17,7 +17,8 @@ import {
   knockoutRoundPoints,
   ScoringDefinition,
   getTieredRosterSize,
-  placeInRanges,
+  placeByLayout,
+  TierProfileType,
   templateCoverageProblem,
   type ContestRoundCoverage,
   type ContestScoring,
@@ -1437,7 +1438,7 @@ describe('Seeded knockout templates follow the template review (#2164)', () => {
     const seeds = Array.from({ length: seedCount }, (_, index) => index + 1);
 
     expect([profile.type, profile.sources.map((source) => source.basis)]).toEqual(['RANGES', ['SEED', 'ODDS', 'RANKING']]);
-    expect(placeInRanges(profile.ranges, profile.ranges.length, seeds).map((index) => (index === null ? null : index + 1))).toEqual(tiers);
+    expect(placeByLayout({ type: TierProfileType.RANGES, ranges: profile.ranges }, profile.ranges.length, seeds).tierIndexes.map((index) => (index === null ? null : index + 1))).toEqual(tiers);
   });
 
   it('names no template "Quick pick": random draw is Sweepstakes on screen (#2174)', async () => {
