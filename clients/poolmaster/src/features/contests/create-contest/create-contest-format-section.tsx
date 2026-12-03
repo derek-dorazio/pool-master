@@ -1,4 +1,5 @@
 import { formatContestTypeName, ContestType, type SportDefinition, sportVocabulary } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { ContestConfigTemplateDto, ContestOfferingDto } from '@/lib/api';
 import { ChoiceCard, ChoiceCardText, FormSection, Text, formatDateDisplay, useDisplayPreferences } from '@/features/shared/ui';
 import { formatChoicesFor, type CreatableContestType } from './create-contest-helpers';
@@ -15,7 +16,7 @@ function OfferingCoverage({ offering }: { offering: CoveredOffering }) {
     <span className="min-w-0 flex-1">
       <Text size="inherit" tone="inherit" weight="semibold">{offering.label}</Text>
       {dates === null ? null : (
-        <Text className="block" variant="caption">{dates[0] === dates[1] ? dates[0] : `${dates[0]} to ${dates[1]}`}</Text>
+        <Text className="block" variant="caption">{dates[0] === dates[1] ? dates[0] : displayString('word.dateRange', { first: dates[0], last: dates[1] })}</Text>
       )}
       {offering.teams.length === 0 ? null : (
         <Text className="block line-clamp-2" variant="caption">{offering.teams.map((team) => team.name).join(', ')}</Text>

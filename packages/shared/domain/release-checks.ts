@@ -39,8 +39,8 @@ export function pairingNeedsSeeds(pairing: SlotPairing): boolean {
 /**
  * The event's next slot still to start (#2049, #2020), or null when none is ahead: of the slots
  * that have not started by the one rule (`hasSeasonSlotStarted`), the one starting earliest, the
- * first of them in the order given on a tie. A cancelled slot, and one with no start yet (a playoff
- * round the sync has not placed), is no next slot.
+ * first of them in play order on a tie, so callers pass the slots in play order. A cancelled slot,
+ * and one with no start yet (a playoff round the sync has not placed), is no next slot.
  */
 export function slotToStartNext<Slot extends SeasonSlotStartTiming>(
   slots: readonly Slot[],

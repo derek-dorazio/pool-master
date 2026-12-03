@@ -347,7 +347,8 @@ export interface SportEventRepository {
   countTiers(sportEventSlotIds: readonly string[]): Promise<Map<string, number>>;
   /**
    * The Season slots each event covers (#2004), in play order, for each id asked about (empty
-   * where none), in a fixed number of reads however many events.
+   * where none), in a fixed number of reads however many events. Callers rely on play order:
+   * `slotToStartNext` breaks a tie in start time by it.
    */
   findSlots(sportEventIds: readonly string[]): Promise<Map<string, SportLeagueSeasonSlot[]>>;
   /**

@@ -141,7 +141,10 @@ export interface ContestCreateSportEventReader {
   ): Promise<ContestCreateSportEventState | null>;
   /** The states of the events found among `sportEventIds`, read together whatever their number (#1355). */
   findByIds(sportEventIds: readonly string[]): Promise<ContestCreateSportEventState[]>;
-  /** Each event's Season slots, in play order, read together whatever their number (#2020). */
+  /**
+   * Each event's Season slots in play order, read together whatever their number (#2020). Play order
+   * matters: `slotToStartNext` breaks a tie in start time by it.
+   */
   findSlots(sportEventIds: readonly string[]): Promise<Map<string, SportLeagueSeasonSlot[]>>;
   /** The prices of the event's active golfers, in whole dollars; unpriced golfers are left out. */
   findActiveFieldPrices(sportEventId: string): Promise<number[]>;

@@ -8,6 +8,7 @@ import {
   type SportDefinition,
   sportVocabulary,
 } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/shared/display-strings';
 import { Link } from 'react-router';
 import type { SportEventDto } from '@/lib/api';
 import { buildLeagueAdminPlanPath } from '@/features/leagues/league-routing';
@@ -77,7 +78,7 @@ function SportPicker({ onChange, sports, value }: { onChange: (sport: Sport) => 
 
 /** An event under way, and its next slot still to start when the API names one: "Under way · Super Bowl next". */
 function underWayLabel(nextSlotName: string | null | undefined) {
-  return nextSlotName ? `Under way · ${nextSlotName} next` : 'Under way';
+  return nextSlotName ? displayString('word.underWayNext', { slot: nextSlotName }) : displayString('word.underWay');
 }
 
 /**
