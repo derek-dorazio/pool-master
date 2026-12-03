@@ -104,13 +104,15 @@ const LAST_SEEDED_YEAR = new Date().getUTCFullYear() - 1;
  * contests share the fixture tour and the year's one cup, or with `cupPerContest` each has a
  * sports league and a cup of its own. With `recurring` the year's Nth contest is on the same
  * event series every year, so each earns a perpetual trophy. Finishes are written as settlement
- * leaves them.
+ * leaves them. With `squares` each contest is a squares contest, which settlement leaves with no
+ * finishes, only its entries.
  */
-async function seedTrophyRoom({ years, contestsPerYear, cupPerContest = false, recurring = false, teams = 2 }: {
+async function seedTrophyRoom({ years, contestsPerYear, cupPerContest = false, recurring = false, squares = false, teams = 2 }: {
   years: number;
   contestsPerYear: number;
   cupPerContest?: boolean;
   recurring?: boolean;
+  squares?: boolean;
   teams?: number;
 }) {
   const prisma = getPrisma();
@@ -145,7 +147,7 @@ async function seedTrophyRoom({ years, contestsPerYear, cupPerContest = false, r
           ...(await contestOnEvents(prisma, [event.id])),
           name: `Final ${String(year)} ${String(index)}`,
           status: ContestStatus.COMPLETED,
-          contestType: ContestType.TIERED,
+          contestType: squares ? ContestType.SQUARES : ContestType.TIERED,
           endsAt,
           settledAt: endsAt,
         },
@@ -155,6 +157,7 @@ async function seedTrophyRoom({ years, contestsPerYear, cupPerContest = false, r
         await prisma.contestEntryStanding.create({
           data: { contestId: contest.id, contestEntryId: entry.id, position: position + 1, scoredPickCount: 4, settledAt: endsAt },
         });
+        if (squares) continue;
         await prisma.contestSquadFinish.create({
           data: {
             leagueId: seeded.league.id, championshipYear: year, squadId: squad.id, contestId: contest.id, place: position + 1, tiedCount: 1,
@@ -332,6 +335,19 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
         commissioner,
       ),
       rowsShown: (response) => okBody(response, ContestResultListResponseSchema).contests.filter((contest) => contest.squadFinish !== null).length,
+    });
+  });
+
+  it("GET a year's final squares contests marked entered for one team: the same statements for 2 contests as for 20", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/history/contests',
+      seed: (contestsPerYear) => seedTrophyRoom({ years: 1, contestsPerYear, squares: true }),
+      call: ({ league, commissioner, squads }) => get(
+        `/api/v1/leagues/${league.id}/history/contests?year=${String(LAST_SEEDED_YEAR)}&finishOf=${expectDefined(squads[0]).id}`,
+        commissioner,
+      ),
+      rowsShown: (response) => okBody(response, ContestResultListResponseSchema).contests
+        .filter((contest) => contest.squadEntered && contest.squadFinish === null).length,
     });
   });
 

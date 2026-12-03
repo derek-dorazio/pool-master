@@ -2920,12 +2920,15 @@ export const CupContestCountOrder = explicitOrder<CupContestCount>({
 /**
  * Whether a contest that went final counts toward the league championship of its year (#837).
  * COUNTED: squads placed and earned points. NOT_COUNTED: its weight is not counted; its places
- * stand but earn nothing. NO_RESULT: nobody placed (every event cancelled).
+ * stand but earn nothing. NO_RESULT: nobody placed (every event cancelled). NOT_IN_CHAMPIONSHIP: a
+ * squares contest, which has winners but never counts (#2022).
  */
 export const ContestResultCount = {
   COUNTED: 'COUNTED',
   NOT_COUNTED: 'NOT_COUNTED',
   NO_RESULT: 'NO_RESULT',
+  /** A squares contest (#2022): it has winners, but no place in the Championship. */
+  NOT_IN_CHAMPIONSHIP: 'NOT_IN_CHAMPIONSHIP',
 } as const;
 export type ContestResultCount = (typeof ContestResultCount)[keyof typeof ContestResultCount];
 /** The order the values are declared in. */
@@ -2933,6 +2936,7 @@ export const ContestResultCountOrder = explicitOrder<ContestResultCount>({
   [ContestResultCount.COUNTED]: 0,
   [ContestResultCount.NOT_COUNTED]: 1,
   [ContestResultCount.NO_RESULT]: 2,
+  [ContestResultCount.NOT_IN_CHAMPIONSHIP]: 3,
 });
 
 /**

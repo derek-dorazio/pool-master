@@ -65,6 +65,10 @@ export interface ChampionshipRepository {
   countUnfinishedContestsByYear(leagueId: string): Promise<ReadonlyMap<number, number>>;
   /** The league's completed contests of one championship year, or those named (#837, #2021). */
   findFinalContests(leagueId: string, filter: FinalContestFilter): Promise<FinalContest[]>;
+  /** How many entries each contest named has (#2022), keyed by contest id; a contest with none is left out. */
+  countContestEntries(contestIds: readonly string[]): Promise<ReadonlyMap<string, number>>;
+  /** The contests named that the squad has an entry in, placed or not (#2022: a team's Past contests), each once. */
+  findEnteredContestIds(squadId: string, contestIds: readonly string[]): Promise<string[]>;
   /** The league's completed contests of exactly one event, with the slot definitions it covers (#874, #2010). */
   findSeriesContests(leagueId: string): Promise<SeriesContest[]>;
 }
