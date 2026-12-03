@@ -37,22 +37,33 @@ export function pairingNeedsSeeds(pairing: SlotPairing): boolean {
 }
 
 /**
- * When the event's next slot still to start starts (#2049), or null when none is ahead: the
- * earliest start of the slots that have not started by the one rule (`hasSeasonSlotStarted`). A
- * cancelled slot, and one with no start yet (a playoff round the sync has not placed), is no next
- * slot.
+ * The event's next slot still to start (#2049, #2020), or null when none is ahead: of the slots
+ * that have not started by the one rule (`hasSeasonSlotStarted`), the one starting earliest, the
+ * first of them in play order on a tie, so callers pass the slots in play order. A cancelled slot,
+ * and one with no start yet (a playoff round the sync has not placed), is no next slot.
  */
+export function slotToStartNext<Slot extends SeasonSlotStartTiming>(
+  slots: readonly Slot[],
+  event: { status: SportEventStatus; startDate: Date | string | null },
+  now: Date,
+): Slot | null {
+  // The slot rule counts a cancelled or unscheduled slot as not started, which is right for a
+  // cutoff; here neither is a slot to start, so both are left out before the rule is asked.
+  return slots.reduce<Slot | null>((soonest, slot) => (
+    slot.status === SeasonSlotStatus.CANCELLED || slot.startsAt === null || hasSeasonSlotStarted(slot, event, now)
+      || (soonest?.startsAt != null && soonest.startsAt.getTime() <= slot.startsAt.getTime())
+      ? soonest
+      : slot
+  ), null);
+}
+
+/** When the event's next slot still to start (`slotToStartNext`) starts, or null when none is ahead. */
 export function nextSlotToStart(
   slots: readonly SeasonSlotStartTiming[],
   event: { status: SportEventStatus; startDate: Date | string | null },
   now: Date,
 ): Date | null {
-  // The slot rule counts a cancelled or unscheduled slot as not started, which is right for a
-  // cutoff; here neither is a slot to start, so both are left out before the rule is asked.
-  const ahead = slots.flatMap((slot) => (
-    slot.status === SeasonSlotStatus.CANCELLED || slot.startsAt === null || hasSeasonSlotStarted(slot, event, now) ? [] : [slot.startsAt.getTime()]
-  ));
-  return ahead.length === 0 ? null : new Date(Math.min(...ahead));
+  return slotToStartNext(slots, event, now)?.startsAt ?? null;
 }
 
 /** One ready check's verdict, which releases it holds when it fails, and the value it was judged on, typed by the check. */
