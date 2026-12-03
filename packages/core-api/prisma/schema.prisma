@@ -1158,14 +1158,14 @@ model LeagueInvitation {
   /// Source: SYSTEM (each acceptance). Write: UPDATED.
   currentUses Int                          @default(0) @map("current_uses")
   /// Who sent it; null once that account is deleted, so the invitation outlives them.
-  /// Source: FK (User). Write: UPDATED.
+  /// Source: FK (User; cleared by SYSTEM when the account is deleted). Write: UPDATED.
   invitedBy   String?                      @map("invited_by") @db.Uuid
   /// Source: SYSTEM (email) | MEMBER (commissioner, link expiry). Write: UPDATED.
   expiresAt   DateTime?                    @map("expires_at") @db.Timestamptz
   /// Source: SYSTEM. Write: ONCE.
   acceptedAt  DateTime?                    @map("accepted_at") @db.Timestamptz
   /// The last account to use it; null once that account is deleted, so a shared link stays usable.
-  /// Source: FK (User; each acceptance). Write: UPDATED.
+  /// Source: FK (User; each acceptance; cleared by SYSTEM when the account is deleted). Write: UPDATED.
   acceptedBy  String?                      @map("accepted_by") @db.Uuid
   createdAt   DateTime                     @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime                     @updatedAt @map("updated_at") @db.Timestamptz
@@ -1302,14 +1302,14 @@ model SquadOwnerInvitation {
   /// Source: SYSTEM (acceptance, a newer invitation replacing it) | MEMBER (revoke). Write: UPDATED.
   status               PrismaSquadOwnerInvitationStatus @default(PENDING)
   /// Who sent it; null once that account is deleted, so the invitation outlives them.
-  /// Source: FK (User). Write: UPDATED.
+  /// Source: FK (User; cleared by SYSTEM when the account is deleted). Write: UPDATED.
   invitedBy            String?                          @map("invited_by") @db.Uuid
   /// Source: SYSTEM. Write: UPDATED.
   expiresAt            DateTime?                        @map("expires_at") @db.Timestamptz
   /// Source: SYSTEM. Write: ONCE.
   acceptedAt           DateTime?                        @map("accepted_at") @db.Timestamptz
   /// Null until accepted, and once the accepting account is deleted.
-  /// Source: FK (User). Write: UPDATED.
+  /// Source: FK (User; cleared by SYSTEM when the account is deleted). Write: UPDATED.
   acceptedBy           String?                          @map("accepted_by") @db.Uuid
   /// The owner the invitee replaces; null for a co-owner invitation, or once that user is deleted.
   /// Source: FK (User; a commissioner replaces an owner). Write: UPDATED.

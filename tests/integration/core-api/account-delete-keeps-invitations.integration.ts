@@ -74,17 +74,27 @@ describe('deleting an account keeps the invitations it sent or used', () => {
     expect((await accept(invitee.headers, emailed.inviteCode)).statusCode).toBe(201);
   });
 
-  it('keeps a pending team owner invitation after its sender deletes their account, naming no sender', async () => {
+  it('keeps a pending team owner invitation acceptable after its sender deletes their account, naming no sender', async () => {
     const { commissioner, leagueId } = await leagueOfItsOwn();
     const sender = await createTestUser({ displayName: 'Former Owner' });
     const squad = await getPrisma().squad.create({ data: { leagueId, createdBy: commissioner.user.id, name: 'Kept Invite Team' } });
+    const email = `owner-${randomUUID()}@integration.test`;
     const ownerInvite = await getPrisma().squadOwnerInvitation.create({
-      data: { leagueId, squadId: squad.id, email: `owner-${randomUUID()}@integration.test`, inviteCode: inviteCode('OWNR'), invitedBy: sender.user.id },
+      data: { leagueId, squadId: squad.id, email, inviteCode: inviteCode('OWNR'), invitedBy: sender.user.id },
     });
 
     await deleteAccount(sender.user.id, sender.user.email);
 
     await expect(getPrisma().squadOwnerInvitation.findUnique({ where: { id: ownerInvite.id }, select: { invitedBy: true, status: true } }))
       .resolves.toEqual({ invitedBy: null, status: 'PENDING' });
+    // The invitee can still take it up, registering with the address it was sent to.
+    const registered = await getApp().inject({
+      method: 'POST',
+      url: '/api/v1/team-invitations/register',
+      payload: { inviteCode: ownerInvite.inviteCode, username: `kept-${randomUUID().slice(0, 8)}`, password: 'CorrectHorse9', firstName: 'Kept', lastName: 'Owner' },
+    });
+    expect(registered.statusCode).toBe(201);
+    const owner = await getPrisma().user.findUniqueOrThrow({ where: { email }, select: { id: true } });
+    await expect(getPrisma().squadMembership.count({ where: { squadId: squad.id, userId: owner.id } })).resolves.toBe(1);
   });
 });
