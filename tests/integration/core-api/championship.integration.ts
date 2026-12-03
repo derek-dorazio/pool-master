@@ -155,6 +155,26 @@ describe('PrismaChampionshipRepository (#863)', () => {
     await expect(repo.findSquadPlaces(league.id, randomUUID())).resolves.toEqual([]);
   });
 
+  it('counts each named contest\'s entries, leaving out one with none, and reads the named contests a team entered once each however many entries it has', async () => {
+    const prisma = getPrisma();
+    const repo = new PrismaChampionshipRepository(getAppPrisma());
+    const { squads, contest } = await seedLeague();
+    const squares = await contest('Squares');
+    const quiet = await contest('Quiet');
+    const unnamed = await contest('Unnamed');
+    const entry = (contestId: string, squadId: string, entryNumber: number) => prisma.contestEntry.create({ data: { contestId, squadId, name: `Entry ${String(entryNumber)}`, entryNumber } });
+    await entry(squares.id, squads.eagles.id, 1);
+    await entry(squares.id, squads.eagles.id, 2);
+    await entry(squares.id, squads.birdies.id, 1);
+    await entry(unnamed.id, squads.eagles.id, 1);
+
+    const counts = await repo.countContestEntries([squares.id, quiet.id]);
+
+    expect([...counts]).toEqual([[squares.id, 3]]);
+    await expect(repo.findEnteredContestIds(squads.eagles.id, [squares.id, quiet.id])).resolves.toEqual([squares.id]);
+    await expect(repo.findEnteredContestIds(squads.birdies.id, [quiet.id])).resolves.toEqual([]);
+  });
+
   it('answers whether the league has a counted finish in a year: not for a year of only NOT_COUNTED finishes, nor another league\'s (#1166)', async () => {
     const repo = new PrismaChampionshipRepository(getAppPrisma());
     const { league, squads, contest } = await seedLeague();

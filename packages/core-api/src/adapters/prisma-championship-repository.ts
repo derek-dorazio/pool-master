@@ -122,6 +122,24 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
     }));
   }
 
+  async countContestEntries(contestIds: readonly string[]): Promise<ReadonlyMap<string, number>> {
+    const rows = await this.prisma.contestEntry.groupBy({
+      by: ['contestId'],
+      where: { contestId: { in: [...contestIds] } },
+      _count: { _all: true },
+    });
+    return new Map(rows.map((row) => [row.contestId, row._count._all]));
+  }
+
+  async findEnteredContestIds(squadId: string, contestIds: readonly string[]): Promise<string[]> {
+    const rows = await this.prisma.contestEntry.findMany({
+      where: { squadId, contestId: { in: [...contestIds] } },
+      distinct: ['contestId'],
+      select: { contestId: true },
+    });
+    return rows.map((row) => row.contestId);
+  }
+
   async findSeriesContests(leagueId: string): Promise<SeriesContest[]> {
     const rows = await this.prisma.contest.findMany({
       where: { leagueId, status: ContestStatus.COMPLETED },

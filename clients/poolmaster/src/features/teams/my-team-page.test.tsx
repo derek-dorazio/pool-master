@@ -326,20 +326,27 @@ describe('My team › Past contests', () => {
     squadFinish: { place: index, tied: false, displayPlace: String(index), points: 100 },
   });
 
-  it('shows the latest three contests the team finished with its place, leaving out ones it was not in, and an All link', async () => {
+  it('shows the latest three contests the team entered, with its place where it placed and none for a squares contest, leaving out ones it was not in, and an All link', async () => {
     primeTeam();
     listContestFinishedYearsMock.mockResolvedValue(apiSuccess({ years: [2026] }));
     listContestResultsMock.mockResolvedValue(apiSuccess({
-      contests: [finished(1), buildContestResult({ contestId: 'not-in', name: 'Masters Tiers' }), finished(2), finished(3), finished(4)],
+      contests: [
+        finished(1),
+        buildContestResult({ contestId: 'not-in', name: 'Masters Tiers' }),
+        buildContestResult({ contestId: 'squares', name: 'Big Game Squares', contestType: 'SQUARES', count: 'NOT_IN_CHAMPIONSHIP', winners: [], squadEntered: true }),
+        finished(2),
+        finished(3),
+      ],
     }));
 
     renderTeamRoutes();
 
     const section = within(await screen.findByTestId('my-team-past-contests'));
     expect(await section.findByTestId('my-team-past-contest-past-1')).toHaveAttribute('href', '/league/BIGDAWGS/contests/past-1');
+    expect(section.getByTestId('my-team-past-contest-squares')).toHaveAttribute('href', '/league/BIGDAWGS/contests/squares');
+    expect(section.queryByTestId('my-team-past-contest-squares-trailing')).not.toBeInTheDocument();
     expect(section.getByTestId('my-team-past-contest-past-2-trailing')).toHaveTextContent('2nd');
-    expect(section.getByTestId('my-team-past-contest-past-3')).toBeInTheDocument();
-    expect(section.queryByTestId('my-team-past-contest-past-4')).not.toBeInTheDocument();
+    expect(section.queryByTestId('my-team-past-contest-past-3')).not.toBeInTheDocument();
     expect(section.queryByTestId('my-team-past-contest-not-in')).not.toBeInTheDocument();
     expect(section.getByTestId('my-team-past-contests-all')).toHaveAttribute('href', '/league/BIGDAWGS/team?past=all');
     expect(listContestResultsMock).toHaveBeenCalledWith(expect.objectContaining({

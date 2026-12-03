@@ -179,6 +179,8 @@ export function buildContestResult(overrides: Partial<ContestResultSummaryDto> =
     count: 'COUNTED',
     winners: [{ squadId: 'team-2', squadName: 'Birdie Bandits', squadIconKey: 'CAPTAIN_SMILE_SUNSET' }],
     squadFinish: null,
+    // A team with a finish in a contest entered it.
+    squadEntered: overrides.squadFinish !== undefined && overrides.squadFinish !== null,
     ...overrides,
   };
 }

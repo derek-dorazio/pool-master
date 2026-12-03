@@ -203,6 +203,41 @@ describe('HistoryService (#837)', () => {
     ]);
   });
 
+  it('lists a final squares contest as not in the Championship with its entry count and no winners or places, and marks it entered for a team with an entry', async () => {
+    const { contest, finishes, service } = build();
+    contest('squares', '2026-02-09T04:00:00.000Z', { contestType: ContestType.SQUARES });
+    finishes.entrySquads.push(
+      { contestId: 'squares', squadId: 'eagles' },
+      { contestId: 'squares', squadId: 'eagles' },
+      { contestId: 'squares', squadId: 'birdies' },
+    );
+
+    const listed = await service.listYearContests(LEAGUE, 2026);
+    const eagles = await service.listYearContests(LEAGUE, 2026, { finishOf: 'eagles' });
+    const bogeys = await service.listYearContests(LEAGUE, 2026, { finishOf: 'bogeys' });
+    const eaglesCounted = await service.listYearContests(LEAGUE, 2026, { squadId: 'eagles' });
+
+    expect(listed.map((row) => [row.contestId, row.count, row.winners, row.rankedEntryCount, row.squadFinish, row.squadEntered]))
+      .toEqual([['squares', ContestResultCount.NOT_IN_CHAMPIONSHIP, [], 3, null, false]]);
+    expect(eagles.map((row) => [row.squadFinish, row.squadEntered])).toEqual([[null, true]]);
+    expect(bogeys.map((row) => [row.squadFinish, row.squadEntered])).toEqual([[null, false]]);
+    // A team's counted contests are the matrix's, and squares is never in it.
+    expect(eaglesCounted).toEqual([]);
+  });
+
+  it('marks a contest entered for a team with an entry in it, placed or not, and not for a team without one', async () => {
+    const { contest, finish, finishes, service } = build();
+    contest('masters', '2026-04-13T22:00:00.000Z');
+    finish('masters', 2026, [['eagles', 1, 1]]);
+    finishes.entrySquads.push({ contestId: 'masters', squadId: 'eagles' }, { contestId: 'masters', squadId: 'birdies' });
+
+    const entered = async (finishOf: string) => (await service.listYearContests(LEAGUE, 2026, { finishOf })).map((row) => [row.squadFinish?.place ?? null, row.squadEntered]);
+
+    expect(await entered('eagles')).toEqual([[1, true]]);
+    expect(await entered('birdies')).toEqual([[null, true]]);
+    expect(await entered('bogeys')).toEqual([[null, false]]);
+  });
+
   it('lists a contest under its championship year however late it went final, so a 2025 Super Bowl pool settled in February 2026 is in 2025 and the drill-through matches the board (#2021)', async () => {
     const { contest, finish, service } = build();
     contest('super-bowl', '2026-02-09T04:00:00.000Z', { championshipYear: 2025 });
@@ -263,7 +298,7 @@ describe('HistoryService (#837)', () => {
     const contests = await service.listYearContests(LEAGUE, 2026, { squadId: 'bogeys' });
 
     expect(contests.map((row) => [row.contestId, row.squadFinish])).toEqual([
-      ['masters', { place: 2, tiedCount: 2, points: 800 }],
+      ['masters', { place: 2, tied: true, points: 800 }],
     ]);
   });
 
@@ -305,9 +340,9 @@ describe('HistoryService (#837)', () => {
     const contests = await service.listYearContests(LEAGUE, 2026, { finishOf: 'bogeys' });
 
     expect(contests.map((row) => [row.contestId, row.squadFinish])).toEqual([
-      ['open', { place: 1, tiedCount: 1, points: 0 }],
+      ['open', { place: 1, tied: false, points: 0 }],
       ['pga', null],
-      ['masters', { place: 2, tiedCount: 2, points: 800 }],
+      ['masters', { place: 2, tied: true, points: 800 }],
     ]);
   });
 

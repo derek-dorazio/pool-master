@@ -20,6 +20,8 @@ export class InMemoryChampionship implements ChampionshipRepository {
   readonly closedYears = new Set<number>();
   readonly finalContests: Array<{ leagueId: string; contest: FinalContest }> = [];
   readonly seriesContests: Array<{ leagueId: string; contest: SeriesContest }> = [];
+  /** Every entry in the final contests, by its squad: who entered each one. */
+  readonly entrySquads: Array<{ contestId: string; squadId: string }> = [];
 
   async insertContestFinishes(finishes: readonly ContestSquadFinish[]): Promise<number> {
     const fresh = finishes.filter((finish) => !this.finishes.some((kept) =>
@@ -76,6 +78,18 @@ export class InMemoryChampionship implements ChampionshipRepository {
         ? row.contest.championshipYear === filter.championshipYear && wentFinalSince(row.contest, filter.finishedSince)
         : filter.contestIds.includes(row.contest.id)))
       .map((row) => row.contest);
+  }
+
+  async countContestEntries(contestIds: readonly string[]): Promise<ReadonlyMap<string, number>> {
+    const counts = new Map<string, number>();
+    for (const entry of this.entrySquads.filter((row) => contestIds.includes(row.contestId))) {
+      counts.set(entry.contestId, (counts.get(entry.contestId) ?? 0) + 1);
+    }
+    return counts;
+  }
+
+  async findEnteredContestIds(squadId: string, contestIds: readonly string[]): Promise<string[]> {
+    return [...new Set(this.entrySquads.filter((row) => row.squadId === squadId && contestIds.includes(row.contestId)).map((row) => row.contestId))];
   }
 
   async findSeriesContests(leagueId: string): Promise<SeriesContest[]> {
