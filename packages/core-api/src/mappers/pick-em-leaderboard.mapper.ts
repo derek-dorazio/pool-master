@@ -75,10 +75,14 @@ export function toPickEmLeaderboardSnapshotResponse(snapshot: { board: PickEmLea
 
 export function toPickEmLeaderboardResponse(model: PickEmLeaderboardModel): PickEmLeaderboardResponse {
   // A week's place is shared among the entries' results for that same week.
-  const allWeeks = model.entries.flatMap((entry) => entry.weeks);
+  const weeksBySlot = new Map<string, PickEmLeaderboardEntryWeekRow[]>();
+  for (const week of model.entries.flatMap((entry) => entry.weeks)) {
+    const results = weeksBySlot.get(week.contestSeasonSlotId);
+    if (results) results.push(week);
+    else weeksBySlot.set(week.contestSeasonSlotId, [week]);
+  }
   const tiedWeeks = new Set<PickEmLeaderboardEntryWeekRow>();
-  for (const slot of new Set(allWeeks.map((week) => week.contestSeasonSlotId))) {
-    const results = allWeeks.filter((week) => week.contestSeasonSlotId === slot);
+  for (const results of weeksBySlot.values()) {
     for (const marked of markSharedPlaces(results.map((week) => ({ week, position: week.position })))) {
       if (marked.tied) tiedWeeks.add(marked.week);
     }

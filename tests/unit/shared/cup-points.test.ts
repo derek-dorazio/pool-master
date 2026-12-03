@@ -5,7 +5,6 @@ import {
   cupPlacePoints,
   cupWeightRaisesPoints,
   rankCupTallies,
-  sharesPlace,
   markSharedPlaces,
   squadContestFinishes,
 } from '@poolmaster/shared/domain';
@@ -93,14 +92,6 @@ describe('ranking cup totals (#841)', () => {
     expect(ranked.map((row) => [row.squadId, row.displayPosition, row.tied])).toEqual([
       ['a', '1', false], ['b', '2', false], ['c', 'T3', true], ['d', 'T3', true], ['e', '5', false],
     ]);
-  });
-});
-
-describe('sharesPlace', () => {
-  it('says a row shares its place only when another row holds the same place', () => {
-    const rows = [{ position: 1 }, { position: 2 }, { position: 2 }];
-    const samePlace = (left: { position: number }, right: { position: number }) => left.position === right.position;
-    expect(rows.map((row) => sharesPlace(row, rows, samePlace))).toEqual([false, true, true]);
   });
 });
 
