@@ -26,6 +26,15 @@ import {
 } from './series-playoffs';
 
 /** A league's own reads, normalized. */
+/**
+ * The endpoints a series league's source reads, as the adapter hands it its league's row of the
+ * vendor's paths: the source names no league code of its own (#2442).
+ */
+export interface SeriesLeaguePaths {
+  readonly games: string;
+  readonly teams: string;
+}
+
 export interface PlayoffsSource {
   /**
    * How the league's games endpoint is asked for some season types' games (#2442); absent where it

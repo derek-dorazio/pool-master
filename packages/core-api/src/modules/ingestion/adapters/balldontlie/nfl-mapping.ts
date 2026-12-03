@@ -20,7 +20,6 @@ import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { teamConference } from './team-conference';
 import { participantFeedId } from './participant-feed-id';
 import { gamePlaceOf, slotPlaysOf } from './provider-slot-places';
-import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 
 /** Teams each conference sends to the postseason, seeded 1 to 7; the 1 seed's bye skips the Wild Card. */
 const NFL_PLAYOFF_SEEDS = 7;
@@ -31,7 +30,7 @@ const NFL_CONFERENCES = ['AFC', 'NFC'] as const;
 /** A field the document leaves optional but without which a game cannot be placed or scored. */
 function required<Value>(value: Value | undefined, gameId: number | undefined, field: string): Value {
   if (value === undefined) {
-    throw new BalldontlieContractError(BALLDONTLIE_PATHS.nfl.games, [`game ${gameId === undefined ? '(no id)' : String(gameId)} has no ${field}`]);
+    throw new BalldontlieContractError(NFL_GAMES_ENDPOINT.path, [`game ${gameId === undefined ? '(no id)' : String(gameId)} has no ${field}`]);
   }
   return value;
 }
@@ -120,7 +119,7 @@ export function toNflFieldParticipants(sport: Sport, games: readonly NflGame[]):
   const teams = new Map<string, ProviderParticipant>();
   for (const game of games) {
     for (const team of [required(game.home_team, game.id, 'home_team'), required(game.visitor_team, game.id, 'visitor_team')]) {
-      const participant = toNflTeamParticipant(sport, team, BALLDONTLIE_PATHS.nfl.games);
+      const participant = toNflTeamParticipant(sport, team, NFL_GAMES_ENDPOINT.path);
       teams.set(participant.externalId, participant);
     }
   }
@@ -186,8 +185,8 @@ export function allPostseason(games: readonly NflGame[]): boolean {
  * first and best seed first. The field carries no seed: a team's seed is its Season seat's, which a
  * root admin loads (`toNflPlayoffSeeds`) or keys in (#2182, 10h.2c.4).
  */
-export function toNflPlayoffField(sport: Sport, standings: readonly NflStanding[]): ProviderParticipant[] {
-  return seededStandings(sport, standings).map(({ participant }) => participant);
+export function toNflPlayoffField(sport: Sport, standings: readonly NflStanding[], path: string): ProviderParticipant[] {
+  return seededStandings(sport, standings, path).map(({ participant }) => participant);
 }
 
 /**
@@ -195,17 +194,17 @@ export function toNflPlayoffField(sport: Sport, standings: readonly NflStanding[
  * to 7, by the team's feed id, read only when a root admin loads a Season's seeds. A team the
  * standings seed below 7 is left out.
  */
-export function toNflPlayoffSeeds(sport: Sport, standings: readonly NflStanding[]): ProviderPlayoffSeed[] {
-  return seededStandings(sport, standings).map(({ participant, seed }) => ({ externalId: participant.externalId, seed, groupValue: null }));
+export function toNflPlayoffSeeds(sport: Sport, standings: readonly NflStanding[], path: string): ProviderPlayoffSeed[] {
+  return seededStandings(sport, standings, path).map(({ participant, seed }) => ({ externalId: participant.externalId, seed, groupValue: null }));
 }
 
 /** The standings' seeded teams, AFC first and best seed first. */
-function seededStandings(sport: Sport, standings: readonly NflStanding[]): Array<{ participant: ProviderParticipant; seed: number }> {
+function seededStandings(sport: Sport, standings: readonly NflStanding[], path: string): Array<{ participant: ProviderParticipant; seed: number }> {
   return standings
     .flatMap((standing) => {
       const seed = standing.playoff_seed;
       if (seed === undefined || seed < 1 || seed > NFL_PLAYOFF_SEEDS || standing.team === undefined) return [];
-      return [{ participant: toNflTeamParticipant(sport, standing.team, BALLDONTLIE_PATHS.nfl.standings), seed }];
+      return [{ participant: toNflTeamParticipant(sport, standing.team, path), seed }];
     })
     .sort((left, right) => conferenceOrder(left.participant) - conferenceOrder(right.participant) || left.seed - right.seed);
 }

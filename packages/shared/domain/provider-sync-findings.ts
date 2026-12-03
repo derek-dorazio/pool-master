@@ -81,7 +81,7 @@ export interface ProviderSyncFinding {
   providerSeasonPlace: ProviderSeasonPlace | null;
   /** The sync a SYNC_FAILED finding is about; null for every other kind. */
   syncKind: ProviderSyncKind | null;
-  /** Our own participant it is about (a PLAYER_RATING_HISTORY_MISSING finding's team); null for other kinds. */
+  /** Our own participant it is about (a PLAYER_RATING_HISTORY_MISSING or ROSTER_TEAM_NOT_IN_SEASON finding's team); null for other kinds. */
   participant: { id: string; name: string } | null;
   /** Our own Season slot it is about; null for kinds that name none. */
   seasonSlot: ProviderSyncFindingSeasonSlot | null;
@@ -161,6 +161,7 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED]: [],
   [ProviderSyncFindingKind.COVERED_EVENT_UNLISTED]: [],
   [ProviderSyncFindingKind.EVENT_NAME_MISSING]: [],
+  [ProviderSyncFindingKind.ROSTER_TEAM_NOT_IN_SEASON]: [],
 };
 
 /** A subject column that names one of our own rows (#2347), as opposed to what the feed sent. */
@@ -220,6 +221,7 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED]: [],
   [ProviderSyncFindingKind.COVERED_EVENT_UNLISTED]: [],
   [ProviderSyncFindingKind.EVENT_NAME_MISSING]: ['seasonSlotId'],
+  [ProviderSyncFindingKind.ROSTER_TEAM_NOT_IN_SEASON]: ['participantId'],
 };
 
 /**

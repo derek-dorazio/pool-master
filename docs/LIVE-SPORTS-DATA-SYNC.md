@@ -500,8 +500,12 @@ for those leagues. It reads the provider's roster for the current Season's provi
   eligible for a field, and a team. A code the league has no position for is not one of its
   positions, and is dropped without a finding.
 - reads the team only through a provider mapping of one of the league's TEAM participants. A team
-  id mapped to none raises `UNMAPPED_PARTICIPANT` for the team, named as the feed names it; the writer refuses a row whose team
-  is not a TEAM participant of the league.
+  id mapped to none raises `UNMAPPED_PARTICIPANT` for the team, named as the feed names it. A
+  mapped team with no row in the Season's team list leaves its players off and raises
+  `ROSTER_TEAM_NOT_IN_SEASON` (WARNING) on the league, Provider and the team's participant, one per
+  team; the roster never makes a team or its Season row, and the next roster sync that finds the
+  team in the Season (or lists no player on it) resolves it (#2422). The writer refuses a row whose
+  team is not a TEAM participant of the league.
 - creates a player named for the first time, with its provider mapping, renames one the feed names
   differently, and moves a traded one. A player the feed stops listing keeps their row, with the
   time it last listed them.
@@ -916,8 +920,11 @@ A new league usually touches only these:
    own event id (`EVENT`), never an id built from the league's code; a raw participant id, events stamped with the league's `providerLeagueCode`, states through `competition-status.ts`.
 4. **Reader**: reads through `BalldontlieClient` only (its call policy's pacing and retries, payload capture). A series
    league supplies a `PlayoffsSource` instead.
-5. **Adapter routing**: the league's reader in the `leagues` map, keyed by its code; no branch.
-   `check-balldontlie-league-names.mjs` fails a new league or sport name in an adapter file.
+5. **Adapter routing**: the league's reader in the adapter's `readers` record, keyed by its code;
+   no branch. The adapter hands each reader its own row of `BALLDONTLIE_PATHS`, so a reader or
+   mapping declares only the endpoints it reads and never names a league code.
+   `check-balldontlie-league-names.mjs` fails any league or sport name in an adapter file outside
+   the contracts and the endpoint table; it has no baseline.
 6. **Migration**: the `provider_league` row (code, sport, webhook event set, `quiet_after_minutes`,
    `typical_game_minutes`) and the sport league's mapping to it; `round_series_lengths` for a
    series league.

@@ -17,9 +17,8 @@ import {
   type NbaTeam,
 } from './nba-contract';
 import { type PlayoffGame, type PlayoffTeam } from './series-playoffs';
-import type { PlayoffsSource } from './series-playoffs-reader';
+import type { PlayoffsSource, SeriesLeaguePaths } from './series-playoffs-reader';
 import { teamConference } from './team-conference';
-import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 
 /** A field the document leaves optional but without which a row cannot be placed or scored. */
 function required<Value>(value: Value | undefined, path: string, row: string, field: string): Value {
@@ -38,26 +37,26 @@ export function toNbaPlayoffTeam(team: NbaTeam, path: string): PlayoffTeam {
 }
 
 /** The league's current teams from the teams list, leaving out any franchise in no conference now. */
-export function toNbaPlayoffTeams(teams: readonly NbaTeam[]): PlayoffTeam[] {
+export function toNbaPlayoffTeams(teams: readonly NbaTeam[], path: string): PlayoffTeam[] {
   return teams
     .filter((team) => team.conference !== undefined && NBA_CONFERENCES.includes(team.conference))
-    .map((team) => toNbaPlayoffTeam(team, BALLDONTLIE_PATHS.nba.teams));
+    .map((team) => toNbaPlayoffTeam(team, path));
 }
 
-export function toNbaPlayoffGame(game: NbaGame): PlayoffGame {
+export function toNbaPlayoffGame(game: NbaGame, path: string): PlayoffGame {
   const row = `game ${game.id === undefined ? '(no id)' : String(game.id)}`;
   // A game's tip-off, or its day where the league has not set the time yet. A day alone parses as
   // midnight UTC, so such a game sorts before that day's timed games. A day is enough for what reads
   // it: the event's first and last days, and which series starts last, the final starting days
   // after the last conference final.
-  const start = game.datetime ?? required(game.date, BALLDONTLIE_PATHS.nba.games, row, 'date');
+  const start = game.datetime ?? required(game.date, path, row, 'date');
   return {
-    id: required(game.id, BALLDONTLIE_PATHS.nba.games, row, 'id'),
-    season: required(game.season, BALLDONTLIE_PATHS.nba.games, row, 'season'),
-    postseason: required(game.postseason, BALLDONTLIE_PATHS.nba.games, row, 'postseason'),
+    id: required(game.id, path, row, 'id'),
+    season: required(game.season, path, row, 'season'),
+    postseason: required(game.postseason, path, row, 'postseason'),
     start: Date.parse(start),
-    home: toNbaPlayoffTeam(required(game.home_team, BALLDONTLIE_PATHS.nba.games, row, 'home_team'), BALLDONTLIE_PATHS.nba.games),
-    away: toNbaPlayoffTeam(required(game.visitor_team, BALLDONTLIE_PATHS.nba.games, row, 'visitor_team'), BALLDONTLIE_PATHS.nba.games),
+    home: toNbaPlayoffTeam(required(game.home_team, path, row, 'home_team'), path),
+    away: toNbaPlayoffTeam(required(game.visitor_team, path, row, 'visitor_team'), path),
     state: game.status_state,
     homeScore: game.home_team_score ?? null,
     awayScore: game.visitor_team_score ?? null,
@@ -68,17 +67,17 @@ export function toNbaPlayoffGame(game: NbaGame): PlayoffGame {
  * The NBA's reads: a season's playoff games, its play-in games (#2369), and every team. Its feed
  * sends no seed: a root admin sets them (#2182).
  */
-export function nbaPlayoffsSource(client: BalldontlieClient): PlayoffsSource {
+export function nbaPlayoffsSource(client: BalldontlieClient, paths: SeriesLeaguePaths): PlayoffsSource {
   return {
     seasonTypeRequest: {
       param: 'season_type',
       list: false,
       spellings: [{ seasonType: ProviderSeasonType.POSTSEASON, value: NBA_PLAYOFFS_SEASON_TYPE }, { seasonType: ProviderSeasonType.PLAY_IN, value: NBA_PLAY_IN_SEASON_TYPE }],
     },
-    games: async (season, filter) => (await client.getAllPages(BALLDONTLIE_PATHS.nba.games, { 'seasons[]': [season], ...filter }, nbaGameListSchema)).map(toNbaPlayoffGame),
+    games: async (season, filter) => (await client.getAllPages(paths.games, { 'seasons[]': [season], ...filter }, nbaGameListSchema)).map((game) => toNbaPlayoffGame(game, paths.games)),
     async teams() {
-      const page = await client.get(BALLDONTLIE_PATHS.nba.teams, {}, nbaTeamListSchema);
-      return toNbaPlayoffTeams(page.data);
+      const page = await client.get(paths.teams, {}, nbaTeamListSchema);
+      return toNbaPlayoffTeams(page.data, paths.teams);
     },
   };
 }
