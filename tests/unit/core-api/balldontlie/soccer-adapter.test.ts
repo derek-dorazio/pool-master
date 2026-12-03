@@ -107,7 +107,7 @@ describe('BalldontlieAdapter (soccer: the Premier League)', () => {
 
       const events = await harness.adapter.getUpcomingEvents(Sport.SOCCER, undefined, { providerLeagueCode: 'epl', providerSeasonId: '2026' });
 
-      expect(events.map((event) => [event.externalId, event.name])).toEqual([['2026', 'Premier League 2026']]);
+      expect(events.map((event) => [event.externalId, event.name])).toEqual([['2026', undefined]]);
       expect(eplRequests(harness.api)).toEqual(['/epl/v2/matches?season=2026&per_page=100']);
     });
 
@@ -143,7 +143,7 @@ describe('BalldontlieAdapter (soccer: the Premier League)', () => {
         ['9', 'Fulham'],
       ]);
       expect(detail?.games).toHaveLength(5);
-      expect(detail?.games?.[0]).toMatchObject({ roundNumber: 1, homeTeamExternalId: '12', awayTeamExternalId: '9' });
+      expect(detail?.games?.[0]).toMatchObject({ slotCode: 'REG:11', homeTeamExternalId: '12', awayTeamExternalId: '9' });
       expect(detail?.games?.[0].games[0]?.providerGameId).toMatch(/^\d+$/);
       expect(detail?.games?.[0].scheduledAt).toBeInstanceOf(Date);
       expect(requestLine(harness.api)).toEqual(['/epl/v2/matches?season=2026&per_page=100', '/epl/v2/teams?season=2026']);
@@ -238,7 +238,6 @@ describe('BalldontlieAdapter (soccer: the FIFA World Cup)', () => {
     expect(detail?.participants.map((team) => team.name)).toEqual(['Argentina', 'France', 'Morocco', 'Spain']);
     expect(detail?.games).toHaveLength(16);
     expect(detail?.games?.[0]).toMatchObject({ slotCode: 'POST:2' });
-    expect(detail?.bracket).toBeUndefined();
     expect(worldCupRequests(harness.api)).toEqual(['/fifa/worldcup/v1/matches?seasons[]=2026&per_page=100', '/fifa/worldcup/v1/teams?seasons[]=2026']);
   });
 

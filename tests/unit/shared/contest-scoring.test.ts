@@ -9,6 +9,8 @@ import {
   PARTICIPANT_SCORING_SETTINGS_SCHEMAS,
   contestScoringBounds,
   isParticipantScoring,
+  contestPickBasis,
+  CorrectPickSettingsSchema,
   knockoutRoundPoints,
   rankSortedScores,
   rankSortedStandings,
@@ -157,8 +159,23 @@ describe('knockout round points', () => {
     expect(KnockoutRoundPointsSettingsSchema.safeParse(settings).success).toBe(false);
   });
 
+  it('reads a contest\'s pick basis from its pick\'em settings, and every other contest\'s, a survivor\'s included, as straight up', () => {
+    expect(contestPickBasis({ scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 1, pickBasis: 'AGAINST_THE_SPREAD' } })).toBe('AGAINST_THE_SPREAD');
+    expect(contestPickBasis({ scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 1, pickBasis: 'STRAIGHT_UP' } })).toBe('STRAIGHT_UP');
+    expect(contestPickBasis({ scoringDefinition: 'CORRECT_PICK', settings: null })).toBe('STRAIGHT_UP');
+    expect(contestPickBasis({ scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 1, upsetBonusPerSeed: 0 } })).toBe('STRAIGHT_UP');
+  });
+
+  it('takes pick\'em settings of a whole number of points per win of at least 1 and a known pick basis', () => {
+    expect(CorrectPickSettingsSchema.safeParse({ pointsPerWin: 1, pickBasis: 'AGAINST_THE_SPREAD' }).success).toBe(true);
+    expect(CorrectPickSettingsSchema.safeParse({ pointsPerWin: 0, pickBasis: 'STRAIGHT_UP' }).success).toBe(false);
+    expect(CorrectPickSettingsSchema.safeParse({ pointsPerWin: 1.5, pickBasis: 'STRAIGHT_UP' }).success).toBe(false);
+    expect(CorrectPickSettingsSchema.safeParse({ pointsPerWin: 1, pickBasis: 'MONEYLINE' }).success).toBe(false);
+  });
+
   it('scores correct picks and squares period wins with no settings, and only the others as participant scoring', () => {
-    expect(isParticipantScoring({ scoringDefinition: 'CORRECT_PICK' })).toBe(false);
+    expect(isParticipantScoring({ scoringDefinition: 'CORRECT_PICK', settings: null })).toBe(false);
+    expect(isParticipantScoring({ scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 1, pickBasis: 'STRAIGHT_UP' } })).toBe(false);
     expect(isParticipantScoring({ scoringDefinition: 'SQUARES_PERIOD_WIN' })).toBe(false);
     expect(isParticipantScoring({ scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 1, upsetBonusPerSeed: 0 } })).toBe(true);
   });

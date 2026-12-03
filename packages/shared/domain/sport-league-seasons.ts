@@ -88,10 +88,12 @@ export interface SportLeagueSeasonCompetition {
   /** The definition's code (REGULAR, CFP); nothing parses it. */
   code: string;
   orderIndex: number;
-  /** How far it has got this Season; slice 14 (#2013) moves it. */
+  /** How far it has got this Season, from its real slots (`seasonCompetitionStatusOf`, #2158). */
   status: SeasonCompetitionStatus;
   /** Who won it; null until it is COMPLETED, and always for a competition with no FINAL slot. */
   championParticipantId: string | null;
+  /** The champion's name, as its field row shows it; null with no champion. */
+  championName: string | null;
   slots: SportLeagueSeasonCompetitionSlot[];
 }
 
@@ -100,7 +102,7 @@ export interface SportLeagueSeasonPhase {
   id: string;
   phase: LeaguePhase;
   isSynced: boolean;
-  /** How far the phase has got this Season; slice 14 (#2013) moves it. */
+  /** How far the phase has got this Season, from its competitions (`seasonPhaseStatusOf`, #2158). */
   status: SeasonCompetitionStatus;
   competitions: SportLeagueSeasonCompetition[];
 }

@@ -38,6 +38,7 @@ export * from './latest-participant-round';
 export * from './bracket-final';
 export * from './slot-tiebreaker';
 export * from './slot-status';
+export * from './season-competition-status';
 export * from './sport-rows';
 export * from './event-match-format';
 export * from './template-coverage';
@@ -64,11 +65,15 @@ export * from './provider-sessions';
 export { assertNever, type AssertTrue } from './assert-never';
 export {
   compareScores,
+  ContestScoringRequestSchema,
   ContestScoringSettingsSchema,
   CONTEST_SCORING_BOUNDS,
+  CorrectPickSettingsSchema,
   contestScoringBounds,
   FinishPositionPointsSettingsSchema,
   isParticipantScoring,
+  isPickEmScoring,
+  contestPickBasis,
   knockoutRoundPoints,
   formatParticipantScore,
   KnockoutRoundPointsSettingsSchema,
@@ -88,7 +93,10 @@ export {
 } from './contest-scoring';
 export type {
   ContestScoring,
+  ContestScoringRequest,
   ContestScoringSettings,
+  CorrectPickSettings,
+  PickEmScoring,
   FinishPlacePoints,
   FinishPositionPointsSettings,
   KnockoutRoundPointsSettings,
@@ -122,7 +130,8 @@ export type {
   ContestSquaresGame,
   Cup,
   CupStanding,
-  LeagueYearFinish,
+  ContestSquadFinish,
+  SettledContestSquadFinish,
   LeagueYearReview,
   ContestEntry,
   ContestEntrySlotStatus,

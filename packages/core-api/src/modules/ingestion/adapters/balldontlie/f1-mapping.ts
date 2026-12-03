@@ -6,18 +6,13 @@
  * Rounds is the league's session type mappings to say (`sessionRounds`), never this file's.
  */
 
-import { GameSideStatus, ProviderEventIdKind, Sport, type ProviderSession } from '@poolmaster/shared/domain';
+import { GameSideStatus, ProviderEventIdKind, type Sport, type ProviderSession } from '@poolmaster/shared/domain';
 import type { RaceRunnerUpdate, RaceSessionUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, SportEvent } from '../../core/provider-interface';
 import { CompetitionStatusState } from './competition-status';
 import type { F1DriverWithTeam, F1Event, F1Session, F1SessionResult } from './f1-contract';
 import { participantFeedId } from './participant-feed-id';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
-
-export const F1_EVENTS_PATH = '/f1/v1/events';
-export const F1_SESSIONS_PATH = '/f1/v1/sessions';
-export const F1_SESSION_RESULTS_PATH = '/f1/v1/session_results';
-export const F1_DRIVER_STANDINGS_PATH = '/f1/v1/driver_standings';
 
 /**
  * Whether a weekend can be shown: it has a start, and a lifecycle the vendor can classify
@@ -33,7 +28,7 @@ function toProviderSession(session: F1Session): ProviderSession {
 }
 
 /** A Grand Prix weekend with every session the vendor lists for it. */
-export function toF1Event(event: F1Event & { start_date: string }, sessions: readonly F1Session[]): SportEvent {
+export function toF1Event(sport: Sport, event: F1Event & { start_date: string }, sessions: readonly F1Session[]): SportEvent {
   const startDate = new Date(event.start_date);
   const endDate = event.end_date == null ? startDate : new Date(event.end_date);
   const location = [event.location, event.country_name].filter(Boolean).join(', ');
@@ -42,7 +37,7 @@ export function toF1Event(event: F1Event & { start_date: string }, sessions: rea
     externalId,
     idKind: ProviderEventIdKind.EVENT,
     providerId: BALLDONTLIE_PROVIDER_ID,
-    sport: Sport.AUTO_RACING,
+    sport,
     name: event.name,
     venue: event.circuit?.name,
     location: location || undefined,
@@ -55,11 +50,11 @@ export function toF1Event(event: F1Event & { start_date: string }, sessions: rea
 }
 
 /** A driver, keyed by the vendor's driver id, which is stable across seasons. */
-export function toF1Driver(driver: F1DriverWithTeam, ranking?: number): ProviderParticipant {
+export function toF1Driver(sport: Sport, driver: F1DriverWithTeam, ranking?: number): ProviderParticipant {
   return {
     externalId: participantFeedId(driver.id),
     providerId: BALLDONTLIE_PROVIDER_ID,
-    sport: Sport.AUTO_RACING,
+    sport,
     name: driver.display_name,
     firstName: driver.first_name ?? undefined,
     lastName: driver.last_name ?? undefined,

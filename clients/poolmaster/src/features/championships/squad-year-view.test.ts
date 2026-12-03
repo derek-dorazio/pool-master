@@ -4,8 +4,8 @@ import { buildSquadChampionship, buildSquadCup, buildSquadHistory, buildSquadYea
 
 describe('squad year lines', () => {
   it('names the squad\'s place of N with its gap to 1st, or that it leads, shares the lead, or won', () => {
-    const first = { position: 1, displayPosition: '1' };
-    const sharedFirst = { position: 1, displayPosition: 'T1' };
+    const first = { position: 1, tied: false, displayPosition: '1' };
+    const sharedFirst = { position: 1, tied: true, displayPosition: 'T1' };
     expect(describeSquadChampionship(buildSquadChampionship(), 'en-US')).toBe('2nd of 3 · 180 points · 6 behind 1st');
     expect(describeSquadChampionship(buildSquadChampionship({ pointsBehindLeader: 0 }, first), 'en-US')).toBe('1st of 3 · 180 points · Leads');
     expect(describeSquadChampionship(buildSquadChampionship({ pointsBehindLeader: 0 }, sharedFirst), 'en-US')).toBe('T1 of 3 · 180 points · Shares the lead');
@@ -18,7 +18,7 @@ describe('squad year lines', () => {
   });
 
   it('names a cup place, with its trophy once crowned', () => {
-    expect(describeSquadCup(buildSquadCup({}, { position: 2, displayPosition: 'T2' }), 'en-US')).toBe('T2 of 3 · 160 points');
+    expect(describeSquadCup(buildSquadCup({}, { position: 2, tied: true, displayPosition: 'T2' }), 'en-US')).toBe('T2 of 3 · 160 points');
     expect(describeSquadCup(buildSquadCup({ status: 'CROWNED' }, { trophy: 'RUNNER_UP' }), 'en-US')).toBe('1st of 3 · 160 points · Runner-up');
   });
 
@@ -28,7 +28,7 @@ describe('squad year lines', () => {
 
   it('lists only the years the squad placed in or has a cup on show in, each with its championship place and cup finishes', () => {
     const empty = buildSquadYear({ year: 2027, championship: buildSquadChampionship({}, { played: 0 }), cups: [buildSquadCup({ contestsCounted: 1 })] });
-    const cupOnly = buildSquadYear({ year: 2026, championship: null, cups: [buildSquadCup({}, { position: 2, displayPosition: 'T2' })] });
+    const cupOnly = buildSquadYear({ year: 2026, championship: null, cups: [buildSquadCup({}, { position: 2, tied: true, displayPosition: 'T2' })] });
     const past = buildSquadYear({
       year: 2025,
       isOver: true,
@@ -49,7 +49,7 @@ describe('squad year lines', () => {
   });
 
   it('leaves out a year and a cup in which the squad has a 0-point row it never placed in', () => {
-    const unplaced = { contestsCounted: 0, points: 0, position: 3, displayPosition: 'T3' };
+    const unplaced = { contestsCounted: 0, points: 0, position: 3, tied: true, displayPosition: 'T3' };
     const noResults = buildSquadYear({ year: 2026, championship: buildSquadChampionship({}, { played: 0 }), cups: [buildSquadCup({ name: '2026 NFL Cup' }, unplaced)] });
     const championshipOnly = buildSquadYear({
       year: 2025,

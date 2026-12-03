@@ -415,7 +415,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
 
   // The sentence members read about the contest: its rules, how picks score, and its entries.
   const memberRules = parsedRules.configuration
-    ? membersWillSeeRules(parsedRules.configuration, parsedScoring.scoring, { participant, salaryCap, tierCount })
+    ? membersWillSeeRules(parsedRules.configuration, parsedScoring.scoring, { participant, salaryCap, setupScoring: selectedTemplate?.scoring ?? null, tierCount })
     : null;
 
   return {
@@ -449,6 +449,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     sportLeagueCap,
     sportLeaguesUsed,
     squaresGames,
+    selectedTemplate,
     templatesQuery,
     tierCount,
     values,

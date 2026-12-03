@@ -4738,7 +4738,7 @@ export type ContestTiebreakerDto = {
 };
 
 /**
- * How a contest scores: a participant scoring definition with its settings (a golf to-par total, finish-place points, knockout round points), or CORRECT_PICK (pick'em, survivor) or SQUARES_PERIOD_WIN (squares), which take no settings.
+ * How a contest scores: a participant scoring definition with its settings (a golf to-par total, finish-place points, knockout round points), CORRECT_PICK (a pick'em with its settings, a survivor with none), or SQUARES_PERIOD_WIN (squares), which takes no settings.
  */
 export type ContestScoringDto = {
     scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -4796,6 +4796,19 @@ export type ContestScoringDto = {
     };
 } | {
     scoringDefinition: 'CORRECT_PICK';
+    /**
+     * A pick'em's settings; null for a survivor, which scores survival, not points.
+     */
+    settings: {
+        /**
+         * What a correct pick scores; in a confidence pool, times the pick's confidence.
+         */
+        pointsPerWin: number;
+        /**
+         * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+         */
+        pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+    } | null;
 } | {
     scoringDefinition: 'SQUARES_PERIOD_WIN';
 };
@@ -7027,7 +7040,7 @@ export type SportLeagueDto = {
      */
     sportName: string;
     /**
-     * The ways of picking a contest in the sport league may use, in the order screens list them (#2107): its sport's formats.
+     * The ways of picking a contest in the sport league may use, in the order screens list them (#2107): the contest types of its active templates, in its own template order (#2020). Empty for a league with no active template.
      */
     contestTypes: Array<'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD'>;
     /**
@@ -7207,7 +7220,7 @@ export type SportLeagueListResponse = {
          */
         sportName: string;
         /**
-         * The ways of picking a contest in the sport league may use, in the order screens list them (#2107): its sport's formats.
+         * The ways of picking a contest in the sport league may use, in the order screens list them (#2107): the contest types of its active templates, in its own template order (#2020). Empty for a league with no active template.
          */
         contestTypes: Array<'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD'>;
         /**
@@ -7364,7 +7377,7 @@ export type SportLeagueResponse = {
          */
         sportName: string;
         /**
-         * The ways of picking a contest in the sport league may use, in the order screens list them (#2107): its sport's formats.
+         * The ways of picking a contest in the sport league may use, in the order screens list them (#2107): the contest types of its active templates, in its own template order (#2020). Empty for a league with no active template.
          */
         contestTypes: Array<'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD'>;
         /**
@@ -9932,6 +9945,10 @@ export type SportLeagueSeasonCompetitionDto = {
      */
     championParticipantId: string | null;
     /**
+     * The champion's name, as its field row shows it; null with no champion.
+     */
+    championName: string | null;
+    /**
      * In play order: weeks by number, then the knockout rounds to the final; tournaments by start, undated ones last. A test slot follows its definition's synced slot.
      */
     slots: Array<{
@@ -10064,6 +10081,10 @@ export type SportLeagueSeasonPhaseDto = {
          * Who won it; null until it is COMPLETED, and always for a competition with no FINAL slot.
          */
         championParticipantId: string | null;
+        /**
+         * The champion's name, as its field row shows it; null with no champion.
+         */
+        championName: string | null;
         /**
          * In play order: weeks by number, then the knockout rounds to the final; tournaments by start, undated ones last. A test slot follows its definition's synced slot.
          */
@@ -10239,6 +10260,10 @@ export type SportLeagueSeasonDto = {
              * Who won it; null until it is COMPLETED, and always for a competition with no FINAL slot.
              */
             championParticipantId: string | null;
+            /**
+             * The champion's name, as its field row shows it; null with no champion.
+             */
+            championName: string | null;
             /**
              * In play order: weeks by number, then the knockout rounds to the final; tournaments by start, undated ones last. A test slot follows its definition's synced slot.
              */
@@ -10423,6 +10448,10 @@ export type SportLeagueSeasonListResponse = {
                  * Who won it; null until it is COMPLETED, and always for a competition with no FINAL slot.
                  */
                 championParticipantId: string | null;
+                /**
+                 * The champion's name, as its field row shows it; null with no champion.
+                 */
+                championName: string | null;
                 /**
                  * In play order: weeks by number, then the knockout rounds to the final; tournaments by start, undated ones last. A test slot follows its definition's synced slot.
                  */
@@ -14161,7 +14190,7 @@ export type ContestConfigurationRequest = {
      */
     maxEntriesPerSquad?: number | null;
     /**
-     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
      */
     scoring?: {
         scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -14216,6 +14245,21 @@ export type ContestConfigurationRequest = {
              * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
              */
             upsetBonusPerSeed: number;
+        };
+    } | {
+        scoringDefinition: 'CORRECT_PICK';
+        /**
+         * Pick'em settings: what a correct pick scores and what it names.
+         */
+        settings: {
+            /**
+             * What a correct pick scores; in a confidence pool, times the pick's confidence.
+             */
+            pointsPerWin: number;
+            /**
+             * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+             */
+            pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
         };
     };
 } | {
@@ -14233,7 +14277,7 @@ export type ContestConfigurationRequest = {
      */
     maxEntriesPerSquad?: number | null;
     /**
-     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
      */
     scoring?: {
         scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -14288,6 +14332,21 @@ export type ContestConfigurationRequest = {
              * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
              */
             upsetBonusPerSeed: number;
+        };
+    } | {
+        scoringDefinition: 'CORRECT_PICK';
+        /**
+         * Pick'em settings: what a correct pick scores and what it names.
+         */
+        settings: {
+            /**
+             * What a correct pick scores; in a confidence pool, times the pick's confidence.
+             */
+            pointsPerWin: number;
+            /**
+             * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+             */
+            pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
         };
     };
 } | {
@@ -14305,7 +14364,7 @@ export type ContestConfigurationRequest = {
      */
     maxEntriesPerSquad?: number | null;
     /**
-     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
      */
     scoring?: {
         scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -14360,6 +14419,21 @@ export type ContestConfigurationRequest = {
              * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
              */
             upsetBonusPerSeed: number;
+        };
+    } | {
+        scoringDefinition: 'CORRECT_PICK';
+        /**
+         * Pick'em settings: what a correct pick scores and what it names.
+         */
+        settings: {
+            /**
+             * What a correct pick scores; in a confidence pool, times the pick's confidence.
+             */
+            pointsPerWin: number;
+            /**
+             * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+             */
+            pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
         };
     };
 } | {
@@ -14369,15 +14443,11 @@ export type ContestConfigurationRequest = {
      */
     mode: 'STRAIGHT_UP' | 'CONFIDENCE';
     /**
-     * Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released.
-     */
-    againstTheSpread: boolean;
-    /**
      * Maximum entries a Squad may create. Null means unlimited.
      */
     maxEntriesPerSquad?: number | null;
     /**
-     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
      */
     scoring?: {
         scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -14432,6 +14502,21 @@ export type ContestConfigurationRequest = {
              * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
              */
             upsetBonusPerSeed: number;
+        };
+    } | {
+        scoringDefinition: 'CORRECT_PICK';
+        /**
+         * Pick'em settings: what a correct pick scores and what it names.
+         */
+        settings: {
+            /**
+             * What a correct pick scores; in a confidence pool, times the pick's confidence.
+             */
+            pointsPerWin: number;
+            /**
+             * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+             */
+            pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
         };
     };
 } | {
@@ -14445,7 +14530,7 @@ export type ContestConfigurationRequest = {
      */
     maxEntriesPerSquad?: number | null;
     /**
-     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
      */
     scoring?: {
         scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -14500,6 +14585,21 @@ export type ContestConfigurationRequest = {
              * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
              */
             upsetBonusPerSeed: number;
+        };
+    } | {
+        scoringDefinition: 'CORRECT_PICK';
+        /**
+         * Pick'em settings: what a correct pick scores and what it names.
+         */
+        settings: {
+            /**
+             * What a correct pick scores; in a confidence pool, times the pick's confidence.
+             */
+            pointsPerWin: number;
+            /**
+             * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+             */
+            pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
         };
     };
 } | {
@@ -14517,7 +14617,7 @@ export type ContestConfigurationRequest = {
      */
     maxEntriesPerSquad?: number | null;
     /**
-     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
      */
     scoring?: {
         scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -14572,6 +14672,21 @@ export type ContestConfigurationRequest = {
              * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
              */
             upsetBonusPerSeed: number;
+        };
+    } | {
+        scoringDefinition: 'CORRECT_PICK';
+        /**
+         * Pick'em settings: what a correct pick scores and what it names.
+         */
+        settings: {
+            /**
+             * What a correct pick scores; in a confidence pool, times the pick's confidence.
+             */
+            pointsPerWin: number;
+            /**
+             * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+             */
+            pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
         };
     };
 } | {
@@ -14581,7 +14696,7 @@ export type ContestConfigurationRequest = {
      */
     maxEntriesPerSquad?: number | null;
     /**
-     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
      */
     scoring?: {
         scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -14637,7 +14752,303 @@ export type ContestConfigurationRequest = {
              */
             upsetBonusPerSeed: number;
         };
+    } | {
+        scoringDefinition: 'CORRECT_PICK';
+        /**
+         * Pick'em settings: what a correct pick scores and what it names.
+         */
+        settings: {
+            /**
+             * What a correct pick scores; in a confidence pool, times the pick's confidence.
+             */
+            pointsPerWin: number;
+            /**
+             * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+             */
+            pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+        };
     };
+};
+
+/**
+ * A template plus the Season slots a contest made from it would cover now (#2020). Computed on each read, never stored.
+ */
+export type ContestOfferingDto = {
+    /**
+     * The template (ContestConfigTemplateDto) a contest of the offering is made from.
+     */
+    templateId: string;
+    /**
+     * How an entry in a contest of the offering picks: the template's.
+     */
+    contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
+    /**
+     * The sport league whose template and Season it is.
+     */
+    sportLeagueId: string;
+    /**
+     * The Season whose slots it covers: its sport league's current Season.
+     */
+    sportLeagueSeasonId: string;
+    /**
+     * The event a contest of the offering is made on (createContest's sportEventIds): its first covered slot's.
+     */
+    sportEventId: string;
+    /**
+     * The Season slot it starts at, which createContest takes as startingSlotId.
+     */
+    startingSlotId: string;
+    /**
+     * The Season slots a contest of the offering covers, in play order: the ones createContest would cover now.
+     */
+    seasonSlotIds: Array<string>;
+    /**
+     * What it covers, built from the covered slots' names: "Super Bowl", "Weeks 1–18", "Wild Card to Super Bowl". A test slot adds its label.
+     */
+    label: string;
+    /**
+     * The contest name Create contest starts from: the label, then the contest type ("Super Bowl Bracket").
+     */
+    suggestedName: string;
+    /**
+     * The covered slots' earliest start; null until one has its games.
+     */
+    startsAt: string | null;
+    /**
+     * The covered slots' latest end; null until one has its games.
+     */
+    endsAt: string | null;
+    /**
+     * OPEN: a contest of the offering can be created now. NOT_YET: its event is not released or its field is not loaded. An offering that can no longer open is left out.
+     */
+    opening: 'OPEN' | 'NOT_YET';
+    /**
+     * Why it is NOT_YET (EVENT_NOT_RELEASED or FIELD_NOT_LOADED); null when OPEN.
+     */
+    openingReason: 'EVENT_NOT_RELEASED' | 'FIELD_NOT_LOADED' | 'FIELD_NOT_DECIDED' | 'BRACKET_NOT_SET' | 'EVENT_STARTED' | 'NO_GAME_LEFT' | null;
+    /**
+     * The template's scoring, which a contest made from the offering starts with (#2018).
+     */
+    defaultScoring: {
+        scoringDefinition: 'STROKES_TO_PAR_TOTAL';
+        /**
+         * To-par total settings: what an unplayed round scores against par.
+         */
+        settings: {
+            /**
+             * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
+             */
+            unplayedRoundToPar: number;
+        };
+    } | {
+        scoringDefinition: 'FINISH_POSITION_POINTS';
+        /**
+         * Finish-position points settings: what each place scores and the "did not finish" value.
+         */
+        settings: {
+            /**
+             * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
+             */
+            places: Array<{
+                /**
+                 * The finishing place, 1 the winner.
+                 */
+                place: number;
+                /**
+                 * What that place scores.
+                 */
+                points: number;
+            }>;
+            /**
+             * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
+             */
+            didNotFinishPoints: number;
+        };
+    } | {
+        scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
+        /**
+         * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
+         */
+        settings: {
+            /**
+             * What a win in the contest's first covered round scores.
+             */
+            pointsPerWin: number;
+            /**
+             * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
+             */
+            roundMultiplier: number;
+            /**
+             * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+             */
+            upsetBonusPerSeed: number;
+        };
+    } | {
+        scoringDefinition: 'CORRECT_PICK';
+        /**
+         * A pick'em's settings; null for a survivor, which scores survival, not points.
+         */
+        settings: {
+            /**
+             * What a correct pick scores; in a confidence pool, times the pick's confidence.
+             */
+            pointsPerWin: number;
+            /**
+             * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+             */
+            pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+        } | null;
+    } | {
+        scoringDefinition: 'SQUARES_PERIOD_WIN';
+    };
+};
+
+/**
+ * Narrows a league's offerings.
+ */
+export type ListContestOfferingsQuery = {
+    /**
+     * Only this sport league's offerings; omitted, every sport league's.
+     */
+    sportLeagueId?: string;
+};
+
+/**
+ * What a commissioner can make a contest of (#2020).
+ */
+export type ContestOfferingListResponse = {
+    /**
+     * Every offering that can open now or later, soonest first, then in each league's template order.
+     */
+    offerings: Array<{
+        /**
+         * The template (ContestConfigTemplateDto) a contest of the offering is made from.
+         */
+        templateId: string;
+        /**
+         * How an entry in a contest of the offering picks: the template's.
+         */
+        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
+        /**
+         * The sport league whose template and Season it is.
+         */
+        sportLeagueId: string;
+        /**
+         * The Season whose slots it covers: its sport league's current Season.
+         */
+        sportLeagueSeasonId: string;
+        /**
+         * The event a contest of the offering is made on (createContest's sportEventIds): its first covered slot's.
+         */
+        sportEventId: string;
+        /**
+         * The Season slot it starts at, which createContest takes as startingSlotId.
+         */
+        startingSlotId: string;
+        /**
+         * The Season slots a contest of the offering covers, in play order: the ones createContest would cover now.
+         */
+        seasonSlotIds: Array<string>;
+        /**
+         * What it covers, built from the covered slots' names: "Super Bowl", "Weeks 1–18", "Wild Card to Super Bowl". A test slot adds its label.
+         */
+        label: string;
+        /**
+         * The contest name Create contest starts from: the label, then the contest type ("Super Bowl Bracket").
+         */
+        suggestedName: string;
+        /**
+         * The covered slots' earliest start; null until one has its games.
+         */
+        startsAt: string | null;
+        /**
+         * The covered slots' latest end; null until one has its games.
+         */
+        endsAt: string | null;
+        /**
+         * OPEN: a contest of the offering can be created now. NOT_YET: its event is not released or its field is not loaded. An offering that can no longer open is left out.
+         */
+        opening: 'OPEN' | 'NOT_YET';
+        /**
+         * Why it is NOT_YET (EVENT_NOT_RELEASED or FIELD_NOT_LOADED); null when OPEN.
+         */
+        openingReason: 'EVENT_NOT_RELEASED' | 'FIELD_NOT_LOADED' | 'FIELD_NOT_DECIDED' | 'BRACKET_NOT_SET' | 'EVENT_STARTED' | 'NO_GAME_LEFT' | null;
+        /**
+         * The template's scoring, which a contest made from the offering starts with (#2018).
+         */
+        defaultScoring: {
+            scoringDefinition: 'STROKES_TO_PAR_TOTAL';
+            /**
+             * To-par total settings: what an unplayed round scores against par.
+             */
+            settings: {
+                /**
+                 * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
+                 */
+                unplayedRoundToPar: number;
+            };
+        } | {
+            scoringDefinition: 'FINISH_POSITION_POINTS';
+            /**
+             * Finish-position points settings: what each place scores and the "did not finish" value.
+             */
+            settings: {
+                /**
+                 * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
+                 */
+                places: Array<{
+                    /**
+                     * The finishing place, 1 the winner.
+                     */
+                    place: number;
+                    /**
+                     * What that place scores.
+                     */
+                    points: number;
+                }>;
+                /**
+                 * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
+                 */
+                didNotFinishPoints: number;
+            };
+        } | {
+            scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
+            /**
+             * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
+             */
+            settings: {
+                /**
+                 * What a win in the contest's first covered round scores.
+                 */
+                pointsPerWin: number;
+                /**
+                 * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
+                 */
+                roundMultiplier: number;
+                /**
+                 * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+                 */
+                upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * A pick'em's settings; null for a survivor, which scores survival, not points.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+            } | null;
+        } | {
+            scoringDefinition: 'SQUARES_PERIOD_WIN';
+        };
+    }>;
 };
 
 /**
@@ -14889,10 +15300,6 @@ export type ContestManagementDetailDto = {
          */
         mode: 'STRAIGHT_UP' | 'CONFIDENCE';
         /**
-         * Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released.
-         */
-        againstTheSpread: boolean;
-        /**
          * Contest-configuration identifier.
          */
         id: string;
@@ -15043,6 +15450,19 @@ export type ContestManagementDetailDto = {
         };
     } | {
         scoringDefinition: 'CORRECT_PICK';
+        /**
+         * A pick'em's settings; null for a survivor, which scores survival, not points.
+         */
+        settings: {
+            /**
+             * What a correct pick scores; in a confidence pool, times the pick's confidence.
+             */
+            pointsPerWin: number;
+            /**
+             * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+             */
+            pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+        } | null;
     } | {
         scoringDefinition: 'SQUARES_PERIOD_WIN';
     };
@@ -15376,10 +15796,6 @@ export type ContestConfigTemplateDto = {
          */
         mode: 'STRAIGHT_UP' | 'CONFIDENCE';
         /**
-         * Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released.
-         */
-        againstTheSpread: boolean;
-        /**
          * Maximum entries a Squad may create. Null means unlimited.
          */
         maxEntriesPerSquad?: number | null;
@@ -15498,6 +15914,19 @@ export type ContestConfigTemplateDto = {
         };
     } | {
         scoringDefinition: 'CORRECT_PICK';
+        /**
+         * A pick'em's settings; null for a survivor, which scores survival, not points.
+         */
+        settings: {
+            /**
+             * What a correct pick scores; in a confidence pool, times the pick's confidence.
+             */
+            pointsPerWin: number;
+            /**
+             * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+             */
+            pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+        } | null;
     } | {
         scoringDefinition: 'SQUARES_PERIOD_WIN';
     };
@@ -15773,10 +16202,6 @@ export type ContestManagementResponse = {
              */
             mode: 'STRAIGHT_UP' | 'CONFIDENCE';
             /**
-             * Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released.
-             */
-            againstTheSpread: boolean;
-            /**
              * Contest-configuration identifier.
              */
             id: string;
@@ -15927,6 +16352,19 @@ export type ContestManagementResponse = {
             };
         } | {
             scoringDefinition: 'CORRECT_PICK';
+            /**
+             * A pick'em's settings; null for a survivor, which scores survival, not points.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+            } | null;
         } | {
             scoringDefinition: 'SQUARES_PERIOD_WIN';
         };
@@ -16234,10 +16672,6 @@ export type ContestConfigTemplateListResponse = {
              */
             mode: 'STRAIGHT_UP' | 'CONFIDENCE';
             /**
-             * Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released.
-             */
-            againstTheSpread: boolean;
-            /**
              * Maximum entries a Squad may create. Null means unlimited.
              */
             maxEntriesPerSquad?: number | null;
@@ -16356,6 +16790,19 @@ export type ContestConfigTemplateListResponse = {
             };
         } | {
             scoringDefinition: 'CORRECT_PICK';
+            /**
+             * A pick'em's settings; null for a survivor, which scores survival, not points.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+            } | null;
         } | {
             scoringDefinition: 'SQUARES_PERIOD_WIN';
         };
@@ -16517,7 +16964,7 @@ export type UpdateContestConfigTemplateRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
         scoring?: {
             scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -16572,6 +17019,21 @@ export type UpdateContestConfigTemplateRequest = {
                  * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
                  */
                 upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * Pick'em settings: what a correct pick scores and what it names.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
             };
         };
     } | {
@@ -16589,7 +17051,7 @@ export type UpdateContestConfigTemplateRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
         scoring?: {
             scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -16644,6 +17106,21 @@ export type UpdateContestConfigTemplateRequest = {
                  * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
                  */
                 upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * Pick'em settings: what a correct pick scores and what it names.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
             };
         };
     } | {
@@ -16661,7 +17138,7 @@ export type UpdateContestConfigTemplateRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
         scoring?: {
             scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -16716,6 +17193,21 @@ export type UpdateContestConfigTemplateRequest = {
                  * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
                  */
                 upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * Pick'em settings: what a correct pick scores and what it names.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
             };
         };
     } | {
@@ -16725,15 +17217,11 @@ export type UpdateContestConfigTemplateRequest = {
          */
         mode: 'STRAIGHT_UP' | 'CONFIDENCE';
         /**
-         * Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released.
-         */
-        againstTheSpread: boolean;
-        /**
          * Maximum entries a Squad may create. Null means unlimited.
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
         scoring?: {
             scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -16788,6 +17276,21 @@ export type UpdateContestConfigTemplateRequest = {
                  * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
                  */
                 upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * Pick'em settings: what a correct pick scores and what it names.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
             };
         };
     } | {
@@ -16801,7 +17304,7 @@ export type UpdateContestConfigTemplateRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
         scoring?: {
             scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -16856,6 +17359,21 @@ export type UpdateContestConfigTemplateRequest = {
                  * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
                  */
                 upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * Pick'em settings: what a correct pick scores and what it names.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
             };
         };
     } | {
@@ -16873,7 +17391,7 @@ export type UpdateContestConfigTemplateRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
         scoring?: {
             scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -16928,6 +17446,21 @@ export type UpdateContestConfigTemplateRequest = {
                  * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
                  */
                 upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * Pick'em settings: what a correct pick scores and what it names.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
             };
         };
     } | {
@@ -16937,7 +17470,7 @@ export type UpdateContestConfigTemplateRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
         scoring?: {
             scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -16992,6 +17525,21 @@ export type UpdateContestConfigTemplateRequest = {
                  * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
                  */
                 upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * Pick'em settings: what a correct pick scores and what it names.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
             };
         };
     };
@@ -17154,10 +17702,6 @@ export type ContestConfigTemplateResponse = {
              */
             mode: 'STRAIGHT_UP' | 'CONFIDENCE';
             /**
-             * Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released.
-             */
-            againstTheSpread: boolean;
-            /**
              * Maximum entries a Squad may create. Null means unlimited.
              */
             maxEntriesPerSquad?: number | null;
@@ -17276,6 +17820,19 @@ export type ContestConfigTemplateResponse = {
             };
         } | {
             scoringDefinition: 'CORRECT_PICK';
+            /**
+             * A pick'em's settings; null for a survivor, which scores survival, not points.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+            } | null;
         } | {
             scoringDefinition: 'SQUARES_PERIOD_WIN';
         };
@@ -17433,7 +17990,7 @@ export type CreateContestRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
         scoring?: {
             scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -17488,6 +18045,21 @@ export type CreateContestRequest = {
                  * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
                  */
                 upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * Pick'em settings: what a correct pick scores and what it names.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
             };
         };
     } | {
@@ -17505,7 +18077,7 @@ export type CreateContestRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
         scoring?: {
             scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -17560,6 +18132,21 @@ export type CreateContestRequest = {
                  * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
                  */
                 upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * Pick'em settings: what a correct pick scores and what it names.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
             };
         };
     } | {
@@ -17577,7 +18164,7 @@ export type CreateContestRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
         scoring?: {
             scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -17632,6 +18219,21 @@ export type CreateContestRequest = {
                  * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
                  */
                 upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * Pick'em settings: what a correct pick scores and what it names.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
             };
         };
     } | {
@@ -17641,15 +18243,11 @@ export type CreateContestRequest = {
          */
         mode: 'STRAIGHT_UP' | 'CONFIDENCE';
         /**
-         * Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released.
-         */
-        againstTheSpread: boolean;
-        /**
          * Maximum entries a Squad may create. Null means unlimited.
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
         scoring?: {
             scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -17704,6 +18302,21 @@ export type CreateContestRequest = {
                  * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
                  */
                 upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * Pick'em settings: what a correct pick scores and what it names.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
             };
         };
     } | {
@@ -17717,7 +18330,7 @@ export type CreateContestRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
         scoring?: {
             scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -17772,6 +18385,21 @@ export type CreateContestRequest = {
                  * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
                  */
                 upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * Pick'em settings: what a correct pick scores and what it names.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
             };
         };
     } | {
@@ -17789,7 +18417,7 @@ export type CreateContestRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
         scoring?: {
             scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -17844,6 +18472,21 @@ export type CreateContestRequest = {
                  * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
                  */
                 upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * Pick'em settings: what a correct pick scores and what it names.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
             };
         };
     } | {
@@ -17853,7 +18496,7 @@ export type CreateContestRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
         scoring?: {
             scoringDefinition: 'STROKES_TO_PAR_TOTAL';
@@ -17908,6 +18551,21 @@ export type CreateContestRequest = {
                  * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
                  */
                 upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * Pick'em settings: what a correct pick scores and what it names.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
             };
         };
     };
@@ -18689,6 +19347,10 @@ export type ContestLeaderboardResponse = {
      * How the shown event is scored, from its sport league.
      */
     scoringFamily: 'STROKE_PLAY' | 'FINISH_POSITION' | 'HEAD_TO_HEAD';
+    /**
+     * How a client lays out the board (#2020), set by the API from the shown event's scoring family: FIELD ranks the event's field by its scores; MATCHUPS shows each picked team's games.
+     */
+    boardLayout: 'FIELD' | 'MATCHUPS';
     /**
      * The participant scoring definition this leaderboard was ranked by. Positions are already ranked and direction-free; the id keys the client's own PARTICIPANT_SCORING_DEFINITIONS to render scores and rounds.
      */
@@ -20967,10 +21629,6 @@ export type GamePickPreviewRequest = {
          * STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.
          */
         mode: 'STRAIGHT_UP' | 'CONFIDENCE';
-        /**
-         * Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released.
-         */
-        againstTheSpread: boolean;
     } | {
         contestType: 'SURVIVOR';
         /**
@@ -21005,6 +21663,10 @@ export type GamePickPreviewRequest = {
          */
         confidence?: number | null;
     }>;
+    /**
+     * A pick'em setup's pick basis, from its template's scoring settings (#2018): against the spread shows each game's line. Left out for straight up, and for a bracket or survivor setup, whose picks are always straight up.
+     */
+    pickBasis?: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
 };
 
 /**
@@ -28927,6 +29589,10 @@ export type CupStandingRowDto = {
      */
     position: number;
     /**
+     * Whether another squad shares this place.
+     */
+    tied: boolean;
+    /**
      * The place as shown: "T2" for a shared 2nd.
      */
     displayPosition: string;
@@ -29050,6 +29716,10 @@ export type CupDto = {
          */
         position: number;
         /**
+         * Whether another squad shares this place.
+         */
+        tied: boolean;
+        /**
          * The place as shown: "T2" for a shared 2nd.
          */
         displayPosition: string;
@@ -29168,6 +29838,10 @@ export type CupListResponse = {
              * Place in the cup, 1 best. Squads equal on points, wins and podiums share it.
              */
             position: number;
+            /**
+             * Whether another squad shares this place.
+             */
+            tied: boolean;
             /**
              * The place as shown: "T2" for a shared 2nd.
              */
@@ -29288,6 +29962,10 @@ export type CupResponse = {
              * Place in the cup, 1 best. Squads equal on points, wins and podiums share it.
              */
             position: number;
+            /**
+             * Whether another squad shares this place.
+             */
+            tied: boolean;
             /**
              * The place as shown: "T2" for a shared 2nd.
              */
@@ -29493,6 +30171,10 @@ export type CupProjectedStandingDto = {
      */
     position: number;
     /**
+     * Whether another squad shares this place.
+     */
+    tied: boolean;
+    /**
      * The place as shown: "T2" for a shared 2nd.
      */
     displayPosition: string;
@@ -29548,6 +30230,10 @@ export type CupProjectionDto = {
          */
         position: number;
         /**
+         * Whether another squad shares this place.
+         */
+        tied: boolean;
+        /**
          * The place as shown: "T2" for a shared 2nd.
          */
         displayPosition: string;
@@ -29595,6 +30281,10 @@ export type CupProjectionResponse = {
              * Place in the cup if the live contests ended now, 1 best; ties share it as in the standings.
              */
             position: number;
+            /**
+             * Whether another squad shares this place.
+             */
+            tied: boolean;
             /**
              * The place as shown: "T2" for a shared 2nd.
              */
@@ -29651,6 +30341,10 @@ export type ChampionshipStandingRowDto = {
      * Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it.
      */
     position: number;
+    /**
+     * Whether another squad shares this place.
+     */
+    tied: boolean;
     /**
      * The place as shown: "T2" for a shared 2nd.
      */
@@ -29770,6 +30464,10 @@ export type ChampionshipDto = {
          * Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it.
          */
         position: number;
+        /**
+         * Whether another squad shares this place.
+         */
+        tied: boolean;
         /**
          * The place as shown: "T2" for a shared 2nd.
          */
@@ -29893,6 +30591,10 @@ export type ChampionshipResponse = {
              * Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it.
              */
             position: number;
+            /**
+             * Whether another squad shares this place.
+             */
+            tied: boolean;
             /**
              * The place as shown: "T2" for a shared 2nd.
              */
@@ -30369,10 +31071,6 @@ export type EventPageOfferDto = {
              */
             mode: 'STRAIGHT_UP' | 'CONFIDENCE';
             /**
-             * Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released.
-             */
-            againstTheSpread: boolean;
-            /**
              * Maximum entries a Squad may create. Null means unlimited.
              */
             maxEntriesPerSquad?: number | null;
@@ -30491,6 +31189,19 @@ export type EventPageOfferDto = {
             };
         } | {
             scoringDefinition: 'CORRECT_PICK';
+            /**
+             * A pick'em's settings; null for a survivor, which scores survival, not points.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+            } | null;
         } | {
             scoringDefinition: 'SQUARES_PERIOD_WIN';
         };
@@ -30875,10 +31586,6 @@ export type EventPageDto = {
                  */
                 mode: 'STRAIGHT_UP' | 'CONFIDENCE';
                 /**
-                 * Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released.
-                 */
-                againstTheSpread: boolean;
-                /**
                  * Maximum entries a Squad may create. Null means unlimited.
                  */
                 maxEntriesPerSquad?: number | null;
@@ -30997,6 +31704,19 @@ export type EventPageDto = {
                 };
             } | {
                 scoringDefinition: 'CORRECT_PICK';
+                /**
+                 * A pick'em's settings; null for a survivor, which scores survival, not points.
+                 */
+                settings: {
+                    /**
+                     * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                     */
+                    pointsPerWin: number;
+                    /**
+                     * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                     */
+                    pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+                } | null;
             } | {
                 scoringDefinition: 'SQUARES_PERIOD_WIN';
             };
@@ -31386,10 +32106,6 @@ export type EventPageResponse = {
                      */
                     mode: 'STRAIGHT_UP' | 'CONFIDENCE';
                     /**
-                     * Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released.
-                     */
-                    againstTheSpread: boolean;
-                    /**
                      * Maximum entries a Squad may create. Null means unlimited.
                      */
                     maxEntriesPerSquad?: number | null;
@@ -31508,6 +32224,19 @@ export type EventPageResponse = {
                     };
                 } | {
                     scoringDefinition: 'CORRECT_PICK';
+                    /**
+                     * A pick'em's settings; null for a survivor, which scores survival, not points.
+                     */
+                    settings: {
+                        /**
+                         * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                         */
+                        pointsPerWin: number;
+                        /**
+                         * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                         */
+                        pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+                    } | null;
                 } | {
                     scoringDefinition: 'SQUARES_PERIOD_WIN';
                 };
@@ -31912,10 +32641,6 @@ export type EventPageListResponse = {
                      */
                     mode: 'STRAIGHT_UP' | 'CONFIDENCE';
                     /**
-                     * Picks are scored against each game's spread (#720): a pick is right when its team covers, and a game that lands exactly on the spread (a push) scores nothing. Every game needs its spread before the week is released.
-                     */
-                    againstTheSpread: boolean;
-                    /**
                      * Maximum entries a Squad may create. Null means unlimited.
                      */
                     maxEntriesPerSquad?: number | null;
@@ -32034,6 +32759,19 @@ export type EventPageListResponse = {
                     };
                 } | {
                     scoringDefinition: 'CORRECT_PICK';
+                    /**
+                     * A pick'em's settings; null for a survivor, which scores survival, not points.
+                     */
+                    settings: {
+                        /**
+                         * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                         */
+                        pointsPerWin: number;
+                        /**
+                         * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                         */
+                        pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+                    } | null;
                 } | {
                     scoringDefinition: 'SQUARES_PERIOD_WIN';
                 };
@@ -32235,6 +32973,10 @@ export type ContestResultSquadFinishDto = {
      */
     place: number;
     /**
+     * Whether another squad shares this place.
+     */
+    tied: boolean;
+    /**
      * The place as shown: "T2" for a shared 2nd.
      */
     displayPlace: string;
@@ -32289,6 +33031,10 @@ export type ContestResultSummaryDto = {
          * The squad's place from its best entry, 1 best.
          */
         place: number;
+        /**
+         * Whether another squad shares this place.
+         */
+        tied: boolean;
         /**
          * The place as shown: "T2" for a shared 2nd.
          */
@@ -32349,6 +33095,10 @@ export type ContestResultListResponse = {
              * The squad's place from its best entry, 1 best.
              */
             place: number;
+            /**
+             * Whether another squad shares this place.
+             */
+            tied: boolean;
             /**
              * The place as shown: "T2" for a shared 2nd.
              */
@@ -32714,6 +33464,10 @@ export type SquadChampionshipDto = {
          */
         position: number;
         /**
+         * Whether another squad shares this place.
+         */
+        tied: boolean;
+        /**
          * The place as shown: "T2" for a shared 2nd.
          */
         displayPosition: string;
@@ -32795,6 +33549,10 @@ export type SquadCupDto = {
          * Place in the cup, 1 best. Squads equal on points, wins and podiums share it.
          */
         position: number;
+        /**
+         * Whether another squad shares this place.
+         */
+        tied: boolean;
         /**
          * The place as shown: "T2" for a shared 2nd.
          */
@@ -32890,6 +33648,10 @@ export type SquadYearDto = {
              */
             position: number;
             /**
+             * Whether another squad shares this place.
+             */
+            tied: boolean;
+            /**
              * The place as shown: "T2" for a shared 2nd.
              */
             displayPosition: string;
@@ -32970,6 +33732,10 @@ export type SquadYearDto = {
              * Place in the cup, 1 best. Squads equal on points, wins and podiums share it.
              */
             position: number;
+            /**
+             * Whether another squad shares this place.
+             */
+            tied: boolean;
             /**
              * The place as shown: "T2" for a shared 2nd.
              */
@@ -33070,6 +33836,10 @@ export type SquadYearResponse = {
                  */
                 position: number;
                 /**
+                 * Whether another squad shares this place.
+                 */
+                tied: boolean;
+                /**
                  * The place as shown: "T2" for a shared 2nd.
                  */
                 displayPosition: string;
@@ -33151,6 +33921,10 @@ export type SquadYearResponse = {
                  */
                 position: number;
                 /**
+                 * Whether another squad shares this place.
+                 */
+                tied: boolean;
+                /**
                  * The place as shown: "T2" for a shared 2nd.
                  */
                 displayPosition: string;
@@ -33188,21 +33962,25 @@ export type SquadYearResponse = {
 };
 
 /**
- * A squad's contest medals, all time.
+ * A squad's medals over every contest it placed in, counted toward the championship or not ("All contests"), all time.
  */
 export type SquadMedalsDto = {
     /**
-     * Counted contests the squad finished 1st in, every year.
+     * Contests the squad finished 1st in, every year, counted or not.
      */
     firsts: number;
     /**
-     * Counted contests it finished 2nd in, every year.
+     * Contests it finished 2nd in, every year, counted or not.
      */
     seconds: number;
     /**
-     * Counted contests it finished 3rd in, every year.
+     * Contests it finished 3rd in, every year, counted or not.
      */
     thirds: number;
+    /**
+     * Contests it finished in the top ten in, every year, counted or not.
+     */
+    topTens: number;
 };
 
 /**
@@ -33238,21 +34016,25 @@ export type SquadTrophyDto = {
 export type SquadHistoryDto = {
     squadId: string;
     /**
-     * A squad's contest medals, all time.
+     * A squad's medals over every contest it placed in, counted toward the championship or not ("All contests"), all time.
      */
     medals: {
         /**
-         * Counted contests the squad finished 1st in, every year.
+         * Contests the squad finished 1st in, every year, counted or not.
          */
         firsts: number;
         /**
-         * Counted contests it finished 2nd in, every year.
+         * Contests it finished 2nd in, every year, counted or not.
          */
         seconds: number;
         /**
-         * Counted contests it finished 3rd in, every year.
+         * Contests it finished 3rd in, every year, counted or not.
          */
         thirds: number;
+        /**
+         * Contests it finished in the top ten in, every year, counted or not.
+         */
+        topTens: number;
     };
     /**
      * Newest year first; within a year the championship first, then cups by sports league name.
@@ -33340,6 +34122,10 @@ export type SquadHistoryDto = {
                  */
                 position: number;
                 /**
+                 * Whether another squad shares this place.
+                 */
+                tied: boolean;
+                /**
                  * The place as shown: "T2" for a shared 2nd.
                  */
                 displayPosition: string;
@@ -33421,6 +34207,10 @@ export type SquadHistoryDto = {
                  */
                 position: number;
                 /**
+                 * Whether another squad shares this place.
+                 */
+                tied: boolean;
+                /**
                  * The place as shown: "T2" for a shared 2nd.
                  */
                 displayPosition: string;
@@ -33467,21 +34257,25 @@ export type SquadHistoryResponse = {
     squadHistory: {
         squadId: string;
         /**
-         * A squad's contest medals, all time.
+         * A squad's medals over every contest it placed in, counted toward the championship or not ("All contests"), all time.
          */
         medals: {
             /**
-             * Counted contests the squad finished 1st in, every year.
+             * Contests the squad finished 1st in, every year, counted or not.
              */
             firsts: number;
             /**
-             * Counted contests it finished 2nd in, every year.
+             * Contests it finished 2nd in, every year, counted or not.
              */
             seconds: number;
             /**
-             * Counted contests it finished 3rd in, every year.
+             * Contests it finished 3rd in, every year, counted or not.
              */
             thirds: number;
+            /**
+             * Contests it finished in the top ten in, every year, counted or not.
+             */
+            topTens: number;
         };
         /**
          * Newest year first; within a year the championship first, then cups by sports league name.
@@ -33569,6 +34363,10 @@ export type SquadHistoryResponse = {
                      */
                     position: number;
                     /**
+                     * Whether another squad shares this place.
+                     */
+                    tied: boolean;
+                    /**
                      * The place as shown: "T2" for a shared 2nd.
                      */
                     displayPosition: string;
@@ -33649,6 +34447,10 @@ export type SquadHistoryResponse = {
                      * Place in the cup, 1 best. Squads equal on points, wins and podiums share it.
                      */
                     position: number;
+                    /**
+                     * Whether another squad shares this place.
+                     */
+                    tied: boolean;
                     /**
                      * The place as shown: "T2" for a shared 2nd.
                      */
@@ -35327,7 +36129,7 @@ export type ActivityJobDto = {
     /**
      * The job's handler. Its kind follows from it.
      */
-    type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES';
+    type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES';
     /**
      * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
      */
@@ -35456,7 +36258,7 @@ export type ActivityListResponse = {
         /**
          * The job's handler. Its kind follows from it.
          */
-        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES';
+        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES';
         /**
          * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
          */
@@ -35562,7 +36364,7 @@ export type ActivityJobResponse = {
         /**
          * The job's handler. Its kind follows from it.
          */
-        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES';
+        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES';
         /**
          * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
          */
@@ -35664,7 +36466,7 @@ export type ProviderSyncFindingDto = {
     /**
      * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
      */
-    kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED';
+    kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING';
     /**
      * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
      */
@@ -35850,7 +36652,7 @@ export type ProviderSyncFindingListResponse = {
         /**
          * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
          */
-        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED';
+        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING';
         /**
          * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
          */
@@ -35971,7 +36773,7 @@ export type ProviderSyncFindingResponse = {
         /**
          * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
          */
-        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED';
+        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING';
         /**
          * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
          */
@@ -39679,7 +40481,7 @@ export type CreateContestErrors = {
      */
     409: ErrorEnvelope;
     /**
-     * The event, format or template cannot make this contest. The event: SPORT_EVENT_NOT_FOUND, SPORT_EVENT_NOT_RELEASED, SPORT_EVENT_FIELD_NOT_LOADED. The cutoff, one code per kind: CONTEST_FIRST_GAME_STARTED (the event has started) or CONTEST_SQUARES_GAME_STARTED (the squares game has kicked off). The format, which follows from the contest type: CONTEST_FORMAT_NOT_ALLOWED (the event does not allow it). The games of a pick'em or survivor contest: CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED, or CONTEST_EVENT_SPREAD_MISSING (a pick'em pool against the spread on a week with a game lacking its spread). CONTEST_SPREAD_NOT_OFFERED: a pick'em pool against the spread from a template whose setup offers no spread (#792, #2016). The contest type: CONTEST_TYPE_NOT_ALLOWED (the event's sport does not offer it). The coverage: CONTEST_COVERAGE_NO_LISTED_SLOT (the events hold none of the slots the template lists), CONTEST_COVERAGE_SLOT_NOT_CHOSEN (a one-slot template lists several of them and no `startingSlotId` chooses one), CONTEST_COVERAGE_SLOT_NOT_COVERABLE (`startingSlotId` is not a listed slot of the events). The configuration: CONTEST_RULES_CONTEST_TYPE_MISMATCH (rules of another contest type than the contest's), CONTEST_TIER_FIELD_OUT_OF_RANGE, CONTEST_BUDGET_FIELD_OUT_OF_RANGE (counted scores above the roster size), CONTEST_CONFIGURATION_INVALID (template missing, inactive, or for another contest type), or CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH (the template is one sport league's own preset and the event belongs to another league; a template with no sport league is offered for every league of its sport).
+     * The event, format or template cannot make this contest. The event: SPORT_EVENT_NOT_FOUND, SPORT_EVENT_NOT_RELEASED, SPORT_EVENT_FIELD_NOT_LOADED. The cutoff, one code per kind: CONTEST_FIRST_GAME_STARTED (the event has started) or CONTEST_SQUARES_GAME_STARTED (the squares game has kicked off). The format, which follows from the contest type: CONTEST_FORMAT_NOT_ALLOWED (the event does not allow it). The games of a pick'em or survivor contest: CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED, or CONTEST_EVENT_SPREAD_MISSING (a pick'em pool against the spread on a week with a game lacking its spread). CONTEST_SPREAD_NOT_OFFERED: a pick'em pool against the spread from a template whose setup offers no spread (#792, #2016). The coverage: CONTEST_COVERAGE_NO_LISTED_SLOT (the events hold none of the slots the template lists), CONTEST_COVERAGE_SLOT_NOT_CHOSEN (a one-slot template lists several of them and no `startingSlotId` chooses one), CONTEST_COVERAGE_SLOT_NOT_COVERABLE (`startingSlotId` is not a listed slot of the events). The configuration: CONTEST_RULES_CONTEST_TYPE_MISMATCH (rules of another contest type than the contest's), CONTEST_TIER_FIELD_OUT_OF_RANGE, CONTEST_BUDGET_FIELD_OUT_OF_RANGE (counted scores above the roster size), CONTEST_CONFIGURATION_INVALID (template missing, inactive, or for another contest type), or CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH (the template is one sport league's own preset and the event belongs to another league; a template with no sport league is offered for every league of its sport).
      */
     422: ErrorEnvelope;
 };
@@ -39832,6 +40634,46 @@ export type GetLeaguePlanUsageResponses = {
 
 export type GetLeaguePlanUsageResponse = GetLeaguePlanUsageResponses[keyof GetLeaguePlanUsageResponses];
 
+export type ListContestOfferingsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * Only this sport league's offerings; omitted, every sport league's.
+         */
+        sportLeagueId?: string;
+    };
+    url: '/api/v1/leagues/{id}/contest-management/offerings';
+};
+
+export type ListContestOfferingsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+};
+
+export type ListContestOfferingsError = ListContestOfferingsErrors[keyof ListContestOfferingsErrors];
+
+export type ListContestOfferingsResponses = {
+    /**
+     * What a commissioner can make a contest of (#2020).
+     */
+    200: ContestOfferingListResponse;
+};
+
+export type ListContestOfferingsResponse = ListContestOfferingsResponses[keyof ListContestOfferingsResponses];
+
 export type GetContestConfigurationData = {
     body?: never;
     path: {
@@ -39952,7 +40794,7 @@ export type OpenContestErrors = {
      */
     409: ErrorEnvelope;
     /**
-     * CONTEST_TIER_FIELD_OUT_OF_RANGE — the stored configuration no longer fits the event's tiers; edit the draft first. CONTEST_RULES_CONTEST_TYPE_MISMATCH or CONTEST_BUDGET_FIELD_OUT_OF_RANGE — stored rules that break their contest type's checks. CONTEST_TYPE_NOT_ALLOWED — the event's sport no longer offers the contest's type.
+     * CONTEST_TIER_FIELD_OUT_OF_RANGE — the stored configuration no longer fits the event's tiers; edit the draft first. CONTEST_RULES_CONTEST_TYPE_MISMATCH or CONTEST_BUDGET_FIELD_OUT_OF_RANGE — stored rules that break their contest type's checks.
      */
     422: ErrorEnvelope;
 };

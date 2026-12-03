@@ -87,7 +87,7 @@ export const SportLeagueDtoSchema = z.object({
   sportUrlSegment: z.string().regex(URL_SEGMENT_PATTERN).describe('Its sport\'s URL segment (SportDto.urlSegment), such as basketball: the ?sport= of a link to the league.'),
   sportDisplayOrder: z.number().int().describe('Its sport\'s display order (SportDto.displayOrder): lists that group leagues by sport put the sports in this order, lower first.'),
   sportName: z.string().describe('Its sport\'s name, such as "Football", as screens title the sport (#2107).'),
-  contestTypes: z.array(z.enum(ContestType)).describe('The ways of picking a contest in the sport league may use, in the order screens list them (#2107): its sport\'s formats.'),
+  contestTypes: z.array(z.enum(ContestType)).describe('The ways of picking a contest in the sport league may use, in the order screens list them (#2107): the contest types of its active templates, in its own template order (#2020). Empty for a league with no active template.'),
   name: z.string().describe('Sport league name, e.g. "PGA Tour".'),
   urlSegment: z.string().regex(URL_SEGMENT_PATTERN).describe('The sport league\'s name in web addresses within its sport, such as wnba (How to Play\'s ?sport=basketball&league=wnba). Stored, never built from the name, and kept forever.'),
   currentSeasonId: z.uuid().nullable().describe('The sport league\'s current Season (SportLeagueSeasonDto): the Season under way; between Seasons the next once the sync has made an event in it, otherwise the one that ended last. Recomputed once a day, never set by a request. Null only for a sport league no migration has given a Season.'),
@@ -497,6 +497,7 @@ const SportLeagueSeasonCompetitionDtoSchema = z.object({
   orderIndex: z.number().int().min(1).describe('Its definition\'s place in its phase.'),
   status: z.enum(SeasonCompetitionStatus).describe('How far it has got this Season.'),
   championParticipantId: z.uuid().nullable().describe('Who won it; null until it is COMPLETED, and always for a competition with no FINAL slot.'),
+  championName: z.string().nullable().describe('The champion\'s name, as its field row shows it; null with no champion.'),
   slots: z.array(SportLeagueSeasonCompetitionSlotDtoSchema).describe('In play order: weeks by number, then the knockout rounds to the final; tournaments by start, undated ones last. A test slot follows its definition\'s synced slot.'),
   slotsNeedingDates: z.number().int().min(0).describe('How many of its slots need dates (needsDates).'),
 }).describe('One competition of one Season (#2153).');

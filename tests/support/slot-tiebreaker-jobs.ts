@@ -25,6 +25,21 @@ export function slotStatusRefreshJob(sportEventId: string): BackgroundJobRequest
   };
 }
 
+/**
+ * The job a write that moves a Match's status carries to refresh the Season competitions whose
+ * FINAL slot the event plays, so the champion follows a corrected final (#2158).
+ */
+export function finalChampionRefreshJob(sportEventId: string): BackgroundJobRequest {
+  return {
+    type: BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS,
+    payload: { of: 'EVENT_FINALS', sportEventId },
+    sportEventId,
+    runAt: undefined,
+    start: TEST_JOB_START,
+    dedupeKey: `${BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS}:EVENT_FINALS:${sportEventId}`,
+  };
+}
+
 /** The job voiding the picks on the event's games postponed or moved away (#2016), as a write carries it. */
 export function voidUnplayedGamePicksJob(sportEventId: string): BackgroundJobRequest {
   return {

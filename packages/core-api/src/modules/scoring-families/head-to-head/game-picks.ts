@@ -29,6 +29,7 @@ import {
   matchSpread,
   opposingSideOf,
   winnerParticipantId,
+  GamePickBasis,
   PickEmMode,
   PickOutcome,
   type SportEventRoundMatch,
@@ -83,10 +84,14 @@ function pickCameTrue(game: SportEventRoundMatch, pick: GamePick): boolean {
   return winner !== null && pick.sportEventParticipantId !== null && winner === pick.sportEventParticipantId;
 }
 
-/** How a pick'em pool scores its picks: weighted by its mode, and against the spread or straight up. */
+/**
+ * How a pool scores its game picks: weighted by its mode, against the spread or straight up
+ * (its scoring's pick basis, #2018), and what a correct pick is worth.
+ */
 export interface GamePickScoring {
   mode: PickEmMode;
-  againstTheSpread: boolean;
+  pickBasis: GamePickBasis;
+  pointsPerWin: number;
 }
 
 /**
@@ -110,9 +115,12 @@ function coverOf(game: SportEventRoundMatch): string | null | undefined {
   return margin > 0 ? spreadSide.sportEventParticipantId : otherSide.sportEventParticipantId;
 }
 
-/** What a pick is worth when it is correct: 1 straight up, its confidence value in a confidence pool. */
-function pickValue(pick: GamePick, mode: PickEmMode): number {
-  return mode === PickEmMode.CONFIDENCE ? pick.confidence ?? 0 : 1;
+/**
+ * What a pick is worth when it is correct: the scoring's points per win, times its confidence
+ * value in a confidence pool.
+ */
+function pickValue(pick: GamePick, { mode, pointsPerWin }: GamePickScoring): number {
+  return (mode === PickEmMode.CONFIDENCE ? pick.confidence ?? 0 : 1) * pointsPerWin;
 }
 
 /**
@@ -123,8 +131,9 @@ function pickValue(pick: GamePick, mode: PickEmMode): number {
 export function scoreGamePicks(
   games: readonly SportEventRoundMatch[],
   picks: readonly GamePick[],
-  { mode, againstTheSpread }: GamePickScoring,
+  scoring: GamePickScoring,
 ): BracketScore {
+  const againstTheSpread = scoring.pickBasis === GamePickBasis.AGAINST_THE_SPREAD;
   const gamesById = new Map(games.map((game) => [game.id, game]));
   const scored = new Map<string, ScoredBracketPick>();
   let points = 0;
@@ -133,7 +142,7 @@ export function scoreGamePicks(
   for (const pick of picks) {
     const game = gamesById.get(pick.sportEventRoundMatchId);
     if (!game) continue;
-    const value = pickValue(pick, mode);
+    const value = pickValue(pick, scoring);
     // A sport with tie picks has no spread pools (contest setup refuses them), so a pick against
     // the spread always names a team.
     const cover = againstTheSpread ? coverOf(game) : undefined;

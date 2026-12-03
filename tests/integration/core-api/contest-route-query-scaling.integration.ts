@@ -22,6 +22,7 @@ import {
   ContestExpansionResponseSchema,
   ContestFinishedYearsResponseSchema,
   ContestLeaderboardResponseSchema,
+  ContestOfferingListResponseSchema,
   ContestManagementResponseSchema,
   ContestResponseSchema,
   GamePicksResponseSchema,
@@ -315,10 +316,52 @@ async function seedTemplates(templates: number) {
 
 const SCALING_TEMPLATE_KEY = 'query-scaling';
 
+/**
+ * A commissioner, and a golf sports league of its own whose current Season holds `events` events,
+ * each on a test slot of one definition, with `templates` active one-slot templates listing that
+ * definition (#2020): every template is offered on every event's slot. The test deletes them.
+ */
+async function seedOfferings({ templates, events }: { templates: number; events: number }) {
+  const prisma = getPrisma();
+  const first = await seedEventWithField(0, { ownSportLeague: true });
+  const { sportLeagueId, sportLeagueSeasonId } = first.event;
+  await prisma.sportLeague.update({ where: { id: sportLeagueId }, data: { currentSeasonId: sportLeagueSeasonId } });
+  const eventIds = [first.event.id];
+  for (let index = 1; index < events; index += 1) {
+    const later = await prisma.sportEvent.create({
+      data: { sportLeagueId, sportLeagueSeasonId, name: `${first.event.name} ${String(index)}`, startDate: new Date(first.event.startDate.getTime() + index * DAY), status: SportEventStatus.SCHEDULED },
+    });
+    eventIds.push(later.id);
+  }
+  const eventSlotIds = [];
+  for (const eventId of eventIds) eventSlotIds.push(await oneEventSlotId(prisma, eventId));
+  const definitionIds = [...new Set((await prisma.sportEventSlot.findMany({ where: { id: { in: eventSlotIds } }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true, sportLeagueSeasonId: true } } } }))
+    .map((slot) => slot.seasonSlot.sportLeagueCompetitionSlotId))];
+  const scoringConfigurationIds = await newScoringConfigurationIds(prisma, templates);
+  for (const [index, scoringConfigurationId] of scoringConfigurationIds.entries()) {
+    await prisma.contestConfigTemplate.create({
+      data: {
+        scoringConfigurationId,
+        sportLeagueId,
+        coverageMode: 'ONE_SLOT' as const,
+        contestType: ContestType.TIERED,
+        templateKey: `${SCALING_TEMPLATE_KEY}-${String(index)}`,
+        name: `Scaling Template ${String(index)}`,
+        description: 'A query-scaling fixture.',
+        sortOrder: index,
+        configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 },
+        slots: { create: definitionIds.map((sportLeagueCompetitionSlotId) => ({ sportLeagueCompetitionSlotId })) },
+      },
+    });
+  }
+  const { commissioner, league } = await seedLeagueWithTeams(0);
+  return { sportLeagueId, commissioner, league };
+}
+
 type PredictionType = typeof ContestType.PICK_EM | typeof ContestType.SURVIVOR;
 
 const RULES_OF: Record<PredictionType, object> = {
-  [ContestType.PICK_EM]: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
+  [ContestType.PICK_EM]: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP },
   [ContestType.SURVIVOR]: { contestType: ContestType.SURVIVOR },
 };
 
@@ -681,6 +724,24 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       seed: seedTemplates,
       call: ({ sportLeagueId, viewer }) => get(`/api/v1/contest-config-templates/?sport=${Sport.GOLF}&sportLeagueId=${sportLeagueId}`, viewer),
       rowsShown: (response) => okBody(response, ContestConfigTemplateListResponseSchema).templates.length,
+    });
+  });
+
+  it("GET a league's offerings: the same statements for 2 templates as for 20 (#2020)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/contest-management/offerings',
+      seed: (templates) => seedOfferings({ templates, events: 1 }),
+      call: ({ sportLeagueId, league, commissioner }) => get(`/api/v1/leagues/${league.id}/contest-management/offerings?sportLeagueId=${sportLeagueId}`, commissioner),
+      rowsShown: (response) => okBody(response, ContestOfferingListResponseSchema).offerings.length,
+    });
+  });
+
+  it("GET a league's offerings: the same statements for 2 events' slots as for 20 (#2020)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/contest-management/offerings',
+      seed: (events) => seedOfferings({ templates: 1, events }),
+      call: ({ sportLeagueId, league, commissioner }) => get(`/api/v1/leagues/${league.id}/contest-management/offerings?sportLeagueId=${sportLeagueId}`, commissioner),
+      rowsShown: (response) => okBody(response, ContestOfferingListResponseSchema).offerings.length,
     });
   });
 

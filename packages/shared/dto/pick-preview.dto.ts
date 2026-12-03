@@ -11,7 +11,7 @@ import {
   SurvivorContestRulesSchema,
   TieredContestRulesSchema,
 } from '../domain/contest-rules';
-import { PickEmMode, ContestType } from '../domain/enums';
+import { GamePickBasis, PickEmMode, ContestType } from '../domain/enums';
 import { SelectionBudgetLineupSummaryDtoSchema, SelectionGroupDtoSchema } from './selections.dto';
 import { GamePickDtoSchema, GamePickGameDtoSchema, GamePickWriteSchema } from './predictions.dto';
 
@@ -57,6 +57,11 @@ export const GamePickPreviewRequestSchema = z.object({
       error: 'Each game is picked at most once.',
     })
     .describe('The picks the commissioner has tapped so far, one per game, as an entry\'s would be. Empty for the screen as a member first sees it.'),
+  pickBasis: z.enum(GamePickBasis).optional()
+    .describe('A pick\'em setup\'s pick basis, from its template\'s scoring settings (#2018): against the spread shows each game\'s line. Left out for straight up, and for a bracket or survivor setup, whose picks are always straight up.'),
+}).refine((request) => request.pickBasis !== GamePickBasis.AGAINST_THE_SPREAD || request.rules.contestType === ContestType.PICK_EM, {
+  error: 'Only a pick\'em setup is scored against the spread.',
+  path: ['pickBasis'],
 }).describe('Request payload for previewing a game setup\'s pick screen.');
 export type GamePickPreviewRequest = z.infer<typeof GamePickPreviewRequestSchema>;
 

@@ -70,7 +70,7 @@ describe('BalldontlieAdapter (NHL)', () => {
 
       const events = await harness.adapter.getUpcomingEvents(Sport.HOCKEY, undefined, { providerLeagueCode: 'nhl', providerSeasonId: '2024' });
 
-      expect(events.map((event) => [event.externalId, event.name, event.startDate.toISOString()])).toEqual([['2024', 'NHL Playoffs', '2025-04-19T00:00:00.000Z']]);
+      expect(events.map((event) => [event.externalId, event.name, event.startDate.toISOString()])).toEqual([['2024', undefined, '2025-04-19T00:00:00.000Z']]);
       expect(requestLine(harness.api)).toEqual(['/nhl/v1/games?seasons=2024&postseason=true&per_page=100']);
     });
 
@@ -113,7 +113,6 @@ describe('BalldontlieAdapter (NHL)', () => {
       const detail = await harness.adapter.getEventDetails('2024', feedScope('nhl', '2024'));
 
       expect(detail?.games).toHaveLength(15);
-      expect(detail?.bracket).toBeUndefined();
       expect(detail?.participants.every((participant) => participant.seed === undefined)).toBe(true);
     });
 

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { AssertTrue } from './assert-never';
 
-import { ContestType, GameSideStatus, ScoringDefinition, TiebreakerKind } from './enums';
+import { ContestType, GamePickBasis, GameSideStatus, ScoringDefinition, TiebreakerKind } from './enums';
 import { isRosterContestType } from './contest-validity';
 import { ScoringFamily } from './sports/scoring-family';
 import type { ContestTiebreaker } from './contest-management-types';
@@ -239,13 +239,57 @@ type SameType<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
 export type SettingsSchemaMatchesType = AssertTrue<SameType<ContestScoringSettings, z.infer<typeof ContestScoringSettingsSchema>>>;
 
 /**
- * How a contest or template scores (#2018): a participant-scored definition with its settings, or
- * a prediction's correct pick or a squares box's period win, which take no settings (yet).
+ * A pick'em's settings (#720, #2018): what a correct pick scores (times its confidence in a
+ * confidence pool), and what a correct pick names, the game's winner or the team that covers its
+ * spread. A pick'em has no round multiplier: no stored order numbers its weeks.
+ */
+export const CorrectPickSettingsSchema = z.object({
+  pointsPerWin: bounded(CONTEST_SCORING_BOUNDS.pointsPerWin)
+    .describe('What a correct pick scores; in a confidence pool, times the pick\'s confidence.'),
+  pickBasis: z.enum(GamePickBasis)
+    .describe('STRAIGHT_UP: a pick names the game\'s winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).'),
+}).describe('Pick\'em settings: what a correct pick scores and what it names.');
+export type CorrectPickSettings = z.infer<typeof CorrectPickSettingsSchema>;
+
+/** A pick'em's scoring: correct picks, with its settings. */
+const PickEmScoringSchema = z.object({
+  scoringDefinition: z.literal(ScoringDefinition.CORRECT_PICK),
+  settings: CorrectPickSettingsSchema,
+}).describe('A pick\'em\'s scoring: correct picks, with what one scores and names.');
+export type PickEmScoring = z.infer<typeof PickEmScoringSchema>;
+
+/**
+ * Scoring a commissioner may send (#2018): a participant-scored contest's settings or a pick'em's.
+ * Its definition must be the contest's setup's.
+ */
+export const ContestScoringRequestSchema = z.discriminatedUnion('scoringDefinition', [
+  ...ContestScoringSettingsSchema.options,
+  PickEmScoringSchema,
+]).describe("A contest's scoring definition with its settings: a participant-scored contest's, or a pick'em's. The definition must be the one the contest's setup scores by; omitted, the contest takes its setup's settings.");
+export type ContestScoringRequest = z.infer<typeof ContestScoringRequestSchema>;
+
+/**
+ * How a contest or template scores (#2018): a participant-scored definition with its settings; a
+ * prediction's correct pick, with a pick'em's settings, or none for a survivor, which scores
+ * survival, not points; or a squares box's period win, which takes no settings.
  */
 export type ContestScoring =
   | ContestScoringSettings
-  | { scoringDefinition: typeof ScoringDefinition.CORRECT_PICK }
+  | { scoringDefinition: typeof ScoringDefinition.CORRECT_PICK; settings: CorrectPickSettings | null }
   | { scoringDefinition: typeof ScoringDefinition.SQUARES_PERIOD_WIN };
+
+/** Whether a contest's scoring is a pick'em's: correct picks with settings. */
+export function isPickEmScoring(scoring: ContestScoring): scoring is PickEmScoring {
+  return scoring.scoringDefinition === ScoringDefinition.CORRECT_PICK && scoring.settings !== null;
+}
+
+/**
+ * Whether a contest's game picks count against the spread or straight up (#720, #2018): its
+ * pick'em settings' pick basis; every other contest's picks are straight up.
+ */
+export function contestPickBasis(scoring: ContestScoring): GamePickBasis {
+  return isPickEmScoring(scoring) ? scoring.settings.pickBasis : GamePickBasis.STRAIGHT_UP;
+}
 
 /** Whether a contest's scoring scores each participant an entry picks, with settings. */
 export function isParticipantScoring(scoring: ContestScoring): scoring is ContestScoringSettings {

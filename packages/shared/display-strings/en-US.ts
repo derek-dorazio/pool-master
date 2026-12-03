@@ -248,6 +248,14 @@ export const enUS = {
       ALL_LISTED: 'All of these',
       FROM_SLOT: 'From one of these on',
     },
+    BoardLayout: {
+      FIELD: 'Field',
+      MATCHUPS: 'Matchups',
+    },
+    GamePickBasis: {
+      STRAIGHT_UP: 'Straight up',
+      AGAINST_THE_SPREAD: 'Against the spread',
+    },
     PickEmMode: {
       STRAIGHT_UP: 'Straight up',
       CONFIDENCE: 'Confidence',
@@ -398,8 +406,11 @@ export const enUS = {
       RESULT_CHANGED_AFTER_SETTLEMENT: 'Result changed after settlement',
       EVENT_ROUNDS_UNLISTED: 'Event rounds not listed yet',
       SLOT_HAS_NO_GAMES: 'Slot ended with no games',
+      CHAMPION_UNDETERMINED: 'Champion undetermined',
+      CHAMPION_CHANGED: 'Champion changed',
       EVENT_FORMAT_NOT_SCORED: 'Event format not scored',
       COVERED_EVENT_UNLISTED: 'Covered event dropped by the feed',
+      EVENT_NAME_MISSING: 'Event has no name to take',
     },
     ProviderSyncFindingAction: {
       MAP_PARTICIPANT: 'Map participant',
@@ -850,6 +861,8 @@ export const enUS = {
       SYNC_LEAGUE_ROSTER: 'Roster',
       REFRESH_SLOT_STATUS: 'Slot status',
       REFRESH_EVENT_STATUS: 'Event status',
+      REFRESH_SEASON_COMPETITION_STATUS: 'Season competition status',
+      REFRESH_SEASON_PHASE_STATUS: 'Season phase status',
       CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: 'Championship year close',
       CLOSE_SEASON_CHAMPIONSHIP_YEARS: 'Season championship year close',
       REOPEN_EVENT_CONTESTS: 'Contests reopen for a later start',
@@ -1098,7 +1111,6 @@ export const enUS = {
     CONTEST_SCORING_DEFINITION_NOT_ALLOWED: 'That scoring is not offered for this contest.',
     CONTEST_TIEBREAKER_NOT_TAKEN: 'This contest has no tiebreaker to guess.',
     CONTEST_TIEBREAKER_OUT_OF_RANGE: 'That tiebreaker guess is outside the range this contest takes.',
-    CONTEST_TYPE_NOT_ALLOWED: 'That pick type is not offered for this event.',
     CONTEST_SPREAD_NOT_OFFERED: 'This contest cannot be scored against the spread.',
     CONTEST_SQUARES_GAME_INVALID: 'That game cannot be used for squares.',
     CONTEST_SQUARES_GAME_REQUIRED: 'Choose the game for squares.',
@@ -1530,6 +1542,10 @@ export const enUS = {
     week: 'Week',
     weekNumber: 'Week {{n}}',
     weekRange: 'Weeks {{first}}–{{last}}',
+    // A contest offering (#2020): what its covered slots are called, and the contest name it suggests.
+    slotRange: '{{first}} to {{last}}',
+    testSlotLabel: '{{name}} ({{label}})',
+    offeringName: '{{slots}} {{contestType}}',
     // A tier of an event's field, by its number (1 is the top tier).
     tierNumber: 'Tier {{n}}',
     earlierRounds: 'Earlier rounds',

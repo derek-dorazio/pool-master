@@ -20,7 +20,7 @@ type Slot = Competition['slots'][number];
 
 function competition(code: string, slots: Slot[], overrides: Partial<Competition> = {}): Competition {
   return {
-    id: `sc-${code}`, sportLeagueCompetitionId: `c-${code}`, code, orderIndex: 1, status: 'SCHEDULED', championParticipantId: null,
+    id: `sc-${code}`, sportLeagueCompetitionId: `c-${code}`, code, orderIndex: 1, status: 'SCHEDULED', championParticipantId: null, championName: null,
     slots, slotsNeedingDates: slots.filter((candidate) => candidate.needsDates).length, ...overrides,
   };
 }
@@ -77,6 +77,22 @@ describe('LeagueStructureSeasonsSection', () => {
     // Provider ids, Competitions and Needs dates all read None.
     expect(within(dialog).getAllByText('None')).toHaveLength(3);
     expect(within(dialog).getByText('0')).toBeInTheDocument();
+  });
+
+  it('names a completed competition\'s champion after its status, and no champion for one still in progress', async () => {
+    const decided = season('s2024', 2024, {
+      phases: [{ id: 'p-post', phase: 'POSTSEASON', isSynced: true, status: 'COMPLETED', competitions: [
+        competition('CFP', [slot('final')], { status: 'COMPLETED', championParticipantId: 'osu', championName: 'Ohio State' }),
+        competition('BOWLS', [slot('bowl')], { status: 'IN_PROGRESS' }),
+      ] }],
+    });
+    renderIn(<LeagueStructureSeasonsSection seasons={[decided]} timeZone="UTC" />);
+
+    await userEvent.click(within(screen.getByTestId('root-admin-league-structure-season-2024')).getByRole('button', { name: /open/i }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByTestId('root-admin-league-structure-season-competition-CFP')).toHaveTextContent('CFP · Completed · Ohio State');
+    expect(within(dialog).getByTestId('root-admin-league-structure-season-competition-BOWLS')).toHaveTextContent(/^BOWLS · In progress$/);
   });
 
   it('says the league has no Seasons when it has none', () => {

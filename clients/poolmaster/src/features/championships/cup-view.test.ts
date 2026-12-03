@@ -52,8 +52,8 @@ describe('cup view', () => {
     expect(cupLeaders(buildCup({ standings: [buildCupStanding()] }))).toEqual([]);
     const shared = buildCup({
       standings: [
-        buildCupStanding({ squadId: 'a', squadName: 'Eagles', points: 1000, displayPosition: 'T1' }),
-        buildCupStanding({ squadId: 'b', squadName: 'Birdies', points: 1000, displayPosition: 'T1' }),
+        buildCupStanding({ squadId: 'a', squadName: 'Eagles', points: 1000, tied: true, displayPosition: 'T1' }),
+        buildCupStanding({ squadId: 'b', squadName: 'Birdies', points: 1000, tied: true, displayPosition: 'T1' }),
         buildCupStanding({ squadId: 'c', squadName: 'Bogeys', position: 3, points: 650 }),
       ],
     });
@@ -74,8 +74,8 @@ describe('cup view', () => {
     const shared = buildCup({
       status: 'CROWNED',
       standings: [
-        buildCupStanding({ squadId: 'a', squadName: 'Eagles', position: 1, displayPosition: 'T1', points: 100 }),
-        buildCupStanding({ squadId: 'b', squadName: 'Birdies', position: 1, displayPosition: 'T1', points: 100 }),
+        buildCupStanding({ squadId: 'a', squadName: 'Eagles', position: 1, tied: true, displayPosition: 'T1', points: 100 }),
+        buildCupStanding({ squadId: 'b', squadName: 'Birdies', position: 1, tied: true, displayPosition: 'T1', points: 100 }),
       ],
     });
 

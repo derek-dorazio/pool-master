@@ -91,7 +91,7 @@ function slot(key: string, overrides: Partial<SportLeagueSeasonCompetitionSlot> 
 
 /** A Season competition of `code` holding `slots`, at `orderIndex` in its phase. */
 function competition(code: string, slots: SportLeagueSeasonCompetitionSlot[], orderIndex = 1, id = `c-${code}`, sportLeagueCompetitionId = id): SportLeagueSeasonCompetition {
-  return { id, sportLeagueCompetitionId, code, orderIndex, status: SeasonCompetitionStatus.SCHEDULED, championParticipantId: null, slots };
+  return { id, sportLeagueCompetitionId, code, orderIndex, status: SeasonCompetitionStatus.SCHEDULED, championParticipantId: null, championName: null, slots };
 }
 
 /** A Season phase with one competition, coded as the phase, holding `slots`; or the competitions given. */
@@ -227,7 +227,7 @@ describe('mapSportLeagueSeasonToDto', () => {
     expect(dto).toMatchObject({
       name: '2026', championshipYear: 2026, startsAt: '2026-01-01T00:00:00.000Z', isCurrent: true,
       providerMappings: [{ providerSeasonId: '2026', providerLeagueCode: 'nfl' }],
-      phases: [{ status: SeasonCompetitionStatus.SCHEDULED, competitions: [{ code: LeaguePhase.REGULAR, status: SeasonCompetitionStatus.SCHEDULED, championParticipantId: null, slots: [{ startsAt: '2026-09-10T00:00:00.000Z', endsAt: '2026-09-15T00:00:00.000Z' }, { startsAt: null, endsAt: null }] }] }],
+      phases: [{ status: SeasonCompetitionStatus.SCHEDULED, competitions: [{ code: LeaguePhase.REGULAR, status: SeasonCompetitionStatus.SCHEDULED, championParticipantId: null, championName: null, slots: [{ startsAt: '2026-09-10T00:00:00.000Z', endsAt: '2026-09-15T00:00:00.000Z' }, { startsAt: null, endsAt: null }] }] }],
     });
   });
 });

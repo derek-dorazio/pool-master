@@ -96,6 +96,7 @@ import { F1Reader } from './f1-reader';
 import { BOX_SCORE_ENDPOINTS } from './box-score-contract';
 import { BoxScoreReader } from './box-score-reader';
 import { vendorEventIdOf } from './vendor-event-id';
+import { BALLDONTLIE_PATHS, isBalldontlieLeagueCode, type BalldontlieLeagueCode } from './balldontlie-endpoints';
 
 export interface BalldontlieAdapterOptions {
   /** The BALLDONTLIE Provider row's base URL and rate, read for each request (#1997). */
@@ -153,34 +154,33 @@ interface LeagueReader {
    * season; absent for a league whose reader cannot read a Season as one event.
    */
   seasonReads?(eventId: string, season: number): LeagueEventReads;
+  /**
+   * The reads of an event by its Season slots' codes (#2182), by the vendor's season; absent for
+   * a league whose events are not read by their slots.
+   */
+  slotReads?(eventId: string, season: number, codes: ReadonlySet<string>): LeagueEventReads;
 }
 
 /**
- * A league whose events are read by their Season slots' codes (#2182): its row of the games
- * endpoint table, read by the one generic games read, and its mapping of the games it keeps into an
- * event's teams and scores. Nothing here is a branch on the league.
+ * The slot reads of a league whose events are read by their Season slots' codes (#2182): its row
+ * of the games endpoint table, read by the one generic games read, and its mapping of the games it
+ * keeps into an event's teams and scores. Nothing here is a branch on the league.
  */
-interface SlotGameLeague {
-  reads(eventId: string, season: number, codes: ReadonlySet<string>): LeagueEventReads;
-}
-
-function slotGameLeague<Row>(
+function slotGameReads<Row>(
   client: BalldontlieClient,
   endpoint: GamesEndpoint<Row>,
   mapping: {
     details(eventId: string, season: number, games: readonly Row[]): Promise<SportEventDetail>;
     scores(games: readonly Row[]): GameScoreUpdate[];
   },
-): SlotGameLeague {
-  return {
-    reads: (eventId, season, codes) => ({
-      details: async () => {
-        const games = await readSlotGames(client, endpoint, season, codes);
-        return games.length === 0 ? null : mapping.details(eventId, season, games);
-      },
-      liveScores: async () => ({ category: 'GAME', games: mapping.scores(await readSlotGames(client, endpoint, season, codes)) }),
-    }),
-  };
+): NonNullable<LeagueReader['slotReads']> {
+  return (eventId, season, codes) => ({
+    details: async () => {
+      const games = await readSlotGames(client, endpoint, season, codes);
+      return games.length === 0 ? null : mapping.details(eventId, season, games);
+    },
+    liveScores: async () => ({ category: 'GAME', games: mapping.scores(await readSlotGames(client, endpoint, season, codes)) }),
+  });
 }
 
 /** A Provider league row the adapter reads (#1997): the row's code, sport and name, with its reader. */
@@ -212,8 +212,6 @@ function isPlanRefusal(error: unknown): error is BalldontlieRequestError & { sta
   return error instanceof BalldontlieRequestError && (error.status === 401 || error.status === 403);
 }
 
-const TOURNAMENTS_PATH = '/pga/v2/tournaments';
-
 /**
  * The vendor serves `format_type` only when `include_format=true` is sent, and the tournament
  * schema requires it, so every tournament read adds the flag here.
@@ -232,7 +230,6 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
   private readonly leagues: readonly EnabledLeague[];
   private readonly logger: FastifyBaseLogger | undefined;
   private readonly connection: () => BalldontlieConnection;
-  private readonly slotGameLeagues: Readonly<Record<string, SlotGameLeague>>;
 
   constructor(options: BalldontlieAdapterOptions) {
     this.client = new BalldontlieClient({ ...options, providerId: this.providerId, payloads: this.payloads });
@@ -241,27 +238,31 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
     const now = options.now ?? Date.now;
     // Each of the vendor's league codes with the reader for its endpoints: the vendor's own words,
     // as its endpoint paths are. Which leagues are read, their sport and their name are the
-    // Provider's league rows (#1997).
-    const readers: Readonly<Record<string, () => LeagueReader>> = {
-      pga: () => ({
-        events: (_providerSeasonId, season) => this.pgaTournaments(season),
-        participants: () => this.pgaPlayers(),
+    // Provider's league rows (#1997): each reader is handed its row's sport (#2442).
+    const readers: Readonly<Record<BalldontlieLeagueCode, (sport: Sport) => LeagueReader>> = {
+      pga: (sport) => ({
+        events: (_providerSeasonId, season) => this.pgaTournaments(season, sport),
+        participants: () => this.pgaPlayers(sport),
         event: (eventId) => (vendorEventIdOf(eventId) === null
           ? null
-          : { details: () => this.tournamentDetails(eventId), liveScores: () => this.tournamentScores(eventId) }),
+          : { details: () => this.tournamentDetails(eventId, sport), liveScores: () => this.tournamentScores(eventId) }),
       }),
-      nfl: () => {
-        const reader = new NflReader(this.client);
+      nfl: (sport) => {
+        const reader = new NflReader(this.client, sport);
         // Every event is read by its slots' codes (#2182), never by its id.
         return {
           events: (_providerSeasonId, season) => reader.seasonEvents(season),
           participants: () => reader.teams(),
           roster: () => reader.roster(),
           playoffSeeds: (season) => reader.playoffSeeds(season),
+          slotReads: slotGameReads(this.client, NFL_GAMES_ENDPOINT, {
+            details: (eventId, season, games) => reader.slotDetails(eventId, season, games),
+            scores: toGameScoreUpdates,
+          }),
         };
       },
-      ncaaf: () => {
-        const reader = new NcaafReader(this.client, now);
+      ncaaf: (sport) => {
+        const reader = new NcaafReader(this.client, sport, now);
         // Every event is a whole Season's slate, read by its scope's season (#2182), never by its id.
         return {
           events: (_providerSeasonId, season) => reader.seasonEvents(season),
@@ -269,28 +270,39 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
           seasonReads: (_eventId, season) => ({ details: () => reader.eventDetails(season), liveScores: () => reader.liveScores() }),
         };
       },
-      ncaab: () => seasonSlateReader(new NcaaTournamentReader(this.client, NCAA_MEN)),
-      ncaaw: () => seasonSlateReader(new NcaaTournamentReader(this.client, NCAA_WOMEN)),
-      nba: () => seasonSlateReader(new PlayoffsReader(nbaPlayoffsSource(this.client))),
-      wnba: () => seasonSlateReader(new PlayoffsReader(wnbaPlayoffsSource(this.client))),
-      nhl: () => seasonSlateReader(new PlayoffsReader(nhlPlayoffsSource(this.client))),
-      mlb: () => seasonSlateReader(new PlayoffsReader(mlbPostseasonSource(this.client))),
-      epl: () => {
-        const reader = new EplReader(this.client);
+      ncaab: (sport) => seasonSlateReader(new NcaaTournamentReader(this.client, NCAA_MEN, sport)),
+      ncaaw: (sport) => seasonSlateReader(new NcaaTournamentReader(this.client, NCAA_WOMEN, sport)),
+      nba: (sport) => seasonSlateReader(new PlayoffsReader(nbaPlayoffsSource(this.client), sport)),
+      wnba: (sport) => seasonSlateReader(new PlayoffsReader(wnbaPlayoffsSource(this.client), sport)),
+      nhl: (sport) => seasonSlateReader(new PlayoffsReader(nhlPlayoffsSource(this.client), sport)),
+      mlb: (sport) => seasonSlateReader(new PlayoffsReader(mlbPostseasonSource(this.client), sport)),
+      epl: (sport) => {
+        const reader = new EplReader(this.client, sport);
         // Every matchweek is read by its slot's code (#2182), never by its id.
-        return { events: (_providerSeasonId, season) => reader.seasonEvents(season), participants: () => reader.teams() };
+        return {
+          events: (_providerSeasonId, season) => reader.seasonEvents(season),
+          participants: () => reader.teams(),
+          slotReads: slotGameReads(this.client, EPL_MATCHES_ENDPOINT, {
+            details: (eventId, season, matches) => reader.slotDetails(eventId, season, matches),
+            scores: toEplGameScoreUpdates,
+          }),
+        };
       },
-      worldcup: () => {
-        const reader = new WorldCupReader(this.client);
+      worldcup: (sport) => {
+        const reader = new WorldCupReader(this.client, sport);
         // Every match is read by its slots' codes (#2182, 10h.3a), never by an event id.
         return {
           events: (_providerSeasonId, season) => reader.seasonEvents(season),
           participants: () => reader.teams(),
           playoffSeeds: (season) => reader.playoffSeeds(season),
+          slotReads: slotGameReads(this.client, WORLD_CUP_MATCHES_ENDPOINT, {
+            details: (eventId, season, matches) => reader.slotDetails(eventId, season, matches),
+            scores: toWorldCupGameScoreUpdates,
+          }),
         };
       },
-      f1: () => {
-        const f1 = new F1Reader(this.client);
+      f1: (sport) => {
+        const f1 = new F1Reader(this.client, sport);
         return {
           events: (_providerSeasonId, season) => f1.seasonEvents(season),
           participants: () => f1.drivers(),
@@ -301,28 +313,9 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
         };
       },
     };
-    // The leagues whose week events are read by their slots' codes (#2182), each by its row of the
-    // games endpoint table; every other league's events by their ids.
-    const eplReader = new EplReader(this.client);
-    const nflReader = new NflReader(this.client);
-    const worldCupReader = new WorldCupReader(this.client);
-    this.slotGameLeagues = {
-      nfl: slotGameLeague(this.client, NFL_GAMES_ENDPOINT, {
-        details: (eventId, season, games) => nflReader.slotDetails(eventId, season, games),
-        scores: toGameScoreUpdates,
-      }),
-      epl: slotGameLeague(this.client, EPL_MATCHES_ENDPOINT, {
-        details: (eventId, season, matches) => eplReader.slotDetails(eventId, season, matches),
-        scores: toEplGameScoreUpdates,
-      }),
-      worldcup: slotGameLeague(this.client, WORLD_CUP_MATCHES_ENDPOINT, {
-        details: (eventId, season, matches) => worldCupReader.slotDetails(eventId, season, matches),
-        scores: toWorldCupGameScoreUpdates,
-      }),
-    };
     const leagues: EnabledLeague[] = [];
     for (const league of options.leagues) {
-      const reader = Object.hasOwn(readers, league.code) ? readers[league.code] : undefined;
+      const reader = isBalldontlieLeagueCode(league.code) ? readers[league.code] : undefined;
       if (reader === undefined) {
         options.logger?.error(
           { action: 'balldontlie.league.noReader', providerLeagueCode: league.code, sport: league.sport },
@@ -337,7 +330,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
         code: league.code,
         sport: league.sport,
         name: league.name,
-        reader: { ...reader(), ...(boxScores !== undefined && { boxScores: (ids: readonly string[]) => boxScores.boxScores(ids) }) },
+        reader: { ...reader(league.sport), ...(boxScores !== undefined && { boxScores: (ids: readonly string[]) => boxScores.boxScores(ids) }) },
       });
     }
     this.leagues = leagues;
@@ -498,8 +491,8 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
     const league = scope === null ? undefined : this.leagues.find((each) => each.code === scope.providerLeagueCode);
     if (scope === null || league === undefined) return null;
     const { providerSeasonId } = scope;
-    if (providerSeasonId !== null && scope.slotCodes.length > 0 && Object.hasOwn(this.slotGameLeagues, league.code)) {
-      return this.slotGameLeagues[league.code].reads(eventId, seasonOfId(providerSeasonId), new Set(scope.slotCodes.map((slot) => slot.code)));
+    if (providerSeasonId !== null && scope.slotCodes.length > 0 && league.reader.slotReads !== undefined) {
+      return league.reader.slotReads(eventId, seasonOfId(providerSeasonId), new Set(scope.slotCodes.map((slot) => slot.code)));
     }
     if (providerSeasonId !== null && league.reader.seasonReads !== undefined) return league.reader.seasonReads(eventId, seasonOfId(providerSeasonId));
     return league.reader.event?.(eventId) ?? null;
@@ -543,25 +536,25 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
    * One season's PGA TOUR tournaments. A tournament whose lifecycle the vendor marks `unknown` is
    * left out: it cannot be shown with an honest status.
    */
-  private async pgaTournaments(season: number): Promise<SportEvent[]> {
-    const tournaments = await this.client.getAllPages(TOURNAMENTS_PATH, withFormat({ season }), pgaTournamentListSchema);
-    return tournaments.filter(isClassifiedTournament).map((tournament) => toSportEvent(tournament));
+  private async pgaTournaments(season: number, sport: Sport): Promise<SportEvent[]> {
+    const tournaments = await this.client.getAllPages(BALLDONTLIE_PATHS.pga.tournaments, withFormat({ season }), pgaTournamentListSchema);
+    return tournaments.filter(isClassifiedTournament).map((tournament) => toSportEvent(tournament, sport));
   }
 
   /** A tournament with its field and each golfer's world ranking; null when the vendor has no such tournament. */
-  private async tournamentDetails(eventId: string): Promise<SportEventDetail | null> {
+  private async tournamentDetails(eventId: string, sport: Sport): Promise<SportEventDetail | null> {
     const tournament = await this.findTournament(eventId);
     if (!tournament) {
       return null;
     }
     const competitors = await this.client.getAllPages(
-      '/pga/v2/tournament_competitors',
+      BALLDONTLIE_PATHS.pga.competitors,
       { tournament_id: tournament.id, 'competitor_types[]': [PgaCompetitorType.PLAYER] },
       pgaTournamentCompetitorListSchema,
     );
     const rankings = await this.readWorldRankings(fieldPlayerIds(competitors));
-    const participants = toFieldParticipants(competitors, rankings);
-    return { ...toSportEvent(tournament), participants };
+    const participants = toFieldParticipants(competitors, rankings, sport);
+    return { ...toSportEvent(tournament, sport), participants };
   }
 
   /** Every started round of every golfer in a stroke-play tournament. */
@@ -572,25 +565,25 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
     }
     requireStrokePlay(tournament);
     const results = await this.client.getAllPages(
-      '/pga/v2/tournament_results',
+      BALLDONTLIE_PATHS.pga.results,
       { tournament_id: tournament.id },
       pgaTournamentResultListSchema,
     );
     return { category: 'GOLF', externalEventId: eventId, rounds: toGolfRoundUpdates(tournament, results), final: isTournamentFinal(tournament), cancelled: isTournamentCancelled(tournament) };
   }
 
-  private async pgaPlayers(): Promise<ProviderParticipant[]> {
+  private async pgaPlayers(sport: Sport): Promise<ProviderParticipant[]> {
     const players = await this.client.getAllPages(
-      '/pga/v1/players',
+      BALLDONTLIE_PATHS.pga.players,
       { active: true },
       pgaPlayerListSchema,
     );
-    return players.map(toTourParticipant);
+    return players.map((player) => toTourParticipant(player, sport));
   }
 
   /** One page of tournaments, for a tournament read by its id. */
   private readTournamentPage(query: BalldontlieQuery) {
-    return this.client.get(TOURNAMENTS_PATH, withFormat(query), pgaTournamentListSchema);
+    return this.client.get(BALLDONTLIE_PATHS.pga.tournaments, withFormat(query), pgaTournamentListSchema);
   }
 
   private async findTournament(eventId: string): Promise<PgaTournament | null> {
@@ -605,7 +598,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
     const rankings = new Map<number, number | null>();
     for (let start = 0; start < playerIds.length; start += BALLDONTLIE_MAX_PER_PAGE) {
       const players = await this.client.getAllPages(
-        '/pga/v1/players',
+        BALLDONTLIE_PATHS.pga.players,
         { 'player_ids[]': playerIds.slice(start, start + BALLDONTLIE_MAX_PER_PAGE) },
         pgaPlayerListSchema,
       );

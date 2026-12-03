@@ -72,7 +72,7 @@ describe('BalldontlieAdapter (MLB)', () => {
 
       const events = await harness.adapter.getUpcomingEvents(Sport.BASEBALL, undefined, { providerLeagueCode: 'mlb', providerSeasonId: '2025' });
 
-      expect(events.map((event) => [event.externalId, event.name])).toEqual([['2025', 'MLB Postseason']]);
+      expect(events.map((event) => [event.externalId, event.name])).toEqual([['2025', undefined]]);
       expect(requestLine(harness.api)).toEqual(['/mlb/v1/games?seasons[]=2025&postseason=true&per_page=100']);
     });
 
@@ -119,7 +119,6 @@ describe('BalldontlieAdapter (MLB)', () => {
       expect(detail?.participants).toHaveLength(8);
       expect(detail?.participants.every((participant) => participant.seed === undefined)).toBe(true);
       expect(detail?.games).toHaveLength(4);
-      expect(detail?.bracket).toBeUndefined();
       expect(requestLine(harness.api).filter((line) => !line.startsWith('/mlb/v1/games'))).toEqual([]);
     });
 

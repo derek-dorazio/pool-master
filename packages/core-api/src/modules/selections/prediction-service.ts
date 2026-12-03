@@ -47,7 +47,6 @@ import {
   type BracketContestRules,
   type Contest,
   type ContestConfiguration,
-  contestRoundCoverage,
   type ContestEntry,
   type ContestEntryRoundMatchPrediction,
   type PickEmContestRules,
@@ -63,6 +62,9 @@ import {
   type HomeAway,
   type ContestTiebreaker,
   tiebreakerGuessIssue,
+  GamePickBasis,
+  isPickEmScoring,
+  type ContestScoring,
 } from '@poolmaster/shared/domain';
 import { slotLabel } from '@poolmaster/shared/display-strings';
 import type {
@@ -82,7 +84,6 @@ import type {
   SportEventRepository,
   SquadMembershipRepository,
 } from '@poolmaster/shared/db';
-import { resolveContestScoringDefinition } from '../contests/contest-leaderboard-calculator';
 import { areMatchPicksOpen, areMatchPicksRevealed, contestCutoff, cutoffTiming, openingRoundNumber, type EventTiming } from '../contests/entry-window';
 import { knockoutSeeds, withdrawnRowIds } from '../scoring-families/head-to-head/score-team';
 import { fedSeatsOf, holderOf, pickedTeamOf, PickHolderKind, predictedOn, predictedSideOf, realSides, type FedSeat, type PredictedSides, type ScoredBracketPick } from '../scoring-families/head-to-head/bracket-picks';
@@ -98,6 +99,7 @@ import {
 } from './prediction-engines/prediction-engine';
 import { selectionErrors, type SelectionError } from './selection-errors';
 import type { GamePicksReceiptNotice } from '../notifications/entry-receipts';
+import { PickEmRulesMissingError } from '../contests/pick-em-standings';
 import { loadSurvivorWeeks, survivorPicksByEntry, survivorWeeksOf } from '../contests/survivor-standings';
 import { survivorRun, survivorTeamsUsedInCycle } from '../scoring-families/head-to-head/survivor';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
@@ -258,6 +260,8 @@ export interface GamePicksSurvivorView {
 export interface PreviewGamesInput {
   sportEventId: string;
   rules: PickEmContestRules | BracketContestRules | SurvivorContestRules;
+  /** A pick'em setup's pick basis, from its template's scoring (#2018); straight up when left out. */
+  pickBasis?: GamePickBasis;
   picks: readonly WeekPrediction[];
 }
 
@@ -305,6 +309,17 @@ interface WeekChange {
 
 /** A game setup's rules: what a saved contest holds, and what a preview (#1612) is handed unsaved. */
 type GameRules = PickEmContestRules | BracketContestRules | SurvivorContestRules;
+
+/**
+ * Whether a saved week's picks count against the spread (#720, #2018): a pick'em's settings say;
+ * a bracket's and a survivor's picks are straight up. A pick'em with no pick'em settings breaks
+ * the invariant every migration and write keeps, as `loadPickEmScoring` refuses it.
+ */
+function weekPickBasis(contestId: string, rules: GameRules, scoring: ContestScoring | null): GamePickBasis {
+  if (rules.contestType !== ContestType.PICK_EM) return GamePickBasis.STRAIGHT_UP;
+  if (scoring === null || !isPickEmScoring(scoring)) throw new PickEmRulesMissingError(contestId);
+  return scoring.settings.pickBasis;
+}
 
 /**
  * What a game setup's rules make of one event, whether the contest is saved or only previewed
@@ -884,7 +899,7 @@ export class PredictionService {
     if (!sportEvent) throw selectionErrors.eventNotInContest(sportEventId, contestId);
     const rules = configuration?.configJson;
     if (rules?.contestType !== contestType) throw selectionErrors.selectionConfigInvalid(contestId);
-    const setup = this.weekSetup(rules, scope, sportEvent, matches, field, fedPlaces);
+    const setup = this.weekSetup(rules, weekPickBasis(contestId, rules, configuration?.scoring ?? null), scope, sportEvent, matches, field, fedPlaces);
     const now = this.now();
     // The week's picks are those on its own slot's games, voided ones included.
     const weekMatchIds = new Set(matches.filter((match) => coversMatchRound(scope.coverage, match)).map((match) => match.id));
@@ -921,6 +936,7 @@ export class PredictionService {
    */
   private weekSetup(
     rules: GameRules,
+    pickBasis: GamePickBasis,
     { coverage, coveredSlots }: Pick<EntrySlotScope, 'coverage' | 'coveredSlots'>,
     sportEvent: SportEvent,
     matches: SportEventRoundMatch[],
@@ -936,7 +952,7 @@ export class PredictionService {
       engine,
       contestType: rules.contestType,
       mode: rules.contestType === ContestType.PICK_EM ? rules.mode : null,
-      againstTheSpread: rules.contestType === ContestType.PICK_EM && rules.againstTheSpread,
+      againstTheSpread: pickBasis === GamePickBasis.AGAINST_THE_SPREAD,
       sportEvent,
       // The week's own covered slots close it (#2016, 18.A0): a later week of an event under way is still open.
       window: cutoffTiming(contestCutoff(rules, { coveredSlots }), sportEvent, matches),
@@ -1099,7 +1115,7 @@ export class PredictionService {
     ]);
     const teams = await this.teamLookup(field);
     // A setup's preview names no template yet, so it previews every game of the event.
-    const setup = this.weekSetup(rules, { coverage: { slotDefinitionIds: matches.map((match) => match.slot.slotDefinitionId) }, coveredSlots: [] }, sportEvent, matches, field, fedPlaces);
+    const setup = this.weekSetup(rules, input.pickBasis ?? GamePickBasis.STRAIGHT_UP, { coverage: { slotDefinitionIds: matches.map((match) => match.slot.slotDefinitionId) }, coveredSlots: [] }, sportEvent, matches, field, fedPlaces);
     const { engine, games } = setup;
     const gameIds = new Set(games.map((game) => game.id));
     const unknown = input.picks.find((pick) => !gameIds.has(pick.sportEventRoundMatchId));
@@ -1168,12 +1184,6 @@ export class PredictionService {
 
   /** The entry's standing picks scored against the results so far, under the contest's scoring. */
   private scorePicks(context: WeekContext, predictions: readonly WeekPrediction[]): PicksScore | null {
-    const scoring = resolveContestScoringDefinition(context.configuration === null ? null : {
-      configJson: context.configuration.configJson ?? null,
-      coverage: contestRoundCoverage(context.contest),
-      tiebreaker: context.configuration.tiebreaker,
-      scoring: context.configuration.scoring,
-    });
     return context.engine.scorePicks({
       configuration: context.configuration?.configJson,
       games: context.games,
@@ -1181,7 +1191,7 @@ export class PredictionService {
       seedOf: context.seedOf,
       withdrawn: context.withdrawn,
       fedSeats: context.fedSeats,
-      scoring: scoring.ok ? scoring.scoring : null,
+      scoring: context.configuration?.scoring ?? null,
     });
   }
 }

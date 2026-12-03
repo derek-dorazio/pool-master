@@ -60,7 +60,8 @@ describe('a root admin re-settles a completed slot whose result changed (18.B)',
     const before = await corrected.settled();
     expect(before.contestStatus).toBe(ContestStatus.COMPLETED);
     const prisma = getPrisma();
-    const finishesBefore = await prisma.leagueYearFinish.findMany({ where: { contestId: corrected.contest.id }, select: { settledAt: true } });
+    const finishesOf = () => prisma.contestSquadFinish.findMany({ where: { contestId: corrected.contest.id }, select: { squadId: true, place: true } });
+    const finishesBefore = await finishesOf();
     expect(finishesBefore).toHaveLength(1);
     const { settledAt } = await prisma.contest.findUniqueOrThrow({ where: { id: corrected.contest.id }, select: { settledAt: true } });
     expect(settledAt).toBeInstanceOf(Date);
@@ -80,8 +81,8 @@ describe('a root admin re-settles a completed slot whose result changed (18.B)',
       { contestSeasonSlotId: corrected.week2.input.contestSeasonSlotId, totalScore: GAMES_PER_WEEK, position: 1 },
     ]));
     expect(after.totals).toEqual([{ totalScore: 2 * GAMES_PER_WEEK - 1, position: 1 }]);
-    // The finish is written again, keeping when the contest first settled.
-    await expect(prisma.leagueYearFinish.findMany({ where: { contestId: corrected.contest.id }, select: { settledAt: true } })).resolves.toEqual(finishesBefore);
+    // The finish is written again from the corrected places; its settled time is the contest's, kept below.
+    await expect(finishesOf()).resolves.toEqual(finishesBefore);
     // When it settled stays; when it was re-settled is the latest Re-settle's.
     const contest = await prisma.contest.findUniqueOrThrow({ where: { id: corrected.contest.id }, select: { settledAt: true, resettledAt: true } });
     expect(contest.settledAt).toEqual(settledAt);

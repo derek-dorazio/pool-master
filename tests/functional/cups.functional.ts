@@ -251,9 +251,9 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     const valleyContest = await runContest(valley, `Valley Picks ${RUN}`, { Kiplimo: 1, Kipruto: 2, Tola: 3, Abdi: 4, Lemma: 5 });
 
     const cup = CupResponseSchema.parse(expectDefined((await getCup({ client: member.client, path: { id: league.id, cupId } })).data)).cup;
-    expect(cup.standings.map((row) => [row.displayPosition, row.points, row.wins, row.podiums, row.contestsCounted])).toEqual([
-      ['T1', 1800, 1, 2, 2],
-      ['T1', 1800, 1, 2, 2],
+    expect(cup.standings.map((row) => [row.displayPosition, row.tied, row.points, row.wins, row.podiums, row.contestsCounted])).toEqual([
+      ['T1', true, 1800, 1, 2, 2],
+      ['T1', true, 1800, 1, 2, 2],
     ]);
     // The commissioner's squad climbed from 2nd to T1; the member's held 1st.
     expect(Object.fromEntries(cup.standings.map((row) => [row.squadId === memberSquadId ? 'member' : 'commissioner', row.movement])))
@@ -296,9 +296,9 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       path: { id: league.id, year },
     })).data)).championship;
     expect(championship).toMatchObject({ year, cupName: `Cup Harriers ${RUN} Cup`, name: `${year} Cup Harriers ${RUN} Cup`, isOver: false, contestsCounted: 2, contestsToGo: 1 });
-    expect(championship.standings.map((row) => [row.displayPosition, row.points, row.finishes.slice(0, 2), row.played])).toEqual([
-      ['T1', 1800, [1, 1], 2],
-      ['T1', 1800, [1, 1], 2],
+    expect(championship.standings.map((row) => [row.displayPosition, row.tied, row.points, row.finishes.slice(0, 2), row.played])).toEqual([
+      ['T1', true, 1800, [1, 1], 2],
+      ['T1', true, 1800, [1, 1], 2],
     ]);
     const years = ChampionshipYearListResponseSchema.parse(expectDefined((await listChampionshipYears({
       client: commissioner.client,
@@ -317,8 +317,8 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       [harbourContest, ContestResultCount.COUNTED, 1, 2, 'World Marathon Majors (men)'],
     ]);
     expect((await yearContests({ squadId: memberSquadId })).map((row) => [row.contestId, row.squadFinish])).toEqual([
-      [valleyContest, { place: 2, displayPlace: '2', points: 800 }],
-      [harbourContest, { place: 1, displayPlace: '1', points: 1000 }],
+      [valleyContest, { place: 2, tied: false, displayPlace: '2', points: 800 }],
+      [harbourContest, { place: 1, tied: false, displayPlace: '1', points: 1000 }],
     ]);
     expect((await yearContests({ squadId: memberSquadId, place: 1 })).map((row) => row.contestId)).toEqual([harbourContest]);
     const placeAlone = await listContestResults({ client: member.client, path: { id: league.id }, query: { year, place: 1 } });
@@ -482,7 +482,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       path: { id: league.id, squadId: memberSquadId },
     })).data)).squadHistory;
     expect(history.years.map((row) => row.year)).toEqual([SEASON]);
-    expect(history.medals).toEqual({ firsts: 1, seconds: 1, thirds: 0 });
+    expect(history.medals).toEqual({ firsts: 1, seconds: 1, thirds: 0, topTens: 2 });
     // The shared crowned cup is on the shelf; this year's running championship is not.
     expect(history.trophies.map((row) => [row.kind, row.year, row.trophy, row.name])).toEqual([
       [TrophyKind.CUP, SEASON, CupTrophy.CHAMPION, `${SEASON} World Marathon Majors (men) Cup`],

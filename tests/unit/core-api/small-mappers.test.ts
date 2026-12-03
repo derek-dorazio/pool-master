@@ -28,6 +28,7 @@ import {
   MatchSideOutcome,
   PeriodKind,
   PeriodUnit,
+  ContestType,
 } from '@poolmaster/shared/domain';
 import { CUP_CUSTOM_POINTS_MAX, CUP_CUSTOM_POINTS_MAX_PLACES, SportLeaguePositionDtoSchema } from '@poolmaster/shared/dto';
 import { buildLeague, buildProviderMapping, buildUser } from '../../factories';
@@ -395,21 +396,22 @@ describe('sport catalog mappers', () => {
     expect(mapSportToDto(sport)).toEqual({ id: 's1', sport: 'GOLF', createdAt: ISO, updatedAt: ISO });
   });
 
-  it('sends a sport league with its counts, and its sport\'s name and ways of picking', () => {
+  it('sends a sport league with its counts, its sport\'s name, and the ways of picking its own templates offer', () => {
+    const offered = [ContestType.PICK_EM, ContestType.SURVIVOR];
     const summary = {
-      id: 'sl1', sportId: 's1', sport: 'FOOTBALL', name: 'NFL', participantCount: 32, sportEventCount: 18, createdAt: AT, updatedAt: AT,
+      id: 'sl1', sportId: 's1', sport: 'FOOTBALL', name: 'NFL', participantCount: 32, sportEventCount: 18, contestTypes: offered, createdAt: AT, updatedAt: AT,
     } as unknown as SportLeagueSummary;
 
     const dto = mapSportLeagueToDto(summary);
 
     expect(dto).toEqual(expect.objectContaining({ participantCount: 32, sportEventCount: 18, createdAt: ISO }));
     expect(dto.sportName).toBe(getSportDefinition(Sport.FOOTBALL).name);
-    expect(dto.contestTypes).toEqual(getSportDefinition(Sport.FOOTBALL).contestTypes);
-    expect(dto.contestTypes).not.toBe(getSportDefinition(Sport.FOOTBALL).contestTypes);
+    expect(dto.contestTypes).toEqual(offered);
+    expect(dto.contestTypes).not.toBe(offered);
   });
 
   it('sends a sport league\'s selected provider mapping as a copy with the provider\'s name, and null for a league not synced', () => {
-    const base = { id: 'sl1', sportId: 's1', sport: 'FOOTBALL', name: 'NFL', participantCount: 0, sportEventCount: 0, createdAt: AT, updatedAt: AT };
+    const base = { id: 'sl1', sportId: 's1', sport: 'FOOTBALL', name: 'NFL', participantCount: 0, sportEventCount: 0, contestTypes: [], createdAt: AT, updatedAt: AT };
     const mapping = buildProviderMapping({ providerLeagueCode: 'nfl', providerLeagueName: 'NFL' });
 
     const synced = mapSportLeagueToDto({ ...base, selectedProviderMapping: mapping } as unknown as SportLeagueSummary);

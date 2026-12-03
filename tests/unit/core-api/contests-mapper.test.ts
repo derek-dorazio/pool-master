@@ -1,6 +1,6 @@
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
-import { ContestEntryStatus, ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { BoardLayout, ContestEntryStatus, ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { ContestLeaderboardResponseSchema } from '@poolmaster/shared/dto';
 import {
   type ContestSportEventRow,
@@ -155,6 +155,8 @@ describe('toContestLeaderboardResponse', () => {
     });
 
     expect(response.sport).toBe(Sport.GOLF);
+    // A stroke-play board is laid out as a field, read from its scoring family.
+    expect(response.boardLayout).toBe(BoardLayout.FIELD);
     expect(ContestLeaderboardResponseSchema.parse(response).sport).toBe(Sport.GOLF);
     // The contest's unplayed-round score and the field's round, for the footnote and the header.
     expect(response).toMatchObject({ unplayedRoundToPar: 8, currentRound: { roundNumber: 2, isComplete: false } });

@@ -293,8 +293,8 @@ describe('Championships › Championship', () => {
       isOver: true,
       contestsToGo: 0,
       standings: [
-        buildChampionshipStanding({ squadId: 'team-2', squadName: 'Birdie Bandits', position: 1, displayPosition: 'T1', points: 1800 }),
-        buildChampionshipStanding({ squadId: 'team-1', squadName: 'Casey Crushers', position: 1, displayPosition: 'T1', points: 1800 }),
+        buildChampionshipStanding({ squadId: 'team-2', squadName: 'Birdie Bandits', position: 1, tied: true, displayPosition: 'T1', points: 1800 }),
+        buildChampionshipStanding({ squadId: 'team-1', squadName: 'Casey Crushers', position: 1, tied: true, displayPosition: 'T1', points: 1800 }),
         buildChampionshipStanding({ squadId: 'team-3', squadName: 'Fore Play', position: 3, displayPosition: '3', points: 900 }),
       ],
     }));
@@ -406,7 +406,7 @@ describe('Championships › Championship', () => {
     renderChampionships('/league/BIGDAWGS/championships/2026');
     const cell = await screen.findByTestId('championship-cell-team-1-2');
     listContestResultsMock.mockResolvedValue(apiSuccess({ contests: [
-      buildContestResult({ contestId: 'contest-5', name: 'US Open Tiers', squadFinish: { place: 2, displayPlace: 'T2', points: 725 } }),
+      buildContestResult({ contestId: 'contest-5', name: 'US Open Tiers', squadFinish: { place: 2, tied: true, displayPlace: 'T2', points: 725 } }),
     ] }));
 
     fireEvent.click(cell);

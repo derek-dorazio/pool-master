@@ -23,29 +23,29 @@ import { describeErrors, loadVendorSpec, readBalldontlieFixture } from '../../..
  */
 
 /** Each league's bracket schemas: the men's also reads each game's region, which only its document has. */
-const leagues: Array<[name: string, league: NcaaTournamentLeague, prefix: 'NCAAB' | 'NCAAW', brackets: string[], gameSchema: z.ZodType, listSchema: z.ZodType]> = [
-  ['men\'s', NCAA_MEN, 'NCAAB', ['bracket-2025.json', 'bracket-2026-partial.json'], ncaabBracketGameSchema, ncaabBracketListSchema],
-  ['women\'s', NCAA_WOMEN, 'NCAAW', ['bracket-2025.json'], ncaaBracketGameSchema, ncaaBracketListSchema],
+const leagues: Array<[name: string, league: NcaaTournamentLeague, code: 'ncaab' | 'ncaaw', prefix: 'NCAAB' | 'NCAAW', brackets: string[], gameSchema: z.ZodType, listSchema: z.ZodType]> = [
+  ['men\'s', NCAA_MEN, 'ncaab', 'NCAAB', ['bracket-2025.json', 'bracket-2026-partial.json'], ncaabBracketGameSchema, ncaabBracketListSchema],
+  ['women\'s', NCAA_WOMEN, 'ncaaw', 'NCAAW', ['bracket-2025.json'], ncaaBracketGameSchema, ncaaBracketListSchema],
 ];
 
-describe.each(leagues)('BALLDONTLIE NCAA %s tournament', (_name, league, prefix, brackets, gameSchema, listSchema) => {
-  const spec = loadVendorSpec(league.key);
+describe.each(leagues)('BALLDONTLIE NCAA %s tournament', (_name, league, code, prefix, brackets, gameSchema, listSchema) => {
+  const spec = loadVendorSpec(code);
   /** The documents require nothing on a team and only the state on a bracket game. */
   const contractGaps = contractGapsAgainst(spec, new Map());
   const fixtures: Array<[file: string, path: string, adapterSchema: z.ZodType]> = [
-    ['teams.json', `/${league.key}/v1/teams`, ncaaTeamListSchema],
-    ...brackets.map((file): [string, string, z.ZodType] => [file, `/${league.key}/v1/bracket`, listSchema]),
+    ['teams.json', `/${code}/v1/teams`, ncaaTeamListSchema],
+    ...brackets.map((file): [string, string, z.ZodType] => [file, `/${code}/v1/bracket`, listSchema]),
   ];
 
   it.each(fixtures)('%s fits the vendor document\'s response schema for GET %s', (file, path) => {
     const validate = spec.responseValidator(path);
-    const valid = validate(readBalldontlieFixture(league.key, file));
+    const valid = validate(readBalldontlieFixture(code, file));
     expect(describeErrors(validate)).toBe('');
     expect(valid).toBe(true);
   });
 
   it.each(fixtures)('%s parses with the adapter\'s schema for GET %s', (file, _path, adapterSchema) => {
-    const parsed = adapterSchema.safeParse(readBalldontlieFixture(league.key, file));
+    const parsed = adapterSchema.safeParse(readBalldontlieFixture(code, file));
     expect(parsed.error?.issues ?? []).toEqual([]);
   });
 
@@ -66,12 +66,13 @@ describe.each(leagues)('BALLDONTLIE NCAA %s tournament', (_name, league, prefix,
     ]);
   });
 
-  it('numbers the First Four and the championship as the league\'s bracket endpoint documents them', () => {
-    const round = spec.queryParameters(`/${league.key}/v1/bracket`).find((each) => each.name === 'round_id');
-    expect(round?.schema).toMatchObject({ minimum: league.firstFourRound, maximum: league.championshipRound });
+  it('numbers the First Four and the championship as the rounds the league\'s slot provider mappings code (POST:1 to POST:7 men\'s, POST:0 to POST:6 women\'s)', () => {
+    const round = spec.queryParameters(`/${code}/v1/bracket`).find((each) => each.name === 'round_id');
+    // The vendor's own numbering, which the reference data's slot provider mappings code (#2442).
+    expect(round?.schema).toMatchObject(league === NCAA_MEN ? { minimum: 1, maximum: 7 } : { minimum: 0, maximum: 6 });
   });
 
   it('asks for a season\'s bracket with the one query parameter the endpoint documents for it', () => {
-    expect(spec.queryParameters(`/${league.key}/v1/bracket`).map((each) => each.name)).toContain('season');
+    expect(spec.queryParameters(`/${code}/v1/bracket`).map((each) => each.name)).toContain('season');
   });
 });

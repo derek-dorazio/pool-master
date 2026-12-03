@@ -34,6 +34,7 @@ export function createPickPreviewHandlers(selections: SelectionService, predicti
     previewGamePicks: async (request) => toGamePickPreviewResponse(await predictions.previewGames({
       sportEventId: request.body.sportEventId,
       rules: request.body.rules,
+      pickBasis: request.body.pickBasis,
       picks: toGamePickWrites(request.body),
     })),
   };

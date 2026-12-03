@@ -3,6 +3,7 @@ import { NO_FINDINGS_RAISED } from '../../support/no-settled-slots';
 import type { PrismaClient } from '@prisma/client';
 import { NO_CONTEST_ACTIVATION, testDomainEvents } from '../../support/domain-events';
 import {
+  BoardLayout,
   CompetitionFieldSource,
   SPORT_DEFINITIONS,
   ScoringFamily,
@@ -114,5 +115,13 @@ describe('scoring family registry', () => {
     for (const family of Object.values(ScoringFamily)) {
       expect(scoringFamilyForEvent({ sport: Sport.GOLF, scoringFamily: family })).toBe(getScoringFamilyModule(family));
     }
+  });
+
+  it('lays a head-to-head board out as matchups and a stroke-play or finish-position board as a field', () => {
+    expect(Object.fromEntries(Object.values(ScoringFamily).map((family) => [family, getScoringFamilyModule(family).boardLayout]))).toEqual({
+      [ScoringFamily.HEAD_TO_HEAD]: BoardLayout.MATCHUPS,
+      [ScoringFamily.STROKE_PLAY]: BoardLayout.FIELD,
+      [ScoringFamily.FINISH_POSITION]: BoardLayout.FIELD,
+    });
   });
 });

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
-import { BASELINES, declaredRaises, findRaises, resolveBaseRef, undeclared } from './check-baseline-ratchet.mjs';
+import { BASELINES, declaredRaises, duplicateKeys, findRaises, RAISES_FILE, resolveBaseRef, undeclared } from './check-baseline-ratchet.mjs';
 
 const read = (file) => BASELINES.find((baseline) => baseline.file === file).read;
 
@@ -101,6 +101,18 @@ describe('check-baseline-ratchet (#1619)', () => {
     const listed = readFileSync(new URL('../eslint-rules/query-states-baseline.mjs', import.meta.url), 'utf8');
     const quotedPaths = listed.match(/['"]clients\/poolmaster\/[^'"]+['"]/g) ?? [];
     assert.equal(read('eslint-rules/query-states-baseline.mjs')(listed).size, quotedPaths.length);
+  });
+
+  it('finds a key repeated within one object, as a bad merge leaves it, and passes the same key in separate objects or a quoted value', () => {
+    const merged = '{ "raises": [ { "file": "f.json", "key": "a", "now": 0, "reason": "r", "key": "b", "now": 0 }, { "key": "a", "note": "\\"key\\"" } ] }';
+    assert.deepEqual(duplicateKeys(merged), ['key', 'now']);
+    assert.deepEqual(duplicateKeys('{ "a": { "key": 1 }, "b": { "key": 2 }, "c": ["key", "key"] }'), []);
+  });
+
+  it('reads every real baseline file and the raises file with no key repeated in one object', () => {
+    for (const file of [RAISES_FILE, ...BASELINES.map((baseline) => baseline.file).filter((name) => name.endsWith('.json'))]) {
+      assert.deepEqual(duplicateKeys(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')), [], `${file} repeats a key`);
+    }
   });
 
   it('measures against HEAD^1 in CI, the merge-base with origin/main locally, and an override over both', () => {

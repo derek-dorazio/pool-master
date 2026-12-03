@@ -25,15 +25,6 @@ import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { participantFeedId } from './participant-feed-id';
 import { ProviderSeasonType, providerSlotCode } from './provider-slot-codes';
 
-/** One league's playoffs, as the shared mapping needs it. */
-export interface PlayoffsLeague {
-  /** The vendor's path segment: `nba`. */
-  key: string;
-  sport: Sport;
-  /** The event's name: "NBA Playoffs". */
-  eventName: string;
-}
-
 /** A team as a league's normalizer reads it. */
 export interface PlayoffTeam {
   id: number;
@@ -68,7 +59,6 @@ export interface PostseasonGames {
 
 /** The code a play-in game is placed by: its season type alone, as the vendor places it (#2369). */
 const PLAY_IN_CODE = providerSlotCode(ProviderSeasonType.PLAY_IN);
-
 
 /** A game's two teams as one key, whichever is at home: two teams meet in one series a postseason. */
 function pairOf(game: PlayoffGame): string {
@@ -129,14 +119,13 @@ export function toPlayoffSeriesGames(games: readonly PlayoffGame[]): ProviderSch
  * One season's playoffs as its Season's slate, named by the Season's provider id, from its games,
  * which must be at least one.
  */
-export function toPlayoffsEvent(league: PlayoffsLeague, providerSeasonId: string, { series: games, playIn }: PostseasonGames): SportEvent {
+export function toPlayoffsEvent(sport: Sport, providerSeasonId: string, { series: games, playIn }: PostseasonGames): SportEvent {
   const times = [...games, ...playIn].map((game) => game.start);
   return {
     externalId: providerSeasonId,
     idKind: ProviderEventIdKind.SEASON_SLATE,
     providerId: BALLDONTLIE_PROVIDER_ID,
-    sport: league.sport,
-    name: league.eventName,
+    sport,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
     // The vendor names no round, so a series' play has no code, only its two teams: the events sync
@@ -173,11 +162,11 @@ export function toPlayInGames(playIn: readonly PlayoffGame[]): ProviderScheduled
   }));
 }
 
-export function toPlayoffsTeamParticipant(league: PlayoffsLeague, team: PlayoffTeam): ProviderParticipant {
+export function toPlayoffsTeamParticipant(sport: Sport, team: PlayoffTeam): ProviderParticipant {
   return {
     externalId: participantFeedId(team.id),
     providerId: BALLDONTLIE_PROVIDER_ID,
-    sport: league.sport,
+    sport,
     name: team.name,
     ...(team.abbreviation === undefined ? {} : { abbreviation: team.abbreviation }),
     ...(team.conference === undefined ? {} : { conference: team.conference }),
@@ -186,13 +175,13 @@ export function toPlayoffsTeamParticipant(league: PlayoffsLeague, team: PlayoffT
 }
 
 /** The teams playing the playoffs' games, each once, in the order they first appear. */
-export function toPlayoffsFieldParticipants(league: PlayoffsLeague, games: readonly PlayoffGame[]): ProviderParticipant[] {
+export function toPlayoffsFieldParticipants(sport: Sport, games: readonly PlayoffGame[]): ProviderParticipant[] {
   const teams = new Map<number, PlayoffTeam>();
   for (const game of games) {
     teams.set(game.home.id, game.home);
     teams.set(game.away.id, game.away);
   }
-  return [...teams.values()].map((team) => toPlayoffsTeamParticipant(league, team));
+  return [...teams.values()].map((team) => toPlayoffsTeamParticipant(sport, team));
 }
 
 /**

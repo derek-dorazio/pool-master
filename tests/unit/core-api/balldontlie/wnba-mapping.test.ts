@@ -1,7 +1,7 @@
 import { Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { wnbaGameListSchema, wnbaTeamListSchema, type WnbaGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-contract';
-import { isWnbaFranchise, toWnbaPlayoffGame, toWnbaPlayoffTeam, WNBA_PLAYOFFS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-mapping';
+import { isWnbaFranchise, toWnbaPlayoffGame, toWnbaPlayoffTeam } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-mapping';
 import { toPlayoffSeriesGames } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
 import { toPlayoffsEvent } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
@@ -28,10 +28,6 @@ const playoffFinal = rowAt(partial, 1);
 const aces = rowAt(wnbaTeamListSchema.parse(readBalldontlieFixture('wnba', 'teams.json')).data, 2);
 
 describe('WNBA playoffs league', () => {
-  it('is basketball\'s WNBA playoffs, read from the vendor\'s WNBA endpoints', () => {
-    expect(WNBA_PLAYOFFS).toMatchObject({ key: 'wnba', sport: Sport.BASKETBALL });
-  });
-
   it('groups a real postseason\'s games into its 7 series, one per pair of teams, with no round counted from them', () => {
     const series = toPlayoffSeriesGames(season2025.map(toWnbaPlayoffGame).filter((game) => game.postseason));
 
@@ -92,10 +88,9 @@ describe('toWnbaPlayoffGame', () => {
   });
 
   it('makes a full playoffs, eight teams to Finals won four games to none, an event of 2025', () => {
-    const event = toPlayoffsEvent(WNBA_PLAYOFFS, '2025', { series: season2025.map(toWnbaPlayoffGame).filter((game) => game.postseason), playIn: [] });
+    const event = toPlayoffsEvent(Sport.BASKETBALL, '2025', { series: season2025.map(toWnbaPlayoffGame).filter((game) => game.postseason), playIn: [] });
     expect(event).toMatchObject({
       externalId: '2025',
-      name: 'WNBA Playoffs',
       sport: Sport.BASKETBALL,
       startDate: new Date('2025-09-14T23:30:00.000Z'),
       endDate: new Date('2025-10-09T23:30:00.000Z'),

@@ -64,7 +64,7 @@ function season(id: string, isCurrent: boolean, slots: SportLeagueSeasonCompetit
     id, name: id, championshipYear: 2026, startsAt: '2026-01-01T00:00:00.000Z', endsAt: '2026-12-31T23:59:59.999Z',
     isCurrent, providerMappings: [], slotsNeedingDates: 0, phases: [{
       id: `phase-${id}`, phase: 'REGULAR', isSynced: true, status: 'SCHEDULED',
-      competitions: [{ id: `competition-${id}`, sportLeagueCompetitionId: 'competition-def', code: 'REGULAR', orderIndex: 1, status: 'SCHEDULED', championParticipantId: null, slots, slotsNeedingDates: 0 }],
+      competitions: [{ id: `competition-${id}`, sportLeagueCompetitionId: 'competition-def', code: 'REGULAR', orderIndex: 1, status: 'SCHEDULED', championParticipantId: null, championName: null, slots, slotsNeedingDates: 0 }],
     }],
   };
 }

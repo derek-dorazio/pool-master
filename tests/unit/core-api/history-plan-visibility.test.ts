@@ -37,7 +37,7 @@ describe('squadYearInPlan', () => {
 describe('squadHistoryInPlan', () => {
   const history: SquadHistoryView = {
     squad: SQUAD,
-    medals: { firsts: 3, seconds: 1, thirds: 0 },
+    medals: { firsts: 3, seconds: 1, thirds: 0, topTens: 6 },
     trophies: [],
     // The year before still open after the calendar turned, as a 2025 NFL year is until its Super Bowl.
     years: [squadYear(THIS_YEAR), squadYear(THIS_YEAR - 1, false), squadYear(THIS_YEAR - 2)],

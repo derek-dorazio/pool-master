@@ -4,10 +4,16 @@
  * contests and the one-event ones with their series (#874), held in plain fields so a service test can settle contests and read a year back.
  */
 import type { ChampionshipRepository, ClosedChampionshipYear, FinalContest, FinalContestFilter, SeriesContest } from '@poolmaster/shared/db';
-import { CupWeight, type LeagueYearFinish } from '@poolmaster/shared/domain';
+import { CupWeight, type ContestSquadFinish, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
 
 export class InMemoryChampionship implements ChampionshipRepository {
-  readonly finishes: LeagueYearFinish[] = [];
+  readonly finishes: SettledContestSquadFinish[] = [];
+  /**
+   * When each contest settled, as `Contest.settledAt` holds it: a finish reads its contest's. A
+   * contest a test has not dated settles a minute after the last one written, in write order.
+   */
+  readonly contestSettledAt = new Map<string, Date>();
+  private lastSettledAt = new Date('2026-01-01T00:00:00.000Z');
   /** Open and live counted contests, by championship year. */
   readonly unfinishedContests = new Map<number, number>();
   /** The league's closed championship years (#2021), each closed at the start of the next calendar year. */
@@ -15,32 +21,43 @@ export class InMemoryChampionship implements ChampionshipRepository {
   readonly finalContests: Array<{ leagueId: string; contest: FinalContest }> = [];
   readonly seriesContests: Array<{ leagueId: string; contest: SeriesContest }> = [];
 
-  async recordFinishes(finishes: readonly LeagueYearFinish[]): Promise<number> {
+  async insertContestFinishes(finishes: readonly ContestSquadFinish[]): Promise<number> {
     const fresh = finishes.filter((finish) => !this.finishes.some((kept) =>
       kept.contestId === finish.contestId && kept.squadId === finish.squadId));
-    this.finishes.push(...fresh);
+    this.finishes.push(...fresh.map((finish) => ({ ...finish, settledAt: this.settledAtOf(finish.contestId) })));
     return fresh.length;
   }
 
-  /** A corrected contest's finishes replace its old ones, keeping when it first settled. */
-  async replaceContestFinishes(contestId: string, finishes: readonly Omit<LeagueYearFinish, 'settledAt'>[], settledAt: Date): Promise<number> {
-    const first = this.finishes.find((kept) => kept.contestId === contestId)?.settledAt ?? settledAt;
+  /** A re-settled contest's finishes replace its old ones; it keeps when it first settled. */
+  async replaceContestFinishes(contestId: string, finishes: readonly ContestSquadFinish[]): Promise<number> {
     const kept = this.finishes.filter((finish) => finish.contestId !== contestId);
-    this.finishes.splice(0, this.finishes.length, ...kept, ...finishes.map((finish) => ({ ...finish, settledAt: first })));
+    this.finishes.splice(0, this.finishes.length, ...kept, ...finishes.map((finish) => ({ ...finish, settledAt: this.settledAtOf(contestId) })));
     return finishes.length;
   }
 
-  async findByLeague(leagueId: string): Promise<LeagueYearFinish[]> {
+  async findByLeague(leagueId: string): Promise<SettledContestSquadFinish[]> {
     return this.finishes.filter((finish) => finish.leagueId === leagueId);
   }
 
-  async findByLeagueYear(leagueId: string, year: number, settledSince?: Date): Promise<LeagueYearFinish[]> {
-    return this.finishes.filter((finish) => finish.leagueId === leagueId && finish.year === year
+  async findByLeagueYear(leagueId: string, championshipYear: number, settledSince?: Date): Promise<SettledContestSquadFinish[]> {
+    return this.finishes.filter((finish) => finish.leagueId === leagueId && finish.championshipYear === championshipYear
       && (settledSince === undefined || finish.settledAt >= settledSince));
   }
 
+  private settledAtOf(contestId: string): Date {
+    const known = this.contestSettledAt.get(contestId);
+    if (known !== undefined) return known;
+    this.lastSettledAt = new Date(this.lastSettledAt.getTime() + 60_000);
+    this.contestSettledAt.set(contestId, this.lastSettledAt);
+    return this.lastSettledAt;
+  }
+
+  async findSquadPlaces(leagueId: string, squadId: string): Promise<number[]> {
+    return this.finishes.filter((finish) => finish.leagueId === leagueId && finish.squadId === squadId).map((finish) => finish.place);
+  }
+
   async hasCountedFinish(leagueId: string, year: number): Promise<boolean> {
-    return this.finishes.some((finish) => finish.leagueId === leagueId && finish.year === year && finish.weight !== CupWeight.NOT_COUNTED);
+    return this.finishes.some((finish) => finish.leagueId === leagueId && finish.championshipYear === year && finish.weight !== CupWeight.NOT_COUNTED);
   }
 
   /** The closed years, as the closed-years port answers: a test's fake holds one league's. */

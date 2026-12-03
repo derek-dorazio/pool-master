@@ -242,7 +242,6 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
         configuration: {
           contestType: ContestType.PICK_EM,
           mode: PickEmMode.CONFIDENCE,
-          againstTheSpread: false,
           maxEntriesPerSquad: 1,
         },
       },

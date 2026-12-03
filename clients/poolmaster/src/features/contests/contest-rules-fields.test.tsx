@@ -35,12 +35,11 @@ describe('contest rules fields for a pick\'em contest', () => {
     expect(onChange).toHaveBeenCalledWith({ pickEmMode: PickEmMode.CONFIDENCE });
   });
 
-  it('offers scoring against the spread, off by default, and reports it when ticked', () => {
-    const onChange = vi.fn();
+  it('offers no against-the-spread box: the setup\'s scoring decides it', () => {
     render(
       <ContestRulesFields
         bounds={NO_TIERS}
-        onChange={onChange}
+        onChange={vi.fn()}
         participant={TEAM}
         salaryCap={null}
         contestType={ContestType.PICK_EM}
@@ -49,10 +48,7 @@ describe('contest rules fields for a pick\'em contest', () => {
       />,
     );
 
-    expect(screen.getByTestId('contest-pick-em-against-the-spread')).not.toBeChecked();
-    fireEvent.click(screen.getByTestId('contest-pick-em-against-the-spread'));
-
-    expect(onChange).toHaveBeenCalledWith({ pickEmAgainstTheSpread: true });
+    expect(screen.queryByTestId('contest-pick-em-against-the-spread')).not.toBeInTheDocument();
   });
 });
 

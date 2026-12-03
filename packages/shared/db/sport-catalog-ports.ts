@@ -295,6 +295,12 @@ export interface SportEventRepository {
    * slots, in one read. Null for an event the provider has no id for.
    */
   findFeedScope(sportEventId: string, providerId: string): Promise<ProviderEventScope | null>;
+  /**
+   * The games a root admin confirmed on the event's Season slots through the league mapping the
+   * event is linked to at the provider (#2349), each with its slot, in one read: a game the feed names no place for is in its slot's round (#2442). Empty
+   * for an event the provider does not sync, or one with no confirmed game.
+   */
+  findPlacedGames(sportEventId: string, providerId: string): Promise<ReadonlyArray<{ seasonSlotId: string; providerGameId: string }>>;
   /** Ordered by start date, then name. */
   findAll(filters: SportEventFilters): Promise<SportEvent[]>;
   /**
@@ -921,6 +927,12 @@ export interface SportLeagueCurrentSeasonFacts {
 }
 
 /** A Season slot as coverage resolution reads it (#2014); its place comes from the template's slot. */
+/** A Season slot of its league's current Season, with its competition and the event on it (#2020). */
+export interface CurrentSeasonSlot extends SeasonSlotWithEvent {
+  /** The Season competition it is in. */
+  seasonCompetitionId: string;
+}
+
 export interface CoverableSeasonSlotRow {
   id: string;
   slotDefinitionId: string;
@@ -948,6 +960,12 @@ export interface SportLeagueSeasonRepository {
    * resolved from. One read.
    */
   findCoverableSlots(sportLeagueSeasonId: string, slotDefinitionIds: readonly string[]): Promise<CoverableSeasonSlotRow[]>;
+  /**
+   * The Season slots playing any of the definitions in each one's sport league's current Season,
+   * each with its Season, competition and the event on it (#2020): what a league's offerings are
+   * resolved from. One read, however many leagues and definitions.
+   */
+  findCurrentSeasonSlots(slotDefinitionIds: readonly string[]): Promise<CurrentSeasonSlot[]>;
   /** Season slots by id, each with its Season and the event on it, in one read; an unknown id is left out (#2006). */
   findSlotsByIds(seasonSlotIds: readonly string[]): Promise<SeasonSlotWithEvent[]>;
   /**

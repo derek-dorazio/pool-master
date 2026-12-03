@@ -4,6 +4,8 @@
  */
 import {
   ChampionshipTile,
+  ContestStatus,
+  ContestType,
   CupPointsScale,
   CupWeight,
   TeamIconKey,
@@ -50,14 +52,18 @@ function build(squads: Squad[] = [EAGLES, BIRDIES, BOGEYS]) {
     id: string,
     places: Array<[squadId: string, position: number]>,
     settledAt: Date,
-    overrides: { cupWeight?: CupWeight; championshipYear?: number } = {},
+    overrides: { cupWeight?: CupWeight; championshipYear?: number; contestType?: ContestType } = {},
   ) => {
-    return service.recordContest({
+    // The contest's settled time is its own (`Contest.settledAt`), set once as it first settles.
+    if (!finishes.contestSettledAt.has(id)) finishes.contestSettledAt.set(id, settledAt);
+    return service.recordContestFinishes({
       id,
       leagueId: LEAGUE,
       cupWeight: overrides.cupWeight ?? CupWeight.NORMAL,
       championshipYear: overrides.championshipYear ?? settledAt.getUTCFullYear(),
-    }, settledAt, places.map(([squadId, position]) => ({ squadId, position })));
+      status: ContestStatus.ACTIVE,
+      contestType: overrides.contestType ?? ContestType.TIERED,
+    }, places.map(([squadId, position]) => ({ squadId, position })));
   };
   return { cups, finishes, service, settle };
 }
@@ -69,7 +75,7 @@ describe('ChampionshipService (#863)', () => {
     const written = await settle('masters', [['eagles', 1], ['birdies', 2], ['bogeys', 2], ['eagles', 4]], new Date('2026-04-13T22:00:00.000Z'), { cupWeight: CupWeight.BONUS });
 
     expect(written).toBe(3);
-    expect(finishes.finishes.map((row) => [row.squadId, row.year, row.place, row.tiedCount, row.rankedEntryCount, row.weight, row.points])).toEqual([
+    expect(finishes.finishes.map((row) => [row.squadId, row.championshipYear, row.place, row.tiedCount, row.rankedEntryCount, row.weight, row.points])).toEqual([
       ['eagles', 2026, 1, 1, 4, CupWeight.BONUS, 1500],
       ['birdies', 2026, 2, 2, 4, CupWeight.BONUS, 1088],
       ['bogeys', 2026, 2, 2, 4, CupWeight.BONUS, 1088],
@@ -84,7 +90,7 @@ describe('ChampionshipService (#863)', () => {
     const again = await settle('playoffs', [], new Date('2026-02-09T04:30:00.000Z'), { championshipYear: 2025 });
 
     expect(again).toBe(0);
-    expect(finishes.finishes.map((row) => [row.contestId, row.year])).toEqual([['playoffs', 2025]]);
+    expect(finishes.finishes.map((row) => [row.contestId, row.championshipYear])).toEqual([['playoffs', 2025]]);
   });
 
   it('replaces a re-settled contest\'s finishes with its corrected places, keeps when it first settled, and leaves another contest\'s alone', async () => {
@@ -93,7 +99,10 @@ describe('ChampionshipService (#863)', () => {
     await settle('masters', [['eagles', 1], ['birdies', 2]], firstSettled);
     await settle('pga', [['bogeys', 1]], new Date('2026-05-17T22:00:00.000Z'));
 
-    const written = await service.correctContest({ id: 'masters', leagueId: LEAGUE, cupWeight: CupWeight.NORMAL, championshipYear: 2026 }, NOW, [{ squadId: 'birdies', position: 1 }, { squadId: 'eagles', position: 2 }]);
+    const written = await service.recordContestFinishes(
+      { id: 'masters', leagueId: LEAGUE, cupWeight: CupWeight.NORMAL, championshipYear: 2026, status: ContestStatus.COMPLETED, contestType: ContestType.TIERED },
+      [{ squadId: 'birdies', position: 1 }, { squadId: 'eagles', position: 2 }],
+    );
 
     expect(written).toBe(2);
     expect(finishes.finishes.map((row) => [row.contestId, row.squadId, row.place, row.settledAt])).toEqual(expect.arrayContaining([
@@ -102,6 +111,17 @@ describe('ChampionshipService (#863)', () => {
       ['masters', 'eagles', 2, firstSettled],
     ]));
     expect(finishes.finishes).toHaveLength(3);
+  });
+
+  it('writes no finish for a squares contest, which has no finishing order, whether it settles or is re-settled', async () => {
+    const { finishes, service, settle } = build();
+
+    expect(await settle('squares', [['eagles', 1], ['birdies', 2]], NOW, { contestType: ContestType.SQUARES })).toBe(0);
+    expect(await service.recordContestFinishes(
+      { id: 'squares', leagueId: LEAGUE, cupWeight: CupWeight.NORMAL, championshipYear: 2026, status: ContestStatus.COMPLETED, contestType: ContestType.SQUARES },
+      [{ squadId: 'eagles', position: 1 }],
+    )).toBe(0);
+    expect(finishes.finishes).toEqual([]);
   });
 
   it('writes nothing for a contest nobody placed in', async () => {

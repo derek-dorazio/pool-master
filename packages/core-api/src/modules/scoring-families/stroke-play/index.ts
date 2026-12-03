@@ -4,12 +4,13 @@
  * (#478). Results are each golfer's side result in the round's FIELD Game. It accepts GOLF live
  * scores.
  */
-import { ScoringFamily } from '@poolmaster/shared/domain';
+import { BoardLayout, ScoringFamily } from '@poolmaster/shared/domain';
 import { createStrokePlayResultService } from '../../events/wiring';
 import type { ScoringFamilyModule } from '../scoring-family-module';
 import { buildUnplayedRoundContext, scoreGolferForContest, unplayedRoundToParOf } from './unplayed-rounds';
 
 export const strokePlayScoringFamily: ScoringFamilyModule = {
+  boardLayout: BoardLayout.FIELD,
   scoreField(field, event, scoring) {
     const unplayedRoundToPar = unplayedRoundToParOf(scoring);
     const context = unplayedRoundToPar === null ? null : buildUnplayedRoundContext(field, event, unplayedRoundToPar);

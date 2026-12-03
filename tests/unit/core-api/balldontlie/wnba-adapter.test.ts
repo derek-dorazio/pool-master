@@ -85,7 +85,7 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
 
       const events = await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeagueCode: 'wnba', providerSeasonId: '2026' });
 
-      expect(events.map((event) => [event.externalId, event.name, event.startDate.toISOString()])).toEqual([['2026', 'WNBA Playoffs', '2026-09-13T19:00:00.000Z']]);
+      expect(events.map((event) => [event.externalId, event.name, event.startDate.toISOString()])).toEqual([['2026', undefined, '2026-09-13T19:00:00.000Z']]);
       expect(requestLine(harness.api)).toEqual(['/wnba/v1/games?seasons[]=2026&per_page=100']);
     });
 
@@ -129,7 +129,6 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
 
       const team = (id: number) => String(id);
       expect(detail?.participants.every((participant) => participant.seed === undefined)).toBe(true);
-      expect(detail?.bracket).toBeUndefined();
       expect(detail).not.toHaveProperty('rounds');
       expect(detail?.games).toHaveLength(7);
       // Las Vegas hosted Game 1 of the Finals; the slate finds the series' match by its two teams, and names no round.

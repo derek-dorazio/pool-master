@@ -30,7 +30,7 @@ import { DAY, HOUR, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } 
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { contestOnEvents, contestTemplateId, entrySlotOfEventRow, standingSlotOfEventRow } from '../../support/contest-rows';
 import { linkTestSlot } from '../../support/test-slots';
-import { newScoringConfigurationId, templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { PICK_EM_SCORING, newScoringConfigurationId, templateScoringConfigurationId } from '../../support/scoring-configuration';
 
 let jobLock: PostgresJobLock;
 
@@ -166,10 +166,10 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     // Standings and reminders read the contest's rules.
     await getPrisma().contestConfiguration.createMany({
       data: await Promise.all([season, reminded].map(async (contest) => ({
-        scoringConfigurationId: await newScoringConfigurationId(getPrisma()),
+        scoringConfigurationId: await newScoringConfigurationId(getPrisma(), PICK_EM_SCORING),
         contestId: contest.id,
         templateId: await contestTemplateId(getPrisma(), contest.id),
-        configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
+        configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP },
       }))),
     });
     const seasonEntries = await getPrisma().contestEntry.findMany({ where: { contestId: season.id }, orderBy: { name: 'asc' } });
@@ -326,7 +326,7 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
         scoringConfigurationId: await templateScoringConfigurationId(getPrisma(), await contestTemplateId(getPrisma(), season.id)),
         contestId: season.id,
         templateId: await contestTemplateId(getPrisma(), season.id),
-        configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
+        configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP },
       },
     });
     const weekTwoSlot = await entrySlotOfEventRow(getPrisma(), season.id, weekTwo.event.id);
