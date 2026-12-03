@@ -200,6 +200,24 @@ export const POINTS_AS_BEFORE_PROFILES: readonly string[] = [
 ];
 
 /**
+ * Everything as it was before 20e (#2035, migration 045500): no profile tables, enums or profile
+ * columns, and the old points columns back (`POINTS_AS_BEFORE_PROFILES`) with a crowned cup's
+ * frozen table, so the migration itself can run. A cup already crowned takes STANDARD.
+ */
+export const PROFILES_AS_BEFORE: readonly string[] = [
+  'ALTER TABLE "cups" DROP CONSTRAINT "cups_crowned_check"',
+  'ALTER TABLE "leagues" DROP COLUMN "platform_points_profile_id", DROP COLUMN "platform_championship_profile_id"',
+  'ALTER TABLE "cups" DROP COLUMN "crowned_points_profile_id"',
+  'ALTER TABLE "league_championship_years" DROP COLUMN "platform_points_profile_id", DROP COLUMN "platform_championship_profile_id"',
+  'DROP TABLE "platform_points_profile_places", "platform_points_profiles", "platform_championship_profiles"',
+  'DROP TYPE "PrismaPointsProfileKind", "PrismaChampionshipCounting"',
+  ...POINTS_AS_BEFORE_PROFILES,
+  'ALTER TABLE "cups" ADD COLUMN "crowned_points_scale" "PrismaCupPointsScale", ADD COLUMN "crowned_custom_points" INTEGER[] NOT NULL DEFAULT ARRAY[]::INTEGER[]',
+  'UPDATE "cups" SET "crowned_points_scale" = \'STANDARD\' WHERE "status" = \'CROWNED\'',
+  'ALTER TABLE "cups" ADD CONSTRAINT "cups_crowned_check" CHECK (((("status" = \'CROWNED\'::"PrismaCupStatus") = ("crowned_at" IS NOT NULL)) AND (("status" = \'CROWNED\'::"PrismaCupStatus") = ("crowned_points_scale" IS NOT NULL)) AND ((NOT ("crowned_points_scale" IS DISTINCT FROM \'CUSTOM\'::"PrismaCupPointsScale")) = (cardinality("crowned_custom_points") > 0))))',
+];
+
+/**
  * Cup weights as they were before 20c (#2023, migration 045300) took them out: the weight enum, a
  * contest's own weight, NORMAL unless set, and the weight a finish was settled with. Rows already
  * there take NORMAL. The points profiles that came after are put back first.

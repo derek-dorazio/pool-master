@@ -17,7 +17,8 @@ import {
   updateLeagueCupSettings,
   updateLeaguePlan,
 } from '@poolmaster/shared/generated/hey-api';
-import { CupPointsScale, LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
+import { LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
+import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../support/points-profiles';
 import { ErrorEnvelopeSchema, SquadYearResponseSchema } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
@@ -67,7 +68,7 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
     const cupSettings = (hallOfLameVisible: boolean) => updateLeagueCupSettings({
       client,
       path,
-      body: { cupName: 'Gate Cup', cupPointsScale: CupPointsScale.STANDARD, cupCustomPoints: [], hallOfLameVisible },
+      body: { cupName: 'Gate Cup', platformPointsProfileId: STANDARD_PROFILE.id, customPoints: null, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, hallOfLameVisible },
     });
     const views = async (as = client) => ({
       championshipYears: outcome(await listChampionshipYears({ client: as, path })),
