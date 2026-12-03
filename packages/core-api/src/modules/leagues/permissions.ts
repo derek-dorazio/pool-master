@@ -456,7 +456,7 @@ async function resolveSquadActorInLeague(
         reason: squadMembership ? `status:${squadMembership.status}` : 'membership_missing',
       },
     }, 'Rejected team action for a member who owns no active team');
-    await sendError(reply, 403, 'SQUAD_OWNER_REQUIRED', 'You must be an active owner to manage co-owners');
+    await sendError(reply, 403, 'SQUAD_OWNER_REQUIRED', 'You must be an active owner of a team in this league');
     return null;
   }
   request.squadActor = { role: SquadActorRole.OWNER, userId: access.userId, squadId: squadMembership.squadId };

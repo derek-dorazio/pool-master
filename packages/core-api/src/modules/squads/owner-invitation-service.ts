@@ -335,6 +335,8 @@ export class SquadOwnerInvitationService {
 
   /** Revokes a pending invitation; its route's gate admitted the actor to its team (A7, #2410). */
   async revokeInvitation(leagueId: string, invitationId: string): Promise<TeamOwnerInvitationDto> {
+    // The gate read the invitation to find its team; this read is the service's own existence and
+    // pending check, so the service stands without the gate (a second, cheap primary-key read).
     const invitation = await this.invitationRepo.findById(invitationId);
     if (!invitation || invitation.leagueId !== leagueId) {
       throw new SquadOwnerInvitationNotFoundError(`Co-owner invitation not found: ${invitationId}`);

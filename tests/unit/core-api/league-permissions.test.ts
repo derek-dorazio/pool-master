@@ -533,7 +533,7 @@ describe('requireSquadActorInLeague and requireManagerOfInvitationSquad (#2410)'
   ])('refuses a member who %s with 403 SQUAD_OWNER_REQUIRED, handing on no actor', async (_case, ownSquad) => {
     const { reply, request } = await runGate({ gate: 'league', ownSquad });
     expect(reply.statusCode).toBe(403);
-    expectReplyError(reply, 'SQUAD_OWNER_REQUIRED', 'You must be an active owner to manage co-owners');
+    expectReplyError(reply, 'SQUAD_OWNER_REQUIRED', 'You must be an active owner of a team in this league');
     expect(request.squadActor).toBeUndefined();
   });
 
