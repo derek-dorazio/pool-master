@@ -32514,6 +32514,49 @@
           }
         ]
       },
+      "ContestOfferingTeamDto": {
+        "type": "object",
+        "properties": {
+          "participantId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The team (ParticipantDto.id)."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          }
+        },
+        "required": [
+          "participantId",
+          "name"
+        ],
+        "additionalProperties": false,
+        "description": "A team seated in an offering's games."
+      },
+      "ContestOfferingEventDto": {
+        "type": "object",
+        "properties": {
+          "sportEventId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The event (SportEventDto.id) an offering is made on."
+          },
+          "nextSlotName": {
+            "description": "The name of its next slot still to start (\"Divisional round\"); null when none is ahead.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "sportEventId",
+          "nextSlotName"
+        ],
+        "additionalProperties": false,
+        "description": "An event the offerings are made on, as its card reads it."
+      },
       "ContestOfferingDto": {
         "type": "object",
         "properties": {
@@ -32821,6 +32864,30 @@
               }
             ],
             "description": "The template's scoring, which a contest made from the offering starts with (#2018)."
+          },
+          "teams": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "participantId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The team (ParticipantDto.id)."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Its name."
+                }
+              },
+              "required": [
+                "participantId",
+                "name"
+              ],
+              "additionalProperties": false,
+              "description": "A team seated in an offering's games."
+            },
+            "description": "The teams seated in its covered slots' games, each once, in play order: empty until a game has a team, and for an event of individuals such as a golf round."
           }
         },
         "required": [
@@ -32837,7 +32904,8 @@
           "endsAt",
           "opening",
           "openingReason",
-          "defaultScoring"
+          "defaultScoring",
+          "teams"
         ],
         "additionalProperties": false,
         "description": "A template plus the Season slots a contest made from it would cover now (#2020). Computed on each read, never stored."
@@ -33166,6 +33234,30 @@
                     }
                   ],
                   "description": "The template's scoring, which a contest made from the offering starts with (#2018)."
+                },
+                "teams": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "participantId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The team (ParticipantDto.id)."
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "Its name."
+                      }
+                    },
+                    "required": [
+                      "participantId",
+                      "name"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A team seated in an offering's games."
+                  },
+                  "description": "The teams seated in its covered slots' games, each once, in play order: empty until a game has a team, and for an event of individuals such as a golf round."
                 }
               },
               "required": [
@@ -33182,16 +33274,45 @@
                 "endsAt",
                 "opening",
                 "openingReason",
-                "defaultScoring"
+                "defaultScoring",
+                "teams"
               ],
               "additionalProperties": false,
               "description": "A template plus the Season slots a contest made from it would cover now (#2020). Computed on each read, never stored."
             },
             "description": "Every offering that can open now or later, soonest first, then in each league's template order."
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sportEventId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The event (SportEventDto.id) an offering is made on."
+                },
+                "nextSlotName": {
+                  "description": "The name of its next slot still to start (\"Divisional round\"); null when none is ahead.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "sportEventId",
+                "nextSlotName"
+              ],
+              "additionalProperties": false,
+              "description": "An event the offerings are made on, as its card reads it."
+            },
+            "description": "Each event the offerings are made on, once, in the offerings' order, with its next slot still to start."
           }
         },
         "required": [
-          "offerings"
+          "offerings",
+          "events"
         ],
         "additionalProperties": false,
         "description": "What a commissioner can make a contest of (#2020)."

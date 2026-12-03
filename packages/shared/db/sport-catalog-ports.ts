@@ -933,6 +933,12 @@ export interface CurrentSeasonSlot extends SeasonSlotWithEvent {
   seasonCompetitionId: string;
 }
 
+/** A team seated in a Season slot's game (#2020): its participant and name. */
+export interface SeasonSlotTeam {
+  participantId: string;
+  name: string;
+}
+
 export interface CoverableSeasonSlotRow {
   id: string;
   slotDefinitionId: string;
@@ -966,6 +972,12 @@ export interface SportLeagueSeasonRepository {
    * resolved from. One read, however many leagues and definitions.
    */
   findCurrentSeasonSlots(slotDefinitionIds: readonly string[]): Promise<CurrentSeasonSlot[]>;
+  /**
+   * The teams seated in each Season slot's games (#2020), by the slot's id: each team once, in
+   * round, game and side order; a game still waiting on a side adds only the side it has. A slot
+   * with no seated team, such as a golf round, maps to an empty list. One read.
+   */
+  findSeasonSlotTeams(seasonSlotIds: readonly string[]): Promise<Map<string, SeasonSlotTeam[]>>;
   /** Season slots by id, each with its Season and the event on it, in one read; an unknown id is left out (#2006). */
   findSlotsByIds(seasonSlotIds: readonly string[]): Promise<SeasonSlotWithEvent[]>;
   /**

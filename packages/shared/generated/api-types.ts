@@ -15626,6 +15626,26 @@ export interface components {
                 };
             };
         };
+        /** @description A team seated in an offering's games. */
+        ContestOfferingTeamDto: {
+            /**
+             * Format: uuid
+             * @description The team (ParticipantDto.id).
+             */
+            participantId: string;
+            /** @description Its name. */
+            name: string;
+        };
+        /** @description An event the offerings are made on, as its card reads it. */
+        ContestOfferingEventDto: {
+            /**
+             * Format: uuid
+             * @description The event (SportEventDto.id) an offering is made on.
+             */
+            sportEventId: string;
+            /** @description The name of its next slot still to start ("Divisional round"); null when none is ahead. */
+            nextSlotName: string | null;
+        };
         /** @description A template plus the Season slots a contest made from it would cover now (#2020). Computed on each read, never stored. */
         ContestOfferingDto: {
             /**
@@ -15737,6 +15757,16 @@ export interface components {
                 /** @enum {string} */
                 scoringDefinition: "SQUARES_PERIOD_WIN";
             };
+            /** @description The teams seated in its covered slots' games, each once, in play order: empty until a game has a team, and for an event of individuals such as a golf round. */
+            teams: {
+                /**
+                 * Format: uuid
+                 * @description The team (ParticipantDto.id).
+                 */
+                participantId: string;
+                /** @description Its name. */
+                name: string;
+            }[];
         };
         /** @description Narrows a league's offerings. */
         ListContestOfferingsQuery: {
@@ -15859,6 +15889,26 @@ export interface components {
                     /** @enum {string} */
                     scoringDefinition: "SQUARES_PERIOD_WIN";
                 };
+                /** @description The teams seated in its covered slots' games, each once, in play order: empty until a game has a team, and for an event of individuals such as a golf round. */
+                teams: {
+                    /**
+                     * Format: uuid
+                     * @description The team (ParticipantDto.id).
+                     */
+                    participantId: string;
+                    /** @description Its name. */
+                    name: string;
+                }[];
+            }[];
+            /** @description Each event the offerings are made on, once, in the offerings' order, with its next slot still to start. */
+            events: {
+                /**
+                 * Format: uuid
+                 * @description The event (SportEventDto.id) an offering is made on.
+                 */
+                sportEventId: string;
+                /** @description The name of its next slot still to start ("Divisional round"); null when none is ahead. */
+                nextSlotName: string | null;
             }[];
         };
         /** @description One inherited event tier and its participant assignments. */

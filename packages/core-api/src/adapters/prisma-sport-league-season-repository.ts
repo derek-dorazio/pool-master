@@ -10,6 +10,7 @@ import type {
   CurrentSeasonSlot,
   NameMatchedSlotsRecord,
   SeasonSlotGameChoices,
+  SeasonSlotTeam,
   SeasonSlotWithEvent,
   SportLeagueCurrentSeasonFacts,
   SportLeagueSeasonRepository,
@@ -116,6 +117,29 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       orderBy: { id: 'asc' },
     });
     return rows.map(({ sportLeagueSeasonCompetitionId, ...row }) => ({ ...toSlotWithEvent(row), seasonCompetitionId: sportLeagueSeasonCompetitionId }));
+  }
+
+  async findSeasonSlotTeams(seasonSlotIds: readonly string[]): Promise<Map<string, SeasonSlotTeam[]>> {
+    const teams = new Map(seasonSlotIds.map((id): [string, SeasonSlotTeam[]] => [id, []]));
+    if (seasonSlotIds.length === 0) return teams;
+    const sides = await this.prisma.sportEventRoundMatchSide.findMany({
+      where: {
+        sportEventParticipantId: { not: null },
+        match: { sportEventRound: { eventSlot: { sportLeagueSeasonCompetitionSlotId: { in: [...seasonSlotIds] } } } },
+      },
+      orderBy: [{ match: { sportEventRound: { roundNumber: 'asc' } } }, { match: { matchNumber: 'asc' } }, { sideNumber: 'asc' }],
+      select: {
+        sportEventParticipant: { select: { participant: { select: { id: true, name: true } } } },
+        match: { select: { sportEventRound: { select: { eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } } } } } },
+      },
+    });
+    for (const side of sides) {
+      const participant = side.sportEventParticipant?.participant;
+      const slotTeams = teams.get(side.match.sportEventRound.eventSlot.sportLeagueSeasonCompetitionSlotId);
+      if (participant === undefined || slotTeams === undefined || slotTeams.some((team) => team.participantId === participant.id)) continue;
+      slotTeams.push({ participantId: participant.id, name: participant.name });
+    }
+    return teams;
   }
 
   async findSlotsByIds(seasonSlotIds: readonly string[]): Promise<SeasonSlotWithEvent[]> {

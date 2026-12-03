@@ -14784,6 +14784,34 @@ export type ContestConfigurationRequest = {
 };
 
 /**
+ * A team seated in an offering's games.
+ */
+export type ContestOfferingTeamDto = {
+    /**
+     * The team (ParticipantDto.id).
+     */
+    participantId: string;
+    /**
+     * Its name.
+     */
+    name: string;
+};
+
+/**
+ * An event the offerings are made on, as its card reads it.
+ */
+export type ContestOfferingEventDto = {
+    /**
+     * The event (SportEventDto.id) an offering is made on.
+     */
+    sportEventId: string;
+    /**
+     * The name of its next slot still to start ("Divisional round"); null when none is ahead.
+     */
+    nextSlotName: string | null;
+};
+
+/**
  * A template plus the Season slots a contest made from it would cover now (#2020). Computed on each read, never stored.
  */
 export type ContestOfferingDto = {
@@ -14914,6 +14942,19 @@ export type ContestOfferingDto = {
     } | {
         scoringDefinition: 'SQUARES_PERIOD_WIN';
     };
+    /**
+     * The teams seated in its covered slots' games, each once, in play order: empty until a game has a team, and for an event of individuals such as a golf round.
+     */
+    teams: Array<{
+        /**
+         * The team (ParticipantDto.id).
+         */
+        participantId: string;
+        /**
+         * Its name.
+         */
+        name: string;
+    }>;
 };
 
 /**
@@ -15061,6 +15102,32 @@ export type ContestOfferingListResponse = {
         } | {
             scoringDefinition: 'SQUARES_PERIOD_WIN';
         };
+        /**
+         * The teams seated in its covered slots' games, each once, in play order: empty until a game has a team, and for an event of individuals such as a golf round.
+         */
+        teams: Array<{
+            /**
+             * The team (ParticipantDto.id).
+             */
+            participantId: string;
+            /**
+             * Its name.
+             */
+            name: string;
+        }>;
+    }>;
+    /**
+     * Each event the offerings are made on, once, in the offerings' order, with its next slot still to start.
+     */
+    events: Array<{
+        /**
+         * The event (SportEventDto.id) an offering is made on.
+         */
+        sportEventId: string;
+        /**
+         * The name of its next slot still to start ("Divisional round"); null when none is ahead.
+         */
+        nextSlotName: string | null;
     }>;
 };
 
