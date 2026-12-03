@@ -303,7 +303,7 @@ export const CompetitionFieldSourceOrder = explicitOrder<CompetitionFieldSource>
 /**
  * What a provider's id for one entry of its schedule names (#2338), as its adapter knows from the
  * endpoint it read: one of our events (a golf tournament, a Formula 1 weekend), or a Season's slate
- * of a game league's games, read by the Season's slot codes. A slate's id names none of our events:
+ * of a game league's games, read by the Season's slot places. A slate's id names none of our events:
  * the events its games reach are found by their Season slots, and none of them holds the id.
  */
 export const ProviderEventIdKind = {
@@ -355,8 +355,14 @@ export const SlotWindowStatusOrder = explicitOrder<SlotWindowStatus>({
 
 /** How a provider's games are matched to a slot definition (#2002, plan §1 and §6), in matching order. */
 export const SlotProviderMatchType = {
-  /** The code the provider's adapter reduces a game to (`REG:5`, `POST:3`). */
+  /** A vendor id the provider's adapter names a game's place by (a golf tournament's id). */
   PROVIDER_CODE: 'PROVIDER_CODE',
+  /**
+   * The season type the provider puts a game in and its own week or round in it (#2442), typed:
+   * the NFL's postseason round 3. The season types a league's mappings name are the only ones
+   * its games are requested for.
+   */
+  SEASON_PLACE: 'SEASON_PLACE',
   /** A normalized tournament name, for open phases. */
   NAME_PATTERN: 'NAME_PATTERN',
   /** A date window, for a feed with no round marker. */
@@ -373,10 +379,29 @@ export type SlotProviderMatchType = (typeof SlotProviderMatchType)[keyof typeof 
 /** The order the sync tries them in (plan §6). */
 export const SlotProviderMatchTypeOrder = explicitOrder<SlotProviderMatchType>({
   [SlotProviderMatchType.PROVIDER_CODE]: 0,
-  [SlotProviderMatchType.NAME_PATTERN]: 1,
-  [SlotProviderMatchType.DATE_WINDOW]: 2,
-  [SlotProviderMatchType.CALENDAR_WEEK]: 3,
-  [SlotProviderMatchType.REST_OF_PHASE]: 4,
+  [SlotProviderMatchType.SEASON_PLACE]: 1,
+  [SlotProviderMatchType.NAME_PATTERN]: 2,
+  [SlotProviderMatchType.DATE_WINDOW]: 3,
+  [SlotProviderMatchType.CALENDAR_WEEK]: 4,
+  [SlotProviderMatchType.REST_OF_PHASE]: 5,
+});
+
+/**
+ * The part of its season a provider puts a game in (#2442): a SEASON_PLACE slot mapping's season
+ * type, with the provider's own week or round in it. Each is the provider's word, never ours.
+ */
+export const ProviderSeasonType = {
+  REGULAR_SEASON: 'REGULAR_SEASON',
+  /** A season type of its own at the provider (#2369), whose games name no week or round. */
+  PLAY_IN: 'PLAY_IN',
+  POSTSEASON: 'POSTSEASON',
+} as const;
+export type ProviderSeasonType = (typeof ProviderSeasonType)[keyof typeof ProviderSeasonType];
+/** The order a season's parts are played in. */
+export const ProviderSeasonTypeOrder = explicitOrder<ProviderSeasonType>({
+  [ProviderSeasonType.REGULAR_SEASON]: 0,
+  [ProviderSeasonType.PLAY_IN]: 1,
+  [ProviderSeasonType.POSTSEASON]: 2,
 });
 
 /**

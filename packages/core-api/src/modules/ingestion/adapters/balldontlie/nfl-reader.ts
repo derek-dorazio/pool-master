@@ -6,10 +6,10 @@
  * the vendor's document.
  */
 
-import type { Sport } from '@poolmaster/shared/domain';
+import type { ProviderSeasonType, Sport } from '@poolmaster/shared/domain';
 import type { ProviderParticipant, ProviderPlayoffSeed, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { BalldontlieClient } from './balldontlie-client';
-import { NflSeasonType, nflGameListSchema, nflPlayerListSchema, nflStandingListSchema, nflTeamListSchema, type NflGame } from './nfl-contract';
+import { NFL_GAMES_ENDPOINT, nflPlayerListSchema, nflStandingListSchema, nflTeamListSchema, type NflGame } from './nfl-contract';
 import {
   allPostseason,
   toNflFieldParticipants,
@@ -23,25 +23,18 @@ import {
 } from './nfl-mapping';
 import { participantFeedId } from './participant-feed-id';
 import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
+import { readSeasonGames } from './provider-slot-places';
 
 export class NflReader {
   /** `sport` is the league's Provider league row's (#2442). */
   constructor(private readonly client: BalldontlieClient, private readonly sport: Sport) {}
 
   /**
-   * One Season's slate, the season the events sync asks for by its Season's id (#2003). Nothing
-   * here works out a season from a date.
+   * One Season's slate, the season the events sync asks for by its Season's id (#2003), of the
+   * season types the league's slot mappings name (#2442). Nothing here works out a season from a date.
    */
-  async seasonEvents(season: number): Promise<SportEvent[]> {
-    return toNflSportEvents(this.sport, season, await this.seasonGames(season));
-  }
-
-  private seasonGames(season: number): Promise<NflGame[]> {
-    return this.client.getAllPages(
-      BALLDONTLIE_PATHS.nfl.games,
-      { 'seasons[]': [season], 'season_types[]': [NflSeasonType.REGULAR_SEASON, NflSeasonType.POSTSEASON] },
-      nflGameListSchema,
-    );
+  async seasonEvents(season: number, seasonTypes: readonly ProviderSeasonType[]): Promise<SportEvent[]> {
+    return toNflSportEvents(this.sport, season, await readSeasonGames(this.client, NFL_GAMES_ENDPOINT, season, seasonTypes));
   }
 
   /**

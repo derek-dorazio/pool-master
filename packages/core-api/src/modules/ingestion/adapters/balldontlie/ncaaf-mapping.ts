@@ -48,7 +48,7 @@ export function toNcaafSeasonEvent(sport: Sport, season: number, games: readonly
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
     providerSlots: games.map((game, index) => ({
-      code: null,
+      place: null,
       startsAt: new Date(times[index]),
       endsAt: new Date(times[index]),
       teams: teamFeedIdsOf(game),

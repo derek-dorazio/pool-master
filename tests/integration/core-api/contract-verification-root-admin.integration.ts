@@ -3,6 +3,7 @@ import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/ev
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { deleteTestSportLeagues, linkTestSlot, testSlotDefinitionId, testSlotId } from '../../support/test-slots';
 import { syncSlotsFor } from '../../support/sync-slots';
+import { vendor } from '../../support/provider-places';
 import { createRoundRows } from '../../support/sport-event-rows';
 import { testDomainEvents } from '../../support/domain-events';
 import { expect } from '@jest/globals';
@@ -286,7 +287,7 @@ class TourSlateContractProvider extends OperationalContractProvider {
       const startDate = new Date(`${day}T12:00:00.000Z`);
       const endDate = new Date(`${day.slice(0, 8)}${String(Number(day.slice(8)) + 3).padStart(2, '0')}T23:00:00.000Z`);
       // A tournament's code is its own id, which the test league's slots map (#2005).
-      return { externalId, idKind: ProviderEventIdKind.EVENT, providerId: this.providerId, sport: 'GOLF', name, startDate, endDate, rounds: 4, providerSlots: [{ code: externalId, startsAt: startDate, endsAt: endDate }], providerLeagueCode };
+      return { externalId, idKind: ProviderEventIdKind.EVENT, providerId: this.providerId, sport: 'GOLF', name, startDate, endDate, rounds: 4, providerSlots: [{ place: vendor(externalId), startsAt: startDate, endsAt: endDate }], providerLeagueCode };
     };
     return [
       event(`${this.tour}-alpha`, `${this.tour} Alpha Open`, 'pga', '2085-03-05'),
@@ -1699,7 +1700,7 @@ describe('Contract verification (root admin)', () => {
     const sportLeagueProviderMappingId = await syncLeagueTo(prisma, synced.id, 'pga');
     const [seasonId] = await syncSeasonsTo(prisma, synced.id, sportLeagueProviderMappingId, [2085]);
     // Each tournament plays a slot of the Season a template lists, so the sync creates its event.
-    for (const code of [`${tour}-alpha`, `${tour}-bravo`]) await syncSlotsFor(prisma, { sportLeagueId: synced.id, sportLeagueProviderMappingId, code, seasonIds: [seasonId] });
+    for (const code of [`${tour}-alpha`, `${tour}-bravo`]) await syncSlotsFor(prisma, { sportLeagueId: synced.id, sportLeagueProviderMappingId, place: vendor(code), seasonIds: [seasonId] });
     // A tour's tournaments each make an event of their own (#2182).
     await prisma.sportLeagueCompetition.updateMany({ where: { sportLeagueId: synced.id }, data: { eventGrouping: EventGrouping.EVENT_PER_SLOT } });
     const unsynced = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Sync Now Manual Tour ${stamp}` } });

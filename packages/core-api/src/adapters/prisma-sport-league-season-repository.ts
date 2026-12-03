@@ -20,6 +20,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { SportEventStatus, type CompetitionFormat, type SlotNamePattern, type SportLeagueSeason, type SyncSeasonSlot } from '@poolmaster/shared/domain';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
+import { PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 
@@ -195,15 +196,15 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         status: true,
         eventSlot: { select: { sportEventId: true } },
         providerLinks: { where: { sportLeagueProviderMappingId }, select: { providerValue: true } },
-        // The games a root admin confirmed on the slot (#2349): a game with no code is placed only so.
+        // The games a root admin confirmed on the slot (#2349): a game with no place is placed only so.
         placedGames: { where: { sportLeagueProviderMappingId }, select: { externalId: true } },
         definition: {
           select: {
             key: true,
             matchFormat: true,
             providerMappings: {
-              where: { sportLeagueProviderMappingId, matchType: { in: [PrismaSlotProviderMatchType.PROVIDER_CODE, ...WINDOW_MATCH_TYPES] } },
-              select: { matchType: true, providerValue: true },
+              where: { sportLeagueProviderMappingId, matchType: { in: [...PLACE_MATCH_TYPES, ...WINDOW_MATCH_TYPES] } },
+              select: SLOT_PROVIDER_PLACE_SELECT,
             },
             _count: { select: { templateSlots: { where: { template: { active: true } } } } },
           },
@@ -218,8 +219,8 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         seasonSlotId: row.id,
         slotDefinitionId: row.sportLeagueCompetitionSlotId,
         key: row.definition.key,
-        // A slot has one PROVIDER_CODE row per provider mapping (the mappings' partial unique key).
-        providerCode: mappings.find((mapping) => mapping.matchType === PrismaSlotProviderMatchType.PROVIDER_CODE)?.providerValue ?? null,
+        // A slot has one row other than NAME_PATTERN per provider mapping (the mappings' partial unique key).
+        providerPlace: mappings.map(placeOfMappingRow).find((place) => place !== null) ?? null,
         // A Season slot has one link per provider mapping (the links' unique key).
         linkedCode: row.providerLinks.at(0)?.providerValue ?? null,
         coveredByTemplate: row.definition._count.templateSlots > 0,

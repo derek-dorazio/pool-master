@@ -125,8 +125,10 @@ In order:
    quarters, nine innings, eighteen holes; both null for a race). Weeks go to the longest
    season the league plays. An open phase (golf, tennis, racing) has one `TOURNAMENT` slot per recurring tournament. A
    synced league gives each slot it syncs a `SportLeagueCompetitionSlotProviderMapping` on its
-   `SportLeagueProviderMapping`: `PROVIDER_CODE` with the code its adapter reduces a game to
-   (`REG:<week>`, `POST:<the round's place in the postseason, first round 1>`),
+   `SportLeagueProviderMapping`: `SEASON_PLACE` with the season type and place its adapter
+   reduces a game to (`REGULAR_SEASON` and the week, `POSTSEASON` and the round's place in the
+   postseason, first round 1, `PLAY_IN` with no place), which also decides the season types the
+   league's games are asked for; `PROVIDER_CODE` with a vendor id;
    `NAME_PATTERN` with the normalized tournament name, or `CALENDAR_WEEK` for a daily
    league's weeks. Mappings are inclusion only: a slot with none is never synced. The same
    migration sets the league's `timeZone` (the IANA zone its calendar weeks break in) and adds

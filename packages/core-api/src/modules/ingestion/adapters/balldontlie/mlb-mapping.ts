@@ -15,6 +15,7 @@ import { type PlayoffGame, type PlayoffTeam } from './series-playoffs';
 import type { PlayoffsSource } from './series-playoffs-reader';
 import { teamConference } from './team-conference';
 import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
+import { POSTSEASON_FLAG_REQUEST } from './provider-slot-places';
 
 /** A field the document leaves optional but without which a row cannot be placed or scored. */
 function required<Value>(value: Value | undefined, path: string, row: string, field: string): Value {
@@ -53,11 +54,15 @@ export function isMlbClub(team: MlbTeam): boolean {
   return team.league !== undefined && MLB_LEAGUES.includes(team.league);
 }
 
-/** MLB's two reads: a season's postseason games, and every club (the teams list's others left out). */
+/**
+ * MLB's two reads: a season's games of the season types its slot mappings name, asked for by the
+ * `postseason` flag (#2442), and every club (the teams list's others left out).
+ */
 export function mlbPostseasonSource(client: BalldontlieClient): PlayoffsSource {
   return {
-    async games(season) {
-      const games = await client.getAllPages(BALLDONTLIE_PATHS.mlb.games, { 'seasons[]': [season], postseason: true }, mlbGameListSchema);
+    seasonTypeRequest: POSTSEASON_FLAG_REQUEST,
+    async games(season, filter) {
+      const games = await client.getAllPages(BALLDONTLIE_PATHS.mlb.games, { 'seasons[]': [season], ...filter }, mlbGameListSchema);
       return games.map(toMlbPlayoffGame);
     },
     async teams() {

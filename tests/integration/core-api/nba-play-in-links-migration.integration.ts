@@ -31,7 +31,7 @@ async function postseason() {
           pairing: true,
           bracketSeats: { select: { id: true, seedGroupId: true, seed: true, matchNumber: true, startingSideNumber: true, seedGroup: { select: { code: true } } } },
           playInLinks: { select: { matchNumber: true, outcome: true, toDefinitionSeatId: true, toMatchNumber: true, toSideNumber: true } },
-          providerMappings: { select: { matchType: true, providerValue: true } },
+          providerMappings: { select: { matchType: true, providerValue: true, providerSeasonType: true, providerPlace: true } },
         },
       },
     },
@@ -64,7 +64,7 @@ describe('the NBA\'s play-in seats and links (10h.2h)', () => {
       [5, PlayInOutcome.WINNER, null, 6, 2],
       [6, PlayInOutcome.WINNER, 8, null, null],
     ]);
-    expect(playIn.providerMappings).toEqual([{ matchType: 'PROVIDER_CODE', providerValue: 'PLAYIN' }]);
+    expect(playIn.providerMappings).toEqual([{ matchType: 'SEASON_PLACE', providerValue: null, providerSeasonType: 'PLAY_IN', providerPlace: null }]);
   });
 
   it('reads as one bracket with the main rounds and no shape problem, each conference\'s third play-in game fed by the seventh-place loser and the nine-ten winner', async () => {
@@ -131,7 +131,7 @@ describe('a new NBA Season slot copies the play-in links (10h.2h)', () => {
   async function makeSlots(sportLeagueSeasonId: string, ...batches: string[][]) {
     const prisma = getPrisma();
     // The provider mapping the NBA's slot codes are read for.
-    const { sportLeagueProviderMappingId } = await prisma.sportLeagueCompetitionSlotProviderMapping.findFirstOrThrow({ where: { sportLeagueId: NBA, providerValue: 'PLAYIN' }, select: { sportLeagueProviderMappingId: true } });
+    const { sportLeagueProviderMappingId } = await prisma.sportLeagueCompetitionSlotProviderMapping.findFirstOrThrow({ where: { sportLeagueId: NBA, matchType: 'SEASON_PLACE', providerSeasonType: 'PLAY_IN' }, select: { sportLeagueProviderMappingId: true } });
     const definitions = await prisma.sportLeagueCompetitionSlot.findMany({ where: { sportLeagueId: NBA }, select: { id: true, key: true } });
     const repository = new PrismaSportLeagueSeasonRepository(prisma);
     for (const keys of batches) {

@@ -1,11 +1,11 @@
 /**
  * Synced-slot fixtures (league model slice 8, #2005): the events sync puts a provider's games on the
- * Season slots its league's slot provider mappings name by code, and makes an event only where a
+ * Season slots its league's slot provider mappings name by place (#2442), and makes an event only where a
  * contest template lists the slot. A migration's league has its definitions, mappings and
  * templates; a league a test made has none, so this adds them. Test code only.
  */
 import type { PrismaClient } from '@prisma/client';
-import { LEAGUE_PLAY_BY_SCORING_FAMILY } from '@poolmaster/shared/domain';
+import { LEAGUE_PLAY_BY_SCORING_FAMILY, SlotProviderMatchType, type ProviderPlace } from '@poolmaster/shared/domain';
 import { competitionFor, seasonCompetitionFor } from './competitions';
 import { newScoringConfigurationId } from './scoring-configuration';
 
@@ -30,16 +30,16 @@ export interface TestSlotWindow {
 }
 
 /**
- * A slot definition of the league mapped by the PROVIDER_CODE `code` at its provider mapping, or
- * by DATE_WINDOW when `code` is null, played by one synced Season slot in each of `seasonIds` (with
+ * A slot definition of the league mapped by `place` at its provider mapping (a SEASON_PLACE row for
+ * a season type and place, a PROVIDER_CODE row for a vendor id), or by DATE_WINDOW when `place` is null, played by one synced Season slot in each of `seasonIds` (with
  * `window` as each one's date window, when given), and listed by an active contest template unless
  * `covered` is false. Answers the Season slot ids in the order of `seasonIds`.
  */
 export async function syncSlotsFor(
   prisma: Db,
   input: {
-    sportLeagueId: string; sportLeagueProviderMappingId: string; code: string | null; seasonIds: readonly string[]; covered?: boolean; window?: TestSlotWindow;
-    /** Matched REST_OF_PHASE (#2154) rather than DATE_WINDOW; `code` must be null. */
+    sportLeagueId: string; sportLeagueProviderMappingId: string; place: ProviderPlace | null; seasonIds: readonly string[]; covered?: boolean; window?: TestSlotWindow;
+    /** Matched REST_OF_PHASE (#2154) rather than DATE_WINDOW; `place` must be null. */
     restOfPhase?: boolean;
     /** The POSTSEASON competition of this code the slot is in; by default the REGULAR phase's one. */
     competitionCode?: string;
@@ -47,8 +47,11 @@ export async function syncSlotsFor(
     competitionPhase?: 'POSTSEASON' | 'POSTSEASON_CONFERENCE';
   },
 ): Promise<string[]> {
-  const matchType = input.code !== null ? 'PROVIDER_CODE' : input.restOfPhase === true ? 'REST_OF_PHASE' : 'DATE_WINDOW';
-  return (await slotDefinitionFor(prisma, { ...input, matchType, value: input.code })).seasonSlotIds;
+  const { place } = input;
+  if (place === null) return (await slotDefinitionFor(prisma, { ...input, matchType: input.restOfPhase === true ? 'REST_OF_PHASE' : 'DATE_WINDOW', value: null })).seasonSlotIds;
+  return (await slotDefinitionFor(prisma, place.matchType === SlotProviderMatchType.SEASON_PLACE
+    ? { ...input, matchType: 'SEASON_PLACE', value: null, seasonPlace: { seasonType: place.seasonType, place: place.place } }
+    : { ...input, matchType: 'PROVIDER_CODE', value: place.code })).seasonSlotIds;
 }
 
 /**
@@ -72,7 +75,8 @@ async function nextOrderIndex(prisma: Db, sportLeagueId: string, phase: 'POSTSEA
 async function slotDefinitionFor(
   prisma: Db,
   input: {
-    sportLeagueId: string; sportLeagueProviderMappingId: string; matchType: 'PROVIDER_CODE' | 'NAME_PATTERN' | 'DATE_WINDOW' | 'REST_OF_PHASE'; value: string | null;
+    sportLeagueId: string; sportLeagueProviderMappingId: string; matchType: 'SEASON_PLACE' | 'PROVIDER_CODE' | 'NAME_PATTERN' | 'DATE_WINDOW' | 'REST_OF_PHASE'; value: string | null;
+    seasonPlace?: { seasonType: 'REGULAR_SEASON' | 'POSTSEASON' | 'PLAY_IN'; place: number | null };
     seasonIds: readonly string[]; covered?: boolean; seasonSlots?: boolean; window?: TestSlotWindow; competitionCode?: string;
     competitionPhase?: 'POSTSEASON' | 'POSTSEASON_CONFERENCE';
   },
@@ -111,6 +115,8 @@ async function slotDefinitionFor(
       sportLeagueProviderMappingId: input.sportLeagueProviderMappingId,
       matchType: input.matchType,
       providerValue: input.value,
+      providerSeasonType: input.seasonPlace?.seasonType ?? null,
+      providerPlace: input.seasonPlace?.place ?? null,
     },
   });
   if (input.covered ?? true) {

@@ -13,6 +13,7 @@ import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/backg
 import { fakeLogger } from '../../support/fake-logger';
 import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
+import { reg } from '../../support/provider-places';
 
 type IngestionPorts = Pick<IngestionServiceDependencies, 'sportEvents' | 'syncRuns' | 'jobs' | 'sportLeagues' | 'providerSettings' | 'webhooks' | 'jobHistory'>;
 
@@ -66,7 +67,7 @@ describe('IngestionService manual sync submission', () => {
 
     it('queues a Season slate\'s event, which holds no id of its own, for its Season\'s provider id, and refuses one with no Season id to read it by with 409 EVENT_NOT_LINKED', async () => {
       const slotFound = event({ providerMappings: [] });
-      const scope = { providerLeagueCode: 'NFL', providerSeasonId: '2026', eventGrouping: 'EVENT_PER_SLOT', slotCodes: [{ seasonSlotId: 'slot-REG:5', code: 'REG:5' }] };
+      const scope = { providerLeagueCode: 'NFL', providerSeasonId: '2026', eventGrouping: 'EVENT_PER_SLOT', slotPlaces: [{ seasonSlotId: 'slot-REG:5', place: reg(5) }] };
       const withSeason = buildEventSyncService(jest.fn().mockResolvedValue(slotFound), jest.fn().mockResolvedValue(scope));
       const withoutSeason = buildEventSyncService(jest.fn().mockResolvedValue(slotFound), jest.fn().mockResolvedValue({ ...scope, providerSeasonId: null }));
 

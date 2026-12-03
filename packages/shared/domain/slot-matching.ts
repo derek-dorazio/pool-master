@@ -1,28 +1,62 @@
 /**
  * Matching a provider's games to Season slots (league model slice 8, #2005; plan §6, §9c). The
- * provider's adapter reduces each game to the code it names the game's place by (`REG:5`,
- * `POST:3`, a tournament id); the sport league's slot provider mappings say which slot a code is.
- * This is the one matcher: the events sync reads a Season's slots once and matches every provider
- * event's codes here. PROVIDER_CODE mappings and the Season slots a tournament was linked to by its
- * name (NAME_PATTERN, slice 12, #2011) match by code; a game whose feed names no place for it
+ * provider's adapter reduces each game to the place it puts the game in (`ProviderPlace`): a season
+ * type and the vendor's own week or round in it (postseason round 3), or a vendor id (a tournament
+ * id); the sport league's slot provider mappings say which slot a place is. This is the one
+ * matcher: the events sync reads a Season's slots once and matches every provider event's places
+ * here. SEASON_PLACE and PROVIDER_CODE mappings, and the Season slots a tournament was linked to by
+ * its name (NAME_PATTERN, slice 12, #2011), match by place; a game whose feed names no place for it
  * (BALLDONTLIE's college football) is placed only explicitly (#2349), never by its date: in the
  * slot a root admin confirmed it on (a phase's bowls, a conference title weekend), or in the
  * DATE_WINDOW slot whose window holds it when its teams are seated there (#2012).
  */
 
-import { EventGrouping, SeasonSlotStatus, type MatchFormat } from './enums';
+import { EventGrouping, SeasonSlotStatus, SlotProviderMatchType, type MatchFormat, type ProviderSeasonType } from './enums';
 import type { SlotWindow } from './sport-league-seasons';
 
 /**
- * One place a provider event's games are in, by the provider's code, with its games' earliest and
- * latest start. A null code is one game whose feed names no place for it: it is placed by date.
+ * Where a provider puts a game (#2442), typed and compared whole, never written as text: the season
+ * type and the vendor's own week or round in it (SEASON_PLACE; a null place for a season type whose
+ * games name none, a play-in), or a vendor id (PROVIDER_CODE: a golf tournament's id).
+ */
+export type ProviderPlace =
+  | { matchType: typeof SlotProviderMatchType.SEASON_PLACE; seasonType: ProviderSeasonType; place: number | null }
+  | { matchType: typeof SlotProviderMatchType.PROVIDER_CODE; code: string };
+
+/** A season type and the vendor's week or round in it, without the match type: a SEASON_PLACE row's or finding's columns (#2442). */
+export interface ProviderSeasonPlace {
+  seasonType: ProviderSeasonType;
+  place: number | null;
+}
+
+/** A SEASON_PLACE place: the season type, and the vendor's week or round in it where it names one. */
+export function seasonPlace(seasonType: ProviderSeasonType, place: number | null = null): ProviderPlace {
+  return { matchType: SlotProviderMatchType.SEASON_PLACE, seasonType, place };
+}
+
+/** A PROVIDER_CODE place: the vendor's own id for it. */
+export function vendorPlace(code: string): ProviderPlace {
+  return { matchType: SlotProviderMatchType.PROVIDER_CODE, code };
+}
+
+/** Whether two places are the same, compared field by field. */
+export function samePlace(one: ProviderPlace, other: ProviderPlace): boolean {
+  if (one.matchType === SlotProviderMatchType.SEASON_PLACE) {
+    return other.matchType === SlotProviderMatchType.SEASON_PLACE && one.seasonType === other.seasonType && one.place === other.place;
+  }
+  return other.matchType === SlotProviderMatchType.PROVIDER_CODE && one.code === other.code;
+}
+
+/**
+ * One place a provider event's games are in, with its games' earliest and latest start. A null
+ * place is one game whose feed names no place for it: it is placed only explicitly.
  */
 export interface ProviderSlotPlay {
-  code: string | null;
+  place: ProviderPlace | null;
   startsAt: Date;
   endsAt: Date;
   /**
-   * A game with no code: the provider's feed ids of the teams playing it. A window takes its dates
+   * A game with no place: the provider's feed ids of the teams playing it. A window takes its dates
    * from it, and is confirmed by it, only when every one is on the event's field (#2012).
    */
   teams?: readonly string[];
@@ -46,10 +80,11 @@ export interface SyncSeasonSlot {
   /** Its definition's key. */
   key: string;
   /**
-   * The PROVIDER_CODE value the league's selected provider mapping names the slot's definition by;
-   * null when that provider has no such mapping for it (a tournament matched by name).
+   * The place the league's selected provider mapping names the slot's definition by (a SEASON_PLACE
+   * or PROVIDER_CODE mapping); null when that provider has no such mapping for it (a tournament
+   * matched by name, a slot placed by its window).
    */
-  providerCode: string | null;
+  providerPlace: ProviderPlace | null;
   /**
    * The provider's code for the tournament the Season slot was linked to by its name (#2011): it
    * matches by this code from then on, whatever the tournament is called. Null until linked.
@@ -87,7 +122,7 @@ export interface SyncSeasonSlot {
    */
   conferenceTeams: ReadonlySet<string> | null;
   /**
-   * The provider's ids of the games a root admin confirmed on the slot (#2349): a game with no code
+   * The provider's ids of the games a root admin confirmed on the slot (#2349): a game with no place
    * is the slot's when one of its ids is here, wherever the feed dates it. Empty for none.
    */
   confirmedGameIds: ReadonlySet<string>;
@@ -104,7 +139,7 @@ export interface SyncSeasonSlot {
 export interface ProviderSlotMatches<Slot extends SyncSeasonSlot> {
   /**
    * Each slot its plays reach, with the plays that are its own (`games`). `fromGames` says whether
-   * it has any: always for a code or a confirmed game; for a DATE_WINDOW slot, only when a game
+   * it has any: always for a place or a confirmed game; for a DATE_WINDOW slot, only when a game
    * between teams on its field is in its window. The play is
    * then its games, from the first to the last. A DATE_WINDOW slot holding only other games (a
    * bowl between two unseeded schools, or any game before the seeds are placed) still places the
@@ -112,9 +147,9 @@ export interface ProviderSlotMatches<Slot extends SyncSeasonSlot> {
    * dates and confirms no window.
    */
   matched: Array<{ slot: Slot; play: ProviderSlotPlay; fromGames: boolean; games: ProviderSlotPlay[] }>;
-  /** The plays whose code no mapping includes: not synced, and raised as a finding. */
-  unmatched: CodedSlotPlay[];
-  /** The games with no code no slot confirms or seats: not synced, and raised as a finding. */
+  /** The plays whose place no mapping includes: not synced, and raised as a finding. */
+  unmatched: PlacedSlotPlay[];
+  /** The games with no place no slot confirms or seats: not synced, and raised as a finding. */
   unplaced: ProviderSlotPlay[];
   /**
    * Confirmed games whose teams a DATE_WINDOW slot holding them has since seated (#2349): kept on
@@ -130,40 +165,40 @@ export interface SlotMatchHolder {
 }
 
 /**
- * Codes each game whose feed names no place for it by the bracket (#2182): a game between two
- * teams is the match's whose two sides they are, and takes the code of that match's slot. The
+ * Places each game whose feed names no place for it by the bracket (#2182): a game between two
+ * teams is the match's whose two sides they are, and takes the place of that match's slot. The
  * feed's series playoffs name no round, so their games are placed here, never by counting rounds.
- * The games coded for one slot become its one play, from the first game's start to the last's.
+ * The games placed in one slot become its one play, from the first game's start to the last's.
  * A game no match holds yet (a later round's before its winners are advanced), or that two slots'
- * matches would both hold, keeps no code and goes on to be placed by date or left unplaced.
+ * matches would both hold, keeps no place and goes on to be placed by date or left unplaced.
  */
-export function codePlaysByBracket(
+export function placePlaysByBracket(
   plays: readonly ProviderSlotPlay[],
   holders: readonly SlotMatchHolder[],
   slots: readonly SyncSeasonSlot[],
 ): ProviderSlotPlay[] {
   if (holders.length === 0) return [...plays];
-  const codeOf = new Map(slots.flatMap((slot) => (slot.providerCode === null ? [] : [[slot.seasonSlotId, slot.providerCode] as const])));
+  const placeOf = new Map(slots.flatMap((slot) => (slot.providerPlace === null ? [] : [[slot.seasonSlotId, slot.providerPlace] as const])));
   const holds = (holder: SlotMatchHolder, teams: readonly string[]) =>
     teams.length === 2 && holder.teamFeedIds.every((team) => teams.includes(team)) && teams.every((team) => holder.teamFeedIds.includes(team));
   const left: ProviderSlotPlay[] = [];
-  /** The games coded here, by their code: one play a slot, from its first game to its last. */
-  const byCode = new Map<string, ProviderSlotPlay[]>();
+  /** The games placed here, by the slot they are placed in: one play a slot, from its first game to its last. */
+  const bySlot = new Map<string, { place: ProviderPlace; games: ProviderSlotPlay[] }>();
   for (const play of plays) {
     const teams = play.teams;
-    const codes = play.code !== null || teams === undefined ? new Set<string>() : new Set(holders.flatMap((holder) => {
-      const code = holds(holder, teams) ? codeOf.get(holder.seasonSlotId) : undefined;
-      return code === undefined ? [] : [code];
-    }));
-    const [code] = codes;
-    if (codes.size !== 1) left.push(play);
-    else byCode.set(code, [...(byCode.get(code) ?? []), play]);
+    const slotIds = play.place !== null || teams === undefined
+      ? new Set<string>()
+      : new Set(holders.flatMap((holder) => (holds(holder, teams) && placeOf.has(holder.seasonSlotId) ? [holder.seasonSlotId] : [])));
+    const [slotId] = slotIds;
+    const place = placeOf.get(slotId);
+    if (slotIds.size !== 1 || place === undefined) left.push(play);
+    else bySlot.set(slotId, { place, games: [...(bySlot.get(slotId)?.games ?? []), play] });
   }
-  const coded = [...byCode].map(([code, games]) => {
+  const coded = [...bySlot.values()].map(({ place, games }) => {
     const gameIds = games.flatMap((game) => game.gameIds ?? []);
     // The slot's play is its games' span; their teams were only how it was found.
     return {
-      code,
+      place,
       startsAt: new Date(Math.min(...games.map((game) => game.startsAt.getTime()))),
       endsAt: new Date(Math.max(...games.map((game) => game.endsAt.getTime()))),
       ...(gameIds.length > 0 && { gameIds }),
@@ -173,11 +208,11 @@ export function codePlaysByBracket(
 }
 
 /**
- * Matches each play to the Season slot whose PROVIDER_CODE mapping names its code, or that a
- * tournament of that code was linked to by name. A code names at most one slot (the mappings'
- * unique keys), so a match is never ambiguous.
+ * Matches each play to the Season slot whose SEASON_PLACE or PROVIDER_CODE mapping names its
+ * place, or that a tournament of that vendor id was linked to by name. A place names at most one
+ * slot (the mappings' unique keys), so a match is never ambiguous.
  *
- * A game with no code is placed only explicitly, never by its date (#2349). A game a root admin
+ * A game with no place is placed only explicitly, never by its date (#2349). A game a root admin
  * confirmed on a slot (`confirmedGameIds`) is that slot's, wherever the feed dates it; a confirmed
  * game a DATE_WINDOW slot has since seated stays where it was confirmed and is `conflicted`. Any
  * other game goes to the DATE_WINDOW slot whose window holds its start (`from` inclusive, `to`
@@ -188,22 +223,23 @@ export function codePlaysByBracket(
  * to a root admin. A slot's own games are one play, from the earliest start to the latest.
  *
  * A slot whose competition names a conference (#2052) takes only a game whose teams all hold that
- * conference in the Season (`conferenceTeams`): a confirmed game, or a coded play that names its
- * teams, with another conference's team is unplaced. A coded play that names no teams (a
- * week of games) is the code's to place.
+ * conference in the Season (`conferenceTeams`): a confirmed game, or a placed play that names its
+ * teams, with another conference's team is unplaced. A placed play that names no teams (a
+ * week of games) is its place's to place.
  */
 export function matchProviderSlots<Slot extends SyncSeasonSlot>(
   plays: readonly ProviderSlotPlay[],
   slots: readonly Slot[],
   fieldOf: (slot: Slot) => ReadonlySet<string> = () => new Set(),
 ): ProviderSlotMatches<Slot> {
-  const slotByCode = new Map(slots.flatMap((slot) => [slot.providerCode, slot.linkedCode].flatMap((code) => (code === null ? [] : [[code, slot] as const]))));
+  const slotAt = (place: ProviderPlace) => slots.find((slot) => (slot.providerPlace !== null && samePlace(slot.providerPlace, place))
+    || (slot.linkedCode !== null && samePlace(vendorPlace(slot.linkedCode), place)));
   const byDate = slots.flatMap((slot) => (slot.window === null || slot.restOfPhase ? [] : [{ slot, window: slot.window }]));
   const holding = (play: ProviderSlotPlay) => ({ slot, window }: { slot: Slot; window: SlotWindow }) =>
     play.startsAt >= window.startsAt && play.startsAt < window.endsAt && inConference(slot, play.teams ?? []);
   const confirmedOn = (play: ProviderSlotPlay) => slots.find((slot) => (play.gameIds ?? []).some((gameId) => slot.confirmedGameIds.has(gameId)));
   const matches: ProviderSlotMatches<Slot> = { matched: [], unmatched: [], unplaced: [], conflicted: [] };
-  /** Each slot a game with no code reaches, with the games that are its own. */
+  /** Each slot a game with no place reaches, with the games that are its own. */
   const byWindow = new Map<Slot, { window: SlotWindow | null; games: ProviderSlotPlay[] }>();
   const placeIn = (found: { slot: Slot; window: SlotWindow | null }, own: ProviderSlotPlay | null) => {
     const placed = byWindow.get(found.slot) ?? { window: found.window, games: [] };
@@ -211,9 +247,9 @@ export function matchProviderSlots<Slot extends SyncSeasonSlot>(
     byWindow.set(found.slot, placed);
   };
   for (const play of plays) {
-    if (play.code !== null) {
-      const slot = slotByCode.get(play.code);
-      if (slot === undefined) matches.unmatched.push({ ...play, code: play.code });
+    if (play.place !== null) {
+      const slot = slotAt(play.place);
+      if (slot === undefined) matches.unmatched.push({ ...play, place: play.place });
       else if (play.teams !== undefined && !inConference(slot, play.teams)) matches.unplaced.push(play);
       else matches.matched.push({ slot, play, fromGames: true, games: [play] });
       continue;
@@ -243,7 +279,7 @@ export function matchProviderSlots<Slot extends SyncSeasonSlot>(
   for (const [slot, { window, games }] of byWindow) {
     const span = spanOf(games);
     if (span !== null) matches.matched.push({ slot, play: span, fromGames: true, games });
-    else if (window !== null) matches.matched.push({ slot, play: { code: null, startsAt: window.startsAt, endsAt: window.endsAt }, fromGames: false, games });
+    else if (window !== null) matches.matched.push({ slot, play: { place: null, startsAt: window.startsAt, endsAt: window.endsAt }, fromGames: false, games });
   }
   return matches;
 }
@@ -259,7 +295,7 @@ function spanOf(games: readonly ProviderSlotPlay[]): ProviderSlotPlay | null {
   if (games.length === 0) return null;
   const starts = games.map((game) => game.startsAt.getTime());
   const ends = games.map((game) => game.endsAt.getTime());
-  return { code: null, startsAt: new Date(Math.min(...starts)), endsAt: new Date(Math.max(...ends)) };
+  return { place: null, startsAt: new Date(Math.min(...starts)), endsAt: new Date(Math.max(...ends)) };
 }
 
 /** What a slot's games do to its dates (`slotDatesChange`). */
@@ -317,22 +353,25 @@ export interface SlotNamePattern {
   pattern: string;
 }
 
-/** A provider event whose plays no code placed, by its name and its first play. */
+/** A provider event whose plays no mapping placed, by its name and its first play. */
 export interface UnplacedProviderEvent {
   name: string;
-  /** A play with a code: a game with none is placed by date window, never by name. */
-  play: CodedSlotPlay;
+  /** A play its feed names a vendor id for: a game with none is placed by date window, never by name. */
+  play: VendorCodedSlotPlay;
 }
 
-/** A play whose feed names its place by a code. */
-export type CodedSlotPlay = ProviderSlotPlay & { code: string };
+/** A play whose feed names its place. */
+export type PlacedSlotPlay = ProviderSlotPlay & { place: ProviderPlace };
+
+/** A play whose feed names its place by a vendor id (a tournament's): the only kind a name can link. */
+export type VendorCodedSlotPlay = ProviderSlotPlay & { place: Extract<ProviderPlace, { matchType: typeof SlotProviderMatchType.PROVIDER_CODE }> };
 
 /** Where a tournament's name placed it, or why it placed it nowhere. */
 type SlotNamePlacement =
   /** One pattern matched and the Season already has that definition's slot, still unlinked: link it. */
-  | { outcome: 'LINK'; seasonSlotId: string; play: CodedSlotPlay; name: string }
+  | { outcome: 'LINK'; seasonSlotId: string; play: VendorCodedSlotPlay; name: string }
   /** One pattern matched and the Season has no slot of that definition yet: add it, linked. */
-  | { outcome: 'CREATE'; slotDefinitionId: string; play: CodedSlotPlay; name: string; normalizedName: string }
+  | { outcome: 'CREATE'; slotDefinitionId: string; play: VendorCodedSlotPlay; name: string; normalizedName: string }
   /** No pattern matched: nothing is created, and a finding offers "link to existing". */
   | { outcome: 'UNMATCHED'; normalizedName: string; name: string }
   /**
@@ -342,9 +381,9 @@ type SlotNamePlacement =
   | { outcome: 'AMBIGUOUS'; normalizedName: string; name: string };
 
 /**
- * Places each tournament no code placed by its normalized name (#2011): the one matcher for
+ * Places each tournament no mapping placed by its normalized name (#2011): the one matcher for
  * NAME_PATTERN mappings, for leagues whose provider mapping has any. Name matching happens only
- * here, for a tournament the feed gives no better key for, and once linked it matches by code
+ * here, for a tournament the feed gives no better key for, and once linked it matches by its vendor id
  * (`matchProviderSlots`). Two tournaments of one slate whose names match one definition: the first
  * is placed and the second is ambiguous, since a Season slot takes one tournament.
  */

@@ -11,7 +11,7 @@
   "packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaaf-mapping.ts": 15,
   "packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaaf-reader.ts": 4,
   "packages/core-api/src/modules/ingestion/adapters/balldontlie/nfl-mapping.ts": 3,
-  "packages/core-api/src/modules/ingestion/adapters/balldontlie/nfl-reader.ts": 7,
+  "packages/core-api/src/modules/ingestion/adapters/balldontlie/nfl-reader.ts": 6,
   "packages/core-api/src/modules/ingestion/adapters/balldontlie/nhl-mapping.ts": 11,
   "packages/core-api/src/modules/ingestion/adapters/balldontlie/pga-mapping.ts": 4,
   "packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-mapping.ts": 12
