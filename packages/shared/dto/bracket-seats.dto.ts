@@ -24,8 +24,9 @@ const SeasonSlotSeatGroupDtoSchema = z.object({
 
 const SeasonSlotSeatDtoSchema = z.object({
   id: z.uuid().describe('The Season seat: what a root admin sets.'),
-  seedGroupId: z.uuid().nullable().describe('Its seed group, one of the slot\'s `groups`; null, with `seed`, for a play-in seat with no seed line (the NCAA\'s First Four), whose team takes the seed of the seat its match\'s winner is linked to.'),
-  seed: z.number().int().min(1).nullable().describe('The seed it holds in its group; null with `seedGroupId`.'),
+  seedGroupId: z.uuid().nullable().describe('Its seed group, one of the slot\'s `groups`; null, with `seed`, for a play-in seat with no seed line (the NCAA\'s First Four), whose team takes the seed of the seat its match\'s winner is linked to; null with a `seed` on a seat whose group the Season sets (`groupSetPerSeason`) until it is set.'),
+  groupSetPerSeason: z.boolean().describe('Whether the seat takes its group each Season with its team (a World Cup round-of-32 seat for a third-placed team, whose group depends on which thirds qualify): a PUT sets `seedGroupId` with `participantId` on it, and the seat counts as filled only once both are set.'),
+  seed: z.number().int().min(1).nullable().describe('The seed it holds in its group; null only for a play-in seat with no seed line, with `seedGroupId`.'),
   matchNumber: z.number().int().min(1).nullable().describe('The slot\'s match it starts in; null for a seat that waits out a reseeded round (the NFL\'s 1 seeds).'),
   startingSideNumber: z.number().int().min(1).max(2).nullable().describe('The side of that match it starts on (the side sense, never home or away); null with `matchNumber`.'),
   participantId: z.uuid().nullable().describe('The team that holds it; null while it is empty.'),
@@ -42,7 +43,7 @@ const PlayInLinkDtoSchema = z.object({
 const SeasonSlotBracketSeatsDtoSchema = z.object({
   seasonSlotId: z.uuid().describe('The Season slot (SportLeagueSeasonSlotDto.id).'),
   editable: z.boolean().describe('Whether a root admin can set its seats now: until the event playing the slot is released.'),
-  groups: z.array(SeasonSlotSeatGroupDtoSchema).describe('The seed groups of its seats, in bracket order.'),
+  groups: z.array(SeasonSlotSeatGroupDtoSchema).describe('The seed groups of its seats, in bracket order: every group of the competition where a seat\'s group is set each Season, since such a seat can take any of them.'),
   teams: z.array(SeasonSlotSeatTeamDtoSchema).describe('Every team of the Season, by name: what a seat can take. A seat of a conference group takes a team of that conference this Season (422 BRACKET_SEAT_TEAM_NOT_IN_GROUP otherwise).'),
   seats: z.array(SeasonSlotSeatDtoSchema).describe('Its seats, by group and seed; a play-in seat with no seed line by its match and side.'),
   playInLinks: z.array(PlayInLinkDtoSchema).describe('Where a PLAY_IN slot\'s matches send their winners and losers this Season, set by PUT .../play-in-links; empty for any other slot.'),
@@ -59,6 +60,7 @@ const SetSeasonSlotBracketSeatsRequestSchema = z.object({
   seats: z.array(z.object({
     seatId: z.uuid().describe('One of the slot\'s seats (SeasonSlotSeatDto.id).'),
     participantId: z.uuid().nullable().describe('One of the slot\'s `teams`, or null to empty the seat.'),
+    seedGroupId: z.uuid().nullable().optional().describe('On a seat whose group the Season sets (`groupSetPerSeason`), its group, one of the slot\'s `groups`, set with the team (422 BRACKET_SEAT_GROUP_REQUIRED for one without the other), or null with a null team to empty it. Left out or null on every other seat (422 BRACKET_SEAT_GROUP_FIXED otherwise).'),
   })).min(1).describe('The seats to set, each once; seats left out keep their team.'),
   teamsSetAt: z.iso.datetime().optional().describe(
     'When the bracket was announced, for a past Season\'s seats (the test data file carries it): each seat whose team changes takes it. Left out, the time of this write. A game between two seated teams is their match\'s game only if it kicks off after both were set, so a past Season\'s games link only when this is stated.',

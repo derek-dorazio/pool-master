@@ -1,85 +1,41 @@
-import { ProviderEventIdKind } from '@poolmaster/shared/domain';
-import { MatchSide, ProviderGameState, Sport } from '../../../../packages/shared/domain';
-import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
+/**
+ * The World Cup's mappings (#1496, 10h.3a): its teams, its matches coded by its row of the games
+ * endpoint table, its edition as one event, its games with their codes, its scores, and its group
+ * standings as seeds. Its bracket is its Season seats', never the feed's.
+ */
+import { ProviderEventIdKind, ProviderGameState, Sport } from '@poolmaster/shared/domain';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
-import { fifaMatchListSchema, fifaTeamListSchema, type FifaMatch } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/fifa-world-cup-contract';
+import { fifaMatchListSchema, fifaTeamListSchema, WORLD_CUP_MATCHES_ENDPOINT, type FifaMatch } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/fifa-world-cup-contract';
 import {
-  knockoutMatchesOf,
-  parseWorldCupScope,
-  bracketMatchesOf,
-  toWorldCupBracket,
-  toWorldCupEvent,
-  toWorldCupEvents,
-  toWorldCupFieldParticipants,
+  toWorldCupGamesEvent,
   toWorldCupGameScoreUpdates,
+  toWorldCupPlayoffSeeds,
   toWorldCupScheduledGames,
+  toWorldCupSeasonEvents,
   toWorldCupTeamParticipant,
-  worldCupScopeId,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/fifa-world-cup-mapping';
+import { gameSlotCodeOf } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/provider-slot-codes';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
 
 const matchesIn = (file: string): FifaMatch[] => fifaMatchListSchema.parse(readBalldontlieFixture('fifa', file)).data;
 const edition2022 = matchesIn('matches-2022.json');
 const edition2026 = matchesIn('matches-2026-partial.json');
-const knockout2022 = knockoutMatchesOf(edition2022);
-const knockout2026 = knockoutMatchesOf(edition2026);
+const knockout = (matches: readonly FifaMatch[]) => matches.filter((match) => !match.group);
+const knockout2022 = knockout(edition2022);
+const knockout2026 = knockout(edition2026);
 const [netherlandsUsa, japanCroatia, , final2022] = knockout2022;
-const [spainMorocco, , franceJapan, , quarterFinal] = knockout2026;
-const WC_2022 = { season: 2022 };
-const WC_2026 = { season: 2026 };
+const groupMatch2022 = edition2022.find((match) => match.group);
 
-describe('World Cup bracket scopes', () => {
-  it('names an edition\'s knockout bracket and reads the name back', () => {
-    expect(worldCupScopeId(WC_2022)).toBe('fifa-wc-2022-knockout');
-    expect(parseWorldCupScope('fifa-wc-2026-knockout')).toEqual(WC_2026);
-  });
-
-  it('reads a golf tournament id, another league\'s scope or a malformed id as no World Cup bracket', () => {
-    expect(parseWorldCupScope('41')).toBeNull();
-    expect(parseWorldCupScope('epl-2026-matchweek-11')).toBeNull();
-    expect(parseWorldCupScope('fifa-wc-22-knockout')).toBeNull();
-  });
-});
-
-describe('a World Cup knockout bracket as an event', () => {
-  it('leaves the group stage out: only a match with no group is a knockout match', () => {
-    expect(knockout2022.map((match) => match.id)).toEqual([2249, 2253, 2263, 2264]);
-  });
-
-  it('spans the round of 16 to the final', () => {
-    expect(toWorldCupEvent(WC_2022, knockout2022)).toEqual({
-      externalId: 'fifa-wc-2022-knockout',
-      idKind: ProviderEventIdKind.EVENT,
-      providerId: 'balldontlie',
-      sport: Sport.SOCCER,
-      name: 'FIFA World Cup',
-      startDate: new Date('2022-12-03T15:00:00.000Z'),
-      endDate: new Date('2022-12-18T15:00:00.000Z'),
-      providerSlots: [
-        { code: 'POST:2', startsAt: new Date('2022-12-03T15:00:00.000Z'), endsAt: new Date('2022-12-05T15:00:00.000Z') },
-        { code: 'POST:5', startsAt: new Date('2022-12-17T15:00:00.000Z'), endsAt: new Date('2022-12-17T15:00:00.000Z') },
-        { code: 'POST:6', startsAt: new Date('2022-12-18T15:00:00.000Z'), endsAt: new Date('2022-12-18T15:00:00.000Z') },
-      ],
-    });
-  });
-
-  it('refuses a match with no kick-off time', () => {
-    expect(() => toWorldCupEvent(WC_2026, [{ ...franceJapan, datetime: undefined }])).toThrow(BalldontlieContractError);
-    expect(() => toWorldCupEvent(WC_2026, [{ ...franceJapan, datetime: undefined }])).toThrow('match 2691 has no datetime');
-  });
-
-  it('lists one bracket per edition among the matches, earliest first, and none for an edition with only group matches', () => {
-    expect(toWorldCupEvents([...edition2026, ...edition2022]).map((event) => [event.externalId])).toEqual([
-      ['fifa-wc-2022-knockout'],
-      ['fifa-wc-2026-knockout'],
-    ]);
-    expect(toWorldCupEvents(edition2022.filter((match) => match.group))).toEqual([]);
-  });
-
-  it('refuses a knockout match that names no edition', () => {
-    expect(() => toWorldCupEvents([{ ...netherlandsUsa, season: {} }])).toThrow('match 2249 has no season year');
-  });
-});
+/**
+ * The 2026 knockout listing as the vendor gives it once the round of 32 is set: every knockout
+ * match from 73 to 104, the round of 32's teams decided, later sides by their source match.
+ */
+const fullKnockout2026 = matchesIn('matches-2026-knockout.json');
+const byVendorNumber = (number: number): FifaMatch => {
+  const match = fullKnockout2026.find((each) => each.match_number === number);
+  if (!match) throw new Error(`fixture has no match ${String(number)}`);
+  return match;
+};
 
 describe('World Cup teams', () => {
   it('lists a nation under its raw feed id and name, carrying the league\'s keyword and no status, since the feed states none', () => {
@@ -98,13 +54,6 @@ describe('World Cup teams', () => {
   it('refuses a team with no id or no name', () => {
     expect(() => toWorldCupTeamParticipant({ name: 'Argentina' }, '/fifa/worldcup/v1/teams')).toThrow('a team has no id');
     expect(() => toWorldCupTeamParticipant({ id: 9 }, '/fifa/worldcup/v1/teams')).toThrow('team 9 has no name');
-  });
-
-  it('gives the bracket\'s teams decided so far, once each, naming no team for a side still to be decided', () => {
-    expect(toWorldCupFieldParticipants([spainMorocco, quarterFinal]).map((team) => [team.externalId, team.name])).toEqual([
-      ['33', 'Spain'],
-      ['23', 'Morocco'],
-    ]);
   });
 });
 
@@ -136,89 +85,66 @@ describe('World Cup match scores', () => {
   });
 });
 
-/**
- * The 2026 knockout listing as the vendor gives it once the round of 32 is set: every knockout
- * match from 73 to 104, the round of 32's teams decided, later sides by their source match
- * ("Winner of Match 74"), but match 89's home side already decided, its source gone.
- */
-const fullKnockout2026 = knockoutMatchesOf(matchesIn('matches-2026-knockout.json'));
-const byVendorNumber = (number: number): FifaMatch => {
-  const match = fullKnockout2026.find((each) => each.match_number === number);
-  if (!match) throw new Error(`fixture has no match ${String(number)}`);
-  return match;
-};
-const replaced = (number: number, change: Partial<FifaMatch>): FifaMatch[] =>
-  fullKnockout2026.map((match) => (match.match_number === number ? { ...match, ...change } : match));
+describe('a World Cup match\'s code (10h.3a)', () => {
+  it('codes a knockout match by its stage\'s place in the vendor\'s order, the third-place play-off by its stage like any other, and a group stage match not at all', () => {
+    expect(gameSlotCodeOf(WORLD_CUP_MATCHES_ENDPOINT, byVendorNumber(73))).toBe('POST:2');
+    expect(gameSlotCodeOf(WORLD_CUP_MATCHES_ENDPOINT, byVendorNumber(103))).toBe('POST:6');
+    expect(gameSlotCodeOf(WORLD_CUP_MATCHES_ENDPOINT, byVendorNumber(104))).toBe('POST:7');
+    expect(gameSlotCodeOf(WORLD_CUP_MATCHES_ENDPOINT, groupMatch2022 ?? byVendorNumber(73))).toBeNull();
+    expect(gameSlotCodeOf(WORLD_CUP_MATCHES_ENDPOINT, { ...byVendorNumber(73), stage: undefined })).toBeNull();
+    expect(gameSlotCodeOf(WORLD_CUP_MATCHES_ENDPOINT, { ...byVendorNumber(73), group: undefined })).toBe('POST:2');
+  });
+});
 
-describe('a World Cup bracket and its games from the feed (#1728)', () => {
-  it('leaves the play-off for third place out of the bracket, by its stage name or a side from a semifinal\'s loser', () => {
-    expect(bracketMatchesOf(fullKnockout2026).map((match) => match.match_number)).not.toContain(103);
-    expect(bracketMatchesOf(fullKnockout2026)).toHaveLength(31);
-    const unnamed = { ...byVendorNumber(103), stage: { name: 'Match for 3rd', order: 6 } };
-    expect(bracketMatchesOf([unnamed])).toEqual([]);
+describe('a World Cup edition as one event (10h.3a)', () => {
+  it('makes an edition one event under its season id, read by its slots\' codes, with each coded stage\'s first and last kick-off', () => {
+    const [event] = toWorldCupSeasonEvents(2026, fullKnockout2026);
+    expect(event).toMatchObject({ externalId: '2026', idKind: ProviderEventIdKind.SEASON_SLATE, providerId: 'balldontlie', sport: Sport.SOCCER, name: 'FIFA World Cup 2026' });
+    expect(event.providerSlots.map((slot) => slot.code)).toEqual(['POST:2', 'POST:3', 'POST:4', 'POST:5', 'POST:6', 'POST:7']);
+    expect(event.startDate).toEqual(new Date(byVendorNumber(73).datetime ?? ''));
   });
 
-  it('counts the 2026 knockout as five rounds, the round of 32 to the final, and gives no rounds for a partial listing', () => {
-    expect(toWorldCupEvent(WC_2026, fullKnockout2026).rounds).toBe(5);
-    expect(toWorldCupEvent(WC_2022, knockout2022).rounds).toBeUndefined();
-    expect(toWorldCupEvent(WC_2026, knockout2026).rounds).toBeUndefined();
+  it('makes no event of an edition with no coded match, and places a group stage match on no slot', () => {
+    expect(toWorldCupSeasonEvents(2022, edition2022.filter((match) => match.group))).toEqual([]);
+    expect(toWorldCupSeasonEvents(2022, edition2022)[0].providerSlots.map((slot) => slot.code)).toEqual(['POST:2', 'POST:5', 'POST:6']);
   });
 
-  it('numbers the round of 32 in bracket order read back from the final, each pair\'s winners meeting in the next round', () => {
-    const bracket = toWorldCupBracket(fullKnockout2026);
-    expect(bracket).toHaveLength(31);
-    // From the final (104) back: 101 then 102; 97, 98, 99, 100; then the round of 16 and 32 they come from.
-    const vendorOrder = [74, 77, 73, 75, 83, 84, 81, 82, 76, 78, 79, 80, 86, 88, 85, 87];
-    const homeIds = vendorOrder.map((number) => String(byVendorNumber(number).home_team?.id));
-    expect(bracket?.slice(0, 16).map((match) => match.homeTeamExternalId)).toEqual(homeIds);
-    expect(bracket?.[0]).toEqual({
-      matchNumber: 1,
-      roundNumber: 1,
-      homeTeamExternalId: '23',
-      awayTeamExternalId: '33',
-      scheduledAt: new Date(byVendorNumber(74).datetime ?? ''),
-      advancesTo: { roundNumber: 2, matchNumber: 1, side: MatchSide.HOME },
-    });
-    expect(bracket?.[1].advancesTo).toEqual({ roundNumber: 2, matchNumber: 1, side: MatchSide.AWAY });
-    expect(bracket?.map((match) => match.roundNumber)).toEqual([...Array<number>(16).fill(1), ...Array<number>(8).fill(2), 3, 3, 3, 3, 4, 4, 5]);
-    expect(bracket?.[16]).toMatchObject({ roundNumber: 2, matchNumber: 1, homeTeamExternalId: null, awayTeamExternalId: null, advancesTo: { roundNumber: 3, matchNumber: 1, side: MatchSide.HOME } });
-    expect(bracket?.[28]).toMatchObject({ roundNumber: 4, matchNumber: 1, scheduledAt: new Date(byVendorNumber(101).datetime ?? ''), advancesTo: { roundNumber: 5, matchNumber: 1, side: MatchSide.HOME } });
-    expect(bracket?.[30]).toMatchObject({ matchNumber: 1, roundNumber: 5, advancesTo: null, scheduledAt: new Date(byVendorNumber(104).datetime ?? '') });
+  it('refuses a match with no kick-off time', () => {
+    expect(() => toWorldCupGamesEvent('2026', '2026', [{ ...byVendorNumber(73), datetime: undefined }])).toThrow('match 2673 has no datetime');
   });
+});
 
-  it('links a decided side to the match its team won the round before, the same as its source would', () => {
-    const decided = toWorldCupBracket(fullKnockout2026);
-    const bySource = toWorldCupBracket(replaced(89, { home_team: null, home_team_source: { type: 'winner', source_match_number: 74 } }));
-    expect(bySource).toEqual(decided);
-  });
-
-  it('gives no bracket until every round of 32 side is decided', () => {
-    expect(toWorldCupBracket(replaced(80, { away_team: null, away_team_source: { type: 'group_2nd' } }))).toBeNull();
-  });
-
-  it('gives no bracket for a partial listing, or for a side that links to no match of the round before', () => {
-    expect(toWorldCupBracket(knockout2022)).toBeNull();
-    expect(toWorldCupBracket(knockout2026)).toBeNull();
-    expect(toWorldCupBracket(replaced(97, { away_team_source: { type: 'winner', source_match_number: 74 } }))).toBeNull();
-    expect(toWorldCupBracket(replaced(98, { home_team_source: { type: 'winner', source_match_number: 89 } }))).toBeNull();
-    expect(toWorldCupBracket(replaced(91, { home_team_source: null }))).toBeNull();
-  });
-
-  it('gives each bracket match with both teams decided as a game in its round, and no third-place game', () => {
-    const games = toWorldCupScheduledGames(fullKnockout2026);
+describe('a World Cup edition\'s games (10h.3a)', () => {
+  it('gives each coded match with both teams decided as a game with its code, never a round worked out, and leaves out undecided sides and group matches', () => {
+    const games = toWorldCupScheduledGames([...fullKnockout2026, ...(groupMatch2022 === undefined ? [] : [groupMatch2022])]);
     expect(games).toHaveLength(16);
     expect(games[0]).toEqual({
       games: [{ providerGameId: '2673', gameNumber: 1 }],
-      roundNumber: 1,
+      slotCode: 'POST:2',
       homeTeamExternalId: String(byVendorNumber(73).home_team?.id),
       awayTeamExternalId: String(byVendorNumber(73).away_team?.id),
       scheduledAt: new Date(byVendorNumber(73).datetime ?? ''),
     });
-    const settled = replaced(89, { away_team: { id: 7, name: 'Germany' }, away_team_source: null });
-    expect(toWorldCupScheduledGames(settled).find((game) => game.games[0]?.providerGameId === '2689')).toMatchObject({ roundNumber: 2, homeTeamExternalId: '23', awayTeamExternalId: '7' });
+    const settled = fullKnockout2026.map((match) => (match.match_number === 89 ? { ...match, away_team: { id: 7, name: 'Germany' }, away_team_source: null, datetime: undefined } : match));
+    expect(toWorldCupScheduledGames(settled).find((game) => game.games[0]?.providerGameId === '2689')).toMatchObject({ slotCode: 'POST:3', homeTeamExternalId: '23', awayTeamExternalId: '7', scheduledAt: null });
   });
 
-  it('gives no games while the rounds cannot be told from a partial listing', () => {
-    expect(toWorldCupScheduledGames(knockout2026)).toEqual([]);
+  it('refuses a decided match with no id', () => {
+    expect(() => toWorldCupScheduledGames([{ ...byVendorNumber(73), id: undefined }])).toThrow('a match has no id');
+  });
+});
+
+describe('a World Cup edition\'s group standings as seeds (10h.3a)', () => {
+  it('gives each team\'s place in its group as its seed with the feed\'s group value, by its feed id', () => {
+    expect(toWorldCupPlayoffSeeds([
+      { team: { id: 15 }, group: { name: 'A' }, position: 1 },
+      { team: { id: 16 }, group: { name: 'A' }, position: 3 },
+    ])).toEqual([{ externalId: '15', seed: 1, groupValue: 'A' }, { externalId: '16', seed: 3, groupValue: 'A' }]);
+  });
+
+  it('refuses a standing with no team, no position or no group name', () => {
+    expect(() => toWorldCupPlayoffSeeds([{ group: { name: 'A' }, position: 1 }])).toThrow('a standing has no team id');
+    expect(() => toWorldCupPlayoffSeeds([{ team: { id: 15 }, group: { name: 'A' } }])).toThrow('team 15\'s standing has no position');
+    expect(() => toWorldCupPlayoffSeeds([{ team: { id: 15 }, group: {}, position: 1 }])).toThrow('team 15\'s standing has no group name');
   });
 });

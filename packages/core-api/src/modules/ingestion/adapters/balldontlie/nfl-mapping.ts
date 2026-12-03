@@ -197,7 +197,7 @@ export function toNflPlayoffField(standings: readonly NflStanding[]): ProviderPa
  * standings seed below 7 is left out.
  */
 export function toNflPlayoffSeeds(standings: readonly NflStanding[]): ProviderPlayoffSeed[] {
-  return seededStandings(standings).map(({ participant, seed }) => ({ externalId: participant.externalId, seed }));
+  return seededStandings(standings).map(({ participant, seed }) => ({ externalId: participant.externalId, seed, groupValue: null }));
 }
 
 /** The standings' seeded teams, AFC first and best seed first. */

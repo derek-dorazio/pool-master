@@ -68,8 +68,8 @@ published OpenAPI document, not from recorded traffic.
   2022 edition as a group match, two round of 16 matches (Japan and Croatia level, settled by a
   shoot-out), the third place play-off and the final (3-3, Argentina on penalties); the 2026
   edition part way through its round of 16, with a shoot-out final, a live, a scheduled and an
-  `unknown` match and a quarter-final with one side to be decided; and four nations. Every one
-  must fit the document (`fifa-world-cup-contract.test.ts`).
+  `unknown` match and a quarter-final with one side to be decided; four nations; and 2026's
+  group standings for two groups (`group-standings-2026.json`). Every one must fit the document (`fifa-world-cup-contract.test.ts`).
 - `nhl/*.json` are written to the NHL document's schemas, which give no response examples: the
   2024 season's playoffs (played in 2025) as all fifteen series of that year's bracket, sixteen
   teams to a final Florida won four games to two, each series' games in a made-up order and
@@ -180,11 +180,13 @@ The first things to check once a key exists, each read by `npm run balldontlie:c
   ("Manchester City", "Brighton & Hove Albion"), so the first import links them rather than
   adding new ones. A team the vendor names otherwise is added beside the site's: rename one of
   them once seen.
-- FIFA: a group stage match has a `group` and a knockout match has none; the event is the
-  matches with none. The matches list holds every knockout match from the start, a side null
-  until decided, so the bracket is called complete once every listed match is done.
-  `--game-event fifa-wc-2026-knockout` prints the match count: 2026's knockout has 32 with the
-  third place play-off.
+- FIFA: a group stage match has a `group` and a knockout match has none; a knockout match
+  places on the Season slot its stage's `order` maps to (`POST:2` the round of 32 to `POST:7`
+  the final, the group stage being order 1). Those orders are the 48-team edition's: the 2022
+  fixture's 32-team edition has the final at order 6, so a past edition of another shape is
+  history entered once, never synced. The matches list holds every knockout match from the
+  start, a side null until decided. `/group_standings` gives each team's `position` in its group
+  (`group.name`, "A" to "L"), read only by a root admin's seed load.
 - FIFA: `home_score` is the score after extra time, and `home_score_penalties` the shoot-out's,
   set only when a shoot-out was taken.
 - FIFA: a nation's `name` is the name the site's World Cup teams are loaded under ("United

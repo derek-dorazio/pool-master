@@ -28,8 +28,10 @@ export interface BracketSeat {
   seatId: string;
   slotId: string;
   /**
-   * Null, with `seed`, only on a PLAY_IN seat whose seed line changes every Season (the NCAA's
-   * First Four): its team takes the seed of the seat its match's winner is linked to (`playInSeedOf`).
+   * Null, with `seed`, on a PLAY_IN seat whose seed line changes every Season (the NCAA's First
+   * Four): its team takes the seed of the seat its match's winner is linked to (`playInSeedOf`).
+   * Null with a `seed` on a seat whose group the Season sets with its team, until it is set
+   * (a World Cup third's, 10h.3a).
    */
   seedGroupId: string | null;
   seed: number | null;
@@ -440,17 +442,19 @@ export function playInSeedOf(seat: Pick<BracketSeat, 'slotId' | 'seed' | 'matchN
   return null;
 }
 
-/** A seat as the release rule reads it: where it starts, and whether a team holds it. */
-export type ReleaseSeat = Pick<BracketSeat, 'seatId' | 'slotId' | 'matchNumber' | 'startingSideNumber' | 'participantId'>;
+/** A seat as the release rule reads it: where it starts, its seed line, and whether a team holds it. */
+export type ReleaseSeat = Pick<BracketSeat, 'seatId' | 'slotId' | 'seedGroupId' | 'seed' | 'matchNumber' | 'startingSideNumber' | 'participantId'>;
 
 /**
  * How many of an event's seats hold its release (#2182, 10h.2f.2): every seat with no team, except a
  * main-round seat a ready play-in fills (`readyPlayInFedSeatIds`), which waits for the play-in to be
- * played. The one count the BRACKET_SEATS_EMPTY finding and the SEATS_FILLED ready check read.
+ * played; and every seat with a seed but no group yet (10h.3a), whose group the Season sets with its
+ * team (a World Cup third's). The one count the BRACKET_SEATS_EMPTY finding and the SEATS_FILLED
+ * ready check read.
  */
 export function seatsHoldingRelease(seats: readonly ReleaseSeat[], links: readonly PlayInLink[]): number {
   const ready = readyPlayInFedSeatIds(seats, links);
-  return seats.filter((seat) => seat.participantId === null && !ready.has(seat.seatId)).length;
+  return seats.filter((seat) => (seat.participantId === null && !ready.has(seat.seatId)) || (seat.seed !== null && seat.seedGroupId === null)).length;
 }
 
 /**

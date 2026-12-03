@@ -84,10 +84,25 @@ export function migrationStatements(file: string): string[] {
 const SEATS = 'sport_league_season_competition_slot_bracket_seats';
 
 /**
+ * The seats as they were before 10h.3a (migration 043800) seated the World Cup's round of 32: its
+ * seats are gone (the thirds' among them, which hold a seed and no group), the seed groups' provider
+ * values are gone, and a seat's seed and group are null together again.
+ */
+export const SEATS_AS_BEFORE_WORLD_CUP_SEATS: readonly string[] = [
+  `DELETE FROM "${SEATS}" WHERE "sport_league_id" = '1015d5a8-22d1-482d-ba6a-d41c672e32b8'`,
+  'DELETE FROM "sport_league_competition_slot_bracket_seats" WHERE "sport_league_competition_id" IN (SELECT "id" FROM "sport_league_competitions" WHERE "sport_league_id" = \'1015d5a8-22d1-482d-ba6a-d41c672e32b8\')',
+  'DROP TABLE "sport_league_competition_seed_group_provider_mappings"',
+  `ALTER TABLE "${SEATS}" DROP CONSTRAINT "sport_league_season_slot_bracket_seats_seed_line_check", ADD CONSTRAINT "sport_league_season_slot_bracket_seats_seed_line_check" CHECK (("seed_group_id" IS NULL) = ("seed" IS NULL))`,
+  'ALTER TABLE "sport_league_competition_slot_bracket_seats" DROP CONSTRAINT "sport_league_competition_slot_bracket_seats_seed_line_check", ADD CONSTRAINT "sport_league_competition_slot_bracket_seats_seed_line_check" CHECK (("seed_group_id" IS NULL) = ("seed" IS NULL))',
+];
+
+/**
  * The seats as they were before 10h.2h (migration 043500) gave the NBA its play-in: the timeless
  * play-in links and the Season links' copy of them are gone, and so are the play-in slot's seats.
  */
 export const SEATS_AS_BEFORE_NBA_PLAY_IN: readonly string[] = [
+  // The World Cup's round of 32 a later migration (043800) seats, its thirds with no group, go first.
+  ...SEATS_AS_BEFORE_WORLD_CUP_SEATS,
   'ALTER TABLE "sport_league_season_competition_play_in_links" DROP COLUMN "definition_link_id"',
   'DROP TABLE "sport_league_competition_play_in_links"',
   'DROP INDEX "sport_league_competition_slot_bracket_seats_competition_id_key"',

@@ -209,21 +209,23 @@ describe('BalldontlieAdapter (soccer: the Premier League)', () => {
   });
 });
 
+/** The World Cup's 2026 edition read by its knockout slots' codes (10h.3a), as the events sync asks for a Season's event. */
+const worldCupSlots = (codes: readonly string[]) => ({ providerLeagueCode: 'worldcup', providerSeasonId: '2026', slotCodes: codes.map((code) => ({ seasonSlotId: `slot-${code}`, code })), eventGrouping: EventGrouping.ONE_EVENT });
+const KNOCKOUT_CODES = ['POST:2', 'POST:3', 'POST:4', 'POST:5', 'POST:6', 'POST:7'];
+
 describe('BalldontlieAdapter (soccer: the FIFA World Cup)', () => {
   let restore: (() => void) | undefined;
   afterEach(() => restore?.());
 
-  it('reads the vendor\'s current edition for a range, never an edition worked out from its years, and keeps only the brackets starting inside it', async () => {
+  it('lists the vendor\'s current edition for a range as one event under its season id, keeping only an event starting inside it', async () => {
     const harness = setup();
     restore = harness.restore;
 
     const inside = await harness.adapter.getUpcomingEvents(Sport.SOCCER, { from: new Date('2021-01-01T00:00:00Z'), to: new Date('2026-12-31T00:00:00Z') }, { providerLeagueCode: 'worldcup' });
     const outside = await harness.adapter.getUpcomingEvents(Sport.SOCCER, { from: new Date('2023-01-01T00:00:00Z'), to: new Date('2024-12-31T00:00:00Z') }, { providerLeagueCode: 'worldcup' });
 
-    expect(inside.filter((event) => event.externalId.startsWith('fifa-')).map((event) => [event.externalId])).toEqual([
-      ['fifa-wc-2026-knockout'],
-    ]);
-    expect(outside.filter((event) => event.externalId.startsWith('fifa-'))).toEqual([]);
+    expect(inside.filter((event) => event.name.startsWith('FIFA')).map((event) => [event.externalId, event.name])).toEqual([['2026', 'FIFA World Cup 2026']]);
+    expect(outside.filter((event) => event.name.startsWith('FIFA'))).toEqual([]);
     expect(worldCupRequests(harness.api)).toEqual(['/fifa/worldcup/v1/matches?per_page=100', '/fifa/worldcup/v1/matches?per_page=100']);
   });
 
@@ -232,69 +234,54 @@ describe('BalldontlieAdapter (soccer: the FIFA World Cup)', () => {
     restore = harness.restore;
 
     const named = await harness.adapter.getUpcomingEvents(Sport.SOCCER, undefined, { providerLeagueCode: 'worldcup', providerSeasonId: '2022' });
-    expect(named.map((event) => event.externalId)).toEqual(['fifa-wc-2022-knockout']);
+    expect(named.map((event) => event.externalId)).toEqual(['2022']);
     expect(worldCupRequests(harness.api)).toEqual(['/fifa/worldcup/v1/matches?seasons[]=2022&per_page=100']);
   });
 
-  it('keeps only the brackets starting inside a range when a Season names its edition', async () => {
-    const harness = setup();
-    restore = harness.restore;
-
-    const options = { providerLeagueCode: 'worldcup', providerSeasonId: '2022' };
-    const inside = await harness.adapter.getUpcomingEvents(Sport.SOCCER, { from: new Date('2022-01-01T00:00:00Z'), to: new Date('2022-12-31T00:00:00Z') }, options);
-    const outside = await harness.adapter.getUpcomingEvents(Sport.SOCCER, { from: new Date('2023-01-01T00:00:00Z'), to: new Date('2023-12-31T00:00:00Z') }, options);
-
-    expect(inside.map((event) => event.externalId)).toEqual(['fifa-wc-2022-knockout']);
-    expect(outside).toEqual([]);
-  });
-
-  it('gives an edition\'s bracket with the teams decided so far, and nothing for an edition with no knockout match', async () => {
-    const harness = setup();
-    restore = harness.restore;
-
-    const detail = await harness.adapter.getEventDetails('fifa-wc-2022-knockout', null);
-
-    expect(detail).toMatchObject({ externalId: 'fifa-wc-2022-knockout', name: 'FIFA World Cup' });
-    expect(detail?.participants).toHaveLength(7);
-    expect(detail?.participants.map((team) => team.name)).not.toContain('Qatar');
-    expect(worldCupRequests(harness.api)).toEqual(['/fifa/worldcup/v1/matches?seasons[]=2022&per_page=100']);
-    await expect(harness.adapter.getEventDetails('fifa-wc-2018-knockout', null)).resolves.toBeNull();
-  });
-
-  it('gives an edition\'s games and whole bracket once its round of 32 is set, from one read of its matches (#1728)', async () => {
+  it('gives an edition read by its knockout slots\' codes with the edition\'s teams as its field and its decided matches as games with their codes, from one read of each, and no bracket', async () => {
     const knockoutMatches = z.object({ data: z.array(worldCupRow) }).parse(readBalldontlieFixture('fifa', 'matches-2026-knockout.json')).data;
     const harness = setup({ ...defaultRoutes, '/fifa/worldcup/v1/matches': worldCupRoute(knockoutMatches) });
     restore = harness.restore;
 
-    const detail = await harness.adapter.getEventDetails('fifa-wc-2026-knockout', null);
+    const detail = await harness.adapter.getEventDetails('2026', worldCupSlots(KNOCKOUT_CODES));
 
-    expect(detail).toMatchObject({ externalId: 'fifa-wc-2026-knockout', rounds: 5 });
-    expect(detail?.participants).toHaveLength(32);
+    expect(detail).toMatchObject({ externalId: '2026', sport: Sport.SOCCER });
+    expect(detail?.participants.map((team) => team.name)).toEqual(['Argentina', 'France', 'Morocco', 'Spain']);
     expect(detail?.games).toHaveLength(16);
-    expect(detail?.bracket).toHaveLength(31);
-    expect(detail?.bracket?.[30]).toMatchObject({ roundNumber: 5, advancesTo: null });
+    expect(detail?.games?.[0]).toMatchObject({ slotCode: 'POST:2' });
+    expect(detail?.bracket).toBeUndefined();
+    expect(worldCupRequests(harness.api)).toEqual(['/fifa/worldcup/v1/matches?seasons[]=2026&per_page=100', '/fifa/worldcup/v1/teams?seasons[]=2026']);
+  });
+
+  it('gives nothing for an edition with no match on its slots\' codes, without reading the teams', async () => {
+    const harness = setup();
+    restore = harness.restore;
+
+    await expect(harness.adapter.getEventDetails('2026', worldCupSlots(['POST:9']))).resolves.toBeNull();
     expect(worldCupRequests(harness.api)).toEqual(['/fifa/worldcup/v1/matches?seasons[]=2026&per_page=100']);
   });
 
-  it('gives no bracket for an edition whose listing is partial, with its field still loaded', async () => {
+  it('gives an edition\'s match scores in the GAME category, with a shoot-out\'s', async () => {
     const harness = setup();
     restore = harness.restore;
 
-    const detail = await harness.adapter.getEventDetails('fifa-wc-2026-knockout', null);
+    const result = await harness.adapter.getLiveScores('2022', { ...worldCupSlots(KNOCKOUT_CODES), providerSeasonId: '2022' });
 
-    expect(detail?.participants.length).toBeGreaterThan(0);
-    expect(detail?.bracket).toBeUndefined();
-    expect(detail?.games).toEqual([]);
-  });
-
-  it('gives a bracket\'s match scores in the GAME category, with the 2022 final\'s shoot-out', async () => {
-    const harness = setup();
-    restore = harness.restore;
-
-    const result = await harness.adapter.getLiveScores('fifa-wc-2022-knockout', null);
-
-    expect(result).toMatchObject({ category: 'GAME', externalEventId: 'fifa-wc-2022-knockout' });
+    expect(result).toMatchObject({ category: 'GAME', externalEventId: '2022' });
     expect(result.category === 'GAME' ? result.games.find((game) => game.providerGameId === '2264') : undefined)
       .toMatchObject({ homeScore: 3, awayScore: 3, homeShootoutScore: 4, awayShootoutScore: 2 });
+  });
+
+  it('gives an edition\'s group places as seeds with the feed\'s group value, from one read of its standings, only when asked', async () => {
+    const harness = setup({ ...defaultRoutes, '/fifa/worldcup/v1/group_standings': () => ({ body: readBalldontlieFixture('fifa', 'group-standings-2026.json') }) });
+    restore = harness.restore;
+
+    const seeds = await harness.adapter.getPlayoffSeeds(Sport.SOCCER, { providerLeagueCode: 'worldcup', providerSeasonId: '2026' });
+
+    expect(seeds).toEqual([
+      { externalId: '15', seed: 1, groupValue: 'A' }, { externalId: '16', seed: 2, groupValue: 'A' },
+      { externalId: '33', seed: 1, groupValue: 'B' }, { externalId: '23', seed: 3, groupValue: 'B' },
+    ]);
+    expect(worldCupRequests(harness.api)).toEqual(['/fifa/worldcup/v1/group_standings?seasons[]=2026']);
   });
 });
