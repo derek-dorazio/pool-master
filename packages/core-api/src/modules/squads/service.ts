@@ -10,7 +10,6 @@ import type {
 import {
   ContestStatus,
   LeagueMembershipStatus,
-  LeagueRole,
   SquadMembershipStatus,
   TeamIconKey,
 } from '@poolmaster/shared/domain';
