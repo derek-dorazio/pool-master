@@ -22,6 +22,8 @@ const ProviderScheduledGameSchema = z.object({
   games: z.array(z.object({ providerGameId: z.string().min(1), gameNumber: z.number().int().min(1) })).min(1),
   // Absent where the feed names no round (a series playoffs', #2182).
   roundNumber: z.number().int().optional(),
+  // The provider's code for the game's place (#2341), where the feed names one.
+  slotCode: z.string().min(1).optional(),
   homeTeamExternalId: z.string().min(1),
   awayTeamExternalId: z.string().min(1),
   scheduledAt: z.iso.datetime().nullable(),
