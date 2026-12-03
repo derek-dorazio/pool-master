@@ -754,6 +754,8 @@ export class InMemorySportEvents {
         if (!row || row.status !== transition.from) return null;
         row.status = transition.to;
         if (transition.endDate) row.endDate = transition.endDate;
+        if (transition.autoReleaseCheck === null) this.autoReleaseChecks.delete(id);
+        else if (transition.autoReleaseCheck !== undefined) this.autoReleaseChecks.set(id, transition.autoReleaseCheck);
         this.backgroundJobs.push(...(transition.jobs ?? []));
         return row;
       },

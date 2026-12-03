@@ -167,6 +167,25 @@ describe('PrismaSportEventRepository.recordAutoReleaseCheck', () => {
     await expect(stored()).resolves.toEqual({ autoReleaseCheckedAt: null, autoReleaseOutcome: null, autoReleaseFailedChecks: [] });
   });
 
+  it('writes a release\'s check with its status: an automatic release stores RELEASED, a hand release clears a held check', async () => {
+    const tour = await sportLeague('Release Write Tour');
+    const auto = await event(tour.id, { championshipYear: 2027, startDate: days(3), status: 'DRAFT' });
+    const byHand = await event(tour.id, { championshipYear: 2028, startDate: days(3), status: 'DRAFT' });
+    const repository = new PrismaSportEventRepository(getAppPrisma());
+    await repository.recordAutoReleaseCheck(byHand.id, { checkedAt: NOW, outcome: AutoReleaseCheckOutcome.HELD, failedChecks: [ReleaseCheckKey.TIERS_ASSIGNED] });
+
+    await repository.transitionStatus(auto.id, {
+      from: 'DRAFT', to: 'SCHEDULED', releasedAt: NOW,
+      autoReleaseCheck: { checkedAt: NOW, outcome: AutoReleaseCheckOutcome.RELEASED, failedChecks: [] },
+    });
+    await repository.transitionStatus(byHand.id, { from: 'DRAFT', to: 'SCHEDULED', releasedAt: NOW, autoReleaseCheck: null });
+
+    await expect(repository.findAutoReleaseCheck(auto.id)).resolves.toEqual({ checkedAt: NOW, outcome: AutoReleaseCheckOutcome.RELEASED, failedChecks: [] });
+    await expect(repository.findAutoReleaseCheck(byHand.id)).resolves.toBeNull();
+    await expect(getPrisma().sportEvent.findMany({ where: { id: { in: [auto.id, byHand.id] } }, select: { status: true } }))
+      .resolves.toEqual([{ status: 'SCHEDULED' }, { status: 'SCHEDULED' }]);
+  });
+
   it('refuses at the database a released check that names failed checks, and an outcome with no time', async () => {
     const tour = await sportLeague('Constraint Tour');
     const draft = await event(tour.id, { championshipYear: 2027, startDate: days(3), status: 'DRAFT' });

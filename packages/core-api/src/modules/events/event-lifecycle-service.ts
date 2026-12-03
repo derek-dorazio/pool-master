@@ -21,7 +21,7 @@ import type {
   SportEventRoundMatchRepository,
   SportEventRepository,
 } from '@poolmaster/shared/db';
-import type { BackgroundJobOutcome, Contest, SportEvent, SportEventRoundMatch } from '@poolmaster/shared/domain';
+import type { AutoReleaseCheck, BackgroundJobOutcome, Contest, SportEvent, SportEventRoundMatch } from '@poolmaster/shared/domain';
 import {
   ContestStatus,
   eventFeedRef,
@@ -81,6 +81,8 @@ export interface SportEventStatusTransitionInput {
   actor: SportEventStatusTransitionActor;
   /** Set only by the release action, which has checked the event is ready (#431). */
   release?: boolean;
+  /** Written with the release: the automatic release check it records, or null to clear one. */
+  autoReleaseCheck?: AutoReleaseCheck | null;
   /**
    * The status the caller saw the event in. Set, the change applies only from it: the lifecycle
    * scheduler that saw an event in progress does not complete it a second time after an admin or
@@ -207,6 +209,7 @@ export class EventLifecycleService {
       to: input.toStatus,
       ...(endDate && { endDate }),
       ...(isRelease && { releasedAt: now }),
+      ...(isRelease && input.autoReleaseCheck !== undefined && { autoReleaseCheck: input.autoReleaseCheck }),
       ...(jobs.length > 0 && { jobs }),
     });
     if (!updated) {

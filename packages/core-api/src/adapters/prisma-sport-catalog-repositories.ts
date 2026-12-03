@@ -538,6 +538,11 @@ export class PrismaSportEventRepository implements SportEventRepository {
           status: transition.to,
           ...(transition.endDate && { endDate: transition.endDate }),
           ...(transition.releasedAt && { releasedAt: transition.releasedAt }),
+          ...(transition.autoReleaseCheck !== undefined && {
+            autoReleaseCheckedAt: transition.autoReleaseCheck?.checkedAt ?? null,
+            autoReleaseOutcome: transition.autoReleaseCheck?.outcome ?? null,
+            autoReleaseFailedChecks: transition.autoReleaseCheck?.failedChecks ?? [],
+          }),
         },
       });
       if (result.count > 0 && jobs.length > 0) await insertBackgroundJobs(db, jobs);

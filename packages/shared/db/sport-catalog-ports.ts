@@ -175,6 +175,11 @@ export interface SportEventStatusTransition {
   /** Written with a release, DRAFT to SCHEDULED (#1865): when the event was released. */
   releasedAt?: Date;
   /**
+   * Written with a release: the event's latest automatic release check (#1847), or null to clear it
+   * when an admin releases the event by hand.
+   */
+  autoReleaseCheck?: AutoReleaseCheck | null;
+  /**
    * Written in the same transaction as the status, and only when the status moves, such as the
    * job that settles the event's contests (#1448): a move that rolls back queues nothing.
    */
