@@ -11,20 +11,12 @@
  * reader keeps the playoffs by each game's `postseason` flag.
  */
 
-import { Sport } from '@poolmaster/shared/domain';
 import { BalldontlieContractError, type BalldontlieClient } from './balldontlie-client';
 import { wnbaGameListSchema, wnbaStandingListSchema, wnbaTeamListSchema, type WnbaGame, type WnbaStanding, type WnbaTeam } from './wnba-contract';
 import { participantFeedId } from './participant-feed-id';
-import { type PlayoffGame, type PlayoffsLeague, type PlayoffTeam } from './series-playoffs';
+import { type PlayoffGame, type PlayoffTeam } from './series-playoffs';
 import type { PlayoffsSource } from './series-playoffs-reader';
 import { teamConference } from './team-conference';
-
-// poolmaster-allow-test-export: its mapping test maps the league's games through it until the per-league files fold into the one path
-export const WNBA_PLAYOFFS: PlayoffsLeague = {
-  key: 'wnba',
-  sport: Sport.BASKETBALL,
-  eventName: 'WNBA Playoffs',
-};
 
 const GAMES_PATH = '/wnba/v1/games';
 const TEAMS_PATH = '/wnba/v1/teams';
@@ -86,7 +78,6 @@ export function toWnbaSeeds(standings: readonly WnbaStanding[]): ReadonlyMap<str
 /** The WNBA's reads: a season's games, of which the reader keeps the playoffs, every current franchise, and the season's playoff seeds. */
 export function wnbaPlayoffsSource(client: BalldontlieClient): PlayoffsSource {
   return {
-    league: WNBA_PLAYOFFS,
     async games(season) {
       const games = await client.getAllPages(GAMES_PATH, { 'seasons[]': [season] }, wnbaGameListSchema);
       return games.map(toWnbaPlayoffGame);

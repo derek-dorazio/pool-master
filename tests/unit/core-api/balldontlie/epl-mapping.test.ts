@@ -19,7 +19,7 @@ const matchweek12 = matches2026.filter((match) => match.round_number === 12);
 const [cityFulham, arsenalChelsea, liverpoolEverton, brentfordLeeds] = matchweek11;
 /** A matchweek's matches as the event its slot's code reads them into, under the id it was asked by. */
 function matchweekEvent(matches: readonly SoccerMatch[]) {
-  return toEplGamesEvent('epl-2026-matchweek-11', 'Premier League Matchweek 11', matches);
+  return toEplGamesEvent(Sport.SOCCER, 'epl-2026-matchweek-11', matches);
 }
 
 function withState(match: SoccerMatch, status_state: CompetitionStatusState): SoccerMatch {
@@ -28,13 +28,13 @@ function withState(match: SoccerMatch, status_state: CompetitionStatusState): So
 
 describe('a Premier League season as one provider event', () => {
   it('is one event under the provider\'s own season id, with a play per round number its matches carry, named for its matchweek, leaving out a match with no round number', () => {
-    const events = toEplSeasonEvents(2026, matches2026);
+    const events = toEplSeasonEvents(Sport.SOCCER, 2026, matches2026);
 
     expect(events.map((event) => [event.externalId, event.providerSlots.map((play) => [play.code, play.name])])).toEqual([['2026', [['REG:11', 'Premier League Matchweek 11'], ['REG:12', 'Premier League Matchweek 12']]]]);
   });
 
   it('is no event while no match has a round number', () => {
-    expect(toEplSeasonEvents(2026, matches2026.map((match) => ({ ...match, round_number: null })))).toEqual([]);
+    expect(toEplSeasonEvents(Sport.SOCCER, 2026, matches2026.map((match) => ({ ...match, round_number: null })))).toEqual([]);
   });
 });
 
@@ -45,7 +45,6 @@ describe('a Premier League matchweek as an event', () => {
       idKind: ProviderEventIdKind.SEASON_SLATE,
       providerId: 'balldontlie',
       sport: Sport.SOCCER,
-      name: 'Premier League Matchweek 11',
       startDate: new Date('2026-11-21T12:30:00.000Z'),
       endDate: new Date('2026-11-23T20:00:00.000Z'),
       providerSlots: [
@@ -64,7 +63,7 @@ describe('a Premier League matchweek as an event', () => {
 describe('Premier League teams', () => {
   it('lists a team under its raw feed id and name, carrying the league\'s keyword and no status, since the feed states none', () => {
     const [arsenal] = teams2026;
-    expect(toEplTeamParticipant(arsenal)).toEqual({
+    expect(toEplTeamParticipant(Sport.SOCCER, arsenal)).toEqual({
       externalId: '1',
       providerId: 'balldontlie',
       sport: Sport.SOCCER,
@@ -72,16 +71,16 @@ describe('Premier League teams', () => {
       abbreviation: 'ARS',
       metadata: {},
     });
-    expect(toEplTeamParticipant({ id: 99, name: 'Newcomers FC', abbreviation: null }).abbreviation).toBeUndefined();
+    expect(toEplTeamParticipant(Sport.SOCCER, { id: 99, name: 'Newcomers FC', abbreviation: null }).abbreviation).toBeUndefined();
   });
 
   it('refuses a team with no id or no name', () => {
-    expect(() => toEplTeamParticipant({ name: 'Arsenal' })).toThrow('a team has no id');
-    expect(() => toEplTeamParticipant({ id: 1 })).toThrow('team 1 has no name');
+    expect(() => toEplTeamParticipant(Sport.SOCCER, { name: 'Arsenal' })).toThrow('a team has no id');
+    expect(() => toEplTeamParticipant(Sport.SOCCER, { id: 1 })).toThrow('team 1 has no name');
   });
 
   it('gives a matchweek\'s teams once each, in the order they first play, named from the season\'s teams', () => {
-    expect(toEplFieldParticipants([cityFulham, arsenalChelsea, cityFulham], teams2026).map((team) => [team.externalId, team.name])).toEqual([
+    expect(toEplFieldParticipants(Sport.SOCCER, [cityFulham, arsenalChelsea, cityFulham], teams2026).map((team) => [team.externalId, team.name])).toEqual([
       ['12', 'Manchester City'],
       ['9', 'Fulham'],
       ['1', 'Arsenal'],
@@ -90,8 +89,8 @@ describe('Premier League teams', () => {
   });
 
   it('refuses a match whose team the season\'s teams do not list, or that names no team', () => {
-    expect(() => toEplFieldParticipants([{ ...cityFulham, away_team_id: 404 }], teams2026)).toThrow('the season\'s teams do not list team 404 of match 900111');
-    expect(() => toEplFieldParticipants([{ ...cityFulham, home_team_id: null }], teams2026)).toThrow('match 900111 has no home_team_id');
+    expect(() => toEplFieldParticipants(Sport.SOCCER, [{ ...cityFulham, away_team_id: 404 }], teams2026)).toThrow('the season\'s teams do not list team 404 of match 900111');
+    expect(() => toEplFieldParticipants(Sport.SOCCER, [{ ...cityFulham, home_team_id: null }], teams2026)).toThrow('match 900111 has no home_team_id');
   });
 });
 

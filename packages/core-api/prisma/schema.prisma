@@ -643,6 +643,7 @@ enum PrismaProviderSyncFindingKind {
   CHAMPION_CHANGED
   EVENT_FORMAT_NOT_SCORED
   COVERED_EVENT_UNLISTED
+  EVENT_NAME_MISSING
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -3042,7 +3043,7 @@ model ContestEntryPick {
 /// Definitive for: a sport event, its lifecycle status and its release.
 model SportEvent {
   id                      String                         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  /// Source: FEED (the provider event's name, or `SportLeagueCompetition.name` where set) | ADMIN (test events, event edit). Write: SYNCED.
+  /// Source: FEED (`SportLeagueCompetition.name` where set, else the slot's play name, else the feed's own name for an event-shaped league's event, #2442) | ADMIN (test events, event edit). Write: SYNCED.
   name                    String                         @db.VarChar(500)
   /// Source: FEED (the provider event's venue) | ADMIN (test events, event edit). Write: SYNCED.
   venue                   String?                        @db.VarChar(500)
@@ -4371,7 +4372,9 @@ model SportLeagueCompetition {
   /// Source: MIGRATION. Write: ONCE.
   orderIndex         Int                          @map("order_index")
   /// The league's own proper name for it (College Football Playoff, Bowl Games), which names the
-  /// event the sync makes for it (#2154). Null: the event takes the provider event's name.
+  /// event the sync makes for it (#2154). Set on every ONE_EVENT competition of a league read from a
+  /// Season's slate, which names none of our events (#2442). Null: the event takes its slot's play
+  /// name, or the feed's own name for an event-shaped league's event (a tournament).
   /// Source: MIGRATION. Write: ONCE.
   name               String?                      @db.VarChar(100)
   /// Whether its Season slots make one event or one each (#2182), set by migration and read when

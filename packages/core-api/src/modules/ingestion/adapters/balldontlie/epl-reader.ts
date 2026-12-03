@@ -11,6 +11,7 @@
  * that is never replayed by cancelling it, as with loaded data.
  */
 
+import type { Sport } from '@poolmaster/shared/domain';
 import type { ProviderParticipant, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { BalldontlieClient } from './balldontlie-client';
 import {
@@ -25,11 +26,12 @@ import {
 import { soccerMatchListSchema, soccerTeamListSchema, type SoccerMatch } from './soccer-contract';
 
 export class EplReader {
-  constructor(private readonly client: BalldontlieClient) {}
+  /** `sport` is the league's Provider league row's (#2442). */
+  constructor(private readonly client: BalldontlieClient, private readonly sport: Sport) {}
 
   /** One Season's slate, the season the events sync asks for by its Season's id (#2003). */
   async seasonEvents(season: number): Promise<SportEvent[]> {
-    return toEplSeasonEvents(season, await this.matchesOf(season));
+    return toEplSeasonEvents(this.sport, season, await this.matchesOf(season));
   }
 
   /**
@@ -38,7 +40,7 @@ export class EplReader {
    */
   async slotDetails(eventId: string, season: number, matches: readonly SoccerMatch[]): Promise<SportEventDetail> {
     const teams = await this.client.get(EPL_TEAMS_PATH, { season }, soccerTeamListSchema);
-    return { ...toEplGamesEvent(eventId, eventId, matches), participants: toEplFieldParticipants(matches, teams.data), games: toEplScheduledGames(matches) };
+    return { ...toEplGamesEvent(this.sport, eventId, matches), participants: toEplFieldParticipants(this.sport, matches, teams.data), games: toEplScheduledGames(matches) };
   }
 
   /**
@@ -47,7 +49,7 @@ export class EplReader {
    */
   async teams(): Promise<ProviderParticipant[]> {
     const page = await this.client.get(EPL_TEAMS_PATH, {}, soccerTeamListSchema);
-    return page.data.map(toEplTeamParticipant);
+    return page.data.map((team) => toEplTeamParticipant(this.sport, team));
   }
 
   private matchesOf(season: number): Promise<SoccerMatch[]> {

@@ -13,7 +13,7 @@
  * A matchweek forms no bracket, so a drawn final is a result like any other.
  */
 
-import { ProviderEventIdKind, Sport } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, type Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -37,18 +37,18 @@ function required<Value>(value: Value | null | undefined, path: string, row: str
 const matchName = (match: SoccerMatch) => `match ${match.id === undefined ? '(no id)' : String(match.id)}`;
 
 /**
- * One event of matches, which must be at least one, by the id and name it is given: a season's,
- * or a slot event's read by its slot's code (#2182), which keeps the id it was asked by.
+ * One slate of matches, which must be at least one, by the id it is given: a season's, or a slot
+ * event's read by its slot's code (#2182), which keeps the id it was asked by. A slate names none
+ * of our events (#2442): its matchweeks do.
  */
-export function toEplGamesEvent(externalId: string, name: string, matches: readonly SoccerMatch[], placeName?: (match: SoccerMatch) => string): SportEvent {
+export function toEplGamesEvent(sport: Sport, externalId: string, matches: readonly SoccerMatch[], placeName?: (match: SoccerMatch) => string): SportEvent {
   const times = matches.map((match) => Date.parse(required(match.date, EPL_MATCHES_PATH, matchName(match), 'date')));
   return {
     externalId,
     // A slot game league's events are read by the Season's slot codes (#2338): the id names its slate.
     idKind: ProviderEventIdKind.SEASON_SLATE,
     providerId: BALLDONTLIE_PROVIDER_ID,
-    sport: Sport.SOCCER,
-    name,
+    sport,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
     providerSlots: slotPlaysOf(matches.flatMap((match, index) => {
@@ -62,18 +62,18 @@ export function toEplGamesEvent(externalId: string, name: string, matches: reado
  * A season's matches as its one event under the provider's own season id (#2182), every match
  * coded by its matchweek's slot and named for its matchweek; none while no match has a round number.
  */
-export function toEplSeasonEvents(season: number, matches: readonly SoccerMatch[]): SportEvent[] {
+export function toEplSeasonEvents(sport: Sport, season: number, matches: readonly SoccerMatch[]): SportEvent[] {
   const placed = matches.filter((match) => gameSlotCodeOf(EPL_MATCHES_ENDPOINT, match) !== null);
   // Each matchweek's event takes the matchweek's name (#2182), as the matchweek events were named before.
-  return placed.length === 0 ? [] : [toEplGamesEvent(String(season), `Premier League ${String(season)}`, placed, (match) => `Premier League Matchweek ${String(match.round_number)}`)];
+  return placed.length === 0 ? [] : [toEplGamesEvent(sport, String(season), placed, (match) => `Premier League Matchweek ${String(match.round_number)}`)];
 }
 
-export function toEplTeamParticipant(team: SoccerTeam): ProviderParticipant {
+export function toEplTeamParticipant(sport: Sport, team: SoccerTeam): ProviderParticipant {
   const id = required(team.id, EPL_TEAMS_PATH, 'a team', 'id');
   return {
     externalId: participantFeedId(id),
     providerId: BALLDONTLIE_PROVIDER_ID,
-    sport: Sport.SOCCER,
+    sport,
     name: required(team.name, EPL_TEAMS_PATH, `team ${String(id)}`, 'name'),
     ...(team.abbreviation ? { abbreviation: team.abbreviation } : {}),
     metadata: {},
@@ -84,7 +84,7 @@ export function toEplTeamParticipant(team: SoccerTeam): ProviderParticipant {
  * The teams playing a matchweek's matches, each once, in the order they first appear, named
  * from the season's teams. A match's team the teams list does not name is refused.
  */
-export function toEplFieldParticipants(matches: readonly SoccerMatch[], teams: readonly SoccerTeam[]): ProviderParticipant[] {
+export function toEplFieldParticipants(sport: Sport, matches: readonly SoccerMatch[], teams: readonly SoccerTeam[]): ProviderParticipant[] {
   const teamsById = new Map(teams.map((team) => [team.id, team]));
   const field = new Map<string, ProviderParticipant>();
   for (const match of matches) {
@@ -92,21 +92,28 @@ export function toEplFieldParticipants(matches: readonly SoccerMatch[], teams: r
       const id = required(teamId, EPL_MATCHES_PATH, matchName(match), side);
       const team = teamsById.get(id);
       if (!team) throw new BalldontlieContractError(EPL_TEAMS_PATH, [`the season's teams do not list team ${String(id)} of ${matchName(match)}`]);
-      const participant = toEplTeamParticipant(team);
+      const participant = toEplTeamParticipant(sport, team);
       field.set(participant.externalId, participant);
     }
   }
   return [...field.values()];
 }
 
+/** A match's slot code, where the feed places it in a matchweek (#2341). */
+function slotCodeOf(match: SoccerMatch): { slotCode?: string } {
+  const slotCode = gameSlotCodeOf(EPL_MATCHES_ENDPOINT, match);
+  return slotCode === null ? {} : { slotCode };
+}
+
 /**
- * A matchweek's matches as scheduled, each in the matchweek's one round, for a synced league's
- * event to take its matches from (#1728). Every Premier League match is at the home ground.
+ * A matchweek's matches as scheduled, each coded by its matchweek's slot (#2442), for a synced
+ * league's event to take its matches from (#1728): its match is in the round of the Season slot the
+ * code maps to. Every Premier League match is at the home ground.
  */
 export function toEplScheduledGames(matches: readonly SoccerMatch[]): ProviderScheduledGame[] {
   return matches.map((match) => ({
     games: [{ providerGameId: String(required(match.id, EPL_MATCHES_PATH, 'a match', 'id')), gameNumber: 1 }],
-    roundNumber: 1,
+    ...slotCodeOf(match),
     homeTeamExternalId: participantFeedId(required(match.home_team_id, EPL_MATCHES_PATH, matchName(match), 'home_team_id')),
     awayTeamExternalId: participantFeedId(required(match.away_team_id, EPL_MATCHES_PATH, matchName(match), 'away_team_id')),
     scheduledAt: new Date(required(match.date, EPL_MATCHES_PATH, matchName(match), 'date')),
