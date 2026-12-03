@@ -404,7 +404,7 @@ describe('SportEventService.importProviderSeason', () => {
     expect(created.map(({ event }) => event.roundCount)).toEqual([1]);
   });
 
-  it('makes no event from a Season\'s slate whose games reach a competition with no name and carry no play name, skipping it as NO_EVENT_NAME, and names one by its competition once it has one (#2442)', async () => {
+  it('makes no event from a Season\'s slate whose games reach a competition with no name and carry no play name, skipping it as NO_EVENT_NAME and reporting its slot as unnamed, and names one by its competition once it has one (#2442)', async () => {
     const unnamed = setup();
     const slateOfBowl = { ...providerEvent('2026', 'unused', null, new Date('2027-01-01T22:00:00.000Z'), new Date('2027-01-01T22:00:00.000Z'), ProviderEventIdKind.SEASON_SLATE), name: null, rounds: undefined };
     const [slotId] = slotsFor(unnamed.store, unnamed.sportLeague, [slateOfBowl]);
@@ -414,6 +414,7 @@ describe('SportEventService.importProviderSeason', () => {
 
     expect(skipped.created).toEqual([]);
     expect(skipped.skipped).toEqual([{ externalId: '2026', name: null, reason: 'NO_EVENT_NAME' }]);
+    expect(skipped.unnamedSlots).toEqual([{ seasonSlotId: slotId, externalId: '2026' }]);
 
     const named = setup();
     const [namedSlotId] = slotsFor(named.store, named.sportLeague, [slateOfBowl]);
@@ -426,6 +427,7 @@ describe('SportEventService.importProviderSeason', () => {
 
     expect(made.skipped).toEqual([]);
     expect(made.created.map(({ event }) => event.name)).toEqual(['Bowl Games']);
+    expect(made.unnamedSlots).toEqual([]);
   });
 
   it('creates a tournament whose feed lists three rounds with three rounds, never the four a 72-hole event plays (#2355)', async () => {

@@ -33,16 +33,23 @@ WHERE pl."id" = m."provider_league_id"
 -- event is named by it, and a slate carries none. Refuse the migration if one is left (a league
 -- mapped since, whose competition this list does not name).
 DO $$
+DECLARE
+  unnamed TEXT;
 BEGIN
-  IF EXISTS (
-    SELECT 1
-    FROM "sport_league_competitions" c
-    JOIN "sport_league_provider_mappings" m ON m."sport_league_id" = c."sport_league_id"
-    JOIN "provider_leagues" pl ON pl."id" = m."provider_league_id"
-    WHERE pl."provider_id" = '6f1e9a52-3b7d-4c1a-9e2f-0d5b8a7c4e11'
-      AND c."event_grouping" = 'ONE_EVENT'
-      AND c."name" IS NULL
-  ) THEN
-    RAISE EXCEPTION 'A ONE_EVENT competition of a BALLDONTLIE game league has no name';
+  SELECT string_agg(DISTINCT c."sport_league_id"::TEXT || ':' || c."code", ', ')
+  INTO unnamed
+  FROM "sport_league_competitions" c
+  JOIN "sport_league_provider_mappings" m ON m."sport_league_id" = c."sport_league_id"
+  JOIN "provider_leagues" pl ON pl."id" = m."provider_league_id"
+  WHERE pl."provider_id" = '6f1e9a52-3b7d-4c1a-9e2f-0d5b8a7c4e11'
+    AND c."event_grouping" = 'ONE_EVENT'
+    AND c."name" IS NULL;
+  IF unnamed IS NOT NULL THEN
+    RAISE EXCEPTION 'These ONE_EVENT competitions of a BALLDONTLIE league have no name (league id:code): %', unnamed;
   END IF;
 END $$;
+
+-- The finding the events sync raises, for root admins only, when a Season's slate places games on a
+-- slot whose event the model cannot name: its competition has no name and the feed names none of
+-- its games' places.
+ALTER TYPE "PrismaProviderSyncFindingKind" ADD VALUE 'EVENT_NAME_MISSING';

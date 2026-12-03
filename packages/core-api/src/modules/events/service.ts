@@ -241,6 +241,11 @@ export interface ProviderSeasonImport {
    * event: the slot keeps its dates, and raises its own SLOT_CHANGED_AFTER_COMPLETED (#2347).
    */
   changedAfterCompleted: Array<{ sportEventId: string; seasonSlotId: string }>;
+  /**
+   * The Season slots a slate's games reached whose event the model cannot name (#2442), each with
+   * the slate's id: skipped as NO_EVENT_NAME, and raised as EVENT_NAME_MISSING.
+   */
+  unnamedSlots: Array<{ seasonSlotId: string; externalId: string }>;
 }
 
 /** A covered event its feed no longer lists (#2431), by our id and the provider's, and whether it has started. */
@@ -495,6 +500,7 @@ export class SportEventService {
     const placed: ProviderSeasonImport['placed'] = [];
     const unplaced: ProviderSeasonImport['unplaced'] = [];
     const conflicted: ProviderSeasonImport['conflicted'] = [];
+    const unnamedSlots: ProviderSeasonImport['unnamedSlots'] = [];
     /** Slots an event of this slate takes, so a second provider event cannot take one too. */
     const taken = new Set(slots.flatMap((slot) => (slot.sportEventId === null ? [] : [slot.seasonSlotId])));
     for (const providerEvent of providerEvents) {
@@ -591,6 +597,7 @@ export class SportEventService {
         // A slate names none of our events (#2442): with no competition or play name, the model has none to give it.
         if (editionName === null) {
           skipped.push({ externalId, name, reason: 'NO_EVENT_NAME' });
+          unnamedSlots.push(...plays.map(({ slot }) => ({ seasonSlotId: slot.seasonSlotId, externalId })));
           continue;
         }
         editionNames.push(competitionName);
@@ -660,7 +667,7 @@ export class SportEventService {
     const unscoredFormats = providerEvents.flatMap(({ externalId, name, format }) => (
       format !== undefined && !scored.has(format) ? [{ externalId, name, format, linked: linkedIdsByExternalId.has(externalId) }] : []
     ));
-    return { created, skipped, unscoredFormats, unmatched: [...unmatched.values()], placed, unplaced, conflicted, slotsNeedingDates, slotsWithoutConferenceTeams, unplacedNames: named.unplaced, eventNames, slateEvents, changedAfterCompleted: [...changedAfterCompleted.values()] };
+    return { created, skipped, unscoredFormats, unmatched: [...unmatched.values()], placed, unplaced, conflicted, slotsNeedingDates, slotsWithoutConferenceTeams, unplacedNames: named.unplaced, eventNames, slateEvents, changedAfterCompleted: [...changedAfterCompleted.values()], unnamedSlots };
   }
 
   /**

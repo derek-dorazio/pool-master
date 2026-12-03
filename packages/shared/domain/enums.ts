@@ -1573,6 +1573,15 @@ export const ProviderSyncFindingKind = {
    * an outage that empties the feed raises one ERROR rather than one per event.
    */
   COVERED_EVENT_UNLISTED: 'COVERED_EVENT_UNLISTED',
+  /**
+   * A Season slot a Season's slate placed games on whose event the model cannot name (#2442): its
+   * competition has no name and the feed names none of its games' places, so the events sync makes
+   * no event for it. A slate names none of our events, so its own name is never used. Root admins
+   * only, as a WARNING. Raised by the events sync, for every synced league. Subject: league,
+   * Provider, the Season slot and the slate's provider id (the Season's). It resolves once the
+   * slot's event is made, or the slate no longer reaches the slot.
+   */
+  EVENT_NAME_MISSING: 'EVENT_NAME_MISSING',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');
