@@ -50,6 +50,7 @@ import type {
 } from '@poolmaster/shared/domain';
 import {
   contestRoundCoverage,
+  isActiveAccount,
   TIER_SET_CONTEST_TYPES,
   ContestFormat,
   contestFormatForContestType,
@@ -298,7 +299,7 @@ function eventNotInContest(): ContestOperationError {
 export type ContestLeaderboardSnapshotRead = ContestLeaderboardSnapshot<StoredLeaderboard>;
 
 /** One entry's row on any kind of board: whose it is and its place, null while it has none. */
-type LiveBoardRow = { entryId: string; squadId: string; position: number | null; displayPosition: string | null };
+type LiveBoardRow = { entryId: string; squadId: string; position: number | null; tied: boolean; displayPosition: string | null };
 
 /** A contest's live board rows, and whether they were computed because its stored board is stale (#1788). */
 type LiveBoard = { contestId: string; rows: readonly LiveBoardRow[]; staleStored: boolean };
@@ -702,8 +703,8 @@ export class ContestService {
     const batched = new ContestService({ ...batchedLeaderboardDeps(this.deps), logger: this.logger, now: this.now });
     const boards = await Promise.all(contests.map((contest) => batched.boardOrNoneOf(contest)));
     await this.rebuildStaleStoredBoards(boards);
-    return boards.flatMap(({ rows }) => rows.flatMap(({ entryId, position, displayPosition }) => (
-      position === null || displayPosition === null || !entryIds.has(entryId) ? [] : [{ entryId, position, displayPosition }]
+    return boards.flatMap(({ rows }) => rows.flatMap(({ entryId, position, tied, displayPosition }) => (
+      position === null || displayPosition === null || !entryIds.has(entryId) ? [] : [{ entryId, position, tied, displayPosition }]
     )));
   }
 
@@ -1886,7 +1887,7 @@ export class ContestService {
       .filter((membership) => ownedSquadIds.has(membership.squadId))
       .map((membership) => membership.userId))];
     const userById = new Map((await this.deps.users.findByIds(ownerIds))
-      .filter((user) => user.isActive)
+      .filter(isActiveAccount)
       .map((user) => [user.id, user]));
     const picksByEntryId = new Map<string, ContestEntryPickWithParticipant[]>();
     for (const pick of input.picks) {

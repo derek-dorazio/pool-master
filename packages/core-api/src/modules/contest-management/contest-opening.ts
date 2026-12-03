@@ -9,7 +9,6 @@ import {
   ContestOpening,
   ContestOpeningReason,
   eventPlaysMatches,
-  eventSportDefinition,
   isRosterContestType,
   ContestType,
   SportEventStatus,
@@ -158,11 +157,12 @@ export interface EventOpeningFacts extends SportLeagueEvent, Pick<SportEvent, 's
 }
 
 /**
- * Whether each contest type the event's definition offers can start a contest on it now (#1929),
- * by the event-level rule, so the event list answers it for every event with no further read.
- * Create contest checks the chosen game's own cutoff when it takes the contest.
+ * Whether each contest type the event's sport league offers (its active templates', #2020) can
+ * start a contest on it now (#1929), by the event-level rule, so the event list answers it for
+ * every event with no further read. Create contest checks the chosen game's own cutoff when it
+ * takes the contest.
  */
-export function eventContestOpenings(event: EventOpeningFacts, now: Date): EventContestOpening[] {
+export function eventContestOpenings(event: EventOpeningFacts, offeredContestTypes: readonly ContestType[], now: Date): EventContestOpening[] {
   const state: EventOpeningState = { ...event, playsMatches: eventPlaysMatches(event) };
-  return eventSportDefinition(event).contestTypes.map((contestType) => eventOpening(state, contestType, now));
+  return offeredContestTypes.map((contestType) => eventOpening(state, contestType, now));
 }

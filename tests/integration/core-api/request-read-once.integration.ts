@@ -118,6 +118,8 @@ const PINNED_TRANSITION_COUNTS: Array<[string, number]> = [
   ['INSERT background_jobs', 2],
   // Whether a tiered or budget template lists each tier slot, which picks the tier-set slot (#2044).
   ['SELECT contest_config_template_slots', 1],
+  // The contest types its league's active templates offer, which its contest openings answer for (#2020).
+  ['SELECT contest_config_templates', 1],
   // Its contests, through the Season slots they cover (#2014): the event's slots, then theirs.
   ['SELECT contest_season_slots', 1],
   ['SELECT sport_event_participants', 3],
@@ -813,6 +815,8 @@ const PINNED_CANCEL_COUNTS: Array<[string, number]> = [
   ['INSERT background_jobs', 2],
   // Whether a tiered or budget template lists the event's slot, which picks its tier-set slot (#2044).
   ['SELECT contest_config_template_slots', 1],
+  // The contest types its league's active templates offer, which its contest openings answer for (#2020).
+  ['SELECT contest_config_templates', 1],
   ['SELECT contest_draws', 1],
   // Its contests, through the Season slots they cover (#2014), and the contests' own read of theirs.
   ['SELECT contest_season_slots', 2],

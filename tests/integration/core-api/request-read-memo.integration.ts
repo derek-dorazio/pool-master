@@ -22,6 +22,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
+import { recordStatements, statementCounts } from '../statement-log';
 
 // The request read memo against Postgres (#1176, #1355): within one request the league, a member's
 // membership, a user and a team are read once and shared, a write through the repository is seen
@@ -185,6 +186,23 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
     expect(first.squad[1]).toBe(first.squad[0]);
   });
 
+  it('answers a batch of users from the request\'s memo where it can, reading only the users not yet read', async () => {
+    const { user: caller } = await createTestUser({ displayName: 'Memo Caller' });
+    const { user: other } = await createTestUser({ displayName: 'Memo Other' });
+    const users = new PrismaUserRepository(getAppPrisma());
+
+    const { result, statements } = await recordStatements(() => runWithReadMemo(async () => {
+      const first = await users.findById(caller.id);
+      const callerOnly = await users.findByIds([caller.id]);
+      const both = await users.findByIds([other.id, caller.id]);
+      return { first, callerOnly, both };
+    }));
+
+    expect(result.callerOnly).toEqual([result.first]);
+    expect(result.both.map((row) => row.id)).toEqual([other.id, caller.id]);
+    expect(statementCounts(statements)).toEqual([['SELECT users', 2]]);
+  });
+
   it('sees a user and a team renamed earlier in the same request through their repositories (#1355)', async () => {
     const { league, user } = await seedLeague();
     const squad = await seedSquad(league.id, user.id);
@@ -203,17 +221,17 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
     expect(after.squad?.name).toBe('Renamed Team');
   });
 
-  it('answers a disabled account as inactive when the same request read it before disabling it (#1355)', async () => {
+  it('answers an account set inactive as inactive when the same request read it before the change (#1355)', async () => {
     const { user } = await seedLeague();
     const { user: admin } = await createTestUser({ isRootAdmin: true });
     const users = new PrismaUserRepository(getAppPrisma());
 
     const disabled = await runWithReadMemo(async () => {
       await users.findById(user.id);
-      return userService(users).disableUser({ userId: admin.id, isRootAdmin: true }, user.id);
+      return userService(users).setStatus({ userId: admin.id, isRootAdmin: true }, user.id, 'INACTIVE');
     });
 
-    expect(disabled.isActive).toBe(false);
+    expect(disabled.status).toBe('INACTIVE');
   });
 
   it('forgets a team read during a membership transaction once the transaction commits (#1355)', async () => {

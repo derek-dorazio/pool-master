@@ -26,7 +26,7 @@ import type {
   Squad,
   SquadMembership,
   SquadOwnerInvitation,
-  User, ParticipantStatus, TimeFormat, ColorScheme, PredictionVoidReason, ContestType
+  User, ParticipantStatus, TimeFormat, ColorScheme, UserStatus, PredictionVoidReason, ContestType
 } from '../domain';
 
 import type { ParticipantRanking } from './sport-catalog-ports';
@@ -47,7 +47,7 @@ export interface UserUpdate {
   username?: string;
   firstName?: string;
   lastName?: string;
-  isActive?: boolean;
+  status?: UserStatus;
   isRootAdmin?: boolean;
   /** `null` clears it. */
   timezone?: string | null;
@@ -248,8 +248,18 @@ export interface MembershipReadOptions {
 }
 
 export interface LeagueMembershipRepository {
-  /** The league's ACTIVE memberships, earliest joiner first. */
+  /**
+   * The league's ACTIVE memberships, earliest joiner first. Always read from the database, never
+   * the task's cache: `requireCommissionerLeft` reads the commissioners with it under the league
+   * row lock, so it must stay uncached and ACTIVE-only.
+   */
   findByLeague(leagueId: string): Promise<LeagueMembership[]>;
+  /**
+   * Takes the league's row lock until the transaction this repository runs in ends (#2409), so
+   * two writes that each check the league's commissioners take turns. Only meaningful through a
+   * membership transaction's repository.
+   */
+  lockLeague(leagueId: string): Promise<void>;
   /**
    * Several leagues' ACTIVE memberships in one read, earliest joiner first (#1255). Given
    * `roles`, only the memberships with one of them (#1336).
@@ -649,12 +659,6 @@ export interface ContestRepository {
    * move the same contest.
    */
   transitionStatuses(ids: readonly string[], transition: ContestStatusTransition): Promise<string[]>;
-  /**
-   * Sets how much the contest counts toward its cup and the championship (#841), but only while
-   * it is in one of `whileIn`: a guarded single write, so it cannot land after settlement has
-   * moved the contest to COMPLETED. Returns whether this call made the change.
-   */
-  setCupWeight(id: string, cupWeight: Contest['cupWeight'], whileIn: readonly Contest['status'][]): Promise<boolean>;
   /** Deletes a contest with its entries, picks, selection state, configuration and rules. */
   delete(id: string): Promise<void>;
   /**

@@ -113,9 +113,9 @@ export type UserDto = {
      */
     lastName: string;
     /**
-     * Whether the account is currently active for normal sign-in and product usage.
+     * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
      */
-    isActive: boolean;
+    status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
     /**
      * Whether the user has platform-level root-admin access.
      */
@@ -175,9 +175,9 @@ export type UserResponse = {
          */
         lastName: string;
         /**
-         * Whether the account is currently active for normal sign-in and product usage.
+         * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
          */
-        isActive: boolean;
+        status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
         /**
          * Whether the user has platform-level root-admin access.
          */
@@ -306,6 +306,21 @@ export type SetUserRootAdminRequest = {
      */
     isRootAdmin: boolean;
 };
+
+/**
+ * Root-admin status-change payload.
+ */
+export type SetUserStatusRequest = {
+    /**
+     * The status the account should have after the change. Root admin only.
+     */
+    status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+};
+
+/**
+ * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+ */
+export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
 
 /**
  * Session-revocation response.
@@ -468,9 +483,9 @@ export type AuthResponse = {
          */
         lastName: string;
         /**
-         * Whether the account is currently active for normal sign-in and product usage.
+         * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
          */
-        isActive: boolean;
+        status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
         /**
          * Whether the user has platform-level root-admin access.
          */
@@ -2218,9 +2233,9 @@ export type SquadMembershipDto = {
          */
         lastName: string;
         /**
-         * Whether the account is currently active for normal sign-in and product usage.
+         * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
          */
-        isActive: boolean;
+        status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
         /**
          * Whether the user has platform-level root-admin access.
          */
@@ -2301,9 +2316,9 @@ export type SquadOwnerDto = {
          */
         lastName: string;
         /**
-         * Whether the account is currently active for normal sign-in and product usage.
+         * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
          */
-        isActive: boolean;
+        status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
         /**
          * Whether the user has platform-level root-admin access.
          */
@@ -2419,9 +2434,9 @@ export type SquadDto = {
              */
             lastName: string;
             /**
-             * Whether the account is currently active for normal sign-in and product usage.
+             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
-            isActive: boolean;
+            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -2542,9 +2557,9 @@ export type SquadResponse = {
                  */
                 lastName: string;
                 /**
-                 * Whether the account is currently active for normal sign-in and product usage.
+                 * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
                  */
-                isActive: boolean;
+                status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
                 /**
                  * Whether the user has platform-level root-admin access.
                  */
@@ -2663,9 +2678,9 @@ export type SquadListResponse = {
                  */
                 lastName: string;
                 /**
-                 * Whether the account is currently active for normal sign-in and product usage.
+                 * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
                  */
-                isActive: boolean;
+                status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
                 /**
                  * Whether the user has platform-level root-admin access.
                  */
@@ -2756,9 +2771,9 @@ export type SquadMembershipResponse = {
              */
             lastName: string;
             /**
-             * Whether the account is currently active for normal sign-in and product usage.
+             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
-            isActive: boolean;
+            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -3207,9 +3222,9 @@ export type LeagueMembershipDto = {
          */
         lastName: string;
         /**
-         * Whether the account is currently active for normal sign-in and product usage.
+         * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
          */
-        isActive: boolean;
+        status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
         /**
          * Whether the user has platform-level root-admin access.
          */
@@ -3647,9 +3662,9 @@ export type LeagueContextResponse = {
              */
             lastName: string;
             /**
-             * Whether the account is currently active for normal sign-in and product usage.
+             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
-            isActive: boolean;
+            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -3713,9 +3728,9 @@ export type LeagueContextResponse = {
              */
             lastName: string;
             /**
-             * Whether the account is currently active for normal sign-in and product usage.
+             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
-            isActive: boolean;
+            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -3941,9 +3956,9 @@ export type LeagueListResponse = {
              */
             lastName: string;
             /**
-             * Whether the account is currently active for normal sign-in and product usage.
+             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
-            isActive: boolean;
+            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -4038,9 +4053,9 @@ export type LeagueMembersResponse = {
              */
             lastName: string;
             /**
-             * Whether the account is currently active for normal sign-in and product usage.
+             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
-            isActive: boolean;
+            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -4138,9 +4153,9 @@ export type LeagueMembershipResponse = {
              */
             lastName: string;
             /**
-             * Whether the account is currently active for normal sign-in and product usage.
+             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
-            isActive: boolean;
+            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -7057,7 +7072,7 @@ export type SportLeagueDto = {
      */
     sportName: string;
     /**
-     * The ways of picking a contest in the sport league may use, in the order screens list them (#2107): its sport's formats.
+     * The ways of picking a contest in the sport league may use, in the order screens list them (#2107): the contest types of its active templates, in its own template order (#2020). Empty for a league with no active template.
      */
     contestTypes: Array<'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD'>;
     /**
@@ -7237,7 +7252,7 @@ export type SportLeagueListResponse = {
          */
         sportName: string;
         /**
-         * The ways of picking a contest in the sport league may use, in the order screens list them (#2107): its sport's formats.
+         * The ways of picking a contest in the sport league may use, in the order screens list them (#2107): the contest types of its active templates, in its own template order (#2020). Empty for a league with no active template.
          */
         contestTypes: Array<'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD'>;
         /**
@@ -7359,6 +7374,19 @@ export type SportLeagueListResponse = {
          */
         updatedAt: string;
     }>;
+    /**
+     * Each sport among the matching sport leagues, in the sports' display order, with the contest types its active ones offer (#2020).
+     */
+    sports: Array<{
+        /**
+         * The sport.
+         */
+        sport: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
+        /**
+         * The contest types its listed active sport leagues offer, in the order screens list them: the leagues in their display order, each league's types in its own template order, each type once. Empty when none of them offers one, or every one is switched off.
+         */
+        contestTypes: Array<'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD'>;
+    }>;
 };
 
 /**
@@ -7394,7 +7422,7 @@ export type SportLeagueResponse = {
          */
         sportName: string;
         /**
-         * The ways of picking a contest in the sport league may use, in the order screens list them (#2107): its sport's formats.
+         * The ways of picking a contest in the sport league may use, in the order screens list them (#2107): the contest types of its active templates, in its own template order (#2020). Empty for a league with no active template.
          */
         contestTypes: Array<'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD'>;
         /**
@@ -9259,13 +9287,26 @@ export type SlotProviderMappingDto = {
     providerLeagueCode: string;
     providerLeagueName: string;
     /**
-     * How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.
+     * How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then SEASON_PLACE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.
      */
-    matchType: 'PROVIDER_CODE' | 'NAME_PATTERN' | 'DATE_WINDOW' | 'CALENDAR_WEEK' | 'REST_OF_PHASE';
+    matchType: 'PROVIDER_CODE' | 'SEASON_PLACE' | 'NAME_PATTERN' | 'DATE_WINDOW' | 'CALENDAR_WEEK' | 'REST_OF_PHASE';
     /**
-     * The adapter's code (REG:5, POST:3) or the normalized tournament name a game is matched on; null for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.
+     * The vendor id (PROVIDER_CODE) or the normalized tournament name (NAME_PATTERN) a game is matched on; null for SEASON_PLACE, which matches by `providerSeasonPlace`, for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.
      */
     providerValue: string | null;
+    /**
+     * A SEASON_PLACE mapping's season type and place; null for every other match type.
+     */
+    providerSeasonPlace: {
+        /**
+         * The part of its season the provider puts the slot's games in.
+         */
+        seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+        /**
+         * The provider's own week or round within that season type; null where it places the games by season type alone (a play-in).
+         */
+        place: number | null;
+    } | null;
 };
 
 /**
@@ -9330,13 +9371,26 @@ export type SportLeagueSlotDefinitionDto = {
         providerLeagueCode: string;
         providerLeagueName: string;
         /**
-         * How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.
+         * How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then SEASON_PLACE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.
          */
-        matchType: 'PROVIDER_CODE' | 'NAME_PATTERN' | 'DATE_WINDOW' | 'CALENDAR_WEEK' | 'REST_OF_PHASE';
+        matchType: 'PROVIDER_CODE' | 'SEASON_PLACE' | 'NAME_PATTERN' | 'DATE_WINDOW' | 'CALENDAR_WEEK' | 'REST_OF_PHASE';
         /**
-         * The adapter's code (REG:5, POST:3) or the normalized tournament name a game is matched on; null for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.
+         * The vendor id (PROVIDER_CODE) or the normalized tournament name (NAME_PATTERN) a game is matched on; null for SEASON_PLACE, which matches by `providerSeasonPlace`, for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.
          */
         providerValue: string | null;
+        /**
+         * A SEASON_PLACE mapping's season type and place; null for every other match type.
+         */
+        providerSeasonPlace: {
+            /**
+             * The part of its season the provider puts the slot's games in.
+             */
+            seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+            /**
+             * The provider's own week or round within that season type; null where it places the games by season type alone (a play-in).
+             */
+            place: number | null;
+        } | null;
     }>;
 };
 
@@ -9419,13 +9473,26 @@ export type SportLeagueCompetitionDefinitionDto = {
             providerLeagueCode: string;
             providerLeagueName: string;
             /**
-             * How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.
+             * How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then SEASON_PLACE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.
              */
-            matchType: 'PROVIDER_CODE' | 'NAME_PATTERN' | 'DATE_WINDOW' | 'CALENDAR_WEEK' | 'REST_OF_PHASE';
+            matchType: 'PROVIDER_CODE' | 'SEASON_PLACE' | 'NAME_PATTERN' | 'DATE_WINDOW' | 'CALENDAR_WEEK' | 'REST_OF_PHASE';
             /**
-             * The adapter's code (REG:5, POST:3) or the normalized tournament name a game is matched on; null for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.
+             * The vendor id (PROVIDER_CODE) or the normalized tournament name (NAME_PATTERN) a game is matched on; null for SEASON_PLACE, which matches by `providerSeasonPlace`, for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.
              */
             providerValue: string | null;
+            /**
+             * A SEASON_PLACE mapping's season type and place; null for every other match type.
+             */
+            providerSeasonPlace: {
+                /**
+                 * The part of its season the provider puts the slot's games in.
+                 */
+                seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+                /**
+                 * The provider's own week or round within that season type; null where it places the games by season type alone (a play-in).
+                 */
+                place: number | null;
+            } | null;
         }>;
     }>;
 };
@@ -9519,13 +9586,26 @@ export type SportLeaguePhaseDefinitionDto = {
                 providerLeagueCode: string;
                 providerLeagueName: string;
                 /**
-                 * How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.
+                 * How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then SEASON_PLACE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.
                  */
-                matchType: 'PROVIDER_CODE' | 'NAME_PATTERN' | 'DATE_WINDOW' | 'CALENDAR_WEEK' | 'REST_OF_PHASE';
+                matchType: 'PROVIDER_CODE' | 'SEASON_PLACE' | 'NAME_PATTERN' | 'DATE_WINDOW' | 'CALENDAR_WEEK' | 'REST_OF_PHASE';
                 /**
-                 * The adapter's code (REG:5, POST:3) or the normalized tournament name a game is matched on; null for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.
+                 * The vendor id (PROVIDER_CODE) or the normalized tournament name (NAME_PATTERN) a game is matched on; null for SEASON_PLACE, which matches by `providerSeasonPlace`, for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.
                  */
                 providerValue: string | null;
+                /**
+                 * A SEASON_PLACE mapping's season type and place; null for every other match type.
+                 */
+                providerSeasonPlace: {
+                    /**
+                     * The part of its season the provider puts the slot's games in.
+                     */
+                    seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+                    /**
+                     * The provider's own week or round within that season type; null where it places the games by season type alone (a play-in).
+                     */
+                    place: number | null;
+                } | null;
             }>;
         }>;
     }>;
@@ -9624,13 +9704,26 @@ export type SportLeagueStructureResponse = {
                     providerLeagueCode: string;
                     providerLeagueName: string;
                     /**
-                     * How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.
+                     * How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then SEASON_PLACE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.
                      */
-                    matchType: 'PROVIDER_CODE' | 'NAME_PATTERN' | 'DATE_WINDOW' | 'CALENDAR_WEEK' | 'REST_OF_PHASE';
+                    matchType: 'PROVIDER_CODE' | 'SEASON_PLACE' | 'NAME_PATTERN' | 'DATE_WINDOW' | 'CALENDAR_WEEK' | 'REST_OF_PHASE';
                     /**
-                     * The adapter's code (REG:5, POST:3) or the normalized tournament name a game is matched on; null for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.
+                     * The vendor id (PROVIDER_CODE) or the normalized tournament name (NAME_PATTERN) a game is matched on; null for SEASON_PLACE, which matches by `providerSeasonPlace`, for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.
                      */
                     providerValue: string | null;
+                    /**
+                     * A SEASON_PLACE mapping's season type and place; null for every other match type.
+                     */
+                    providerSeasonPlace: {
+                        /**
+                         * The part of its season the provider puts the slot's games in.
+                         */
+                        seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+                        /**
+                         * The provider's own week or round within that season type; null where it places the games by season type alone (a play-in).
+                         */
+                        place: number | null;
+                    } | null;
                 }>;
             }>;
         }>;
@@ -14788,6 +14881,354 @@ export type ContestConfigurationRequest = {
 };
 
 /**
+ * A team seated in an offering's games.
+ */
+export type ContestOfferingTeamDto = {
+    /**
+     * The team (ParticipantDto.id).
+     */
+    participantId: string;
+    /**
+     * Its name.
+     */
+    name: string;
+};
+
+/**
+ * An event the offerings are made on, as its card reads it.
+ */
+export type ContestOfferingEventDto = {
+    /**
+     * The event (SportEventDto.id) an offering is made on.
+     */
+    sportEventId: string;
+    /**
+     * The name of its next slot still to start ("Divisional round"); null when none is ahead.
+     */
+    nextSlotName: string | null;
+};
+
+/**
+ * A template plus the Season slots a contest made from it would cover now (#2020). Computed on each read, never stored.
+ */
+export type ContestOfferingDto = {
+    /**
+     * The template (ContestConfigTemplateDto) a contest of the offering is made from.
+     */
+    templateId: string;
+    /**
+     * How an entry in a contest of the offering picks: the template's.
+     */
+    contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
+    /**
+     * The sport league whose template and Season it is.
+     */
+    sportLeagueId: string;
+    /**
+     * The Season whose slots it covers: its sport league's current Season.
+     */
+    sportLeagueSeasonId: string;
+    /**
+     * The event a contest of the offering is made on (createContest's sportEventIds): its first covered slot's.
+     */
+    sportEventId: string;
+    /**
+     * The Season slot it starts at, which createContest takes as startingSlotId.
+     */
+    startingSlotId: string;
+    /**
+     * The Season slots a contest of the offering covers, in play order: the ones createContest would cover now.
+     */
+    seasonSlotIds: Array<string>;
+    /**
+     * What it covers, built from the covered slots' names: "Super Bowl", "Weeks 1–18", "Wild Card to Super Bowl". A test slot adds its label.
+     */
+    label: string;
+    /**
+     * The contest name Create contest starts from: the label, then the contest type ("Super Bowl Bracket").
+     */
+    suggestedName: string;
+    /**
+     * The covered slots' earliest start; null until one has its games.
+     */
+    startsAt: string | null;
+    /**
+     * The covered slots' latest end; null until one has its games.
+     */
+    endsAt: string | null;
+    /**
+     * OPEN: a contest of the offering can be created now. NOT_YET: its event is not released or its field is not loaded. An offering that can no longer open is left out.
+     */
+    opening: 'OPEN' | 'NOT_YET';
+    /**
+     * Why it is NOT_YET (EVENT_NOT_RELEASED or FIELD_NOT_LOADED); null when OPEN.
+     */
+    openingReason: 'EVENT_NOT_RELEASED' | 'FIELD_NOT_LOADED' | 'FIELD_NOT_DECIDED' | 'BRACKET_NOT_SET' | 'EVENT_STARTED' | 'NO_GAME_LEFT' | null;
+    /**
+     * The template's scoring, which a contest made from the offering starts with (#2018).
+     */
+    defaultScoring: {
+        scoringDefinition: 'STROKES_TO_PAR_TOTAL';
+        /**
+         * To-par total settings: what an unplayed round scores against par.
+         */
+        settings: {
+            /**
+             * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
+             */
+            unplayedRoundToPar: number;
+        };
+    } | {
+        scoringDefinition: 'FINISH_POSITION_POINTS';
+        /**
+         * Finish-position points settings: what each place scores and the "did not finish" value.
+         */
+        settings: {
+            /**
+             * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
+             */
+            places: Array<{
+                /**
+                 * The finishing place, 1 the winner.
+                 */
+                place: number;
+                /**
+                 * What that place scores.
+                 */
+                points: number;
+            }>;
+            /**
+             * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
+             */
+            didNotFinishPoints: number;
+        };
+    } | {
+        scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
+        /**
+         * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
+         */
+        settings: {
+            /**
+             * What a win in the contest's first covered round scores.
+             */
+            pointsPerWin: number;
+            /**
+             * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
+             */
+            roundMultiplier: number;
+            /**
+             * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+             */
+            upsetBonusPerSeed: number;
+        };
+    } | {
+        scoringDefinition: 'CORRECT_PICK';
+        /**
+         * A pick'em's settings; null for a survivor, which scores survival, not points.
+         */
+        settings: {
+            /**
+             * What a correct pick scores; in a confidence pool, times the pick's confidence.
+             */
+            pointsPerWin: number;
+            /**
+             * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+             */
+            pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+        } | null;
+    } | {
+        scoringDefinition: 'SQUARES_PERIOD_WIN';
+    };
+    /**
+     * The teams seated in its covered slots' games, each once, in play order: empty until a game has a team, and for an event of individuals such as a golf round.
+     */
+    teams: Array<{
+        /**
+         * The team (ParticipantDto.id).
+         */
+        participantId: string;
+        /**
+         * Its name.
+         */
+        name: string;
+    }>;
+};
+
+/**
+ * Narrows a league's offerings.
+ */
+export type ListContestOfferingsQuery = {
+    /**
+     * Only this sport league's offerings; omitted, every sport league's.
+     */
+    sportLeagueId?: string;
+};
+
+/**
+ * What a commissioner can make a contest of (#2020).
+ */
+export type ContestOfferingListResponse = {
+    /**
+     * Every offering that can open now or later, soonest first, then in each league's template order.
+     */
+    offerings: Array<{
+        /**
+         * The template (ContestConfigTemplateDto) a contest of the offering is made from.
+         */
+        templateId: string;
+        /**
+         * How an entry in a contest of the offering picks: the template's.
+         */
+        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
+        /**
+         * The sport league whose template and Season it is.
+         */
+        sportLeagueId: string;
+        /**
+         * The Season whose slots it covers: its sport league's current Season.
+         */
+        sportLeagueSeasonId: string;
+        /**
+         * The event a contest of the offering is made on (createContest's sportEventIds): its first covered slot's.
+         */
+        sportEventId: string;
+        /**
+         * The Season slot it starts at, which createContest takes as startingSlotId.
+         */
+        startingSlotId: string;
+        /**
+         * The Season slots a contest of the offering covers, in play order: the ones createContest would cover now.
+         */
+        seasonSlotIds: Array<string>;
+        /**
+         * What it covers, built from the covered slots' names: "Super Bowl", "Weeks 1–18", "Wild Card to Super Bowl". A test slot adds its label.
+         */
+        label: string;
+        /**
+         * The contest name Create contest starts from: the label, then the contest type ("Super Bowl Bracket").
+         */
+        suggestedName: string;
+        /**
+         * The covered slots' earliest start; null until one has its games.
+         */
+        startsAt: string | null;
+        /**
+         * The covered slots' latest end; null until one has its games.
+         */
+        endsAt: string | null;
+        /**
+         * OPEN: a contest of the offering can be created now. NOT_YET: its event is not released or its field is not loaded. An offering that can no longer open is left out.
+         */
+        opening: 'OPEN' | 'NOT_YET';
+        /**
+         * Why it is NOT_YET (EVENT_NOT_RELEASED or FIELD_NOT_LOADED); null when OPEN.
+         */
+        openingReason: 'EVENT_NOT_RELEASED' | 'FIELD_NOT_LOADED' | 'FIELD_NOT_DECIDED' | 'BRACKET_NOT_SET' | 'EVENT_STARTED' | 'NO_GAME_LEFT' | null;
+        /**
+         * The template's scoring, which a contest made from the offering starts with (#2018).
+         */
+        defaultScoring: {
+            scoringDefinition: 'STROKES_TO_PAR_TOTAL';
+            /**
+             * To-par total settings: what an unplayed round scores against par.
+             */
+            settings: {
+                /**
+                 * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
+                 */
+                unplayedRoundToPar: number;
+            };
+        } | {
+            scoringDefinition: 'FINISH_POSITION_POINTS';
+            /**
+             * Finish-position points settings: what each place scores and the "did not finish" value.
+             */
+            settings: {
+                /**
+                 * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
+                 */
+                places: Array<{
+                    /**
+                     * The finishing place, 1 the winner.
+                     */
+                    place: number;
+                    /**
+                     * What that place scores.
+                     */
+                    points: number;
+                }>;
+                /**
+                 * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
+                 */
+                didNotFinishPoints: number;
+            };
+        } | {
+            scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
+            /**
+             * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
+             */
+            settings: {
+                /**
+                 * What a win in the contest's first covered round scores.
+                 */
+                pointsPerWin: number;
+                /**
+                 * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
+                 */
+                roundMultiplier: number;
+                /**
+                 * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+                 */
+                upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * A pick'em's settings; null for a survivor, which scores survival, not points.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+            } | null;
+        } | {
+            scoringDefinition: 'SQUARES_PERIOD_WIN';
+        };
+        /**
+         * The teams seated in its covered slots' games, each once, in play order: empty until a game has a team, and for an event of individuals such as a golf round.
+         */
+        teams: Array<{
+            /**
+             * The team (ParticipantDto.id).
+             */
+            participantId: string;
+            /**
+             * Its name.
+             */
+            name: string;
+        }>;
+    }>;
+    /**
+     * Each event the offerings are made on, once, in the offerings' order, with its next slot still to start.
+     */
+    events: Array<{
+        /**
+         * The event (SportEventDto.id) an offering is made on.
+         */
+        sportEventId: string;
+        /**
+         * The name of its next slot still to start ("Divisional round"); null when none is ahead.
+         */
+        nextSlotName: string | null;
+    }>;
+};
+
+/**
  * One inherited event tier and its participant assignments.
  */
 export type EffectiveTierDto = {
@@ -15306,10 +15747,6 @@ export type ContestManagementDetailDto = {
      * Why "Open to league" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest's cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide. Null when Open would succeed, and for a contest that is no longer a draft.
      */
     openBlockedBy: 'EVENT_STARTED' | 'FIELD_NOT_DECIDED' | null;
-    /**
-     * How much the contest counts toward its cup and the league championship (#841): NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Fixed once the contest is COMPLETED.
-     */
-    cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
     /**
      * When the contest was created.
      */
@@ -16208,10 +16645,6 @@ export type ContestManagementResponse = {
          * Why "Open to league" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest's cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide. Null when Open would succeed, and for a contest that is no longer a draft.
          */
         openBlockedBy: 'EVENT_STARTED' | 'FIELD_NOT_DECIDED' | null;
-        /**
-         * How much the contest counts toward its cup and the league championship (#841): NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Fixed once the contest is COMPLETED.
-         */
-        cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
         /**
          * When the contest was created.
          */
@@ -18464,16 +18897,6 @@ export type ContestCoveredSlotDto = {
 };
 
 /**
- * Request payload for setting how much a contest counts toward its cup and the championship.
- */
-export type SetContestCupWeightRequest = {
-    /**
-     * How much the contest counts toward its cup and the league championship: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all.
-     */
-    cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
-};
-
-/**
  * An entry's status on one covered slot of its contest (#2016): "submit week 6". Pick'em and survivor entries have one per covered slot; every other entry one, for its contest's first covered slot.
  */
 export type ContestEntrySlotDto = {
@@ -18931,6 +19354,10 @@ export type ContestEntryStandingDto = {
      */
     position: number | null;
     /**
+     * Whether another entry shares this place; false while unscored.
+     */
+    tied: boolean;
+    /**
      * Position as shown, "T" prefixed for a tie.
      */
     displayPosition: string | null;
@@ -19383,6 +19810,10 @@ export type ContestLeaderboardResponse = {
          * The entry's rank in the contest by its total, direction-free: 1 is best in every sport. Null while unscored.
          */
         position: number | null;
+        /**
+         * Whether another entry shares this place; false while unscored.
+         */
+        tied: boolean;
         /**
          * Position as shown, "T" prefixed for a tie.
          */
@@ -20067,6 +20498,10 @@ export type ContestEntryPlaceDto = {
      */
     position: number;
     /**
+     * Whether another entry shares this place.
+     */
+    tied: boolean;
+    /**
      * The place as the leaderboard shows it, "T3" when shared.
      */
     displayPosition: string;
@@ -20150,6 +20585,10 @@ export type MyContestEntriesResponse = {
          * The entry's place in its contest as its leaderboard stands, 1 best in every sport; entries level share it.
          */
         position: number;
+        /**
+         * Whether another entry shares this place.
+         */
+        tied: boolean;
         /**
          * The place as the leaderboard shows it, "T3" when shared.
          */
@@ -20615,6 +21054,10 @@ export type SurvivorLeaderboardResponse = {
          */
         position: number;
         /**
+         * Whether another entry shares this place.
+         */
+        tied: boolean;
+        /**
          * The place as shown, "T2" when shared.
          */
         displayPosition: string;
@@ -20754,6 +21197,10 @@ export type PickEmLeaderboardResponse = {
          */
         position: number | null;
         /**
+         * Whether another entry shares this place; false while unplaced.
+         */
+        tied: boolean;
+        /**
          * The place as shown, "T2" when shared.
          */
         displayPosition: string | null;
@@ -20782,6 +21229,10 @@ export type PickEmLeaderboardResponse = {
              * The entry's place in the week: by points, then, once the week's last game is played, by how close its tiebreaker was to that game's total points. Null where points is.
              */
             position: number | null;
+            /**
+             * Whether another entry shares this place; false while unplaced.
+             */
+            tied: boolean;
             /**
              * The place as shown, "T2" when shared.
              */
@@ -20852,6 +21303,10 @@ export type BracketLeaderboardResponse = {
          * The entry's place: by points, then, once the final is played, by how close its tiebreaker was to the final's total points. Entries still level share a place.
          */
         position: number;
+        /**
+         * Whether another entry shares this place.
+         */
+        tied: boolean;
         /**
          * The place as shown, "T2" when shared.
          */
@@ -29382,11 +29837,7 @@ export type CupContestRowDto = {
     status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
     contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
     /**
-     * How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
-     */
-    cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
-    /**
-     * COUNTED: final with places, which earned points. NOT_COUNTED: its weight is not counted. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
+     * COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
      */
     count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT' | 'NOT_FINAL' | 'AFTER_CROWNING';
     /**
@@ -29500,11 +29951,7 @@ export type CupDto = {
         status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
         contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
         /**
-         * How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
-         */
-        cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
-        /**
-         * COUNTED: final with places, which earned points. NOT_COUNTED: its weight is not counted. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
+         * COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
          */
         count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT' | 'NOT_FINAL' | 'AFTER_CROWNING';
         /**
@@ -29623,11 +30070,7 @@ export type CupListResponse = {
             status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
             contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
             /**
-             * How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
-             */
-            cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
-            /**
-             * COUNTED: final with places, which earned points. NOT_COUNTED: its weight is not counted. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
+             * COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
              */
             count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT' | 'NOT_FINAL' | 'AFTER_CROWNING';
             /**
@@ -29747,11 +30190,7 @@ export type CupResponse = {
             status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
             contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
             /**
-             * How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
-             */
-            cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
-            /**
-             * COUNTED: final with places, which earned points. NOT_COUNTED: its weight is not counted. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
+             * COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
              */
             count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT' | 'NOT_FINAL' | 'AFTER_CROWNING';
             /**
@@ -29779,7 +30218,6 @@ export type CupResponse = {
 export type CupSquadContestDto = {
     contestId: string;
     name: string;
-    cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
     /**
      * When it went final (instant).
      */
@@ -29823,7 +30261,6 @@ export type CupSquadPointsDto = {
     contests: Array<{
         contestId: string;
         name: string;
-        cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
         /**
          * When it went final (instant).
          */
@@ -29872,7 +30309,6 @@ export type CupSquadPointsResponse = {
         contests: Array<{
             contestId: string;
             name: string;
-            cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
             /**
              * When it went final (instant).
              */
@@ -29934,10 +30370,6 @@ export type CupProjectedStandingDto = {
 export type CupLiveContestDto = {
     contestId: string;
     name: string;
-    /**
-     * The weight the projection scores it at: its own, until it settles.
-     */
-    cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
 };
 
 /**
@@ -29951,10 +30383,6 @@ export type CupProjectionDto = {
     contests: Array<{
         contestId: string;
         name: string;
-        /**
-         * The weight the projection scores it at: its own, until it settles.
-         */
-        cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
     }>;
     /**
      * Best first, one row per squad the standings show.
@@ -30003,10 +30431,6 @@ export type CupProjectionResponse = {
         contests: Array<{
             contestId: string;
             name: string;
-            /**
-             * The weight the projection scores it at: its own, until it settles.
-             */
-            cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
         }>;
         /**
          * Best first, one row per squad the standings show.
@@ -32738,15 +33162,15 @@ export type ContestResultSummaryDto = {
      */
     completedAt: string;
     /**
-     * Entries ranked in it; 0 when nobody placed.
+     * Entries ranked in it; for a squares contest, every entry in it. 0 when nobody placed.
      */
     rankedEntryCount: number;
     /**
-     * COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled.
+     * COUNTED: squads placed and earned championship points. NOT_COUNTED: its places earn nothing, as the championship profile decides (#2035); not written since cup weights went (#2023). NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes.
      */
-    count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT';
+    count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT' | 'NOT_IN_CHAMPIONSHIP';
     /**
-     * The squads that finished 1st, several on a tie, in name order; empty when nobody placed.
+     * The squads that finished 1st, several on a tie, in name order; empty when nobody placed, and for a squares contest.
      */
     winners: Array<{
         squadId: string;
@@ -32760,7 +33184,7 @@ export type ContestResultSummaryDto = {
         squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
     }>;
     /**
-     * The finish of `finishOf`, else of the squadId filter's squad; null without either, or when that squad did not place in the contest.
+     * The finish of `finishOf`, else of the squadId filter's squad; null without either, when that squad did not place in the contest, and for a squares contest.
      */
     squadFinish: {
         /**
@@ -32780,6 +33204,10 @@ export type ContestResultSummaryDto = {
          */
         points: number;
     } | null;
+    /**
+     * Whether the squad `squadFinish` is for had an entry in the contest, placed or not: a team's Past contests are the ones it entered. False without `finishOf` or the squadId filter.
+     */
+    squadEntered: boolean;
 };
 
 /**
@@ -32802,15 +33230,15 @@ export type ContestResultListResponse = {
          */
         completedAt: string;
         /**
-         * Entries ranked in it; 0 when nobody placed.
+         * Entries ranked in it; for a squares contest, every entry in it. 0 when nobody placed.
          */
         rankedEntryCount: number;
         /**
-         * COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled.
+         * COUNTED: squads placed and earned championship points. NOT_COUNTED: its places earn nothing, as the championship profile decides (#2035); not written since cup weights went (#2023). NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes.
          */
-        count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT';
+        count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT' | 'NOT_IN_CHAMPIONSHIP';
         /**
-         * The squads that finished 1st, several on a tie, in name order; empty when nobody placed.
+         * The squads that finished 1st, several on a tie, in name order; empty when nobody placed, and for a squares contest.
          */
         winners: Array<{
             squadId: string;
@@ -32824,7 +33252,7 @@ export type ContestResultListResponse = {
             squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
         }>;
         /**
-         * The finish of `finishOf`, else of the squadId filter's squad; null without either, or when that squad did not place in the contest.
+         * The finish of `finishOf`, else of the squadId filter's squad; null without either, when that squad did not place in the contest, and for a squares contest.
          */
         squadFinish: {
             /**
@@ -32844,6 +33272,10 @@ export type ContestResultListResponse = {
              */
             points: number;
         } | null;
+        /**
+         * Whether the squad `squadFinish` is for had an entry in the contest, placed or not: a team's Past contests are the ones it entered. False without `finishOf` or the squadId filter.
+         */
+        squadEntered: boolean;
     }>;
 };
 
@@ -36202,7 +36634,7 @@ export type ProviderSyncFindingDto = {
     /**
      * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
      */
-    kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING';
+    kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON';
     /**
      * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
      */
@@ -36246,11 +36678,24 @@ export type ProviderSyncFindingDto = {
      */
     providerValueName: string | null;
     /**
+     * The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`.
+     */
+    providerSeasonPlace: {
+        /**
+         * The part of its season the feed put the games in.
+         */
+        seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+        /**
+         * The feed's own week or round within that season type; null where it places the games by season type alone (a play-in).
+         */
+        place: number | null;
+    } | null;
+    /**
      * The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.
      */
     syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES' | null;
     /**
-     * Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING finding; null for every other kind.
+     * Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING or ROSTER_TEAM_NOT_IN_SEASON finding; null for every other kind.
      */
     participant: {
         id: string;
@@ -36388,7 +36833,7 @@ export type ProviderSyncFindingListResponse = {
         /**
          * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
          */
-        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING';
+        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON';
         /**
          * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
          */
@@ -36432,11 +36877,24 @@ export type ProviderSyncFindingListResponse = {
          */
         providerValueName: string | null;
         /**
+         * The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`.
+         */
+        providerSeasonPlace: {
+            /**
+             * The part of its season the feed put the games in.
+             */
+            seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+            /**
+             * The feed's own week or round within that season type; null where it places the games by season type alone (a play-in).
+             */
+            place: number | null;
+        } | null;
+        /**
          * The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.
          */
         syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES' | null;
         /**
-         * Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING finding; null for every other kind.
+         * Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING or ROSTER_TEAM_NOT_IN_SEASON finding; null for every other kind.
          */
         participant: {
             id: string;
@@ -36509,7 +36967,7 @@ export type ProviderSyncFindingResponse = {
         /**
          * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
          */
-        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING';
+        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON';
         /**
          * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
          */
@@ -36553,11 +37011,24 @@ export type ProviderSyncFindingResponse = {
          */
         providerValueName: string | null;
         /**
+         * The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`.
+         */
+        providerSeasonPlace: {
+            /**
+             * The part of its season the feed put the games in.
+             */
+            seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+            /**
+             * The feed's own week or round within that season type; null where it places the games by season type alone (a play-in).
+             */
+            place: number | null;
+        } | null;
+        /**
          * The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.
          */
         syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES' | null;
         /**
-         * Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING finding; null for every other kind.
+         * Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING or ROSTER_TEAM_NOT_IN_SEASON finding; null for every other kind.
          */
         participant: {
             id: string;
@@ -36767,9 +37238,9 @@ export type CustomerUserDto = {
      */
     isRootAdmin: boolean;
     /**
-     * False for a deactivated account: it is signed out and blocked until reactivated.
+     * Active, inactive (the member left; still signs in to come back) or suspended (locked out until a root admin clears it). Change it with setUserStatus.
      */
-    isActive: boolean;
+    status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
     /**
      * The leagues the user is an active member of, by name. Its length is the user's league count.
      */
@@ -36806,9 +37277,9 @@ export type CustomerUserListResponse = {
          */
         isRootAdmin: boolean;
         /**
-         * False for a deactivated account: it is signed out and blocked until reactivated.
+         * Active, inactive (the member left; still signs in to come back) or suspended (locked out until a root admin clears it). Change it with setUserStatus.
          */
-        isActive: boolean;
+        status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
         /**
          * The leagues the user is an active member of, by name. Its length is the user's league count.
          */
@@ -38442,6 +38913,52 @@ export type EnableUserResponses = {
 };
 
 export type EnableUserResponse = EnableUserResponses[keyof EnableUserResponses];
+
+export type SetUserStatusData = {
+    body: SetUserStatusRequest;
+    path: {
+        /**
+         * `me` for the authenticated caller, or a user id.
+         */
+        userId: string;
+    };
+    query?: never;
+    url: '/api/v1/users/{userId}/status';
+};
+
+export type SetUserStatusErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+};
+
+export type SetUserStatusError = SetUserStatusErrors[keyof SetUserStatusErrors];
+
+export type SetUserStatusResponses = {
+    /**
+     * Single-user response.
+     */
+    200: UserResponse;
+};
+
+export type SetUserStatusResponse = SetUserStatusResponses[keyof SetUserStatusResponses];
 
 export type RevokeUserSessionsData = {
     body?: never;
@@ -40217,7 +40734,7 @@ export type CreateContestErrors = {
      */
     409: ErrorEnvelope;
     /**
-     * The event, format or template cannot make this contest. The event: SPORT_EVENT_NOT_FOUND, SPORT_EVENT_NOT_RELEASED, SPORT_EVENT_FIELD_NOT_LOADED. The cutoff, one code per kind: CONTEST_FIRST_GAME_STARTED (the event has started) or CONTEST_SQUARES_GAME_STARTED (the squares game has kicked off). The format, which follows from the contest type: CONTEST_FORMAT_NOT_ALLOWED (the event does not allow it). The games of a pick'em or survivor contest: CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED, or CONTEST_EVENT_SPREAD_MISSING (a pick'em pool against the spread on a week with a game lacking its spread). CONTEST_SPREAD_NOT_OFFERED: a pick'em pool against the spread from a template whose setup offers no spread (#792, #2016). The contest type: CONTEST_TYPE_NOT_ALLOWED (the event's sport does not offer it). The coverage: CONTEST_COVERAGE_NO_LISTED_SLOT (the events hold none of the slots the template lists), CONTEST_COVERAGE_SLOT_NOT_CHOSEN (a one-slot template lists several of them and no `startingSlotId` chooses one), CONTEST_COVERAGE_SLOT_NOT_COVERABLE (`startingSlotId` is not a listed slot of the events). The configuration: CONTEST_RULES_CONTEST_TYPE_MISMATCH (rules of another contest type than the contest's), CONTEST_TIER_FIELD_OUT_OF_RANGE, CONTEST_BUDGET_FIELD_OUT_OF_RANGE (counted scores above the roster size), CONTEST_CONFIGURATION_INVALID (template missing, inactive, or for another contest type), or CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH (the template is one sport league's own preset and the event belongs to another league; a template with no sport league is offered for every league of its sport).
+     * The event, format or template cannot make this contest. The event: SPORT_EVENT_NOT_FOUND, SPORT_EVENT_NOT_RELEASED, SPORT_EVENT_FIELD_NOT_LOADED. The cutoff, one code per kind: CONTEST_FIRST_GAME_STARTED (the event has started) or CONTEST_SQUARES_GAME_STARTED (the squares game has kicked off). The format, which follows from the contest type: CONTEST_FORMAT_NOT_ALLOWED (the event does not allow it). The games of a pick'em or survivor contest: CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED, or CONTEST_EVENT_SPREAD_MISSING (a pick'em pool against the spread on a week with a game lacking its spread). CONTEST_SPREAD_NOT_OFFERED: a pick'em pool against the spread from a template whose setup offers no spread (#792, #2016). The coverage: CONTEST_COVERAGE_NO_LISTED_SLOT (the events hold none of the slots the template lists), CONTEST_COVERAGE_SLOT_NOT_CHOSEN (a one-slot template lists several of them and no `startingSlotId` chooses one), CONTEST_COVERAGE_SLOT_NOT_COVERABLE (`startingSlotId` is not a listed slot of the events). The configuration: CONTEST_RULES_CONTEST_TYPE_MISMATCH (rules of another contest type than the contest's), CONTEST_TIER_FIELD_OUT_OF_RANGE, CONTEST_BUDGET_FIELD_OUT_OF_RANGE (counted scores above the roster size), CONTEST_CONFIGURATION_INVALID (template missing, inactive, or for another contest type), or CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH (the template is one sport league's own preset and the event belongs to another league; a template with no sport league is offered for every league of its sport).
      */
     422: ErrorEnvelope;
 };
@@ -40370,6 +40887,46 @@ export type GetLeaguePlanUsageResponses = {
 
 export type GetLeaguePlanUsageResponse = GetLeaguePlanUsageResponses[keyof GetLeaguePlanUsageResponses];
 
+export type ListContestOfferingsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * Only this sport league's offerings; omitted, every sport league's.
+         */
+        sportLeagueId?: string;
+    };
+    url: '/api/v1/leagues/{id}/contest-management/offerings';
+};
+
+export type ListContestOfferingsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+};
+
+export type ListContestOfferingsError = ListContestOfferingsErrors[keyof ListContestOfferingsErrors];
+
+export type ListContestOfferingsResponses = {
+    /**
+     * What a commissioner can make a contest of (#2020).
+     */
+    200: ContestOfferingListResponse;
+};
+
+export type ListContestOfferingsResponse = ListContestOfferingsResponses[keyof ListContestOfferingsResponses];
+
 export type GetContestConfigurationData = {
     body?: never;
     path: {
@@ -40490,7 +41047,7 @@ export type OpenContestErrors = {
      */
     409: ErrorEnvelope;
     /**
-     * CONTEST_TIER_FIELD_OUT_OF_RANGE — the stored configuration no longer fits the event's tiers; edit the draft first. CONTEST_RULES_CONTEST_TYPE_MISMATCH or CONTEST_BUDGET_FIELD_OUT_OF_RANGE — stored rules that break their contest type's checks. CONTEST_TYPE_NOT_ALLOWED — the event's sport no longer offers the contest's type.
+     * CONTEST_TIER_FIELD_OUT_OF_RANGE — the stored configuration no longer fits the event's tiers; edit the draft first. CONTEST_RULES_CONTEST_TYPE_MISMATCH or CONTEST_BUDGET_FIELD_OUT_OF_RANGE — stored rules that break their contest type's checks.
      */
     422: ErrorEnvelope;
 };
@@ -40553,50 +41110,6 @@ export type SetContestCoverageResponses = {
 };
 
 export type SetContestCoverageResponse = SetContestCoverageResponses[keyof SetContestCoverageResponses];
-
-export type SetContestCupWeightData = {
-    body: SetContestCupWeightRequest;
-    path: {
-        id: string;
-        contestId: string;
-    };
-    query?: never;
-    url: '/api/v1/leagues/{id}/contest-management/contests/{contestId}/cup-weight';
-};
-
-export type SetContestCupWeightErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    400: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-    /**
-     * CONTEST_NOT_FOUND — no such contest in this league.
-     */
-    404: ErrorEnvelope;
-    /**
-     * CONTEST_FINAL — the contest is COMPLETED, so its weight is fixed.
-     */
-    409: ErrorEnvelope;
-};
-
-export type SetContestCupWeightError = SetContestCupWeightErrors[keyof SetContestCupWeightErrors];
-
-export type SetContestCupWeightResponses = {
-    /**
-     * Managed-contest detail response.
-     */
-    200: ContestManagementResponse;
-};
-
-export type SetContestCupWeightResponse = SetContestCupWeightResponses[keyof SetContestCupWeightResponses];
 
 export type DeleteContestData = {
     body?: never;

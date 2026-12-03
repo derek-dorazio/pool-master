@@ -931,7 +931,9 @@ Contest:
     column holds only proper names ("Majors Cup").
   - Points: a cup reads the league's current points until crowned and freezes them at
     crowning; the Championship uses the same rule, not a per-finish snapshot.
-  - Completion time is `Contest.endsAt` only; the finish row doesn't copy it. History lists
+  - A finish's settled time is its contest's `Contest.settledAt` (when it went final); the
+    finish row doesn't copy it (20b). The year's contest list dates a contest by `endsAt`,
+    or `settledAt` where it has no end. History lists
     a contest under its `championshipYear` everywhere (the drill-down's calendar-year window
     goes), so an NFL 2025 contest settling in February stays in 2025.
   - The clock never decides a year: the ~20 `championshipYear(now)` call sites and the

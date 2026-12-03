@@ -15,6 +15,8 @@ import {
   type ProviderSyncFindingSeverity,
   type ProviderSyncFindingStatusChange,
   type ProviderSyncFindingSubject,
+  type ProviderSeasonPlace,
+  type ProviderSeasonType,
 } from '@poolmaster/shared/domain';
 
 const FINDING_INCLUDE = {
@@ -145,9 +147,12 @@ function openWhere(filter: ProviderSyncFindingResolveFilter): Prisma.ProviderSyn
 async function raiseIn(tx: Prisma.TransactionClient, raises: readonly ProviderSyncFindingRaise[], seenAt: Date): Promise<ProviderSyncFindingOpened[]> {
   const existing = await tx.providerSyncFinding.findMany({
     where: { OR: raises.map(subjectWhere) },
-    select: { id: true, kind: true, sportLeagueId: true, sportEventId: true, providerId: true, providerValue: true, syncKind: true, participantId: true, seasonSlotId: true, status: true },
+    select: {
+      id: true, kind: true, sportLeagueId: true, sportEventId: true, providerId: true, providerValue: true, providerSeasonType: true, providerPlace: true,
+      syncKind: true, participantId: true, seasonSlotId: true, status: true,
+    },
   });
-  const existingByKey = new Map(existing.map((row) => [subjectKey(row), row]));
+  const existingByKey = new Map(existing.map((row) => [subjectKey({ ...row, providerSeasonPlace: seasonPlaceOfRow(row) }), row]));
   const fresh = raises.filter((raise) => !existingByKey.has(subjectKey(raise)));
   const created = fresh.length === 0 ? [] : await tx.providerSyncFinding.createManyAndReturn({
     data: fresh.map((raise) => ({
@@ -159,6 +164,7 @@ async function raiseIn(tx: Prisma.TransactionClient, raises: readonly ProviderSy
       providerId: raise.providerId,
       providerValue: raise.providerValue,
       providerValueName: raise.providerValueName,
+      ...seasonPlaceColumnsOf(raise),
       syncKind: raise.syncKind ?? null,
       ...ownSubjectOf(raise),
       syncRunId: raise.syncRunId ?? null,
@@ -217,9 +223,21 @@ function subjectWhere(subject: ProviderSyncFindingSubject): Prisma.ProviderSyncF
     sportEventId: subject.sportEventId,
     providerId: subject.providerId,
     providerValue: subject.providerValue,
+    ...seasonPlaceColumnsOf(subject),
     syncKind: subject.syncKind ?? null,
     ...ownSubjectOf(subject),
   };
+}
+
+/** A subject's season place as the row's typed columns, null where it names none (#2442). */
+function seasonPlaceColumnsOf(subject: ProviderSyncFindingSubject): { providerSeasonType: ProviderSeasonType | null; providerPlace: number | null } {
+  const place = subject.providerSeasonPlace ?? null;
+  return { providerSeasonType: place?.seasonType ?? null, providerPlace: place?.place ?? null };
+}
+
+/** A row's season place, from its typed columns; null where it has no season type. */
+function seasonPlaceOfRow(row: { providerSeasonType: ProviderSeasonType | null; providerPlace: number | null }): ProviderSeasonPlace | null {
+  return row.providerSeasonType === null ? null : { seasonType: row.providerSeasonType, place: row.providerPlace };
 }
 
 /** A subject's own-row columns, null where it names none, as the row stores them. */
@@ -231,7 +249,8 @@ function ownSubjectOf(subject: ProviderSyncFindingSubject): { participantId: str
 function subjectKey(subject: ProviderSyncFindingSubject): string {
   const own = ownSubjectOf(subject);
   return JSON.stringify([
-    subject.kind, subject.sportLeagueId, subject.sportEventId, subject.providerId, subject.providerValue, subject.syncKind ?? null,
+    subject.kind, subject.sportLeagueId, subject.sportEventId, subject.providerId, subject.providerValue,
+    subject.providerSeasonPlace?.seasonType ?? null, subject.providerSeasonPlace?.place ?? null, subject.syncKind ?? null,
     own.participantId, own.seasonSlotId,
   ]);
 }
@@ -251,6 +270,7 @@ function toFinding(row: FindingRow): ProviderSyncFinding {
     provider: row.provider,
     providerValue: row.providerValue,
     providerValueName: row.providerValueName,
+    providerSeasonPlace: seasonPlaceOfRow(row),
     syncKind: row.syncKind,
     participant: row.participant,
     seasonSlot: row.seasonSlot === null ? null : {

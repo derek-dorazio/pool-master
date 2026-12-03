@@ -166,7 +166,7 @@ function ChampionshipSettingsForm({ league }: { league: LeagueDto }) {
       </FormSection>
 
       <FormSection
-        help={`What each finishing place earns in the championship and in every sports league cup. ${scale === CupPointsScale.FIELD_BEATEN ? `The preview is a contest of ${POINTS_PREVIEW_FIELD} entries. ` : ''}Bonus contests earn x1.5 and double contests x2. Squads tied on a place share its points.`}
+        help={`What each finishing place earns in the championship and in every sports league cup. ${scale === CupPointsScale.FIELD_BEATEN ? `The preview is a contest of ${POINTS_PREVIEW_FIELD} entries. ` : ''}Every contest counts the same. Squads tied on a place share its points.`}
         testId="edit-championships-points-section"
         title="Points table"
       >

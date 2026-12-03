@@ -20,6 +20,7 @@ import type {
   UserRepository,
 } from '@poolmaster/shared/db';
 import {
+  isActiveAccount,
   type Contest,
   formatSpread,
   type League,
@@ -203,7 +204,7 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
     if (!league) return null;
     const userIds = [...new Set(memberships.map((membership) => membership.userId))];
     const users = userIds.length === 0 ? [] : await this.deps.users.findByIds(userIds);
-    const activeUserById = new Map(users.filter((user) => user.isActive).map((user) => [user.id, user]));
+    const activeUserById = new Map(users.filter(isActiveAccount).map((user) => [user.id, user]));
     const ownersBySquad = new Map<string, User[]>();
     for (const membership of memberships) {
       const user = activeUserById.get(membership.userId);

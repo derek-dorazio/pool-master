@@ -121,7 +121,7 @@ describe('cup view', () => {
   });
 
   it('has a projection only for an open cup with a counted contest live, not one whose live contest is not counted or a crowned one', () => {
-    const notCountedLive = buildCup({ contests: [buildCupContest({ status: 'ACTIVE', count: 'NOT_COUNTED', cupWeight: 'NOT_COUNTED', completedAt: null })] });
+    const notCountedLive = buildCup({ contests: [buildCupContest({ status: 'ACTIVE', count: 'NOT_COUNTED', completedAt: null })] });
     const crowned = buildCup({ ...buildRunningCup(), status: 'CROWNED', crownedAt: '2026-09-01T00:00:00.000Z' });
 
     expect([hasLiveContest(buildRunningCup()), hasLiveContest(notCountedLive), hasLiveContest(crowned)]).toEqual([true, false, false]);
@@ -130,11 +130,11 @@ describe('cup view', () => {
   it('shows a projected place with its points, and names every live contest the projection counts', () => {
     const projection = buildRunningCupProjection();
 
-    expect(formatProjectedStanding({ position: 2, displayPosition: 'T2', points: 725 }, 'en-US')).toBe('T2 · 72.5');
-    expect(formatProjectedStanding({ position: 3, displayPosition: '3', points: 2000 }, 'en-US')).toBe('3rd · 200');
+    expect(formatProjectedStanding({ position: 2, tied: true, points: 725 }, 'en-US')).toBe('T2 · 72.5');
+    expect(formatProjectedStanding({ position: 3, tied: false, points: 2000 }, 'en-US')).toBe('3rd · 200');
     expect(describeProjection({
       ...projection,
-      contests: [...projection.contests, { contestId: 'contest-5', name: 'Wyndham Budget', cupWeight: 'BONUS' }],
+      contests: [...projection.contests, { contestId: 'contest-5', name: 'Wyndham Budget' }],
     })).toBe('The greyed column shows where each team would stand if Tour Championship Tiers and Wyndham Budget ended now.');
   });
 

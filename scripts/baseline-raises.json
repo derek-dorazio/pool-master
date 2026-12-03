@@ -2,6 +2,12 @@
   "$comment": "The one sanctioned way to raise a rule-scanner baseline, for a PR that makes a scanner stricter: one entry per raised baseline entry, { file, key, now, reason }. rules:check:baseline-ratchet lets that exact count through, and the reviewer sees it in the diff. Delete the entry once the baseline is back at or below its base. See rules/react-ui-rules.md §5 Shared-Component and Helper Adoption Gate.",
   "raises": [
     {
+      "file": "eslint-rules/raw-sql-baseline.json",
+      "key": "packages/core-api/src/adapters/prisma-league-membership-repository.ts",
+      "now": 1,
+      "reason": "#2409: the league row lock the last-commissioner rule takes inside the write's transaction; Prisma has no row locks"
+    },
+    {
       "file": "scripts/retired-names.json",
       "key": "clearEventMatchResult",
       "now": 0,
@@ -234,6 +240,12 @@
       "key": "holdsGame",
       "now": 0,
       "reason": "retired by #2007"
+    },
+    {
+      "file": "scripts/dead-exports.json",
+      "key": "own:packages/shared/dto/contest-management.dto.ts",
+      "now": 14,
+      "reason": "#2020: ContestOfferingListResponseSchema is exported for the offerings contract verification and query-scaling tests, as the file's other response schemas are"
     },
     {
       "file": "scripts/dead-exports.json",
@@ -2186,6 +2198,30 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "CONTEST_TYPE_NOT_ALLOWED",
+      "now": 0,
+      "reason": "retired by #2020"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "sportAllowsContestType",
+      "now": 0,
+      "reason": "retired by #2020 (19.3a)"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "suggestContestName",
+      "now": 0,
+      "reason": "retired by #2020 (19.3b)"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "isWeekEvent",
+      "now": 0,
+      "reason": "retired by #2020 (19.4)"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "AGAINST_THE_SPREAD_HINT",
       "now": 0,
       "reason": "retired by #2018"
@@ -2277,6 +2313,18 @@
     {
       "file": "scripts/retired-names.json",
       "key": "teamsPathOf",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "pgaTournaments",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "pgaPlayers",
       "now": 0,
       "reason": "retired by #2442"
     },
@@ -2375,6 +2423,96 @@
       "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-mapping.ts",
       "now": 12,
       "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "gameSlotCodeOf",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "codePlaysByBracket",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "slotCodes",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "slotCode",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CodedSlotPlay",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toNflCodedGame",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PLAY_IN_CODE",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "playInGames",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "cupWeight",
+      "now": 0,
+      "reason": "retired by #2023"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CUP_WEIGHT_COPY",
+      "now": 0,
+      "reason": "retired by #2023"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CUP_WEIGHT_LABELS",
+      "now": 0,
+      "reason": "retired by #2023"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SetContestCupWeightRequest",
+      "now": 0,
+      "reason": "retired by #2023"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "setContestCupWeight",
+      "now": 0,
+      "reason": "retired by #2023"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "EditContestCupWeightPage",
+      "now": 0,
+      "reason": "retired by #2023"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "buildLeagueAdminContestCupWeightPath",
+      "now": 0,
+      "reason": "retired by #2023"
     }
   ]
 }

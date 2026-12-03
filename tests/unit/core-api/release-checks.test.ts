@@ -12,6 +12,7 @@ import {
   ReleaseCheckKey,
   SeasonSlotStatus,
   SlotPairing,
+  slotToStartNext,
   SportEventStatus,
   type ReleaseCheck,
 } from '@poolmaster/shared/domain';
@@ -267,5 +268,19 @@ describe('nextSlotToStart (#2049)', () => {
 
   it('is null for an event with every slot started', () => {
     expect(nextSlotToStart([slot(SeasonSlotStatus.COMPLETED, new Date(NOW.getTime() - DAY))], event, NOW)).toBeNull();
+  });
+});
+
+describe('slotToStartNext (#2020)', () => {
+  const event = { status: SportEventStatus.SCHEDULED, startDate: new Date(NOW.getTime() + DAY) };
+  const slot = (key: string, startsAt: Date | null) => ({ key, status: SeasonSlotStatus.SCHEDULED, startsAt, isTestData: false });
+
+  it('is the slot itself that starts earliest, and the first given of two starting together', () => {
+    const together = new Date(NOW.getTime() + 2 * DAY);
+    expect(slotToStartNext([slot('later', new Date(NOW.getTime() + 4 * DAY)), slot('first', together), slot('second', together)], event, NOW)?.key).toBe('first');
+  });
+
+  it('is null with no slot ahead', () => {
+    expect(slotToStartNext([slot('unscheduled', null)], event, NOW)).toBeNull();
   });
 });

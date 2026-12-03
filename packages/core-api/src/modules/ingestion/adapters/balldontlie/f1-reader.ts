@@ -26,11 +26,19 @@ import {
   toF1Event,
   toRaceSessionUpdates,
 } from './f1-mapping';
-import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
+
+/** The endpoints a race series is read from: its league's row of the vendor's paths, handed in by the adapter (#2442). */
+export interface RaceLeaguePaths {
+  readonly events: string;
+  readonly sessions: string;
+  readonly sessionResults: string;
+  readonly driverStandings: string;
+  readonly drivers: string;
+}
 
 export class F1Reader {
   /** `sport` is the league's Provider league row's (#2442). */
-  constructor(private readonly client: BalldontlieClient, private readonly sport: Sport) {}
+  constructor(private readonly client: BalldontlieClient, private readonly sport: Sport, private readonly paths: RaceLeaguePaths) {}
 
   /**
    * One season's Grand Prix weekends, the season the events sync asks for by its Season's id
@@ -38,7 +46,7 @@ export class F1Reader {
    * vendor lists for it, read in one paged request.
    */
   async seasonEvents(season: number): Promise<SportEvent[]> {
-    const events = (await this.client.getAllPages(BALLDONTLIE_PATHS.f1.events, { season }, f1EventListSchema)).filter(isSchedulableF1Event);
+    const events = (await this.client.getAllPages(this.paths.events, { season }, f1EventListSchema)).filter(isSchedulableF1Event);
     const sessions = await this.sessionsOf(events.map((event) => event.id));
     return events.map((event) => toF1Event(this.sport, event, sessions.filter((session) => session.event.id === event.id)));
   }
@@ -48,7 +56,7 @@ export class F1Reader {
    * the new one has no standings yet. Null when the vendor has no such weekend.
    */
   async eventDetails(eventId: number): Promise<SportEventDetail | null> {
-    const page = await this.client.get(BALLDONTLIE_PATHS.f1.events, { 'event_ids[]': [eventId] }, f1EventListSchema);
+    const page = await this.client.get(this.paths.events, { 'event_ids[]': [eventId] }, f1EventListSchema);
     const event = page.data.find((each) => each.id === eventId);
     if (event === undefined || !isSchedulableF1Event(event)) return null;
     const [sessions, standings] = await Promise.all([this.sessionsOf([eventId]), this.standingsFor(event.season)]);
@@ -60,7 +68,7 @@ export class F1Reader {
 
   /** Every driver the vendor lists. */
   async drivers(): Promise<ProviderParticipant[]> {
-    const drivers = await this.client.getAllPages(BALLDONTLIE_PATHS.f1.drivers, {}, f1DriverListSchema);
+    const drivers = await this.client.getAllPages(this.paths.drivers, {}, f1DriverListSchema);
     return drivers.map((driver) => toF1Driver(this.sport, driver));
   }
 
@@ -69,18 +77,18 @@ export class F1Reader {
     const sessions = await this.sessionsOf([eventId]);
     const results = sessions.length === 0
       ? []
-      : await this.client.getAllPages(BALLDONTLIE_PATHS.f1.sessionResults, { 'session_ids[]': sessions.map((session) => session.id) }, f1SessionResultListSchema);
+      : await this.client.getAllPages(this.paths.sessionResults, { 'session_ids[]': sessions.map((session) => session.id) }, f1SessionResultListSchema);
     return { category: 'RACE', externalEventId: String(eventId), sessions: toRaceSessionUpdates(sessions, results) };
   }
 
   private async sessionsOf(eventIds: readonly number[]): Promise<F1Session[]> {
     if (eventIds.length === 0) return [];
-    return this.client.getAllPages(BALLDONTLIE_PATHS.f1.sessions, { 'event_ids[]': [...eventIds] }, f1SessionListSchema);
+    return this.client.getAllPages(this.paths.sessions, { 'event_ids[]': [...eventIds] }, f1SessionListSchema);
   }
 
   private async standingsFor(season: number): Promise<F1DriverStanding[]> {
-    const current = await this.client.getAllPages(BALLDONTLIE_PATHS.f1.driverStandings, { season }, f1DriverStandingListSchema);
+    const current = await this.client.getAllPages(this.paths.driverStandings, { season }, f1DriverStandingListSchema);
     if (current.length > 0) return current;
-    return this.client.getAllPages(BALLDONTLIE_PATHS.f1.driverStandings, { season: season - 1 }, f1DriverStandingListSchema);
+    return this.client.getAllPages(this.paths.driverStandings, { season: season - 1 }, f1DriverStandingListSchema);
   }
 }

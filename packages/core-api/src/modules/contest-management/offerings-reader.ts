@@ -1,0 +1,54 @@
+/**
+ * Reads a league's offerings (#2020): the one read behind List offerings and the commissioner
+ * notices, so what a commissioner is told of and what Create contest offers cannot differ.
+ */
+import type { ContestConfigTemplate, SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
+import type { ContestConfigTemplateRepository, CurrentSeasonSlot, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import { offeringEventsOf, offeringsOf, type ContestOffering, type OfferingEvent } from './offerings';
+import type { ContestCreateSportEventReader } from './service';
+
+export interface ContestOfferingsReaderDeps {
+  templates: Pick<ContestConfigTemplateRepository, 'list'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'findCurrentSeasonSlots' | 'findEventSlotTeams'>;
+  sportEvents: Pick<ContestCreateSportEventReader, 'findByIds' | 'findSlots'>;
+  now?: () => Date;
+}
+
+/** The offerings, their events' next slots, and what they were made from. */
+export interface ContestOfferingsRead {
+  offerings: ContestOffering[];
+  events: OfferingEvent[];
+  /** The active templates read, in their order: an offering names its template by id. */
+  templates: ContestConfigTemplate[];
+  /** The current Season slots the templates list, each with its competition and event. */
+  seasonSlots: CurrentSeasonSlot[];
+}
+
+export class ContestOfferingsReader {
+  private readonly now: () => Date;
+
+  constructor(private readonly deps: ContestOfferingsReaderDeps) {
+    this.now = deps.now ?? (() => new Date());
+  }
+
+  /**
+   * Every active template, of one sport league or all, with the slots of its league's current
+   * Season a contest of it would cover (`offeringsOf`) and the teams seated in them, and each of
+   * their events' next slot to start (`offeringEventsOf`). Five reads, however many templates,
+   * slots and events: the templates, their slots in the current Seasons, those slots' events, the
+   * events' own slots and the slots' teams. Offered as of `now`, the reader's clock by default; a
+   * sweep passes its own.
+   */
+  async read(input: { sportLeagueId?: string; now?: Date }): Promise<ContestOfferingsRead> {
+    const templates = await this.deps.templates.list({ active: true, ...(input.sportLeagueId !== undefined && { sportLeagueId: input.sportLeagueId }) });
+    const seasonSlots = await this.deps.seasons.findCurrentSeasonSlots([...new Set(templates.flatMap((template) => template.slots.map((slot) => slot.id)))]);
+    const sportEventIds = [...new Set(seasonSlots.flatMap((row) => (row.sportEventId === null ? [] : [row.sportEventId])))];
+    const events = sportEventIds.length === 0 ? [] : await this.deps.sportEvents.findByIds(sportEventIds);
+    const eventSlots = sportEventIds.length === 0 ? new Map<string, SportLeagueSeasonSlot[]>() : await this.deps.sportEvents.findSlots(sportEventIds);
+    const teams = await this.deps.seasons.findEventSlotTeams(sportEventIds);
+    const eventsById = new Map(events.map((event) => [event.id, event]));
+    const now = input.now ?? this.now();
+    const offerings = offeringsOf(templates, seasonSlots, eventsById, teams, now);
+    return { offerings, events: offeringEventsOf(offerings, eventSlots, eventsById, now), templates, seasonSlots };
+  }
+}

@@ -63,8 +63,10 @@ no seed, so a sport seeded by odds needs only its odds before pricing.
    Reusing a family is the normal case and needs no new tables. A **new** family is a model
    change and a much larger slice: stop and confirm with the user.
 2. **Participant type.** Individual or team.
-3. **Contest types.** List the ones the sport offers in its definition's `contestTypes`;
-   contest create refuses any other. What fits follows the scoring family:
+3. **Contest types.** A sport league offers the contest types of its active templates, and
+   nothing else: seed a template for each type it offers. The API answers a league's and a
+   sport's offered types from those rows; the registry lists none. What fits follows the scoring
+   family:
    - Every sport: the roster picks, `TIERED`, `BUDGET_PICK` and `RANDOM_DRAW`.
    - A sport played in games (head to head) can add the prediction types: `BRACKET`, a knockout
      bracket pool, picked from the first round to the final before it starts; `PICK_EM`, the winner of every game of each week,
@@ -87,7 +89,8 @@ no seed, so a sport seeded by odds needs only its odds before pricing.
    `scripts/check-balldontlie-league-names.mjs`, in the same PR as its `provider_league` row, or
    that scanner cannot see the league's name in the adapter. Its endpoint paths are one row of
    `BALLDONTLIE_PATHS` (`balldontlie-endpoints.ts`), under its code; no other adapter file
-   spells a path.
+   spells a path, and the adapter hands the league's reader that row, so its reader and mapping
+   never name the code.
 5. **Vocabulary.** Check `rules/domain-model-concepts.md` §2 *Vocabulary* so product terms
    keep their meaning.
 
@@ -123,8 +126,10 @@ In order:
    quarters, nine innings, eighteen holes; both null for a race). Weeks go to the longest
    season the league plays. An open phase (golf, tennis, racing) has one `TOURNAMENT` slot per recurring tournament. A
    synced league gives each slot it syncs a `SportLeagueCompetitionSlotProviderMapping` on its
-   `SportLeagueProviderMapping`: `PROVIDER_CODE` with the code its adapter reduces a game to
-   (`REG:<week>`, `POST:<the round's place in the postseason, first round 1>`),
+   `SportLeagueProviderMapping`: `SEASON_PLACE` with the season type and place its adapter
+   reduces a game to (`REGULAR_SEASON` and the week, `POSTSEASON` and the round's place in the
+   postseason, first round 1, `PLAY_IN` with no place), which also decides the season types the
+   league's games are asked for; `PROVIDER_CODE` with a vendor id;
    `NAME_PATTERN` with the normalized tournament name, or `CALENDAR_WEEK` for a daily
    league's weeks. Mappings are inclusion only: a slot with none is never synced. The same
    migration sets the league's `timeZone` (the IANA zone its calendar weeks break in) and adds

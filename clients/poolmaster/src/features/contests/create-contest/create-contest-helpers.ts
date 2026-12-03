@@ -5,7 +5,6 @@ import type { CreateContestRequest } from '@poolmaster/shared/dto';
 import {
   ContestType,
   Sport,
-  type SportDefinition,
   type SportNoun,
   ScoringDefinition,
 } from '@poolmaster/shared/domain';
@@ -56,11 +55,11 @@ export const FORMAT_CHOICES: Record<CreatableContestType, { describe: (participa
 };
 
 /**
- * The formats a sport's contests may use, in its definition's order: those whose entries have a
- * screen to pick on here.
+ * The formats a sport's contests may use, in the order the API lists its offered contest types
+ * (#2020): those whose entries have a screen to pick on here.
  */
-export function formatChoicesFor(sport: SportDefinition) {
-  return sport.contestTypes
+export function formatChoicesFor(contestTypes: readonly ContestType[]) {
+  return contestTypes
     .filter(hasWebEntryScreen)
     .map((contestType) => ({ contestType, ...FORMAT_CHOICES[contestType] }));
 }
@@ -89,6 +88,8 @@ export const createContestFormSchema = z.object({
   sportEventId: z.string().min(1, 'Choose an event for the contest.'),
   /** The game a squares contest is played on (#711); empty for every other format. */
   sportEventRoundMatchGameId: z.string(),
+  /** The Season slot the chosen offering starts at (#2020), when its setup can start at more than one; empty for the first. */
+  startingSlotId: z.string(),
   upsetBonusPerSeed: z.string(),
 });
 

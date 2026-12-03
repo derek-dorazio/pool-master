@@ -1,5 +1,6 @@
 import {
   countParticipants,
+  formatContestTypeName,
   getSportDefinition,
   pluralize,
   ContestType,
@@ -7,6 +8,7 @@ import {
   type SportDefinition,
   sportVocabulary,
 } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/shared/display-strings';
 import { Link } from 'react-router';
 import type { SportEventDto } from '@/lib/api';
 import { buildLeagueAdminPlanPath } from '@/features/leagues/league-routing';
@@ -74,20 +76,32 @@ function SportPicker({ onChange, sports, value }: { onChange: (sport: Sport) => 
   );
 }
 
+/** An event under way, and its next slot still to start when the API names one: "Under way · Super Bowl next". */
+function underWayLabel(nextSlotName: string | null | undefined) {
+  return nextSlotName ? displayString('word.underWayNext', { slot: nextSlotName }) : displayString('word.underWay');
+}
+
 /**
- * The events of the chosen sport a contest can be created on, soonest first, one card each. A
- * knockout under way, offered for a second-chance bracket, says so in place of when it starts.
+ * The events of the chosen sport a contest can be created on, soonest first, one card each, with
+ * the formats that can still open on it (#2020). An event under way says so, and which slot is
+ * next, in place of when it starts.
  */
 function EventChoices({
+  eventFormats,
   events,
   lockedEventIds,
+  nextSlotNames,
   onSelect,
   selectedEventId,
   sport,
 }: {
+  /** Each event's formats that can open on it now, from the league's offerings. */
+  eventFormats: ReadonlyMap<string, readonly ContestType[]>;
   events: readonly SportEventDto[];
   /** Events the league's plan does not let it start a contest on (#947), shown but not chosen. */
   lockedEventIds: readonly string[];
+  /** Each event's next slot still to start, as the API names it. */
+  nextSlotNames: ReadonlyMap<string, string | null>;
   onSelect: (eventId: string) => void;
   selectedEventId: string;
   sport: SportDefinition;
@@ -115,8 +129,11 @@ function EventChoices({
                 {' · '}
                 {pluralize(event.tierCount, 'tier')}
               </Text>
+              <Text className="block" data-testid={`contest-event-${event.id}-formats`} variant="caption">
+                {(eventFormats.get(event.id) ?? []).map(formatContestTypeName).join(' · ')}
+              </Text>
             </span>
-            <Chip>{isLocked ? 'Not in your plan' : event.contestEligible ? formatStartsIn(event.startDate) : 'Under way'}</Chip>
+            <Chip>{isLocked ? 'Not in your plan' : event.contestEligible ? formatStartsIn(event.startDate) : underWayLabel(nextSlotNames.get(event.id))}</Chip>
           </ChoiceCard>
         );
       })}
@@ -130,9 +147,11 @@ function EventChoices({
  */
 export function CreateContestEventSection({
   contestEvents,
+  eventFormats,
   eventsQuery,
   leagueCode,
   lockedEventIds,
+  nextSlotNames,
   onChooseEvent,
   onSelectSport,
   onSquaresGameChange,
@@ -148,9 +167,13 @@ export function CreateContestEventSection({
   squaresGames,
 }: {
   contestEvents: readonly SportEventDto[];
+  /** Each event's formats that can open on it now, from the league's offerings (#2020). */
+  eventFormats: ReadonlyMap<string, readonly ContestType[]>;
   eventsQuery: { isError: boolean; isLoading: boolean; refetch: () => unknown };
   leagueCode: string;
   lockedEventIds: readonly string[];
+  /** Each event's next slot still to start, as the API names it. */
+  nextSlotNames: ReadonlyMap<string, string | null>;
   onChooseEvent: (eventId: string) => void;
   onSelectSport: (sport: Sport) => void;
   onSquaresGameChange: (sportEventRoundMatchGameId: string) => void;
@@ -192,8 +215,10 @@ export function CreateContestEventSection({
         </Notice>
       ) : (
         <EventChoices
+          eventFormats={eventFormats}
           events={contestEvents}
           lockedEventIds={lockedEventIds}
+          nextSlotNames={nextSlotNames}
           onSelect={onChooseEvent}
           selectedEventId={sportEventId}
           sport={sportDefinition}

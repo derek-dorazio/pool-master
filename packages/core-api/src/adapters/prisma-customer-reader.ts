@@ -43,7 +43,7 @@ export class PrismaCustomerReader implements CustomerReader {
       this.prisma.user.findMany({
         select: {
           id: true, email: true, username: true, firstName: true, lastName: true,
-          isRootAdmin: true, isActive: true, createdAt: true, lastSignInAt: true,
+          isRootAdmin: true, status: true, createdAt: true, lastSignInAt: true,
         },
         orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { email: 'asc' }],
       }),

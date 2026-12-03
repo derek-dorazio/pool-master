@@ -25,6 +25,7 @@ import { createCupService } from '../cups/wiring';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import type { ContestOpeningReader } from './contest-opening';
 import { createBatchedContestOpeningReader, createContestSportEventReader } from './contest-sport-event-reader';
+import { ContestOfferingsReader } from './offerings-reader';
 import { ContestManagementService } from './service';
 
 export function createContestManagementService(
@@ -76,5 +77,24 @@ export function createContestOpeningReader(prisma: PrismaClient): ContestOpening
     valuations: new PrismaSportEventSlotParticipantValuationRepository(prisma),
     matches: new PrismaSportEventRoundMatchRepository(prisma),
     rounds: new PrismaSportEventRoundRepository(prisma),
+  });
+}
+
+/**
+ * The one read of the leagues' offerings (#2020), for a caller outside the service: the commissioner
+ * notices are about the offerings Create contest offers, read the same way.
+ */
+export function createContestOfferingsReader(prisma: PrismaClient): ContestOfferingsReader {
+  return new ContestOfferingsReader({
+    templates: new PrismaContestConfigTemplateRepository(prisma),
+    seasons: new PrismaSportLeagueSeasonRepository(prisma),
+    sportEvents: createContestSportEventReader({
+      sportEvents: new PrismaSportEventRepository(prisma),
+      field: new PrismaSportEventParticipantRepository(prisma),
+      tiers: new PrismaSportEventSlotTierRepository(prisma),
+      valuations: new PrismaSportEventSlotParticipantValuationRepository(prisma),
+      matches: new PrismaSportEventRoundMatchRepository(prisma),
+      rounds: new PrismaSportEventRoundRepository(prisma),
+    }),
   });
 }

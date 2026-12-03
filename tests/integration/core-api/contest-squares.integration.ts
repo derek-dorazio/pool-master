@@ -50,7 +50,7 @@ async function seedSquaresContest(): Promise<SquaresFixture> {
   const suffix = randomUUID().slice(0, 8);
 
   const user = await prisma.user.create({
-    data: { email: `squares-${suffix}@integration.test`, username: `squares-${suffix}`, firstName: 'Squares', lastName: 'Commissioner', isActive: true },
+    data: { email: `squares-${suffix}@integration.test`, username: `squares-${suffix}`, firstName: 'Squares', lastName: 'Commissioner', status: 'ACTIVE' },
   });
   const league = await prisma.league.create({
     data: { cupName: 'Test Cup', leagueCode: `SQR${suffix.toUpperCase()}`, name: `Squares League ${suffix}`, iconKey: 'TROPHY' },

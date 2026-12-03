@@ -26,6 +26,7 @@ are covered by the `sports/` row, not one row each.
 | Sports, their scoring family, vocabulary and league nouns | `sports/` (`sports/registry.ts` and its neighbours) | `getSportDefinition`, `sportLeagueDefinitionOf`, `sportVocabulary`, `sportLeagueNounOf` |
 | Finding the row for a sport | `sport-rows.ts` | `findSportRow` |
 | URL segments | `url-segment.ts` | `isUrlSegment` |
+| An account's status: whether it is active (A9), and who may move it to which status | `user-status.ts` | `isActiveAccount`, `isSuspendedAccount`, `userStatusMoveAllowed`; never a status comparison in core-api (the web app reads `status` off the DTO) |
 | A league's structure (phase and slot definitions) in order | `sport-league-structure.ts` | `orderSportLeagueStructure`, `compareSlotDefinitions` |
 | Seasons: the current Season, which to sync, event dates from slots | `sport-league-seasons.ts` | `currentSeasonOf`, `seasonsToSync`, `eventDatesFromSlots` |
 | A slot's periods (quarters, innings) | `slot-periods.ts` | `slotPeriodsOf` |
@@ -59,13 +60,14 @@ are covered by the `sports/` row, not one row each.
 | Contest rules in words (app and email alike) | `contest-rules-text.ts` | `formatContestRules` |
 | Contest scoring settings, score order and ranking | `contest-scoring.ts` | `knockoutRoundPoints`, `isParticipantScoring`, `contestScoringBounds`, `compareScores`, `rankSortedScores` |
 | Which contest formats fit a league and an event | `contest-validity.ts` | `isContestFormatValidForEvent`, `contestFormatForContestType` |
-| A template's coverage and the slots a contest covers | `template-coverage.ts` | `resolveCoveredSeasonSlots`, `templateCoverageProblem`, `isWeekEvent` |
+| A template's coverage and the slots a contest covers | `template-coverage.ts` | `resolveCoveredSeasonSlots`, `templateCoverageProblem`, `firstWeekSlotIds` |
 | A contest's events and an entry's status per slot | `contest-events.ts` | `contestEntrySlotStatus`, `hasSubmittedAnySlot` |
 | The entry slot a covered slot is picked on: its own for a week of pick'em or survivor, the contest's one otherwise (18.A0) | `contest-events.ts` | `entrySlotOfCoveredSlot`, `entryOnlySlotOf`, `entrySlotScope` |
 | The current covered slot | `current-covered-slot.ts` | `currentCoveredSlot` |
 | Contests on one event (root admin) | `sport-event-contests.ts` | |
 | Squares grid, scoring moments and winners | `squares.ts` | `squaresWinners` |
 | Cup and championship points | `cup-points.ts` | `cupFinishPoints`, `rankCupTallies` |
+| Whether a place is shared (`tied`), on a ranked tally or on any board's rows | `cup-points.ts` | `markSharedPlaces`, over every placed row (`rankTallies` marks through it); screens and emails read `tied`, never a "T" in the display position (#2022) |
 | The league championship tally | `championship.ts` | `tallyChampionship` |
 | Medals (1sts, 2nds, 3rds, top tens) over any finishes | `championship.ts` | `medalsOf`; the tally, the squad page and the year review all read it (#2022) |
 | A league's championship years | `championship-calendar.ts` | `championshipCalendar`; never the clock |

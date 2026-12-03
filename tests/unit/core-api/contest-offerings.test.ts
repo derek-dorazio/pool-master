@@ -1,0 +1,379 @@
+/**
+ * A league's offerings (#2020): each active template with the Season slots a contest of it would
+ * cover now, by its coverage mode, with a label and suggested name from the slots' names, its
+ * dates, whether it can open now and its default scoring.
+ */
+import { expect } from '@jest/globals';
+import {
+  ContestOpening,
+  ContestOpeningReason,
+  ContestType,
+  LeaguePhase,
+  MatchFormat,
+  ScoringDefinition,
+  SeasonSlotStatus,
+  SeriesFormat,
+  SlotKind,
+  SlotPairing,
+  SportEventStatus,
+  TemplateCoverageMode,
+  type ContestConfigTemplate,
+  type ContestTemplateSlot,
+} from '@poolmaster/shared/domain';
+import {
+  offeringEventsOf,
+  offeringsOf,
+  type OfferableEvent,
+  type OfferableSeasonSlot,
+} from '../../../packages/core-api/src/modules/contest-management/offerings';
+import type { SeasonSlotTeam } from '@poolmaster/shared/db';
+import { toContestOfferingDto } from '../../../packages/core-api/src/mappers/contest-management.mapper';
+import { ContestOfferingsReader } from '../../../packages/core-api/src/modules/contest-management/offerings-reader';
+import type { ContestCreateSportEventReader } from '../../../packages/core-api/src/modules/contest-management/service';
+
+const NOW = new Date('2026-12-01T12:00:00.000Z');
+const LEAGUE = 'league-nfl';
+const SEASON = 'season-2026';
+
+function definition(id: string, overrides: Partial<ContestTemplateSlot> = {}): ContestTemplateSlot {
+  return {
+    id,
+    key: id.toUpperCase(),
+    name: null,
+    slotKind: SlotKind.WEEK,
+    weekNumber: null,
+    sportLeagueCompetitionId: 'regular',
+    competitionCode: 'REGULAR',
+    competitionOrderIndex: 0,
+    phase: LeaguePhase.REGULAR,
+    matchFormat: MatchFormat.HEAD_TO_HEAD,
+    ...overrides,
+  };
+}
+
+const WEEK_1 = definition('week-1', { weekNumber: 1 });
+const WEEK_2 = definition('week-2', { weekNumber: 2 });
+const WEEK_3 = definition('week-3', { weekNumber: 3 });
+const SUPER_BOWL = definition('super-bowl', {
+  name: 'Super Bowl', slotKind: SlotKind.FINAL, sportLeagueCompetitionId: 'playoffs', competitionCode: 'PLAYOFFS', phase: LeaguePhase.POSTSEASON,
+});
+
+const PICK_EM_SCORING = { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 1, pickBasis: 'STRAIGHT_UP' } } as const;
+
+function template(id: string, contestType: ContestType, coverageMode: TemplateCoverageMode, slots: ContestTemplateSlot[], overrides: Partial<ContestConfigTemplate> = {}): ContestConfigTemplate {
+  return {
+    id,
+    createdAt: NOW,
+    updatedAt: NOW,
+    sportLeagueId: LEAGUE,
+    coverageMode,
+    slots,
+    contestType,
+    templateKey: id,
+    name: id,
+    description: '',
+    sortOrder: 0,
+    isDefault: true,
+    active: true,
+    configJson: { contestType: ContestType.PICK_EM, maxEntriesPerSquad: 1 } as unknown as ContestConfigTemplate['configJson'],
+    scoring: PICK_EM_SCORING,
+    tiebreaker: null,
+    ...overrides,
+  };
+}
+
+function seasonSlot(slotDefinition: ContestTemplateSlot, sportEventId: string | null, overrides: Partial<OfferableSeasonSlot['slot']> = {}): OfferableSeasonSlot {
+  return {
+    slot: {
+      id: `slot-${slotDefinition.id}`,
+      slotDefinitionId: slotDefinition.id,
+      key: slotDefinition.key,
+      slotKind: slotDefinition.slotKind,
+      weekNumber: slotDefinition.weekNumber,
+      name: slotDefinition.name,
+      startsAt: null,
+      endsAt: null,
+      status: SeasonSlotStatus.SCHEDULED,
+      statusSetAt: null,
+      seriesFormat: SeriesFormat.SINGLE_GAME,
+      seriesGames: 1,
+      pairing: SlotPairing.FIXED,
+      isTestData: false,
+      label: null,
+      window: null,
+      ...overrides,
+    },
+    sportLeagueId: LEAGUE,
+    sportLeagueSeasonId: SEASON,
+    seasonCompetitionId: `season-${slotDefinition.sportLeagueCompetitionId}`,
+    sportEventId,
+  };
+}
+
+/** A released event with its field loaded, starting `daysAhead` days from now. */
+function event(id: string, daysAhead: number, overrides: Partial<OfferableEvent> = {}): OfferableEvent {
+  return {
+    id,
+    status: SportEventStatus.SCHEDULED,
+    startDate: new Date(NOW.getTime() + daysAhead * 86_400_000),
+    participantCount: 32,
+    playsMatches: true,
+    ...overrides,
+  };
+}
+
+const eventsOf = (...events: OfferableEvent[]) => new Map(events.map((each) => [each.id, each]));
+const NO_TEAMS: ReadonlyMap<string, readonly SeasonSlotTeam[]> = new Map();
+
+describe('offeringsOf', () => {
+  it('offers a one-slot template once per listed slot not finished, each covering that slot alone, soonest first', () => {
+    const pickEm = template('pick-em', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2, WEEK_3]);
+    const offerings = offeringsOf([pickEm], [
+      seasonSlot(WEEK_1, 'event-1', { status: SeasonSlotStatus.COMPLETED }),
+      seasonSlot(WEEK_3, 'event-3', { startsAt: new Date('2026-12-15T18:00:00.000Z'), endsAt: new Date('2026-12-16T03:00:00.000Z') }),
+      seasonSlot(WEEK_2, 'event-2', { startsAt: new Date('2026-12-08T18:00:00.000Z'), endsAt: new Date('2026-12-09T03:00:00.000Z') }),
+    ], eventsOf(event('event-1', -7), event('event-2', 7), event('event-3', 14)), NO_TEAMS, NOW);
+
+    expect(offerings.map((offering) => [offering.sportEventId, offering.seasonSlotIds, offering.label, offering.suggestedName])).toEqual([
+      ['event-2', ['slot-week-2'], 'Week 2', 'Week 2 Pick’em'],
+      ['event-3', ['slot-week-3'], 'Week 3', 'Week 3 Pick’em'],
+    ]);
+    expect(offerings[0]).toMatchObject({
+      templateId: 'pick-em',
+      contestType: ContestType.PICK_EM,
+      sportLeagueId: LEAGUE,
+      sportLeagueSeasonId: SEASON,
+      startingSlotId: 'slot-week-2',
+      startsAt: new Date('2026-12-08T18:00:00.000Z'),
+      endsAt: new Date('2026-12-09T03:00:00.000Z'),
+      opening: ContestOpening.OPEN,
+      openingReason: null,
+      defaultScoring: PICK_EM_SCORING,
+    });
+  });
+
+  it('offers a from-slot template from each listed slot not started, covering the rest of its competition, labelled first week to last', () => {
+    const survivor = template('survivor', ContestType.SURVIVOR, TemplateCoverageMode.FROM_SLOT, [WEEK_1, WEEK_2, WEEK_3]);
+    const offerings = offeringsOf([survivor], [
+      seasonSlot(WEEK_1, 'event-1', { status: SeasonSlotStatus.IN_PROGRESS }),
+      seasonSlot(WEEK_2, 'event-2'),
+      seasonSlot(WEEK_3, 'event-3'),
+    ], eventsOf(event('event-1', 0), event('event-2', 7), event('event-3', 14)), NO_TEAMS, NOW);
+
+    expect(offerings.map((offering) => [offering.startingSlotId, offering.seasonSlotIds, offering.label])).toEqual([
+      ['slot-week-2', ['slot-week-2', 'slot-week-3'], 'Weeks 2–3'],
+      ['slot-week-3', ['slot-week-3'], 'Week 3'],
+    ]);
+  });
+
+  it('offers an all-listed template once per event, covering every listed slot of it', () => {
+    const tiered = template('tiered', ContestType.TIERED, TemplateCoverageMode.ALL_LISTED, [WEEK_1, WEEK_2]);
+    const offerings = offeringsOf([tiered], [seasonSlot(WEEK_1, 'event-1'), seasonSlot(WEEK_2, 'event-1')], eventsOf(event('event-1', 5)), NO_TEAMS, NOW);
+
+    expect(offerings.map((offering) => [offering.sportEventId, offering.seasonSlotIds, offering.label])).toEqual([
+      ['event-1', ['slot-week-1', 'slot-week-2'], 'Weeks 1–2'],
+    ]);
+  });
+
+  it('names a slot by the league\'s name for it, and suggests the contest name from it and the contest type', () => {
+    const bracket = template('bracket', ContestType.BRACKET, TemplateCoverageMode.ONE_SLOT, [SUPER_BOWL]);
+    const [offering] = offeringsOf([bracket], [seasonSlot(SUPER_BOWL, 'event-sb')], eventsOf(event('event-sb', 10)), NO_TEAMS, NOW);
+
+    expect([offering.label, offering.suggestedName]).toEqual(['Super Bowl', 'Super Bowl Bracket']);
+  });
+
+  it('says an offering on an event not released yet is not open yet, and leaves out one whose event has started', () => {
+    const pickEm = template('pick-em', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2]);
+    const offerings = offeringsOf([pickEm], [seasonSlot(WEEK_1, 'event-1'), seasonSlot(WEEK_2, 'event-2')], eventsOf(
+      event('event-1', -1, { status: SportEventStatus.IN_PROGRESS }),
+      event('event-2', 7, { status: SportEventStatus.DRAFT }),
+    ), NO_TEAMS, NOW);
+
+    expect(offerings.map((offering) => [offering.sportEventId, offering.opening, offering.openingReason])).toEqual([
+      ['event-2', ContestOpening.NOT_YET, ContestOpeningReason.EVENT_NOT_RELEASED],
+    ]);
+  });
+
+  it('offers nothing of an inactive template, of a slot no event holds yet, or of another league\'s slot', () => {
+    const inactive = template('inactive', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_1], { active: false });
+    const active = template('active', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2]);
+    const otherLeagues = { ...seasonSlot(WEEK_1, 'event-1'), sportLeagueId: 'league-other' };
+
+    expect(offeringsOf([inactive, active], [otherLeagues, seasonSlot(WEEK_2, null)], eventsOf(event('event-1', 3)), NO_TEAMS, NOW)).toEqual([]);
+  });
+
+  it('keeps the templates\' own order between offerings that start together, and puts undated ones last', () => {
+    const first = template('first', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2]);
+    const second = template('second', ContestType.SURVIVOR, TemplateCoverageMode.ONE_SLOT, [WEEK_1]);
+    const offerings = offeringsOf([first, second], [
+      seasonSlot(WEEK_1, 'event-1', { startsAt: new Date('2026-12-08T18:00:00.000Z') }),
+      seasonSlot(WEEK_2, 'event-2'),
+    ], eventsOf(event('event-1', 7), event('event-2', 14)), NO_TEAMS, NOW);
+
+    expect(offerings.map((offering) => [offering.templateId, offering.sportEventId])).toEqual([
+      ['first', 'event-1'],
+      ['second', 'event-1'],
+      ['first', 'event-2'],
+    ]);
+  });
+});
+
+describe('an offering\'s teams', () => {
+  const chiefs = { participantId: 'team-kc', name: 'Chiefs' };
+  const eagles = { participantId: 'team-phi', name: 'Eagles' };
+  const bills = { participantId: 'team-buf', name: 'Bills' };
+
+  it('lists the teams seated in its covered slots, each once, in the slots\' play order', () => {
+    const survivor = template('survivor', ContestType.SURVIVOR, TemplateCoverageMode.FROM_SLOT, [WEEK_1, WEEK_2]);
+    const [offering] = offeringsOf([survivor], [seasonSlot(WEEK_1, 'event-1'), seasonSlot(WEEK_2, 'event-2')], eventsOf(event('event-1', 3), event('event-2', 10)), new Map([
+      ['slot-week-1', [chiefs, eagles]],
+      ['slot-week-2', [eagles, bills]],
+    ]), NOW);
+
+    expect(offering.teams).toEqual([chiefs, eagles, bills]);
+  });
+
+  it('lists no team while its slots have none seated', () => {
+    const bracket = template('bracket', ContestType.BRACKET, TemplateCoverageMode.ONE_SLOT, [SUPER_BOWL]);
+    const [offering] = offeringsOf([bracket], [seasonSlot(SUPER_BOWL, 'event-sb')], eventsOf(event('event-sb', 10)), NO_TEAMS, NOW);
+
+    expect(offering.teams).toEqual([]);
+  });
+});
+
+describe('offeringEventsOf', () => {
+  const DIVISIONAL = definition('divisional', {
+    name: 'Divisional round', slotKind: SlotKind.QUARTERFINAL, sportLeagueCompetitionId: 'playoffs', competitionCode: 'PLAYOFFS', phase: LeaguePhase.POSTSEASON,
+  });
+
+  it('names each event once, in the offerings\' order, with its next slot still to start', () => {
+    const squares = template('squares', ContestType.SQUARES, TemplateCoverageMode.ONE_SLOT, [DIVISIONAL, SUPER_BOWL]);
+    const slots = [
+      seasonSlot(DIVISIONAL, 'event-po', { status: SeasonSlotStatus.IN_PROGRESS, startsAt: new Date('2026-11-30T18:00:00.000Z') }),
+      seasonSlot(SUPER_BOWL, 'event-po', { startsAt: new Date('2026-12-10T23:30:00.000Z') }),
+    ];
+    const underWay = event('event-po', -1, { status: SportEventStatus.IN_PROGRESS });
+    const offerings = offeringsOf([squares], slots, eventsOf(underWay), NO_TEAMS, NOW);
+
+    expect(offerings).toHaveLength(2);
+    expect(offeringEventsOf(offerings, new Map([['event-po', slots.map((row) => row.slot)]]), eventsOf(underWay), NOW)).toEqual([
+      { sportEventId: 'event-po', nextSlotName: 'Super Bowl' },
+    ]);
+  });
+
+  it('names no next slot once every slot of the event has started', () => {
+    const bracket = template('bracket', ContestType.BRACKET, TemplateCoverageMode.ONE_SLOT, [SUPER_BOWL]);
+    const slot = seasonSlot(SUPER_BOWL, 'event-sb', { status: SeasonSlotStatus.IN_PROGRESS, startsAt: new Date('2026-11-30T23:30:00.000Z') });
+    const underWay = event('event-sb', -1, { status: SportEventStatus.IN_PROGRESS });
+    const offerings = offeringsOf([{ ...bracket, contestType: ContestType.SQUARES }], [slot], eventsOf(underWay), NO_TEAMS, NOW);
+
+    expect(offeringEventsOf(offerings, new Map([['event-sb', [slot.slot]]]), eventsOf(underWay), NOW)).toEqual([
+      { sportEventId: 'event-sb', nextSlotName: null },
+    ]);
+  });
+});
+
+describe('an offering\'s label', () => {
+  const labelOf = (slotDefinitions: ContestTemplateSlot[], seasonSlots: OfferableSeasonSlot[]) => {
+    const tiered = template('tiered', ContestType.TIERED, TemplateCoverageMode.ALL_LISTED, slotDefinitions);
+    return offeringsOf([tiered], seasonSlots, eventsOf(event('event-1', 5)), NO_TEAMS, NOW).map((offering) => offering.label);
+  };
+
+  it('adds a test slot\'s label to its name, so two test slots of one definition read apart', () => {
+    expect(labelOf([SUPER_BOWL], [seasonSlot(SUPER_BOWL, 'event-1', { isTestData: true, label: 'QA 2' })])).toEqual(['Super Bowl (QA 2)']);
+  });
+
+  it('names a run of named slots first to last', () => {
+    const conference = definition('conference', {
+      name: 'Conference Championship', slotKind: SlotKind.SEMIFINAL, sportLeagueCompetitionId: 'playoffs', competitionCode: 'PLAYOFFS', phase: LeaguePhase.POSTSEASON,
+    });
+    expect(labelOf([conference, SUPER_BOWL], [seasonSlot(conference, 'event-1'), seasonSlot(SUPER_BOWL, 'event-1')])).toEqual(['Conference Championship to Super Bowl']);
+  });
+});
+
+describe('an offering on the wire', () => {
+  const offering = {
+    templateId: 'template-1',
+    contestType: ContestType.PICK_EM,
+    sportLeagueId: LEAGUE,
+    sportLeagueSeasonId: SEASON,
+    sportEventId: 'event-1',
+    startingSlotId: 'slot-1',
+    seasonSlotIds: ['slot-1', 'slot-2'],
+    label: 'Weeks 1–2',
+    suggestedName: 'Weeks 1–2 Pick’em',
+    startsAt: new Date('2026-12-06T18:00:00.000Z'),
+    endsAt: new Date('2026-12-14T04:00:00.000Z'),
+    opening: ContestOpening.OPEN,
+    openingReason: null,
+    defaultScoring: PICK_EM_SCORING,
+    teams: [{ participantId: 'team-kc', name: 'Chiefs' }],
+  } as const;
+
+  it('sends its dates as ISO strings and every other fact as offeringsOf computed it', () => {
+    expect(toContestOfferingDto({ ...offering, seasonSlotIds: [...offering.seasonSlotIds], teams: [...offering.teams] })).toEqual({
+      ...offering,
+      startsAt: '2026-12-06T18:00:00.000Z',
+      endsAt: '2026-12-14T04:00:00.000Z',
+    });
+  });
+
+  it('sends null dates while its slots have no games yet', () => {
+    const dto = toContestOfferingDto({ ...offering, seasonSlotIds: [...offering.seasonSlotIds], teams: [...offering.teams], startsAt: null, endsAt: null });
+    expect([dto.startsAt, dto.endsAt]).toEqual([null, null]);
+  });
+});
+
+describe('ContestOfferingsReader', () => {
+  function reader(seasonSlots: OfferableSeasonSlot[], events: OfferableEvent[], now = () => NOW) {
+    const pickEm = template('pick-em', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2]);
+    const deps = {
+      templates: { list: jest.fn(async (_filter: { active?: boolean; sportLeagueId?: string }) => [pickEm]) },
+      seasons: {
+        findCurrentSeasonSlots: jest.fn(async (_slotDefinitionIds: readonly string[]) => seasonSlots),
+        findEventSlotTeams: jest.fn(async (_sportEventIds: readonly string[]) => new Map([['slot-week-1', [{ participantId: 'team-kc', name: 'Kansas City Chiefs' }]]])),
+      },
+      sportEvents: {
+        findByIds: jest.fn(async (_sportEventIds: readonly string[]) => events as unknown as Awaited<ReturnType<ContestCreateSportEventReader['findByIds']>>),
+        findSlots: jest.fn(async () => new Map(events.map((each) => [each.id, seasonSlots.filter((row) => row.sportEventId === each.id).map((row) => row.slot)]))),
+      },
+      now,
+    };
+    return { deps, offerings: new ContestOfferingsReader(deps) };
+  }
+
+  it('reads the templates, their current Season slots, those slots\' events, the events\' slots and the slots\' teams once each, and offers each template on its slots as of the clock it is given', async () => {
+    const { deps, offerings } = reader(
+      [seasonSlot(WEEK_1, 'event-1', { startsAt: new Date(NOW.getTime() + 86_400_000) }), seasonSlot(WEEK_2, 'event-2')],
+      [event('event-1', 1), event('event-2', 8)],
+      () => new Date('2000-01-01T00:00:00.000Z'),
+    );
+
+    const read = await offerings.read({ sportLeagueId: LEAGUE, now: NOW });
+
+    expect(deps.templates.list).toHaveBeenCalledWith({ active: true, sportLeagueId: LEAGUE });
+    expect(deps.seasons.findCurrentSeasonSlots).toHaveBeenCalledWith(['week-1', 'week-2']);
+    expect(deps.sportEvents.findByIds).toHaveBeenCalledWith(['event-1', 'event-2']);
+    expect(deps.sportEvents.findSlots).toHaveBeenCalledTimes(1);
+    expect(deps.seasons.findEventSlotTeams).toHaveBeenCalledTimes(1);
+    expect(read.offerings.map((offering) => [offering.startingSlotId, offering.teams.map((team) => team.name)])).toEqual([
+      ['slot-week-1', ['Kansas City Chiefs']],
+      ['slot-week-2', []],
+    ]);
+    expect(read.events.map((each) => each.sportEventId)).toEqual(['event-1', 'event-2']);
+    expect(read.templates.map((each) => each.id)).toEqual(['pick-em']);
+    expect(read.seasonSlots).toHaveLength(2);
+  });
+
+  it('reads no event when no listed slot has one yet, offers nothing, and reads every league\'s templates when none is named', async () => {
+    const { deps, offerings } = reader([seasonSlot(WEEK_1, null)], []);
+
+    const read = await offerings.read({});
+
+    expect(deps.templates.list).toHaveBeenCalledWith({ active: true });
+    expect(deps.sportEvents.findByIds).not.toHaveBeenCalled();
+    expect(deps.sportEvents.findSlots).not.toHaveBeenCalled();
+    expect(read.offerings).toEqual([]);
+    expect(read.events).toEqual([]);
+  });
+});

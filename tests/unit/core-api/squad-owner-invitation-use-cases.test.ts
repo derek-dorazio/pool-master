@@ -21,6 +21,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import type { EmailService } from '../../../packages/core-api/src/modules/email';
 import type { FastifyBaseLogger } from 'fastify';
 import { expectDefined } from '../../support/expect-defined';
+import { commissionerActor, ownerActor, rootAdminActor } from '../../support/squad-actors';
 
 /**
  * Team-owner invitation use cases — invite a co-owner, replace an owner, revoke, preview,
@@ -105,7 +106,7 @@ describe('SquadOwnerInvitationService — inviting a co-owner', () => {
     const invitation = await setup.service.inviteOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
-      actorUserId: setup.owner.id,
+      actor: ownerActor(setup.owner.id, setup.ownerSquad.id),
       email: '  Pat@Example.com ',
     });
 
@@ -130,7 +131,7 @@ describe('SquadOwnerInvitationService — inviting a co-owner', () => {
     const invitation = await setup.service.inviteOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
-      actorUserId: setup.owner.id,
+      actor: ownerActor(setup.owner.id, setup.ownerSquad.id),
       email: 'pat@example.com',
     });
 
@@ -149,7 +150,7 @@ describe('SquadOwnerInvitationService — inviting a co-owner', () => {
     await setup.service.inviteOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
-      actorUserId: setup.owner.id,
+      actor: ownerActor(setup.owner.id, setup.ownerSquad.id),
       email: 'pat@example.com',
     });
 
@@ -162,7 +163,7 @@ describe('SquadOwnerInvitationService — inviting a co-owner', () => {
     await setup.service.inviteOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
-      actorUserId: setup.owner.id,
+      actor: ownerActor(setup.owner.id, setup.ownerSquad.id),
       email: 'nobody-yet@example.com',
     });
 
@@ -177,7 +178,7 @@ describe('SquadOwnerInvitationService — inviting a co-owner', () => {
     await expect(setup.service.inviteOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
-      actorUserId: setup.owner.id,
+      actor: ownerActor(setup.owner.id, setup.ownerSquad.id),
       email: 'pat@example.com',
     })).rejects.toThrow('database unavailable');
 
@@ -197,7 +198,7 @@ describe('SquadOwnerInvitationService — inviting a co-owner', () => {
     await setup.service.inviteOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
-      actorUserId: setup.owner.id,
+      actor: ownerActor(setup.owner.id, setup.ownerSquad.id),
       email: 'former@example.com',
     });
 
@@ -215,7 +216,7 @@ describe('SquadOwnerInvitationService — inviting a co-owner', () => {
     await expect(setup.service.inviteOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
-      actorUserId: setup.owner.id,
+      actor: ownerActor(setup.owner.id, setup.ownerSquad.id),
       email: setup.commissioner.email,
     })).rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT' });
     expect(setup.world.tables.ownerInvitations.where(() => true)).toEqual([]);
@@ -228,20 +229,9 @@ describe('SquadOwnerInvitationService — inviting a co-owner', () => {
     await expect(setup.service.inviteOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
-      actorUserId: setup.owner.id,
+      actor: ownerActor(setup.owner.id, setup.ownerSquad.id),
       email: 'PAT@example.com',
     })).rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_DUPLICATE' });
-  });
-
-  it('refuses an owner inviting onto a team they do not own with SQUAD_OWNER_SCOPE_FORBIDDEN', async () => {
-    const setup = leagueWithTwoTeams();
-
-    await expect(setup.service.inviteOwner({
-      leagueId: setup.league.id,
-      squadId: setup.commissionerSquad.id,
-      actorUserId: setup.owner.id,
-      email: 'pat@example.com',
-    })).rejects.toMatchObject({ code: 'SQUAD_OWNER_SCOPE_FORBIDDEN' });
   });
 
   it('lets a commissioner invite a co-owner onto any team in their league', async () => {
@@ -250,33 +240,9 @@ describe('SquadOwnerInvitationService — inviting a co-owner', () => {
     await expect(setup.service.inviteOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
-      actorUserId: setup.commissioner.id,
+      actor: commissionerActor(setup.commissioner.id),
       email: 'pat@example.com',
     })).resolves.toMatchObject({ status: SquadOwnerInvitationStatus.PENDING, squadId: setup.ownerSquad.id });
-  });
-
-  it('refuses someone outside the league with LEAGUE_MEMBERSHIP_REQUIRED', async () => {
-    const setup = leagueWithTwoTeams();
-
-    await expect(setup.service.inviteOwner({
-      leagueId: setup.league.id,
-      squadId: setup.ownerSquad.id,
-      actorUserId: setup.world.addUser().id,
-      email: 'pat@example.com',
-    })).rejects.toMatchObject({ code: 'LEAGUE_MEMBERSHIP_REQUIRED' });
-  });
-
-  it('refuses a member whose own team membership has ended with SQUAD_OWNER_REQUIRED', async () => {
-    const setup = leagueWithTwoTeams();
-    const ownerSquadMembership = expectDefined(setup.world.squadMembershipOf(setup.league.id, setup.owner.id));
-    setup.world.tables.squadMemberships.patch(ownerSquadMembership.id, { status: SquadMembershipStatus.INACTIVE });
-
-    await expect(setup.service.inviteOwner({
-      leagueId: setup.league.id,
-      squadId: setup.ownerSquad.id,
-      actorUserId: setup.owner.id,
-      email: 'pat@example.com',
-    })).rejects.toMatchObject({ code: 'SQUAD_OWNER_REQUIRED' });
   });
 
   it('refuses an inactive team with SQUAD_INACTIVE, for a commissioner and a root admin alike', async () => {
@@ -284,12 +250,11 @@ describe('SquadOwnerInvitationService — inviting a co-owner', () => {
     setup.world.tables.squads.patch(setup.ownerSquad.id, { isActive: false });
     const rootAdmin = setup.world.addUser({ isRootAdmin: true });
 
-    for (const [actorUserId, actorIsRootAdmin] of [[setup.commissioner.id, false], [rootAdmin.id, true]] as const) {
+    for (const actor of [commissionerActor(setup.commissioner.id), rootAdminActor(rootAdmin.id)]) {
       await expect(setup.service.inviteOwner({
         leagueId: setup.league.id,
         squadId: setup.ownerSquad.id,
-        actorUserId,
-        actorIsRootAdmin,
+        actor,
         email: 'pat@example.com',
       })).rejects.toMatchObject({ code: 'SQUAD_INACTIVE' });
     }
@@ -303,7 +268,7 @@ describe('SquadOwnerInvitationService — inviting a co-owner', () => {
     await expect(setup.service.inviteOwner({
       leagueId: setup.league.id,
       squadId: foreignSquad.id,
-      actorUserId: setup.commissioner.id,
+      actor: commissionerActor(setup.commissioner.id),
       email: 'pat@example.com',
     })).rejects.toBeInstanceOf(SquadOwnerInvitationNotFoundError);
   });
@@ -327,7 +292,7 @@ describe('SquadOwnerInvitationService — co-owner emails', () => {
     const invitation = await setup.service.inviteOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
-      actorUserId: setup.owner.id,
+      actor: ownerActor(setup.owner.id, setup.ownerSquad.id),
       email: 'Pat@Example.com',
     });
 
@@ -345,7 +310,7 @@ describe('SquadOwnerInvitationService — co-owner emails', () => {
     await setup.service.inviteOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
-      actorUserId: setup.commissioner.id,
+      actor: commissionerActor(setup.commissioner.id),
       email: 'pat@example.com',
     });
 
@@ -365,7 +330,7 @@ describe('SquadOwnerInvitationService — co-owner emails', () => {
     await setup.service.replaceOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
-      actorUserId: setup.owner.id,
+      actor: ownerActor(setup.owner.id, setup.ownerSquad.id),
       targetUserId: coOwner.id,
       email: 'replacement@example.com',
     });
@@ -382,7 +347,7 @@ describe('SquadOwnerInvitationService — co-owner emails', () => {
     await setup.service.replaceOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
-      actorUserId: setup.commissioner.id,
+      actor: commissionerActor(setup.commissioner.id),
       targetUserId: coOwner.id,
       email: 'pat@example.com',
     });
@@ -396,7 +361,7 @@ describe('SquadOwnerInvitationService — co-owner emails', () => {
     await setup.service.replaceOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
-      actorUserId: setup.commissioner.id,
+      actor: commissionerActor(setup.commissioner.id),
       targetUserId: setup.owner.id,
       email: 'replacement@example.com',
     });
@@ -415,7 +380,7 @@ describe('SquadOwnerInvitationService — co-owner emails', () => {
     await setup.service.replaceOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
-      actorUserId: setup.commissioner.id,
+      actor: commissionerActor(setup.commissioner.id),
       targetUserId: setup.owner.id,
       email: 'pat@example.com',
     });
@@ -434,7 +399,7 @@ describe('SquadOwnerInvitationService — co-owner emails', () => {
     const invitation = await setup.service.inviteOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
-      actorUserId: setup.owner.id,
+      actor: ownerActor(setup.owner.id, setup.ownerSquad.id),
       email: 'pat@example.com',
     });
 
@@ -457,7 +422,7 @@ describe('SquadOwnerInvitationService — co-owner emails', () => {
     await expect(setup.service.inviteOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
-      actorUserId: setup.owner.id,
+      actor: ownerActor(setup.owner.id, setup.ownerSquad.id),
       email: 'pat@example.com',
     })).rejects.toThrow('database unavailable');
 
@@ -480,7 +445,7 @@ describe('SquadOwnerInvitationService — replacing an owner', () => {
     const invitation = await setup.service.replaceOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
-      actorUserId: setup.owner.id,
+      actor: ownerActor(setup.owner.id, setup.ownerSquad.id),
       targetUserId: coOwner.id,
       email: 'replacement@example.com',
     });
@@ -507,7 +472,7 @@ describe('SquadOwnerInvitationService — replacing an owner', () => {
     await expect(setup.service.replaceOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
-      actorUserId: setup.owner.id,
+      actor: ownerActor(setup.owner.id, setup.ownerSquad.id),
       targetUserId: coCommissioner.id,
       email: 'replacement@example.com',
     })).rejects.toMatchObject({ code: 'LEAGUE_LAST_COMMISSIONER_REQUIRED' });
@@ -523,7 +488,7 @@ describe('SquadOwnerInvitationService — replacing an owner', () => {
     const invitation = await setup.service.replaceOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
-      actorUserId: setup.commissioner.id,
+      actor: commissionerActor(setup.commissioner.id),
       targetUserId: coOwner.id,
       email: 'pat@example.com',
     });
@@ -544,7 +509,7 @@ describe('SquadOwnerInvitationService — replacing an owner', () => {
     await expect(setup.service.replaceOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
-      actorUserId: setup.commissioner.id,
+      actor: commissionerActor(setup.commissioner.id),
       targetUserId: setup.owner.id,
       email: 'replacement@example.com',
     })).rejects.toThrow('database unavailable');
@@ -564,7 +529,7 @@ describe('SquadOwnerInvitationService — replacing an owner', () => {
     await expect(setup.service.replaceOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
-      actorUserId: setup.commissioner.id,
+      actor: commissionerActor(setup.commissioner.id),
       targetUserId: coOwner.id,
       email: 'pat@example.com',
     })).rejects.toThrow('database unavailable');
@@ -581,7 +546,7 @@ describe('SquadOwnerInvitationService — replacing an owner', () => {
     await expect(setup.service.replaceOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
-      actorUserId: setup.owner.id,
+      actor: ownerActor(setup.owner.id, setup.ownerSquad.id),
       targetUserId: setup.owner.id,
       email: 'pat@example.com',
     })).rejects.toMatchObject({ code: 'SQUAD_OWNER_REPLACE_SELF_FORBIDDEN' });
@@ -592,13 +557,14 @@ describe('SquadOwnerInvitationService — replacing an owner', () => {
     ['root admin', true],
   ])('lets a %s replace a team\'s only owner, keeping the team active for the replacement', async (_actor, actorIsRootAdmin) => {
     const setup = leagueWithTwoTeams();
-    const actorUserId = actorIsRootAdmin ? setup.world.addUser({ isRootAdmin: true }).id : setup.commissioner.id;
+    const actor = actorIsRootAdmin
+      ? rootAdminActor(setup.world.addUser({ isRootAdmin: true }).id)
+      : commissionerActor(setup.commissioner.id);
 
     const invitation = await setup.service.replaceOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
-      actorUserId,
-      actorIsRootAdmin,
+      actor,
       targetUserId: setup.owner.id,
       email: 'replacement@example.com',
     });
@@ -620,7 +586,7 @@ describe('SquadOwnerInvitationService — replacing an owner', () => {
     await expect(setup.service.replaceOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
-      actorUserId: setup.owner.id,
+      actor: ownerActor(setup.owner.id, setup.ownerSquad.id),
       targetUserId: setup.commissioner.id,
       email: 'pat@example.com',
     })).rejects.toBeInstanceOf(SquadOwnerInvitationNotFoundError);
@@ -634,7 +600,7 @@ describe('SquadOwnerInvitationService — replacing an owner', () => {
     await expect(setup.service.replaceOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
-      actorUserId: setup.owner.id,
+      actor: ownerActor(setup.owner.id, setup.ownerSquad.id),
       targetUserId: coOwner.id,
       email: 'pat@example.com',
     })).rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_DUPLICATE' });
@@ -648,8 +614,8 @@ describe('SquadOwnerInvitationService — listing and revoking', () => {
     seedOwnerInvitation(setup, { email: 'a@example.com', squadId: setup.ownerSquad.id });
     seedOwnerInvitation(setup, { email: 'b@example.com', squadId: setup.commissionerSquad.id });
 
-    const forCommissioner = await setup.service.listInvitationsForViewer(setup.league.id, setup.commissioner.id, false);
-    const forOwner = await setup.service.listInvitationsForViewer(setup.league.id, setup.owner.id, false);
+    const forCommissioner = await setup.service.listInvitationsForViewer(setup.league.id, commissionerActor(setup.commissioner.id));
+    const forOwner = await setup.service.listInvitationsForViewer(setup.league.id, ownerActor(setup.owner.id, setup.ownerSquad.id));
 
     expect(forCommissioner.map((invitation) => invitation.email).sort()).toEqual(['a@example.com', 'b@example.com']);
     expect(forOwner.map((invitation) => invitation.email)).toEqual(['a@example.com']);
@@ -660,7 +626,7 @@ describe('SquadOwnerInvitationService — listing and revoking', () => {
     seedOwnerInvitation(setup);
     const rootAdmin = setup.world.addUser({ isRootAdmin: true });
 
-    await expect(setup.service.listInvitationsForViewer(setup.league.id, rootAdmin.id, true)).resolves.toHaveLength(1);
+    await expect(setup.service.listInvitationsForViewer(setup.league.id, rootAdminActor(rootAdmin.id))).resolves.toHaveLength(1);
   });
 
   it('reports SQUAD_OWNER_INVITATION_TARGET_MISSING when an invitation\'s team has been deleted', async () => {
@@ -669,7 +635,7 @@ describe('SquadOwnerInvitationService — listing and revoking', () => {
     seedOwnerInvitation(setup, { squadId: doomed.id });
     setup.world.tables.squads.remove(doomed.id);
 
-    await expect(setup.service.listInvitationsForViewer(setup.league.id, setup.commissioner.id, false))
+    await expect(setup.service.listInvitationsForViewer(setup.league.id, commissionerActor(setup.commissioner.id)))
       .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_TARGET_MISSING' });
   });
 
@@ -677,20 +643,18 @@ describe('SquadOwnerInvitationService — listing and revoking', () => {
     const setup = leagueWithTwoTeams();
     const invitation = seedOwnerInvitation(setup);
 
-    await expect(setup.service.revokeInvitation(setup.league.id, invitation.id, setup.owner.id))
+    await expect(setup.service.revokeInvitation(setup.league.id, invitation.id))
       .resolves.toMatchObject({ status: SquadOwnerInvitationStatus.REVOKED });
-    await expect(setup.service.revokeInvitation(setup.league.id, invitation.id, setup.owner.id))
+    await expect(setup.service.revokeInvitation(setup.league.id, invitation.id))
       .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_NOT_PENDING' });
   });
 
-  it('refuses an owner revoking another team\'s invitation, and treats another league\'s invitation as not found', async () => {
+  it('treats another league\'s invitation as not found, leaving it pending', async () => {
     const setup = leagueWithTwoTeams();
     const commissionerTeamInvite = seedOwnerInvitation(setup, { squadId: setup.commissionerSquad.id });
     const otherLeague = setup.world.addLeague();
 
-    await expect(setup.service.revokeInvitation(setup.league.id, commissionerTeamInvite.id, setup.owner.id))
-      .rejects.toMatchObject({ code: 'SQUAD_OWNER_SCOPE_FORBIDDEN' });
-    await expect(setup.service.revokeInvitation(otherLeague.id, commissionerTeamInvite.id, setup.commissioner.id))
+    await expect(setup.service.revokeInvitation(otherLeague.id, commissionerTeamInvite.id))
       .rejects.toBeInstanceOf(SquadOwnerInvitationNotFoundError);
     expect(setup.world.tables.ownerInvitations.get(commissionerTeamInvite.id)?.status).toBe(SquadOwnerInvitationStatus.PENDING);
   });
@@ -829,13 +793,13 @@ describe('SquadOwnerInvitationService — who may accept, and inactive leagues',
     await expect(setup.service.inviteOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
-      actorUserId: setup.owner.id,
+      actor: ownerActor(setup.owner.id, setup.ownerSquad.id),
       email: 'pat@example.com',
     })).rejects.toMatchObject({ code: 'LEAGUE_INACTIVE' });
     await expect(setup.service.replaceOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
-      actorUserId: setup.owner.id,
+      actor: ownerActor(setup.owner.id, setup.ownerSquad.id),
       targetUserId: coOwner.id,
       email: 'pat@example.com',
     })).rejects.toMatchObject({ code: 'LEAGUE_INACTIVE' });

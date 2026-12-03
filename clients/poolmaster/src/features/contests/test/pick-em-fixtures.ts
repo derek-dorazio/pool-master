@@ -207,10 +207,10 @@ export function pickEmLeaderboardFixture(overrides: Partial<PickEmLeaderboardRes
     entries: [
       {
         entryId: 'entry-2', entryName: 'Chalk All The Way', entryNumber: 1, squadId: 'squad-2', squadName: 'Derek’s Great Golf Guys',
-        position: 1, displayPosition: '1', totalPoints: 3,
+        position: 1, tied: false, displayPosition: '1', totalPoints: 3,
         weeks: [
-          { contestSeasonSlotId: 'slot-week-1', sportEventId: 'week-1', submitted: true, points: 2, position: 1, displayPosition: '1', weeklyWinner: true, correctPickCount: 2, missedPicks: [{ teamName: 'BUF' }] },
-          { contestSeasonSlotId: 'slot-week-2', sportEventId: 'week-2', submitted: true, points: 1, position: 1, displayPosition: 'T1', weeklyWinner: false, correctPickCount: 1, missedPicks: [{ teamName: 'DAL' }] },
+          { contestSeasonSlotId: 'slot-week-1', sportEventId: 'week-1', submitted: true, points: 2, position: 1, tied: false, displayPosition: '1', weeklyWinner: true, correctPickCount: 2, missedPicks: [{ teamName: 'BUF' }] },
+          { contestSeasonSlotId: 'slot-week-2', sportEventId: 'week-2', submitted: true, points: 1, position: 1, tied: true, displayPosition: 'T1', weeklyWinner: false, correctPickCount: 1, missedPicks: [{ teamName: 'DAL' }] },
         ],
         // Week 2's two Sunday games have kicked off, so their picks show: the Chiefs won, the Cowboys lost.
         currentWeekPicks: [
@@ -220,10 +220,10 @@ export function pickEmLeaderboardFixture(overrides: Partial<PickEmLeaderboardRes
       },
       {
         entryId: 'entry-1', entryName: 'Morgan’s Picks', entryNumber: 1, squadId: 'squad-1', squadName: 'Morgan’s Madness',
-        position: 2, displayPosition: '2', totalPoints: 1,
+        position: 2, tied: false, displayPosition: '2', totalPoints: 1,
         weeks: [
-          { contestSeasonSlotId: 'slot-week-1', sportEventId: 'week-1', submitted: false, points: null, position: null, displayPosition: null, weeklyWinner: false, correctPickCount: null, missedPicks: [] },
-          { contestSeasonSlotId: 'slot-week-2', sportEventId: 'week-2', submitted: true, points: 1, position: 1, displayPosition: 'T1', weeklyWinner: false, correctPickCount: 1, missedPicks: [] },
+          { contestSeasonSlotId: 'slot-week-1', sportEventId: 'week-1', submitted: false, points: null, position: null, tied: false, displayPosition: null, weeklyWinner: false, correctPickCount: null, missedPicks: [] },
+          { contestSeasonSlotId: 'slot-week-2', sportEventId: 'week-2', submitted: true, points: 1, position: 1, tied: true, displayPosition: 'T1', weeklyWinner: false, correctPickCount: 1, missedPicks: [] },
         ],
         currentWeekPicks: [],
       },
@@ -263,7 +263,7 @@ export function survivorLeaderboardFixture(overrides: Partial<SurvivorLeaderboar
     entries: [
       {
         entryId: 'entry-1', entryName: 'Morgan’s Picks', entryNumber: 1, squadId: 'squad-1', squadName: 'Morgan’s Madness',
-        alive: true, eliminatedInWeek: null, weeksSurvived: 1, livesLeft: 1, livesLost: 0, position: 1, displayPosition: '1',
+        alive: true, eliminatedInWeek: null, weeksSurvived: 1, livesLeft: 1, livesLost: 0, position: 1, tied: false, displayPosition: '1',
         weeks: [
           { contestSeasonSlotId: 'slot-week-1', sportEventId: 'week-1', outcome: 'SURVIVED', team: 'Chiefs', teamShortName: null, game: null },
           { contestSeasonSlotId: 'slot-week-2', sportEventId: 'week-2', outcome: 'PENDING', team: null, teamShortName: null, game: null },
@@ -271,7 +271,7 @@ export function survivorLeaderboardFixture(overrides: Partial<SurvivorLeaderboar
       },
       {
         entryId: 'entry-2', entryName: 'Chalk All The Way', entryNumber: 1, squadId: 'squad-2', squadName: 'Derek’s Great Golf Guys',
-        alive: false, eliminatedInWeek: 2, weeksSurvived: 1, livesLeft: 0, livesLost: 1, position: 2, displayPosition: '2',
+        alive: false, eliminatedInWeek: 2, weeksSurvived: 1, livesLeft: 0, livesLost: 1, position: 2, tied: false, displayPosition: '2',
         weeks: [
           { contestSeasonSlotId: 'slot-week-1', sportEventId: 'week-1', outcome: 'SURVIVED', team: 'Bills', teamShortName: null, game: null },
           { contestSeasonSlotId: 'slot-week-2', sportEventId: 'week-2', outcome: 'ELIMINATED', team: 'Bears', teamShortName: null, game: null },
@@ -356,7 +356,7 @@ export function playoffSurvivorLeaderboardFixture(): SurvivorLeaderboardResponse
     entries: [
       {
         entryId: 'entry-1', entryName: 'Morgan’s Picks', entryNumber: 1, squadId: 'squad-1', squadName: 'Morgan’s Madness',
-        alive: true, eliminatedInWeek: null, weeksSurvived: 1, livesLeft: 1, livesLost: 0, position: 1, displayPosition: '1',
+        alive: true, eliminatedInWeek: null, weeksSurvived: 1, livesLeft: 1, livesLost: 0, position: 1, tied: false, displayPosition: '1',
         weeks: [
           { contestSeasonSlotId: 'slot-round-1', sportEventId: 'playoffs', outcome: 'SURVIVED', team: 'Bills', teamShortName: null, game: null },
           { contestSeasonSlotId: 'slot-round-2', sportEventId: 'playoffs', outcome: null, team: null, teamShortName: null, game: null },
@@ -364,7 +364,7 @@ export function playoffSurvivorLeaderboardFixture(): SurvivorLeaderboardResponse
       },
       {
         entryId: 'entry-2', entryName: 'Chalk All The Way', entryNumber: 1, squadId: 'squad-2', squadName: 'Derek’s Great Golf Guys',
-        alive: false, eliminatedInWeek: 1, weeksSurvived: 0, livesLeft: 0, livesLost: 1, position: 2, displayPosition: '2',
+        alive: false, eliminatedInWeek: 1, weeksSurvived: 0, livesLeft: 0, livesLost: 1, position: 2, tied: false, displayPosition: '2',
         weeks: [
           { contestSeasonSlotId: 'slot-round-1', sportEventId: 'playoffs', outcome: 'ELIMINATED', team: 'Chiefs', teamShortName: null, game: null },
           { contestSeasonSlotId: 'slot-round-2', sportEventId: 'playoffs', outcome: null, team: null, teamShortName: null, game: null },

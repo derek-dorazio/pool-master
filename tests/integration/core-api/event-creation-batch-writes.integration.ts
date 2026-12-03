@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { EventGrouping, ProviderCode, Sport, ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { EventGrouping, ProviderCode, Sport, ProviderEventIdKind, type ProviderPlace } from '@poolmaster/shared/domain';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices } from '../helpers';
 import { recordStatements, statementCounts } from '../statement-log';
 import { expectDefined } from '../../support/expect-defined';
@@ -11,6 +11,7 @@ import { sportPlay } from '../../support/sport-play';
 import { testSlotId } from '../../support/test-slots';
 import { syncLeagueTo } from '../../support/league-sync';
 import { nameSlotDefinitionFor, syncSlotsFor } from '../../support/sync-slots';
+import { vendor } from '../../support/provider-places';
 
 // Creating and importing events against real Postgres (#1253): each writes its events,
 // their series, rounds and default tiers in a fixed number of queries however many events, and
@@ -45,10 +46,10 @@ async function golfTour() {
 }
 
 /** A synced, template-listed slot in the Season for each provider event, mapped by the event's code (#2005). */
-async function slotsFor(tour: { id: string; sportLeagueProviderMappingId: string }, sportLeagueSeasonId: string, slate: ReadonlyArray<{ providerSlots: ReadonlyArray<{ code: string }> }>): Promise<string[]> {
+async function slotsFor(tour: { id: string; sportLeagueProviderMappingId: string }, sportLeagueSeasonId: string, slate: ReadonlyArray<{ providerSlots: ReadonlyArray<{ place: ProviderPlace | null }> }>): Promise<string[]> {
   const ids: string[] = [];
   for (const play of slate.flatMap((event) => event.providerSlots)) {
-    ids.push(...await syncSlotsFor(getPrisma(), { sportLeagueId: tour.id, sportLeagueProviderMappingId: tour.sportLeagueProviderMappingId, code: play.code, seasonIds: [sportLeagueSeasonId] }));
+    ids.push(...await syncSlotsFor(getPrisma(), { sportLeagueId: tour.id, sportLeagueProviderMappingId: tour.sportLeagueProviderMappingId, place: play.place, seasonIds: [sportLeagueSeasonId] }));
   }
   await tournamentsEventEach(tour.id);
   return ids;
@@ -74,7 +75,7 @@ function providerSlate(count: number, year: number) {
       endDate,
       // The feed lists a tournament's rounds (#2355).
       rounds: 4,
-      providerSlots: [{ code: externalId, startsAt: startDate, endsAt: endDate }],
+      providerSlots: [{ place: vendor(externalId), startsAt: startDate, endsAt: endDate }],
     };
   });
 }
@@ -192,10 +193,10 @@ describe('Creating one event (#1253)', () => {
     // read once for every round, and the slots are read once together, with their events (#2006). The
     // default tiers go in the event's tier-set slot's set, and the summary reads its tier slots, with
     // whether a tiered or budget template lists each (#2044). The read counts the event's Round rows
-    // by event id (#2008).
+    // by event id (#2008). The summary reads the contest types its league's templates offer once (#2020).
     expect(statementCounts(statements)).toEqual([
       ['INSERT sport_event_rounds', 1], ['INSERT sport_event_slot_tiers', 1], ['INSERT sport_event_slots', 1], ['INSERT sport_events', 1],
-      ['SELECT contest_config_template_slots', 1], ['SELECT platform_tier_profile_ranges', 1], ['SELECT platform_tier_profile_sources', 1],
+      ['SELECT contest_config_template_slots', 1], ['SELECT contest_config_templates', 1], ['SELECT platform_tier_profile_ranges', 1], ['SELECT platform_tier_profile_sources', 1],
       ['SELECT platform_tier_profiles', 1], ['SELECT provider_leagues', 2], ['SELECT providers', 2],
       ['SELECT sport_event_provider_mappings', 1], ['SELECT sport_event_rounds', 1], ['SELECT sport_event_slots', 4], ['SELECT sport_events', 1], ['SELECT sport_league_competition_slots', 4],
       ['SELECT sport_league_competitions', 1], ['SELECT sport_league_phases', 1], ['SELECT sport_league_provider_mappings', 2], ['SELECT sport_league_season_competition_slots', 4],

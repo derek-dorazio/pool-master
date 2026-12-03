@@ -8,7 +8,6 @@ import { ConfirmDialog, DateDisplay, DetailEditModal, FormField, Input, Select, 
 import { throwApiError } from '@/lib/errors';
 import { refreshAfterWrite, useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
-import { ActiveStatusBadge } from './active-status-badge';
 import { useCustomerUserActions } from './customer-user-actions';
 import { TemporaryPasswordNotice } from './temporary-password-notice';
 import {
@@ -18,7 +17,8 @@ import {
   type CustomerUserChange,
   type CustomerUserFormValues,
 } from './customer-user-edit';
-import { customerUserName, customerUserRole, customerUserStatus } from './customer-user-facts';
+import { customerUserName, customerUserRole } from './customer-user-facts';
+import { UserStatusBadge } from './user-status-badge';
 import { PartialSaveError, runSaveSteps, type SaveStep } from './save-steps';
 
 const TEST_ID = 'root-admin-customer-user-dialog';
@@ -88,7 +88,7 @@ export function CustomerUserDialog({ onClose, user }: { onClose: () => void; use
           { id: 'name', label: 'Name', value: name, testId: `${TEST_ID}-name` },
           { id: 'email', label: 'Email', value: user.email, testId: `${TEST_ID}-email` },
           { id: 'role', label: 'Role', value: customerUserRole(user), testId: `${TEST_ID}-role` },
-          { id: 'status', label: 'Status', value: <ActiveStatusBadge status={customerUserStatus(user)} />, testId: `${TEST_ID}-status` },
+          { id: 'status', label: 'Status', value: <UserStatusBadge status={user.status} />, testId: `${TEST_ID}-status` },
           {
             id: 'leagues',
             label: 'Leagues',

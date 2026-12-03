@@ -58,7 +58,7 @@ export function ChampionshipContestList({
 
 function describeSquadFinish(finish: NonNullable<ContestResultSummaryDto['squadFinish']>, shown: SquadFinishShown, locale: string): string {
   if (shown === SquadFinishShown.PLACE) {
-    return formatPlace({ displayPosition: finish.displayPlace, position: finish.place });
+    return formatPlace({ position: finish.place, tied: finish.tied });
   }
   return `${finish.displayPlace} · ${formatCupPoints(finish.points, locale)} pts`;
 }

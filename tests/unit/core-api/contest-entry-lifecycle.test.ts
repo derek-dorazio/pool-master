@@ -420,7 +420,7 @@ describe('ContestService entries — confirmation email', () => {
     const coOwner = world.addUser({ firstName: 'Cora', lastName: 'Owner', email: 'cora@example.com' });
     world.addMember(league.id, coOwner.id);
     world.addSquadMember(squad.id, coOwner.id);
-    const closed = world.addUser({ firstName: 'Cal', lastName: 'Closed', email: 'cal@example.com', isActive: false });
+    const closed = world.addUser({ firstName: 'Cal', lastName: 'Closed', email: 'cal@example.com', status: 'INACTIVE' });
     world.addMember(league.id, closed.id);
     world.addSquadMember(squad.id, closed.id);
     const created = await service.createEntry(contest.id, owner.id);

@@ -5,6 +5,7 @@
 
 export * from './enums';
 export * from './enum-order';
+export * from './user-status';
 export * from './unvalidated';
 export * from './contest-validity';
 export * from './tiered-roster';

@@ -172,8 +172,11 @@ export interface SportEventStatusTransition {
   to: SportEvent['status'];
   /** Written with the status, for an event that completes without an end date of its own. */
   endDate?: Date;
-  /** Written with a release, DRAFT to SCHEDULED (#1865): when the event was released. */
-  releasedAt?: Date;
+  /**
+   * Written with a release, DRAFT to SCHEDULED: when the event was released (#1865), and its
+   * latest automatic release check in place of the one before (#1847), null for a release by hand.
+   */
+  release?: { releasedAt: Date; autoReleaseCheck: AutoReleaseCheck | null };
   /**
    * Written in the same transaction as the status, and only when the status moves, such as the
    * job that settles the event's contests (#1448): a move that rolls back queues nothing.
@@ -344,7 +347,8 @@ export interface SportEventRepository {
   countTiers(sportEventSlotIds: readonly string[]): Promise<Map<string, number>>;
   /**
    * The Season slots each event covers (#2004), in play order, for each id asked about (empty
-   * where none), in a fixed number of reads however many events.
+   * where none), in a fixed number of reads however many events. Callers rely on play order:
+   * `slotToStartNext` breaks a tie in start time by it.
    */
   findSlots(sportEventIds: readonly string[]): Promise<Map<string, SportLeagueSeasonSlot[]>>;
   /**
@@ -924,6 +928,18 @@ export interface SportLeagueCurrentSeasonFacts {
 }
 
 /** A Season slot as coverage resolution reads it (#2014); its place comes from the template's slot. */
+/** A Season slot of its league's current Season, with its competition and the event on it (#2020). */
+export interface CurrentSeasonSlot extends SeasonSlotWithEvent {
+  /** The Season competition it is in. */
+  seasonCompetitionId: string;
+}
+
+/** A team seated in a Season slot's game (#2020): its participant and name. */
+export interface SeasonSlotTeam {
+  participantId: string;
+  name: string;
+}
+
 export interface CoverableSeasonSlotRow {
   id: string;
   slotDefinitionId: string;
@@ -951,6 +967,19 @@ export interface SportLeagueSeasonRepository {
    * resolved from. One read.
    */
   findCoverableSlots(sportLeagueSeasonId: string, slotDefinitionIds: readonly string[]): Promise<CoverableSeasonSlotRow[]>;
+  /**
+   * The Season slots playing any of the definitions in each one's sport league's current Season,
+   * each with its Season, competition and the event on it (#2020): what a league's offerings are
+   * resolved from. One read, however many leagues and definitions.
+   */
+  findCurrentSeasonSlots(slotDefinitionIds: readonly string[]): Promise<CurrentSeasonSlot[]>;
+  /**
+   * The teams seated in the games of the events' Season slots (#2020), by the Season slot's id:
+   * each team once, in round, game and side order; a game still waiting on a side adds only the side
+   * it has. A slot with no seated team, such as a golf round, is not in the map. One read of the
+   * events' rounds, games and sides, however many events.
+   */
+  findEventSlotTeams(sportEventIds: readonly string[]): Promise<Map<string, SeasonSlotTeam[]>>;
   /** Season slots by id, each with its Season and the event on it, in one read; an unknown id is left out (#2006). */
   findSlotsByIds(seasonSlotIds: readonly string[]): Promise<SeasonSlotWithEvent[]>;
   /**

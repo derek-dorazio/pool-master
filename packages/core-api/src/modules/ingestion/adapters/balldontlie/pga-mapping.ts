@@ -6,7 +6,7 @@
  * mappings (#2011, `placeSlotsByName`).
  */
 
-import { assertNever, CompetitionFormat, GameSideStatus, ProviderEventIdKind, type Sport, JobErrorType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { assertNever, CompetitionFormat, GameSideStatus, ProviderEventIdKind, vendorPlace, type Sport, JobErrorType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type { GolfRoundUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -21,7 +21,6 @@ import {
   type PgaTournamentCompetitor,
   type PgaTournamentResult,
 } from './pga-contract';
-import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 
 export const BALLDONTLIE_PROVIDER_ID = 'balldontlie';
 
@@ -49,10 +48,10 @@ function toUtcDate(date: string): Date {
  * names a sport. One whose `status_state` is `unknown`, which the vendor says "cannot be safely
  * classified", is refused, as a browse leaves it out.
  */
-export function toSportEvent(tournament: PgaTournament, sport: Sport): SportEvent {
+export function toSportEvent(tournament: PgaTournament, sport: Sport, path: string): SportEvent {
   if (tournament.status_state === PgaStatusState.UNKNOWN) {
     throw new BalldontlieContractError(
-      `${BALLDONTLIE_PATHS.pga.tournaments} ${String(tournament.id)}`,
+      `${path} ${String(tournament.id)}`,
       ['status_state is "unknown", which the vendor documents as not safely classifiable'],
     );
   }
@@ -69,8 +68,8 @@ export function toSportEvent(tournament: PgaTournament, sport: Sport): SportEven
     endDate: tournament.end_date ? toUtcDate(tournament.end_date) : undefined,
     rounds: tournament.rounds.length > 0 ? tournament.rounds.length : undefined,
     format: competitionFormatOf(tournament.format_type),
-    // A tournament's code is the vendor's id for it.
-    providerSlots: [{ code: String(tournament.id), startsAt: toUtcDate(tournament.start_date), endsAt: toUtcDate(tournament.end_date ?? tournament.start_date) }],
+    // A tournament's place is the vendor's id for it.
+    providerSlots: [{ place: vendorPlace(String(tournament.id)), startsAt: toUtcDate(tournament.start_date), endsAt: toUtcDate(tournament.end_date ?? tournament.start_date) }],
   };
 }
 
@@ -151,11 +150,12 @@ export function toFieldParticipants(
   competitors: readonly PgaTournamentCompetitor[],
   owgrByPlayerId: ReadonlyMap<number, number | null>,
   sport: Sport,
+  path: string,
 ): ProviderParticipant[] {
   return competitors
     .filter((competitor) => competitor.type === PgaCompetitorType.PLAYER)
     .map((competitor) => {
-      const player = requirePlayer(BALLDONTLIE_PATHS.pga.competitors, competitor.player, competitor.id);
+      const player = requirePlayer(path, competitor.player, competitor.id);
       // The competitor list states no status, so the row keeps the one it has (#2356).
       return toGolfer(player, sport, {
         ranking: owgrByPlayerId.get(player.id) ?? undefined,
@@ -165,10 +165,10 @@ export function toFieldParticipants(
 }
 
 /** The PLAYER competitors' player ids, for the ranking lookup. */
-export function fieldPlayerIds(competitors: readonly PgaTournamentCompetitor[]): number[] {
+export function fieldPlayerIds(competitors: readonly PgaTournamentCompetitor[], path: string): number[] {
   return competitors
     .filter((competitor) => competitor.type === PgaCompetitorType.PLAYER)
-    .map((competitor) => requirePlayer(BALLDONTLIE_PATHS.pga.competitors, competitor.player, competitor.id).id);
+    .map((competitor) => requirePlayer(path, competitor.player, competitor.id).id);
 }
 
 /**
@@ -277,8 +277,9 @@ function isPlayed(round: PgaResultRound): boolean {
 export function toGolfRoundUpdates(
   tournament: PgaTournament,
   results: readonly PgaTournamentResult[],
+  resultsPath: string,
 ): GolfRoundUpdate[] {
-  const path = `${BALLDONTLIE_PATHS.pga.results} ${String(tournament.id)}`;
+  const path = `${resultsPath} ${String(tournament.id)}`;
   const tournamentFinal = isTournamentFinal(tournament);
   return results.flatMap((result) => {
     if (result.competitor.type !== PgaCompetitorType.PLAYER) {

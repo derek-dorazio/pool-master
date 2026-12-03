@@ -56,7 +56,6 @@ import {
   isOverSportLeagueCap,
   ContestEntryStatus,
   ContestStatus,
-  CupWeight,
   LeagueMembershipStatus,
   LeagueRole,
   SeasonSlotStatus,
@@ -287,7 +286,6 @@ export class InMemoryContestWorld {
       name: 'Masters Pool',
       sportLeagueSeasonId: 'season-2026',
       championshipYear: 2026,
-      cupWeight: CupWeight.NORMAL,
       status: ContestStatus.OPEN,
       contestType: ContestType.TIERED,
       createdAt: T0,
@@ -577,12 +575,6 @@ export class InMemoryContestWorld {
         }
         return true;
       },
-      setCupWeight: async (id, cupWeight, whileIn) => {
-        const existing = this.contests.get(id);
-        if (!existing || !whileIn.includes(existing.status)) return false;
-        this.contests.set(id, { ...existing, cupWeight });
-        return true;
-      },
       transitionStatus: async (id, transition) => this.transitionContests([id], transition).length > 0,
       transitionStatuses: async (ids, transition) => this.transitionContests(ids, transition),
       delete: async (id) => {
@@ -787,6 +779,8 @@ export class InMemoryContestWorld {
     return {
       findByLeague: async (leagueId) =>
         [...this.memberships.values()].filter((row) => row.leagueId === leagueId),
+      // One request at a time here: there is no other writer to wait for.
+      lockLeague: async () => undefined,
       findByLeagues: async (leagueIds, roles) =>
         [...this.memberships.values()].filter((row) => leagueIds.includes(row.leagueId) && (roles === undefined || roles.includes(row.role))),
       findByUser: async (userId) =>

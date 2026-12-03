@@ -1,7 +1,7 @@
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { HomeAway, MatchSide, ProviderSyncFindingKind, ProviderSyncFindingStatus, Sport, SportEventStatus, sideNumberOfMatchSide } from '@poolmaster/shared/domain';
+import { HomeAway, MatchSide, ProviderSyncFindingKind, ProviderSyncFindingStatus, Sport, SportEventStatus, sideNumberOfMatchSide, type ProviderPlace } from '@poolmaster/shared/domain';
 import { PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
 import type { ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import type { BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
@@ -18,6 +18,7 @@ import { rowSideTeam } from '../../support/match-rows';
 import { SeasonSlotBracketSeatsResponseSchema } from '@poolmaster/shared/dto';
 import { get, okBody } from '../list-route-seeds';
 import { describeScalingDifference, expectConstantQueries, expectSameStatementCount, LARGE_SEED, measureQueryScaling, SMALL_SEED } from '../query-scaling';
+import { post, reg } from '../../support/provider-places';
 
 // A synced league's game week takes its games from its provider (ADR 0011, #1728), and a playoff
 // its bracket from its Season seats (#2182), against real Postgres: the draft's matches written
@@ -60,7 +61,7 @@ async function syncedWeek() {
   // The week's games name their place by the provider's code, which its Season slot maps (#2442).
   const { seasonSlot } = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } });
   await prisma.sportLeagueCompetitionSlotProviderMapping.create({
-    data: { sportLeagueId: sportLeague.id, sportLeagueCompetitionSlotId: seasonSlot.sportLeagueCompetitionSlotId, sportLeagueProviderMappingId, matchType: 'PROVIDER_CODE', providerValue: 'REG:11' },
+    data: { sportLeagueId: sportLeague.id, sportLeagueCompetitionSlotId: seasonSlot.sportLeagueCompetitionSlotId, sportLeagueProviderMappingId, matchType: 'SEASON_PLACE', providerSeasonType: 'REGULAR_SEASON', providerPlace: 11 },
   });
   const field = { Bears: '', Lions: '', Packers: '', Vikings: '' };
   for (const name of ['Bears', 'Lions', 'Packers', 'Vikings'] as const) {
@@ -74,7 +75,7 @@ async function syncedWeek() {
   }
   const game = (id: string, home: string, away: string, hoursAfterKickoff: number): ProviderScheduledGame => ({
     games: [{ providerGameId: id, gameNumber: 1 }],
-    slotCode: 'REG:11',
+    slotPlace: reg(11),
     homeTeamExternalId: `${externalId}-${home}`,
     awayTeamExternalId: `${externalId}-${away}`,
     scheduledAt: new Date(KICKOFF.getTime() + hoursAfterKickoff * HOUR),
@@ -172,7 +173,7 @@ async function seatedPlayoff(seated: ReadonlySet<number> = new Set([1, 2, 3, 4])
 
 /**
  * A synced draft playoff round of `games` games whose slot the league's provider mapping names by
- * code `POST:1` (#2341), with the teams of those games and of one more pair on its field.
+ * place POSTSEASON 1 (#2341, #2442), with the teams of those games and of one more pair on its field.
  */
 async function codedRound(games: number) {
   const prisma = getPrisma();
@@ -193,21 +194,21 @@ async function codedRound(games: number) {
   const { seasonSlot } = await prisma.sportEventSlot.findUniqueOrThrow({ where: { id: eventSlotId }, select: { seasonSlot: { select: { id: true, sportLeagueCompetitionSlotId: true } } } });
   await new PrismaSportEventRoundRepository(getAppPrisma()).createMany([{ sportEventId: event.id, seasonSlotId: seasonSlot.id, roundNumber: 1, scheduledDate: KICKOFF }]);
   await prisma.sportLeagueCompetitionSlotProviderMapping.create({
-    data: { sportLeagueId: sportLeague.id, sportLeagueCompetitionSlotId: seasonSlot.sportLeagueCompetitionSlotId, sportLeagueProviderMappingId, matchType: 'PROVIDER_CODE', providerValue: 'POST:1' },
+    data: { sportLeagueId: sportLeague.id, sportLeagueCompetitionSlotId: seasonSlot.sportLeagueCompetitionSlotId, sportLeagueProviderMappingId, matchType: 'SEASON_PLACE', providerSeasonType: 'POSTSEASON', providerPlace: 1 },
   });
   const teams = Array.from({ length: (games + 1) * 2 }, (_, index) => `${externalId}-team-${String(index)}`);
   const participants = await prisma.participant.createManyAndReturn({ data: teams.map((name) => ({ sportLeagueId: sportLeague.id, name, participantType: 'TEAM' as const })) });
   await prisma.participantProviderMapping.createMany({ data: participants.map((participant) => ({ participantId: participant.id, sportLeagueId: sportLeague.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM' as const, externalId: participant.name })) });
   await prisma.sportEventParticipant.createMany({ data: participants.map((participant) => ({ sportEventId: event.id, participantId: participant.id })) });
-  const coded = (index: number, slotCode: string): ProviderScheduledGame => ({
-    games: [{ providerGameId: `${externalId}-game-${String(index)}`, gameNumber: 1 }], slotCode,
+  const coded = (index: number, slotPlace: ProviderPlace): ProviderScheduledGame => ({
+    games: [{ providerGameId: `${externalId}-game-${String(index)}`, gameNumber: 1 }], slotPlace,
     homeTeamExternalId: teams[2 * index], awayTeamExternalId: teams[2 * index + 1], scheduledAt: new Date(KICKOFF.getTime() + index * HOUR),
   });
   // Every game is the slot's by its code, and the last is under a code no slot of the event maps.
-  const slate = [...Array.from({ length: games }, (_, index) => coded(index, 'POST:1')), coded(games, 'POST:9')];
+  const slate = [...Array.from({ length: games }, (_, index) => coded(index, post(1))), coded(games, post(9))];
   // The same games as a feed sends them that names no place (a bowl): only those a root admin
   // confirmed on the slot are its, and the last is confirmed nowhere (#2349, #2442).
-  const uncoded = slate.map(({ slotCode: _code, ...game }) => game);
+  const uncoded = slate.map(({ slotPlace: _place, ...game }) => game);
   const confirmAll = () => prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.createMany({
     data: uncoded.slice(0, games).flatMap((game) => game.games.map(({ providerGameId }) => ({ sportLeagueId: sportLeague.id, sportLeagueProviderMappingId, sportLeagueSeasonCompetitionSlotId: seasonSlot.id, externalId: providerGameId }))),
   });
@@ -336,7 +337,7 @@ describe('Provider game slate (#1728)', () => {
     // Each round's games name it by the provider's code, which its Season slot maps (#2442).
     await prisma.sportLeagueCompetitionSlotProviderMapping.createMany({
       data: eventSlotIds.map((eventSlotId, index) => ({
-        sportLeagueId: sportLeague.id, sportLeagueCompetitionSlotId: seasonSlotOf.get(eventSlotId)?.sportLeagueCompetitionSlotId ?? '', sportLeagueProviderMappingId, matchType: 'PROVIDER_CODE' as const, providerValue: `POST:${String(index + 1)}`,
+        sportLeagueId: sportLeague.id, sportLeagueCompetitionSlotId: seasonSlotOf.get(eventSlotId)?.sportLeagueCompetitionSlotId ?? '', sportLeagueProviderMappingId, matchType: 'SEASON_PLACE' as const, providerSeasonType: 'POSTSEASON' as const, providerPlace: index + 1,
       })),
     });
     // One conference: seeds 2 to 7 play the Wild Card while the 1 seed waits in the reseeded round.
@@ -372,7 +373,7 @@ describe('Provider game slate (#1728)', () => {
       slot(1, 3, null, null),
     ]);
     const game = (id: string, roundNumber: number, home: number, away: number, at: Date): ProviderScheduledGame => ({
-      games: [{ providerGameId: id, gameNumber: 1 }], slotCode: `POST:${String(roundNumber)}`, homeTeamExternalId: team(home), awayTeamExternalId: team(away), scheduledAt: at,
+      games: [{ providerGameId: id, gameNumber: 1 }], slotPlace: post(roundNumber), homeTeamExternalId: team(home), awayTeamExternalId: team(away), scheduledAt: at,
     });
     const wildCard = [game('w1', 1, 2, 7, KICKOFF), game('w2', 1, 3, 6, KICKOFF), game('w3', 1, 4, 5, KICKOFF)];
 

@@ -10,7 +10,6 @@ import type {
 import {
   ContestStatus,
   LeagueMembershipStatus,
-  LeagueRole,
   SquadMembershipStatus,
   TeamIconKey,
 } from '@poolmaster/shared/domain';
@@ -23,16 +22,20 @@ import { assertSquadNameAvailable, resolveAvailableDefaultSquadName } from './sq
 import {
   inactivateLeagueMemberUnit,
   LastCommissionerError,
-  requireAnotherActiveCommissioner,
+  requireCommissionerLeft,
 } from '../leagues/member-lifecycle';
 import { revokePendingOwnerInvitations } from './owner-membership';
+import type { SquadActor } from './squad-actor';
 
 /**
  * #202 step 3.4 — `SquadViewerContext` is gone. It threaded
  * `{ userId, isRootAdmin, teamRelationship }` through every read and write in this file so
  * that `toSquadDto` could stamp the viewer's relationship onto each squad. Access rule A8
- * removed those fields from `SquadDto`, so what the two guards below return is nothing: they
- * are authorization checks, and they now say so by name.
+ * removed those fields from `SquadDto`.
+ *
+ * #2410 — who may read or manage a team (access rules A4 and A7) is the route gates' decision
+ * alone (`modules/leagues/permissions.ts`). The methods here take the actor a gate resolved and
+ * keep only business rules: the team is in the league, the people are active members.
  */
 
 interface CreateSquadInput {
@@ -75,12 +78,11 @@ export class SquadService {
     this.logger = deps.logger;
   }
 
-  async listSquads(leagueId: string, userId: string, isRootAdmin = false): Promise<SquadDto[]> {
+  async listSquads(leagueId: string, userId: string): Promise<SquadDto[]> {
     this.logger?.debug({
       action: 'squad.list.enter',
       data: { leagueId, userId },
     }, 'Listing squads');
-    await this.requireLeagueAccess(leagueId, userId, isRootAdmin);
 
     const result = (await this.squadRepo.findDetailsByLeague(leagueId)).map(toSquadDetailsDto);
     this.logger?.info({
@@ -90,12 +92,11 @@ export class SquadService {
     return result;
   }
 
-  async getSquad(leagueId: string, squadId: string, userId: string, isRootAdmin = false): Promise<SquadDto> {
+  async getSquad(leagueId: string, squadId: string, userId: string): Promise<SquadDto> {
     this.logger?.debug({
       action: 'squad.get.enter',
       data: { leagueId, squadId, userId },
     }, 'Loading squad');
-    await this.requireLeagueAccess(leagueId, userId, isRootAdmin);
     const squad = await this.getSquadDetails(leagueId, squadId);
     this.logger?.info({
       action: 'squad.get.success',
@@ -155,10 +156,10 @@ export class SquadService {
   async updateSquad(
     leagueId: string,
     squadId: string,
-    userId: string,
+    actor: SquadActor,
     input: UpdateSquadInput,
-    isRootAdmin = false,
   ): Promise<SquadDto> {
+    const { userId } = actor;
     this.logger?.debug({
       action: 'squad.update.enter',
       data: {
@@ -171,7 +172,7 @@ export class SquadService {
         },
       },
     }, 'Updating squad');
-    await this.requireSquadManager(leagueId, squadId, userId, isRootAdmin);
+    await this.requireLeagueScopedSquad(leagueId, squadId);
     const nextName = input.name?.trim();
     if (nextName === '') {
       // The DTO's min(1) admits a name of only spaces, which trims to nothing.
@@ -200,9 +201,10 @@ export class SquadService {
   }
 
   /**
-   * Inactivate a squad. **Commissioner or root admin only (#219).**
+   * Inactivate a squad. **Commissioner or root admin only (#219)**, which its route's
+   * `requireCommissioner` gate decides (#2410).
    *
-   * It used to be `requireSquadManager`, which also admits an owner of the squad. #218 made that
+   * It used to be open to the squad's owners too. #218 made that
    * consequential rather than merely generous: inactivating a squad ends its owners' league
    * memberships, so a sole owner could remove themselves from the league by inactivating their own
    * team — a destructive, non-obvious side effect of a button on their own team page.
@@ -214,13 +216,11 @@ export class SquadService {
     leagueId: string,
     squadId: string,
     userId: string,
-    isRootAdmin = false,
   ): Promise<SquadDto> {
     this.logger?.debug({
       action: 'squad.inactivate.enter',
       data: { leagueId, squadId, userId },
     }, 'Inactivating squad');
-    await this.requireCommissioner(leagueId, squadId, userId, isRootAdmin);
     const squad = await this.requireLeagueScopedSquad(leagueId, squadId);
     if (!squad.isActive) {
       this.logger?.warn({
@@ -232,11 +232,17 @@ export class SquadService {
 
     const activeMemberships = await this.squadMembershipRepo.findBySquad(squadId);
 
-    await this.requireCommissionerOutsideSquad(leagueId, squadId, activeMemberships.map((m) => m.userId));
-
     // One transaction, so the team, every owner's memberships and its invitations end together.
     // Sequential: an interactive transaction runs one statement at a time.
-    await this.membershipTransaction.run(async (repos) => {
+    await this.refusingLastCommissioner(() => this.membershipTransaction.run(async (repos) => {
+      // Ending the team ends every owner's league membership, so it must not take the league's
+      // last active commissioner with it (#218).
+      await requireCommissionerLeft({
+        leagueId,
+        leavingUserIds: activeMemberships.map((owner) => owner.userId),
+        leagueMemberships: repos.leagueMemberships,
+        logger: this.logger,
+      });
       for (const membership of activeMemberships) {
         await inactivateLeagueMemberUnit({
           leagueId,
@@ -259,7 +265,7 @@ export class SquadService {
         ownerInvitationRepo: repos.squadOwnerInvitations,
         logger: this.logger,
       });
-    });
+    }));
 
     const squadDto = await this.getSquadDetails(leagueId, squadId);
     this.logger?.info({
@@ -272,16 +278,15 @@ export class SquadService {
   async addOwner(
     leagueId: string,
     squadId: string,
-    actorUserId: string,
+    actor: SquadActor,
     targetUserId: string,
-    isRootAdmin = false,
   ): Promise<SquadMembershipDto> {
+    const actorUserId = actor.userId;
     this.logger?.debug({
       action: 'squad.addOwner.enter',
       data: { leagueId, squadId, actorUserId, targetUserId },
     }, 'Adding squad owner');
     const squad = await this.requireLeagueScopedSquad(leagueId, squadId);
-    await this.requireSquadManager(leagueId, squadId, actorUserId, isRootAdmin);
     await this.requireActiveLeagueMembership(leagueId, targetUserId);
 
     const existingLeagueMembership = await this.squadMembershipRepo.findByLeagueAndUser(leagueId, targetUserId);
@@ -337,15 +342,15 @@ export class SquadService {
   async removeOwner(
     leagueId: string,
     squadId: string,
-    actorUserId: string,
+    actor: SquadActor,
     targetUserId: string,
-    isRootAdmin = false,
   ): Promise<SquadMembershipDto> {
+    const actorUserId = actor.userId;
     this.logger?.debug({
       action: 'squad.removeOwner.enter',
       data: { leagueId, squadId, actorUserId, targetUserId },
     }, 'Removing squad owner');
-    await this.requireSquadManager(leagueId, squadId, actorUserId, isRootAdmin);
+    await this.requireLeagueScopedSquad(leagueId, squadId);
     const membership = await this.squadMembershipRepo.findBySquadAndUser(squadId, targetUserId);
     if (!membership || membership.status !== SquadMembershipStatus.ACTIVE) {
       this.logger?.warn({
@@ -383,14 +388,21 @@ export class SquadService {
      * That unit no longer touches the user's account, so the invitee can still sign in and
      * accept a re-invitation — which restores their original squad, contest history intact.
      */
-    await this.requireAnotherActiveCommissioner(leagueId, targetUserId);
-    await this.membershipTransaction.run(async (repos) => inactivateLeagueMemberUnit({
-      leagueId,
-      userId: targetUserId,
-      membershipRepo: repos.leagueMemberships,
-      squadRepo: repos.squads,
-      squadMembershipRepo: repos.squadMemberships,
-      logger: this.logger,
+    await this.refusingLastCommissioner(() => this.membershipTransaction.run(async (repos) => {
+      await requireCommissionerLeft({
+        leagueId,
+        leavingUserIds: [targetUserId],
+        leagueMemberships: repos.leagueMemberships,
+        logger: this.logger,
+      });
+      return inactivateLeagueMemberUnit({
+        leagueId,
+        userId: targetUserId,
+        membershipRepo: repos.leagueMemberships,
+        squadRepo: repos.squads,
+        squadMembershipRepo: repos.squadMemberships,
+        logger: this.logger,
+      });
     }));
 
     const updated = await this.squadMembershipRepo.findBySquadAndUser(squadId, targetUserId);
@@ -483,56 +495,16 @@ export class SquadService {
     }, 'Deleted inactive squad');
   }
 
-  /**
-   * #218 — the same rule `MemberService` applies, translated into this module's error type.
-   *
-   * It matters here because a co-owner can be the league's last commissioner while sitting on
-   * somebody else's squad: removing them from that squad would now end their league membership
-   * and leave the league with nobody who can administer it.
-   */
-  private async requireAnotherActiveCommissioner(
-    leagueId: string,
-    targetUserId: string,
-  ): Promise<void> {
+  /** The shared last-commissioner refusal (#218), raised as this module's operation error. */
+  private async refusingLastCommissioner<T>(work: () => Promise<T>): Promise<T> {
     try {
-      await requireAnotherActiveCommissioner({
-        leagueId,
-        targetUserId,
-        membershipRepo: this.leagueMembershipRepo,
-        logger: this.logger,
-      });
+      return await work();
     } catch (err) {
       if (err instanceof LastCommissionerError) {
         throw new SquadOperationError(err.message, err.code);
       }
       throw err;
     }
-  }
-
-  /**
-   * Inactivating a team ends every owner's league membership, so it must not take the league's
-   * last active commissioner with it — the rule `removeOwner` applies to one owner (#218),
-   * applied to all of the team's owners at once.
-   */
-  private async requireCommissionerOutsideSquad(
-    leagueId: string,
-    squadId: string,
-    ownerUserIds: string[],
-  ): Promise<void> {
-    const owners = new Set(ownerUserIds);
-    // findByLeague answers ACTIVE memberships only.
-    const commissioners = (await this.leagueMembershipRepo.findByLeague(leagueId)).filter(
-      (membership) => membership.role === LeagueRole.COMMISSIONER,
-    );
-    if (commissioners.length === 0 || commissioners.some((membership) => !owners.has(membership.userId))) {
-      return;
-    }
-    this.logger?.warn({
-      action: 'squad.inactivate.lastCommissioner',
-      data: { leagueId, squadId },
-    }, 'Rejected inactivating the team of the league\'s last active commissioner');
-    const lastCommissioner = new LastCommissionerError();
-    throw new SquadOperationError(lastCommissioner.message, lastCommissioner.code);
   }
 
   /** The squad with its owners, in one read (#1165), or 404 when it is not this league's. */
@@ -591,114 +563,6 @@ export class SquadService {
       );
     }
     return membership;
-  }
-
-  /**
-   * Access rule A4 — reading a league's squads requires an active membership in it, which a
-   * root admin bypasses (A1). Returns nothing: the answer is "you may proceed or you may not".
-   */
-  private async requireLeagueAccess(
-    leagueId: string,
-    userId: string,
-    isRootAdmin: boolean,
-  ): Promise<void> {
-    if (isRootAdmin) {
-      return;
-    }
-    await this.requireActiveLeagueMembership(leagueId, userId);
-  }
-
-  private async requireActiveSquadOwner(leagueId: string, squadId: string, userId: string) {
-    await this.requireLeagueScopedSquad(leagueId, squadId);
-    const membership = await this.squadMembershipRepo.findBySquadAndUser(squadId, userId);
-    if (!membership || membership.status !== SquadMembershipStatus.ACTIVE) {
-      this.logger?.warn({
-        action: 'squad.requireOwner.missing',
-        data: {
-          leagueId,
-          squadId,
-          userId,
-          reason: membership ? `status:${membership.status}` : 'membership_missing',
-        },
-      }, 'Rejected squad action for non-owner');
-      throw new SquadOperationError(
-        'Only an active owner can do this',
-        'SQUAD_OWNER_REQUIRED',
-      );
-    }
-    if (membership.leagueId !== leagueId) {
-      this.logger?.warn({
-        action: 'squad.requireOwner.leagueMismatch',
-        data: { leagueId, squadId, userId, membershipLeagueId: membership.leagueId },
-      }, 'Rejected squad action due to league mismatch');
-      throw new SquadOperationError(
-        'Your membership does not match the requested league',
-        'SQUAD_LEAGUE_MISMATCH',
-      );
-    }
-    return membership;
-  }
-
-  /**
-   * Access rule A7 — a squad is managed by one of its owners, by a commissioner of its
-   * league acting on a member's behalf, or by a root admin. Returns nothing.
-   */
-  /**
-   * Commissioner or root admin, for squad operations that are league administration rather than
-   * team management (#219). Narrower than `requireSquadManager`, which also admits the squad's own
-   * owners.
-   */
-  private async requireCommissioner(
-    leagueId: string,
-    squadId: string,
-    userId: string,
-    isRootAdmin: boolean,
-  ): Promise<void> {
-    if (isRootAdmin) {
-      await this.requireLeagueScopedSquad(leagueId, squadId);
-      return;
-    }
-
-    const leagueMembership = await this.requireActiveLeagueMembership(leagueId, userId);
-    if (leagueMembership.role !== LeagueRole.COMMISSIONER) {
-      this.logger?.warn({
-        action: 'squad.requireCommissioner.denied',
-        data: { leagueId, squadId, userId, role: leagueMembership.role },
-      }, 'Rejected commissioner-only squad action');
-      throw new SquadOperationError(
-        'Only a league commissioner can do this',
-        'LEAGUE_PERMISSION_DENIED',
-      );
-    }
-    await this.requireLeagueScopedSquad(leagueId, squadId);
-  }
-
-  private async requireSquadManager(
-    leagueId: string,
-    squadId: string,
-    userId: string,
-    isRootAdmin: boolean,
-  ): Promise<void> {
-    if (isRootAdmin) {
-      await this.requireLeagueScopedSquad(leagueId, squadId);
-      this.logger?.debug({
-        action: 'squad.requireManager.rootAdminBypass',
-        data: { leagueId, squadId, userId },
-      }, 'Root admin managing squad');
-      return;
-    }
-
-    const leagueMembership = await this.requireActiveLeagueMembership(leagueId, userId);
-    if (leagueMembership.role === LeagueRole.COMMISSIONER) {
-      await this.requireLeagueScopedSquad(leagueId, squadId);
-      this.logger?.debug({
-        action: 'squad.requireManager.commissionerBypass',
-        data: { leagueId, squadId, userId },
-      }, 'Commissioner managing squad');
-      return;
-    }
-
-    await this.requireActiveSquadOwner(leagueId, squadId, userId);
   }
 
   private async ensureUserCanJoinLeagueSquad(leagueId: string, userId: string): Promise<void> {

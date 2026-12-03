@@ -80,12 +80,13 @@ export function buildLeaguePlanUrl(appBaseUrl: string, leagueCode: string): stri
 export function buildCreateContestUrl(
   appBaseUrl: string,
   leagueCode: string,
-  start: { templateId?: string; sportEventId?: string } = {},
+  start: { templateId?: string; sportEventId?: string; startingSlotId?: string } = {},
 ): string {
   const url = `${buildLeagueAdminContestsUrl(appBaseUrl, leagueCode)}/new`;
   const query = new URLSearchParams();
   if (start.templateId !== undefined) query.set('template', start.templateId);
   if (start.sportEventId !== undefined) query.set('event', start.sportEventId);
+  if (start.startingSlotId !== undefined) query.set('slot', start.startingSlotId);
   const search = query.toString();
   return search === '' ? url : `${url}?${search}`;
 }

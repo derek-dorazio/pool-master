@@ -9,6 +9,9 @@ import { useChampionshipsRoute } from './use-championships-route';
 import { cupProgress, cupsOnShow, describeCupStanding, isCupSeasonOver, isReadyToCrown } from './cup-view';
 import { useSeasonCupsQuery } from './use-cups-query';
 
+/** Which contests count, as the Trophy case explains it. Page sentences. */
+const TROPHY_CASE_HELP = 'Every sports league the league runs contests in gets its own cup, shown here once two of its contests have counted. Every contest that goes final with places counts toward its cup, each the same.';
+
 /**
  * Trophy case: a row per sports league cup of the year, with its leader or champion, the
  * viewer's place and, until its season is over, how many of its contests are final. The commissioner sees "Ready to crown" above for each cup that can be crowned.
@@ -44,7 +47,7 @@ function SeasonCups() {
   const title = `${year} cups`;
   if (!cups.length) {
     return (
-      <SectionCard help="Every sports league the league runs contests in gets its own cup, shown here once two of its contests have counted." title={title}>
+      <SectionCard help={TROPHY_CASE_HELP} title={title}>
         <SectionEmpty testId="trophy-case-empty">No cups yet.</SectionEmpty>
       </SectionCard>
     );
@@ -54,7 +57,7 @@ function SeasonCups() {
       {viewer.isCommissioner && hasPlanFeature(league, PlanFeature.CUP_CROWNING)
         ? cups.filter(isReadyToCrown).map((cup) => <CrownCupBanner cup={cup} key={`crown-${cup.id}`} leagueId={leagueId} />)
         : null}
-      <SectionCard title={title}>
+      <SectionCard help={TROPHY_CASE_HELP} title={title}>
         <SectionRows>
           {cups.map((cup) => {
             const progress = cupProgress(cup);

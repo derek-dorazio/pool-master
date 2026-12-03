@@ -10,6 +10,8 @@ import type {
 import type { SportEventTierGroup, SportEventTierService } from '../events/sport-event-tier-service';
 import type { ContestOpenedNotice } from '../notifications/contest-notices';
 import type { DomainEvents } from '../domain-events';
+import type { ContestOffering, OfferingEvent } from './offerings';
+import { ContestOfferingsReader } from './offerings-reader';
 import { ContestLifecycle } from '../contests/contest-lifecycle';
 import type { CupService } from '../cups/service';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
@@ -46,7 +48,6 @@ import {
   CONTEST_NOT_DRAFT,
   CONTEST_RULES_CONTEST_TYPE_MISMATCH,
   CONTEST_SCORING_DEFINITION_NOT_ALLOWED,
-  CONTEST_TYPE_NOT_ALLOWED,
   CONTEST_SPREAD_NOT_OFFERED,
   CONTEST_SQUARES_GAME_INVALID,
   CONTEST_SQUARES_ONE_ENTRY_PER_SQUAD,
@@ -69,9 +70,9 @@ import type {
   SportEventStatus,
   TieredContestRules,
   Sport,
-  CupWeight,
   OneEventContestType,
   CoverableSeasonSlot,
+  SportLeagueSeasonSlot,
   SquaresGameChoice,
   ContestTiebreaker,
 } from '@poolmaster/shared/domain';
@@ -86,8 +87,6 @@ import {
   ContestType,
   canFillBudgetRoster,
   coversOneEvent,
-  eventSportDefinition,
-  sportAllowsContestType,
   getTieredRosterSize,
   tieredRosterChoices,
   contestFormatForContestType,
@@ -142,6 +141,11 @@ export interface ContestCreateSportEventReader {
   ): Promise<ContestCreateSportEventState | null>;
   /** The states of the events found among `sportEventIds`, read together whatever their number (#1355). */
   findByIds(sportEventIds: readonly string[]): Promise<ContestCreateSportEventState[]>;
+  /**
+   * Each event's Season slots in play order, read together whatever their number (#2020). Play order
+   * matters: `slotToStartNext` breaks a tie in start time by it.
+   */
+  findSlots(sportEventIds: readonly string[]): Promise<Map<string, SportLeagueSeasonSlot[]>>;
   /** The prices of the event's active golfers, in whole dollars; unpriced golfers are left out. */
   findActiveFieldPrices(sportEventId: string): Promise<number[]>;
   /** How many games the event has to pick, cancelled games left out (#716). */
@@ -191,8 +195,8 @@ export interface ContestManagementServiceDeps {
   configurations: ContestConfigurationRepository;
   tiers: SportEventTierService;
   sportEventReader: ContestCreateSportEventReader;
-  /** The Season slots a new contest's coverage is resolved from (#2014). */
-  seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots'>;
+  /** The Season slots a new contest's coverage is resolved from (#2014), and a league's offerings (#2020). */
+  seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots' | 'findEventSlotTeams'>;
   /** Makes the cup a new contest counts toward, when its league has none yet (#841). */
   cups: Pick<CupService, 'ensureCup'>;
   /** The league's plan caps (#947): how many sports leagues a year its contests may use. */
@@ -303,7 +307,7 @@ export class ContestManagementService {
   private readonly contestConfigurationRepo: ContestConfigurationRepository;
   private readonly sportEventTierService: SportEventTierService;
   private readonly sportEventReader: ContestCreateSportEventReader;
-  private readonly seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots'>;
+  private readonly seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots' | 'findEventSlotTeams'>;
   private readonly cups: Pick<CupService, 'ensureCup'>;
   private readonly planEntitlements: Pick<PlanEntitlementsService, 'forLeague'>;
   private readonly championshipYears: Pick<LeagueChampionshipYearRepository, 'isClosed' | 'findClosedYears'>;
@@ -311,6 +315,8 @@ export class ContestManagementService {
   private readonly contestOpened?: ContestOpenedNotice;
   /** The one writer of a contest's status (#1949). */
   private readonly contestLifecycle: ContestLifecycle;
+  /** The one read of a league's offerings (#2020), which the commissioner notices also make. */
+  private readonly offeringsReader: ContestOfferingsReader;
   private readonly now: () => Date;
 
   constructor(deps: ContestManagementServiceDeps) {
@@ -327,6 +333,20 @@ export class ContestManagementService {
     this.contestOpened = deps.contestOpened;
     this.contestLifecycle = new ContestLifecycle(deps.contests, deps.domainEvents);
     this.now = deps.now ?? (() => new Date());
+    this.offeringsReader = new ContestOfferingsReader({ templates: deps.configTemplates, seasons: deps.seasons, sportEvents: deps.sportEventReader, now: this.now });
+  }
+
+  /**
+   * What a commissioner can make a contest of now (#2020): every active template, of one sport
+   * league or all, with the slots of its league's current Season a contest of it would cover
+   * (`offeringsOf`) and the teams seated in them, and each of their events' next slot to start
+   * (`offeringEventsOf`), read by `ContestOfferingsReader` in five reads however many templates,
+   * slots and events.
+   */
+  async listOfferings(input: { sportLeagueId?: string }): Promise<{ offerings: ContestOffering[]; events: OfferingEvent[] }> {
+    const { offerings, events, templates } = await this.offeringsReader.read(input);
+    this.logger.debug({ sportLeagueId: input.sportLeagueId, templateCount: templates.length, offeringCount: offerings.length }, 'contest management offerings listed');
+    return { offerings, events };
   }
 
   /**
@@ -603,31 +623,6 @@ export class ContestManagementService {
       await this.contestSalaryCap(contest),
       await this.openBlockedBy(contest, refreshedConfiguration),
     );
-  }
-
-  /**
-   * How much a contest counts toward its cup and the league championship (#841). The
-   * commissioner can change it until the contest goes final: settlement writes the championship's
-   * points with the weight it finds, so a final contest's weight is fixed (409 CONTEST_FINAL).
-   */
-  async setContestCupWeight(leagueId: string, contestId: string, cupWeight: CupWeight): Promise<ContestManagementDetailDto> {
-    this.logger.debug({ leagueId, contestId, cupWeight }, 'contest management set cup weight start');
-    const contest = await this.contestRepo.findById(contestId);
-    if (!contest || contest.leagueId !== leagueId) {
-      this.logger.warn({ leagueId, contestId }, 'contest management set cup weight missing contest');
-      throw new ContestManagementError('Contest not found', 'CONTEST_NOT_FOUND', 404);
-    }
-    const changed = contest.status !== ContestStatus.COMPLETED && await this.contestRepo.setCupWeight(
-      contestId,
-      cupWeight,
-      [ContestStatus.DRAFT, ContestStatus.OPEN, ContestStatus.ACTIVE],
-    );
-    if (!changed) {
-      this.logger.warn({ contestId, status: contest.status }, 'contest management set cup weight refused for a final contest');
-      throw new ContestManagementError('This contest is final, so how much it counts is fixed.', 'CONTEST_FINAL', 409);
-    }
-    this.logger.info({ contestId, cupWeight }, 'contest management set cup weight completed');
-    return this.getContest(contestId);
   }
 
   /**
@@ -1128,18 +1123,8 @@ export class ContestManagementService {
     // One sport league, so one sport: the first event answers the sport's questions, and every
     // event is checked where the events can differ (tiers, prices, rounds).
     const sportEvent = this.assertOneSportLeague(sportEvents);
-    const definition = eventSportDefinition(sportEvent);
-    if (!sportAllowsContestType(definition, rules.contestType)) {
-      this.logger.warn({
-        sportEventId: sportEvent.id,
-        sport: sportEvent.sport,
-        contestType: rules.contestType,
-      }, 'contest management rules refused for a contest type the sport does not offer');
-      throw new ContestManagementError(
-        `A ${sportEvent.sport} contest can't use ${rules.contestType} selection.`,
-        CONTEST_TYPE_NOT_ALLOWED,
-      );
-    }
+    // The league offers the contest's type: it is made from one of the league's active templates
+    // of that type (resolveCreateConfiguration and the league check), never the sport's list (#2020).
     if (rules.contestType === ContestType.PICK_EM) {
       const scoring = this.resolveCorrectPickScoring(sportEvent, scoringInput);
       const againstTheSpread = scoring.settings.pickBasis === GamePickBasis.AGAINST_THE_SPREAD;
@@ -1560,7 +1545,6 @@ function buildContestManagementDetail(
     leagueId: string;
     name: string;
     status: ContestManagementDetailDto['status'];
-    cupWeight: CupWeight;
     createdAt: Date;
     updatedAt: Date;
   },
@@ -1589,7 +1573,6 @@ function buildContestManagementDetail(
     openBlockedBy,
     name: contest.name,
     status: contest.status,
-    cupWeight: contest.cupWeight,
     createdAt: contest.createdAt.toISOString(),
     updatedAt: contest.updatedAt.toISOString(),
     templateId: configuration.templateId ?? null,

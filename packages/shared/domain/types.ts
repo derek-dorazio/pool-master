@@ -10,12 +10,12 @@
 import type { CupPointsTable } from './cup-points';
 import type {
   AuthProvider,
+  UserStatus,
   ContestEntryStatus,
   ContestStatus,
   CupPointsScale,
   CupStatus,
   CupTrophy,
-  CupWeight,
   EmailMessageStatus,
   EmailSkipReason,
   EmailSuppressionReason,
@@ -62,7 +62,8 @@ export interface User extends DomainEntity {
   username: string;
   firstName: string;
   lastName: string;
-  isActive: boolean;
+  /** Active, inactive (left the site) or suspended (locked out by a root admin) (#2415). */
+  status: UserStatus;
   authProvider?: AuthProvider;
   isRootAdmin?: boolean;
   timezone?: string;
@@ -333,8 +334,6 @@ export interface Contest extends DomainEntity {
    * Season by a composite key: the year its cup, championship and history count it in.
    */
   championshipYear: number;
-  /** How much the contest counts toward its cup and the league championship (#841). */
-  cupWeight: CupWeight;
 }
 
 /**
@@ -413,7 +412,6 @@ export interface ContestSquadFinish {
   /** Entries sharing the place, the squad's own included. */
   tiedCount: number;
   rankedEntryCount: number;
-  weight: CupWeight;
   /** Tenths of a point. */
   points: number;
 }

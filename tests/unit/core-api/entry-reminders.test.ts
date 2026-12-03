@@ -17,6 +17,7 @@ import {
   type Contest,
   type ContestEntrySquare,
   type SportEventRoundMatch,
+  UserStatus,
 } from '@poolmaster/shared/domain';
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
 import { EntryReminders, dueReminderHours } from '../../../packages/core-api/src/modules/notifications';
@@ -154,8 +155,8 @@ describe('EntryReminders.queueDue', () => {
   }
 
   /** A member of the league who owns a squad of their own. */
-  function member(leagueId: string, firstName: string, options: { membership?: LeagueMembershipStatus; isActive?: boolean } = {}) {
-    const user = world.addUser({ firstName, lastName: 'Member', isActive: options.isActive ?? true });
+  function member(leagueId: string, firstName: string, options: { membership?: LeagueMembershipStatus; status?: UserStatus } = {}) {
+    const user = world.addUser({ firstName, lastName: 'Member', status: options.status ?? UserStatus.ACTIVE });
     world.addMember(leagueId, user.id, { status: options.membership ?? LeagueMembershipStatus.ACTIVE });
     const squad = world.addSquad(leagueId, `${firstName}'s Squad`);
     world.addSquadMember(squad.id, user.id);
@@ -191,7 +192,7 @@ describe('EntryReminders.queueDue', () => {
     const drafting = member(league.id, 'Dana');
     const submitted = member(league.id, 'Sam');
     member(league.id, 'Gone', { membership: LeagueMembershipStatus.INACTIVE });
-    member(league.id, 'Closed', { isActive: false });
+    member(league.id, 'Closed', { status: UserStatus.INACTIVE });
     await enter(contest.id, drafting.squad.id);
     await enter(contest.id, submitted.squad.id, masters.id);
 

@@ -8,7 +8,6 @@ import type { LeagueYearReviewRepository } from '@poolmaster/shared/db';
 import {
   CupStatus,
   CupTrophy,
-  CupWeight,
   LeagueMembershipStatus,
   LeagueRole,
   YearReviewStatus,
@@ -135,7 +134,7 @@ describe('YearReviewService', () => {
     });
   }
 
-  function countedFinish(year: number, weight: CupWeight = CupWeight.NORMAL): void {
+  function countedFinish(year: number): void {
     finishes.finishes.push({
       leagueId: league.id,
       championshipYear: year,
@@ -144,7 +143,6 @@ describe('YearReviewService', () => {
       place: 1,
       tiedCount: 1,
       rankedEntryCount: 4,
-      weight,
       points: 100,
       settledAt: NOW,
     });
@@ -165,9 +163,8 @@ describe('YearReviewService', () => {
     return row === undefined ? undefined : { subject: row.subject ?? '', text: row.textBody ?? '' };
   }
 
-  it('is ready to send the latest closed year once its championship has a counted contest, and has nothing to send for a year of only uncounted contests', async () => {
+  it('is ready to send the latest closed year once its championship has a contest, and has nothing to send for a year with none', async () => {
     countedFinish(2024);
-    countedFinish(2025, CupWeight.NOT_COUNTED);
     expect(await service().getReviewYear(league.id)).toEqual({ year: 2025, status: YearReviewStatus.NOTHING_TO_SEND, sentAt: null, sentBy: null });
 
     countedFinish(2025);

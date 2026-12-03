@@ -5,9 +5,10 @@
  * (#345 Phase 0, from #167): that module exports the page component, so a plain
  * function exported alongside it broke Fast Refresh for the whole page.
  */
+import { UserStatus } from "@poolmaster/shared/domain";
 import type { UserDto } from "@/lib/api";
 
-type PostAuthUser = Pick<UserDto, "id" | "isRootAdmin" | "isActive">;
+type PostAuthUser = Pick<UserDto, "id" | "isRootAdmin" | "status">;
 
 export function resolvePostAuthDestination(
   user: PostAuthUser,
@@ -15,7 +16,7 @@ export function resolvePostAuthDestination(
 ): string {
   // An inactive account signs in only to reactivate or delete itself (DOMAIN-OPERATIONS A9),
   // and is hidden from every league, so any other destination would show it nothing.
-  if (!user.isActive) {
+  if (user.status !== UserStatus.ACTIVE) {
     return "/my-account";
   }
   // A page another account was signed out of is theirs, not this account's (#658). A return

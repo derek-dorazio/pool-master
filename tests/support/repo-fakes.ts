@@ -158,6 +158,7 @@ export function fakeLeagueMembershipRepo(
 ): LeagueMembershipRepository {
   return {
     findByLeague: many(),
+    lockLeague: nothing(),
     findByLeagues: many(),
     findByUser: many(),
     countActiveByLeagues: jest.fn().mockResolvedValue(new Map()),
@@ -455,7 +456,6 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
     replaceCoveredSlots: jest.fn().mockResolvedValue(true),
     transitionStatus: jest.fn().mockResolvedValue(true),
     transitionStatuses: jest.fn().mockImplementation(async (ids: readonly string[]) => [...ids]),
-    setCupWeight: jest.fn().mockResolvedValue(true),
     delete: nothing(),
     deleteAbandonedDraftsBatch: many(),
     ...overrides,
@@ -551,6 +551,7 @@ export function fakeContestConfigTemplateRepo(
 ): ContestConfigTemplateRepository {
   return {
     findById: one(),
+    findOfferedContestTypes: async () => new Map(),
     list: many(),
     update: echoUpdate(),
     findSlotDefinitions: many(),

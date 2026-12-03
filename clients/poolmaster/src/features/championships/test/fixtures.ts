@@ -27,7 +27,6 @@ export function buildCupContest(overrides: Partial<CupContestRowDto> = {}): CupC
     name: 'Masters Tiers',
     status: 'COMPLETED',
     contestType: 'TIERED',
-    cupWeight: 'NORMAL',
     count: 'COUNTED',
     firstEventStartsAt: '2026-04-09T12:00:00.000Z',
     completedAt: '2026-04-13T22:00:00.000Z',
@@ -75,12 +74,12 @@ export function buildRunningCup(): CupDto {
     contests: [
       buildCupContest({ winners: [{ squadId: 'team-1', squadName: 'Casey Crushers' }] }),
       buildCupContest({
-        contestId: 'contest-2', name: 'PGA Championship Budget', cupWeight: 'BONUS',
+        contestId: 'contest-2', name: 'PGA Championship Budget',
         firstEventStartsAt: '2026-05-14T12:00:00.000Z', completedAt: '2026-05-17T22:00:00.000Z',
         winners: [{ squadId: 'team-2', squadName: 'Birdie Bandits' }],
       }),
       buildCupContest({
-        contestId: 'contest-3', name: 'Two of us side bet', cupWeight: 'NOT_COUNTED', count: 'NOT_COUNTED',
+        contestId: 'contest-3', name: 'Two of us side bet', count: 'NOT_COUNTED',
         firstEventStartsAt: '2026-05-20T12:00:00.000Z', completedAt: '2026-05-24T22:00:00.000Z',
       }),
       buildCupContest({
@@ -98,7 +97,7 @@ export function buildRunningCup(): CupDto {
 export function buildRunningCupProjection(): CupProjectionDto {
   return {
     cupId: 'cup-pga',
-    contests: [{ contestId: 'contest-4', name: 'Tour Championship Tiers', cupWeight: 'NORMAL' }],
+    contests: [{ contestId: 'contest-4', name: 'Tour Championship Tiers' }],
     standings: [
       { squadId: 'team-1', position: 1, tied: false, displayPosition: '1', points: 2650, gained: 1000, movement: 1 },
       { squadId: 'team-2', position: 2, tied: false, displayPosition: '2', points: 2600, gained: 800, movement: -1 },
@@ -179,6 +178,8 @@ export function buildContestResult(overrides: Partial<ContestResultSummaryDto> =
     count: 'COUNTED',
     winners: [{ squadId: 'team-2', squadName: 'Birdie Bandits', squadIconKey: 'CAPTAIN_SMILE_SUNSET' }],
     squadFinish: null,
+    // A team with a finish in a contest entered it.
+    squadEntered: overrides.squadFinish !== undefined && overrides.squadFinish !== null,
     ...overrides,
   };
 }

@@ -39,7 +39,7 @@ export function pickRecentlyFinal(contests: readonly ContestResultSummaryDto[], 
 export function describeRecentlyFinal(contest: Pick<ContestResultSummaryDto, 'rankedEntryCount' | 'squadFinish'>, locale: string): string {
   const finish = contest.squadFinish;
   if (finish) {
-    return `Final · you were ${formatPlace({ displayPosition: finish.displayPlace, position: finish.place })} of ${formatNumber(contest.rankedEntryCount, locale)}`;
+    return `Final · you were ${formatPlace({ position: finish.place, tied: finish.tied })} of ${formatNumber(contest.rankedEntryCount, locale)}`;
   }
   return `Final · ${formatCount(contest.rankedEntryCount, 'entry', locale, 'entries')}`;
 }

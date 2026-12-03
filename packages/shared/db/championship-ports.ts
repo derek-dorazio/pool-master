@@ -1,4 +1,4 @@
-import type { ChampionshipCalendarInput, ContestSquadFinish, CupWeight, LeagueYearReview, ContestType, SettledContestSquadFinish } from '../domain';
+import type { ChampionshipCalendarInput, ContestSquadFinish, LeagueYearReview, ContestType, SettledContestSquadFinish } from '../domain';
 
 /** A contest that went final, as a year's contest list names it (#837). */
 export interface FinalContest {
@@ -28,7 +28,6 @@ export type FinalContestFilter = { championshipYear: number; finishedSince?: Dat
 export interface SeriesContest {
   id: string;
   contestType: ContestType;
-  cupWeight: CupWeight;
   /** The slot definitions of the event's Season slots, in play order; empty for an event with none. */
   slotDefinitionIds: string[];
   /** The event's name, such as "Masters Tournament 2026". */
@@ -59,12 +58,16 @@ export interface ChampionshipRepository {
   findByLeagueYear(leagueId: string, championshipYear: number, settledSince?: Date): Promise<SettledContestSquadFinish[]>;
   /** The places of every finish the squad has in the league, counted or not (#2022: its all-time medals). */
   findSquadPlaces(leagueId: string, squadId: string): Promise<number[]>;
-  /** Whether the league has a counted finish in the year. */
+  /** Whether the league has a counted finish in the year: every finish counts (#2023). */
   hasCountedFinish(leagueId: string, year: number): Promise<boolean>;
-  /** The league's open and live contests that will count once final, by their championship year (#2021). */
+  /** The league's open and live contests, which count once final, by their championship year (#2021). */
   countUnfinishedContestsByYear(leagueId: string): Promise<ReadonlyMap<number, number>>;
   /** The league's completed contests of one championship year, or those named (#837, #2021). */
   findFinalContests(leagueId: string, filter: FinalContestFilter): Promise<FinalContest[]>;
+  /** How many entries each contest named has (#2022), keyed by contest id; a contest with none is left out. */
+  countContestEntries(contestIds: readonly string[]): Promise<ReadonlyMap<string, number>>;
+  /** The contests named that the squad has an entry in, placed or not (#2022: a team's Past contests), each once. */
+  findEnteredContestIds(squadId: string, contestIds: readonly string[]): Promise<string[]>;
   /** The league's completed contests of exactly one event, with the slot definitions it covers (#874, #2010). */
   findSeriesContests(leagueId: string): Promise<SeriesContest[]>;
 }

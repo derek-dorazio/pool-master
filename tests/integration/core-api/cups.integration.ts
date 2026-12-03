@@ -2,7 +2,7 @@
  * Cups against Postgres (#841): the queries cup standings are worked out from.
  */
 import { randomUUID } from 'node:crypto';
-import { CupPointsScale, CupStatus, CupTrophy, CupWeight, leaguePointsTable } from '@poolmaster/shared/domain';
+import { CupPointsScale, CupStatus, CupTrophy, leaguePointsTable } from '@poolmaster/shared/domain';
 import { PrismaCupRepository, PrismaLeagueRepository } from '../../../packages/core-api/src/adapters';
 import {
   cleanupTestData,
@@ -124,9 +124,9 @@ describe('PrismaCupRepository (#841)', () => {
 
     const contests = await repo.findContests({ leagueId: league.id, seasonYear: 2026, sportLeagueId });
 
-    expect(contests.map((row) => [row.name, row.status, row.cupWeight, row.completedAt?.toISOString() ?? null])).toEqual([
-      ['Masters', 'COMPLETED', 'NORMAL', '2026-04-12T23:00:00.000Z'],
-      ['Open', 'ACTIVE', 'NORMAL', null],
+    expect(contests.map((row) => [row.name, row.status, row.completedAt?.toISOString() ?? null])).toEqual([
+      ['Masters', 'COMPLETED', '2026-04-12T23:00:00.000Z'],
+      ['Open', 'ACTIVE', null],
     ]);
   });
 
@@ -198,23 +198,23 @@ describe('PrismaCupRepository (#841)', () => {
     await expect(tableOf(league.id)).resolves.toEqual({ scale: CupPointsScale.CUSTOM, customPoints: [10, 5] });
   });
 
-  it('reads each squad\'s settled finish in the contests, with the weight it was settled at and when it was written', async () => {
+  it('reads each squad\'s settled finish in the contests, and when it was written', async () => {
     const prisma = getPrisma();
     const repo = new PrismaCupRepository(getAppPrisma());
     const { league, squads, contest } = await seedLeague();
     const { contest: masters } = await contest('Masters');
     await prisma.contestSquadFinish.createMany({
       data: [
-        { leagueId: league.id, championshipYear: 2026, squadId: squads.eagles.id, contestId: masters.id, place: 1, tiedCount: 1, rankedEntryCount: 3, weight: 'BONUS', points: 1500 },
-        { leagueId: league.id, championshipYear: 2026, squadId: squads.birdies.id, contestId: masters.id, place: 2, tiedCount: 2, rankedEntryCount: 3, weight: 'BONUS', points: 1088 },
+        { leagueId: league.id, championshipYear: 2026, squadId: squads.eagles.id, contestId: masters.id, place: 1, tiedCount: 1, rankedEntryCount: 3, points: 1000 },
+        { leagueId: league.id, championshipYear: 2026, squadId: squads.birdies.id, contestId: masters.id, place: 2, tiedCount: 2, rankedEntryCount: 3, points: 725 },
       ],
     });
 
     const finishes = await repo.findFinishes([masters.id]);
 
     expect(finishes.map(({ recordedAt, ...finish }) => ({ ...finish, recorded: recordedAt instanceof Date })).sort((left, right) => left.place - right.place)).toEqual([
-      { contestId: masters.id, squadId: squads.eagles.id, place: 1, tiedCount: 1, rankedEntryCount: 3, weight: CupWeight.BONUS, recorded: true },
-      { contestId: masters.id, squadId: squads.birdies.id, place: 2, tiedCount: 2, rankedEntryCount: 3, weight: CupWeight.BONUS, recorded: true },
+      { contestId: masters.id, squadId: squads.eagles.id, place: 1, tiedCount: 1, rankedEntryCount: 3, recorded: true },
+      { contestId: masters.id, squadId: squads.birdies.id, place: 2, tiedCount: 2, rankedEntryCount: 3, recorded: true },
     ]);
     await expect(repo.findFinishes([])).resolves.toEqual([]);
   });

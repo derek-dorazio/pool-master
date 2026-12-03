@@ -9,7 +9,6 @@ import {
   CupPointsScale,
   CupStatus,
   CupTrophy,
-  CupWeight,
   ContestType,
   TeamIconKey,
   type RankedContestEntry,
@@ -73,7 +72,6 @@ function build(squads: Squad[] = [EAGLES, BIRDIES, BOGEYS]) {
       name: `Contest ${id}`,
       status,
       contestType: ContestType.TIERED,
-      cupWeight: CupWeight.NORMAL,
       firstEventStartsAt: new Date(Date.UTC(2026, 3, day)),
       completedAt: status === ContestStatus.COMPLETED ? new Date(Date.UTC(2026, 3, day, 20)) : null,
       ...overrides,
@@ -126,12 +124,12 @@ describe('CupService (#841)', () => {
     ]);
   });
 
-  it('counts only final contests that are counted, and lists open, not-counted and resultless ones with why', async () => {
+  it('counts every final contest with places, and lists open and resultless ones with why', async () => {
     const { service, contest } = build();
     await service.ensureCup(KEY);
     contest('final', [['eagles', 1], ['birdies', 2]]);
     contest('live', [], { status: ContestStatus.ACTIVE });
-    contest('skins-game', [['birdies', 1], ['eagles', 2]], { cupWeight: CupWeight.NOT_COUNTED });
+    contest('skins-game', [['birdies', 1], ['eagles', 2]]);
     contest('washed-out', []);
     contest('draft', [], { status: ContestStatus.DRAFT });
 
@@ -140,23 +138,23 @@ describe('CupService (#841)', () => {
     expect(cup.contests.map((row) => [row.contest.id, row.count, row.winners.map((winner) => winner.name)])).toEqual([
       ['final', CupContestCount.COUNTED, ['Eagles']],
       ['live', CupContestCount.NOT_FINAL, []],
-      ['skins-game', CupContestCount.NOT_COUNTED, []],
+      ['skins-game', CupContestCount.COUNTED, ['Birdies']],
       ['washed-out', CupContestCount.NO_RESULT, []],
     ]);
-    expect(cup.standings.find((row) => row.squad.id === 'eagles')?.points).toBe(1000);
+    expect(cup.standings.find((row) => row.squad.id === 'eagles')?.points).toBe(1800);
   });
 
-  it('weights a BONUS contest x1.5, and shares a place between squads equal on points, wins and podiums', async () => {
+  it('scores every contest x1, and shares a place between squads equal on points, wins and podiums', async () => {
     const { service, contest } = build();
     await service.ensureCup(KEY);
-    contest('players', [['eagles', 1], ['birdies', 2]], { cupWeight: CupWeight.BONUS });
-    contest('open', [['birdies', 1], ['eagles', 2]], { cupWeight: CupWeight.BONUS });
+    contest('players', [['eagles', 1], ['birdies', 2]]);
+    contest('open', [['birdies', 1], ['eagles', 2]]);
 
     const [cup] = await service.listSeasonCups(LEAGUE, 2026);
 
     expect(cup.standings.map((row) => [row.squad.name, row.displayPosition, row.points])).toEqual([
-      ['Birdies', 'T1', 2700],
-      ['Eagles', 'T1', 2700],
+      ['Birdies', 'T1', 1800],
+      ['Eagles', 'T1', 1800],
       ['Bogeys', '3', 0],
     ]);
   });
@@ -320,46 +318,27 @@ describe('CupService (#841)', () => {
     await expect(service.getSquadPoints({ ...KEY, leagueId: 'league-2' }, 'eagles')).rejects.toMatchObject({ code: 'CUP_NOT_FOUND' });
   });
 
-  it('scores a final contest at the weight it was settled with, not a weight saved while it settled', async () => {
-    const { cups, service, contest } = build();
-    await service.ensureCup(KEY);
-    contest('masters', [['eagles', 1], ['birdies', 2]]);
-    // Saved after settlement read the weight, before the contest went final.
-    const masters = cups.contests.find((candidate) => candidate.id === 'masters');
-    if (masters) {
-      masters.cupWeight = CupWeight.DOUBLE;
-    }
-
-    const [cup] = await service.listSeasonCups(LEAGUE, 2026);
-    const breakdown = await service.getSquadPoints(KEY, 'eagles');
-
-    expect(cup.standings.map((row) => row.points)).toEqual([1000, 800, 0]);
-    expect(cup.contests.map((row) => row.weight)).toEqual([CupWeight.NORMAL]);
-    expect(breakdown.contests.map((row) => [row.weight, row.points])).toEqual([[CupWeight.NORMAL, 1000]]);
-  });
-
   describe('projection', () => {
-    it('ranks squads as if every live contest ended now, at its own weight on top of the counted ones, with the points each gains and the places it moves', async () => {
+    it('ranks squads as if every live contest ended now, at x1 on top of the counted ones, with the points each gains and the places it moves', async () => {
       const { cups, service, contest } = build();
       await service.ensureCup(KEY);
       contest('masters', [['eagles', 1], ['birdies', 2], ['bogeys', 3]]);
-      contest('open', [['bogeys', 1], ['birdies', 2], ['eagles', 3]], { status: ContestStatus.ACTIVE, cupWeight: CupWeight.DOUBLE });
+      contest('open', [['bogeys', 1], ['eagles', 2], ['birdies', 3]], { status: ContestStatus.ACTIVE });
 
       const projection = await service.getProjection(LEAGUE, cups.cups[0]?.id ?? '');
 
       expect(projection.contests.map((row) => row.id)).toEqual(['open']);
       expect(projection.standings.map((row) => [row.squad.name, row.displayPosition, row.points, row.gained, row.movement])).toEqual([
-        ['Bogeys', '1', 2650, 2000, 2],
-        ['Birdies', '2', 2400, 1600, 0],
-        ['Eagles', '3', 2300, 1300, -2],
+        ['Eagles', '1', 1800, 800, 0],
+        ['Bogeys', '2', 1650, 1000, 1],
+        ['Birdies', '3', 1450, 650, -1],
       ]);
     });
 
-    it('leaves out a live contest that is not counted and one still taking entries, so with nothing live it matches the standings', async () => {
+    it('leaves out a contest still taking entries, so with nothing live it matches the standings', async () => {
       const { cups, service, contest } = build();
       await service.ensureCup(KEY);
       contest('masters', [['eagles', 1], ['birdies', 2]]);
-      contest('skins-game', [['birdies', 1]], { status: ContestStatus.ACTIVE, cupWeight: CupWeight.NOT_COUNTED });
       contest('open', [], { status: ContestStatus.OPEN });
 
       const projection = await service.getProjection(LEAGUE, cups.cups[0]?.id ?? '');
@@ -424,7 +403,6 @@ describe('CupService (#841)', () => {
       const { cups, service, contest } = build();
       await service.ensureCup(KEY);
       contest('masters', [['eagles', 1], ['birdies', 2]]);
-      contest('tour-championship', [], { status: ContestStatus.OPEN, cupWeight: CupWeight.NOT_COUNTED });
       const cupId = cups.cups[0]?.id ?? '';
       await service.crown(LEAGUE, cupId);
 
@@ -440,18 +418,16 @@ describe('CupService (#841)', () => {
       ]);
       expect(cup.contests.map((row) => [row.contest.id, row.count, row.winners.map((winner) => winner.name)])).toEqual([
         ['masters', CupContestCount.COUNTED, ['Eagles']],
-        ['tour-championship', CupContestCount.NOT_COUNTED, []],
         ['late', CupContestCount.AFTER_CROWNING, []],
       ]);
     });
 
-    it('refuses while a counted contest is open or live, naming each, but not for one that is not counted', async () => {
+    it('refuses while a contest is open or live, naming each', async () => {
       const { cups, service, contest } = build();
       await service.ensureCup(KEY);
       contest('masters', [['eagles', 1]]);
       contest('open', [], { status: ContestStatus.OPEN });
       contest('players', [], { status: ContestStatus.ACTIVE });
-      contest('skins-game', [], { status: ContestStatus.ACTIVE, cupWeight: CupWeight.NOT_COUNTED });
 
       const refusal = service.crown(LEAGUE, cups.cups[0]?.id ?? '');
 
@@ -469,7 +445,6 @@ describe('CupService (#841)', () => {
     it('refuses with CUP_NOTHING_COUNTED a cup none of whose contests has counted, leaving it open', async () => {
       const { cups, service, contest } = build();
       await service.ensureCup(KEY);
-      contest('skins-game', [['eagles', 1]], { cupWeight: CupWeight.NOT_COUNTED });
       contest('washed-out', []);
 
       await expect(service.crown(LEAGUE, cups.cups[0]?.id ?? '')).rejects.toMatchObject({ code: 'CUP_NOTHING_COUNTED' });

@@ -1,11 +1,9 @@
 import {
   CupPointsScale,
-  CupWeight,
   cupFinishPoints,
   cupPlacePoints,
-  cupWeightRaisesPoints,
   rankCupTallies,
-  sharesPlace,
+  markSharedPlaces,
   squadContestFinishes,
 } from '@poolmaster/shared/domain';
 
@@ -36,26 +34,19 @@ describe('cup points for one place (#841)', () => {
 
 describe('cup points for a finish, in tenths (#841)', () => {
   it('pays a lone 1st 100 points as 1000 tenths at x1', () => {
-    expect(cupFinishPoints(STANDARD, { place: 1, tiedCount: 1, rankedEntryCount: 10 }, CupWeight.NORMAL)).toBe(1000);
+    expect(cupFinishPoints(STANDARD, { place: 1, tiedCount: 1, rankedEntryCount: 10 })).toBe(1000);
   });
 
   it('splits 2nd and 3rd between two tied for 2nd: (80 + 65) / 2 = 72.5 each', () => {
-    expect(cupFinishPoints(STANDARD, { place: 2, tiedCount: 2, rankedEntryCount: 10 }, CupWeight.NORMAL)).toBe(725);
+    expect(cupFinishPoints(STANDARD, { place: 2, tiedCount: 2, rankedEntryCount: 10 })).toBe(725);
   });
 
   it('rounds a three-way split to the tenth: (80 + 65 + 55) / 3 = 66.7', () => {
-    expect(cupFinishPoints(STANDARD, { place: 2, tiedCount: 3, rankedEntryCount: 10 }, CupWeight.NORMAL)).toBe(667);
-  });
-
-  it('multiplies by the weight: x1.5 for BONUS, x2 for DOUBLE, nothing for NOT_COUNTED', () => {
-    const win = { place: 1, tiedCount: 1, rankedEntryCount: 10 };
-    expect(cupFinishPoints(STANDARD, win, CupWeight.BONUS)).toBe(1500);
-    expect(cupFinishPoints(STANDARD, win, CupWeight.DOUBLE)).toBe(2000);
-    expect(cupFinishPoints(STANDARD, win, CupWeight.NOT_COUNTED)).toBe(0);
+    expect(cupFinishPoints(STANDARD, { place: 2, tiedCount: 3, rankedEntryCount: 10 })).toBe(667);
   });
 
   it('splits FIELD_BEATEN points the same way: two tied for last of four share 2 and 1, 1.5 each', () => {
-    expect(cupFinishPoints(FIELD_BEATEN, { place: 3, tiedCount: 2, rankedEntryCount: 4 }, CupWeight.NORMAL)).toBe(15);
+    expect(cupFinishPoints(FIELD_BEATEN, { place: 3, tiedCount: 2, rankedEntryCount: 4 })).toBe(15);
   });
 });
 
@@ -95,16 +86,9 @@ describe('ranking cup totals (#841)', () => {
   });
 });
 
-describe('sharesPlace', () => {
-  it('says a row shares its place only when another row holds the same place', () => {
-    const rows = [{ position: 1 }, { position: 2 }, { position: 2 }];
-    const samePlace = (left: { position: number }, right: { position: number }) => left.position === right.position;
-    expect(rows.map((row) => sharesPlace(row, rows, samePlace))).toEqual([false, true, true]);
-  });
-});
-
-describe('cupWeightRaisesPoints', () => {
-  it('is true only for the weights that earn more than the table: BONUS and DOUBLE, not NORMAL or NOT_COUNTED', () => {
-    expect(Object.values(CupWeight).filter(cupWeightRaisesPoints)).toEqual([CupWeight.BONUS, CupWeight.DOUBLE]);
+describe('markSharedPlaces', () => {
+  it('marks every row holding a place another row also holds as tied, and an unplaced row as not tied', () => {
+    const rows = [{ id: 'a', position: 1 }, { id: 'b', position: 2 }, { id: 'c', position: 2 }, { id: 'd', position: null }];
+    expect(markSharedPlaces(rows).map((row) => [row.id, row.tied])).toEqual([['a', false], ['b', true], ['c', true], ['d', false]]);
   });
 });

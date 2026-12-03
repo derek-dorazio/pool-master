@@ -21,6 +21,12 @@ export interface RosterIds {
    * team's row in the Season's team list (#2337); a team with no row there is not in it.
    */
   seasonTeamIdByExternalId: Map<string, string>;
+  /**
+   * Each of the feed's team ids that a TEAM participant of the league is mapped from, to that
+   * participant (#2422), whether or not the Season lists the team. A team here but not in
+   * `seasonTeamIdByExternalId` is known to the league but not in the Season's team list.
+   */
+  participantIdByTeamExternalId: Map<string, string>;
   /** Each of the feed's player ids that an individual participant of the league is mapped from, to that player. */
   playerByExternalId: Map<string, { participantId: string; name: string }>;
   /** The Season's roster rows of those players, by player. */

@@ -105,12 +105,12 @@ export function formatOrdinal(place: number): string {
   return `${place}${suffix[place % 10] ?? "th"}`;
 }
 
-/** A ranked row's place as the server sends it: its number, and "T2" for a shared 2nd. */
-export type PlaceRow = { position: number; displayPosition: string };
+/** A ranked row's place as the server sends it: its number, and whether another row shares it. */
+export type PlaceRow = { position: number; tied: boolean };
 
 /** A place as a sentence reads it: "6th", or "T2" for a shared 2nd. */
 export function formatPlace(row: PlaceRow): string {
-  return row.displayPosition.startsWith("T") ? row.displayPosition : formatOrdinal(row.position);
+  return row.tied ? `T${row.position}` : formatOrdinal(row.position);
 }
 
 /** An entry to give a short code on a board: its id and the name the code is made from. */

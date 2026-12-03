@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import type { EmailSuppressionReason } from '@poolmaster/shared/domain';
-import { AuthProvider } from '@poolmaster/shared/domain';
+import { AuthProvider, UserStatus } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/shared/display-strings';
 import { useAuth } from '@/features/auth/auth-context';
 import { MyPaymentsSection } from '@/features/billing/payment-history-sections';
 import {
@@ -46,7 +47,7 @@ export function MyAccountPage() {
   useEffect(() => {
     if (user) {
       getLogger().child({ feature: 'my-account' }).info(
-        { action: 'myAccount.page.loaded', data: { userId: user.id, isActive: user.isActive } },
+        { action: 'myAccount.page.loaded', data: { userId: user.id, status: user.status } },
         'Loaded My account',
       );
     }
@@ -56,7 +57,7 @@ export function MyAccountPage() {
     return <PendingPage testId="my-account-pending"><LoadingState body="Loading your account..." testId="my-account-loading" /></PendingPage>;
   }
 
-  const isInactive = !user.isActive;
+  const isInactive = user.status !== UserStatus.ACTIVE;
   return (
     <section className="space-y-6" data-testid="my-account-page">
       <PageHeader
@@ -66,7 +67,7 @@ export function MyAccountPage() {
             <span>{SIGN_IN_METHOD_SENTENCES[user.authProvider ?? AuthProvider.EMAIL]}</span>
           </>
         )}
-        status={isInactive ? <StatusBadge data-testid="my-account-inactive-status" tone="inactive">Inactive</StatusBadge> : undefined}
+        status={isInactive ? <StatusBadge data-testid="my-account-inactive-status" tone="inactive">{enumLabel('UserStatus', user.status)}</StatusBadge> : undefined}
         testId="my-account-header"
         title="My account"
       />

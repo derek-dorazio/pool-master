@@ -6,10 +6,10 @@
  * the vendor's document.
  */
 
-import type { Sport } from '@poolmaster/shared/domain';
+import type { ProviderSeasonType, Sport } from '@poolmaster/shared/domain';
 import type { ProviderParticipant, ProviderPlayoffSeed, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { BalldontlieClient } from './balldontlie-client';
-import { NflSeasonType, nflGameListSchema, nflPlayerListSchema, nflStandingListSchema, nflTeamListSchema, type NflGame } from './nfl-contract';
+import { NFL_GAMES_ENDPOINT, nflPlayerListSchema, nflStandingListSchema, nflTeamListSchema, type NflGame } from './nfl-contract';
 import {
   allPostseason,
   toNflFieldParticipants,
@@ -22,26 +22,25 @@ import {
   toNflTeamParticipant,
 } from './nfl-mapping';
 import { participantFeedId } from './participant-feed-id';
-import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
+import { readSeasonGames } from './provider-slot-places';
+
+/** The endpoints a weekly league with standings and a roster is read from: its league's row of the vendor's paths, handed in by the adapter (#2442). */
+export interface WeeklyLeaguePaths {
+  readonly teams: string;
+  readonly standings: string;
+  readonly activePlayers: string;
+}
 
 export class NflReader {
   /** `sport` is the league's Provider league row's (#2442). */
-  constructor(private readonly client: BalldontlieClient, private readonly sport: Sport) {}
+  constructor(private readonly client: BalldontlieClient, private readonly sport: Sport, private readonly paths: WeeklyLeaguePaths) {}
 
   /**
-   * One Season's slate, the season the events sync asks for by its Season's id (#2003). Nothing
-   * here works out a season from a date.
+   * One Season's slate, the season the events sync asks for by its Season's id (#2003), of the
+   * season types the league's slot mappings name (#2442). Nothing here works out a season from a date.
    */
-  async seasonEvents(season: number): Promise<SportEvent[]> {
-    return toNflSportEvents(this.sport, season, await this.seasonGames(season));
-  }
-
-  private seasonGames(season: number): Promise<NflGame[]> {
-    return this.client.getAllPages(
-      BALLDONTLIE_PATHS.nfl.games,
-      { 'seasons[]': [season], 'season_types[]': [NflSeasonType.REGULAR_SEASON, NflSeasonType.POSTSEASON] },
-      nflGameListSchema,
-    );
+  async seasonEvents(season: number, seasonTypes: readonly ProviderSeasonType[]): Promise<SportEvent[]> {
+    return toNflSportEvents(this.sport, season, await readSeasonGames(this.client, NFL_GAMES_ENDPOINT, season, seasonTypes));
   }
 
   /**
@@ -52,8 +51,8 @@ export class NflReader {
    */
   async slotDetails(eventId: string, season: number, games: readonly NflGame[]): Promise<SportEventDetail> {
     if (!allPostseason(games)) return toNflSlotDetail(this.sport, eventId, games);
-    const standings = await this.client.get(BALLDONTLIE_PATHS.nfl.standings, { season }, nflStandingListSchema);
-    const seeded = toNflPlayoffField(this.sport, standings.data);
+    const standings = await this.client.get(this.paths.standings, { season }, nflStandingListSchema);
+    const seeded = toNflPlayoffField(this.sport, standings.data, this.paths.standings);
     // Before the standings seed anyone, the field is the NFL teams the games have so far.
     const participants = seeded.length > 0 ? seeded : await this.nflTeamsPlaying(games);
     return toNflPostseasonDetail(this.sport, eventId, games, participants);
@@ -74,14 +73,14 @@ export class NflReader {
    * loads the Season's seats.
    */
   async playoffSeeds(season: number): Promise<ProviderPlayoffSeed[]> {
-    const standings = await this.client.get(BALLDONTLIE_PATHS.nfl.standings, { season }, nflStandingListSchema);
-    return toNflPlayoffSeeds(this.sport, standings.data);
+    const standings = await this.client.get(this.paths.standings, { season }, nflStandingListSchema);
+    return toNflPlayoffSeeds(this.sport, standings.data, this.paths.standings);
   }
 
   /** Every NFL team. */
   async teams(): Promise<ProviderParticipant[]> {
-    const page = await this.client.get(BALLDONTLIE_PATHS.nfl.teams, {}, nflTeamListSchema);
-    return page.data.map((team) => toNflTeamParticipant(this.sport, team, BALLDONTLIE_PATHS.nfl.teams));
+    const page = await this.client.get(this.paths.teams, {}, nflTeamListSchema);
+    return page.data.map((team) => toNflTeamParticipant(this.sport, team, this.paths.teams));
   }
 
   /**
@@ -90,7 +89,7 @@ export class NflReader {
    * league's current Season, the only one the roster sync reads.
    */
   async roster(): Promise<ProviderRosterPlayer[]> {
-    const players = await this.client.getAllPages(BALLDONTLIE_PATHS.nfl.activePlayers, {}, nflPlayerListSchema);
-    return players.map((player) => toNflRosterPlayer(player, BALLDONTLIE_PATHS.nfl.activePlayers));
+    const players = await this.client.getAllPages(this.paths.activePlayers, {}, nflPlayerListSchema);
+    return players.map((player) => toNflRosterPlayer(player, this.paths.activePlayers));
   }
 }

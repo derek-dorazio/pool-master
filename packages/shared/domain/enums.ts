@@ -303,7 +303,7 @@ export const CompetitionFieldSourceOrder = explicitOrder<CompetitionFieldSource>
 /**
  * What a provider's id for one entry of its schedule names (#2338), as its adapter knows from the
  * endpoint it read: one of our events (a golf tournament, a Formula 1 weekend), or a Season's slate
- * of a game league's games, read by the Season's slot codes. A slate's id names none of our events:
+ * of a game league's games, read by the Season's slot places. A slate's id names none of our events:
  * the events its games reach are found by their Season slots, and none of them holds the id.
  */
 export const ProviderEventIdKind = {
@@ -355,8 +355,14 @@ export const SlotWindowStatusOrder = explicitOrder<SlotWindowStatus>({
 
 /** How a provider's games are matched to a slot definition (#2002, plan §1 and §6), in matching order. */
 export const SlotProviderMatchType = {
-  /** The code the provider's adapter reduces a game to (`REG:5`, `POST:3`). */
+  /** A vendor id the provider's adapter names a game's place by (a golf tournament's id). */
   PROVIDER_CODE: 'PROVIDER_CODE',
+  /**
+   * The season type the provider puts a game in and its own week or round in it (#2442), typed:
+   * the NFL's postseason round 3. The season types a league's mappings name are the only ones
+   * its games are requested for.
+   */
+  SEASON_PLACE: 'SEASON_PLACE',
   /** A normalized tournament name, for open phases. */
   NAME_PATTERN: 'NAME_PATTERN',
   /** A date window, for a feed with no round marker. */
@@ -373,10 +379,29 @@ export type SlotProviderMatchType = (typeof SlotProviderMatchType)[keyof typeof 
 /** The order the sync tries them in (plan §6). */
 export const SlotProviderMatchTypeOrder = explicitOrder<SlotProviderMatchType>({
   [SlotProviderMatchType.PROVIDER_CODE]: 0,
-  [SlotProviderMatchType.NAME_PATTERN]: 1,
-  [SlotProviderMatchType.DATE_WINDOW]: 2,
-  [SlotProviderMatchType.CALENDAR_WEEK]: 3,
-  [SlotProviderMatchType.REST_OF_PHASE]: 4,
+  [SlotProviderMatchType.SEASON_PLACE]: 1,
+  [SlotProviderMatchType.NAME_PATTERN]: 2,
+  [SlotProviderMatchType.DATE_WINDOW]: 3,
+  [SlotProviderMatchType.CALENDAR_WEEK]: 4,
+  [SlotProviderMatchType.REST_OF_PHASE]: 5,
+});
+
+/**
+ * The part of its season a provider puts a game in (#2442): a SEASON_PLACE slot mapping's season
+ * type, with the provider's own week or round in it. Each is the provider's word, never ours.
+ */
+export const ProviderSeasonType = {
+  REGULAR_SEASON: 'REGULAR_SEASON',
+  /** A season type of its own at the provider (#2369), whose games name no week or round. */
+  PLAY_IN: 'PLAY_IN',
+  POSTSEASON: 'POSTSEASON',
+} as const;
+export type ProviderSeasonType = (typeof ProviderSeasonType)[keyof typeof ProviderSeasonType];
+/** The order a season's parts are played in. */
+export const ProviderSeasonTypeOrder = explicitOrder<ProviderSeasonType>({
+  [ProviderSeasonType.REGULAR_SEASON]: 0,
+  [ProviderSeasonType.PLAY_IN]: 1,
+  [ProviderSeasonType.POSTSEASON]: 2,
 });
 
 /**
@@ -1631,6 +1656,15 @@ export const ProviderSyncFindingKind = {
    * slot's event is made, or the slate no longer reaches the slot.
    */
   EVENT_NAME_MISSING: 'EVENT_NAME_MISSING',
+  /**
+   * A roster names a player on a team the league's provider mapping knows but the Season's team
+   * list does not (#2422): the player is left off the roster, since the roster never makes a team
+   * or its Season row. WARNING, one per league and team. Raised by the roster sync. Subject:
+   * league, Provider and the team's participant id. A team id no team is mapped from stays
+   * UNMAPPED_PARTICIPANT. It resolves on the first roster sync that finds the team in the Season's
+   * team list, or no longer lists a player on it.
+   */
+  ROSTER_TEAM_NOT_IN_SEASON: 'ROSTER_TEAM_NOT_IN_SEASON',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');
@@ -2024,6 +2058,25 @@ export const AuthProvider = {
 export type AuthProvider = (typeof AuthProvider)[keyof typeof AuthProvider];
 /** No natural order: A to Z by its display strings. */
 export const AuthProviderOrder = alphabeticalOrder('AuthProvider');
+
+/**
+ * An account's standing (#2415). INACTIVE: the member left the site; hidden from views (access
+ * rule A9) but still signs in, to come back or delete the account. SUSPENDED: locked out by a root
+ * admin; sign-in, session refresh and every authenticated request are refused. A member moves
+ * only between ACTIVE and INACTIVE (`userStatusMoveAllowed`).
+ */
+export const UserStatus = {
+  ACTIVE: 'ACTIVE',
+  INACTIVE: 'INACTIVE',
+  SUSPENDED: 'SUSPENDED',
+} as const;
+export type UserStatus = (typeof UserStatus)[keyof typeof UserStatus];
+/** The order the values are declared in. */
+export const UserStatusOrder = explicitOrder<UserStatus>({
+  [UserStatus.ACTIVE]: 0,
+  [UserStatus.INACTIVE]: 1,
+  [UserStatus.SUSPENDED]: 2,
+});
 
 export const TimeFormat = {
   TWELVE_HOUR: '12H',
@@ -2828,26 +2881,6 @@ export const EmailSuppressionReasonOrder = alphabeticalOrder('EmailSuppressionRe
 // --- Cups (#841) ---
 
 /**
- * How much a contest counts toward its cup and the league championship (#841), set on the
- * contest and fixed once it is COMPLETED: x1, x1.5, x2, or not at all. Every contest starts
- * NORMAL, so a commissioner never has to touch it.
- */
-export const CupWeight = {
-  NORMAL: 'NORMAL',
-  BONUS: 'BONUS',
-  DOUBLE: 'DOUBLE',
-  NOT_COUNTED: 'NOT_COUNTED',
-} as const;
-export type CupWeight = (typeof CupWeight)[keyof typeof CupWeight];
-/** The order the values are declared in. */
-export const CupWeightOrder = explicitOrder<CupWeight>({
-  [CupWeight.NORMAL]: 0,
-  [CupWeight.BONUS]: 1,
-  [CupWeight.DOUBLE]: 2,
-  [CupWeight.NOT_COUNTED]: 3,
-});
-
-/**
  * How a league's commissioners hear about upcoming events (#851): PER_EVENT, "Coming up soon"
  * and "Ready for contests" for each event; WEEKLY_DIGEST, one Monday email listing the next two
  * weeks' events instead of both.
@@ -2878,8 +2911,8 @@ export const CupPointsScaleOrder = alphabeticalOrder('CupPointsScale');
 
 /**
  * Whether one contest of a cup's season and sports league counts toward it (#841). COUNTED: it is
- * COMPLETED with places, which earn points. NOT_COUNTED: the commissioner set its weight to not
- * counted. NO_RESULT: it is COMPLETED with nobody placed (every event cancelled). NOT_FINAL: it is
+ * COMPLETED with places, which earn points. NOT_COUNTED: never written since cup weights went
+ * (#2023); the value goes in #2036. NO_RESULT: it is COMPLETED with nobody placed (every event cancelled). NOT_FINAL: it is
  * open or live, and counts once it is COMPLETED. AFTER_CROWNING: the cup was crowned before it went
  * final, so it changes nothing. Drafts never opened are not listed at all.
  */
@@ -2902,13 +2935,16 @@ export const CupContestCountOrder = explicitOrder<CupContestCount>({
 
 /**
  * Whether a contest that went final counts toward the league championship of its year (#837).
- * COUNTED: squads placed and earned points. NOT_COUNTED: its weight is not counted; its places
- * stand but earn nothing. NO_RESULT: nobody placed (every event cancelled).
+ * COUNTED: squads placed and earned points. NOT_COUNTED: its places stand but earn nothing, which
+ * the championship profile decides (#2035); nothing writes it since cup weights went (#2023). NO_RESULT: nobody placed (every event cancelled). NOT_IN_CHAMPIONSHIP: a
+ * squares contest, which has winners but never counts (#2022).
  */
 export const ContestResultCount = {
   COUNTED: 'COUNTED',
   NOT_COUNTED: 'NOT_COUNTED',
   NO_RESULT: 'NO_RESULT',
+  /** A squares contest (#2022): it has winners, but no place in the Championship. */
+  NOT_IN_CHAMPIONSHIP: 'NOT_IN_CHAMPIONSHIP',
 } as const;
 export type ContestResultCount = (typeof ContestResultCount)[keyof typeof ContestResultCount];
 /** The order the values are declared in. */
@@ -2916,6 +2952,7 @@ export const ContestResultCountOrder = explicitOrder<ContestResultCount>({
   [ContestResultCount.COUNTED]: 0,
   [ContestResultCount.NOT_COUNTED]: 1,
   [ContestResultCount.NO_RESULT]: 2,
+  [ContestResultCount.NOT_IN_CHAMPIONSHIP]: 3,
 });
 
 /**

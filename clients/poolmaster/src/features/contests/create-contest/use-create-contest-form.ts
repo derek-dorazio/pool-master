@@ -5,14 +5,13 @@ import { useForm } from 'react-hook-form';
 import { useSearchParams } from 'react-router';
 import {
   ContestFormat,
+  ContestOpening,
   eventSportDefinition,
   getSportDefinition,
   PlanCap,
   ContestType,
   type Sport,
-  sportAllowsContestType,
   sportVocabulary,
-  suggestContestName,
   SUPPORTED_SPORTS,
 } from '@poolmaster/shared/domain';
 import { listContestConfigTemplates, type ContestConfigTemplateDto, type LeagueDto, type SportEventDto } from '@/lib/api';
@@ -21,7 +20,6 @@ import { QueryKeys } from '@/lib/query-keys';
 import { useAuth } from '@/features/auth/auth-context';
 import { useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
 import { useSportLeaguesUsed } from '@/features/plans/use-sport-leagues-used';
-import { contestEventsFor, contestEventsForTemplate } from '../contest-template-events';
 import {
   DEFAULT_CONTEST_RULES,
   defaultCountedScoresFor,
@@ -36,13 +34,13 @@ import {
 import { membersWillSeeRules } from '../members-will-see';
 import { sportEventsQueryOptions } from '../sport-events-query';
 import { useActiveContestTemplatesQuery } from '../use-active-contest-templates-query';
+import { useContestOfferingsQuery } from '../use-contest-offerings-query';
 import { useSquaresGameChoices } from '../use-squares-game-choices';
 import {
   type CreatableContestType,
   type CreateContestFormValues,
   createContestFormSchema,
   defaultPresetOf,
-  formatChoicesFor,
   isCreatableContestType,
   leagueStartingFormatOf,
 } from './create-contest-helpers';
@@ -66,12 +64,13 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
       sport: SUPPORTED_SPORTS[0],
       sportEventId: '',
       sportEventRoundMatchGameId: '',
+      startingSlotId: '',
       ...DEFAULT_CONTEST_RULES,
       ...EMPTY_SCORING_SETTINGS_VALUES,
     },
   });
   const values = form.watch();
-  const { scoringDefinition, selectedTemplateId, contestType, sport, sportEventId, sportEventRoundMatchGameId } = values;
+  const { scoringDefinition, selectedTemplateId, contestType, sport, sportEventId, sportEventRoundMatchGameId, startingSlotId } = values;
   const scoringSettingsUi = scoringSettingsUiFor(scoringDefinition);
   const [isNameEdited, setIsNameEdited] = useState(false);
   // The sport, sport league and slot definitions whose default preset was applied last: their
@@ -99,8 +98,10 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   // template starts on that league's soonest event.
   const requestedSportLeagueId = searchParams.get('sportLeague');
   // An event page's start (#1008) also names the edition, `?event=<id>`: chosen once, with the
-  // template.
+  // template. A commissioner email about one slot set (#2020) also names the slot the setup starts
+  // at, `?slot=<id>`, so the Super Bowl starts on the Super Bowl rather than the playoffs' first round.
   const requestedEventId = searchParams.get('event');
+  const requestedStartingSlotId = searchParams.get('slot');
   const requestedEventChosen = useRef(false);
 
   const eventsQuery = useQuery(sportEventsQueryOptions(sport, auth.isAuthenticated));
@@ -111,13 +112,39 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     () => SUPPORTED_SPORTS.filter((candidate) => (sportLeaguesQuery.data ?? []).some((sportLeague) => sportLeague.sport === candidate && sportLeague.isActive)),
     [sportLeaguesQuery.data],
   );
+  // What the league can make a contest of (#2020): the API's offerings, each a template plus the
+  // Season slots it would cover. Only those on the chosen sport's events that can open now are offered.
+  const offeringsQuery = useContestOfferingsQuery(league?.id);
+  const openOfferings = useMemo(() => {
+    const sportEventIds = new Set((eventsQuery.data ?? []).map((event) => event.id));
+    return (offeringsQuery.data?.offerings ?? []).filter((offering) => offering.opening === ContestOpening.OPEN
+      && sportEventIds.has(offering.sportEventId) && isCreatableContestType(offering.contestType));
+  }, [eventsQuery.data, offeringsQuery.data]);
+  // Each event's formats that can open on it, in the offerings' order: what its card offers.
+  const eventFormats = useMemo(() => {
+    const formats = new Map<string, CreatableContestType[]>();
+    for (const offering of openOfferings) {
+      const eventFormatList = formats.get(offering.sportEventId) ?? [];
+      if (isCreatableContestType(offering.contestType) && !eventFormatList.includes(offering.contestType)) {
+        eventFormatList.push(offering.contestType);
+      }
+      formats.set(offering.sportEventId, eventFormatList);
+    }
+    return formats;
+  }, [openOfferings]);
+  // Each event's next slot still to start, by name, as the API names it: what its card says is next.
+  const nextSlotNames = useMemo(
+    () => new Map((offeringsQuery.data?.events ?? []).map((event) => [event.sportEventId, event.nextSlotName])),
+    [offeringsQuery.data],
+  );
   // A template is one sport league's, so its sport is that league's (#2010).
   // poolmaster-allow-list-lookup: the sport leagues, reference data the sport picker lists anyway
   const requestedTemplateSport = sportLeaguesQuery.data?.find((sportLeague) => sportLeague.id === requestedTemplate?.sportLeagueId)?.sport ?? null;
 
+  // The events with an offering that can open now, soonest first as the event list gives them.
   const contestEvents = useMemo(
-    () => contestEventsFor(eventsQuery.data ?? [], contestType),
-    [eventsQuery.data, contestType],
+    () => (eventsQuery.data ?? []).filter((event) => eventFormats.has(event.id)),
+    [eventsQuery.data, eventFormats],
   );
   // The plan's sports leagues a year (#947): the API says which offered sports leagues a new
   // contest in each championship year would put over the cap, and those events are locked.
@@ -142,15 +169,29 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   // The chosen event's definition, its sport's until one is chosen.
   const sportDefinition = selectedEvent ? eventSportDefinition(selectedEvent) : getSportDefinition(sport);
   const { participant } = sportVocabulary(sportDefinition);
-  // The events that can start a requested template, whatever format the page is on, in the
-  // requested sport league when the link names one.
-  const requestedEvents = useMemo(
-    () => (requestedTemplate
-      ? contestEventsForTemplate(eventsQuery.data ?? [], requestedTemplate)
-        .filter((event) => requestedSportLeagueId === null || event.sportLeagueId === requestedSportLeagueId)
-      : []),
-    [eventsQuery.data, requestedSportLeagueId, requestedTemplate],
+  // The events with an offering of a requested template that can open now, in the requested sport
+  // league when the link names one.
+  const requestedEvents = useMemo(() => {
+    if (!requestedTemplate) return [];
+    const eventIds = new Set(openOfferings.flatMap((offering) => (offering.templateId === requestedTemplate.id
+      && (requestedSportLeagueId === null || offering.sportLeagueId === requestedSportLeagueId) ? [offering.sportEventId] : [])));
+    return contestEvents.filter((event) => eventIds.has(event.id));
+  }, [contestEvents, openOfferings, requestedSportLeagueId, requestedTemplate]);
+  // The chosen event's offerings that can open now, and the formats among them (#2020): only this
+  // event's league's, never another league of the sport's.
+  const eventOfferings = useMemo(
+    () => openOfferings.filter((offering) => offering.sportEventId === sportEventId),
+    [openOfferings, sportEventId],
   );
+  const offeredContestTypes = useMemo(() => eventFormats.get(sportEventId) ?? [], [eventFormats, sportEventId]);
+  const offeredTemplateIds = useMemo(() => new Set(eventOfferings.map((offering) => offering.templateId)), [eventOfferings]);
+  // The chosen setup's offerings on the event: one for each slot it can start at. The one chosen,
+  // else the first, is the contest's (#2014).
+  const templateOfferings = useMemo(
+    () => eventOfferings.filter((offering) => offering.templateId === selectedTemplateId),
+    [eventOfferings, selectedTemplateId],
+  );
+  const selectedOffering = templateOfferings.find((offering) => offering.startingSlotId === startingSlotId) ?? templateOfferings.at(0) ?? null;
   // A squares contest's games: read once a squares contest's event is chosen.
   const squaresGames = useSquaresGameChoices(contestType === ContestType.SQUARES ? selectedEvent : null);
   const isSquaresGameMissing = contestType === ContestType.SQUARES
@@ -185,15 +226,16 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   // The event's salary cap, which every budget contest on it plays under; null until it is priced.
   const salaryCap = selectedEvent?.pricing?.salaryCap ?? null;
   const isBudgetUnavailable = selectedEvent !== null && salaryCap === null;
-  // Each format's presets: the templates whose rules are that format's.
+  // Each format's presets: the templates whose rules are that format's, with an offering on the
+  // event that can open now.
   const presetsFor = useCallback(
     (format: CreatableContestType) => (templatesQuery.data ?? []).flatMap((template) => {
       const { configuration } = template;
-      return template.contestType === format && configuration.contestType === format
+      return template.contestType === format && configuration.contestType === format && offeredTemplateIds.has(template.id)
         ? [{ ...template, configuration }]
         : [];
     }),
-    [templatesQuery.data],
+    [offeredTemplateIds, templatesQuery.data],
   );
   const presets = useMemo(() => presetsFor(contestType), [presetsFor, contestType]);
   // Whether the contest type scores an entry's picks: the API's format on its templates (#2192).
@@ -252,20 +294,15 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     });
   }, [presetValues, presetsFor, setFormValues]);
 
-  // A new sport starts over: its own events and presets, and a format it offers. Its scoring
-  // definition comes with the preset chosen next.
+  // A new sport starts over: its own events, then the format and preset its event starts on.
   const selectSport = useCallback((next: Sport) => {
-    const definition = getSportDefinition(next);
-    const current = form.getValues('contestType');
-    setFormValues({
-      sport: next,
-      sportEventId: '',
-      selectedTemplateId: '',
-      contestType: sportAllowsContestType(definition, current)
-        ? current
-        : formatChoicesFor(definition)[0]?.contestType ?? current,
-    });
-  }, [form, setFormValues]);
+    setFormValues({ sport: next, sportEventId: '', selectedTemplateId: '', startingSlotId: '' });
+  }, [setFormValues]);
+
+  // The slot a contest of the chosen setup starts at, when it can start at more than one.
+  const selectStartingSlot = useCallback((next: string) => {
+    setFormValues({ startingSlotId: next });
+  }, [setFormValues]);
 
   const chooseEvent = useCallback((event: SportEventDto) => {
     setFormValues({ sportEventId: event.id });
@@ -305,6 +342,9 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
       if (current !== requestedEvent) {
         chooseEvent(requestedEvent);
       }
+      if (requestedStartingSlotId !== null) {
+        setFormValues({ startingSlotId: requestedStartingSlotId });
+      }
       return;
     }
     if (current && (!pendingEvents.length || pendingEvents.includes(current))) {
@@ -315,22 +355,21 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     if (soonest) {
       chooseEvent(soonest);
     }
-  }, [chooseEvent, requestedEventId, requestedEvents, selectableEvents, sportEventId]);
+  }, [chooseEvent, requestedEventId, requestedEvents, requestedStartingSlotId, selectableEvents, setFormValues, sportEventId]);
 
   // A newly chosen sport, sport league or event's slot definitions start on their default preset;
   // while they stay, Custom stays Custom. A sport league starts on the format its defaults sort first
   // (the Formula 1 default is a budget contest, #625; an NFL week a pick'em, #802), unless the
-  // sport does not offer it, the event has no prices for it yet, or the event cannot take it (a
-  // knockout under way takes only a second-chance bracket or squares).
+  // event has no prices for it yet, or the event cannot take it (a knockout under way takes only a
+  // second-chance bracket or squares). The league's templates are its offer (#2020), so a default
+  // among them is a format it offers.
   useEffect(() => {
     if (defaultPresetAppliedFor.current === presetsKey || templatesQuery.data === undefined) {
       return;
     }
     const startingFormat = leagueStartingFormatOf(
       templatesQuery.data,
-      (format) => sportAllowsContestType(sportDefinition, format)
-        && !(format === ContestType.BUDGET_PICK && isBudgetUnavailable)
-        && (selectedEvent === null || contestEventsFor([selectedEvent], format).length > 0),
+      (format) => !(format === ContestType.BUDGET_PICK && isBudgetUnavailable) && offeredContestTypes.includes(format),
     );
     if (startingFormat && startingFormat !== form.getValues('contestType')) {
       defaultPresetAppliedFor.current = presetsKey;
@@ -345,7 +384,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     if (defaultPreset) {
       selectPreset(defaultPreset.id);
     }
-  }, [form, isBudgetUnavailable, presets, presetsKey, selectFormat, selectPreset, selectedEvent, sportDefinition, templatesQuery.data]);
+  }, [form, isBudgetUnavailable, offeredContestTypes, presets, presetsKey, selectFormat, selectPreset, templatesQuery.data]);
 
   // A requested template is settled once, when the templates of the event it starts on arrive: it
   // is applied over the league's default the effect above may have started on. With no event that
@@ -403,10 +442,9 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     }
   }, [form, presets, rulesBounds, setFormValues]);
 
-  // The name follows the event and the rules until the commissioner types their own.
-  const suggestedName = selectedEvent
-    ? suggestContestName(selectedEvent.name, contestType, parsedRules.configuration, tierCount)
-    : '';
+  // The name follows the chosen offering, as the API suggests it from its slots and format, until
+  // the commissioner types their own.
+  const suggestedName = selectedOffering?.suggestedName ?? '';
   useEffect(() => {
     if (!isNameEdited && suggestedName && form.getValues('contestName') !== suggestedName) {
       form.setValue('contestName', suggestedName);
@@ -421,12 +459,16 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   return {
     chooseEvent,
     contestEvents,
+    eventFormats,
     eventsQuery,
     form,
     isBudgetUnavailable,
     isSquaresGameMissing,
     lockedEventIds,
     memberRules,
+    nextSlotNames,
+    offeredContestTypes,
+    offeringsQuery,
     offeredSports,
     parsedScoring,
     presets,
@@ -441,8 +483,10 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     selectFormat,
     selectPreset,
     selectSport,
+    selectStartingSlot,
     selectableEvents,
     selectedEvent,
+    selectedOffering,
     setFormValues,
     setIsNameEdited,
     sportDefinition,
@@ -450,6 +494,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     sportLeaguesUsed,
     squaresGames,
     selectedTemplate,
+    templateOfferings,
     templatesQuery,
     tierCount,
     values,

@@ -84,7 +84,7 @@ describe('identity cluster repositories (#202)', () => {
       const disabled = await createTestUser({ lastName: marker });
       const member = await createTestUser({ lastName: marker });
       await prisma.user.update({ where: { id: active.user.id }, data: { isRootAdmin: true } });
-      await prisma.user.update({ where: { id: disabled.user.id }, data: { isRootAdmin: true, isActive: false } });
+      await prisma.user.update({ where: { id: disabled.user.id }, data: { isRootAdmin: true, status: 'INACTIVE' } });
 
       const ids = (await repo.findActiveRootAdmins()).map((user) => user.id);
 
@@ -270,7 +270,7 @@ describe('identity cluster repositories (#202)', () => {
       expect(await repo.countActiveRootAdmins()).toBe(before + 1);
 
       // An inactive root admin does not count towards the active root admins the guard keeps.
-      await prisma.user.update({ where: { id: admin.user.id }, data: { isActive: false } });
+      await prisma.user.update({ where: { id: admin.user.id }, data: { status: 'INACTIVE' } });
       expect(await repo.countActiveRootAdmins()).toBe(before);
     });
   });
