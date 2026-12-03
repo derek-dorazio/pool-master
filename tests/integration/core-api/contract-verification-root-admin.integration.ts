@@ -84,7 +84,6 @@ import {
   PrismaSportEventRepository,
   PrismaSportEventRoundRepository,
   PrismaSportLeagueRepository,
-  PrismaUserRepository,
 } from '../../../packages/core-api/src/adapters';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
 import { ProviderSeasonScheduleReader } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
@@ -354,7 +353,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
 
   app.decorate('prisma', prisma);
   app.setErrorHandler(globalErrorHandler);
-  await app.register(authGuard, { users: new PrismaUserRepository(prisma) });
+  await app.register(authGuard);
   const activity = new ActivityService({
     jobs: new PrismaBackgroundJobRepository(prisma),
     syncRuns: new PrismaProviderSyncRunRepository(prisma),

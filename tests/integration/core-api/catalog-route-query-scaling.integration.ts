@@ -232,15 +232,14 @@ describe('sport catalog reads cost the same statements for 2 rows as for 20', ()
     });
   });
 
-  it('GET the sports: one row per sport the platform runs, read in one query after the caller\'s own row', async () => {
+  it('GET the sports: one row per sport the platform runs, read in one query', async () => {
     const viewer = await createTestUser();
     await expectFixedQueries({
       route: 'GET /api/v1/sports/',
       fixedBy: 'the sports the platform runs',
       call: () => get('/api/v1/sports/', viewer),
       rowsShown: (response) => okBody(response, SportListResponseSchema).sports.length,
-      // The caller's user row, for their root-admin flag (#2407), and the sports.
-      statements: 2,
+      statements: 1,
     });
   });
 

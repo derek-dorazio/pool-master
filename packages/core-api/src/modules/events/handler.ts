@@ -157,7 +157,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       // a root admin's list counts its readiness (#1198).
       const rootAdmin = isRootAdmin(request);
       if (!rootAdmin && !isMemberEventList(request.query)) {
-        logger.warn({ action: 'events.route.list.forbidden', data: { ...request.query } }, 'Rejected an unbounded sport event list from a caller who is not a root admin');
+        logger.warn({ action: 'events.route.list.forbidden', data: { ...request.query } }, 'Rejected an unbounded sport event list from a caller without the root-admin claim');
         throw new SportEventError('Only a root admin may list events beyond those open for contests or one sport league season.', 'ROOT_ADMIN_ACCESS_REQUIRED', 403);
       }
       const events = (await sportEvents.listEvents(

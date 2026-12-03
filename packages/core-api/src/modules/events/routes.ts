@@ -6,7 +6,7 @@
  * Before #236 everything here past `listEvents` was a golf-named admin operation under
  * /admin/sports/golf, and the event browser's participant list was a third projection of
  * the field. Each now acts on the object it names. Reads need a signed-in user; every
- * write needs a root admin (access rule A10). Admin-only fields on the DTOs are
+ * write needs the root-admin claim (access rule A10). Admin-only fields on the DTOs are
  * annotated, not stripped (plans/145 rule 4).
  */
 import { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';

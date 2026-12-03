@@ -11,7 +11,6 @@ import {
 } from '../../../packages/core-api/src/modules/client-logs/service';
 import { createClientLogHandlers } from '../../../packages/core-api/src/modules/client-logs/handler';
 import { fakeLogger } from '../../support/fake-logger';
-import { authUserReads } from '../../support/auth-user-reads';
 
 // pool-master-rop.76.1 — auth-guard registers in one of the test cases
 // below; the bootstrap throws if JWT_SECRET is unset.
@@ -167,7 +166,7 @@ describe('auth guard optional auth binding for client logs', () => {
   it('binds authUser on the public client-logs route when a valid cookie is present', async () => {
     const app = Fastify({ logger: false, ajv: FASTIFY_AJV_OPTIONS });
 
-    app.register(authGuard, { users: authUserReads() });
+    app.register(authGuard);
     app.register(requestLoggingContext);
     app.post('/api/v1/client-logs', async (request) => ({
       authUser: request.authUser ?? null,
@@ -218,7 +217,7 @@ describe('auth guard optional auth binding for client logs', () => {
     const handler = createClientLogHandlers(service);
 
     const app = Fastify({ logger: false, ajv: FASTIFY_AJV_OPTIONS });
-    app.register(authGuard, { users: authUserReads() });
+    app.register(authGuard);
     app.register(requestLoggingContext);
     // The service re-emits each entry through the request-scoped logger, so that is
     // what has to be captured here — not the service's own construction logger.
@@ -286,7 +285,7 @@ describe('auth guard optional auth binding for client logs', () => {
     const handler = createClientLogHandlers(service);
 
     const app = Fastify({ logger: false, ajv: FASTIFY_AJV_OPTIONS });
-    app.register(authGuard, { users: authUserReads() });
+    app.register(authGuard);
     app.register(requestLoggingContext);
     app.addHook('preHandler', async (request) => {
       request.contextLogger = logger;

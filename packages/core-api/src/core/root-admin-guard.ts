@@ -1,9 +1,9 @@
 /**
  * The write permission on shared catalog objects (#236): a route-level `onRequest` hook
- * that lets a request through only when the caller's user row says they are a root admin
- * (access rule A10, read per request since #2407). Reads of the same objects mostly need only a
- * signed-in user; the catalog reads only an admin screen makes (the participant list, #1348) take
- * this guard too. One guard for every such route, rather than a check per handler.
+ * that lets a request through only when its access token carries the root-admin claim
+ * (access rule A10). Reads of the same objects mostly need only a signed-in user; the catalog
+ * reads only an admin screen makes (the participant list, #1348) take this guard too. One guard
+ * for every such route, rather than a check per handler.
  *
  * `onRequest`, not `preHandler`: Fastify validates params and body between the two, so a
  * preHandler guard would answer a malformed request from a non-admin with 400 — telling
@@ -15,7 +15,7 @@
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { JobTrigger } from '@poolmaster/shared/domain';
-import { readRequestAccessToken, verifyAccessToken, withRootAdminFlag, type AccessTokenClaims } from '../plugins/auth-guard';
+import { readRequestAccessToken, verifyAccessToken, type AuthUser } from '../plugins/auth-guard';
 import { actsAs } from '../plugins/request-job-start';
 import { readJwtSecret } from './config';
 import { sendError } from './error-handler';
@@ -26,15 +26,10 @@ export async function requireRootAdmin(request: FastifyRequest, reply: FastifyRe
     await sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
     return;
   }
-  let claims: AccessTokenClaims;
+  let user: AuthUser;
   try {
-    claims = verifyAccessToken(accessToken, readJwtSecret());
+    user = verifyAccessToken(accessToken, readJwtSecret());
   } catch {
-    await sendError(reply, 401, 'AUTH_ACCESS_TOKEN_INVALID', 'Invalid or expired access token');
-    return;
-  }
-  const user = await withRootAdminFlag(claims, request.server.authUserReads);
-  if (user === null) {
     await sendError(reply, 401, 'AUTH_ACCESS_TOKEN_INVALID', 'Invalid or expired access token');
     return;
   }
@@ -45,7 +40,7 @@ export async function requireRootAdmin(request: FastifyRequest, reply: FastifyRe
   }
   (request.contextLogger ?? request.log).warn(
     { action: 'rootAdmin.route.forbidden', data: { method: request.method, route: request.routeOptions.url } },
-    'Rejected a root-admin route from a caller who is not a root admin',
+    'Rejected a root-admin route from a caller without the claim',
   );
   await sendError(reply, 403, 'ROOT_ADMIN_ACCESS_REQUIRED', 'Root-admin access is required');
 }

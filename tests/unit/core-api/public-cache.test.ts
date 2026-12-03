@@ -12,7 +12,6 @@ import {
   keepPublicUntil,
   readPublicReadCacheTtlMs,
 } from '../../../packages/core-api/src/core/public-cache';
-import { authUserReads } from '../../support/auth-user-reads';
 
 const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
 process.env.JWT_SECRET = JWT_SECRET;
@@ -29,7 +28,7 @@ function accessToken(): string {
 async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({ logger: false });
   await app.register(etagPlugin);
-  await app.register(authGuard, { users: authUserReads() });
+  await app.register(authGuard);
   const prefixRoot = (prefix: string) => (scope: FastifyInstance) => {
     scope.get('/', async () => ({ read: prefix }));
   };

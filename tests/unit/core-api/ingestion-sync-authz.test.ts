@@ -14,19 +14,19 @@ import type { IngestionService } from '../../../packages/core-api/src/modules/in
 import type { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import type { ProviderSettingsService } from '../../../packages/core-api/src/modules/ingestion/provider-settings-service';
 import { SyncRequestValidationError } from '../../../packages/core-api/src/modules/ingestion/core/sync-orchestrator';
-import { authUserReads } from '../../support/auth-user-reads';
 
 const EVENT_ID = '00000000-0000-4000-8000-0000000000e1';
 const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
 process.env.JWT_SECRET = JWT_SECRET;
 
-/** Root-admin authority is read from the user row (access rule A10, #2407): these are the root admins. */
-const rootAdmins = new Set<string>();
-
+/**
+ * #213 (access rule A10) — root-admin authority is a signed claim, so the token carries it. It
+ * used to come from a mocked `user.findUnique` row while the token said nothing, which is the
+ * arrangement the rule replaced.
+ */
 function authHeaders(userId: string, isRootAdmin: boolean): Record<string, string> {
-  if (isRootAdmin) rootAdmins.add(userId);
   const token = jwt.sign(
-    { sub: userId, email: `${userId}@example.test` } satisfies jwt.JwtPayload,
+    { sub: userId, email: `${userId}@example.test`, isRootAdmin } satisfies jwt.JwtPayload,
     JWT_SECRET,
     { expiresIn: '15m' },
   );
@@ -53,7 +53,7 @@ async function buildIngestionSyncApp() {
   const app = Fastify({ logger: false, ajv: FASTIFY_AJV_OPTIONS });
   const providerService = createIngestionServiceMock();
   const providerSettings = { updateProvider: jest.fn(), updateLeague: jest.fn() };
-  // Root admin comes from the auth guard's user reads below (A10, #2407), not from Prisma.
+  // No `user.findUnique` stub: authorization reads the token claim and never the row (A10).
   // The decoration stays because the module expects the instance to carry a Prisma client.
   const prisma = {} as unknown as PrismaClient;
 
@@ -61,7 +61,7 @@ async function buildIngestionSyncApp() {
   app.setErrorHandler(globalErrorHandler);
   // Registered as the app registers it: the module's `requireRootAdmin` hook runs at
   // onRequest, and the auth guard's preHandler sets the user the handlers read.
-  await app.register(authGuard, { users: authUserReads(rootAdmins) });
+  await app.register(authGuard);
   await app.register(ingestionModule, {
     prefix: '/api/v1/ingestion',
     ingestionService: providerService as unknown as IngestionService,

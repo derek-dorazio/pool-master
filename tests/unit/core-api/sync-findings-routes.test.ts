@@ -13,7 +13,6 @@ import { globalErrorHandler } from '../../../packages/core-api/src/core/error-ha
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import { syncFindingsModule } from '../../../packages/core-api/src/modules/ingestion/findings/routes';
 import type { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
-import { authUserReads } from '../../support/auth-user-reads';
 
 // The sync findings routes (#1999) over a scripted finding service: what reaches the service,
 // and that a failure the routes do not own goes to the app's error handler. The real service and
@@ -58,7 +57,7 @@ beforeEach(async () => {
   app = Fastify({ logger: false, ajv: FASTIFY_AJV_OPTIONS });
   app.decorate('prisma', {} as unknown as PrismaClient);
   app.setErrorHandler(globalErrorHandler);
-  await app.register(authGuard, { users: authUserReads(['root-1']) });
+  await app.register(authGuard);
   await app.register(syncFindingsModule, { syncFindings: { get, changeStatus } as unknown as ProviderSyncFindingService });
   await app.ready();
 });

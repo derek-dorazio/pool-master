@@ -227,30 +227,47 @@ that inactivated itself could never sign back in to reactivate or delete itself.
 
 ---
 
-## A10. Root-admin authority is read from the user row on each request
+## A10. Root-admin authority is read from the access-token claim
 
-**Settled 2026-12-02 with the repo owner (#2407), replacing the claim of #213.** Every surface
-answers "is this caller a root admin" the same way: from the caller's `User.isRootAdmin`, read
-once per request, as A12 reads membership. The auth guard reads it for `request.authUser`, and
-`requireRootAdmin` (`core/root-admin-guard.ts`), which runs at `onRequest` before the guard,
-reads the same row; both go through the request's memoised user read (#1176), so it costs one
-read a request. The access token's `isRootAdmin` claim is still minted but nothing reads it.
+**Settled 2026-09-28 with the repo owner (#213, #195).** Every surface answers "is this caller a
+root admin" the same way: from the `isRootAdmin` claim on the access token, set when the token was
+issued. No route re-reads the `User` row to decide it.
 
-### Why the claim was replaced
+### The inconsistency this replaced
 
-From #213 the claim decided it, on the grounds that `setUserRootAdmin` revokes the subject's
-sessions on demotion. That revokes refresh tokens only: the access token in hand kept root-admin
-powers until it expired, up to 15 minutes. The full-app scan (2026-12-02, finding 3) raised it,
-and the owner chose a demotion that takes effect at once over the saved read. A promotion now
-takes effect at once too, with no new sign-in.
+`/api/v1/users/*` (11 routes) already trusted the claim, because #202 built them that way.
+`/api/v1/admin/*` — leagues, providers, golf, config, audit — ran `prisma.user.findUnique` on every
+request inside `plugins/admin-auth.ts`. So a role change took effect immediately on one surface and
+on the next token for the other, and nobody had decided that; it arrived by attrition.
+
+It surfaced as a test failure rather than a review finding. `root-admin.functional.ts` promoted a
+user by writing `isRootAdmin: true` straight to the database and then called a route with the
+client it already held. Against `/admin/*` that worked, because the row was re-read. Against the
+user routes it got a 403, because the token in hand still said `isRootAdmin: false`.
+
+### Why the claim is the safe side of the trade
+
+The obvious objection to a claim is that a demotion does not take effect until the token expires.
+That objection does not apply here, because **`setUserRootAdmin` already revokes the subject's
+sessions on demotion**, deliberately. Removed authority cannot be used until they log in again,
+and the next login mints a token without the claim. The window is closed for the case that
+matters.
+
+What genuinely does get slower is **promotion**: a newly promoted root admin waits for their next
+token, at most the access token's lifetime. Nobody is harmed by gaining authority a few minutes
+late.
 
 ### What follows from it
 
-- A test promotes or demotes a user by writing the row; the session it holds follows on its
-  next request. An app test that signs its own tokens names its root admins to the auth guard's
-  user reads (`tests/support/auth-user-reads.ts`).
-- A signed token for a deleted user reads as an ordinary user: 403 on a root-admin route.
-- `ROOT_ADMIN_SESSION_REQUIRED` and `ROOT_ADMIN_SESSION_INVALID` are unchanged, which matters
+- A test that promotes a user in the database **must re-issue their session** before calling any
+  route as a root admin. `promoteToRootAdmin` in `tests/functional/builders.ts` does both; three
+  suites previously promoted without the re-login and passed only because `/admin/*` re-read the
+  row.
+- `RootAdminContext` carries `id` and `email`, both signed claims. It used to carry a `name` built
+  from the row, which had no consumers.
+- `ROOT_ADMIN_USER_NOT_FOUND` is gone with the lookup. A signed token for a deleted user now reads
+  as a plain 403, the same answer for the caller with one fewer code to distinguish.
+  `ROOT_ADMIN_SESSION_REQUIRED` and `ROOT_ADMIN_SESSION_INVALID` are unchanged, which matters
   because `clients/poolmaster/src/lib/api.ts` treats both as refresh-triggering.
 
 ---
@@ -358,11 +375,25 @@ league administration, and squad affiliation (`requireMemberOfSquad`, #292, or `
 for the caller's own squad, #458) for anything done on a squad's behalf, entries included. Each one resolves the resource's league from the database and reads the caller's
 membership there.
 
-### No authority rides on the token
+### Why A10 does not transfer
 
-Since #2407 neither kind of authority is carried on the access token: root admin (A10) is read
-from the user row and membership from the league, both per request. The token names who is
-calling and nothing they may do.
+A10 reads root-admin authority from a claim, and someone reading it could reasonably conclude
+that claims are how authority works here. They are not; A10 is the exception, and the line is
+**a global property of the user versus a relation to data**, not tolerance for staleness.
+
+| | Root-admin authority (A10) | League and squad membership |
+|---|---|---|
+| Shape | one global property of the user | a relation between a user and a specific resource |
+| Needs data to interpret | no | yes — which league owns this contest, this squad |
+| Changes | effectively never within a session | constantly, and by side effect: inactivating a team ends its owners' league memberships (`rules/domain-model-concepts.md` §3) |
+| Cardinality | one boolean | many leagues, many squads per user |
+| Revocation | `setUserRootAdmin` revokes the subject's sessions on demotion | nothing comparable exists |
+
+Root-admin is safe as a claim because it needs no data to interpret, does not change within a
+session, and has a revocation path that closes the window when it does. Membership has none of
+those properties. And a claim could not remove the database read anyway: the pre-check must
+resolve the resource's league from the database whatever the token says, so a membership claim
+would not save the query, only add a second and staler source of truth beside it.
 
 ### A 30-second per-task membership cache, and still no claims (#1438)
 
@@ -571,10 +602,9 @@ parent — take one.
 pool of players; `SportLeague` is the PGA Tour or the NFL.
 
 **One guard for every write** (#236). Each write on these objects takes the route-level
-`requireRootAdmin` hook (`core/root-admin-guard.ts`): 403 `ROOT_ADMIN_ACCESS_REQUIRED` unless the
-caller's user row says root admin (A10). It runs at `onRequest`, before validation, so a non-admin
-never learns an operation's shape from a 400 — the answer the `/admin` routes these replaced gave
-too.
+`requireRootAdmin` hook (`core/root-admin-guard.ts`): 403 `ROOT_ADMIN_ACCESS_REQUIRED` from the
+access-token claim (A10). It runs at `onRequest`, before validation, so a non-admin never learns
+an operation's shape from a 400 — the answer the `/admin` routes these replaced gave too.
 
 ### Sport
 
@@ -879,7 +909,7 @@ one every reader sees.
 |---|---|---|
 | List / search | `rootAdmin` | **A10** · 403 `ROOT_ADMIN_ACCESS_REQUIRED` (#1348): only the admin screens browse the catalog; a league reads participants through an event's field. Filtered by sport, status, `role` and more, unpaged (§16). `role` is the playing role ("GOLFER"); it was `position` until #246, which left `position` meaning rank alone |
 | Read one | `authenticated` | |
-| Create, update | `rootAdmin` | **A10** · 403 `ROOT_ADMIN_ACCESS_REQUIRED` unless the caller is a root admin. Before #235 any signed-in user could create or rename a catalog participant |
+| Create, update | `rootAdmin` | **A10** · 403 `ROOT_ADMIN_ACCESS_REQUIRED` from the claim. Before #235 any signed-in user could create or rename a catalog participant |
 | Delete | `rootAdmin` | `deleteParticipant` (#1400) deletes a participant no event field holds, with their provider identities. 409 `PARTICIPANT_IN_USE` while any event's field, in any year, has them: the field row is what picks and scores hang from. The participant row is locked `FOR UPDATE` before the count, in the delete's transaction |
 
 ### ParticipantProviderMapping
@@ -1374,7 +1404,7 @@ Cluster: `ProviderSyncRun`, `PlatformRuntimeConfig`, and the provider registry t
 **Every operation here is `rootAdmin`, reads included.** Neither object passes A11: a sync run
 can exist because a root admin submitted it (condition 3), and a runtime-config row names the
 user who last wrote it (condition 1). Nor is either tenant data — nothing here belongs to a
-league. They are operational state, so both halves stay behind root admin. Each module takes
+league. They are operational state, so both halves stay behind the claim. Each module takes
 `requireRootAdmin` as one `onRequest` hook for all its routes. The one exception is the SES
 delivery-events route at the end of this section, which Amazon SNS calls.
 

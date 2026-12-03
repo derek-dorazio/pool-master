@@ -7,7 +7,6 @@ import { AppEnvironment } from '../../../packages/core-api/src/core/config';
 import type { VersionInfo } from '../../../packages/core-api/src/core/version-info';
 import { versionModule } from '../../../packages/core-api/src/modules/version/routes';
 import { VersionService } from '../../../packages/core-api/src/modules/version/service';
-import { authUserReads } from '../../support/auth-user-reads';
 
 /** What the build wrote into version-info.json for this image. */
 const BUILD: VersionInfo = {
@@ -64,7 +63,7 @@ describe('service version metadata', () => {
   it('keeps /version public when the auth guard is registered before the route', async () => {
     const app = Fastify({ logger: false, ajv: FASTIFY_AJV_OPTIONS });
 
-    app.register(authGuard, { users: authUserReads() });
+    app.register(authGuard);
     app.register(versionModule, {
       prefix: '/version',
       operationId: 'getRootVersion',
