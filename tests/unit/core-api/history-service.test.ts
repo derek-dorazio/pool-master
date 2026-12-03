@@ -15,7 +15,7 @@ import {
   ContestType,
   TeamIconKey,
   TrophyKind,
-  type LeagueYearFinish,
+  type SettledContestSquadFinish,
   type Squad,
 } from '@poolmaster/shared/domain';
 import type { ChampionshipStandingView, ChampionshipYearSummaryView, ChampionshipYearView } from '../../../packages/core-api/src/modules/championship/service';
@@ -78,9 +78,9 @@ function build({ hallOfLameVisible = true }: { hallOfLameVisible?: boolean } = {
   };
   /** One squad's stored finish: [squadId, place, tiedCount]. */
   const finish = (contestId: string, year: number, rows: Array<[string, number, number]>, weight: CupWeight = CupWeight.NORMAL, settledAt = new Date(`${year}-06-01T00:00:00.000Z`)) => {
-    finishes.finishes.push(...rows.map(([squadId, place, tiedCount]): LeagueYearFinish => ({
+    finishes.finishes.push(...rows.map(([squadId, place, tiedCount]): SettledContestSquadFinish => ({
       leagueId: LEAGUE,
-      year,
+      championshipYear: year,
       squadId,
       contestId,
       place,

@@ -373,7 +373,12 @@
     "findLeagueYearsOfSeasonSlot": "#2158 (14c): findLeagueYearsOfSeason",
     "unfinishedSeasonSlotCount": "#2158 (14c): unfinishedSeasonPhaseCount",
     "ProviderBracketMatch": "#2442 (10h.4c.1): a postseason's bracket is its Season seats', never the feed's",
-    "ProviderBracketMatchSchema": "#2442 (10h.4c.1): the field follow-up job carries no feed bracket"
+    "ProviderBracketMatchSchema": "#2442 (10h.4c.1): the field follow-up job carries no feed bracket",
+    "LeagueYearFinish": "#2022 (20b): ContestSquadFinish, a squad's finish in one settled contest",
+    "leagueYearFinish": "#2022 (20b): contestSquadFinish",
+    "recordFinishes": "#2022 (20b): ChampionshipService.recordContestFinishes, the one writer",
+    "recordContest": "#2022 (20b): ChampionshipService.recordContestFinishes, the one writer",
+    "correctContest": "#2022 (20b): ChampionshipService.recordContestFinishes on a COMPLETED contest"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -747,5 +752,10 @@
   "findLeagueYearsOfSeasonSlot": 0,
   "unfinishedSeasonSlotCount": 0,
   "ProviderBracketMatch": 0,
-  "ProviderBracketMatchSchema": 0
+  "ProviderBracketMatchSchema": 0,
+  "LeagueYearFinish": 0,
+  "leagueYearFinish": 0,
+  "recordFinishes": 0,
+  "recordContest": 0,
+  "correctContest": 0
 }
