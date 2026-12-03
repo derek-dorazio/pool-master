@@ -993,9 +993,22 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     expect(context.contestStatus()).toBe(ContestStatus.ACTIVE);
     expect(context.squares.winners.has(context.contest.id)).toBe(false);
 
-    // A contest that covers no slot played has no game to settle again on.
-    context.world.contests.set(context.contest.id, { ...expectDefined(context.world.contests.get(context.contest.id)), coveredSlots: [] });
+    // A contest that names no Game has no game to settle again on.
+    context.world.contests.set(context.contest.id, { ...expectDefined(context.world.contests.get(context.contest.id)), squaresGame: undefined });
     await expect(context.settlement.resettleContest(context.contest.id, { seasonSlotId: 'any-slot', settleAt: later(KICKOFF, 30) })).resolves.toMatchObject({ slotsSettled: 0 });
+  });
+
+  it('settles a squares contest again on nothing when its decided Game\'s event can no longer be read (18.B)', async () => {
+    const context = setup({ status: ContestStatus.ACTIVE });
+    context.squares.addBox(context.contest.id, context.alice.id, 0, 7);
+    context.drawInOrder();
+    context.updateGame({ status: MatchStatus.COMPLETED, homeScore: 27, awayScore: 20, periodScores: [period(1, 7, 0), period(2, 14, 3), period(3, 21, 13), period(4, 27, 20)] });
+    const sportEvents = context.world.sportEventRepo();
+    jest.spyOn(sportEvents, 'findById').mockResolvedValue(null);
+    const settlement = new ContestSettlementService({ domainEvents: testDomainEvents(), ...context.deps, matches: context.games.matchRepo(), contests: context.world.contestRepo(), sportEvents, squares: context.squares.repo(), championship: { recordContestFinishes: async () => 0 } });
+
+    await expect(settlement.resettleContest(context.contest.id, { seasonSlotId: 'any-slot', settleAt: later(KICKOFF, 30) })).resolves.toMatchObject({ slotsSettled: 0, standingsUpserted: 0 });
+    expect(context.squares.winners.has(context.contest.id)).toBe(false);
   });
 
   it('waits for every quarter\'s score when the result goes in first, then settles with all four winners once the last quarter is entered', async () => {

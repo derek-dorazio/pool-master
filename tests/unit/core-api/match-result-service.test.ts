@@ -487,6 +487,45 @@ describe('MatchResultService side outcomes (#2046)', () => {
   });
 });
 
+describe('MatchResultService on a series, whose Games no squares contest is played on (#2019)', () => {
+  const settleJobsOf = (applyResult: { mock: { calls: unknown[][] } }) => applyResult.mock.calls
+    .flatMap((call) => (call[0] as { jobs: BackgroundJobRequest[] }).jobs)
+    .filter((job) => job.type === BackgroundJobType.SETTLE_GAME_CONTESTS);
+
+  it('writes no squares settling job for a series result, and checks a correction to it against its slot alone, naming no Game', async () => {
+    const { store, event } = await setup();
+    for (const match of store.matchRows) match.slot = { ...match.slot, seriesGames: 7 };
+    const matches = store.matchRepo();
+    const applyResult = jest.spyOn(matches, 'applyResult');
+    const checked: unknown[][] = [];
+    const service = new HomeAwayResults({
+      domainEvents: testDomainEvents(), contestActivation: NO_CONTEST_ACTIVATION, sportEvents: store.sportEventRepo(), matches, now: () => AS_OF,
+      settledSlots: { raiseIfSettled: (...args) => { checked.push(args); return Promise.resolve(); } },
+    });
+    const first = expectDefined(store.matchRows.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 })), 'match 1');
+
+    await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSide: MatchSide.HOME, homeScore: 4, awayScore: 2 });
+    await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSide: MatchSide.HOME, homeScore: 4, awayScore: 3 });
+
+    expect(settleJobsOf(applyResult)).toEqual([]);
+    expect(checked).toEqual([[event.id, [first.slot.seasonSlotId], []]]);
+  });
+
+  it('cancels a series match with no Game of its own to settle, so no squares settling job is written', async () => {
+    const { store, event } = await week();
+    for (const match of store.matchRows) match.slot = { ...match.slot, seriesGames: 7 };
+    const matches = store.matchRepo();
+    const applyResult = jest.spyOn(matches, 'applyResult');
+    const service = new HomeAwayResults({ domainEvents: testDomainEvents(), contestActivation: NO_CONTEST_ACTIVATION, sportEvents: store.sportEventRepo(), matches, now: () => AS_OF });
+
+    const games = await service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 1 });
+
+    expect(games.find((game) => game.matchNumber === 1)?.status).toBe(MatchStatus.CANCELLED);
+    expect(applyResult).toHaveBeenCalledWith(expect.objectContaining({ result: expect.objectContaining({ gameOne: null }) }));
+    expect(settleJobsOf(applyResult)).toEqual([]);
+  });
+});
+
 describe('MatchResultService shoot-outs (#791)', () => {
   it('saves a soccer bracket match level after extra time with its shoot-out, the shoot-out\'s winner moving on', async () => {
     const { service, event, vermont } = await setup({ sport: Sport.SOCCER });

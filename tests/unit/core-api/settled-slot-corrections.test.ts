@@ -81,6 +81,21 @@ describe('SettledSlotCorrections', () => {
     expect(raised).toEqual([]);
   });
 
+  it('raises nothing, and reads no slot, when the COMPLETED contest found on a changed Game names no squares Game of its own', async () => {
+    const reads: string[] = [];
+    const raised: ProviderSyncFindingRaise[] = [];
+    const step = new SettledSlotCorrections({
+      contests: { findSquaresOnGames: () => Promise.resolve([{ id: 'contest-without-game' } as Contest]) },
+      slots: { findBySportEvent: (sportEventId) => { reads.push(sportEventId); return Promise.resolve([slot('finals', SeasonSlotStatus.IN_PROGRESS)]); } },
+      findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } },
+    });
+
+    await step.raiseIfSettled('event-1', [], [{ id: 'game-3', seasonSlotId: 'finals' }]);
+
+    expect(reads).toEqual([]);
+    expect(raised).toEqual([]);
+  });
+
   it('reads no slot and raises nothing when no result changed', async () => {
     const { step, reads, raised } = setup([slot('week-1', SeasonSlotStatus.COMPLETED)]);
 
