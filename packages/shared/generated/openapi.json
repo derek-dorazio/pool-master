@@ -9949,7 +9949,7 @@
                       "roundMultiplier": {
                         "type": "integer",
                         "minimum": 1,
-                        "maximum": 10,
+                        "maximum": 4,
                         "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                       },
                       "upsetBonusPerSeed": {
@@ -30970,7 +30970,7 @@
                           "roundMultiplier": {
                             "type": "integer",
                             "minimum": 1,
-                            "maximum": 10,
+                            "maximum": 4,
                             "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                           },
                           "upsetBonusPerSeed": {
@@ -31154,7 +31154,7 @@
                           "roundMultiplier": {
                             "type": "integer",
                             "minimum": 1,
-                            "maximum": 10,
+                            "maximum": 4,
                             "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                           },
                           "upsetBonusPerSeed": {
@@ -31338,7 +31338,7 @@
                           "roundMultiplier": {
                             "type": "integer",
                             "minimum": 1,
-                            "maximum": 10,
+                            "maximum": 4,
                             "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                           },
                           "upsetBonusPerSeed": {
@@ -31522,7 +31522,7 @@
                           "roundMultiplier": {
                             "type": "integer",
                             "minimum": 1,
-                            "maximum": 10,
+                            "maximum": 4,
                             "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                           },
                           "upsetBonusPerSeed": {
@@ -31700,7 +31700,7 @@
                           "roundMultiplier": {
                             "type": "integer",
                             "minimum": 1,
-                            "maximum": 10,
+                            "maximum": 4,
                             "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                           },
                           "upsetBonusPerSeed": {
@@ -31881,7 +31881,7 @@
                           "roundMultiplier": {
                             "type": "integer",
                             "minimum": 1,
-                            "maximum": 10,
+                            "maximum": 4,
                             "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                           },
                           "upsetBonusPerSeed": {
@@ -32051,7 +32051,7 @@
                           "roundMultiplier": {
                             "type": "integer",
                             "minimum": 1,
-                            "maximum": 10,
+                            "maximum": 4,
                             "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                           },
                           "upsetBonusPerSeed": {
@@ -32900,7 +32900,7 @@
                           "roundMultiplier": {
                             "type": "integer",
                             "minimum": 1,
-                            "maximum": 10,
+                            "maximum": 4,
                             "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                           },
                           "upsetBonusPerSeed": {
@@ -33920,7 +33920,7 @@
                           "roundMultiplier": {
                             "type": "integer",
                             "minimum": 1,
-                            "maximum": 10,
+                            "maximum": 4,
                             "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                           },
                           "upsetBonusPerSeed": {
@@ -34851,7 +34851,7 @@
                               "roundMultiplier": {
                                 "type": "integer",
                                 "minimum": 1,
-                                "maximum": 10,
+                                "maximum": 4,
                                 "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                               },
                               "upsetBonusPerSeed": {
@@ -35814,7 +35814,7 @@
                                 "roundMultiplier": {
                                   "type": "integer",
                                   "minimum": 1,
-                                  "maximum": 10,
+                                  "maximum": 4,
                                   "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                                 },
                                 "upsetBonusPerSeed": {
@@ -36297,7 +36297,7 @@
                               "roundMultiplier": {
                                 "type": "integer",
                                 "minimum": 1,
-                                "maximum": 10,
+                                "maximum": 4,
                                 "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                               },
                               "upsetBonusPerSeed": {
@@ -36481,7 +36481,7 @@
                               "roundMultiplier": {
                                 "type": "integer",
                                 "minimum": 1,
-                                "maximum": 10,
+                                "maximum": 4,
                                 "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                               },
                               "upsetBonusPerSeed": {
@@ -36665,7 +36665,7 @@
                               "roundMultiplier": {
                                 "type": "integer",
                                 "minimum": 1,
-                                "maximum": 10,
+                                "maximum": 4,
                                 "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                               },
                               "upsetBonusPerSeed": {
@@ -36849,7 +36849,7 @@
                               "roundMultiplier": {
                                 "type": "integer",
                                 "minimum": 1,
-                                "maximum": 10,
+                                "maximum": 4,
                                 "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                               },
                               "upsetBonusPerSeed": {
@@ -37027,7 +37027,7 @@
                               "roundMultiplier": {
                                 "type": "integer",
                                 "minimum": 1,
-                                "maximum": 10,
+                                "maximum": 4,
                                 "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                               },
                               "upsetBonusPerSeed": {
@@ -37208,7 +37208,7 @@
                               "roundMultiplier": {
                                 "type": "integer",
                                 "minimum": 1,
-                                "maximum": 10,
+                                "maximum": 4,
                                 "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                               },
                               "upsetBonusPerSeed": {
@@ -37378,7 +37378,7 @@
                               "roundMultiplier": {
                                 "type": "integer",
                                 "minimum": 1,
-                                "maximum": 10,
+                                "maximum": 4,
                                 "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                               },
                               "upsetBonusPerSeed": {
@@ -38024,7 +38024,7 @@
                               "roundMultiplier": {
                                 "type": "integer",
                                 "minimum": 1,
-                                "maximum": 10,
+                                "maximum": 4,
                                 "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                               },
                               "upsetBonusPerSeed": {
@@ -38514,7 +38514,7 @@
                               "roundMultiplier": {
                                 "type": "integer",
                                 "minimum": 1,
-                                "maximum": 10,
+                                "maximum": 4,
                                 "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                               },
                               "upsetBonusPerSeed": {
@@ -38698,7 +38698,7 @@
                               "roundMultiplier": {
                                 "type": "integer",
                                 "minimum": 1,
-                                "maximum": 10,
+                                "maximum": 4,
                                 "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                               },
                               "upsetBonusPerSeed": {
@@ -38882,7 +38882,7 @@
                               "roundMultiplier": {
                                 "type": "integer",
                                 "minimum": 1,
-                                "maximum": 10,
+                                "maximum": 4,
                                 "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                               },
                               "upsetBonusPerSeed": {
@@ -39066,7 +39066,7 @@
                               "roundMultiplier": {
                                 "type": "integer",
                                 "minimum": 1,
-                                "maximum": 10,
+                                "maximum": 4,
                                 "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                               },
                               "upsetBonusPerSeed": {
@@ -39244,7 +39244,7 @@
                               "roundMultiplier": {
                                 "type": "integer",
                                 "minimum": 1,
-                                "maximum": 10,
+                                "maximum": 4,
                                 "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                               },
                               "upsetBonusPerSeed": {
@@ -39425,7 +39425,7 @@
                               "roundMultiplier": {
                                 "type": "integer",
                                 "minimum": 1,
-                                "maximum": 10,
+                                "maximum": 4,
                                 "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                               },
                               "upsetBonusPerSeed": {
@@ -39595,7 +39595,7 @@
                               "roundMultiplier": {
                                 "type": "integer",
                                 "minimum": 1,
-                                "maximum": 10,
+                                "maximum": 4,
                                 "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                               },
                               "upsetBonusPerSeed": {
@@ -67042,7 +67042,7 @@
                               "roundMultiplier": {
                                 "type": "integer",
                                 "minimum": 1,
-                                "maximum": 10,
+                                "maximum": 4,
                                 "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                               },
                               "upsetBonusPerSeed": {
@@ -68144,7 +68144,7 @@
                                     "roundMultiplier": {
                                       "type": "integer",
                                       "minimum": 1,
-                                      "maximum": 10,
+                                      "maximum": 4,
                                       "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                                     },
                                     "upsetBonusPerSeed": {
@@ -69270,7 +69270,7 @@
                                         "roundMultiplier": {
                                           "type": "integer",
                                           "minimum": 1,
-                                          "maximum": 10,
+                                          "maximum": 4,
                                           "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                                         },
                                         "upsetBonusPerSeed": {
@@ -70433,7 +70433,7 @@
                                           "roundMultiplier": {
                                             "type": "integer",
                                             "minimum": 1,
-                                            "maximum": 10,
+                                            "maximum": 4,
                                             "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
                                           },
                                           "upsetBonusPerSeed": {
