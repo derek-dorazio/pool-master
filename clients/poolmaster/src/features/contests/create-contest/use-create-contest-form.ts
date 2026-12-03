@@ -5,7 +5,6 @@ import { useForm } from 'react-hook-form';
 import { useSearchParams } from 'react-router';
 import {
   ContestFormat,
-  type ContestScoringSettings,
   eventSportDefinition,
   getSportDefinition,
   PlanCap,
@@ -32,7 +31,6 @@ import {
 } from '../contest-rules-form';
 import {
   EMPTY_SCORING_SETTINGS_VALUES,
-  SCORING_SETTINGS_UI,
   scoringSettingsUiFor,
 } from '../contest-scoring-settings';
 import { membersWillSeeRules } from '../members-will-see';
@@ -44,7 +42,6 @@ import {
   type CreateContestFormValues,
   createContestFormSchema,
   defaultPresetOf,
-  definitionOfEvent,
   formatChoicesFor,
   isCreatableContestType,
   leagueStartingFormatOf,
@@ -63,7 +60,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     resolver: zodResolver(createContestFormSchema),
     defaultValues: {
       contestName: '',
-      scoringDefinitionId: getSportDefinition(SUPPORTED_SPORTS[0]).scoringDefinitions[0],
+      scoringDefinition: null,
       selectedTemplateId: '',
       contestType: ContestType.TIERED,
       sport: SUPPORTED_SPORTS[0],
@@ -74,8 +71,8 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     },
   });
   const values = form.watch();
-  const { scoringDefinitionId, selectedTemplateId, contestType, sport, sportEventId, sportEventRoundMatchGameId } = values;
-  const scoringSettingsUi = scoringSettingsUiFor(contestType, scoringDefinitionId);
+  const { scoringDefinition, selectedTemplateId, contestType, sport, sportEventId, sportEventRoundMatchGameId } = values;
+  const scoringSettingsUi = scoringSettingsUiFor(scoringDefinition);
   const [isNameEdited, setIsNameEdited] = useState(false);
   // The sport, sport league and slot definitions whose default preset was applied last: their
   // default is applied when their presets arrive and again on switching back to them; while they
@@ -214,28 +211,27 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   const rulesError = parsedRules.error;
   const parsedScoring = scoringSettingsUi.parse(values);
 
-  // A preset's rules and, when it presets them, its scoring definition and settings. Without a
-  // preset scoring, the contest scores by its sport's default definition.
-  const presetValues = useCallback((configuration: (typeof presets)[number]['configuration']) => {
+  // The range of each scoring setting, as the API checks it (#2018).
+  const scoringBounds = selectedTemplate?.scoringBounds ?? null;
+
+  // A preset's rules, and its scoring definition and settings: the template's definition is the
+  // contest's (#2018), and its settings start the form.
+  const presetValues = useCallback((preset: Pick<(typeof presets)[number], 'configuration' | 'scoring'>) => {
     const current = form.getValues();
-    const scoring: ContestScoringSettings | undefined = configuration.scoring;
-    const definitionId = scoring?.participantScoringDefinitionId
-      ?? definitionOfEvent(current.sport, eventsQuery.data, current.sportEventId).scoringDefinitions[0];
-    const rules = toContestRulesValues(configuration, current);
+    const rules = toContestRulesValues(preset.configuration, current);
+    const { scoring } = preset;
     return {
       ...rules,
-      scoringDefinitionId: definitionId,
-      ...(scoring
-        ? SCORING_SETTINGS_UI[definitionId].toValues(scoring, {
-          pointsTable: current.pointsTable,
-          didNotFinishPoints: current.didNotFinishPoints,
-          roundValues: current.roundValues,
-          upsetBonusRule: current.upsetBonusRule,
-          upsetBonusMultiplier: current.upsetBonusMultiplier,
-        })
-        : {}),
+      scoringDefinition: scoring.scoringDefinition,
+      ...scoringSettingsUiFor(scoring.scoringDefinition).toValues(scoring, {
+        placePoints: current.placePoints,
+        didNotFinishPoints: current.didNotFinishPoints,
+        pointsPerWin: current.pointsPerWin,
+        roundMultiplier: current.roundMultiplier,
+        upsetBonusPerSeed: current.upsetBonusPerSeed,
+      }),
     };
-  }, [eventsQuery.data, form]);
+  }, [form]);
 
   const selectPreset = useCallback((templateId: string) => {
     const template = presets.find((candidate) => candidate.id === templateId);
@@ -243,7 +239,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
       setFormValues({ selectedTemplateId: '' });
       return;
     }
-    setFormValues({ selectedTemplateId: template.id, ...presetValues(template.configuration) });
+    setFormValues({ selectedTemplateId: template.id, ...presetValues(template) });
   }, [presetValues, presets, setFormValues]);
 
   // A new format starts from its default preset, or from what the fields hold when it has none.
@@ -252,12 +248,12 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     setFormValues({
       contestType: format,
       selectedTemplateId: preset?.id ?? '',
-      ...(preset ? presetValues(preset.configuration) : {}),
+      ...(preset ? presetValues(preset) : {}),
     });
   }, [presetValues, presetsFor, setFormValues]);
 
-  // A new sport starts over: its own events and presets, a format it offers, and its default
-  // scoring definition until one of its presets says otherwise.
+  // A new sport starts over: its own events and presets, and a format it offers. Its scoring
+  // definition comes with the preset chosen next.
   const selectSport = useCallback((next: Sport) => {
     const definition = getSportDefinition(next);
     const current = form.getValues('contestType');
@@ -268,19 +264,12 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
       contestType: sportAllowsContestType(definition, current)
         ? current
         : formatChoicesFor(definition)[0]?.contestType ?? current,
-      scoringDefinitionId: definition.scoringDefinitions[0],
     });
   }, [form, setFormValues]);
 
   const chooseEvent = useCallback((event: SportEventDto) => {
-    const { scoringDefinitions } = eventSportDefinition(event);
-    const current = form.getValues('scoringDefinitionId');
-    setFormValues({
-      sportEventId: event.id,
-      // The chosen scoring stays while the event offers it; otherwise the event's first.
-      scoringDefinitionId: scoringDefinitions.includes(current) ? current : scoringDefinitions[0],
-    });
-  }, [form, setFormValues]);
+    setFormValues({ sportEventId: event.id });
+  }, [setFormValues]);
 
   // A squares contest starts on the API's default Game: the event's final when it is to come.
   const defaultSquaresGameId = squaresGames.defaultGameId;
@@ -377,7 +366,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     setFormValues({
       contestType: requestedTemplate.contestType,
       selectedTemplateId: preset.id,
-      ...presetValues(preset.configuration),
+      ...presetValues(preset),
     });
   }, [eventsQuery.data, presetValues, presetsFor, presetsKey, requestedEvents, requestedTemplate, requestedTemplateSport, selectedEvent, setFormValues, sport, templatesQuery.data]);
 
@@ -393,7 +382,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     if (!templateId && !preset) {
       return;
     }
-    setFormValues({ selectedTemplateId: preset?.id ?? '', ...(preset ? presetValues(preset.configuration) : {}) });
+    setFormValues({ selectedTemplateId: preset?.id ?? '', ...(preset ? presetValues(preset) : {}) });
   }, [form, presetValues, presetsFor, selectedTemplateId, setFormValues, templatesQuery.data]);
 
   // A tiered contest's "Scores that count" starts at the default for the chosen event's tiers. A
@@ -441,6 +430,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     offeredSports,
     parsedScoring,
     presets,
+    scoringBounds,
     rulesBounds,
     rulesError,
     /** The rules as they stand, or null while they don't read: what the picks preview draws. */

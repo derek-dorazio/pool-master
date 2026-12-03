@@ -30,9 +30,7 @@ function event(overrides: Partial<ContestCreateSportEventState> = {}): ContestCr
     championshipYear: 2027,
     playsMatches: true,
     participantCount: 14,
-    rounds: 4,
     slotDefinitionIds: [],
-    playsOnlyKnockoutRounds: true,
     ...sportPlay(overrides.sport ?? Sport.FOOTBALL),
     ...overrides,
   };

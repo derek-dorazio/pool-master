@@ -4,13 +4,15 @@
  */
 import type { ContestConfigTemplateRepository } from '@poolmaster/shared/db';
 import type { ContestConfigTemplate, ContestTemplateSlot } from '@poolmaster/shared/domain';
-import { LeaguePhase, MatchFormat, ContestType, SlotKind, TemplateCoverageMode, UpsetBonusRule } from '@poolmaster/shared/domain';
+import { LeaguePhase, MatchFormat, ContestType, SlotKind, ScoringDefinition, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import {
   ContestConfigTemplateCoverageError,
   ContestConfigTemplateNotFoundError,
   ContestConfigTemplateRulesMismatchError,
+  ContestConfigTemplateScoringMismatchError,
   ContestConfigTemplateService,
 } from '../../../packages/core-api/src/modules/contest-config-templates/service';
+import { TEST_SCORING } from '../../support/scoring-fixtures';
 
 /** A slot definition of the PGA TOUR's regular season: a tournament of its own. */
 function slot(overrides: Partial<ContestTemplateSlot> & { id: string }): ContestTemplateSlot {
@@ -27,6 +29,7 @@ function template(overrides: Partial<ContestConfigTemplate>): ContestConfigTempl
     sportLeagueId: 'pga-league',
     coverageMode: TemplateCoverageMode.ONE_SLOT,
     tiebreaker: null,
+    scoring: TEST_SCORING,
     slots: [slot({ id: 'masters' })],
     contestType: ContestType.TIERED,
     templateKey: 'golf-tiered',
@@ -314,33 +317,38 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
       expect(store.get('bracket')?.slots.map((covered) => covered.id)).toEqual(['wild-card', 'final']);
     });
 
-    describe('knockout round values', () => {
-      const rules = (roundValues: number[]) => ({
-        contestType: ContestType.RANDOM_DRAW,
-        picksPerEntry: 1,
-        countedScores: 1,
-        scoring: { participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS' as const, config: { roundValues, upsetBonus: { rule: UpsetBonusRule.NONE } } },
-      }) as unknown as ContestConfigTemplate['configJson'];
+    describe('scoring settings (#2018)', () => {
+      const rules = { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 1 } as const;
       const draw = () => template({
         id: 'draw', sportLeagueId: 'nfl', contestType: ContestType.RANDOM_DRAW, coverageMode: TemplateCoverageMode.ALL_LISTED, slots: [nfl[2], nfl[3]],
-        configJson: rules([1, 2]),
+        configJson: rules,
+        scoring: { scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS, settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } },
       });
 
-      it('refuses with CONTEST_CONFIG_TEMPLATE_ROUND_VALUES_MISMATCH round values one short of the rounds the template lists, which would score its final nothing, and keeps the stored ones', async () => {
+      it('stores new settings of the template\'s own definition on its scoring, keeping them out of its rules', async () => {
         const { store, service } = templateStore([draw()], { nfl });
+        const scoring = { scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS, settings: { pointsPerWin: 3, roundMultiplier: 1, upsetBonusPerSeed: 2 } };
 
-        await expect(service.updateTemplate('draw', { configuration: rules([1]) }))
-          .rejects.toMatchObject({ code: 'CONTEST_CONFIG_TEMPLATE_ROUND_VALUES_MISMATCH' });
-        expect(store.get('draw')?.configJson).toEqual(rules([1, 2]));
+        await service.updateTemplate('draw', { configuration: { ...rules, scoring } });
+
+        expect(store.get('draw')).toMatchObject({ configJson: rules, scoring });
       });
 
-      it('refuses with CONTEST_CONFIG_TEMPLATE_ROUND_VALUES_MISMATCH listing fewer rounds than the stored round values, and accepts values and slots changed together', async () => {
+      it('refuses settings of another definition with the scoring mismatch error (422 CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH), and keeps the stored ones', async () => {
+        const { store, service } = templateStore([draw()], { nfl });
+        const finish = { scoringDefinition: ScoringDefinition.FINISH_POSITION_POINTS, settings: { places: [{ place: 1, points: 5 }], didNotFinishPoints: 0 } };
+
+        await expect(service.updateTemplate('draw', { configuration: { ...rules, scoring: finish } }))
+          .rejects.toBeInstanceOf(ContestConfigTemplateScoringMismatchError);
+        expect(store.get('draw')?.scoring).toEqual(draw().scoring);
+      });
+
+      it('keeps the template\'s scoring when a rules change sends none', async () => {
         const { store, service } = templateStore([draw()], { nfl });
 
-        await expect(service.updateTemplate('draw', { slotDefinitionIds: ['final'] }))
-          .rejects.toMatchObject({ code: 'CONTEST_CONFIG_TEMPLATE_ROUND_VALUES_MISMATCH' });
-        await service.updateTemplate('draw', { slotDefinitionIds: ['final'], configuration: rules([5]) });
-        expect(store.get('draw')).toMatchObject({ slots: [{ id: 'final' }], configJson: rules([5]) });
+        await service.updateTemplate('draw', { configuration: { ...rules, countedScores: 1 } });
+
+        expect(store.get('draw')?.scoring).toEqual(draw().scoring);
       });
     });
   });

@@ -8,6 +8,7 @@ export * from './squads.dto';
 export * from './team-owner-invitations.dto';
 export * from './contest-management.dto';
 export * from './contest-tiebreaker.dto';
+export * from './contest-scoring.dto';
 export * from './contests.dto';
 export * from './selections.dto';
 export * from './predictions.dto';

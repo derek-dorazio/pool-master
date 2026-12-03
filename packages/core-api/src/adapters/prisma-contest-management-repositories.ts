@@ -5,7 +5,6 @@ import type {
   ContestConfigTemplateRepository,
   ContestConfigTemplateUpdate,
   ContestConfigurationRepository,
-  ParticipantContestScoringRuleRepository,
 } from '@poolmaster/shared/db';
 import type {
   ContestConfigTemplate,
@@ -14,8 +13,6 @@ import type {
   ContestTemplateSlot,
   ContestTiebreaker,
   MatchFormat,
-  ParticipantContestScoringRule,
-  ParticipantContestScoringRuleCreate,
   ContestType,
   SlotKind,
   TemplateCoverageMode,
@@ -24,8 +21,15 @@ import {
   compareCoveredSlots,
   ContestRulesWithEntryLimitSchema,
   ContestRulesSchema,
-  parseContestScoringSettings,
 } from '@poolmaster/shared/domain';
+import {
+  mapScoring,
+  mapTiebreaker,
+  replaceScoring,
+  SCORING_CONFIGURATION_INCLUDE,
+  scoringConfigurationCreate,
+  type ScoringConfigurationRow,
+} from './contest-scoring-rows';
 
 export class PrismaContestConfigurationRepository
   implements ContestConfigurationRepository
@@ -51,7 +55,7 @@ export class PrismaContestConfigurationRepository
     return rows.map(mapContestConfiguration);
   }
 
-  /** Writes a contest's configuration with its own scoring row, the template's tiebreaker copied onto it (#2018). */
+  /** Writes a contest's configuration with its own scoring rows, the template's tiebreaker copied onto it (#2018). */
   async create(configuration: ContestConfigurationWrite, tiebreaker: ContestTiebreaker | null): Promise<ContestConfiguration> {
     const row = await forgettingReads(ReadMemoKey.contestConfiguration, () => this.prisma.contestConfiguration.create({
       data: {
@@ -61,39 +65,44 @@ export class PrismaContestConfigurationRepository
         minimumEntries: configuration.minimumEntries,
         maxEntriesPerSquad: configuration.maxEntriesPerSquad,
         totalPrizePoolAmount: configuration.totalPrizePoolAmount,
-        scoringConfiguration: {
-          create: tiebreaker === null ? {} : { tiebreaker: { create: { kind: tiebreaker.kind, min: tiebreaker.min, max: tiebreaker.max } } },
-        },
+        scoringConfiguration: { create: scoringConfigurationCreate(configuration.scoring, tiebreaker) },
       },
       include: CONFIGURATION_INCLUDE,
     }));
     return mapContestConfiguration(row);
   }
 
+  /** Updates a configuration; a `scoring` replaces its settings rows in the same transaction (#2018). */
   async update(
     id: string,
     updates: Partial<ContestConfigurationWrite>,
   ): Promise<ContestConfiguration> {
-    const row = await forgettingReads(ReadMemoKey.contestConfiguration, () => this.prisma.contestConfiguration.update({
-      where: { id },
-      data: {
-        ...(updates.templateId !== undefined && {
-          templateId: updates.templateId,
-        }),
-        ...(updates.configJson !== undefined && {
-          configJson: updates.configJson,
-        }),
-        ...(updates.minimumEntries !== undefined && {
-          minimumEntries: updates.minimumEntries,
-        }),
-        ...(updates.maxEntriesPerSquad !== undefined && {
-          maxEntriesPerSquad: updates.maxEntriesPerSquad,
-        }),
-        ...(updates.totalPrizePoolAmount !== undefined && {
-          totalPrizePoolAmount: updates.totalPrizePoolAmount,
-        }),
-      },
-      include: CONFIGURATION_INCLUDE,
+    const row = await forgettingReads(ReadMemoKey.contestConfiguration, () => this.prisma.$transaction(async (tx) => {
+      if (updates.scoring !== undefined) {
+        const { scoringConfigurationId } = await tx.contestConfiguration.findUniqueOrThrow({ where: { id }, select: { scoringConfigurationId: true } });
+        await replaceScoring(tx, scoringConfigurationId, updates.scoring);
+      }
+      return tx.contestConfiguration.update({
+        where: { id },
+        data: {
+          ...(updates.templateId !== undefined && {
+            templateId: updates.templateId,
+          }),
+          ...(updates.configJson !== undefined && {
+            configJson: updates.configJson,
+          }),
+          ...(updates.minimumEntries !== undefined && {
+            minimumEntries: updates.minimumEntries,
+          }),
+          ...(updates.maxEntriesPerSquad !== undefined && {
+            maxEntriesPerSquad: updates.maxEntriesPerSquad,
+          }),
+          ...(updates.totalPrizePoolAmount !== undefined && {
+            totalPrizePoolAmount: updates.totalPrizePoolAmount,
+          }),
+        },
+        include: CONFIGURATION_INCLUDE,
+      });
     }));
     return mapContestConfiguration(row);
   }
@@ -148,6 +157,10 @@ export class PrismaContestConfigTemplateRepository
           data: { isDefault: false },
         });
       }
+      if (updates.scoring !== undefined) {
+        const { scoringConfigurationId } = await tx.contestConfigTemplate.findUniqueOrThrow({ where: { id }, select: { scoringConfigurationId: true } });
+        await replaceScoring(tx, scoringConfigurationId, updates.scoring);
+      }
       if (updates.slotDefinitionIds !== undefined) {
         // The composite key keeps every definition in the template's own league.
         await tx.contestConfigTemplateSlot.deleteMany({ where: { templateId: id } });
@@ -182,59 +195,8 @@ export class PrismaContestConfigTemplateRepository
   }
 }
 
-export class PrismaParticipantContestScoringRuleRepository
-  implements ParticipantContestScoringRuleRepository
-{
-  constructor(private readonly prisma: PrismaClient) {}
-
-  findByContestConfiguration(
-    contestConfigurationId: string,
-  ): Promise<ParticipantContestScoringRule[]> {
-    return this.findByContestConfigurations([contestConfigurationId]);
-  }
-
-  async findByContestConfigurations(
-    contestConfigurationIds: readonly string[],
-  ): Promise<ParticipantContestScoringRule[]> {
-    if (contestConfigurationIds.length === 0) return [];
-    const rows = await this.prisma.participantContestScoringRule.findMany({
-      where: { contestConfigurationId: { in: [...contestConfigurationIds] } },
-      orderBy: [{ contestConfigurationId: 'asc' }, { sortOrder: 'asc' }],
-    });
-    return rows.map(mapParticipantScoringRule);
-  }
-
-  async create(
-    rule: ParticipantContestScoringRuleCreate,
-  ): Promise<ParticipantContestScoringRule> {
-    const row = await this.prisma.participantContestScoringRule.create({
-      data: {
-        contestConfigurationId: rule.contestConfigurationId,
-        participantScoringDefinitionId: rule.scoring.participantScoringDefinitionId,
-        sortOrder: rule.sortOrder,
-        config: rule.scoring.config,
-        active: rule.active,
-      },
-    });
-    return mapParticipantScoringRule(row);
-  }
-
-  async deleteByContestConfiguration(contestConfigurationId: string): Promise<void> {
-    await this.prisma.participantContestScoringRule.deleteMany({ where: { contestConfigurationId } });
-  }
-}
-
-/** A scoring configuration's tiebreaker, read with its owner (#2018). */
-const SCORING_INCLUDE = { tiebreaker: { select: { kind: true, min: true, max: true } } } as const;
-const CONFIGURATION_INCLUDE = { scoringConfiguration: { include: SCORING_INCLUDE } } as const;
-
-interface ScoringConfigurationRow {
-  tiebreaker: ContestTiebreaker | null;
-}
-
-function mapTiebreaker(scoring: ScoringConfigurationRow): ContestTiebreaker | null {
-  return scoring.tiebreaker === null ? null : { kind: scoring.tiebreaker.kind, min: scoring.tiebreaker.min, max: scoring.tiebreaker.max };
-}
+/** A configuration's scoring, read with its owner (#2018). */
+const CONFIGURATION_INCLUDE = { scoringConfiguration: { include: SCORING_CONFIGURATION_INCLUDE } } as const;
 
 function mapContestConfiguration(row: {
   id: string;
@@ -258,6 +220,7 @@ function mapContestConfiguration(row: {
     minimumEntries: row.minimumEntries ?? undefined,
     maxEntriesPerSquad: row.maxEntriesPerSquad ?? undefined,
     totalPrizePoolAmount: row.totalPrizePoolAmount ?? undefined,
+    scoring: mapScoring(row.scoringConfiguration),
     tiebreaker: mapTiebreaker(row.scoringConfiguration),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -288,7 +251,7 @@ interface TemplateSlotDefinitionRow extends SlotPlaceRow {
 /** What every template read joins: the slot definitions it covers (#2010). The event page adapter maps its offers' templates with it too. */
 export const TEMPLATE_INCLUDE = {
   slots: { select: { definition: { select: TEMPLATE_SLOT_DEFINITION_SELECT } } },
-  scoringConfiguration: { include: SCORING_INCLUDE },
+  scoringConfiguration: { include: SCORING_CONFIGURATION_INCLUDE },
 } as const;
 
 function mapTemplateSlot(row: TemplateSlotDefinitionRow): ContestTemplateSlot {
@@ -334,30 +297,8 @@ export function mapContestConfigTemplate(row: {
     isDefault: row.isDefault,
     active: row.active,
     configJson: ContestRulesWithEntryLimitSchema.parse(row.configJson),
+    scoring: mapScoring(row.scoringConfiguration),
     tiebreaker: mapTiebreaker(row.scoringConfiguration),
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-  };
-}
-
-function mapParticipantScoringRule(row: {
-  id: string;
-  contestConfigurationId: string;
-  participantScoringDefinitionId: string;
-  sortOrder: number;
-  config: unknown;
-  active: boolean;
-  createdAt: Date;
-  updatedAt: Date;
-}): ParticipantContestScoringRule {
-  return {
-    id: row.id,
-    contestConfigurationId: row.contestConfigurationId,
-    sortOrder: row.sortOrder,
-    // Parsed, not cast: the definition id and config are read through the definition's
-    // settings schema, and a row either schema refuses reads as a failed parse.
-    scoring: parseContestScoringSettings(row.participantScoringDefinitionId, row.config),
-    active: row.active,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };

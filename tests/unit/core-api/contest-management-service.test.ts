@@ -7,11 +7,12 @@ import {
   CupWeight,
   BackgroundJobType,
   ContestStatus,
+  type ContestScoring,
   type ContestScoringSettings,
+  ScoringDefinition,
   MatchSide,
   SlotKind,
   MatchStatus,
-  type ParticipantContestScoringRule,
   type ParticipantType,
   PickEmMode,
   ScoringFamily,
@@ -46,8 +47,6 @@ import {
   CONTEST_SPREAD_NOT_OFFERED,
   CONTEST_NOT_DRAFT,
   CONTEST_SCORING_DEFINITION_NOT_ALLOWED,
-  CONTEST_SCORING_ROUNDS_MISMATCH,
-  CONTEST_SCORING_SETTINGS_REQUIRED,
   CONTEST_TYPE_NOT_ALLOWED,
   CONTEST_SQUARES_GAME_INVALID,
   CONTEST_SQUARES_GAME_REQUIRED,
@@ -60,7 +59,6 @@ import type {
   ContestConfigurationRepository,
   ContestRepository,
   CupKey,
-  ParticipantContestScoringRuleRepository,
   SportLeagueSeasonRepository,
 } from '@poolmaster/shared/db';
 import {
@@ -77,9 +75,9 @@ import { createBatchedContestOpeningReader, createContestSportEventReader } from
 import type { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import {
   fakeContestRepo,
-  fakeParticipantContestScoringRuleRepo,
 } from '../../support/repo-fakes';
 import { mockFn } from '../../support/mock-fn';
+import { CORRECT_PICK_SCORING, DOUBLING_KNOCKOUT_SCORING, knockoutScoring } from '../../support/scoring-fixtures';
 import { fakeLogger } from '../../support/fake-logger';
 import { expectDefined } from '../../support/expect-defined';
 import { EIGHT_SEEDS, bracketMatches, eightTeamBracket, withResults } from '../../support/bracket-fixtures';
@@ -147,7 +145,8 @@ function createCupKeeper(asked: CupKey[] = []): Pick<CupService, 'ensureCup'> {
 // in-memory stub, not a fake: it holds a mutable `state` so the service can read back what
 // it wrote. The shared builders exist to remove duplicated METHOD LISTS; replacing this
 // with neutral defaults would delete the behaviour the test depends on.
-function createContestConfigurationRepo(): ContestConfigurationRepository {
+/** `scoring` is the stored contest's scoring; golf's by default. */
+function createContestConfigurationRepo(scoring: ContestScoring = GOLF_TEMPLATE_SCORING): ContestConfigurationRepository {
   const state = {
     id: 'config-1',
     contestId: 'contest-1',
@@ -161,6 +160,7 @@ function createContestConfigurationRepo(): ContestConfigurationRepository {
     maxEntriesPerSquad: 1,
     rosterSize: 6,
     pickCount: 1,
+    scoring,
     createdAt: new Date(),
     updatedAt: new Date(),
   };
@@ -225,7 +225,15 @@ function coverableSeasons(): Pick<SportLeagueSeasonRepository, 'findCoverableSlo
 }
 
 /** What every stroke-play template presets (migration 20271218029700): the server picks no settings (#2255). */
-const GOLF_TEMPLATE_SCORING: ContestScoringSettings = { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', config: { unplayedRoundToPar: 8 } };
+const GOLF_TEMPLATE_SCORING: ContestScoringSettings = { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } };
+
+/** How each prediction and squares setup scores; a roster setup scores by the template's participant scoring. */
+const PREDICTION_TEMPLATE_SCORING: Partial<Record<ContestType, ContestScoring>> = {
+  [ContestType.PICK_EM]: CORRECT_PICK_SCORING,
+  [ContestType.SURVIVOR]: CORRECT_PICK_SCORING,
+  [ContestType.SQUARES]: { scoringDefinition: ScoringDefinition.SQUARES_PERIOD_WIN },
+  [ContestType.BRACKET]: DOUBLING_KNOCKOUT_SCORING,
+};
 
 /** A stroke-play roster template's tiebreaker, as the migration seeds it: the winning score to par. */
 const TEMPLATE_TIEBREAKER = { kind: TiebreakerKind.WINNING_SCORE_TO_PAR, min: -40, max: 10 };
@@ -233,7 +241,7 @@ const TEMPLATE_TIEBREAKER = { kind: TiebreakerKind.WINNING_SCORE_TO_PAR, min: -4
 type FixtureTiebreaker = { kind: TiebreakerKind; min: number; max: number } | null;
 
 /** The fixture templates, presetting the scoring of the sport the test's contests are in: golf's, else none; the golf tiered template carries the given tiebreaker, none by default. */
-function createContestConfigTemplateRepo(scoring: ContestScoringSettings | null = GOLF_TEMPLATE_SCORING, tiebreaker: FixtureTiebreaker = null): ContestConfigTemplateRepository {
+function createContestConfigTemplateRepo(scoring: ContestScoringSettings = GOLF_TEMPLATE_SCORING, tiebreaker: FixtureTiebreaker = null): ContestConfigTemplateRepository {
   const template = {
     id: '11111111-1111-4111-8111-111111111111',
     sportLeagueId: PGA_TOUR_LEAGUE_ID,
@@ -251,8 +259,8 @@ function createContestConfigTemplateRepo(scoring: ContestScoringSettings | null 
       contestType: ContestType.TIERED,
       picksPerTier: 1,
       countedScores: 4,
-      ...(scoring === null ? {} : { scoring }),
     },
+    scoring: scoring as ContestScoring,
     tiebreaker,
     createdAt: new Date('2026-04-07T12:00:00.000Z'),
     updatedAt: new Date('2026-04-07T12:00:00.000Z'),
@@ -263,12 +271,14 @@ function createContestConfigTemplateRepo(scoring: ContestScoringSettings | null 
   const templateOf = (id: string) => {
     if (id === PICK_EM_ATS_TEMPLATE_ID) {
       return {
-        ...template, id, contestType: ContestType.PICK_EM, templateKey: id, tiebreaker: null,
+        ...template, id, contestType: ContestType.PICK_EM, templateKey: id, tiebreaker: null, scoring: CORRECT_PICK_SCORING,
         configJson: { maxEntriesPerSquad: 1, contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: true },
       };
     }
     const contestType = Object.values(ContestType).find((type) => templateIdFor(type) === id);
-    return contestType === undefined ? template : { ...template, id, contestType, templateKey: id, tiebreaker: null };
+    return contestType === undefined
+      ? template
+      : { ...template, id, contestType, templateKey: id, tiebreaker: null, scoring: PREDICTION_TEMPLATE_SCORING[contestType] ?? template.scoring };
   };
   return {
     findById: jest.fn(async (id: string) => templateOf(id)),
@@ -280,29 +290,6 @@ function createContestConfigTemplateRepo(scoring: ContestScoringSettings | null 
     })),
     findSlotDefinitions: jest.fn().mockResolvedValue([]),
   };
-}
-
-function createParticipantScoringRuleRepo(): ParticipantContestScoringRuleRepository {
-  return fakeParticipantContestScoringRuleRepo({
-    findByContestConfiguration: jest.fn().mockResolvedValue([
-      {
-        id: 'rule-old',
-        contestConfigurationId: 'config-1',
-        sortOrder: 1,
-        scoring: { success: true, data: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', config: { unplayedRoundToPar: 8 } } },
-        active: true,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      },
-    ]),
-    create: mockFn<ParticipantContestScoringRuleRepository['create']>(async (rule) => ({
-      id: `rule-${rule.sortOrder}`,
-      ...rule,
-      scoring: { success: true, data: rule.scoring },
-      createdAt: new Date('2026-04-07T12:00:02.000Z'),
-      updatedAt: new Date('2026-04-07T12:00:02.000Z'),
-    })),
-  });
 }
 
 /**
@@ -358,7 +345,6 @@ function createSportEventReader(overrides?: Partial<{
   championshipYear: number;
   playsMatches: boolean;
   participantCount: number;
-  rounds: number | null;
   activeFieldPrices: number[];
   gameCount: number;
   undecidedGameCount: number;
@@ -368,11 +354,8 @@ function createSportEventReader(overrides?: Partial<{
   slotFieldDecided: boolean;
   /** Why knockout round points can't score the event; the bracket's problem unless the event is a slate of one-off games. */
   knockoutProblem: string | null;
-  /** How many rounds a template's coverage covers; by default every round of the event. */
-  coveredRoundCount: number;
   /** The slot definitions the event's rounds play; a template listing all of them covers every round. */
   slotDefinitionIds: string[];
-  playsOnlyKnockoutRounds: boolean;
   participantType: ParticipantType;
   scoringFamily: ScoringFamily;
 }>): {
@@ -385,7 +368,6 @@ function createSportEventReader(overrides?: Partial<{
   findBracketProblem: jest.Mock;
   isSlotFieldDecided: jest.Mock;
   findKnockoutProblem: jest.Mock;
-  countCoveredRounds: jest.Mock;
   findCutoffTiming: jest.Mock;
   findSquaresGameChoices: jest.Mock;
 } {
@@ -397,7 +379,6 @@ function createSportEventReader(overrides?: Partial<{
     findBracketProblem: jest.fn().mockResolvedValue(overrides?.bracketProblem ?? null),
     isSlotFieldDecided: jest.fn().mockResolvedValue(overrides?.slotFieldDecided ?? true),
     findKnockoutProblem: jest.fn().mockResolvedValue(overrides?.knockoutProblem !== undefined ? overrides.knockoutProblem : overrides?.bracketProblem ?? null),
-    countCoveredRounds: jest.fn().mockResolvedValue(overrides?.coveredRoundCount ?? (overrides?.rounds === undefined ? 4 : overrides.rounds)),
     // The event's own timing for an ordinary contest; a later round's start would read its games, of which this event has none.
     findCutoffTiming: mockFn<ContestCreateSportEventReader['findCutoffTiming']>(async (sportEvent, cutoff) => cutoffTiming(cutoff, sportEvent, [])),
     findSquaresGameChoices: jest.fn().mockResolvedValue([]),
@@ -412,9 +393,7 @@ function createSportEventReader(overrides?: Partial<{
       championshipYear: overrides?.championshipYear ?? 2026,
       playsMatches: overrides?.playsMatches ?? false,
       participantCount: overrides?.participantCount ?? 72,
-      rounds: overrides?.rounds === undefined ? 4 : overrides.rounds,
       slotDefinitionIds: overrides?.slotDefinitionIds ?? [],
-      playsOnlyKnockoutRounds: overrides?.playsOnlyKnockoutRounds ?? true,
       ...(overrides?.participantType !== undefined && { participantType: overrides.participantType }),
       ...(overrides?.scoringFamily !== undefined && { scoringFamily: overrides.scoringFamily }),
     })),
@@ -434,11 +413,10 @@ describe('ContestManagementService', () => {
     jest.useRealTimers();
   });
 
-  it('creates a golf tiered contest as a DRAFT in its event\'s season, makes that season\'s cup and derives internal scoring rules automatically', async () => {
+  it('creates a golf tiered contest as a DRAFT in its event\'s season, makes that season\'s cup and takes its template\'s scoring', async () => {
     const contestCoreRepo = createContestRepo();
     const contestConfigTemplateRepo = createContestConfigTemplateRepo();
     const contestConfigurationRepo = createContestConfigurationRepo();
-    const participantContestScoringRuleRepo = createParticipantScoringRuleRepo();
     const cupsAsked: CupKey[] = [];
 
     const service = new ContestManagementService({
@@ -446,7 +424,6 @@ describe('ContestManagementService', () => {
       contests: contestCoreRepo,
       configTemplates: contestConfigTemplateRepo,
       configurations: contestConfigurationRepo,
-      scoringRules: participantContestScoringRuleRepo,
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
       sportEventReader: createSportEventReader(),
@@ -489,16 +466,11 @@ describe('ContestManagementService', () => {
         // configJson holds only GolfContestConfig's own fields; the entry cap has its column (#416).
         configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
         maxEntriesPerSquad: 3,
+        // Sent no scoring, the contest takes its template's settings (#2018).
+        scoring: GOLF_TEMPLATE_SCORING,
       }),
       null,
     );
-    // The rule's settings are its definition's typed settings: golf's to-par total takes none.
-    expect(participantContestScoringRuleRepo.create).toHaveBeenCalledWith({
-      contestConfigurationId: 'config-1',
-      sortOrder: 1,
-      scoring: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', config: { unplayedRoundToPar: 8 } },
-      active: true,
-    });
   });
 
   it('refuses to create a tiered contest whose countedScores exceeds the event\'s tier count times picksPerTier, writing nothing', async () => {
@@ -508,7 +480,6 @@ describe('ContestManagementService', () => {
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
       configurations: createContestConfigurationRepo(),
-      scoringRules: createParticipantScoringRuleRepo(),
       tiers: createSportEventTierServiceStub(2),
       seasons: coverableSeasons(),
       sportEventReader: createSportEventReader({
@@ -549,7 +520,6 @@ describe('ContestManagementService', () => {
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
       configurations: createContestConfigurationRepo(),
-      scoringRules: createParticipantScoringRuleRepo(),
       // Two tiers of one participant each: one pick per tier is the most an entry can make.
       tiers: createSportEventTierServiceStub(2, true),
       seasons: coverableSeasons(),
@@ -591,7 +561,6 @@ describe('ContestManagementService', () => {
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
-      scoringRules: createParticipantScoringRuleRepo(),
       tiers: createSportEventTierServiceStub(2),
       seasons: coverableSeasons(),
       sportEventReader: createSportEventReader({
@@ -646,7 +615,6 @@ describe('ContestManagementService', () => {
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
-      scoringRules: createParticipantScoringRuleRepo(),
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
       sportEventReader: createSportEventReader(),
@@ -675,7 +643,6 @@ describe('ContestManagementService', () => {
         contests: contestCoreRepo,
         configTemplates: templateRepo,
         configurations: createContestConfigurationRepo(),
-        scoringRules: createParticipantScoringRuleRepo(),
         tiers: createSportEventTierServiceStub(),
         seasons: coverableSeasons(),
         sportEventReader: createSportEventReader({ sportLeagueId: eventLeagueId }),
@@ -736,7 +703,6 @@ describe('ContestManagementService', () => {
         contests: contestCoreRepo,
         configTemplates: createContestConfigTemplateRepo(),
         configurations: createContestConfigurationRepo(),
-        scoringRules: createParticipantScoringRuleRepo(),
         tiers: createSportEventTierServiceStub(0),
         seasons: coverableSeasons(),
         sportEventReader: createSportEventReader(),
@@ -824,7 +790,6 @@ describe('ContestManagementService', () => {
         contests: contestCoreRepo,
         configTemplates: createContestConfigTemplateRepo(),
         configurations: createContestConfigurationRepo(),
-        scoringRules: createParticipantScoringRuleRepo(),
         tiers,
         seasons: coverableSeasons(),
         sportEventReader: options?.reader ?? createSportEventReader(),
@@ -1050,15 +1015,13 @@ describe('ContestManagementService', () => {
     });
   });
 
-  it('updates the persisted typed contest configuration shape', async () => {
+  it('updates the persisted typed contest configuration shape, keeping its scoring when the change sends none', async () => {
     const contestConfigurationRepo = createContestConfigurationRepo();
-    const participantContestScoringRuleRepo = createParticipantScoringRuleRepo();
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       contests: createContestRepo(),
       configTemplates: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
-      scoringRules: participantContestScoringRuleRepo,
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
       sportEventReader: createSportEventReader(),
@@ -1087,7 +1050,6 @@ describe('ContestManagementService', () => {
       configJson: storedConfigJson,
       maxEntriesPerSquad: 2,
     });
-    expect(participantContestScoringRuleRepo.deleteByContestConfiguration).toHaveBeenCalledWith('config-1');
     expect(result.configuration).toMatchObject({ contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 5 });
     // pool-master-41t — the refreshed detail carries the read-only
     // effectiveTiers echo (plans/124 §5.3).
@@ -1101,7 +1063,6 @@ describe('ContestManagementService', () => {
       contests: createContestRepo(),
       configTemplates: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
-      scoringRules: createParticipantScoringRuleRepo(),
       tiers: createSportEventTierServiceStub(2),
       seasons: coverableSeasons(),
       sportEventReader: createSportEventReader({
@@ -1133,7 +1094,6 @@ describe('ContestManagementService', () => {
       contests: createContestRepo(),
       configTemplates: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
-      scoringRules: createParticipantScoringRuleRepo(),
       tiers: createSportEventTierServiceStub(2),
       seasons: coverableSeasons(),
       sportEventReader: createSportEventReader({
@@ -1164,7 +1124,6 @@ describe('ContestManagementService', () => {
       contests: createContestRepo(),
       configTemplates: createContestConfigTemplateRepo(),
       configurations: createContestConfigurationRepo(),
-      scoringRules: createParticipantScoringRuleRepo(),
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
       sportEventReader: createSportEventReader(),
@@ -1191,7 +1150,6 @@ describe('ContestManagementService', () => {
       contests: createContestRepo(),
       configTemplates: createContestConfigTemplateRepo(),
       configurations: createContestConfigurationRepo(),
-      scoringRules: createParticipantScoringRuleRepo(),
       tiers: golfTierService,
       seasons: coverableSeasons(),
       sportEventReader: createSportEventReader(),
@@ -1250,7 +1208,6 @@ describe('ContestManagementService', () => {
       contests,
       configTemplates: createContestConfigTemplateRepo(),
       configurations: createContestConfigurationRepo(),
-      scoringRules: createParticipantScoringRuleRepo(),
       tiers,
       seasons: coverableSeasons(),
       sportEventReader: createSportEventReader(),
@@ -1269,45 +1226,16 @@ describe('ContestManagementService', () => {
     ]);
   });
 
-  it('refuses a golf contest whose template presets no scoring and that is sent none with 422 CONTEST_SCORING_SETTINGS_REQUIRED, writing nothing, since the server picks no unplayed-round score', async () => {
-    const contestCoreRepo = createContestRepo();
-    const contestConfigurationRepo = createContestConfigurationRepo();
-    const service = new ContestManagementService({
-      domainEvents: testDomainEvents(),
-      contests: contestCoreRepo,
-      configTemplates: createContestConfigTemplateRepo(null),
-      configurations: contestConfigurationRepo,
-      scoringRules: createParticipantScoringRuleRepo(),
-      tiers: createSportEventTierServiceStub(),
-      seasons: coverableSeasons(),
-      sportEventReader: createSportEventReader(),
-      cups: createCupKeeper(),
-      planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
-    });
-
-    await expect(service.createContest({ leagueId: 'league-1' }, {
-      name: 'Masters With No Scoring',
-      sportEventIds: ['11111111-1111-1111-1111-111111111111'],
-      contestType: 'TIERED',
-      templateId: '11111111-1111-4111-8111-111111111111',
-    })).rejects.toMatchObject({ code: CONTEST_SCORING_SETTINGS_REQUIRED, statusCode: 422 });
-    expect(contestCoreRepo.create).not.toHaveBeenCalled();
-    expect(contestConfigurationRepo.create).not.toHaveBeenCalled();
-  });
-
   it('creates a contest from a seeded template and stores template provenance, with the template\'s tiebreaker copied to the contest', async () => {
     const contestCoreRepo = createContestRepo();
     const contestConfigTemplateRepo = createContestConfigTemplateRepo(GOLF_TEMPLATE_SCORING, TEMPLATE_TIEBREAKER);
     const contestConfigurationRepo = createContestConfigurationRepo();
-    const participantContestScoringRuleRepo = createParticipantScoringRuleRepo();
 
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       contests: contestCoreRepo,
       configTemplates: contestConfigTemplateRepo,
       configurations: contestConfigurationRepo,
-      scoringRules: participantContestScoringRuleRepo,
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
       sportEventReader: createSportEventReader({ scoringFamily: ScoringFamily.STROKE_PLAY }),
@@ -1354,7 +1282,6 @@ describe('ContestManagementService', () => {
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(GOLF_TEMPLATE_SCORING, { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 999 }),
       configurations: contestConfigurationRepo,
-      scoringRules: createParticipantScoringRuleRepo(),
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
       sportEventReader: createSportEventReader({ scoringFamily: ScoringFamily.STROKE_PLAY }),
@@ -1383,7 +1310,6 @@ describe('ContestManagementService', () => {
       contests: createContestRepo(),
       configTemplates: contestConfigTemplateRepo,
       configurations: contestConfigurationRepo,
-      scoringRules: createParticipantScoringRuleRepo(),
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
       sportEventReader: createSportEventReader(),
@@ -1424,7 +1350,6 @@ describe('ContestManagementService', () => {
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
       configurations: createContestConfigurationRepo(),
-      scoringRules: createParticipantScoringRuleRepo(),
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
       sportEventReader: createSportEventReader(),
@@ -1462,7 +1387,6 @@ describe('ContestManagementService', () => {
       contests: contestCoreRepo,
       configTemplates: contestConfigTemplateRepo,
       configurations: createContestConfigurationRepo(),
-      scoringRules: createParticipantScoringRuleRepo(),
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
       sportEventReader: createSportEventReader(),
@@ -1497,7 +1421,6 @@ describe('ContestManagementService', () => {
       contests: createContestRepo(),
       configTemplates: contestConfigTemplateRepo,
       configurations: createContestConfigurationRepo(),
-      scoringRules: createParticipantScoringRuleRepo(),
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
       sportEventReader: createSportEventReader(),
@@ -1534,7 +1457,6 @@ describe('ContestManagementService', () => {
       contests: createContestRepo(),
       configTemplates: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
-      scoringRules: createParticipantScoringRuleRepo(),
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
       sportEventReader: createSportEventReader(),
@@ -1561,7 +1483,6 @@ describe('ContestManagementService', () => {
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
       configurations: createContestConfigurationRepo(),
-      scoringRules: createParticipantScoringRuleRepo(),
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
       sportEventReader: createSportEventReader({
@@ -1619,7 +1540,6 @@ describe('ContestManagementService', () => {
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
       configurations: createContestConfigurationRepo(),
-      scoringRules: createParticipantScoringRuleRepo(),
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
       sportEventReader: createSportEventReader({ ...event, participantCount: 72 }),
@@ -1679,7 +1599,6 @@ describe('ContestManagementService', () => {
         contests: contestCoreRepo,
         configTemplates: createContestConfigTemplateRepo(),
         configurations: createContestConfigurationRepo(),
-        scoringRules: createParticipantScoringRuleRepo(),
         tiers: createSportEventTierServiceStub(),
         seasons: coverableSeasons(),
         sportEventReader: reader,
@@ -1725,7 +1644,6 @@ describe('ContestManagementService', () => {
         contests: contestRepo,
         configTemplates: options.templateRepo ?? createContestConfigTemplateRepo(),
         configurations: configurationRepo,
-        scoringRules: createParticipantScoringRuleRepo(),
         tiers: createSportEventTierServiceStub(),
         seasons: coverableSeasons(),
         sportEventReader: options.reader ?? createSportEventReader(),
@@ -1949,7 +1867,6 @@ describe('ContestManagementService budget rules (#93)', () => {
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
-      scoringRules: createParticipantScoringRuleRepo(),
       tiers: createSportEventTierServiceStub(0, false, { [BUDGET_EVENT_ID]: salaryCap }),
       seasons: coverableSeasons(),
       sportEventReader: reader,
@@ -1994,6 +1911,7 @@ describe('ContestManagementService budget rules (#93)', () => {
       updatedAt: new Date('2026-04-07T12:00:00.000Z'),
     });
     (contestConfigurationRepo.findByContest as jest.Mock).mockResolvedValue({
+      scoring: GOLF_TEMPLATE_SCORING,
       id: 'config-1',
       contestId: 'contest-1',
       contestType,
@@ -2080,6 +1998,7 @@ describe('ContestManagementService budget rules (#93)', () => {
       updatedAt: new Date('2026-04-07T12:00:00.000Z'),
     });
     (contestConfigurationRepo.findByContest as jest.Mock).mockResolvedValue({
+      scoring: GOLF_TEMPLATE_SCORING,
       id: 'config-1',
       contestId: 'contest-1',
       contestType: ContestType.BUDGET_PICK,
@@ -2121,7 +2040,6 @@ describe('ContestManagementService random-draw rules (#601)', () => {
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
-      scoringRules: createParticipantScoringRuleRepo(),
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
       sportEventReader: createSportEventReader(),
@@ -2163,8 +2081,8 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
   });
 
   const WIN_PLACE_SHOW: ContestScoringSettings = {
-    participantScoringDefinitionId: 'FINISH_POSITION_POINTS',
-    config: { pointsTable: [5, 3, 1], didNotFinishPoints: 0 },
+    scoringDefinition: 'FINISH_POSITION_POINTS',
+    settings: { places: [{ place: 1, points: 5 }, { place: 2, points: 3 }, { place: 3, points: 1 }], didNotFinishPoints: 0 },
   };
   const drawRules = { contestType: ContestType.RANDOM_DRAW, maxEntriesPerSquad: 1, picksPerEntry: 1, countedScores: 1 } as const;
   // The draft the stub configuration repository holds is a tiered one.
@@ -2178,14 +2096,16 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
     ...overrides,
   });
 
+  /** A horse racing draft scored by `storedScoring`, made from a random draw template scored by Win / Place / Show. */
   function raceService(storedScoring: ContestScoringSettings = WIN_PLACE_SHOW) {
     const contestCoreRepo = createContestRepo();
-    const templateRepo = createContestConfigTemplateRepo(null);
+    const templateRepo = createContestConfigTemplateRepo(WIN_PLACE_SHOW);
     jest.mocked(templateRepo.findById).mockResolvedValue({
       id: '99999999-9999-4999-8999-999999999999',
       sportLeagueId: PGA_TOUR_LEAGUE_ID,
       coverageMode: TemplateCoverageMode.ONE_SLOT,
       tiebreaker: null,
+      scoring: WIN_PLACE_SHOW,
       slots: [EVENT_SLOT],
       contestType: ContestType.RANDOM_DRAW,
       templateKey: 'horse-racing-random-draw-win-place-show',
@@ -2194,26 +2114,16 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
       sortOrder: 3,
       isDefault: false,
       active: true,
-      configJson: { ...drawRules, scoring: WIN_PLACE_SHOW },
+      configJson: drawRules,
       createdAt: new Date('2026-04-07T12:00:00.000Z'),
       updatedAt: new Date('2026-04-07T12:00:00.000Z'),
     });
-    const scoringRuleRepo = createParticipantScoringRuleRepo();
-    jest.mocked(scoringRuleRepo.findByContestConfiguration).mockResolvedValue([{
-      id: 'rule-old',
-      contestConfigurationId: 'config-1',
-      sortOrder: 1,
-      scoring: { success: true, data: storedScoring },
-      active: true,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    }]);
+    const configurations = createContestConfigurationRepo(storedScoring);
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       contests: contestCoreRepo,
       configTemplates: templateRepo,
-      configurations: createContestConfigurationRepo(),
-      scoringRules: scoringRuleRepo,
+      configurations,
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
       sportEventReader: createSportEventReader({ sport: Sport.HORSE_RACING, playsMatches: false }),
@@ -2221,279 +2131,145 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
     });
-    return { contestCoreRepo, scoringRuleRepo, service, templateRepo };
+    return { contestCoreRepo, configurations, service, templateRepo };
   }
 
-  it('creates a horse racing contest scored by the points table it was sent', async () => {
-    const { scoringRuleRepo, service } = raceService();
+  it('creates a horse racing contest scored by the place points it was sent', async () => {
+    const { configurations, service } = raceService();
     const scoring: ContestScoringSettings = {
-      participantScoringDefinitionId: 'FINISH_POSITION_POINTS',
-      config: { pointsTable: [10, 6, 3, 1], didNotFinishPoints: 0 },
+      scoringDefinition: 'FINISH_POSITION_POINTS',
+      settings: { places: [{ place: 1, points: 10 }, { place: 2, points: 6 }, { place: 3, points: 3 }, { place: 4, points: 1 }], didNotFinishPoints: 0 },
     };
 
     await service.createContest({ leagueId: 'league-1' }, raceRequest({ configuration: { ...drawRules, scoring } }));
 
-    expect(scoringRuleRepo.create).toHaveBeenCalledWith(expect.objectContaining({ scoring }));
+    expect(configurations.create).toHaveBeenCalledWith(expect.objectContaining({ scoring }), null);
   });
 
-  it('creates a horse racing contest from a template scored by the template\'s points table when no scoring is sent', async () => {
-    const { scoringRuleRepo, service } = raceService();
+  it('creates a horse racing contest from a template scored by the template\'s place points when no scoring is sent', async () => {
+    const { configurations, service } = raceService();
 
     await service.createContest({ leagueId: 'league-1' }, raceRequest({
       templateId: '99999999-9999-4999-8999-999999999999',
       configuration: { ...drawRules, countedScores: 1 },
     }));
 
-    expect(scoringRuleRepo.create).toHaveBeenCalledWith(expect.objectContaining({ scoring: WIN_PLACE_SHOW }));
-  });
-
-  it('refuses a horse racing contest sent no scoring from a template that has none with 422 CONTEST_SCORING_SETTINGS_REQUIRED, writing nothing', async () => {
-    const { contestCoreRepo, service, templateRepo } = raceService();
-    const template = expectDefined(await templateRepo.findById('any'));
-    jest.mocked(templateRepo.findById).mockResolvedValueOnce({ ...template, configJson: drawRules });
-
-    await expect(service.createContest({ leagueId: 'league-1' }, raceRequest()))
-      .rejects.toMatchObject({ code: CONTEST_SCORING_SETTINGS_REQUIRED, statusCode: 422 });
-    expect(contestCoreRepo.create).not.toHaveBeenCalled();
+    expect(configurations.create).toHaveBeenCalledWith(expect.objectContaining({ scoring: WIN_PLACE_SHOW }), null);
   });
 
   it('refuses golf\'s to-par scoring on a horse racing contest with 422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED, writing nothing', async () => {
     const { contestCoreRepo, service } = raceService();
 
     await expect(service.createContest({ leagueId: 'league-1' }, raceRequest({
-      configuration: { ...drawRules, scoring: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', config: { unplayedRoundToPar: 8 } } },
+      configuration: { ...drawRules, scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } } },
     }))).rejects.toMatchObject({ code: CONTEST_SCORING_DEFINITION_NOT_ALLOWED, statusCode: 422 });
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
   });
 
-  function basketballService(rounds: number | null, bracketProblem: string | null = null, knockoutProblem: string | null = bracketProblem) {
+  it('refuses to create a roster contest from a setup that scores no participant, an invariant every migration and write keeps, writing nothing', async () => {
+    const { contestCoreRepo, service, templateRepo } = raceService();
+    const template = expectDefined(await templateRepo.findById('99999999-9999-4999-8999-999999999999'), 'the race template');
+    jest.mocked(templateRepo.findById).mockResolvedValue({ ...template, scoring: CORRECT_PICK_SCORING });
+
+    await expect(service.createContest({ leagueId: 'league-1' }, raceRequest({
+      templateId: '99999999-9999-4999-8999-999999999999',
+      configuration: { ...drawRules, countedScores: 1 },
+    }))).rejects.toThrow('scores by CORRECT_PICK, which scores no participant');
+    expect(contestCoreRepo.create).not.toHaveBeenCalled();
+  });
+
+  /** A basketball random draw, its template scored by knockout round points doubling each round. */
+  function basketballService(bracketProblem: string | null = null, knockoutProblem: string | null = bracketProblem) {
     const contestCoreRepo = createContestRepo();
-    const scoringRuleRepo = createParticipantScoringRuleRepo();
+    const configurations = createContestConfigurationRepo();
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       contests: contestCoreRepo,
-      configTemplates: createContestConfigTemplateRepo(null),
-      configurations: createContestConfigurationRepo(),
-      scoringRules: scoringRuleRepo,
+      configTemplates: createContestConfigTemplateRepo(knockoutScoring({ pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 })),
+      configurations,
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
-      sportEventReader: createSportEventReader({ sport: Sport.BASKETBALL, playsMatches: true, rounds, bracketProblem, knockoutProblem }),
+      sportEventReader: createSportEventReader({ sport: Sport.BASKETBALL, playsMatches: true, bracketProblem, knockoutProblem }),
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
     });
-    return { contestCoreRepo, scoringRuleRepo, service };
+    return { contestCoreRepo, configurations, service };
   }
 
-  const knockoutScoring = (roundValues: number[]): ContestScoringSettings => ({
-    participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS',
-    config: { roundValues, upsetBonus: { rule: 'NONE' } },
-  });
-
-  it('refuses a basketball contest with neither knockout round values nor a template with 422 CONTEST_SCORING_SETTINGS_REQUIRED, writing nothing', async () => {
-    const { contestCoreRepo, service } = basketballService(4);
-
-    await expect(service.createContest({ leagueId: 'league-1' }, raceRequest({ name: 'Bracket Pool' })))
-      .rejects.toMatchObject({ code: CONTEST_SCORING_SETTINGS_REQUIRED, statusCode: 422 });
-    expect(contestCoreRepo.create).not.toHaveBeenCalled();
-  });
-
-  it('refuses knockout round values that do not give one value per round of the event with 422 CONTEST_SCORING_ROUNDS_MISMATCH, writing nothing', async () => {
-    const { contestCoreRepo, service } = basketballService(4);
-
-    await expect(service.createContest({ leagueId: 'league-1' }, raceRequest({
-      name: 'Bracket Pool',
-      configuration: { ...drawRules, scoring: knockoutScoring([1, 2, 4, 8, 16, 32]) },
-    }))).rejects.toMatchObject({ code: CONTEST_SCORING_ROUNDS_MISMATCH, statusCode: 422 });
-    expect(contestCoreRepo.create).not.toHaveBeenCalled();
-  });
+  const FLAT_KNOCKOUT = knockoutScoring({ pointsPerWin: 1, roundMultiplier: 1, upsetBonusPerSeed: 0 });
 
   // #715: a regular-season week's games form no bracket, so there are no rounds to score a team by.
-  it('refuses knockout round values on an event whose games form no bracket (a regular-season week) with 422 CONTEST_EVENT_NOT_A_BRACKET, writing nothing', async () => {
-    const { contestCoreRepo, service } = basketballService(1, 'its last round has 16 games, not one final');
+  it('refuses knockout round points on an event whose games form no bracket (a regular-season week) with 422 CONTEST_EVENT_NOT_A_BRACKET, writing nothing', async () => {
+    const { contestCoreRepo, service } = basketballService('its last round has 16 games, not one final');
 
     await expect(service.createContest({ leagueId: 'league-1' }, raceRequest({
       name: 'Week Pool',
-      configuration: { ...drawRules, scoring: knockoutScoring([1]) },
+      configuration: { ...drawRules, scoring: FLAT_KNOCKOUT },
     }))).rejects.toMatchObject({ code: CONTEST_EVENT_NOT_A_BRACKET, statusCode: 422 });
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
   });
 
   it('creates a random draw scored by knockout round points on a slate of one-off games (a season\'s bowls), though its games form no bracket (#2225)', async () => {
-    const { contestCoreRepo, scoringRuleRepo, service } = basketballService(1, 'its final has 0 games, not one', null);
+    const { contestCoreRepo, configurations, service } = basketballService('its final has 0 games, not one', null);
 
-    await service.createContest({ leagueId: 'league-1' }, raceRequest({ name: 'Bowl Sweepstakes', configuration: { ...drawRules, scoring: knockoutScoring([1]) } }));
+    await service.createContest({ leagueId: 'league-1' }, raceRequest({ name: 'Bowl Sweepstakes', configuration: { ...drawRules, scoring: FLAT_KNOCKOUT } }));
 
     expect(contestCoreRepo.create).toHaveBeenCalled();
-    expect(scoringRuleRepo.create).toHaveBeenCalledWith(expect.objectContaining({ scoring: knockoutScoring([1]) }));
+    expect(configurations.create).toHaveBeenCalledWith(expect.objectContaining({ scoring: FLAT_KNOCKOUT }), null);
   });
 
-  it('creates a basketball contest scored by the knockout round values sent, one per round of the event', async () => {
-    const { scoringRuleRepo, service } = basketballService(4);
-    const scoring = knockoutScoring([1, 2, 4, 8]);
+  it('creates a basketball contest scored by the points per win, round multiplier and upset bonus sent, whatever rounds its event has', async () => {
+    const { configurations, service } = basketballService();
+    const scoring = knockoutScoring({ pointsPerWin: 10, roundMultiplier: 2, upsetBonusPerSeed: 3 });
 
     await service.createContest({ leagueId: 'league-1' }, raceRequest({ name: 'Bracket Pool', configuration: { ...drawRules, scoring } }));
 
-    expect(scoringRuleRepo.create).toHaveBeenCalledWith(expect.objectContaining({ scoring }));
+    expect(configurations.create).toHaveBeenCalledWith(expect.objectContaining({ scoring }), null);
   });
 
-  it('keeps a draft\'s points table when a rules update sends no scoring', async () => {
+  it('creates a basketball contest sent no scoring with its template\'s knockout settings', async () => {
+    const { configurations, service } = basketballService();
+
+    await service.createContest({ leagueId: 'league-1' }, raceRequest({ name: 'Bracket Pool' }));
+
+    expect(configurations.create).toHaveBeenCalledWith(
+      expect.objectContaining({ scoring: knockoutScoring({ pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 }) }),
+      null,
+    );
+  });
+
+  it('keeps a draft\'s place points when a rules update sends no scoring, writing no scoring', async () => {
     const kept: ContestScoringSettings = {
-      participantScoringDefinitionId: 'FINISH_POSITION_POINTS',
-      config: { pointsTable: [7, 2], didNotFinishPoints: 0 },
+      scoringDefinition: 'FINISH_POSITION_POINTS',
+      settings: { places: [{ place: 1, points: 7 }, { place: 2, points: 2 }], didNotFinishPoints: 0 },
     };
-    const { scoringRuleRepo, service } = raceService(kept);
+    const { configurations, service } = raceService(kept);
 
-    await service.updateContestConfiguration('contest-1', tieredRules);
+    const result = await service.updateContestConfiguration('contest-1', tieredRules);
 
-    expect(scoringRuleRepo.create).toHaveBeenCalledWith(expect.objectContaining({ scoring: kept }));
+    expect(jest.mocked(configurations.update).mock.calls[0]?.[1]).not.toHaveProperty('scoring');
+    expect(result.scoring).toEqual(kept);
   });
 
-  it('replaces a draft\'s points table with the one a rules update sends', async () => {
-    const { scoringRuleRepo, service } = raceService();
+  it('replaces a draft\'s place points with the ones a rules update sends', async () => {
+    const { configurations, service } = raceService();
     const scoring: ContestScoringSettings = {
-      participantScoringDefinitionId: 'FINISH_POSITION_POINTS',
-      config: { pointsTable: [3, 2, 1], didNotFinishPoints: 0 },
+      scoringDefinition: 'FINISH_POSITION_POINTS',
+      settings: { places: [{ place: 1, points: 3 }, { place: 2, points: 2 }, { place: 3, points: 1 }], didNotFinishPoints: 0 },
     };
 
     await service.updateContestConfiguration('contest-1', { ...tieredRules, scoring });
 
-    expect(scoringRuleRepo.create).toHaveBeenCalledWith(expect.objectContaining({ scoring }));
+    expect(configurations.update).toHaveBeenCalledWith('config-1', expect.objectContaining({ scoring }));
   });
 
-  it('keeps a draft\'s first active scoring rule by its order when a rules update sends no scoring, passing over an inactive one', async () => {
-    const { scoringRuleRepo, service } = raceService();
-    const rule = (id: string, sortOrder: number, active: boolean, pointsTable: number[]): ParticipantContestScoringRule => ({
-      id,
-      contestConfigurationId: 'config-1',
-      sortOrder,
-      scoring: { success: true, data: { participantScoringDefinitionId: 'FINISH_POSITION_POINTS', config: { pointsTable, didNotFinishPoints: 0 } } },
-      active,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
-    jest.mocked(scoringRuleRepo.findByContestConfiguration).mockResolvedValue([
-      rule('rule-second', 2, true, [2]),
-      rule('rule-first', 1, true, [1]),
-      rule('rule-retired', 0, false, [9]),
-    ]);
+  it('refuses a rules update sending scoring of another definition than the draft\'s with 422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED, writing nothing', async () => {
+    const { configurations, service } = raceService();
 
-    await service.updateContestConfiguration('contest-1', tieredRules);
-
-    expect(scoringRuleRepo.create).toHaveBeenCalledWith(expect.objectContaining({
-      scoring: { participantScoringDefinitionId: 'FINISH_POSITION_POINTS', config: { pointsTable: [1], didNotFinishPoints: 0 } },
-    }));
-  });
-
-  it('refuses a rules update sending no scoring on a draft whose stored points table no longer reads as valid with 422 CONTEST_SCORING_SETTINGS_REQUIRED, rather than keeping it', async () => {
-    const { scoringRuleRepo, service } = raceService();
-    jest.mocked(scoringRuleRepo.findByContestConfiguration).mockResolvedValue([{
-      id: 'rule-old',
-      contestConfigurationId: 'config-1',
-      sortOrder: 1,
-      scoring: { success: false, reason: 'SETTINGS_INVALID', participantScoringDefinitionId: 'FINISH_POSITION_POINTS' },
-      active: true,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    }]);
-
-    await expect(service.updateContestConfiguration('contest-1', tieredRules))
-      .rejects.toMatchObject({ code: CONTEST_SCORING_SETTINGS_REQUIRED, statusCode: 422 });
-    expect(scoringRuleRepo.create).not.toHaveBeenCalled();
-  });
-
-  /**
-   * A knockout setup from a template that lists the event's rounds after its play-in (#2014): the
-   * reader counts the event's rounds whose slot the template lists.
-   */
-  async function playInTemplateCreate(roundValues: number[]) {
-    const templateRepo = createContestConfigTemplateRepo();
-    const template = await templateRepo.findById('11111111-1111-4111-8111-111111111111');
-    jest.mocked(templateRepo.findById).mockResolvedValue({
-      ...expectDefined(template, 'the stub template'),
-      coverageMode: TemplateCoverageMode.ALL_LISTED,
-      slots: [EVENT_SLOT],
-      contestType: ContestType.RANDOM_DRAW,
-      configJson: { ...drawRules, scoring: knockoutScoring(roundValues) },
-    });
-    const sportEventReader = createSportEventReader({ sport: Sport.BASKETBALL, playsMatches: true, rounds: 4, coveredRoundCount: 3, slotDefinitionIds: ['play-in-definition'] });
-    const contestCoreRepo = createContestRepo();
-    const service = new ContestManagementService({
-      domainEvents: testDomainEvents(),
-      contests: contestCoreRepo,
-      configTemplates: templateRepo,
-      configurations: createContestConfigurationRepo(),
-      scoringRules: createParticipantScoringRuleRepo(),
-      tiers: createSportEventTierServiceStub(),
-      seasons: coverableSeasons(),
-      sportEventReader,
-      cups: createCupKeeper(),
-      planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
-    });
-    const request = raceRequest({ name: 'Knockout Draw', templateId: '11111111-1111-4111-8111-111111111111', configuration: undefined });
-    return { contestCoreRepo, sportEventReader, create: () => service.createContest({ leagueId: 'league-1' }, request) };
-  }
-
-  it('takes a template\'s knockout round values when they give one value per round the template covers, the play-in left out', async () => {
-    const { contestCoreRepo, sportEventReader, create } = await playInTemplateCreate([1, 2, 4]);
-
-    await create();
-    expect(contestCoreRepo.create).toHaveBeenCalled();
-    expect(sportEventReader.countCoveredRounds).toHaveBeenCalledWith('11111111-1111-1111-1111-111111111111', { slotDefinitionIds: [EVENT_SLOT_DEFINITION_ID] });
-  });
-
-  it('refuses a template\'s knockout round values that give one value per round of the event, play-in included, with 422 CONTEST_SCORING_ROUNDS_MISMATCH', async () => {
-    const { contestCoreRepo, create } = await playInTemplateCreate([1, 2, 4, 8]);
-
-    await expect(create()).rejects.toMatchObject({ code: CONTEST_SCORING_ROUNDS_MISMATCH, statusCode: 422 });
-    expect(contestCoreRepo.create).not.toHaveBeenCalled();
-  });
-
-  it('holds a sweepstake covering every slot of a soccer tournament to its knockout rounds, not its group matchdays, reading the rounds its games cover (#2241)', async () => {
-    const templateRepo = createContestConfigTemplateRepo();
-    const template = await templateRepo.findById('11111111-1111-4111-8111-111111111111');
-    jest.mocked(templateRepo.findById).mockResolvedValue({
-      ...expectDefined(template, 'the stub template'),
-      coverageMode: TemplateCoverageMode.ALL_LISTED,
-      slots: [EVENT_SLOT],
-      contestType: ContestType.RANDOM_DRAW,
-      configJson: { ...drawRules, scoring: knockoutScoring([1, 2, 4, 8, 16]) },
-    });
-    // Eight rounds: three group matchdays, then five knockout rounds; the template lists every slot.
-    const sportEventReader = createSportEventReader({ sport: Sport.BASKETBALL, playsMatches: true, rounds: 8, coveredRoundCount: 5, slotDefinitionIds: [EVENT_SLOT_DEFINITION_ID], playsOnlyKnockoutRounds: false });
-    const contestCoreRepo = createContestRepo();
-    const service = new ContestManagementService({
-      domainEvents: testDomainEvents(),
-      contests: contestCoreRepo,
-      configTemplates: templateRepo,
-      configurations: createContestConfigurationRepo(),
-      scoringRules: createParticipantScoringRuleRepo(),
-      tiers: createSportEventTierServiceStub(),
-      seasons: coverableSeasons(),
-      sportEventReader,
-      cups: createCupKeeper(),
-      planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
-    });
-
-    await service.createContest({ leagueId: 'league-1' }, raceRequest({ name: 'World Cup Sweep', templateId: '11111111-1111-4111-8111-111111111111', configuration: undefined }));
-    expect(sportEventReader.countCoveredRounds).toHaveBeenCalledWith('11111111-1111-1111-1111-111111111111', { slotDefinitionIds: [EVENT_SLOT_DEFINITION_ID] });
-    expect(contestCoreRepo.create).toHaveBeenCalled();
-  });
-
-  it('refuses knockout round values on an event with no rounds with 422 CONTEST_SCORING_ROUNDS_MISMATCH, saying the event has no rounds', async () => {
-    const { contestCoreRepo, service } = basketballService(null);
-
-    await expect(service.createContest({ leagueId: 'league-1' }, raceRequest({
-      name: 'Bracket Pool',
-      configuration: { ...drawRules, scoring: knockoutScoring([1, 2]) },
-    }))).rejects.toMatchObject({
-      code: CONTEST_SCORING_ROUNDS_MISMATCH,
-      statusCode: 422,
-      message: expect.stringContaining('the event has no rounds'),
-    });
-    expect(contestCoreRepo.create).not.toHaveBeenCalled();
+    await expect(service.updateContestConfiguration('contest-1', { ...tieredRules, scoring: FLAT_KNOCKOUT }))
+      .rejects.toMatchObject({ code: CONTEST_SCORING_DEFINITION_NOT_ALLOWED, statusCode: 422 });
+    expect(configurations.update).not.toHaveBeenCalled();
   });
 });
 
@@ -2615,6 +2391,7 @@ describe('ContestManagementService — a contest of several events', () => {
     const logger = fakeLogger();
     if (options.storedConfigJson) {
       (configurationRepo.findByContest as jest.Mock).mockResolvedValue({
+        scoring: GOLF_TEMPLATE_SCORING,
         id: 'config-1',
         contestId: 'contest-1',
         templateId: templateIdFor(options.storedConfigJson.contestType),
@@ -2630,7 +2407,6 @@ describe('ContestManagementService — a contest of several events', () => {
       contests: contestRepo,
       configTemplates: options.configTemplates ?? allListedTemplates(),
       configurations: configurationRepo,
-      scoringRules: createParticipantScoringRuleRepo(),
       tiers: createSportEventTierServiceStub(0, false, options.salaryCaps),
       seasons: options.seasons ?? eachEventsSlot(),
       sportEventReader: options.reader ?? multiEventReader(READER_EVENTS),
@@ -2875,16 +2651,12 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
   });
 
   const pickEmRules = { contestType: ContestType.PICK_EM, maxEntriesPerSquad: 1, mode: PickEmMode.CONFIDENCE, againstTheSpread: false } as const;
-  const knockoutScoring: ContestScoringSettings = {
-    participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS',
-    config: { roundValues: [1, 2, 4, 8], upsetBonus: { rule: 'NONE' } },
-  };
   const pickEmRequest = (overrides: Partial<CreateContestRequest> = {}): CreateContestRequest => ({
     templateId: templateIdFor(ContestType.PICK_EM),
     name: 'Week 1 Confidence',
     sportEventIds: ['11111111-1111-1111-1111-111111111111'],
     contestType: ContestType.PICK_EM,
-    configuration: { ...pickEmRules, scoring: knockoutScoring },
+    configuration: pickEmRules,
     ...overrides,
   });
 
@@ -2894,15 +2666,12 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
     gamesWithoutSpreadCount?: number;
     sport?: Sport;
     playsMatches?: boolean;
-    rounds?: number;
   }) {
     const contestCoreRepo = createContestRepo();
     const contestConfigurationRepo = createContestConfigurationRepo();
-    const scoringRuleRepo = createParticipantScoringRuleRepo();
     const reader = createSportEventReader({
       sport: options.sport ?? Sport.FOOTBALL,
       playsMatches: options.playsMatches ?? true,
-      rounds: options.rounds ?? 4,
       gameCount: options.gameCount,
       undecidedGameCount: options.undecidedGameCount,
       gamesWithoutSpreadCount: options.gamesWithoutSpreadCount,
@@ -2910,9 +2679,8 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       contests: contestCoreRepo,
-      configTemplates: createContestConfigTemplateRepo(null),
+      configTemplates: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
-      scoringRules: scoringRuleRepo,
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
       sportEventReader: reader,
@@ -2920,26 +2688,24 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
     });
-    return { contestCoreRepo, contestConfigurationRepo, reader, scoringRuleRepo, service };
+    return { contestCoreRepo, contestConfigurationRepo, reader, service };
   }
 
-  // A pick'em pool scores by its mode (#717), so the commissioner sets no scoring table for it.
-  it('creates a pick\'em contest sent no scoring, storing a rule of one point a round that its scoring never reads', async () => {
-    const { contestCoreRepo, scoringRuleRepo, service } = pickEmService({ gameCount: 3 });
+  // A pick'em pool scores by its mode (#717), so the commissioner sets no scoring for it.
+  it('creates a pick\'em contest scored by its setup\'s correct picks, with no settings', async () => {
+    const { contestCoreRepo, contestConfigurationRepo, service } = pickEmService({ gameCount: 3 });
 
-    await service.createContest({ leagueId: 'league-1' }, pickEmRequest({ configuration: pickEmRules }));
+    await service.createContest({ leagueId: 'league-1' }, pickEmRequest());
 
     expect(contestCoreRepo.create).toHaveBeenCalled();
-    expect(scoringRuleRepo.create).toHaveBeenCalledWith(expect.objectContaining({
-      scoring: { participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS', config: { roundValues: [1], upsetBonus: { rule: 'NONE' } } },
-    }));
+    expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({ scoring: CORRECT_PICK_SCORING }), null);
   });
 
-  it('refuses a pick\'em contest sent a scoring definition its sport does not offer with 422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED, writing nothing', async () => {
+  it('refuses a pick\'em contest sent participant scoring settings, since it scores correct picks, with 422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED, writing nothing', async () => {
     const { contestCoreRepo, service } = pickEmService({ gameCount: 3 });
 
     await expect(service.createContest({ leagueId: 'league-1' }, pickEmRequest({
-      configuration: { ...pickEmRules, scoring: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', config: { unplayedRoundToPar: 8 } } },
+      configuration: { ...pickEmRules, scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } } },
     }))).rejects.toMatchObject({ code: 'CONTEST_SCORING_DEFINITION_NOT_ALLOWED', statusCode: 422 });
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
   });
@@ -2950,14 +2716,6 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
     await expect(service.createContest({ leagueId: 'league-1' }, pickEmRequest({ configuration: pickEmRules })))
       .rejects.toMatchObject({ code: CONTEST_TYPE_NOT_ALLOWED, statusCode: 422 });
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
-  });
-
-  it('creates a pick\'em contest whose round table does not match the week\'s rounds, since a pick\'em contest never scores by round', async () => {
-    const { contestCoreRepo, service } = pickEmService({ gameCount: 3, rounds: 1 });
-
-    await service.createContest({ leagueId: 'league-1' }, pickEmRequest());
-
-    expect(contestCoreRepo.create).toHaveBeenCalled();
   });
 
   it('creates a PREDICTION pick\'em contest on an event with games, storing only its contest type and mode', async () => {
@@ -3110,7 +2868,7 @@ describe('ContestManagementService bracket rules (#721)', () => {
     configuration: {
       contestType: ContestType.BRACKET,
       maxEntriesPerSquad: 2,
-      scoring: { participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS', config: { roundValues: [1, 2, 4, 8], upsetBonus: { rule: 'NONE' } } },
+      scoring: { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } },
     },
     ...overrides,
   });
@@ -3121,16 +2879,14 @@ describe('ContestManagementService bracket rules (#721)', () => {
     const reader = createSportEventReader({
       sport: Sport.BASKETBALL,
       playsMatches: true,
-      rounds: 4,
       gameCount: 15,
       bracketProblem: options.bracketProblem ?? null,
     });
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       contests: contestCoreRepo,
-      configTemplates: createContestConfigTemplateRepo(null),
+      configTemplates: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
-      scoringRules: createParticipantScoringRuleRepo(),
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
       sportEventReader: reader,
@@ -3207,23 +2963,12 @@ describe('ContestManagementService — a bracket on a knockout already under way
 
     const world = new InMemoryContestWorld();
     const configurationRepo = createContestConfigurationRepo();
-    // The rules' scoring, as it was stored: opening keeps it.
-    const scoringRules: ParticipantContestScoringRule[] = [];
-    const scoringRuleRepo = fakeParticipantContestScoringRuleRepo({
-      findByContestConfiguration: mockFn<ParticipantContestScoringRuleRepository['findByContestConfiguration']>(async () => [...scoringRules]),
-      create: mockFn<ParticipantContestScoringRuleRepository['create']>(async (rule) => {
-        const created = { id: `rule-${rule.sortOrder}`, ...rule, scoring: { success: true as const, data: rule.scoring }, createdAt: NOW, updatedAt: NOW };
-        scoringRules.push(created);
-        return created;
-      }),
-    });
     let now = NOW;
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       contests: world.contestRepo(),
       configTemplates: createContestConfigTemplateRepo(),
       configurations: configurationRepo,
-      scoringRules: scoringRuleRepo,
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
       sportEventReader: createContestSportEventReader({
@@ -3247,7 +2992,7 @@ describe('ContestManagementService — a bracket on a knockout already under way
       configuration: {
         contestType: ContestType.BRACKET,
         maxEntriesPerSquad: 1,
-        scoring: { participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS', config: { roundValues: [1, 2, 4], upsetBonus: { rule: 'NONE' } } },
+        scoring: { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } },
       },
     });
     return {
@@ -3293,7 +3038,7 @@ describe('ContestManagementService squares rules (#711)', () => {
 
   function squaresService(
     gameStatus: MatchStatus | null = MatchStatus.SCHEDULED,
-    { squaresEligible = true, gameSlotDefinitionId = EVENT_SLOT_DEFINITION_ID, configTemplates = createContestConfigTemplateRepo(null) }: {
+    { squaresEligible = true, gameSlotDefinitionId = EVENT_SLOT_DEFINITION_ID, configTemplates = createContestConfigTemplateRepo() }: {
       /** Whether the Game's slot takes squares: a two-legged tie's does not. */
       squaresEligible?: boolean;
       gameSlotDefinitionId?: string;
@@ -3302,7 +3047,7 @@ describe('ContestManagementService squares rules (#711)', () => {
   ) {
     const contestCoreRepo = createContestRepo();
     const contestConfigurationRepo = createContestConfigurationRepo();
-    const reader = createSportEventReader({ sport: Sport.FOOTBALL, playsMatches: true, rounds: 4, gameCount: 1 });
+    const reader = createSportEventReader({ sport: Sport.FOOTBALL, playsMatches: true, gameCount: 1 });
     // The event's one match, its Game 1 the game sent, read through the shared choices rule.
     const match = legacyMatch({
       id: 'match-1',
@@ -3318,7 +3063,6 @@ describe('ContestManagementService squares rules (#711)', () => {
       contests: contestCoreRepo,
       configTemplates,
       configurations: contestConfigurationRepo,
-      scoringRules: createParticipantScoringRuleRepo(),
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
       sportEventReader: reader,
@@ -3345,7 +3089,7 @@ describe('ContestManagementService squares rules (#711)', () => {
   });
 
   it('covers the slot its game is played in when its event holds several slots its one-slot template lists, so no starting slot need be chosen', async () => {
-    const configTemplates = createContestConfigTemplateRepo(null);
+    const configTemplates = createContestConfigTemplateRepo();
     const finalSlot = { ...EVENT_SLOT, id: 'definition-final', key: 'FINAL', slotKind: SlotKind.FINAL };
     const listed = await configTemplates.findById(templateIdFor(ContestType.SQUARES));
     configTemplates.findById = jest.fn().mockResolvedValue({ ...expectDefined(listed), coverageMode: TemplateCoverageMode.ONE_SLOT, slots: [EVENT_SLOT, finalSlot] });
@@ -3357,7 +3101,7 @@ describe('ContestManagementService squares rules (#711)', () => {
   });
 
   it('covers its game\'s slot, not a different starting slot the commissioner sent, so a squares contest never covers a slot its game is not in', async () => {
-    const configTemplates = createContestConfigTemplateRepo(null);
+    const configTemplates = createContestConfigTemplateRepo();
     const finalSlot = { ...EVENT_SLOT, id: 'definition-final', key: 'FINAL', slotKind: SlotKind.FINAL };
     const listed = await configTemplates.findById(templateIdFor(ContestType.SQUARES));
     configTemplates.findById = jest.fn().mockResolvedValue({ ...expectDefined(listed), coverageMode: TemplateCoverageMode.ONE_SLOT, slots: [EVENT_SLOT, finalSlot] });
@@ -3525,7 +3269,6 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
       contests,
       configTemplates: createContestConfigTemplateRepo(),
       configurations,
-      scoringRules: createParticipantScoringRuleRepo(),
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
       sportEventReader: createSportEventReader(),
@@ -3585,7 +3328,6 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
       contests,
       configTemplates: createContestConfigTemplateRepo(),
       configurations: createContestConfigurationRepo(),
-      scoringRules: createParticipantScoringRuleRepo(),
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
       sportEventReader: createSportEventReader(),
@@ -3700,10 +3442,6 @@ describe('createContestSportEventReader knockout reads over a tournament with gr
     });
     return { reader, findRounds };
   }
-
-  it('counts the covered knockout rounds from the event\'s rounds before any game is placed: the semifinal and the final', async () => {
-    await expect(readerOver([]).reader.countCoveredRounds(EVENT, { slotDefinitionIds: ROUNDS.map((round) => round.slot.slotDefinitionId) })).resolves.toBe(2);
-  });
 
   it('lets knockout round points take the event with only group games, reading its rounds to see it plays a knockout', async () => {
     const { reader, findRounds } = readerOver(GROUP_GAMES);

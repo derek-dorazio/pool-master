@@ -4738,6 +4738,166 @@ export type ContestTiebreakerDto = {
 };
 
 /**
+ * How a contest scores: a participant scoring definition with its settings (a golf to-par total, finish-place points, knockout round points), or CORRECT_PICK (pick'em, survivor) or SQUARES_PERIOD_WIN (squares), which take no settings.
+ */
+export type ContestScoringDto = {
+    scoringDefinition: 'STROKES_TO_PAR_TOTAL';
+    /**
+     * To-par total settings: what an unplayed round scores against par.
+     */
+    settings: {
+        /**
+         * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
+         */
+        unplayedRoundToPar: number;
+    };
+} | {
+    scoringDefinition: 'FINISH_POSITION_POINTS';
+    /**
+     * Finish-position points settings: what each place scores and the "did not finish" value.
+     */
+    settings: {
+        /**
+         * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
+         */
+        places: Array<{
+            /**
+             * The finishing place, 1 the winner.
+             */
+            place: number;
+            /**
+             * What that place scores.
+             */
+            points: number;
+        }>;
+        /**
+         * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
+         */
+        didNotFinishPoints: number;
+    };
+} | {
+    scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
+    /**
+     * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
+     */
+    settings: {
+        /**
+         * What a win in the contest's first covered round scores.
+         */
+        pointsPerWin: number;
+        /**
+         * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
+         */
+        roundMultiplier: number;
+        /**
+         * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+         */
+        upsetBonusPerSeed: number;
+    };
+} | {
+    scoringDefinition: 'CORRECT_PICK';
+} | {
+    scoringDefinition: 'SQUARES_PERIOD_WIN';
+};
+
+/**
+ * The bounds of each scoring setting a commissioner may change (#2018), the same ones the API checks.
+ */
+export type ContestScoringBoundsDto = {
+    /**
+     * The range of what an unplayed golf round scores against par.
+     */
+    unplayedRoundToPar: {
+        /**
+         * The lowest value taken.
+         */
+        min: number;
+        /**
+         * The highest value taken.
+         */
+        max: number;
+    };
+    /**
+     * The range of how many finishing places score.
+     */
+    finishPlaces: {
+        /**
+         * The lowest value taken.
+         */
+        min: number;
+        /**
+         * The highest value taken.
+         */
+        max: number;
+    };
+    /**
+     * The range of what one finishing place scores.
+     */
+    placePoints: {
+        /**
+         * The lowest value taken.
+         */
+        min: number;
+        /**
+         * The highest value taken.
+         */
+        max: number;
+    };
+    /**
+     * The range of what a runner that did not finish scores.
+     */
+    didNotFinishPoints: {
+        /**
+         * The lowest value taken.
+         */
+        min: number;
+        /**
+         * The highest value taken.
+         */
+        max: number;
+    };
+    /**
+     * The range of what a win in the first covered round scores.
+     */
+    pointsPerWin: {
+        /**
+         * The lowest value taken.
+         */
+        min: number;
+        /**
+         * The highest value taken.
+         */
+        max: number;
+    };
+    /**
+     * The range of what each later round multiplies a win by.
+     */
+    roundMultiplier: {
+        /**
+         * The lowest value taken.
+         */
+        min: number;
+        /**
+         * The highest value taken.
+         */
+        max: number;
+    };
+    /**
+     * The range of what each seed of difference adds to an upset.
+     */
+    upsetBonusPerSeed: {
+        /**
+         * The lowest value taken.
+         */
+        min: number;
+        /**
+         * The highest value taken.
+         */
+        max: number;
+    };
+};
+
+/**
  * Where a match stands. COMPLETED once its result is in; CANCELLED when it was never played; POSTPONED when it was put off before it began and is still to be played, at its scheduledDate once a new time is set.
  */
 export type MatchStatusDto = 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'POSTPONED';
@@ -14001,56 +14161,61 @@ export type ContestConfigurationRequest = {
      */
     maxEntriesPerSquad?: number | null;
     /**
-     * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
+     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
      */
     scoring?: {
-        participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
+        scoringDefinition: 'STROKES_TO_PAR_TOTAL';
         /**
-         * Golf to-par total settings: what an unplayed round scores against par.
+         * To-par total settings: what an unplayed round scores against par.
          */
-        config: {
+        settings: {
             /**
              * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
              */
             unplayedRoundToPar: number;
         };
     } | {
-        participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
+        scoringDefinition: 'FINISH_POSITION_POINTS';
         /**
-         * Finish-position points settings: the contest's points table and its "did not finish" value.
+         * Finish-position points settings: what each place scores and the "did not finish" value.
          */
-        config: {
+        settings: {
             /**
-             * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
+             * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
              */
-            pointsTable: Array<number>;
+            places: Array<{
+                /**
+                 * The finishing place, 1 the winner.
+                 */
+                place: number;
+                /**
+                 * What that place scores.
+                 */
+                points: number;
+            }>;
             /**
              * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
              */
             didNotFinishPoints: number;
         };
     } | {
-        participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
+        scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
         /**
-         * Knockout round-points settings: the value of a win in each round and the upset bonus.
+         * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
          */
-        config: {
+        settings: {
             /**
-             * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
+             * What a win in the contest's first covered round scores.
              */
-            roundValues: Array<number>;
+            pointsPerWin: number;
             /**
-             * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
+             * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
              */
-            upsetBonus: {
-                rule: 'SEED_DIFFERENCE';
-                /**
-                 * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                 */
-                multiplier: number;
-            } | {
-                rule: 'NONE';
-            };
+            roundMultiplier: number;
+            /**
+             * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+             */
+            upsetBonusPerSeed: number;
         };
     };
 } | {
@@ -14068,56 +14233,61 @@ export type ContestConfigurationRequest = {
      */
     maxEntriesPerSquad?: number | null;
     /**
-     * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
+     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
      */
     scoring?: {
-        participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
+        scoringDefinition: 'STROKES_TO_PAR_TOTAL';
         /**
-         * Golf to-par total settings: what an unplayed round scores against par.
+         * To-par total settings: what an unplayed round scores against par.
          */
-        config: {
+        settings: {
             /**
              * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
              */
             unplayedRoundToPar: number;
         };
     } | {
-        participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
+        scoringDefinition: 'FINISH_POSITION_POINTS';
         /**
-         * Finish-position points settings: the contest's points table and its "did not finish" value.
+         * Finish-position points settings: what each place scores and the "did not finish" value.
          */
-        config: {
+        settings: {
             /**
-             * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
+             * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
              */
-            pointsTable: Array<number>;
+            places: Array<{
+                /**
+                 * The finishing place, 1 the winner.
+                 */
+                place: number;
+                /**
+                 * What that place scores.
+                 */
+                points: number;
+            }>;
             /**
              * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
              */
             didNotFinishPoints: number;
         };
     } | {
-        participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
+        scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
         /**
-         * Knockout round-points settings: the value of a win in each round and the upset bonus.
+         * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
          */
-        config: {
+        settings: {
             /**
-             * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
+             * What a win in the contest's first covered round scores.
              */
-            roundValues: Array<number>;
+            pointsPerWin: number;
             /**
-             * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
+             * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
              */
-            upsetBonus: {
-                rule: 'SEED_DIFFERENCE';
-                /**
-                 * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                 */
-                multiplier: number;
-            } | {
-                rule: 'NONE';
-            };
+            roundMultiplier: number;
+            /**
+             * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+             */
+            upsetBonusPerSeed: number;
         };
     };
 } | {
@@ -14135,56 +14305,61 @@ export type ContestConfigurationRequest = {
      */
     maxEntriesPerSquad?: number | null;
     /**
-     * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
+     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
      */
     scoring?: {
-        participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
+        scoringDefinition: 'STROKES_TO_PAR_TOTAL';
         /**
-         * Golf to-par total settings: what an unplayed round scores against par.
+         * To-par total settings: what an unplayed round scores against par.
          */
-        config: {
+        settings: {
             /**
              * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
              */
             unplayedRoundToPar: number;
         };
     } | {
-        participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
+        scoringDefinition: 'FINISH_POSITION_POINTS';
         /**
-         * Finish-position points settings: the contest's points table and its "did not finish" value.
+         * Finish-position points settings: what each place scores and the "did not finish" value.
          */
-        config: {
+        settings: {
             /**
-             * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
+             * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
              */
-            pointsTable: Array<number>;
+            places: Array<{
+                /**
+                 * The finishing place, 1 the winner.
+                 */
+                place: number;
+                /**
+                 * What that place scores.
+                 */
+                points: number;
+            }>;
             /**
              * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
              */
             didNotFinishPoints: number;
         };
     } | {
-        participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
+        scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
         /**
-         * Knockout round-points settings: the value of a win in each round and the upset bonus.
+         * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
          */
-        config: {
+        settings: {
             /**
-             * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
+             * What a win in the contest's first covered round scores.
              */
-            roundValues: Array<number>;
+            pointsPerWin: number;
             /**
-             * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
+             * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
              */
-            upsetBonus: {
-                rule: 'SEED_DIFFERENCE';
-                /**
-                 * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                 */
-                multiplier: number;
-            } | {
-                rule: 'NONE';
-            };
+            roundMultiplier: number;
+            /**
+             * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+             */
+            upsetBonusPerSeed: number;
         };
     };
 } | {
@@ -14202,56 +14377,61 @@ export type ContestConfigurationRequest = {
      */
     maxEntriesPerSquad?: number | null;
     /**
-     * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
+     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
      */
     scoring?: {
-        participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
+        scoringDefinition: 'STROKES_TO_PAR_TOTAL';
         /**
-         * Golf to-par total settings: what an unplayed round scores against par.
+         * To-par total settings: what an unplayed round scores against par.
          */
-        config: {
+        settings: {
             /**
              * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
              */
             unplayedRoundToPar: number;
         };
     } | {
-        participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
+        scoringDefinition: 'FINISH_POSITION_POINTS';
         /**
-         * Finish-position points settings: the contest's points table and its "did not finish" value.
+         * Finish-position points settings: what each place scores and the "did not finish" value.
          */
-        config: {
+        settings: {
             /**
-             * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
+             * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
              */
-            pointsTable: Array<number>;
+            places: Array<{
+                /**
+                 * The finishing place, 1 the winner.
+                 */
+                place: number;
+                /**
+                 * What that place scores.
+                 */
+                points: number;
+            }>;
             /**
              * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
              */
             didNotFinishPoints: number;
         };
     } | {
-        participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
+        scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
         /**
-         * Knockout round-points settings: the value of a win in each round and the upset bonus.
+         * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
          */
-        config: {
+        settings: {
             /**
-             * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
+             * What a win in the contest's first covered round scores.
              */
-            roundValues: Array<number>;
+            pointsPerWin: number;
             /**
-             * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
+             * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
              */
-            upsetBonus: {
-                rule: 'SEED_DIFFERENCE';
-                /**
-                 * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                 */
-                multiplier: number;
-            } | {
-                rule: 'NONE';
-            };
+            roundMultiplier: number;
+            /**
+             * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+             */
+            upsetBonusPerSeed: number;
         };
     };
 } | {
@@ -14265,56 +14445,61 @@ export type ContestConfigurationRequest = {
      */
     maxEntriesPerSquad?: number | null;
     /**
-     * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
+     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
      */
     scoring?: {
-        participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
+        scoringDefinition: 'STROKES_TO_PAR_TOTAL';
         /**
-         * Golf to-par total settings: what an unplayed round scores against par.
+         * To-par total settings: what an unplayed round scores against par.
          */
-        config: {
+        settings: {
             /**
              * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
              */
             unplayedRoundToPar: number;
         };
     } | {
-        participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
+        scoringDefinition: 'FINISH_POSITION_POINTS';
         /**
-         * Finish-position points settings: the contest's points table and its "did not finish" value.
+         * Finish-position points settings: what each place scores and the "did not finish" value.
          */
-        config: {
+        settings: {
             /**
-             * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
+             * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
              */
-            pointsTable: Array<number>;
+            places: Array<{
+                /**
+                 * The finishing place, 1 the winner.
+                 */
+                place: number;
+                /**
+                 * What that place scores.
+                 */
+                points: number;
+            }>;
             /**
              * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
              */
             didNotFinishPoints: number;
         };
     } | {
-        participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
+        scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
         /**
-         * Knockout round-points settings: the value of a win in each round and the upset bonus.
+         * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
          */
-        config: {
+        settings: {
             /**
-             * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
+             * What a win in the contest's first covered round scores.
              */
-            roundValues: Array<number>;
+            pointsPerWin: number;
             /**
-             * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
+             * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
              */
-            upsetBonus: {
-                rule: 'SEED_DIFFERENCE';
-                /**
-                 * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                 */
-                multiplier: number;
-            } | {
-                rule: 'NONE';
-            };
+            roundMultiplier: number;
+            /**
+             * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+             */
+            upsetBonusPerSeed: number;
         };
     };
 } | {
@@ -14332,56 +14517,61 @@ export type ContestConfigurationRequest = {
      */
     maxEntriesPerSquad?: number | null;
     /**
-     * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
+     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
      */
     scoring?: {
-        participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
+        scoringDefinition: 'STROKES_TO_PAR_TOTAL';
         /**
-         * Golf to-par total settings: what an unplayed round scores against par.
+         * To-par total settings: what an unplayed round scores against par.
          */
-        config: {
+        settings: {
             /**
              * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
              */
             unplayedRoundToPar: number;
         };
     } | {
-        participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
+        scoringDefinition: 'FINISH_POSITION_POINTS';
         /**
-         * Finish-position points settings: the contest's points table and its "did not finish" value.
+         * Finish-position points settings: what each place scores and the "did not finish" value.
          */
-        config: {
+        settings: {
             /**
-             * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
+             * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
              */
-            pointsTable: Array<number>;
+            places: Array<{
+                /**
+                 * The finishing place, 1 the winner.
+                 */
+                place: number;
+                /**
+                 * What that place scores.
+                 */
+                points: number;
+            }>;
             /**
              * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
              */
             didNotFinishPoints: number;
         };
     } | {
-        participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
+        scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
         /**
-         * Knockout round-points settings: the value of a win in each round and the upset bonus.
+         * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
          */
-        config: {
+        settings: {
             /**
-             * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
+             * What a win in the contest's first covered round scores.
              */
-            roundValues: Array<number>;
+            pointsPerWin: number;
             /**
-             * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
+             * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
              */
-            upsetBonus: {
-                rule: 'SEED_DIFFERENCE';
-                /**
-                 * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                 */
-                multiplier: number;
-            } | {
-                rule: 'NONE';
-            };
+            roundMultiplier: number;
+            /**
+             * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+             */
+            upsetBonusPerSeed: number;
         };
     };
 } | {
@@ -14391,56 +14581,61 @@ export type ContestConfigurationRequest = {
      */
     maxEntriesPerSquad?: number | null;
     /**
-     * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
+     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
      */
     scoring?: {
-        participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
+        scoringDefinition: 'STROKES_TO_PAR_TOTAL';
         /**
-         * Golf to-par total settings: what an unplayed round scores against par.
+         * To-par total settings: what an unplayed round scores against par.
          */
-        config: {
+        settings: {
             /**
              * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
              */
             unplayedRoundToPar: number;
         };
     } | {
-        participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
+        scoringDefinition: 'FINISH_POSITION_POINTS';
         /**
-         * Finish-position points settings: the contest's points table and its "did not finish" value.
+         * Finish-position points settings: what each place scores and the "did not finish" value.
          */
-        config: {
+        settings: {
             /**
-             * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
+             * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
              */
-            pointsTable: Array<number>;
+            places: Array<{
+                /**
+                 * The finishing place, 1 the winner.
+                 */
+                place: number;
+                /**
+                 * What that place scores.
+                 */
+                points: number;
+            }>;
             /**
              * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
              */
             didNotFinishPoints: number;
         };
     } | {
-        participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
+        scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
         /**
-         * Knockout round-points settings: the value of a win in each round and the upset bonus.
+         * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
          */
-        config: {
+        settings: {
             /**
-             * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
+             * What a win in the contest's first covered round scores.
              */
-            roundValues: Array<number>;
+            pointsPerWin: number;
             /**
-             * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
+             * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
              */
-            upsetBonus: {
-                rule: 'SEED_DIFFERENCE';
-                /**
-                 * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                 */
-                multiplier: number;
-            } | {
-                rule: 'NONE';
-            };
+            roundMultiplier: number;
+            /**
+             * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+             */
+            upsetBonusPerSeed: number;
         };
     };
 };
@@ -14790,6 +14985,164 @@ export type ContestManagementDetailDto = {
         livesDefault: number;
     };
     /**
+     * How the contest scores (#2018), copied from its template; its settings change with the rules while it is a draft.
+     */
+    scoring: {
+        scoringDefinition: 'STROKES_TO_PAR_TOTAL';
+        /**
+         * To-par total settings: what an unplayed round scores against par.
+         */
+        settings: {
+            /**
+             * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
+             */
+            unplayedRoundToPar: number;
+        };
+    } | {
+        scoringDefinition: 'FINISH_POSITION_POINTS';
+        /**
+         * Finish-position points settings: what each place scores and the "did not finish" value.
+         */
+        settings: {
+            /**
+             * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
+             */
+            places: Array<{
+                /**
+                 * The finishing place, 1 the winner.
+                 */
+                place: number;
+                /**
+                 * What that place scores.
+                 */
+                points: number;
+            }>;
+            /**
+             * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
+             */
+            didNotFinishPoints: number;
+        };
+    } | {
+        scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
+        /**
+         * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
+         */
+        settings: {
+            /**
+             * What a win in the contest's first covered round scores.
+             */
+            pointsPerWin: number;
+            /**
+             * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
+             */
+            roundMultiplier: number;
+            /**
+             * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+             */
+            upsetBonusPerSeed: number;
+        };
+    } | {
+        scoringDefinition: 'CORRECT_PICK';
+    } | {
+        scoringDefinition: 'SQUARES_PERIOD_WIN';
+    };
+    /**
+     * The bounds of each scoring setting the commissioner may set on the contest (#2018).
+     */
+    scoringBounds: {
+        /**
+         * The range of what an unplayed golf round scores against par.
+         */
+        unplayedRoundToPar: {
+            /**
+             * The lowest value taken.
+             */
+            min: number;
+            /**
+             * The highest value taken.
+             */
+            max: number;
+        };
+        /**
+         * The range of how many finishing places score.
+         */
+        finishPlaces: {
+            /**
+             * The lowest value taken.
+             */
+            min: number;
+            /**
+             * The highest value taken.
+             */
+            max: number;
+        };
+        /**
+         * The range of what one finishing place scores.
+         */
+        placePoints: {
+            /**
+             * The lowest value taken.
+             */
+            min: number;
+            /**
+             * The highest value taken.
+             */
+            max: number;
+        };
+        /**
+         * The range of what a runner that did not finish scores.
+         */
+        didNotFinishPoints: {
+            /**
+             * The lowest value taken.
+             */
+            min: number;
+            /**
+             * The highest value taken.
+             */
+            max: number;
+        };
+        /**
+         * The range of what a win in the first covered round scores.
+         */
+        pointsPerWin: {
+            /**
+             * The lowest value taken.
+             */
+            min: number;
+            /**
+             * The highest value taken.
+             */
+            max: number;
+        };
+        /**
+         * The range of what each later round multiplies a win by.
+         */
+        roundMultiplier: {
+            /**
+             * The lowest value taken.
+             */
+            min: number;
+            /**
+             * The highest value taken.
+             */
+            max: number;
+        };
+        /**
+         * The range of what each seed of difference adds to an upset.
+         */
+        upsetBonusPerSeed: {
+            /**
+             * The lowest value taken.
+             */
+            min: number;
+            /**
+             * The highest value taken.
+             */
+            max: number;
+        };
+    };
+    /**
      * A budget contest's salary cap in whole dollars: the pricing of the first slot it covers holding a set (#2050), read there and never copied into the rules. Null for any other contest type, and for a budget contest whose slot is not priced yet.
      */
     salaryCap: number | null;
@@ -14972,7 +15325,7 @@ export type ContestConfigTemplateDto = {
      */
     active: boolean;
     /**
-     * Seeded configuration payload copied into a contest instance when the template is chosen.
+     * The rules and entries-per-team limit a contest made from the template copies.
      */
     configuration: {
         contestType: 'TIERED';
@@ -14988,59 +15341,6 @@ export type ContestConfigTemplateDto = {
          * Maximum entries a Squad may create. Null means unlimited.
          */
         maxEntriesPerSquad?: number | null;
-        /**
-         * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-         */
-        scoring?: {
-            participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-            /**
-             * Golf to-par total settings: what an unplayed round scores against par.
-             */
-            config: {
-                /**
-                 * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                 */
-                unplayedRoundToPar: number;
-            };
-        } | {
-            participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-            /**
-             * Finish-position points settings: the contest's points table and its "did not finish" value.
-             */
-            config: {
-                /**
-                 * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                 */
-                pointsTable: Array<number>;
-                /**
-                 * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                 */
-                didNotFinishPoints: number;
-            };
-        } | {
-            participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-            /**
-             * Knockout round-points settings: the value of a win in each round and the upset bonus.
-             */
-            config: {
-                /**
-                 * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                 */
-                roundValues: Array<number>;
-                /**
-                 * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                 */
-                upsetBonus: {
-                    rule: 'SEED_DIFFERENCE';
-                    /**
-                     * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                     */
-                    multiplier: number;
-                } | {
-                    rule: 'NONE';
-                };
-            };
-        };
     } | {
         contestType: 'BUDGET_PICK';
         /**
@@ -15055,59 +15355,6 @@ export type ContestConfigTemplateDto = {
          * Maximum entries a Squad may create. Null means unlimited.
          */
         maxEntriesPerSquad?: number | null;
-        /**
-         * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-         */
-        scoring?: {
-            participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-            /**
-             * Golf to-par total settings: what an unplayed round scores against par.
-             */
-            config: {
-                /**
-                 * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                 */
-                unplayedRoundToPar: number;
-            };
-        } | {
-            participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-            /**
-             * Finish-position points settings: the contest's points table and its "did not finish" value.
-             */
-            config: {
-                /**
-                 * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                 */
-                pointsTable: Array<number>;
-                /**
-                 * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                 */
-                didNotFinishPoints: number;
-            };
-        } | {
-            participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-            /**
-             * Knockout round-points settings: the value of a win in each round and the upset bonus.
-             */
-            config: {
-                /**
-                 * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                 */
-                roundValues: Array<number>;
-                /**
-                 * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                 */
-                upsetBonus: {
-                    rule: 'SEED_DIFFERENCE';
-                    /**
-                     * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                     */
-                    multiplier: number;
-                } | {
-                    rule: 'NONE';
-                };
-            };
-        };
     } | {
         contestType: 'RANDOM_DRAW';
         /**
@@ -15122,59 +15369,6 @@ export type ContestConfigTemplateDto = {
          * Maximum entries a Squad may create. Null means unlimited.
          */
         maxEntriesPerSquad?: number | null;
-        /**
-         * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-         */
-        scoring?: {
-            participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-            /**
-             * Golf to-par total settings: what an unplayed round scores against par.
-             */
-            config: {
-                /**
-                 * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                 */
-                unplayedRoundToPar: number;
-            };
-        } | {
-            participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-            /**
-             * Finish-position points settings: the contest's points table and its "did not finish" value.
-             */
-            config: {
-                /**
-                 * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                 */
-                pointsTable: Array<number>;
-                /**
-                 * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                 */
-                didNotFinishPoints: number;
-            };
-        } | {
-            participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-            /**
-             * Knockout round-points settings: the value of a win in each round and the upset bonus.
-             */
-            config: {
-                /**
-                 * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                 */
-                roundValues: Array<number>;
-                /**
-                 * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                 */
-                upsetBonus: {
-                    rule: 'SEED_DIFFERENCE';
-                    /**
-                     * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                     */
-                    multiplier: number;
-                } | {
-                    rule: 'NONE';
-                };
-            };
-        };
     } | {
         contestType: 'PICK_EM';
         /**
@@ -15189,59 +15383,6 @@ export type ContestConfigTemplateDto = {
          * Maximum entries a Squad may create. Null means unlimited.
          */
         maxEntriesPerSquad?: number | null;
-        /**
-         * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-         */
-        scoring?: {
-            participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-            /**
-             * Golf to-par total settings: what an unplayed round scores against par.
-             */
-            config: {
-                /**
-                 * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                 */
-                unplayedRoundToPar: number;
-            };
-        } | {
-            participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-            /**
-             * Finish-position points settings: the contest's points table and its "did not finish" value.
-             */
-            config: {
-                /**
-                 * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                 */
-                pointsTable: Array<number>;
-                /**
-                 * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                 */
-                didNotFinishPoints: number;
-            };
-        } | {
-            participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-            /**
-             * Knockout round-points settings: the value of a win in each round and the upset bonus.
-             */
-            config: {
-                /**
-                 * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                 */
-                roundValues: Array<number>;
-                /**
-                 * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                 */
-                upsetBonus: {
-                    rule: 'SEED_DIFFERENCE';
-                    /**
-                     * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                     */
-                    multiplier: number;
-                } | {
-                    rule: 'NONE';
-                };
-            };
-        };
     } | {
         contestType: 'SQUARES';
         /**
@@ -15252,59 +15393,6 @@ export type ContestConfigTemplateDto = {
          * Maximum entries a Squad may create. Null means unlimited.
          */
         maxEntriesPerSquad?: number | null;
-        /**
-         * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-         */
-        scoring?: {
-            participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-            /**
-             * Golf to-par total settings: what an unplayed round scores against par.
-             */
-            config: {
-                /**
-                 * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                 */
-                unplayedRoundToPar: number;
-            };
-        } | {
-            participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-            /**
-             * Finish-position points settings: the contest's points table and its "did not finish" value.
-             */
-            config: {
-                /**
-                 * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                 */
-                pointsTable: Array<number>;
-                /**
-                 * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                 */
-                didNotFinishPoints: number;
-            };
-        } | {
-            participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-            /**
-             * Knockout round-points settings: the value of a win in each round and the upset bonus.
-             */
-            config: {
-                /**
-                 * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                 */
-                roundValues: Array<number>;
-                /**
-                 * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                 */
-                upsetBonus: {
-                    rule: 'SEED_DIFFERENCE';
-                    /**
-                     * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                     */
-                    multiplier: number;
-                } | {
-                    rule: 'NONE';
-                };
-            };
-        };
     } | {
         contestType: 'SURVIVOR';
         /**
@@ -15319,118 +15407,12 @@ export type ContestConfigTemplateDto = {
          * Maximum entries a Squad may create. Null means unlimited.
          */
         maxEntriesPerSquad?: number | null;
-        /**
-         * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-         */
-        scoring?: {
-            participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-            /**
-             * Golf to-par total settings: what an unplayed round scores against par.
-             */
-            config: {
-                /**
-                 * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                 */
-                unplayedRoundToPar: number;
-            };
-        } | {
-            participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-            /**
-             * Finish-position points settings: the contest's points table and its "did not finish" value.
-             */
-            config: {
-                /**
-                 * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                 */
-                pointsTable: Array<number>;
-                /**
-                 * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                 */
-                didNotFinishPoints: number;
-            };
-        } | {
-            participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-            /**
-             * Knockout round-points settings: the value of a win in each round and the upset bonus.
-             */
-            config: {
-                /**
-                 * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                 */
-                roundValues: Array<number>;
-                /**
-                 * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                 */
-                upsetBonus: {
-                    rule: 'SEED_DIFFERENCE';
-                    /**
-                     * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                     */
-                    multiplier: number;
-                } | {
-                    rule: 'NONE';
-                };
-            };
-        };
     } | {
         contestType: 'BRACKET';
         /**
          * Maximum entries a Squad may create. Null means unlimited.
          */
         maxEntriesPerSquad?: number | null;
-        /**
-         * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-         */
-        scoring?: {
-            participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-            /**
-             * Golf to-par total settings: what an unplayed round scores against par.
-             */
-            config: {
-                /**
-                 * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                 */
-                unplayedRoundToPar: number;
-            };
-        } | {
-            participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-            /**
-             * Finish-position points settings: the contest's points table and its "did not finish" value.
-             */
-            config: {
-                /**
-                 * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                 */
-                pointsTable: Array<number>;
-                /**
-                 * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                 */
-                didNotFinishPoints: number;
-            };
-        } | {
-            participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-            /**
-             * Knockout round-points settings: the value of a win in each round and the upset bonus.
-             */
-            config: {
-                /**
-                 * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                 */
-                roundValues: Array<number>;
-                /**
-                 * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                 */
-                upsetBonus: {
-                    rule: 'SEED_DIFFERENCE';
-                    /**
-                     * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                     */
-                    multiplier: number;
-                } | {
-                    rule: 'NONE';
-                };
-            };
-        };
     };
     /**
      * The bounds and defaults of the rules a contest from the template may set (#2107).
@@ -15456,6 +15438,164 @@ export type ContestConfigTemplateDto = {
          * The lives a survivor entry has when the rules leave them out.
          */
         livesDefault: number;
+    };
+    /**
+     * How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition.
+     */
+    scoring: {
+        scoringDefinition: 'STROKES_TO_PAR_TOTAL';
+        /**
+         * To-par total settings: what an unplayed round scores against par.
+         */
+        settings: {
+            /**
+             * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
+             */
+            unplayedRoundToPar: number;
+        };
+    } | {
+        scoringDefinition: 'FINISH_POSITION_POINTS';
+        /**
+         * Finish-position points settings: what each place scores and the "did not finish" value.
+         */
+        settings: {
+            /**
+             * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
+             */
+            places: Array<{
+                /**
+                 * The finishing place, 1 the winner.
+                 */
+                place: number;
+                /**
+                 * What that place scores.
+                 */
+                points: number;
+            }>;
+            /**
+             * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
+             */
+            didNotFinishPoints: number;
+        };
+    } | {
+        scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
+        /**
+         * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
+         */
+        settings: {
+            /**
+             * What a win in the contest's first covered round scores.
+             */
+            pointsPerWin: number;
+            /**
+             * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
+             */
+            roundMultiplier: number;
+            /**
+             * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+             */
+            upsetBonusPerSeed: number;
+        };
+    } | {
+        scoringDefinition: 'CORRECT_PICK';
+    } | {
+        scoringDefinition: 'SQUARES_PERIOD_WIN';
+    };
+    /**
+     * The bounds of each scoring setting a contest from the template may set (#2018).
+     */
+    scoringBounds: {
+        /**
+         * The range of what an unplayed golf round scores against par.
+         */
+        unplayedRoundToPar: {
+            /**
+             * The lowest value taken.
+             */
+            min: number;
+            /**
+             * The highest value taken.
+             */
+            max: number;
+        };
+        /**
+         * The range of how many finishing places score.
+         */
+        finishPlaces: {
+            /**
+             * The lowest value taken.
+             */
+            min: number;
+            /**
+             * The highest value taken.
+             */
+            max: number;
+        };
+        /**
+         * The range of what one finishing place scores.
+         */
+        placePoints: {
+            /**
+             * The lowest value taken.
+             */
+            min: number;
+            /**
+             * The highest value taken.
+             */
+            max: number;
+        };
+        /**
+         * The range of what a runner that did not finish scores.
+         */
+        didNotFinishPoints: {
+            /**
+             * The lowest value taken.
+             */
+            min: number;
+            /**
+             * The highest value taken.
+             */
+            max: number;
+        };
+        /**
+         * The range of what a win in the first covered round scores.
+         */
+        pointsPerWin: {
+            /**
+             * The lowest value taken.
+             */
+            min: number;
+            /**
+             * The highest value taken.
+             */
+            max: number;
+        };
+        /**
+         * The range of what each later round multiplies a win by.
+         */
+        roundMultiplier: {
+            /**
+             * The lowest value taken.
+             */
+            min: number;
+            /**
+             * The highest value taken.
+             */
+            max: number;
+        };
+        /**
+         * The range of what each seed of difference adds to an upset.
+         */
+        upsetBonusPerSeed: {
+            /**
+             * The lowest value taken.
+             */
+            min: number;
+            /**
+             * The highest value taken.
+             */
+            max: number;
+        };
     };
     /**
      * The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.
@@ -15729,6 +15869,164 @@ export type ContestManagementResponse = {
             livesDefault: number;
         };
         /**
+         * How the contest scores (#2018), copied from its template; its settings change with the rules while it is a draft.
+         */
+        scoring: {
+            scoringDefinition: 'STROKES_TO_PAR_TOTAL';
+            /**
+             * To-par total settings: what an unplayed round scores against par.
+             */
+            settings: {
+                /**
+                 * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
+                 */
+                unplayedRoundToPar: number;
+            };
+        } | {
+            scoringDefinition: 'FINISH_POSITION_POINTS';
+            /**
+             * Finish-position points settings: what each place scores and the "did not finish" value.
+             */
+            settings: {
+                /**
+                 * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
+                 */
+                places: Array<{
+                    /**
+                     * The finishing place, 1 the winner.
+                     */
+                    place: number;
+                    /**
+                     * What that place scores.
+                     */
+                    points: number;
+                }>;
+                /**
+                 * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
+                 */
+                didNotFinishPoints: number;
+            };
+        } | {
+            scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
+            /**
+             * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
+             */
+            settings: {
+                /**
+                 * What a win in the contest's first covered round scores.
+                 */
+                pointsPerWin: number;
+                /**
+                 * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
+                 */
+                roundMultiplier: number;
+                /**
+                 * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+                 */
+                upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+        } | {
+            scoringDefinition: 'SQUARES_PERIOD_WIN';
+        };
+        /**
+         * The bounds of each scoring setting the commissioner may set on the contest (#2018).
+         */
+        scoringBounds: {
+            /**
+             * The range of what an unplayed golf round scores against par.
+             */
+            unplayedRoundToPar: {
+                /**
+                 * The lowest value taken.
+                 */
+                min: number;
+                /**
+                 * The highest value taken.
+                 */
+                max: number;
+            };
+            /**
+             * The range of how many finishing places score.
+             */
+            finishPlaces: {
+                /**
+                 * The lowest value taken.
+                 */
+                min: number;
+                /**
+                 * The highest value taken.
+                 */
+                max: number;
+            };
+            /**
+             * The range of what one finishing place scores.
+             */
+            placePoints: {
+                /**
+                 * The lowest value taken.
+                 */
+                min: number;
+                /**
+                 * The highest value taken.
+                 */
+                max: number;
+            };
+            /**
+             * The range of what a runner that did not finish scores.
+             */
+            didNotFinishPoints: {
+                /**
+                 * The lowest value taken.
+                 */
+                min: number;
+                /**
+                 * The highest value taken.
+                 */
+                max: number;
+            };
+            /**
+             * The range of what a win in the first covered round scores.
+             */
+            pointsPerWin: {
+                /**
+                 * The lowest value taken.
+                 */
+                min: number;
+                /**
+                 * The highest value taken.
+                 */
+                max: number;
+            };
+            /**
+             * The range of what each later round multiplies a win by.
+             */
+            roundMultiplier: {
+                /**
+                 * The lowest value taken.
+                 */
+                min: number;
+                /**
+                 * The highest value taken.
+                 */
+                max: number;
+            };
+            /**
+             * The range of what each seed of difference adds to an upset.
+             */
+            upsetBonusPerSeed: {
+                /**
+                 * The lowest value taken.
+                 */
+                min: number;
+                /**
+                 * The highest value taken.
+                 */
+                max: number;
+            };
+        };
+        /**
          * A budget contest's salary cap in whole dollars: the pricing of the first slot it covers holding a set (#2050), read there and never copied into the rules. Null for any other contest type, and for a budget contest whose slot is not priced yet.
          */
         salaryCap: number | null;
@@ -15885,7 +16183,7 @@ export type ContestConfigTemplateListResponse = {
          */
         active: boolean;
         /**
-         * Seeded configuration payload copied into a contest instance when the template is chosen.
+         * The rules and entries-per-team limit a contest made from the template copies.
          */
         configuration: {
             contestType: 'TIERED';
@@ -15901,59 +16199,6 @@ export type ContestConfigTemplateListResponse = {
              * Maximum entries a Squad may create. Null means unlimited.
              */
             maxEntriesPerSquad?: number | null;
-            /**
-             * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-             */
-            scoring?: {
-                participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                /**
-                 * Golf to-par total settings: what an unplayed round scores against par.
-                 */
-                config: {
-                    /**
-                     * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                     */
-                    unplayedRoundToPar: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                /**
-                 * Finish-position points settings: the contest's points table and its "did not finish" value.
-                 */
-                config: {
-                    /**
-                     * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                     */
-                    pointsTable: Array<number>;
-                    /**
-                     * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                     */
-                    didNotFinishPoints: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                /**
-                 * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                 */
-                config: {
-                    /**
-                     * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                     */
-                    roundValues: Array<number>;
-                    /**
-                     * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                     */
-                    upsetBonus: {
-                        rule: 'SEED_DIFFERENCE';
-                        /**
-                         * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                         */
-                        multiplier: number;
-                    } | {
-                        rule: 'NONE';
-                    };
-                };
-            };
         } | {
             contestType: 'BUDGET_PICK';
             /**
@@ -15968,59 +16213,6 @@ export type ContestConfigTemplateListResponse = {
              * Maximum entries a Squad may create. Null means unlimited.
              */
             maxEntriesPerSquad?: number | null;
-            /**
-             * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-             */
-            scoring?: {
-                participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                /**
-                 * Golf to-par total settings: what an unplayed round scores against par.
-                 */
-                config: {
-                    /**
-                     * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                     */
-                    unplayedRoundToPar: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                /**
-                 * Finish-position points settings: the contest's points table and its "did not finish" value.
-                 */
-                config: {
-                    /**
-                     * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                     */
-                    pointsTable: Array<number>;
-                    /**
-                     * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                     */
-                    didNotFinishPoints: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                /**
-                 * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                 */
-                config: {
-                    /**
-                     * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                     */
-                    roundValues: Array<number>;
-                    /**
-                     * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                     */
-                    upsetBonus: {
-                        rule: 'SEED_DIFFERENCE';
-                        /**
-                         * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                         */
-                        multiplier: number;
-                    } | {
-                        rule: 'NONE';
-                    };
-                };
-            };
         } | {
             contestType: 'RANDOM_DRAW';
             /**
@@ -16035,59 +16227,6 @@ export type ContestConfigTemplateListResponse = {
              * Maximum entries a Squad may create. Null means unlimited.
              */
             maxEntriesPerSquad?: number | null;
-            /**
-             * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-             */
-            scoring?: {
-                participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                /**
-                 * Golf to-par total settings: what an unplayed round scores against par.
-                 */
-                config: {
-                    /**
-                     * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                     */
-                    unplayedRoundToPar: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                /**
-                 * Finish-position points settings: the contest's points table and its "did not finish" value.
-                 */
-                config: {
-                    /**
-                     * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                     */
-                    pointsTable: Array<number>;
-                    /**
-                     * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                     */
-                    didNotFinishPoints: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                /**
-                 * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                 */
-                config: {
-                    /**
-                     * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                     */
-                    roundValues: Array<number>;
-                    /**
-                     * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                     */
-                    upsetBonus: {
-                        rule: 'SEED_DIFFERENCE';
-                        /**
-                         * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                         */
-                        multiplier: number;
-                    } | {
-                        rule: 'NONE';
-                    };
-                };
-            };
         } | {
             contestType: 'PICK_EM';
             /**
@@ -16102,59 +16241,6 @@ export type ContestConfigTemplateListResponse = {
              * Maximum entries a Squad may create. Null means unlimited.
              */
             maxEntriesPerSquad?: number | null;
-            /**
-             * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-             */
-            scoring?: {
-                participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                /**
-                 * Golf to-par total settings: what an unplayed round scores against par.
-                 */
-                config: {
-                    /**
-                     * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                     */
-                    unplayedRoundToPar: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                /**
-                 * Finish-position points settings: the contest's points table and its "did not finish" value.
-                 */
-                config: {
-                    /**
-                     * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                     */
-                    pointsTable: Array<number>;
-                    /**
-                     * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                     */
-                    didNotFinishPoints: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                /**
-                 * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                 */
-                config: {
-                    /**
-                     * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                     */
-                    roundValues: Array<number>;
-                    /**
-                     * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                     */
-                    upsetBonus: {
-                        rule: 'SEED_DIFFERENCE';
-                        /**
-                         * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                         */
-                        multiplier: number;
-                    } | {
-                        rule: 'NONE';
-                    };
-                };
-            };
         } | {
             contestType: 'SQUARES';
             /**
@@ -16165,59 +16251,6 @@ export type ContestConfigTemplateListResponse = {
              * Maximum entries a Squad may create. Null means unlimited.
              */
             maxEntriesPerSquad?: number | null;
-            /**
-             * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-             */
-            scoring?: {
-                participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                /**
-                 * Golf to-par total settings: what an unplayed round scores against par.
-                 */
-                config: {
-                    /**
-                     * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                     */
-                    unplayedRoundToPar: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                /**
-                 * Finish-position points settings: the contest's points table and its "did not finish" value.
-                 */
-                config: {
-                    /**
-                     * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                     */
-                    pointsTable: Array<number>;
-                    /**
-                     * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                     */
-                    didNotFinishPoints: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                /**
-                 * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                 */
-                config: {
-                    /**
-                     * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                     */
-                    roundValues: Array<number>;
-                    /**
-                     * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                     */
-                    upsetBonus: {
-                        rule: 'SEED_DIFFERENCE';
-                        /**
-                         * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                         */
-                        multiplier: number;
-                    } | {
-                        rule: 'NONE';
-                    };
-                };
-            };
         } | {
             contestType: 'SURVIVOR';
             /**
@@ -16232,118 +16265,12 @@ export type ContestConfigTemplateListResponse = {
              * Maximum entries a Squad may create. Null means unlimited.
              */
             maxEntriesPerSquad?: number | null;
-            /**
-             * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-             */
-            scoring?: {
-                participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                /**
-                 * Golf to-par total settings: what an unplayed round scores against par.
-                 */
-                config: {
-                    /**
-                     * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                     */
-                    unplayedRoundToPar: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                /**
-                 * Finish-position points settings: the contest's points table and its "did not finish" value.
-                 */
-                config: {
-                    /**
-                     * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                     */
-                    pointsTable: Array<number>;
-                    /**
-                     * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                     */
-                    didNotFinishPoints: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                /**
-                 * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                 */
-                config: {
-                    /**
-                     * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                     */
-                    roundValues: Array<number>;
-                    /**
-                     * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                     */
-                    upsetBonus: {
-                        rule: 'SEED_DIFFERENCE';
-                        /**
-                         * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                         */
-                        multiplier: number;
-                    } | {
-                        rule: 'NONE';
-                    };
-                };
-            };
         } | {
             contestType: 'BRACKET';
             /**
              * Maximum entries a Squad may create. Null means unlimited.
              */
             maxEntriesPerSquad?: number | null;
-            /**
-             * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-             */
-            scoring?: {
-                participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                /**
-                 * Golf to-par total settings: what an unplayed round scores against par.
-                 */
-                config: {
-                    /**
-                     * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                     */
-                    unplayedRoundToPar: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                /**
-                 * Finish-position points settings: the contest's points table and its "did not finish" value.
-                 */
-                config: {
-                    /**
-                     * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                     */
-                    pointsTable: Array<number>;
-                    /**
-                     * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                     */
-                    didNotFinishPoints: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                /**
-                 * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                 */
-                config: {
-                    /**
-                     * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                     */
-                    roundValues: Array<number>;
-                    /**
-                     * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                     */
-                    upsetBonus: {
-                        rule: 'SEED_DIFFERENCE';
-                        /**
-                         * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                         */
-                        multiplier: number;
-                    } | {
-                        rule: 'NONE';
-                    };
-                };
-            };
         };
         /**
          * The bounds and defaults of the rules a contest from the template may set (#2107).
@@ -16369,6 +16296,164 @@ export type ContestConfigTemplateListResponse = {
              * The lives a survivor entry has when the rules leave them out.
              */
             livesDefault: number;
+        };
+        /**
+         * How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition.
+         */
+        scoring: {
+            scoringDefinition: 'STROKES_TO_PAR_TOTAL';
+            /**
+             * To-par total settings: what an unplayed round scores against par.
+             */
+            settings: {
+                /**
+                 * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
+                 */
+                unplayedRoundToPar: number;
+            };
+        } | {
+            scoringDefinition: 'FINISH_POSITION_POINTS';
+            /**
+             * Finish-position points settings: what each place scores and the "did not finish" value.
+             */
+            settings: {
+                /**
+                 * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
+                 */
+                places: Array<{
+                    /**
+                     * The finishing place, 1 the winner.
+                     */
+                    place: number;
+                    /**
+                     * What that place scores.
+                     */
+                    points: number;
+                }>;
+                /**
+                 * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
+                 */
+                didNotFinishPoints: number;
+            };
+        } | {
+            scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
+            /**
+             * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
+             */
+            settings: {
+                /**
+                 * What a win in the contest's first covered round scores.
+                 */
+                pointsPerWin: number;
+                /**
+                 * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
+                 */
+                roundMultiplier: number;
+                /**
+                 * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+                 */
+                upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+        } | {
+            scoringDefinition: 'SQUARES_PERIOD_WIN';
+        };
+        /**
+         * The bounds of each scoring setting a contest from the template may set (#2018).
+         */
+        scoringBounds: {
+            /**
+             * The range of what an unplayed golf round scores against par.
+             */
+            unplayedRoundToPar: {
+                /**
+                 * The lowest value taken.
+                 */
+                min: number;
+                /**
+                 * The highest value taken.
+                 */
+                max: number;
+            };
+            /**
+             * The range of how many finishing places score.
+             */
+            finishPlaces: {
+                /**
+                 * The lowest value taken.
+                 */
+                min: number;
+                /**
+                 * The highest value taken.
+                 */
+                max: number;
+            };
+            /**
+             * The range of what one finishing place scores.
+             */
+            placePoints: {
+                /**
+                 * The lowest value taken.
+                 */
+                min: number;
+                /**
+                 * The highest value taken.
+                 */
+                max: number;
+            };
+            /**
+             * The range of what a runner that did not finish scores.
+             */
+            didNotFinishPoints: {
+                /**
+                 * The lowest value taken.
+                 */
+                min: number;
+                /**
+                 * The highest value taken.
+                 */
+                max: number;
+            };
+            /**
+             * The range of what a win in the first covered round scores.
+             */
+            pointsPerWin: {
+                /**
+                 * The lowest value taken.
+                 */
+                min: number;
+                /**
+                 * The highest value taken.
+                 */
+                max: number;
+            };
+            /**
+             * The range of what each later round multiplies a win by.
+             */
+            roundMultiplier: {
+                /**
+                 * The lowest value taken.
+                 */
+                min: number;
+                /**
+                 * The highest value taken.
+                 */
+                max: number;
+            };
+            /**
+             * The range of what each seed of difference adds to an upset.
+             */
+            upsetBonusPerSeed: {
+                /**
+                 * The lowest value taken.
+                 */
+                min: number;
+                /**
+                 * The highest value taken.
+                 */
+                max: number;
+            };
         };
         /**
          * The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.
@@ -16432,56 +16517,61 @@ export type UpdateContestConfigTemplateRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
          */
         scoring?: {
-            participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
+            scoringDefinition: 'STROKES_TO_PAR_TOTAL';
             /**
-             * Golf to-par total settings: what an unplayed round scores against par.
+             * To-par total settings: what an unplayed round scores against par.
              */
-            config: {
+            settings: {
                 /**
                  * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
                  */
                 unplayedRoundToPar: number;
             };
         } | {
-            participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
+            scoringDefinition: 'FINISH_POSITION_POINTS';
             /**
-             * Finish-position points settings: the contest's points table and its "did not finish" value.
+             * Finish-position points settings: what each place scores and the "did not finish" value.
              */
-            config: {
+            settings: {
                 /**
-                 * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
+                 * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
                  */
-                pointsTable: Array<number>;
+                places: Array<{
+                    /**
+                     * The finishing place, 1 the winner.
+                     */
+                    place: number;
+                    /**
+                     * What that place scores.
+                     */
+                    points: number;
+                }>;
                 /**
                  * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
                  */
                 didNotFinishPoints: number;
             };
         } | {
-            participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
+            scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
             /**
-             * Knockout round-points settings: the value of a win in each round and the upset bonus.
+             * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
              */
-            config: {
+            settings: {
                 /**
-                 * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
+                 * What a win in the contest's first covered round scores.
                  */
-                roundValues: Array<number>;
+                pointsPerWin: number;
                 /**
-                 * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
+                 * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
                  */
-                upsetBonus: {
-                    rule: 'SEED_DIFFERENCE';
-                    /**
-                     * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                     */
-                    multiplier: number;
-                } | {
-                    rule: 'NONE';
-                };
+                roundMultiplier: number;
+                /**
+                 * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+                 */
+                upsetBonusPerSeed: number;
             };
         };
     } | {
@@ -16499,56 +16589,61 @@ export type UpdateContestConfigTemplateRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
          */
         scoring?: {
-            participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
+            scoringDefinition: 'STROKES_TO_PAR_TOTAL';
             /**
-             * Golf to-par total settings: what an unplayed round scores against par.
+             * To-par total settings: what an unplayed round scores against par.
              */
-            config: {
+            settings: {
                 /**
                  * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
                  */
                 unplayedRoundToPar: number;
             };
         } | {
-            participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
+            scoringDefinition: 'FINISH_POSITION_POINTS';
             /**
-             * Finish-position points settings: the contest's points table and its "did not finish" value.
+             * Finish-position points settings: what each place scores and the "did not finish" value.
              */
-            config: {
+            settings: {
                 /**
-                 * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
+                 * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
                  */
-                pointsTable: Array<number>;
+                places: Array<{
+                    /**
+                     * The finishing place, 1 the winner.
+                     */
+                    place: number;
+                    /**
+                     * What that place scores.
+                     */
+                    points: number;
+                }>;
                 /**
                  * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
                  */
                 didNotFinishPoints: number;
             };
         } | {
-            participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
+            scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
             /**
-             * Knockout round-points settings: the value of a win in each round and the upset bonus.
+             * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
              */
-            config: {
+            settings: {
                 /**
-                 * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
+                 * What a win in the contest's first covered round scores.
                  */
-                roundValues: Array<number>;
+                pointsPerWin: number;
                 /**
-                 * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
+                 * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
                  */
-                upsetBonus: {
-                    rule: 'SEED_DIFFERENCE';
-                    /**
-                     * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                     */
-                    multiplier: number;
-                } | {
-                    rule: 'NONE';
-                };
+                roundMultiplier: number;
+                /**
+                 * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+                 */
+                upsetBonusPerSeed: number;
             };
         };
     } | {
@@ -16566,56 +16661,61 @@ export type UpdateContestConfigTemplateRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
          */
         scoring?: {
-            participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
+            scoringDefinition: 'STROKES_TO_PAR_TOTAL';
             /**
-             * Golf to-par total settings: what an unplayed round scores against par.
+             * To-par total settings: what an unplayed round scores against par.
              */
-            config: {
+            settings: {
                 /**
                  * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
                  */
                 unplayedRoundToPar: number;
             };
         } | {
-            participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
+            scoringDefinition: 'FINISH_POSITION_POINTS';
             /**
-             * Finish-position points settings: the contest's points table and its "did not finish" value.
+             * Finish-position points settings: what each place scores and the "did not finish" value.
              */
-            config: {
+            settings: {
                 /**
-                 * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
+                 * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
                  */
-                pointsTable: Array<number>;
+                places: Array<{
+                    /**
+                     * The finishing place, 1 the winner.
+                     */
+                    place: number;
+                    /**
+                     * What that place scores.
+                     */
+                    points: number;
+                }>;
                 /**
                  * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
                  */
                 didNotFinishPoints: number;
             };
         } | {
-            participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
+            scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
             /**
-             * Knockout round-points settings: the value of a win in each round and the upset bonus.
+             * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
              */
-            config: {
+            settings: {
                 /**
-                 * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
+                 * What a win in the contest's first covered round scores.
                  */
-                roundValues: Array<number>;
+                pointsPerWin: number;
                 /**
-                 * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
+                 * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
                  */
-                upsetBonus: {
-                    rule: 'SEED_DIFFERENCE';
-                    /**
-                     * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                     */
-                    multiplier: number;
-                } | {
-                    rule: 'NONE';
-                };
+                roundMultiplier: number;
+                /**
+                 * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+                 */
+                upsetBonusPerSeed: number;
             };
         };
     } | {
@@ -16633,56 +16733,61 @@ export type UpdateContestConfigTemplateRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
          */
         scoring?: {
-            participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
+            scoringDefinition: 'STROKES_TO_PAR_TOTAL';
             /**
-             * Golf to-par total settings: what an unplayed round scores against par.
+             * To-par total settings: what an unplayed round scores against par.
              */
-            config: {
+            settings: {
                 /**
                  * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
                  */
                 unplayedRoundToPar: number;
             };
         } | {
-            participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
+            scoringDefinition: 'FINISH_POSITION_POINTS';
             /**
-             * Finish-position points settings: the contest's points table and its "did not finish" value.
+             * Finish-position points settings: what each place scores and the "did not finish" value.
              */
-            config: {
+            settings: {
                 /**
-                 * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
+                 * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
                  */
-                pointsTable: Array<number>;
+                places: Array<{
+                    /**
+                     * The finishing place, 1 the winner.
+                     */
+                    place: number;
+                    /**
+                     * What that place scores.
+                     */
+                    points: number;
+                }>;
                 /**
                  * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
                  */
                 didNotFinishPoints: number;
             };
         } | {
-            participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
+            scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
             /**
-             * Knockout round-points settings: the value of a win in each round and the upset bonus.
+             * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
              */
-            config: {
+            settings: {
                 /**
-                 * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
+                 * What a win in the contest's first covered round scores.
                  */
-                roundValues: Array<number>;
+                pointsPerWin: number;
                 /**
-                 * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
+                 * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
                  */
-                upsetBonus: {
-                    rule: 'SEED_DIFFERENCE';
-                    /**
-                     * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                     */
-                    multiplier: number;
-                } | {
-                    rule: 'NONE';
-                };
+                roundMultiplier: number;
+                /**
+                 * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+                 */
+                upsetBonusPerSeed: number;
             };
         };
     } | {
@@ -16696,56 +16801,61 @@ export type UpdateContestConfigTemplateRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
          */
         scoring?: {
-            participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
+            scoringDefinition: 'STROKES_TO_PAR_TOTAL';
             /**
-             * Golf to-par total settings: what an unplayed round scores against par.
+             * To-par total settings: what an unplayed round scores against par.
              */
-            config: {
+            settings: {
                 /**
                  * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
                  */
                 unplayedRoundToPar: number;
             };
         } | {
-            participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
+            scoringDefinition: 'FINISH_POSITION_POINTS';
             /**
-             * Finish-position points settings: the contest's points table and its "did not finish" value.
+             * Finish-position points settings: what each place scores and the "did not finish" value.
              */
-            config: {
+            settings: {
                 /**
-                 * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
+                 * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
                  */
-                pointsTable: Array<number>;
+                places: Array<{
+                    /**
+                     * The finishing place, 1 the winner.
+                     */
+                    place: number;
+                    /**
+                     * What that place scores.
+                     */
+                    points: number;
+                }>;
                 /**
                  * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
                  */
                 didNotFinishPoints: number;
             };
         } | {
-            participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
+            scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
             /**
-             * Knockout round-points settings: the value of a win in each round and the upset bonus.
+             * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
              */
-            config: {
+            settings: {
                 /**
-                 * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
+                 * What a win in the contest's first covered round scores.
                  */
-                roundValues: Array<number>;
+                pointsPerWin: number;
                 /**
-                 * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
+                 * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
                  */
-                upsetBonus: {
-                    rule: 'SEED_DIFFERENCE';
-                    /**
-                     * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                     */
-                    multiplier: number;
-                } | {
-                    rule: 'NONE';
-                };
+                roundMultiplier: number;
+                /**
+                 * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+                 */
+                upsetBonusPerSeed: number;
             };
         };
     } | {
@@ -16763,56 +16873,61 @@ export type UpdateContestConfigTemplateRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
          */
         scoring?: {
-            participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
+            scoringDefinition: 'STROKES_TO_PAR_TOTAL';
             /**
-             * Golf to-par total settings: what an unplayed round scores against par.
+             * To-par total settings: what an unplayed round scores against par.
              */
-            config: {
+            settings: {
                 /**
                  * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
                  */
                 unplayedRoundToPar: number;
             };
         } | {
-            participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
+            scoringDefinition: 'FINISH_POSITION_POINTS';
             /**
-             * Finish-position points settings: the contest's points table and its "did not finish" value.
+             * Finish-position points settings: what each place scores and the "did not finish" value.
              */
-            config: {
+            settings: {
                 /**
-                 * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
+                 * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
                  */
-                pointsTable: Array<number>;
+                places: Array<{
+                    /**
+                     * The finishing place, 1 the winner.
+                     */
+                    place: number;
+                    /**
+                     * What that place scores.
+                     */
+                    points: number;
+                }>;
                 /**
                  * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
                  */
                 didNotFinishPoints: number;
             };
         } | {
-            participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
+            scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
             /**
-             * Knockout round-points settings: the value of a win in each round and the upset bonus.
+             * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
              */
-            config: {
+            settings: {
                 /**
-                 * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
+                 * What a win in the contest's first covered round scores.
                  */
-                roundValues: Array<number>;
+                pointsPerWin: number;
                 /**
-                 * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
+                 * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
                  */
-                upsetBonus: {
-                    rule: 'SEED_DIFFERENCE';
-                    /**
-                     * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                     */
-                    multiplier: number;
-                } | {
-                    rule: 'NONE';
-                };
+                roundMultiplier: number;
+                /**
+                 * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+                 */
+                upsetBonusPerSeed: number;
             };
         };
     } | {
@@ -16822,56 +16937,61 @@ export type UpdateContestConfigTemplateRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
          */
         scoring?: {
-            participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
+            scoringDefinition: 'STROKES_TO_PAR_TOTAL';
             /**
-             * Golf to-par total settings: what an unplayed round scores against par.
+             * To-par total settings: what an unplayed round scores against par.
              */
-            config: {
+            settings: {
                 /**
                  * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
                  */
                 unplayedRoundToPar: number;
             };
         } | {
-            participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
+            scoringDefinition: 'FINISH_POSITION_POINTS';
             /**
-             * Finish-position points settings: the contest's points table and its "did not finish" value.
+             * Finish-position points settings: what each place scores and the "did not finish" value.
              */
-            config: {
+            settings: {
                 /**
-                 * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
+                 * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
                  */
-                pointsTable: Array<number>;
+                places: Array<{
+                    /**
+                     * The finishing place, 1 the winner.
+                     */
+                    place: number;
+                    /**
+                     * What that place scores.
+                     */
+                    points: number;
+                }>;
                 /**
                  * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
                  */
                 didNotFinishPoints: number;
             };
         } | {
-            participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
+            scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
             /**
-             * Knockout round-points settings: the value of a win in each round and the upset bonus.
+             * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
              */
-            config: {
+            settings: {
                 /**
-                 * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
+                 * What a win in the contest's first covered round scores.
                  */
-                roundValues: Array<number>;
+                pointsPerWin: number;
                 /**
-                 * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
+                 * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
                  */
-                upsetBonus: {
-                    rule: 'SEED_DIFFERENCE';
-                    /**
-                     * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                     */
-                    multiplier: number;
-                } | {
-                    rule: 'NONE';
-                };
+                roundMultiplier: number;
+                /**
+                 * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+                 */
+                upsetBonusPerSeed: number;
             };
         };
     };
@@ -16983,7 +17103,7 @@ export type ContestConfigTemplateResponse = {
          */
         active: boolean;
         /**
-         * Seeded configuration payload copied into a contest instance when the template is chosen.
+         * The rules and entries-per-team limit a contest made from the template copies.
          */
         configuration: {
             contestType: 'TIERED';
@@ -16999,59 +17119,6 @@ export type ContestConfigTemplateResponse = {
              * Maximum entries a Squad may create. Null means unlimited.
              */
             maxEntriesPerSquad?: number | null;
-            /**
-             * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-             */
-            scoring?: {
-                participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                /**
-                 * Golf to-par total settings: what an unplayed round scores against par.
-                 */
-                config: {
-                    /**
-                     * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                     */
-                    unplayedRoundToPar: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                /**
-                 * Finish-position points settings: the contest's points table and its "did not finish" value.
-                 */
-                config: {
-                    /**
-                     * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                     */
-                    pointsTable: Array<number>;
-                    /**
-                     * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                     */
-                    didNotFinishPoints: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                /**
-                 * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                 */
-                config: {
-                    /**
-                     * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                     */
-                    roundValues: Array<number>;
-                    /**
-                     * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                     */
-                    upsetBonus: {
-                        rule: 'SEED_DIFFERENCE';
-                        /**
-                         * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                         */
-                        multiplier: number;
-                    } | {
-                        rule: 'NONE';
-                    };
-                };
-            };
         } | {
             contestType: 'BUDGET_PICK';
             /**
@@ -17066,59 +17133,6 @@ export type ContestConfigTemplateResponse = {
              * Maximum entries a Squad may create. Null means unlimited.
              */
             maxEntriesPerSquad?: number | null;
-            /**
-             * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-             */
-            scoring?: {
-                participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                /**
-                 * Golf to-par total settings: what an unplayed round scores against par.
-                 */
-                config: {
-                    /**
-                     * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                     */
-                    unplayedRoundToPar: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                /**
-                 * Finish-position points settings: the contest's points table and its "did not finish" value.
-                 */
-                config: {
-                    /**
-                     * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                     */
-                    pointsTable: Array<number>;
-                    /**
-                     * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                     */
-                    didNotFinishPoints: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                /**
-                 * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                 */
-                config: {
-                    /**
-                     * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                     */
-                    roundValues: Array<number>;
-                    /**
-                     * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                     */
-                    upsetBonus: {
-                        rule: 'SEED_DIFFERENCE';
-                        /**
-                         * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                         */
-                        multiplier: number;
-                    } | {
-                        rule: 'NONE';
-                    };
-                };
-            };
         } | {
             contestType: 'RANDOM_DRAW';
             /**
@@ -17133,59 +17147,6 @@ export type ContestConfigTemplateResponse = {
              * Maximum entries a Squad may create. Null means unlimited.
              */
             maxEntriesPerSquad?: number | null;
-            /**
-             * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-             */
-            scoring?: {
-                participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                /**
-                 * Golf to-par total settings: what an unplayed round scores against par.
-                 */
-                config: {
-                    /**
-                     * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                     */
-                    unplayedRoundToPar: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                /**
-                 * Finish-position points settings: the contest's points table and its "did not finish" value.
-                 */
-                config: {
-                    /**
-                     * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                     */
-                    pointsTable: Array<number>;
-                    /**
-                     * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                     */
-                    didNotFinishPoints: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                /**
-                 * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                 */
-                config: {
-                    /**
-                     * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                     */
-                    roundValues: Array<number>;
-                    /**
-                     * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                     */
-                    upsetBonus: {
-                        rule: 'SEED_DIFFERENCE';
-                        /**
-                         * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                         */
-                        multiplier: number;
-                    } | {
-                        rule: 'NONE';
-                    };
-                };
-            };
         } | {
             contestType: 'PICK_EM';
             /**
@@ -17200,59 +17161,6 @@ export type ContestConfigTemplateResponse = {
              * Maximum entries a Squad may create. Null means unlimited.
              */
             maxEntriesPerSquad?: number | null;
-            /**
-             * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-             */
-            scoring?: {
-                participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                /**
-                 * Golf to-par total settings: what an unplayed round scores against par.
-                 */
-                config: {
-                    /**
-                     * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                     */
-                    unplayedRoundToPar: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                /**
-                 * Finish-position points settings: the contest's points table and its "did not finish" value.
-                 */
-                config: {
-                    /**
-                     * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                     */
-                    pointsTable: Array<number>;
-                    /**
-                     * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                     */
-                    didNotFinishPoints: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                /**
-                 * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                 */
-                config: {
-                    /**
-                     * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                     */
-                    roundValues: Array<number>;
-                    /**
-                     * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                     */
-                    upsetBonus: {
-                        rule: 'SEED_DIFFERENCE';
-                        /**
-                         * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                         */
-                        multiplier: number;
-                    } | {
-                        rule: 'NONE';
-                    };
-                };
-            };
         } | {
             contestType: 'SQUARES';
             /**
@@ -17263,59 +17171,6 @@ export type ContestConfigTemplateResponse = {
              * Maximum entries a Squad may create. Null means unlimited.
              */
             maxEntriesPerSquad?: number | null;
-            /**
-             * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-             */
-            scoring?: {
-                participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                /**
-                 * Golf to-par total settings: what an unplayed round scores against par.
-                 */
-                config: {
-                    /**
-                     * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                     */
-                    unplayedRoundToPar: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                /**
-                 * Finish-position points settings: the contest's points table and its "did not finish" value.
-                 */
-                config: {
-                    /**
-                     * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                     */
-                    pointsTable: Array<number>;
-                    /**
-                     * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                     */
-                    didNotFinishPoints: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                /**
-                 * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                 */
-                config: {
-                    /**
-                     * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                     */
-                    roundValues: Array<number>;
-                    /**
-                     * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                     */
-                    upsetBonus: {
-                        rule: 'SEED_DIFFERENCE';
-                        /**
-                         * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                         */
-                        multiplier: number;
-                    } | {
-                        rule: 'NONE';
-                    };
-                };
-            };
         } | {
             contestType: 'SURVIVOR';
             /**
@@ -17330,118 +17185,12 @@ export type ContestConfigTemplateResponse = {
              * Maximum entries a Squad may create. Null means unlimited.
              */
             maxEntriesPerSquad?: number | null;
-            /**
-             * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-             */
-            scoring?: {
-                participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                /**
-                 * Golf to-par total settings: what an unplayed round scores against par.
-                 */
-                config: {
-                    /**
-                     * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                     */
-                    unplayedRoundToPar: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                /**
-                 * Finish-position points settings: the contest's points table and its "did not finish" value.
-                 */
-                config: {
-                    /**
-                     * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                     */
-                    pointsTable: Array<number>;
-                    /**
-                     * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                     */
-                    didNotFinishPoints: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                /**
-                 * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                 */
-                config: {
-                    /**
-                     * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                     */
-                    roundValues: Array<number>;
-                    /**
-                     * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                     */
-                    upsetBonus: {
-                        rule: 'SEED_DIFFERENCE';
-                        /**
-                         * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                         */
-                        multiplier: number;
-                    } | {
-                        rule: 'NONE';
-                    };
-                };
-            };
         } | {
             contestType: 'BRACKET';
             /**
              * Maximum entries a Squad may create. Null means unlimited.
              */
             maxEntriesPerSquad?: number | null;
-            /**
-             * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-             */
-            scoring?: {
-                participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                /**
-                 * Golf to-par total settings: what an unplayed round scores against par.
-                 */
-                config: {
-                    /**
-                     * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                     */
-                    unplayedRoundToPar: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                /**
-                 * Finish-position points settings: the contest's points table and its "did not finish" value.
-                 */
-                config: {
-                    /**
-                     * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                     */
-                    pointsTable: Array<number>;
-                    /**
-                     * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                     */
-                    didNotFinishPoints: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                /**
-                 * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                 */
-                config: {
-                    /**
-                     * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                     */
-                    roundValues: Array<number>;
-                    /**
-                     * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                     */
-                    upsetBonus: {
-                        rule: 'SEED_DIFFERENCE';
-                        /**
-                         * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                         */
-                        multiplier: number;
-                    } | {
-                        rule: 'NONE';
-                    };
-                };
-            };
         };
         /**
          * The bounds and defaults of the rules a contest from the template may set (#2107).
@@ -17467,6 +17216,164 @@ export type ContestConfigTemplateResponse = {
              * The lives a survivor entry has when the rules leave them out.
              */
             livesDefault: number;
+        };
+        /**
+         * How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition.
+         */
+        scoring: {
+            scoringDefinition: 'STROKES_TO_PAR_TOTAL';
+            /**
+             * To-par total settings: what an unplayed round scores against par.
+             */
+            settings: {
+                /**
+                 * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
+                 */
+                unplayedRoundToPar: number;
+            };
+        } | {
+            scoringDefinition: 'FINISH_POSITION_POINTS';
+            /**
+             * Finish-position points settings: what each place scores and the "did not finish" value.
+             */
+            settings: {
+                /**
+                 * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
+                 */
+                places: Array<{
+                    /**
+                     * The finishing place, 1 the winner.
+                     */
+                    place: number;
+                    /**
+                     * What that place scores.
+                     */
+                    points: number;
+                }>;
+                /**
+                 * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
+                 */
+                didNotFinishPoints: number;
+            };
+        } | {
+            scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
+            /**
+             * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
+             */
+            settings: {
+                /**
+                 * What a win in the contest's first covered round scores.
+                 */
+                pointsPerWin: number;
+                /**
+                 * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
+                 */
+                roundMultiplier: number;
+                /**
+                 * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+                 */
+                upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+        } | {
+            scoringDefinition: 'SQUARES_PERIOD_WIN';
+        };
+        /**
+         * The bounds of each scoring setting a contest from the template may set (#2018).
+         */
+        scoringBounds: {
+            /**
+             * The range of what an unplayed golf round scores against par.
+             */
+            unplayedRoundToPar: {
+                /**
+                 * The lowest value taken.
+                 */
+                min: number;
+                /**
+                 * The highest value taken.
+                 */
+                max: number;
+            };
+            /**
+             * The range of how many finishing places score.
+             */
+            finishPlaces: {
+                /**
+                 * The lowest value taken.
+                 */
+                min: number;
+                /**
+                 * The highest value taken.
+                 */
+                max: number;
+            };
+            /**
+             * The range of what one finishing place scores.
+             */
+            placePoints: {
+                /**
+                 * The lowest value taken.
+                 */
+                min: number;
+                /**
+                 * The highest value taken.
+                 */
+                max: number;
+            };
+            /**
+             * The range of what a runner that did not finish scores.
+             */
+            didNotFinishPoints: {
+                /**
+                 * The lowest value taken.
+                 */
+                min: number;
+                /**
+                 * The highest value taken.
+                 */
+                max: number;
+            };
+            /**
+             * The range of what a win in the first covered round scores.
+             */
+            pointsPerWin: {
+                /**
+                 * The lowest value taken.
+                 */
+                min: number;
+                /**
+                 * The highest value taken.
+                 */
+                max: number;
+            };
+            /**
+             * The range of what each later round multiplies a win by.
+             */
+            roundMultiplier: {
+                /**
+                 * The lowest value taken.
+                 */
+                min: number;
+                /**
+                 * The highest value taken.
+                 */
+                max: number;
+            };
+            /**
+             * The range of what each seed of difference adds to an upset.
+             */
+            upsetBonusPerSeed: {
+                /**
+                 * The lowest value taken.
+                 */
+                min: number;
+                /**
+                 * The highest value taken.
+                 */
+                max: number;
+            };
         };
         /**
          * The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.
@@ -17526,56 +17433,61 @@ export type CreateContestRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
          */
         scoring?: {
-            participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
+            scoringDefinition: 'STROKES_TO_PAR_TOTAL';
             /**
-             * Golf to-par total settings: what an unplayed round scores against par.
+             * To-par total settings: what an unplayed round scores against par.
              */
-            config: {
+            settings: {
                 /**
                  * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
                  */
                 unplayedRoundToPar: number;
             };
         } | {
-            participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
+            scoringDefinition: 'FINISH_POSITION_POINTS';
             /**
-             * Finish-position points settings: the contest's points table and its "did not finish" value.
+             * Finish-position points settings: what each place scores and the "did not finish" value.
              */
-            config: {
+            settings: {
                 /**
-                 * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
+                 * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
                  */
-                pointsTable: Array<number>;
+                places: Array<{
+                    /**
+                     * The finishing place, 1 the winner.
+                     */
+                    place: number;
+                    /**
+                     * What that place scores.
+                     */
+                    points: number;
+                }>;
                 /**
                  * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
                  */
                 didNotFinishPoints: number;
             };
         } | {
-            participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
+            scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
             /**
-             * Knockout round-points settings: the value of a win in each round and the upset bonus.
+             * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
              */
-            config: {
+            settings: {
                 /**
-                 * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
+                 * What a win in the contest's first covered round scores.
                  */
-                roundValues: Array<number>;
+                pointsPerWin: number;
                 /**
-                 * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
+                 * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
                  */
-                upsetBonus: {
-                    rule: 'SEED_DIFFERENCE';
-                    /**
-                     * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                     */
-                    multiplier: number;
-                } | {
-                    rule: 'NONE';
-                };
+                roundMultiplier: number;
+                /**
+                 * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+                 */
+                upsetBonusPerSeed: number;
             };
         };
     } | {
@@ -17593,56 +17505,61 @@ export type CreateContestRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
          */
         scoring?: {
-            participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
+            scoringDefinition: 'STROKES_TO_PAR_TOTAL';
             /**
-             * Golf to-par total settings: what an unplayed round scores against par.
+             * To-par total settings: what an unplayed round scores against par.
              */
-            config: {
+            settings: {
                 /**
                  * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
                  */
                 unplayedRoundToPar: number;
             };
         } | {
-            participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
+            scoringDefinition: 'FINISH_POSITION_POINTS';
             /**
-             * Finish-position points settings: the contest's points table and its "did not finish" value.
+             * Finish-position points settings: what each place scores and the "did not finish" value.
              */
-            config: {
+            settings: {
                 /**
-                 * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
+                 * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
                  */
-                pointsTable: Array<number>;
+                places: Array<{
+                    /**
+                     * The finishing place, 1 the winner.
+                     */
+                    place: number;
+                    /**
+                     * What that place scores.
+                     */
+                    points: number;
+                }>;
                 /**
                  * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
                  */
                 didNotFinishPoints: number;
             };
         } | {
-            participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
+            scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
             /**
-             * Knockout round-points settings: the value of a win in each round and the upset bonus.
+             * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
              */
-            config: {
+            settings: {
                 /**
-                 * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
+                 * What a win in the contest's first covered round scores.
                  */
-                roundValues: Array<number>;
+                pointsPerWin: number;
                 /**
-                 * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
+                 * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
                  */
-                upsetBonus: {
-                    rule: 'SEED_DIFFERENCE';
-                    /**
-                     * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                     */
-                    multiplier: number;
-                } | {
-                    rule: 'NONE';
-                };
+                roundMultiplier: number;
+                /**
+                 * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+                 */
+                upsetBonusPerSeed: number;
             };
         };
     } | {
@@ -17660,56 +17577,61 @@ export type CreateContestRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
          */
         scoring?: {
-            participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
+            scoringDefinition: 'STROKES_TO_PAR_TOTAL';
             /**
-             * Golf to-par total settings: what an unplayed round scores against par.
+             * To-par total settings: what an unplayed round scores against par.
              */
-            config: {
+            settings: {
                 /**
                  * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
                  */
                 unplayedRoundToPar: number;
             };
         } | {
-            participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
+            scoringDefinition: 'FINISH_POSITION_POINTS';
             /**
-             * Finish-position points settings: the contest's points table and its "did not finish" value.
+             * Finish-position points settings: what each place scores and the "did not finish" value.
              */
-            config: {
+            settings: {
                 /**
-                 * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
+                 * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
                  */
-                pointsTable: Array<number>;
+                places: Array<{
+                    /**
+                     * The finishing place, 1 the winner.
+                     */
+                    place: number;
+                    /**
+                     * What that place scores.
+                     */
+                    points: number;
+                }>;
                 /**
                  * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
                  */
                 didNotFinishPoints: number;
             };
         } | {
-            participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
+            scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
             /**
-             * Knockout round-points settings: the value of a win in each round and the upset bonus.
+             * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
              */
-            config: {
+            settings: {
                 /**
-                 * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
+                 * What a win in the contest's first covered round scores.
                  */
-                roundValues: Array<number>;
+                pointsPerWin: number;
                 /**
-                 * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
+                 * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
                  */
-                upsetBonus: {
-                    rule: 'SEED_DIFFERENCE';
-                    /**
-                     * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                     */
-                    multiplier: number;
-                } | {
-                    rule: 'NONE';
-                };
+                roundMultiplier: number;
+                /**
+                 * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+                 */
+                upsetBonusPerSeed: number;
             };
         };
     } | {
@@ -17727,56 +17649,61 @@ export type CreateContestRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
          */
         scoring?: {
-            participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
+            scoringDefinition: 'STROKES_TO_PAR_TOTAL';
             /**
-             * Golf to-par total settings: what an unplayed round scores against par.
+             * To-par total settings: what an unplayed round scores against par.
              */
-            config: {
+            settings: {
                 /**
                  * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
                  */
                 unplayedRoundToPar: number;
             };
         } | {
-            participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
+            scoringDefinition: 'FINISH_POSITION_POINTS';
             /**
-             * Finish-position points settings: the contest's points table and its "did not finish" value.
+             * Finish-position points settings: what each place scores and the "did not finish" value.
              */
-            config: {
+            settings: {
                 /**
-                 * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
+                 * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
                  */
-                pointsTable: Array<number>;
+                places: Array<{
+                    /**
+                     * The finishing place, 1 the winner.
+                     */
+                    place: number;
+                    /**
+                     * What that place scores.
+                     */
+                    points: number;
+                }>;
                 /**
                  * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
                  */
                 didNotFinishPoints: number;
             };
         } | {
-            participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
+            scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
             /**
-             * Knockout round-points settings: the value of a win in each round and the upset bonus.
+             * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
              */
-            config: {
+            settings: {
                 /**
-                 * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
+                 * What a win in the contest's first covered round scores.
                  */
-                roundValues: Array<number>;
+                pointsPerWin: number;
                 /**
-                 * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
+                 * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
                  */
-                upsetBonus: {
-                    rule: 'SEED_DIFFERENCE';
-                    /**
-                     * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                     */
-                    multiplier: number;
-                } | {
-                    rule: 'NONE';
-                };
+                roundMultiplier: number;
+                /**
+                 * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+                 */
+                upsetBonusPerSeed: number;
             };
         };
     } | {
@@ -17790,56 +17717,61 @@ export type CreateContestRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
          */
         scoring?: {
-            participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
+            scoringDefinition: 'STROKES_TO_PAR_TOTAL';
             /**
-             * Golf to-par total settings: what an unplayed round scores against par.
+             * To-par total settings: what an unplayed round scores against par.
              */
-            config: {
+            settings: {
                 /**
                  * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
                  */
                 unplayedRoundToPar: number;
             };
         } | {
-            participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
+            scoringDefinition: 'FINISH_POSITION_POINTS';
             /**
-             * Finish-position points settings: the contest's points table and its "did not finish" value.
+             * Finish-position points settings: what each place scores and the "did not finish" value.
              */
-            config: {
+            settings: {
                 /**
-                 * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
+                 * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
                  */
-                pointsTable: Array<number>;
+                places: Array<{
+                    /**
+                     * The finishing place, 1 the winner.
+                     */
+                    place: number;
+                    /**
+                     * What that place scores.
+                     */
+                    points: number;
+                }>;
                 /**
                  * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
                  */
                 didNotFinishPoints: number;
             };
         } | {
-            participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
+            scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
             /**
-             * Knockout round-points settings: the value of a win in each round and the upset bonus.
+             * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
              */
-            config: {
+            settings: {
                 /**
-                 * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
+                 * What a win in the contest's first covered round scores.
                  */
-                roundValues: Array<number>;
+                pointsPerWin: number;
                 /**
-                 * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
+                 * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
                  */
-                upsetBonus: {
-                    rule: 'SEED_DIFFERENCE';
-                    /**
-                     * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                     */
-                    multiplier: number;
-                } | {
-                    rule: 'NONE';
-                };
+                roundMultiplier: number;
+                /**
+                 * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+                 */
+                upsetBonusPerSeed: number;
             };
         };
     } | {
@@ -17857,56 +17789,61 @@ export type CreateContestRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
          */
         scoring?: {
-            participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
+            scoringDefinition: 'STROKES_TO_PAR_TOTAL';
             /**
-             * Golf to-par total settings: what an unplayed round scores against par.
+             * To-par total settings: what an unplayed round scores against par.
              */
-            config: {
+            settings: {
                 /**
                  * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
                  */
                 unplayedRoundToPar: number;
             };
         } | {
-            participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
+            scoringDefinition: 'FINISH_POSITION_POINTS';
             /**
-             * Finish-position points settings: the contest's points table and its "did not finish" value.
+             * Finish-position points settings: what each place scores and the "did not finish" value.
              */
-            config: {
+            settings: {
                 /**
-                 * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
+                 * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
                  */
-                pointsTable: Array<number>;
+                places: Array<{
+                    /**
+                     * The finishing place, 1 the winner.
+                     */
+                    place: number;
+                    /**
+                     * What that place scores.
+                     */
+                    points: number;
+                }>;
                 /**
                  * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
                  */
                 didNotFinishPoints: number;
             };
         } | {
-            participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
+            scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
             /**
-             * Knockout round-points settings: the value of a win in each round and the upset bonus.
+             * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
              */
-            config: {
+            settings: {
                 /**
-                 * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
+                 * What a win in the contest's first covered round scores.
                  */
-                roundValues: Array<number>;
+                pointsPerWin: number;
                 /**
-                 * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
+                 * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
                  */
-                upsetBonus: {
-                    rule: 'SEED_DIFFERENCE';
-                    /**
-                     * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                     */
-                    multiplier: number;
-                } | {
-                    rule: 'NONE';
-                };
+                roundMultiplier: number;
+                /**
+                 * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+                 */
+                upsetBonusPerSeed: number;
             };
         };
     } | {
@@ -17916,56 +17853,61 @@ export type CreateContestRequest = {
          */
         maxEntriesPerSquad?: number | null;
         /**
-         * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
+         * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Pick'em, survivor and squares take none.
          */
         scoring?: {
-            participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
+            scoringDefinition: 'STROKES_TO_PAR_TOTAL';
             /**
-             * Golf to-par total settings: what an unplayed round scores against par.
+             * To-par total settings: what an unplayed round scores against par.
              */
-            config: {
+            settings: {
                 /**
                  * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
                  */
                 unplayedRoundToPar: number;
             };
         } | {
-            participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
+            scoringDefinition: 'FINISH_POSITION_POINTS';
             /**
-             * Finish-position points settings: the contest's points table and its "did not finish" value.
+             * Finish-position points settings: what each place scores and the "did not finish" value.
              */
-            config: {
+            settings: {
                 /**
-                 * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
+                 * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
                  */
-                pointsTable: Array<number>;
+                places: Array<{
+                    /**
+                     * The finishing place, 1 the winner.
+                     */
+                    place: number;
+                    /**
+                     * What that place scores.
+                     */
+                    points: number;
+                }>;
                 /**
                  * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
                  */
                 didNotFinishPoints: number;
             };
         } | {
-            participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
+            scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
             /**
-             * Knockout round-points settings: the value of a win in each round and the upset bonus.
+             * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
              */
-            config: {
+            settings: {
                 /**
-                 * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
+                 * What a win in the contest's first covered round scores.
                  */
-                roundValues: Array<number>;
+                pointsPerWin: number;
                 /**
-                 * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
+                 * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
                  */
-                upsetBonus: {
-                    rule: 'SEED_DIFFERENCE';
-                    /**
-                     * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                     */
-                    multiplier: number;
-                } | {
-                    rule: 'NONE';
-                };
+                roundMultiplier: number;
+                /**
+                 * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+                 */
+                upsetBonusPerSeed: number;
             };
         };
     };
@@ -18477,7 +18419,7 @@ export type ContestEntryParticipantDetailDto = {
     pickedAt: string;
 };
 
-export type ParticipantScoringDefinitionId = 'GOLF_RELATIVE_TO_PAR_TOTAL' | 'FINISH_POSITION_POINTS' | 'KNOCKOUT_ROUND_POINTS';
+export type ParticipantScoringDefinitionId = 'STROKES_TO_PAR_TOTAL' | 'FINISH_POSITION_POINTS' | 'KNOCKOUT_ROUND_POINTS';
 
 /**
  * Golf extension of a scored pick: the golfer's contest score and the rounds in it scored as 80 strokes.
@@ -18750,7 +18692,7 @@ export type ContestLeaderboardResponse = {
     /**
      * The participant scoring definition this leaderboard was ranked by. Positions are already ranked and direction-free; the id keys the client's own PARTICIPANT_SCORING_DEFINITIONS to render scores and rounds.
      */
-    scoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL' | 'FINISH_POSITION_POINTS' | 'KNOCKOUT_ROUND_POINTS';
+    scoringDefinitionId: 'STROKES_TO_PAR_TOTAL' | 'FINISH_POSITION_POINTS' | 'KNOCKOUT_ROUND_POINTS';
     /**
      * How an entry's picks combine into its total.
      */
@@ -30376,7 +30318,7 @@ export type EventPageOfferDto = {
          */
         active: boolean;
         /**
-         * Seeded configuration payload copied into a contest instance when the template is chosen.
+         * The rules and entries-per-team limit a contest made from the template copies.
          */
         configuration: {
             contestType: 'TIERED';
@@ -30392,59 +30334,6 @@ export type EventPageOfferDto = {
              * Maximum entries a Squad may create. Null means unlimited.
              */
             maxEntriesPerSquad?: number | null;
-            /**
-             * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-             */
-            scoring?: {
-                participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                /**
-                 * Golf to-par total settings: what an unplayed round scores against par.
-                 */
-                config: {
-                    /**
-                     * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                     */
-                    unplayedRoundToPar: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                /**
-                 * Finish-position points settings: the contest's points table and its "did not finish" value.
-                 */
-                config: {
-                    /**
-                     * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                     */
-                    pointsTable: Array<number>;
-                    /**
-                     * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                     */
-                    didNotFinishPoints: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                /**
-                 * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                 */
-                config: {
-                    /**
-                     * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                     */
-                    roundValues: Array<number>;
-                    /**
-                     * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                     */
-                    upsetBonus: {
-                        rule: 'SEED_DIFFERENCE';
-                        /**
-                         * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                         */
-                        multiplier: number;
-                    } | {
-                        rule: 'NONE';
-                    };
-                };
-            };
         } | {
             contestType: 'BUDGET_PICK';
             /**
@@ -30459,59 +30348,6 @@ export type EventPageOfferDto = {
              * Maximum entries a Squad may create. Null means unlimited.
              */
             maxEntriesPerSquad?: number | null;
-            /**
-             * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-             */
-            scoring?: {
-                participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                /**
-                 * Golf to-par total settings: what an unplayed round scores against par.
-                 */
-                config: {
-                    /**
-                     * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                     */
-                    unplayedRoundToPar: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                /**
-                 * Finish-position points settings: the contest's points table and its "did not finish" value.
-                 */
-                config: {
-                    /**
-                     * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                     */
-                    pointsTable: Array<number>;
-                    /**
-                     * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                     */
-                    didNotFinishPoints: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                /**
-                 * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                 */
-                config: {
-                    /**
-                     * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                     */
-                    roundValues: Array<number>;
-                    /**
-                     * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                     */
-                    upsetBonus: {
-                        rule: 'SEED_DIFFERENCE';
-                        /**
-                         * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                         */
-                        multiplier: number;
-                    } | {
-                        rule: 'NONE';
-                    };
-                };
-            };
         } | {
             contestType: 'RANDOM_DRAW';
             /**
@@ -30526,59 +30362,6 @@ export type EventPageOfferDto = {
              * Maximum entries a Squad may create. Null means unlimited.
              */
             maxEntriesPerSquad?: number | null;
-            /**
-             * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-             */
-            scoring?: {
-                participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                /**
-                 * Golf to-par total settings: what an unplayed round scores against par.
-                 */
-                config: {
-                    /**
-                     * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                     */
-                    unplayedRoundToPar: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                /**
-                 * Finish-position points settings: the contest's points table and its "did not finish" value.
-                 */
-                config: {
-                    /**
-                     * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                     */
-                    pointsTable: Array<number>;
-                    /**
-                     * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                     */
-                    didNotFinishPoints: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                /**
-                 * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                 */
-                config: {
-                    /**
-                     * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                     */
-                    roundValues: Array<number>;
-                    /**
-                     * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                     */
-                    upsetBonus: {
-                        rule: 'SEED_DIFFERENCE';
-                        /**
-                         * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                         */
-                        multiplier: number;
-                    } | {
-                        rule: 'NONE';
-                    };
-                };
-            };
         } | {
             contestType: 'PICK_EM';
             /**
@@ -30593,59 +30376,6 @@ export type EventPageOfferDto = {
              * Maximum entries a Squad may create. Null means unlimited.
              */
             maxEntriesPerSquad?: number | null;
-            /**
-             * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-             */
-            scoring?: {
-                participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                /**
-                 * Golf to-par total settings: what an unplayed round scores against par.
-                 */
-                config: {
-                    /**
-                     * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                     */
-                    unplayedRoundToPar: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                /**
-                 * Finish-position points settings: the contest's points table and its "did not finish" value.
-                 */
-                config: {
-                    /**
-                     * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                     */
-                    pointsTable: Array<number>;
-                    /**
-                     * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                     */
-                    didNotFinishPoints: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                /**
-                 * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                 */
-                config: {
-                    /**
-                     * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                     */
-                    roundValues: Array<number>;
-                    /**
-                     * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                     */
-                    upsetBonus: {
-                        rule: 'SEED_DIFFERENCE';
-                        /**
-                         * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                         */
-                        multiplier: number;
-                    } | {
-                        rule: 'NONE';
-                    };
-                };
-            };
         } | {
             contestType: 'SQUARES';
             /**
@@ -30656,59 +30386,6 @@ export type EventPageOfferDto = {
              * Maximum entries a Squad may create. Null means unlimited.
              */
             maxEntriesPerSquad?: number | null;
-            /**
-             * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-             */
-            scoring?: {
-                participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                /**
-                 * Golf to-par total settings: what an unplayed round scores against par.
-                 */
-                config: {
-                    /**
-                     * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                     */
-                    unplayedRoundToPar: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                /**
-                 * Finish-position points settings: the contest's points table and its "did not finish" value.
-                 */
-                config: {
-                    /**
-                     * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                     */
-                    pointsTable: Array<number>;
-                    /**
-                     * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                     */
-                    didNotFinishPoints: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                /**
-                 * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                 */
-                config: {
-                    /**
-                     * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                     */
-                    roundValues: Array<number>;
-                    /**
-                     * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                     */
-                    upsetBonus: {
-                        rule: 'SEED_DIFFERENCE';
-                        /**
-                         * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                         */
-                        multiplier: number;
-                    } | {
-                        rule: 'NONE';
-                    };
-                };
-            };
         } | {
             contestType: 'SURVIVOR';
             /**
@@ -30723,118 +30400,12 @@ export type EventPageOfferDto = {
              * Maximum entries a Squad may create. Null means unlimited.
              */
             maxEntriesPerSquad?: number | null;
-            /**
-             * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-             */
-            scoring?: {
-                participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                /**
-                 * Golf to-par total settings: what an unplayed round scores against par.
-                 */
-                config: {
-                    /**
-                     * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                     */
-                    unplayedRoundToPar: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                /**
-                 * Finish-position points settings: the contest's points table and its "did not finish" value.
-                 */
-                config: {
-                    /**
-                     * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                     */
-                    pointsTable: Array<number>;
-                    /**
-                     * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                     */
-                    didNotFinishPoints: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                /**
-                 * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                 */
-                config: {
-                    /**
-                     * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                     */
-                    roundValues: Array<number>;
-                    /**
-                     * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                     */
-                    upsetBonus: {
-                        rule: 'SEED_DIFFERENCE';
-                        /**
-                         * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                         */
-                        multiplier: number;
-                    } | {
-                        rule: 'NONE';
-                    };
-                };
-            };
         } | {
             contestType: 'BRACKET';
             /**
              * Maximum entries a Squad may create. Null means unlimited.
              */
             maxEntriesPerSquad?: number | null;
-            /**
-             * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-             */
-            scoring?: {
-                participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                /**
-                 * Golf to-par total settings: what an unplayed round scores against par.
-                 */
-                config: {
-                    /**
-                     * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                     */
-                    unplayedRoundToPar: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                /**
-                 * Finish-position points settings: the contest's points table and its "did not finish" value.
-                 */
-                config: {
-                    /**
-                     * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                     */
-                    pointsTable: Array<number>;
-                    /**
-                     * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                     */
-                    didNotFinishPoints: number;
-                };
-            } | {
-                participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                /**
-                 * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                 */
-                config: {
-                    /**
-                     * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                     */
-                    roundValues: Array<number>;
-                    /**
-                     * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                     */
-                    upsetBonus: {
-                        rule: 'SEED_DIFFERENCE';
-                        /**
-                         * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                         */
-                        multiplier: number;
-                    } | {
-                        rule: 'NONE';
-                    };
-                };
-            };
         };
         /**
          * The bounds and defaults of the rules a contest from the template may set (#2107).
@@ -30860,6 +30431,164 @@ export type EventPageOfferDto = {
              * The lives a survivor entry has when the rules leave them out.
              */
             livesDefault: number;
+        };
+        /**
+         * How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition.
+         */
+        scoring: {
+            scoringDefinition: 'STROKES_TO_PAR_TOTAL';
+            /**
+             * To-par total settings: what an unplayed round scores against par.
+             */
+            settings: {
+                /**
+                 * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
+                 */
+                unplayedRoundToPar: number;
+            };
+        } | {
+            scoringDefinition: 'FINISH_POSITION_POINTS';
+            /**
+             * Finish-position points settings: what each place scores and the "did not finish" value.
+             */
+            settings: {
+                /**
+                 * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
+                 */
+                places: Array<{
+                    /**
+                     * The finishing place, 1 the winner.
+                     */
+                    place: number;
+                    /**
+                     * What that place scores.
+                     */
+                    points: number;
+                }>;
+                /**
+                 * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
+                 */
+                didNotFinishPoints: number;
+            };
+        } | {
+            scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
+            /**
+             * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
+             */
+            settings: {
+                /**
+                 * What a win in the contest's first covered round scores.
+                 */
+                pointsPerWin: number;
+                /**
+                 * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
+                 */
+                roundMultiplier: number;
+                /**
+                 * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+                 */
+                upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+        } | {
+            scoringDefinition: 'SQUARES_PERIOD_WIN';
+        };
+        /**
+         * The bounds of each scoring setting a contest from the template may set (#2018).
+         */
+        scoringBounds: {
+            /**
+             * The range of what an unplayed golf round scores against par.
+             */
+            unplayedRoundToPar: {
+                /**
+                 * The lowest value taken.
+                 */
+                min: number;
+                /**
+                 * The highest value taken.
+                 */
+                max: number;
+            };
+            /**
+             * The range of how many finishing places score.
+             */
+            finishPlaces: {
+                /**
+                 * The lowest value taken.
+                 */
+                min: number;
+                /**
+                 * The highest value taken.
+                 */
+                max: number;
+            };
+            /**
+             * The range of what one finishing place scores.
+             */
+            placePoints: {
+                /**
+                 * The lowest value taken.
+                 */
+                min: number;
+                /**
+                 * The highest value taken.
+                 */
+                max: number;
+            };
+            /**
+             * The range of what a runner that did not finish scores.
+             */
+            didNotFinishPoints: {
+                /**
+                 * The lowest value taken.
+                 */
+                min: number;
+                /**
+                 * The highest value taken.
+                 */
+                max: number;
+            };
+            /**
+             * The range of what a win in the first covered round scores.
+             */
+            pointsPerWin: {
+                /**
+                 * The lowest value taken.
+                 */
+                min: number;
+                /**
+                 * The highest value taken.
+                 */
+                max: number;
+            };
+            /**
+             * The range of what each later round multiplies a win by.
+             */
+            roundMultiplier: {
+                /**
+                 * The lowest value taken.
+                 */
+                min: number;
+                /**
+                 * The highest value taken.
+                 */
+                max: number;
+            };
+            /**
+             * The range of what each seed of difference adds to an upset.
+             */
+            upsetBonusPerSeed: {
+                /**
+                 * The lowest value taken.
+                 */
+                min: number;
+                /**
+                 * The highest value taken.
+                 */
+                max: number;
+            };
         };
         /**
          * The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.
@@ -31095,7 +30824,7 @@ export type EventPageDto = {
              */
             active: boolean;
             /**
-             * Seeded configuration payload copied into a contest instance when the template is chosen.
+             * The rules and entries-per-team limit a contest made from the template copies.
              */
             configuration: {
                 contestType: 'TIERED';
@@ -31111,59 +30840,6 @@ export type EventPageDto = {
                  * Maximum entries a Squad may create. Null means unlimited.
                  */
                 maxEntriesPerSquad?: number | null;
-                /**
-                 * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-                 */
-                scoring?: {
-                    participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                    /**
-                     * Golf to-par total settings: what an unplayed round scores against par.
-                     */
-                    config: {
-                        /**
-                         * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                         */
-                        unplayedRoundToPar: number;
-                    };
-                } | {
-                    participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                    /**
-                     * Finish-position points settings: the contest's points table and its "did not finish" value.
-                     */
-                    config: {
-                        /**
-                         * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                         */
-                        pointsTable: Array<number>;
-                        /**
-                         * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                         */
-                        didNotFinishPoints: number;
-                    };
-                } | {
-                    participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                    /**
-                     * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                     */
-                    config: {
-                        /**
-                         * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                         */
-                        roundValues: Array<number>;
-                        /**
-                         * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                         */
-                        upsetBonus: {
-                            rule: 'SEED_DIFFERENCE';
-                            /**
-                             * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                             */
-                            multiplier: number;
-                        } | {
-                            rule: 'NONE';
-                        };
-                    };
-                };
             } | {
                 contestType: 'BUDGET_PICK';
                 /**
@@ -31178,59 +30854,6 @@ export type EventPageDto = {
                  * Maximum entries a Squad may create. Null means unlimited.
                  */
                 maxEntriesPerSquad?: number | null;
-                /**
-                 * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-                 */
-                scoring?: {
-                    participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                    /**
-                     * Golf to-par total settings: what an unplayed round scores against par.
-                     */
-                    config: {
-                        /**
-                         * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                         */
-                        unplayedRoundToPar: number;
-                    };
-                } | {
-                    participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                    /**
-                     * Finish-position points settings: the contest's points table and its "did not finish" value.
-                     */
-                    config: {
-                        /**
-                         * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                         */
-                        pointsTable: Array<number>;
-                        /**
-                         * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                         */
-                        didNotFinishPoints: number;
-                    };
-                } | {
-                    participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                    /**
-                     * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                     */
-                    config: {
-                        /**
-                         * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                         */
-                        roundValues: Array<number>;
-                        /**
-                         * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                         */
-                        upsetBonus: {
-                            rule: 'SEED_DIFFERENCE';
-                            /**
-                             * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                             */
-                            multiplier: number;
-                        } | {
-                            rule: 'NONE';
-                        };
-                    };
-                };
             } | {
                 contestType: 'RANDOM_DRAW';
                 /**
@@ -31245,59 +30868,6 @@ export type EventPageDto = {
                  * Maximum entries a Squad may create. Null means unlimited.
                  */
                 maxEntriesPerSquad?: number | null;
-                /**
-                 * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-                 */
-                scoring?: {
-                    participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                    /**
-                     * Golf to-par total settings: what an unplayed round scores against par.
-                     */
-                    config: {
-                        /**
-                         * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                         */
-                        unplayedRoundToPar: number;
-                    };
-                } | {
-                    participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                    /**
-                     * Finish-position points settings: the contest's points table and its "did not finish" value.
-                     */
-                    config: {
-                        /**
-                         * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                         */
-                        pointsTable: Array<number>;
-                        /**
-                         * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                         */
-                        didNotFinishPoints: number;
-                    };
-                } | {
-                    participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                    /**
-                     * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                     */
-                    config: {
-                        /**
-                         * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                         */
-                        roundValues: Array<number>;
-                        /**
-                         * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                         */
-                        upsetBonus: {
-                            rule: 'SEED_DIFFERENCE';
-                            /**
-                             * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                             */
-                            multiplier: number;
-                        } | {
-                            rule: 'NONE';
-                        };
-                    };
-                };
             } | {
                 contestType: 'PICK_EM';
                 /**
@@ -31312,59 +30882,6 @@ export type EventPageDto = {
                  * Maximum entries a Squad may create. Null means unlimited.
                  */
                 maxEntriesPerSquad?: number | null;
-                /**
-                 * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-                 */
-                scoring?: {
-                    participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                    /**
-                     * Golf to-par total settings: what an unplayed round scores against par.
-                     */
-                    config: {
-                        /**
-                         * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                         */
-                        unplayedRoundToPar: number;
-                    };
-                } | {
-                    participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                    /**
-                     * Finish-position points settings: the contest's points table and its "did not finish" value.
-                     */
-                    config: {
-                        /**
-                         * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                         */
-                        pointsTable: Array<number>;
-                        /**
-                         * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                         */
-                        didNotFinishPoints: number;
-                    };
-                } | {
-                    participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                    /**
-                     * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                     */
-                    config: {
-                        /**
-                         * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                         */
-                        roundValues: Array<number>;
-                        /**
-                         * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                         */
-                        upsetBonus: {
-                            rule: 'SEED_DIFFERENCE';
-                            /**
-                             * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                             */
-                            multiplier: number;
-                        } | {
-                            rule: 'NONE';
-                        };
-                    };
-                };
             } | {
                 contestType: 'SQUARES';
                 /**
@@ -31375,59 +30892,6 @@ export type EventPageDto = {
                  * Maximum entries a Squad may create. Null means unlimited.
                  */
                 maxEntriesPerSquad?: number | null;
-                /**
-                 * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-                 */
-                scoring?: {
-                    participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                    /**
-                     * Golf to-par total settings: what an unplayed round scores against par.
-                     */
-                    config: {
-                        /**
-                         * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                         */
-                        unplayedRoundToPar: number;
-                    };
-                } | {
-                    participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                    /**
-                     * Finish-position points settings: the contest's points table and its "did not finish" value.
-                     */
-                    config: {
-                        /**
-                         * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                         */
-                        pointsTable: Array<number>;
-                        /**
-                         * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                         */
-                        didNotFinishPoints: number;
-                    };
-                } | {
-                    participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                    /**
-                     * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                     */
-                    config: {
-                        /**
-                         * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                         */
-                        roundValues: Array<number>;
-                        /**
-                         * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                         */
-                        upsetBonus: {
-                            rule: 'SEED_DIFFERENCE';
-                            /**
-                             * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                             */
-                            multiplier: number;
-                        } | {
-                            rule: 'NONE';
-                        };
-                    };
-                };
             } | {
                 contestType: 'SURVIVOR';
                 /**
@@ -31442,118 +30906,12 @@ export type EventPageDto = {
                  * Maximum entries a Squad may create. Null means unlimited.
                  */
                 maxEntriesPerSquad?: number | null;
-                /**
-                 * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-                 */
-                scoring?: {
-                    participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                    /**
-                     * Golf to-par total settings: what an unplayed round scores against par.
-                     */
-                    config: {
-                        /**
-                         * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                         */
-                        unplayedRoundToPar: number;
-                    };
-                } | {
-                    participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                    /**
-                     * Finish-position points settings: the contest's points table and its "did not finish" value.
-                     */
-                    config: {
-                        /**
-                         * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                         */
-                        pointsTable: Array<number>;
-                        /**
-                         * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                         */
-                        didNotFinishPoints: number;
-                    };
-                } | {
-                    participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                    /**
-                     * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                     */
-                    config: {
-                        /**
-                         * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                         */
-                        roundValues: Array<number>;
-                        /**
-                         * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                         */
-                        upsetBonus: {
-                            rule: 'SEED_DIFFERENCE';
-                            /**
-                             * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                             */
-                            multiplier: number;
-                        } | {
-                            rule: 'NONE';
-                        };
-                    };
-                };
             } | {
                 contestType: 'BRACKET';
                 /**
                  * Maximum entries a Squad may create. Null means unlimited.
                  */
                 maxEntriesPerSquad?: number | null;
-                /**
-                 * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-                 */
-                scoring?: {
-                    participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                    /**
-                     * Golf to-par total settings: what an unplayed round scores against par.
-                     */
-                    config: {
-                        /**
-                         * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                         */
-                        unplayedRoundToPar: number;
-                    };
-                } | {
-                    participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                    /**
-                     * Finish-position points settings: the contest's points table and its "did not finish" value.
-                     */
-                    config: {
-                        /**
-                         * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                         */
-                        pointsTable: Array<number>;
-                        /**
-                         * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                         */
-                        didNotFinishPoints: number;
-                    };
-                } | {
-                    participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                    /**
-                     * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                     */
-                    config: {
-                        /**
-                         * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                         */
-                        roundValues: Array<number>;
-                        /**
-                         * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                         */
-                        upsetBonus: {
-                            rule: 'SEED_DIFFERENCE';
-                            /**
-                             * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                             */
-                            multiplier: number;
-                        } | {
-                            rule: 'NONE';
-                        };
-                    };
-                };
             };
             /**
              * The bounds and defaults of the rules a contest from the template may set (#2107).
@@ -31579,6 +30937,164 @@ export type EventPageDto = {
                  * The lives a survivor entry has when the rules leave them out.
                  */
                 livesDefault: number;
+            };
+            /**
+             * How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition.
+             */
+            scoring: {
+                scoringDefinition: 'STROKES_TO_PAR_TOTAL';
+                /**
+                 * To-par total settings: what an unplayed round scores against par.
+                 */
+                settings: {
+                    /**
+                     * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
+                     */
+                    unplayedRoundToPar: number;
+                };
+            } | {
+                scoringDefinition: 'FINISH_POSITION_POINTS';
+                /**
+                 * Finish-position points settings: what each place scores and the "did not finish" value.
+                 */
+                settings: {
+                    /**
+                     * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
+                     */
+                    places: Array<{
+                        /**
+                         * The finishing place, 1 the winner.
+                         */
+                        place: number;
+                        /**
+                         * What that place scores.
+                         */
+                        points: number;
+                    }>;
+                    /**
+                     * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
+                     */
+                    didNotFinishPoints: number;
+                };
+            } | {
+                scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
+                /**
+                 * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
+                 */
+                settings: {
+                    /**
+                     * What a win in the contest's first covered round scores.
+                     */
+                    pointsPerWin: number;
+                    /**
+                     * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
+                     */
+                    roundMultiplier: number;
+                    /**
+                     * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+                     */
+                    upsetBonusPerSeed: number;
+                };
+            } | {
+                scoringDefinition: 'CORRECT_PICK';
+            } | {
+                scoringDefinition: 'SQUARES_PERIOD_WIN';
+            };
+            /**
+             * The bounds of each scoring setting a contest from the template may set (#2018).
+             */
+            scoringBounds: {
+                /**
+                 * The range of what an unplayed golf round scores against par.
+                 */
+                unplayedRoundToPar: {
+                    /**
+                     * The lowest value taken.
+                     */
+                    min: number;
+                    /**
+                     * The highest value taken.
+                     */
+                    max: number;
+                };
+                /**
+                 * The range of how many finishing places score.
+                 */
+                finishPlaces: {
+                    /**
+                     * The lowest value taken.
+                     */
+                    min: number;
+                    /**
+                     * The highest value taken.
+                     */
+                    max: number;
+                };
+                /**
+                 * The range of what one finishing place scores.
+                 */
+                placePoints: {
+                    /**
+                     * The lowest value taken.
+                     */
+                    min: number;
+                    /**
+                     * The highest value taken.
+                     */
+                    max: number;
+                };
+                /**
+                 * The range of what a runner that did not finish scores.
+                 */
+                didNotFinishPoints: {
+                    /**
+                     * The lowest value taken.
+                     */
+                    min: number;
+                    /**
+                     * The highest value taken.
+                     */
+                    max: number;
+                };
+                /**
+                 * The range of what a win in the first covered round scores.
+                 */
+                pointsPerWin: {
+                    /**
+                     * The lowest value taken.
+                     */
+                    min: number;
+                    /**
+                     * The highest value taken.
+                     */
+                    max: number;
+                };
+                /**
+                 * The range of what each later round multiplies a win by.
+                 */
+                roundMultiplier: {
+                    /**
+                     * The lowest value taken.
+                     */
+                    min: number;
+                    /**
+                     * The highest value taken.
+                     */
+                    max: number;
+                };
+                /**
+                 * The range of what each seed of difference adds to an upset.
+                 */
+                upsetBonusPerSeed: {
+                    /**
+                     * The lowest value taken.
+                     */
+                    min: number;
+                    /**
+                     * The highest value taken.
+                     */
+                    max: number;
+                };
             };
             /**
              * The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.
@@ -31819,7 +31335,7 @@ export type EventPageResponse = {
                  */
                 active: boolean;
                 /**
-                 * Seeded configuration payload copied into a contest instance when the template is chosen.
+                 * The rules and entries-per-team limit a contest made from the template copies.
                  */
                 configuration: {
                     contestType: 'TIERED';
@@ -31835,59 +31351,6 @@ export type EventPageResponse = {
                      * Maximum entries a Squad may create. Null means unlimited.
                      */
                     maxEntriesPerSquad?: number | null;
-                    /**
-                     * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-                     */
-                    scoring?: {
-                        participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                        /**
-                         * Golf to-par total settings: what an unplayed round scores against par.
-                         */
-                        config: {
-                            /**
-                             * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                             */
-                            unplayedRoundToPar: number;
-                        };
-                    } | {
-                        participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                        /**
-                         * Finish-position points settings: the contest's points table and its "did not finish" value.
-                         */
-                        config: {
-                            /**
-                             * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                             */
-                            pointsTable: Array<number>;
-                            /**
-                             * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                             */
-                            didNotFinishPoints: number;
-                        };
-                    } | {
-                        participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                        /**
-                         * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                         */
-                        config: {
-                            /**
-                             * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                             */
-                            roundValues: Array<number>;
-                            /**
-                             * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                             */
-                            upsetBonus: {
-                                rule: 'SEED_DIFFERENCE';
-                                /**
-                                 * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                                 */
-                                multiplier: number;
-                            } | {
-                                rule: 'NONE';
-                            };
-                        };
-                    };
                 } | {
                     contestType: 'BUDGET_PICK';
                     /**
@@ -31902,59 +31365,6 @@ export type EventPageResponse = {
                      * Maximum entries a Squad may create. Null means unlimited.
                      */
                     maxEntriesPerSquad?: number | null;
-                    /**
-                     * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-                     */
-                    scoring?: {
-                        participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                        /**
-                         * Golf to-par total settings: what an unplayed round scores against par.
-                         */
-                        config: {
-                            /**
-                             * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                             */
-                            unplayedRoundToPar: number;
-                        };
-                    } | {
-                        participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                        /**
-                         * Finish-position points settings: the contest's points table and its "did not finish" value.
-                         */
-                        config: {
-                            /**
-                             * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                             */
-                            pointsTable: Array<number>;
-                            /**
-                             * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                             */
-                            didNotFinishPoints: number;
-                        };
-                    } | {
-                        participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                        /**
-                         * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                         */
-                        config: {
-                            /**
-                             * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                             */
-                            roundValues: Array<number>;
-                            /**
-                             * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                             */
-                            upsetBonus: {
-                                rule: 'SEED_DIFFERENCE';
-                                /**
-                                 * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                                 */
-                                multiplier: number;
-                            } | {
-                                rule: 'NONE';
-                            };
-                        };
-                    };
                 } | {
                     contestType: 'RANDOM_DRAW';
                     /**
@@ -31969,59 +31379,6 @@ export type EventPageResponse = {
                      * Maximum entries a Squad may create. Null means unlimited.
                      */
                     maxEntriesPerSquad?: number | null;
-                    /**
-                     * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-                     */
-                    scoring?: {
-                        participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                        /**
-                         * Golf to-par total settings: what an unplayed round scores against par.
-                         */
-                        config: {
-                            /**
-                             * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                             */
-                            unplayedRoundToPar: number;
-                        };
-                    } | {
-                        participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                        /**
-                         * Finish-position points settings: the contest's points table and its "did not finish" value.
-                         */
-                        config: {
-                            /**
-                             * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                             */
-                            pointsTable: Array<number>;
-                            /**
-                             * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                             */
-                            didNotFinishPoints: number;
-                        };
-                    } | {
-                        participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                        /**
-                         * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                         */
-                        config: {
-                            /**
-                             * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                             */
-                            roundValues: Array<number>;
-                            /**
-                             * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                             */
-                            upsetBonus: {
-                                rule: 'SEED_DIFFERENCE';
-                                /**
-                                 * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                                 */
-                                multiplier: number;
-                            } | {
-                                rule: 'NONE';
-                            };
-                        };
-                    };
                 } | {
                     contestType: 'PICK_EM';
                     /**
@@ -32036,59 +31393,6 @@ export type EventPageResponse = {
                      * Maximum entries a Squad may create. Null means unlimited.
                      */
                     maxEntriesPerSquad?: number | null;
-                    /**
-                     * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-                     */
-                    scoring?: {
-                        participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                        /**
-                         * Golf to-par total settings: what an unplayed round scores against par.
-                         */
-                        config: {
-                            /**
-                             * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                             */
-                            unplayedRoundToPar: number;
-                        };
-                    } | {
-                        participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                        /**
-                         * Finish-position points settings: the contest's points table and its "did not finish" value.
-                         */
-                        config: {
-                            /**
-                             * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                             */
-                            pointsTable: Array<number>;
-                            /**
-                             * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                             */
-                            didNotFinishPoints: number;
-                        };
-                    } | {
-                        participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                        /**
-                         * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                         */
-                        config: {
-                            /**
-                             * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                             */
-                            roundValues: Array<number>;
-                            /**
-                             * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                             */
-                            upsetBonus: {
-                                rule: 'SEED_DIFFERENCE';
-                                /**
-                                 * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                                 */
-                                multiplier: number;
-                            } | {
-                                rule: 'NONE';
-                            };
-                        };
-                    };
                 } | {
                     contestType: 'SQUARES';
                     /**
@@ -32099,59 +31403,6 @@ export type EventPageResponse = {
                      * Maximum entries a Squad may create. Null means unlimited.
                      */
                     maxEntriesPerSquad?: number | null;
-                    /**
-                     * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-                     */
-                    scoring?: {
-                        participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                        /**
-                         * Golf to-par total settings: what an unplayed round scores against par.
-                         */
-                        config: {
-                            /**
-                             * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                             */
-                            unplayedRoundToPar: number;
-                        };
-                    } | {
-                        participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                        /**
-                         * Finish-position points settings: the contest's points table and its "did not finish" value.
-                         */
-                        config: {
-                            /**
-                             * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                             */
-                            pointsTable: Array<number>;
-                            /**
-                             * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                             */
-                            didNotFinishPoints: number;
-                        };
-                    } | {
-                        participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                        /**
-                         * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                         */
-                        config: {
-                            /**
-                             * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                             */
-                            roundValues: Array<number>;
-                            /**
-                             * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                             */
-                            upsetBonus: {
-                                rule: 'SEED_DIFFERENCE';
-                                /**
-                                 * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                                 */
-                                multiplier: number;
-                            } | {
-                                rule: 'NONE';
-                            };
-                        };
-                    };
                 } | {
                     contestType: 'SURVIVOR';
                     /**
@@ -32166,118 +31417,12 @@ export type EventPageResponse = {
                      * Maximum entries a Squad may create. Null means unlimited.
                      */
                     maxEntriesPerSquad?: number | null;
-                    /**
-                     * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-                     */
-                    scoring?: {
-                        participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                        /**
-                         * Golf to-par total settings: what an unplayed round scores against par.
-                         */
-                        config: {
-                            /**
-                             * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                             */
-                            unplayedRoundToPar: number;
-                        };
-                    } | {
-                        participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                        /**
-                         * Finish-position points settings: the contest's points table and its "did not finish" value.
-                         */
-                        config: {
-                            /**
-                             * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                             */
-                            pointsTable: Array<number>;
-                            /**
-                             * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                             */
-                            didNotFinishPoints: number;
-                        };
-                    } | {
-                        participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                        /**
-                         * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                         */
-                        config: {
-                            /**
-                             * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                             */
-                            roundValues: Array<number>;
-                            /**
-                             * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                             */
-                            upsetBonus: {
-                                rule: 'SEED_DIFFERENCE';
-                                /**
-                                 * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                                 */
-                                multiplier: number;
-                            } | {
-                                rule: 'NONE';
-                            };
-                        };
-                    };
                 } | {
                     contestType: 'BRACKET';
                     /**
                      * Maximum entries a Squad may create. Null means unlimited.
                      */
                     maxEntriesPerSquad?: number | null;
-                    /**
-                     * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-                     */
-                    scoring?: {
-                        participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                        /**
-                         * Golf to-par total settings: what an unplayed round scores against par.
-                         */
-                        config: {
-                            /**
-                             * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                             */
-                            unplayedRoundToPar: number;
-                        };
-                    } | {
-                        participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                        /**
-                         * Finish-position points settings: the contest's points table and its "did not finish" value.
-                         */
-                        config: {
-                            /**
-                             * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                             */
-                            pointsTable: Array<number>;
-                            /**
-                             * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                             */
-                            didNotFinishPoints: number;
-                        };
-                    } | {
-                        participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                        /**
-                         * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                         */
-                        config: {
-                            /**
-                             * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                             */
-                            roundValues: Array<number>;
-                            /**
-                             * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                             */
-                            upsetBonus: {
-                                rule: 'SEED_DIFFERENCE';
-                                /**
-                                 * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                                 */
-                                multiplier: number;
-                            } | {
-                                rule: 'NONE';
-                            };
-                        };
-                    };
                 };
                 /**
                  * The bounds and defaults of the rules a contest from the template may set (#2107).
@@ -32303,6 +31448,164 @@ export type EventPageResponse = {
                      * The lives a survivor entry has when the rules leave them out.
                      */
                     livesDefault: number;
+                };
+                /**
+                 * How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition.
+                 */
+                scoring: {
+                    scoringDefinition: 'STROKES_TO_PAR_TOTAL';
+                    /**
+                     * To-par total settings: what an unplayed round scores against par.
+                     */
+                    settings: {
+                        /**
+                         * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
+                         */
+                        unplayedRoundToPar: number;
+                    };
+                } | {
+                    scoringDefinition: 'FINISH_POSITION_POINTS';
+                    /**
+                     * Finish-position points settings: what each place scores and the "did not finish" value.
+                     */
+                    settings: {
+                        /**
+                         * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
+                         */
+                        places: Array<{
+                            /**
+                             * The finishing place, 1 the winner.
+                             */
+                            place: number;
+                            /**
+                             * What that place scores.
+                             */
+                            points: number;
+                        }>;
+                        /**
+                         * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
+                         */
+                        didNotFinishPoints: number;
+                    };
+                } | {
+                    scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
+                    /**
+                     * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
+                     */
+                    settings: {
+                        /**
+                         * What a win in the contest's first covered round scores.
+                         */
+                        pointsPerWin: number;
+                        /**
+                         * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
+                         */
+                        roundMultiplier: number;
+                        /**
+                         * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+                         */
+                        upsetBonusPerSeed: number;
+                    };
+                } | {
+                    scoringDefinition: 'CORRECT_PICK';
+                } | {
+                    scoringDefinition: 'SQUARES_PERIOD_WIN';
+                };
+                /**
+                 * The bounds of each scoring setting a contest from the template may set (#2018).
+                 */
+                scoringBounds: {
+                    /**
+                     * The range of what an unplayed golf round scores against par.
+                     */
+                    unplayedRoundToPar: {
+                        /**
+                         * The lowest value taken.
+                         */
+                        min: number;
+                        /**
+                         * The highest value taken.
+                         */
+                        max: number;
+                    };
+                    /**
+                     * The range of how many finishing places score.
+                     */
+                    finishPlaces: {
+                        /**
+                         * The lowest value taken.
+                         */
+                        min: number;
+                        /**
+                         * The highest value taken.
+                         */
+                        max: number;
+                    };
+                    /**
+                     * The range of what one finishing place scores.
+                     */
+                    placePoints: {
+                        /**
+                         * The lowest value taken.
+                         */
+                        min: number;
+                        /**
+                         * The highest value taken.
+                         */
+                        max: number;
+                    };
+                    /**
+                     * The range of what a runner that did not finish scores.
+                     */
+                    didNotFinishPoints: {
+                        /**
+                         * The lowest value taken.
+                         */
+                        min: number;
+                        /**
+                         * The highest value taken.
+                         */
+                        max: number;
+                    };
+                    /**
+                     * The range of what a win in the first covered round scores.
+                     */
+                    pointsPerWin: {
+                        /**
+                         * The lowest value taken.
+                         */
+                        min: number;
+                        /**
+                         * The highest value taken.
+                         */
+                        max: number;
+                    };
+                    /**
+                     * The range of what each later round multiplies a win by.
+                     */
+                    roundMultiplier: {
+                        /**
+                         * The lowest value taken.
+                         */
+                        min: number;
+                        /**
+                         * The highest value taken.
+                         */
+                        max: number;
+                    };
+                    /**
+                     * The range of what each seed of difference adds to an upset.
+                     */
+                    upsetBonusPerSeed: {
+                        /**
+                         * The lowest value taken.
+                         */
+                        min: number;
+                        /**
+                         * The highest value taken.
+                         */
+                        max: number;
+                    };
                 };
                 /**
                  * The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.
@@ -32558,7 +31861,7 @@ export type EventPageListResponse = {
                  */
                 active: boolean;
                 /**
-                 * Seeded configuration payload copied into a contest instance when the template is chosen.
+                 * The rules and entries-per-team limit a contest made from the template copies.
                  */
                 configuration: {
                     contestType: 'TIERED';
@@ -32574,59 +31877,6 @@ export type EventPageListResponse = {
                      * Maximum entries a Squad may create. Null means unlimited.
                      */
                     maxEntriesPerSquad?: number | null;
-                    /**
-                     * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-                     */
-                    scoring?: {
-                        participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                        /**
-                         * Golf to-par total settings: what an unplayed round scores against par.
-                         */
-                        config: {
-                            /**
-                             * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                             */
-                            unplayedRoundToPar: number;
-                        };
-                    } | {
-                        participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                        /**
-                         * Finish-position points settings: the contest's points table and its "did not finish" value.
-                         */
-                        config: {
-                            /**
-                             * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                             */
-                            pointsTable: Array<number>;
-                            /**
-                             * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                             */
-                            didNotFinishPoints: number;
-                        };
-                    } | {
-                        participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                        /**
-                         * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                         */
-                        config: {
-                            /**
-                             * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                             */
-                            roundValues: Array<number>;
-                            /**
-                             * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                             */
-                            upsetBonus: {
-                                rule: 'SEED_DIFFERENCE';
-                                /**
-                                 * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                                 */
-                                multiplier: number;
-                            } | {
-                                rule: 'NONE';
-                            };
-                        };
-                    };
                 } | {
                     contestType: 'BUDGET_PICK';
                     /**
@@ -32641,59 +31891,6 @@ export type EventPageListResponse = {
                      * Maximum entries a Squad may create. Null means unlimited.
                      */
                     maxEntriesPerSquad?: number | null;
-                    /**
-                     * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-                     */
-                    scoring?: {
-                        participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                        /**
-                         * Golf to-par total settings: what an unplayed round scores against par.
-                         */
-                        config: {
-                            /**
-                             * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                             */
-                            unplayedRoundToPar: number;
-                        };
-                    } | {
-                        participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                        /**
-                         * Finish-position points settings: the contest's points table and its "did not finish" value.
-                         */
-                        config: {
-                            /**
-                             * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                             */
-                            pointsTable: Array<number>;
-                            /**
-                             * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                             */
-                            didNotFinishPoints: number;
-                        };
-                    } | {
-                        participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                        /**
-                         * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                         */
-                        config: {
-                            /**
-                             * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                             */
-                            roundValues: Array<number>;
-                            /**
-                             * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                             */
-                            upsetBonus: {
-                                rule: 'SEED_DIFFERENCE';
-                                /**
-                                 * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                                 */
-                                multiplier: number;
-                            } | {
-                                rule: 'NONE';
-                            };
-                        };
-                    };
                 } | {
                     contestType: 'RANDOM_DRAW';
                     /**
@@ -32708,59 +31905,6 @@ export type EventPageListResponse = {
                      * Maximum entries a Squad may create. Null means unlimited.
                      */
                     maxEntriesPerSquad?: number | null;
-                    /**
-                     * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-                     */
-                    scoring?: {
-                        participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                        /**
-                         * Golf to-par total settings: what an unplayed round scores against par.
-                         */
-                        config: {
-                            /**
-                             * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                             */
-                            unplayedRoundToPar: number;
-                        };
-                    } | {
-                        participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                        /**
-                         * Finish-position points settings: the contest's points table and its "did not finish" value.
-                         */
-                        config: {
-                            /**
-                             * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                             */
-                            pointsTable: Array<number>;
-                            /**
-                             * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                             */
-                            didNotFinishPoints: number;
-                        };
-                    } | {
-                        participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                        /**
-                         * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                         */
-                        config: {
-                            /**
-                             * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                             */
-                            roundValues: Array<number>;
-                            /**
-                             * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                             */
-                            upsetBonus: {
-                                rule: 'SEED_DIFFERENCE';
-                                /**
-                                 * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                                 */
-                                multiplier: number;
-                            } | {
-                                rule: 'NONE';
-                            };
-                        };
-                    };
                 } | {
                     contestType: 'PICK_EM';
                     /**
@@ -32775,59 +31919,6 @@ export type EventPageListResponse = {
                      * Maximum entries a Squad may create. Null means unlimited.
                      */
                     maxEntriesPerSquad?: number | null;
-                    /**
-                     * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-                     */
-                    scoring?: {
-                        participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                        /**
-                         * Golf to-par total settings: what an unplayed round scores against par.
-                         */
-                        config: {
-                            /**
-                             * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                             */
-                            unplayedRoundToPar: number;
-                        };
-                    } | {
-                        participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                        /**
-                         * Finish-position points settings: the contest's points table and its "did not finish" value.
-                         */
-                        config: {
-                            /**
-                             * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                             */
-                            pointsTable: Array<number>;
-                            /**
-                             * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                             */
-                            didNotFinishPoints: number;
-                        };
-                    } | {
-                        participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                        /**
-                         * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                         */
-                        config: {
-                            /**
-                             * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                             */
-                            roundValues: Array<number>;
-                            /**
-                             * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                             */
-                            upsetBonus: {
-                                rule: 'SEED_DIFFERENCE';
-                                /**
-                                 * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                                 */
-                                multiplier: number;
-                            } | {
-                                rule: 'NONE';
-                            };
-                        };
-                    };
                 } | {
                     contestType: 'SQUARES';
                     /**
@@ -32838,59 +31929,6 @@ export type EventPageListResponse = {
                      * Maximum entries a Squad may create. Null means unlimited.
                      */
                     maxEntriesPerSquad?: number | null;
-                    /**
-                     * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-                     */
-                    scoring?: {
-                        participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                        /**
-                         * Golf to-par total settings: what an unplayed round scores against par.
-                         */
-                        config: {
-                            /**
-                             * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                             */
-                            unplayedRoundToPar: number;
-                        };
-                    } | {
-                        participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                        /**
-                         * Finish-position points settings: the contest's points table and its "did not finish" value.
-                         */
-                        config: {
-                            /**
-                             * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                             */
-                            pointsTable: Array<number>;
-                            /**
-                             * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                             */
-                            didNotFinishPoints: number;
-                        };
-                    } | {
-                        participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                        /**
-                         * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                         */
-                        config: {
-                            /**
-                             * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                             */
-                            roundValues: Array<number>;
-                            /**
-                             * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                             */
-                            upsetBonus: {
-                                rule: 'SEED_DIFFERENCE';
-                                /**
-                                 * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                                 */
-                                multiplier: number;
-                            } | {
-                                rule: 'NONE';
-                            };
-                        };
-                    };
                 } | {
                     contestType: 'SURVIVOR';
                     /**
@@ -32905,118 +31943,12 @@ export type EventPageListResponse = {
                      * Maximum entries a Squad may create. Null means unlimited.
                      */
                     maxEntriesPerSquad?: number | null;
-                    /**
-                     * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-                     */
-                    scoring?: {
-                        participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                        /**
-                         * Golf to-par total settings: what an unplayed round scores against par.
-                         */
-                        config: {
-                            /**
-                             * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                             */
-                            unplayedRoundToPar: number;
-                        };
-                    } | {
-                        participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                        /**
-                         * Finish-position points settings: the contest's points table and its "did not finish" value.
-                         */
-                        config: {
-                            /**
-                             * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                             */
-                            pointsTable: Array<number>;
-                            /**
-                             * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                             */
-                            didNotFinishPoints: number;
-                        };
-                    } | {
-                        participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                        /**
-                         * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                         */
-                        config: {
-                            /**
-                             * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                             */
-                            roundValues: Array<number>;
-                            /**
-                             * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                             */
-                            upsetBonus: {
-                                rule: 'SEED_DIFFERENCE';
-                                /**
-                                 * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                                 */
-                                multiplier: number;
-                            } | {
-                                rule: 'NONE';
-                            };
-                        };
-                    };
                 } | {
                     contestType: 'BRACKET';
                     /**
                      * Maximum entries a Squad may create. Null means unlimited.
                      */
                     maxEntriesPerSquad?: number | null;
-                    /**
-                     * The contest's scoring definition and its settings (a finish-position contest's points table, a golf contest's unplayed-round score). Omitted on create, the template's preset applies; with no template preset either, the create is refused with CONTEST_SCORING_SETTINGS_REQUIRED, since the server picks no settings. Omitted on a rules change, the contest keeps its scoring.
-                     */
-                    scoring?: {
-                        participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL';
-                        /**
-                         * Golf to-par total settings: what an unplayed round scores against par.
-                         */
-                        config: {
-                            /**
-                             * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                             */
-                            unplayedRoundToPar: number;
-                        };
-                    } | {
-                        participantScoringDefinitionId: 'FINISH_POSITION_POINTS';
-                        /**
-                         * Finish-position points settings: the contest's points table and its "did not finish" value.
-                         */
-                        config: {
-                            /**
-                             * Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most 50 places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].
-                             */
-                            pointsTable: Array<number>;
-                            /**
-                             * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                             */
-                            didNotFinishPoints: number;
-                        };
-                    } | {
-                        participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS';
-                        /**
-                         * Knockout round-points settings: the value of a win in each round and the upset bonus.
-                         */
-                        config: {
-                            /**
-                             * Points for a win in each round, round 1 first, one value per round of the event (at most 8). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.
-                             */
-                            roundValues: Array<number>;
-                            /**
-                             * The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field's worst seed.
-                             */
-                            upsetBonus: {
-                                rule: 'SEED_DIFFERENCE';
-                                /**
-                                 * What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.
-                                 */
-                                multiplier: number;
-                            } | {
-                                rule: 'NONE';
-                            };
-                        };
-                    };
                 };
                 /**
                  * The bounds and defaults of the rules a contest from the template may set (#2107).
@@ -33042,6 +31974,164 @@ export type EventPageListResponse = {
                      * The lives a survivor entry has when the rules leave them out.
                      */
                     livesDefault: number;
+                };
+                /**
+                 * How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition.
+                 */
+                scoring: {
+                    scoringDefinition: 'STROKES_TO_PAR_TOTAL';
+                    /**
+                     * To-par total settings: what an unplayed round scores against par.
+                     */
+                    settings: {
+                        /**
+                         * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
+                         */
+                        unplayedRoundToPar: number;
+                    };
+                } | {
+                    scoringDefinition: 'FINISH_POSITION_POINTS';
+                    /**
+                     * Finish-position points settings: what each place scores and the "did not finish" value.
+                     */
+                    settings: {
+                        /**
+                         * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
+                         */
+                        places: Array<{
+                            /**
+                             * The finishing place, 1 the winner.
+                             */
+                            place: number;
+                            /**
+                             * What that place scores.
+                             */
+                            points: number;
+                        }>;
+                        /**
+                         * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
+                         */
+                        didNotFinishPoints: number;
+                    };
+                } | {
+                    scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
+                    /**
+                     * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
+                     */
+                    settings: {
+                        /**
+                         * What a win in the contest's first covered round scores.
+                         */
+                        pointsPerWin: number;
+                        /**
+                         * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
+                         */
+                        roundMultiplier: number;
+                        /**
+                         * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+                         */
+                        upsetBonusPerSeed: number;
+                    };
+                } | {
+                    scoringDefinition: 'CORRECT_PICK';
+                } | {
+                    scoringDefinition: 'SQUARES_PERIOD_WIN';
+                };
+                /**
+                 * The bounds of each scoring setting a contest from the template may set (#2018).
+                 */
+                scoringBounds: {
+                    /**
+                     * The range of what an unplayed golf round scores against par.
+                     */
+                    unplayedRoundToPar: {
+                        /**
+                         * The lowest value taken.
+                         */
+                        min: number;
+                        /**
+                         * The highest value taken.
+                         */
+                        max: number;
+                    };
+                    /**
+                     * The range of how many finishing places score.
+                     */
+                    finishPlaces: {
+                        /**
+                         * The lowest value taken.
+                         */
+                        min: number;
+                        /**
+                         * The highest value taken.
+                         */
+                        max: number;
+                    };
+                    /**
+                     * The range of what one finishing place scores.
+                     */
+                    placePoints: {
+                        /**
+                         * The lowest value taken.
+                         */
+                        min: number;
+                        /**
+                         * The highest value taken.
+                         */
+                        max: number;
+                    };
+                    /**
+                     * The range of what a runner that did not finish scores.
+                     */
+                    didNotFinishPoints: {
+                        /**
+                         * The lowest value taken.
+                         */
+                        min: number;
+                        /**
+                         * The highest value taken.
+                         */
+                        max: number;
+                    };
+                    /**
+                     * The range of what a win in the first covered round scores.
+                     */
+                    pointsPerWin: {
+                        /**
+                         * The lowest value taken.
+                         */
+                        min: number;
+                        /**
+                         * The highest value taken.
+                         */
+                        max: number;
+                    };
+                    /**
+                     * The range of what each later round multiplies a win by.
+                     */
+                    roundMultiplier: {
+                        /**
+                         * The lowest value taken.
+                         */
+                        min: number;
+                        /**
+                         * The highest value taken.
+                         */
+                        max: number;
+                    };
+                    /**
+                     * The range of what each seed of difference adds to an upset.
+                     */
+                    upsetBonusPerSeed: {
+                        /**
+                         * The lowest value taken.
+                         */
+                        min: number;
+                        /**
+                         * The highest value taken.
+                         */
+                        max: number;
+                    };
                 };
                 /**
                  * The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.
@@ -36574,7 +35664,7 @@ export type ProviderSyncFindingDto = {
     /**
      * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
      */
-    kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'EVENT_FORMAT_NOT_SCORED';
+    kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED';
     /**
      * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
      */
@@ -36760,7 +35850,7 @@ export type ProviderSyncFindingListResponse = {
         /**
          * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
          */
-        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'EVENT_FORMAT_NOT_SCORED';
+        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED';
         /**
          * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
          */
@@ -36881,7 +35971,7 @@ export type ProviderSyncFindingResponse = {
         /**
          * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
          */
-        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'EVENT_FORMAT_NOT_SCORED';
+        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED';
         /**
          * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
          */
@@ -40910,7 +40000,7 @@ export type SetContestCoverageErrors = {
      */
     409: ErrorEnvelope;
     /**
-     * SPORT_EVENT_NOT_RELEASED or SPORT_EVENT_FIELD_NOT_LOADED — an event contests cannot be built on yet. CONTEST_FIRST_GAME_STARTED or CONTEST_SQUARES_GAME_STARTED — its cutoff has passed: the event has started, or the squares game has kicked off. CONTEST_EVENTS_LEAGUE_MISMATCH — an event from another sport league. CONTEST_EVENTS_SEASON_MISMATCH — an event of another Season than the contest's, fixed at creation. CONTEST_COVERAGE_NO_LISTED_SLOT, CONTEST_COVERAGE_SLOT_NOT_CHOSEN or CONTEST_COVERAGE_SLOT_NOT_COVERABLE — the events and starting slot do not give the template a slot to cover, as at create. CONTEST_DRAW_SINGLE_EVENT, CONTEST_BRACKET_SINGLE_EVENT or CONTEST_SQUARES_SINGLE_EVENT — a one-event contest given more. CONTEST_TIER_FIELD_OUT_OF_RANGE or CONTEST_SCORING_ROUNDS_MISMATCH — the rules do not fit the new event. CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED or CONTEST_EVENT_SPREAD_MISSING — a week that cannot be picked under the pick'em rules.
+     * SPORT_EVENT_NOT_RELEASED or SPORT_EVENT_FIELD_NOT_LOADED — an event contests cannot be built on yet. CONTEST_FIRST_GAME_STARTED or CONTEST_SQUARES_GAME_STARTED — its cutoff has passed: the event has started, or the squares game has kicked off. CONTEST_EVENTS_LEAGUE_MISMATCH — an event from another sport league. CONTEST_EVENTS_SEASON_MISMATCH — an event of another Season than the contest's, fixed at creation. CONTEST_COVERAGE_NO_LISTED_SLOT, CONTEST_COVERAGE_SLOT_NOT_CHOSEN or CONTEST_COVERAGE_SLOT_NOT_COVERABLE — the events and starting slot do not give the template a slot to cover, as at create. CONTEST_DRAW_SINGLE_EVENT, CONTEST_BRACKET_SINGLE_EVENT or CONTEST_SQUARES_SINGLE_EVENT — a one-event contest given more. CONTEST_TIER_FIELD_OUT_OF_RANGE — the rules do not fit the new event. CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED or CONTEST_EVENT_SPREAD_MISSING — a week that cannot be picked under the pick'em rules.
      */
     422: ErrorEnvelope;
 };
@@ -41218,7 +40308,7 @@ export type GetContestLeaderboardData = {
 
 export type GetContestLeaderboardErrors = {
     /**
-     * CONTEST_FORMAT_MISMATCH (a prediction contest: a bracket, a pick'em pool and a survivor pool have their own leaderboards, getBracketLeaderboard, getPickEmLeaderboard and getSurvivorLeaderboard), CONTEST_EVENT_NOT_IN_CONTEST (the asked-for event is not one the contest covers), CONTEST_LEADERBOARD_PICKS_HIDDEN (no event's picks are revealed yet, or not the asked-for one's), _EVENT_REQUIRED, _COUNTING_RULE_MISSING, _SCORING_RULE_MISSING (the configuration carries no participant scoring rule), _SCORING_DEFINITION_UNKNOWN (its rule names a definition the registry does not know) or _SCORING_SETTINGS_INVALID (its rule's settings are not valid for that definition).
+     * CONTEST_FORMAT_MISMATCH (a prediction contest: a bracket, a pick'em pool and a survivor pool have their own leaderboards, getBracketLeaderboard, getPickEmLeaderboard and getSurvivorLeaderboard), CONTEST_EVENT_NOT_IN_CONTEST (the asked-for event is not one the contest covers), CONTEST_LEADERBOARD_PICKS_HIDDEN (no event's picks are revealed yet, or not the asked-for one's), _EVENT_REQUIRED, _COUNTING_RULE_MISSING, _SCORING_MISSING (the contest has no configuration to score by) or _SCORING_MISMATCH (its scoring definition scores no participant).
      */
     400: ErrorEnvelope;
     /**
@@ -41257,7 +40347,7 @@ export type GetBracketLeaderboardData = {
 
 export type GetBracketLeaderboardErrors = {
     /**
-     * CONTEST_FORMAT_MISMATCH (not a bracket contest), CONTEST_LEADERBOARD_PICKS_HIDDEN (the event has not started), or CONTEST_LEADERBOARD_SCORING_RULE_MISSING, _SCORING_DEFINITION_UNKNOWN (its rule is not knockout round points) or _SCORING_SETTINGS_INVALID.
+     * CONTEST_FORMAT_MISMATCH (not a bracket contest), CONTEST_LEADERBOARD_PICKS_HIDDEN (the event has not started), CONTEST_LEADERBOARD_SCORING_MISSING (no configuration to score by) or _SCORING_MISMATCH (its scoring is not knockout round points).
      */
     400: ErrorEnvelope;
     /**

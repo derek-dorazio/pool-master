@@ -15,7 +15,6 @@ import {
   PrismaContestEntryRepository,
   PrismaContestRepository,
   PrismaLeagueMembershipRepository,
-  PrismaParticipantContestScoringRuleRepository,
   PrismaParticipantRepository,
   PrismaSportEventRoundMatchRepository,
   PrismaSportEventParticipantRepository,
@@ -79,7 +78,6 @@ export function createPredictionService(
   return new PredictionService({
     contests: new PrismaContestRepository(prisma),
     configurations: new PrismaContestConfigurationRepository(prisma),
-    scoringRules: new PrismaParticipantContestScoringRuleRepository(prisma),
     entries: new PrismaContestEntryRepository(prisma),
     squadMemberships: new PrismaSquadMembershipRepository(prisma),
     sportEvents: new PrismaSportEventRepository(prisma),

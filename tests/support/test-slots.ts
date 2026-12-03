@@ -200,7 +200,7 @@ export async function linkTestSlot(
  * the league's cascade cannot take them: they go first, slots before competitions before phases (as the API's delete does).
  */
 export async function deleteTestSportLeagues(
-  prisma: Pick<PrismaClient, 'sportLeague' | 'sportLeagueSeasonPhase' | 'sportLeagueSeasonCompetition' | 'sportLeagueSeasonCompetitionSlot' | 'contestConfigTemplate' | 'contest' | 'contestConfiguration' | 'participantContestScoringRule' | 'cup'>,
+  prisma: Pick<PrismaClient, 'sportLeague' | 'sportLeagueSeasonPhase' | 'sportLeagueSeasonCompetition' | 'sportLeagueSeasonCompetitionSlot' | 'contestConfigTemplate' | 'contest' | 'contestConfiguration' | 'cup'>,
   sportLeagueIds: readonly string[],
 ): Promise<void> {
   const ids = [...sportLeagueIds];
@@ -210,8 +210,7 @@ export async function deleteTestSportLeagues(
     where: { OR: [{ sportLeagueSeason: { sportLeagueId: { in: ids } } }, { configuration: { template: { sportLeagueId: { in: ids } } } }] },
     select: { id: true },
   })).map(({ id }) => id);
-  // A contest's own configuration, and that configuration's scoring rules, restrict its delete.
-  await prisma.participantContestScoringRule.deleteMany({ where: { contestConfiguration: { contestId: { in: contestIds } } } });
+  // A contest's own configuration restricts its delete.
   await prisma.contestConfiguration.deleteMany({ where: { contestId: { in: contestIds } } });
   await prisma.contest.deleteMany({ where: { id: { in: contestIds } } });
   await prisma.cup.deleteMany({ where: { sportLeagueId: { in: ids } } });

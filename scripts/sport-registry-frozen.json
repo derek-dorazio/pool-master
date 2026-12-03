@@ -29,7 +29,6 @@
   "export:sport-vocabulary.ts:sportVocabulary",
   "export:tennis.ts:tennisSportDefinition",
   "field:name",
-  "field:scoringDefinitions",
   "field:contestTypes",
   "field:sport"
 ]

@@ -37,7 +37,8 @@ const FIELD: ReadonlyArray<{ name: string; seed: number }> = [
   { name: 'Texas', seed: 16 },
 ];
 const TOURNAMENT_START = '2099-03-19T16:00:00.000Z';
-const ROUND_VALUES = '1, 2';
+/** A correct pick scores 1 in the first round, doubling each round after: 1, then 2. */
+const SCORING = { pointsPerWin: '1', roundMultiplier: '2' };
 const TIEBREAKER = 141;
 
 
@@ -239,7 +240,8 @@ test('act 2: a new commissioner creates a Bracket contest on the tournament with
     await expect(page.getByTestId('contest-format-BRACKET')).toBeChecked();
     await expect(page.getByTestId('contest-bracket-rules')).toBeVisible();
     await expect(startFrom.locator('[aria-checked="true"]')).toHaveCount(1);
-    await page.getByTestId('contest-scoring-round-values').fill(ROUND_VALUES);
+    await page.getByTestId('contest-scoring-points-per-win').fill(SCORING.pointsPerWin);
+    await page.getByTestId('contest-scoring-round-multiplier').fill(SCORING.roundMultiplier);
     await page.getByTestId('contest-name').fill(run.contestName);
   });
 

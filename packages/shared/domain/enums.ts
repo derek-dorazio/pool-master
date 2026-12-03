@@ -744,6 +744,30 @@ export const TiebreakerKindOrder = explicitOrder<TiebreakerKind>({
 });
 
 /**
+ * How a contest scores its picks (#2018), one per contest or template scoring configuration.
+ * STROKES_TO_PAR_TOTAL: a golfer's total against par. FINISH_POSITION_POINTS: points by finishing
+ * place. KNOCKOUT_ROUND_POINTS: points for each knockout round a team wins (a bracket's correct
+ * picks too). CORRECT_PICK: a pick'em's or survivor's correct pick. SQUARES_PERIOD_WIN: a squares
+ * box winning a period. Mirrors `PrismaScoringDefinition`.
+ */
+export const ScoringDefinition = {
+  STROKES_TO_PAR_TOTAL: 'STROKES_TO_PAR_TOTAL',
+  FINISH_POSITION_POINTS: 'FINISH_POSITION_POINTS',
+  KNOCKOUT_ROUND_POINTS: 'KNOCKOUT_ROUND_POINTS',
+  CORRECT_PICK: 'CORRECT_PICK',
+  SQUARES_PERIOD_WIN: 'SQUARES_PERIOD_WIN',
+} as const;
+export type ScoringDefinition = (typeof ScoringDefinition)[keyof typeof ScoringDefinition];
+/** The roster definitions first, golf's, racing's, then knockout's, then the prediction and squares contests'. */
+export const ScoringDefinitionOrder = explicitOrder<ScoringDefinition>({
+  STROKES_TO_PAR_TOTAL: 0,
+  FINISH_POSITION_POINTS: 1,
+  KNOCKOUT_ROUND_POINTS: 2,
+  CORRECT_PICK: 3,
+  SQUARES_PERIOD_WIN: 4,
+});
+
+/**
  * How a pick'em contest is played (#716). STRAIGHT_UP: pick the winner of every game.
  * CONFIDENCE: also rank the week's picks, giving each game a value from 1 to the number of
  * games, each used once; the most confident pick carries the highest.
@@ -1536,6 +1560,19 @@ export const ProviderSyncFindingKind = {
    * unscored format.
    */
   EVENT_FORMAT_NOT_SCORED: 'EVENT_FORMAT_NOT_SCORED',
+  /**
+   * An event an OPEN or ACTIVE contest covers whose provider's feed no longer lists it, before it
+   * starts (#2431): a tournament the provider dropped from its schedule, so its contests would
+   * wait on scores that never come. Root admins only, as an ERROR: no commissioner or member is
+   * told. Raised by the events sync, for every synced league whose events hold the provider's id.
+   * Subject: league, Provider, the event and the provider's id for it. It resolves once the feed
+   * lists the event again, or no open or live contest covers it any more, or it is completed or
+   * cancelled. No sync resolves it once the event has started (a dropped event's start passes
+   * with no feed to move it on): a root admin cancels the event or waives the finding. A listing
+   * with no event at all raises one for the Season instead (no event, the Season's provider id), so
+   * an outage that empties the feed raises one ERROR rather than one per event.
+   */
+  COVERED_EVENT_UNLISTED: 'COVERED_EVENT_UNLISTED',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');

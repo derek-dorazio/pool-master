@@ -296,7 +296,7 @@ test('act 2: a new commissioner creates a tiered racing contest on the race with
     await page.getByTestId('contest-tiered-picks-per-tier').fill('1');
     await page.getByTestId('contest-tiered-counted-scores').fill('5');
     await page.getByTestId('contest-scoring-did-not-finish-points').fill('0');
-    await page.getByTestId('contest-scoring-points-table').fill(POINTS_TABLE.join(', '));
+    await page.getByTestId('contest-scoring-place-points').fill(POINTS_TABLE.join(', '));
     await page.getByTestId('contest-name').fill(run.contestName);
     const created = await submitAndRead<{ contest: { id: string; sport?: string | null } }>(
       page,

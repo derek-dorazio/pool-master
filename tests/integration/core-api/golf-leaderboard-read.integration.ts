@@ -18,7 +18,7 @@ import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { oneEventSlotId } from '../../support/test-slots';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate, standingSlotOfEventRow } from '../../support/contest-rows';
-import { templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { newScoringConfigurationId, scoreContestByCorrectPick } from '../../support/scoring-configuration';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -154,17 +154,13 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
     });
     await prisma.contestConfiguration.create({
       data: {
-        scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
+        scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }),
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
         configJson: {
           contestType: 'TIERED',
           picksPerTier: 1,
           countedScores: 2,
-        },
-        // Every configuration carries its scoring rule (#246); there is no golf fallback.
-        participantScoringRules: {
-          create: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 1, config: { unplayedRoundToPar: 8 } },
         },
       },
     });
@@ -205,7 +201,7 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
 
     expect(response.statusCode).toBe(200);
     const parsed = ContestLeaderboardResponseSchema.parse(response.json());
-    expect(parsed.scoringDefinitionId).toBe('GOLF_RELATIVE_TO_PAR_TOTAL');
+    expect(parsed.scoringDefinitionId).toBe('STROKES_TO_PAR_TOTAL');
     expect(parsed.sport).toBe(Sport.GOLF);
     expect(parsed.entries.map((entry) => [entry.entryId, entry.totalScore, entry.position])).toEqual([
       [entryTwo.id, -9, 1],
@@ -290,10 +286,8 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
     expect(settled.countingRule.count).toBe(2);
     expect(settled.asOf).toBe(settledAt.toISOString());
 
-    // #246 — no fallback: a configuration without a scoring rule is refused with its own code.
-    await prisma.participantContestScoringRule.deleteMany({
-      where: { contestConfiguration: { contestId: contest.id } },
-    });
+    // #246 — no fallback: a configuration scoring no participant is refused with its own code.
+    await scoreContestByCorrectPick(prisma, contest.id);
     passReadCacheTtl();
     await forgetStoredLeaderboards(prisma);
     const noRuleResponse = await getApp().inject({
@@ -302,7 +296,7 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
       headers: owner.headers,
     });
     expect(noRuleResponse.statusCode).toBe(400);
-    expect(noRuleResponse.json<ErrorEnvelope>().error.code).toBe('CONTEST_LEADERBOARD_SCORING_RULE_MISSING');
+    expect(noRuleResponse.json<ErrorEnvelope>().error.code).toBe('CONTEST_LEADERBOARD_SCORING_MISMATCH');
   });
 });
 

@@ -16,7 +16,7 @@ import type {
   SportLeagueSyncDto,
 } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
-import { RULES_LIMITS } from '@/test/rules-bounds';
+import { RULES_LIMITS, SCORING_BOUNDS } from '@/test/rules-bounds';
 import { LeagueActivityTab } from './league-activity-tab';
 import { LeagueContestTemplatesTab } from './league-contest-templates-tab';
 import { LeagueEventsTab } from './league-events-tab';
@@ -202,6 +202,8 @@ function template(overrides: Partial<ContestConfigTemplateDto> = {}): ContestCon
     active: true,
     configuration: {} as ContestConfigTemplateDto['configuration'],
     rulesLimits: RULES_LIMITS,
+    scoring: { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } },
+    scoringBounds: SCORING_BOUNDS,
     ...overrides,
   };
 }

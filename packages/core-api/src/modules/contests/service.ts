@@ -24,7 +24,6 @@ import type {
   SportEventParticipantRepository,
   LeagueMembershipRepository,
   LeagueRepository,
-  ParticipantContestScoringRuleRepository,
   ParticipantRepository,
   SportEventRoundMatchRepository,
   SportEventRepository,
@@ -230,7 +229,6 @@ function createNoopLogger(): LifecycleLogger {
 export interface ContestServiceDeps {
   contests: ContestRepository;
   configurations: ContestConfigurationRepository;
-  scoringRules: ParticipantContestScoringRuleRepository;
   entries: ContestEntryRepository;
   picks: ContestEntryPickRepository;
   predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent' | 'findByEntriesAndEvents'>;
@@ -1190,8 +1188,8 @@ export class ContestService {
     } catch (error) {
       if (!(error instanceof BracketScoringUnavailableError)) throw error;
       this.logger.error({ contestId, reason: error.reason }, 'bracket leaderboard refused: the contest cannot be scored');
-      // A rule naming another definition than knockout round points is one a bracket does not know.
-      const refusal = LEADERBOARD_SCORING_REFUSALS[error.reason === 'NOT_KNOCKOUT_ROUND_POINTS' ? 'DEFINITION_UNKNOWN' : error.reason];
+      // A contest scored by another definition than knockout round points is one a bracket does not rank.
+      const refusal = LEADERBOARD_SCORING_REFUSALS[error.reason === 'NOT_KNOCKOUT_ROUND_POINTS' ? 'NOT_PARTICIPANT_SCORED' : error.reason];
       throw new ContestOperationError(refusal.message, refusal.code);
     }
     const frozen = contest.status === ContestStatus.COMPLETED
@@ -2219,19 +2217,15 @@ export class ContestNotFoundError extends Error {
   }
 }
 
-/** Why a leaderboard cannot be ranked under the contest's scoring rule, as the 400 it answers. */
+/** Why a leaderboard cannot be ranked under the contest's scoring, as the 400 it answers. */
 const LEADERBOARD_SCORING_REFUSALS: Readonly<Record<ContestScoringResolutionFailure, { message: string; code: ApiErrorCode }>> = {
-  RULE_MISSING: {
-    message: 'The leaderboard requires the contest configuration to carry a participant scoring rule.',
-    code: 'CONTEST_LEADERBOARD_SCORING_RULE_MISSING',
+  CONFIGURATION_MISSING: {
+    message: 'The leaderboard requires the contest to have a configuration and its scoring.',
+    code: 'CONTEST_LEADERBOARD_SCORING_MISSING',
   },
-  DEFINITION_UNKNOWN: {
-    message: 'The leaderboard requires a participant scoring rule with a known scoring definition.',
-    code: 'CONTEST_LEADERBOARD_SCORING_DEFINITION_UNKNOWN',
-  },
-  SETTINGS_INVALID: {
-    message: 'The leaderboard requires the participant scoring rule\'s settings to be valid for its scoring definition.',
-    code: 'CONTEST_LEADERBOARD_SCORING_SETTINGS_INVALID',
+  NOT_PARTICIPANT_SCORED: {
+    message: 'The leaderboard requires the contest to be scored by a scoring definition this leaderboard ranks.',
+    code: 'CONTEST_LEADERBOARD_SCORING_MISMATCH',
   },
 };
 

@@ -233,6 +233,14 @@ export interface ProviderSeasonImport {
   changedAfterCompleted: Array<{ sportEventId: string; seasonSlotId: string }>;
 }
 
+/** A covered event its feed no longer lists (#2431), by our id and the provider's, and whether it has started. */
+export interface CoveredEventUnlisted {
+  sportEventId: string;
+  externalId: string;
+  name: string;
+  started: boolean;
+}
+
 /** One synced event whose details its provider changed, and which details (#1727). */
 export interface ProviderEventDetailsChange {
   sportEventId: string;
@@ -767,6 +775,30 @@ export class SportEventService {
       );
     }
     return changes;
+  }
+
+  /**
+   * The Season's events an OPEN or ACTIVE contest covers whose id at the league's selected provider
+   * mapping its feed's slate no longer lists (#2431), each with whether it has started: under way,
+   * or its start passed. Only ids that name one of our events are compared, so a slate's events,
+   * found by their slots and holding no id of their own (#2338), are never among them. One read.
+   */
+  async findCoveredEventsUnlisted(input: {
+    sportLeagueSeasonId: string;
+    sportLeagueProviderMappingId: string;
+    providerEvents: ReadonlyArray<{ externalId: string; idKind: ProviderEventIdKind }>;
+  }): Promise<CoveredEventUnlisted[]> {
+    const listed = new Set(eventIdsOf(input.providerEvents));
+    const covered = await this.deps.sportEvents.findCoveredAtProvider({ sportLeagueSeasonId: input.sportLeagueSeasonId, sportLeagueProviderMappingId: input.sportLeagueProviderMappingId });
+    const now = this.now();
+    return covered
+      .filter((event) => !listed.has(event.externalId))
+      .map((event) => ({
+        sportEventId: event.sportEventId,
+        externalId: event.externalId,
+        name: event.name,
+        started: event.status === SportEventStatus.IN_PROGRESS || event.startDate.getTime() <= now.getTime(),
+      }));
   }
 
   /**

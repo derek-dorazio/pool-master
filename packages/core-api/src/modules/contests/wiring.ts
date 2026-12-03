@@ -17,7 +17,6 @@ import {
   PrismaContestRepository,
   PrismaLeagueMembershipRepository,
   PrismaLeagueRepository,
-  PrismaParticipantContestScoringRuleRepository,
   PrismaParticipantRepository,
   PrismaSportEventRoundMatchRepository,
   PrismaSportEventParticipantRepository,
@@ -54,7 +53,6 @@ function createContestLeaderboardReadDeps(
   return {
     eventParticipants: createEventFieldReader(prisma),
     configurations: new PrismaContestConfigurationRepository(prisma),
-    scoringRules: new PrismaParticipantContestScoringRuleRepository(prisma),
     entries: new PrismaContestEntryRepository(prisma),
     picks: new PrismaContestEntryPickRepository(prisma),
     predictions: new PrismaContestEntryRoundMatchPredictionRepository(prisma),

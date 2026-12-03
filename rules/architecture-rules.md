@@ -491,9 +491,9 @@ family, never by finding guards scattered through the code:
   the contest's scoring definition, so it lives on `ContestEntryStanding.totalScore` and a
   family adds no settled-total table. Each family's backend module lives in its own folder
   under `packages/core-api/src/modules/scoring-families/`.
-  A family scores the field per contest, given that contest's scoring settings (the
-  participant scoring rule's `config`, typed per scoring definition by
-  `PARTICIPANT_SCORING_SETTINGS_SCHEMAS` on write and read), returns each participant score
+  A family scores the field per contest, given that contest's scoring settings (its scoring
+  configuration's typed settings row for its definition, #2018; a request's settings are checked
+  by `PARTICIPANT_SCORING_SETTINGS_SCHEMAS`), returns each participant score
   with a detail keyed by family, and declares the one live-score category it accepts, or none.
   Built: stroke play (golf), finish position (horse racing, auto racing, cycling, running),
   and head to head (basketball, scored by knockout round points). Head to head's results are its

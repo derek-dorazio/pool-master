@@ -11,6 +11,5 @@ export const horseRacingSportDefinition: SportDefinition = {
   sport: Sport.HORSE_RACING,
   name: 'Horse racing',
   contestTypes: [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW],
-  scoringDefinitions: ['FINISH_POSITION_POINTS'],
   // A horse race is one race; a meeting run as several numbered races would read "Race 2".
 };

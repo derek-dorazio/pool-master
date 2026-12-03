@@ -15,6 +15,7 @@ import { createContestConfigTemplateHandlers } from '../../../packages/core-api/
 import {
   ContestConfigTemplateNotFoundError,
   ContestConfigTemplateRulesMismatchError,
+  ContestConfigTemplateScoringMismatchError,
   type ContestConfigTemplateService,
 } from '../../../packages/core-api/src/modules/contest-config-templates/service';
 import { createEventPageHandlers } from '../../../packages/core-api/src/modules/event-pages/handler';
@@ -182,6 +183,7 @@ describe('contest config template handlers', () => {
   it.each<[string, Error, number, string]>([
     ['a missing template with 404 CONTEST_CONFIG_TEMPLATE_NOT_FOUND', new ContestConfigTemplateNotFoundError('t1'), 404, 'CONTEST_CONFIG_TEMPLATE_NOT_FOUND'],
     ['rules of another contest type with 422 CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH', new ContestConfigTemplateRulesMismatchError('TIERED', 'DRAFT'), 422, 'CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH'],
+    ['scoring settings of another definition with 422 CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH', new ContestConfigTemplateScoringMismatchError('KNOCKOUT_ROUND_POINTS', 'FINISH_POSITION_POINTS'), 422, 'CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH'],
   ])('answers an update of %s', async (_label, error, status, code) => {
     const handlers = createContestConfigTemplateHandlers({ updateTemplate: () => Promise.reject(error) } as unknown as ContestConfigTemplateService, new ReadCache(60_000));
 

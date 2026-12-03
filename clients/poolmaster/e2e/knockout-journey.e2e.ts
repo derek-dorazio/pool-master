@@ -85,8 +85,8 @@ const BRACKET: ReadonlyArray<{
 const OPEN_PAIRING = { roundNumber: 1, matchNumber: 4, side: AWAY_SIDE as Side, seed: 7 };
 const ROUND_COUNT = 3;
 
-/** The commissioner's scoring: a win is 1 in the first round, 2 in the semifinals, 4 in the final. */
-const ROUND_VALUES: readonly number[] = [1, 2, 4];
+/** The commissioner's scoring: a win is 1 in the first round, doubling each round after (2 in the semifinals, 4 in the final), plus 1 a seed for an upset. */
+const SCORING = { pointsPerWin: '1', roundMultiplier: '2', upsetBonusPerSeed: '1' };
 
 /** The member's pick in each tier, by place in the field: the Aces, the Mercury, the Fever and the Storm. */
 const PICKED_SEEDS: readonly number[] = [2, 4, 6, 7];
@@ -384,11 +384,11 @@ test('act 2: a new commissioner creates a basketball contest on the playoffs, on
     await page.getByTestId('contest-tiered-counted-scores').fill('4');
   });
 
-  await test.step(`score a win ${ROUND_VALUES.join(', ')} by round, add the seed-difference upset bonus, name the contest, and create it`, async () => {
-    await page.getByTestId('contest-scoring-round-values').fill(ROUND_VALUES.join(', '));
-    await expect(page.getByTestId('contest-scoring-round-values')).toHaveValue(ROUND_VALUES.join(', '));
-    await page.getByTestId('contest-scoring-upset-bonus').selectOption('SEED_DIFFERENCE');
-    await expect(page.getByTestId('contest-scoring-upset-bonus-multiplier')).toHaveValue('1');
+  await test.step('score a win 1, doubling each round, add 1 a seed for an upset, name the contest, and create it', async () => {
+    await page.getByTestId('contest-scoring-points-per-win').fill(SCORING.pointsPerWin);
+    await page.getByTestId('contest-scoring-round-multiplier').fill(SCORING.roundMultiplier);
+    await page.getByTestId('contest-scoring-upset-bonus-per-seed').fill(SCORING.upsetBonusPerSeed);
+    await expect(page.getByTestId('contest-scoring-upset-bonus-per-seed')).toHaveValue(SCORING.upsetBonusPerSeed);
     await page.getByTestId('contest-name').fill(run.contestName);
     const created = await submitAndRead<{ contest: { id: string; sport?: string | null } }>(
       page,

@@ -10,6 +10,7 @@
 
 import { movedToSlotsOf } from './moved-to-slots';
 import type {
+  CoveredProviderEvent,
   ParticipantProviderMappingRepository,
   ProviderMappingScope,
   ParticipantRepository,
@@ -183,6 +184,11 @@ export class InMemorySportEvents {
   neutralSiteSlots = new Set<string>();
   /** Each event's feed scope, as a test sets it: its Season's provider id and each slot's code (#2341). */
   feedScopes = new Map<string, ProviderEventScope>();
+  /**
+   * Each Season's events open or live contests cover, by its id, as a test sets them (#2431):
+   * contest coverage is Postgres's, tested in the repository test.
+   */
+  coveredAtProvider = new Map<string, CoveredProviderEvent[]>();
 
   /**
    * A Season slot of the league's current Season (#2004): a test slot unless `isTestData` is
@@ -690,6 +696,7 @@ export class InMemorySportEvents {
       },
       // No event here is read by its slots' codes: the feed scope is the repository's, tested on Postgres.
       findFeedScope: async (sportEventId) => this.feedScopes.get(sportEventId) ?? null,
+      findCoveredAtProvider: async ({ sportLeagueSeasonId }) => this.coveredAtProvider.get(sportLeagueSeasonId) ?? [],
       findFieldFeedIds: async (providerId, sportLeagueId, ids) => {
         const provider = TEST_PROVIDER_ROWS[requireProviderCodeOfSourceId(providerId)].id;
         const fields = new Map<string, Set<string>>();

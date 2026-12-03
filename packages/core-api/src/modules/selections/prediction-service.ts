@@ -76,7 +76,6 @@ import type {
   ContestRepository,
   EventBracketSeats,
   LockedPredictionWeek,
-  ParticipantContestScoringRuleRepository,
   ParticipantRepository,
   SportEventRoundMatchRepository,
   SportEventParticipantRepository,
@@ -107,7 +106,6 @@ import { DomainEventType, type DomainEvents } from '../domain-events';
 export interface PredictionServiceDeps {
   contests: Pick<ContestRepository, 'findById'>;
   configurations: Pick<ContestConfigurationRepository, 'findByContest'>;
-  scoringRules: Pick<ParticipantContestScoringRuleRepository, 'findByContestConfiguration'>;
   entries: Pick<ContestEntryRepository, 'findByIdWithSquad'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
@@ -1024,7 +1022,7 @@ export class PredictionService {
     const teams = await this.teamLookup(field);
     const predictionByMatchId = new Map(context.predictions.map((prediction) => [prediction.sportEventRoundMatchId, prediction]));
     const resolved = this.resolvePicks(context, context.predictions);
-    const score = await this.scorePicks(context, resolved.kept);
+    const score = this.scorePicks(context, resolved.kept);
 
     const status = contestEntrySlotStatus(entry, context.entrySlotId);
     const viewGames = games.map((match): GamePickGame => {
@@ -1169,15 +1167,12 @@ export class PredictionService {
   }
 
   /** The entry's standing picks scored against the results so far, under the contest's scoring. */
-  private async scorePicks(context: WeekContext, predictions: readonly WeekPrediction[]): Promise<PicksScore | null> {
-    const rules = context.configuration
-      ? await this.deps.scoringRules.findByContestConfiguration(context.configuration.id)
-      : [];
-    const scoring = resolveContestScoringDefinition({
-      configJson: context.configuration?.configJson ?? null,
+  private scorePicks(context: WeekContext, predictions: readonly WeekPrediction[]): PicksScore | null {
+    const scoring = resolveContestScoringDefinition(context.configuration === null ? null : {
+      configJson: context.configuration.configJson ?? null,
       coverage: contestRoundCoverage(context.contest),
-      tiebreaker: context.configuration?.tiebreaker ?? null,
-      participantScoringRules: rules,
+      tiebreaker: context.configuration.tiebreaker,
+      scoring: context.configuration.scoring,
     });
     return context.engine.scorePicks({
       configuration: context.configuration?.configJson,

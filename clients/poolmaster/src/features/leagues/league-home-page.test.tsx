@@ -149,7 +149,7 @@ function liveLeaderboard(contestId: string, entries: ReturnType<typeof standing>
     sportEventId: `event-${contestId}`,
     sport: 'GOLF',
     ...sportPlay(Sport.GOLF),
-    scoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL',
+    scoringDefinitionId: 'STROKES_TO_PAR_TOTAL',
     countingRule: { type: 'BEST_N', count: 4, pickCount: 6 },
     upsetBonus: false,
     unplayedRoundToPar: 8,

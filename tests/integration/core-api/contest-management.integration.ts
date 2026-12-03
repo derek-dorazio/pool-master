@@ -271,14 +271,8 @@ describe('Contest management integration', () => {
     expect(updatedContest.configuration).toMatchObject({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 5 });
     expect(updatedContest.configuration.maxEntriesPerSquad).toBeNull();
 
-    const configuration = await getPrisma().contestConfiguration.findUniqueOrThrow({
-      where: { contestId },
-      include: {
-        participantScoringRules: true,
-      },
-    });
-
-    expect(configuration.participantScoringRules).toHaveLength(1);
+    // A rules change that sends no scoring keeps the contest's (#2018).
+    expect(updatedContest.scoring).toEqual({ scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } });
 
     const openRes = await getApp().inject({
       method: 'POST',
