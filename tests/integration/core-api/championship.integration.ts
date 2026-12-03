@@ -81,7 +81,6 @@ describe('PrismaChampionshipRepository (#863)', () => {
       place,
       tiedCount: 1,
       rankedEntryCount: 2,
-      points: place === 1 ? 1000 : 800,
     });
 
     await expect(repo.insertContestFinishes([finish(squads.eagles.id, 1), finish(squads.birdies.id, 2)])).resolves.toBe(2);
@@ -89,9 +88,9 @@ describe('PrismaChampionshipRepository (#863)', () => {
     await expect(repo.insertContestFinishes([])).resolves.toBe(0);
 
     const rows = await repo.findByLeagueYear(league.id, 2026);
-    expect(rows.map((row) => [row.squadId, row.place, row.points, row.settledAt]).sort((left, right) => Number(left[1]) - Number(right[1]))).toEqual([
-      [squads.eagles.id, 1, 1000, settledAt],
-      [squads.birdies.id, 2, 800, settledAt],
+    expect(rows.map((row) => [row.squadId, row.place, row.settledAt]).sort((left, right) => Number(left[1]) - Number(right[1]))).toEqual([
+      [squads.eagles.id, 1, settledAt],
+      [squads.birdies.id, 2, settledAt],
     ]);
     await expect(repo.findByLeagueYear(league.id, 2025)).resolves.toEqual([]);
     // Its contest settled at 23:00: kept from that moment, left out after it (#1782).
@@ -106,7 +105,7 @@ describe('PrismaChampionshipRepository (#863)', () => {
     const masters = await contest('Masters', { settledAt: new Date('2026-04-12T23:00:00.000Z') });
     const open = await contest('Open', { settledAt: new Date('2026-07-20T23:00:00.000Z') });
     const finish = (contestId: string, squadId: string, place: number) => ({
-      leagueId: league.id, championshipYear: 2026, squadId, contestId, place, tiedCount: 1, rankedEntryCount: 2, points: place === 1 ? 1000 : 800,
+      leagueId: league.id, championshipYear: 2026, squadId, contestId, place, tiedCount: 1, rankedEntryCount: 2,
     });
     await repo.insertContestFinishes([finish(masters.id, squads.eagles.id, 1), finish(masters.id, squads.birdies.id, 2), finish(open.id, squads.eagles.id, 1)]);
 
@@ -129,7 +128,7 @@ describe('PrismaChampionshipRepository (#863)', () => {
     const { league, squads, contest } = await seedLeague();
     const other = await seedLeague();
     const unsettled = await contest('Unsettled');
-    const row = { leagueId: league.id, championshipYear: 2026, squadId: squads.eagles.id, contestId: unsettled.id, place: 1, tiedCount: 1, rankedEntryCount: 2, points: 1000 };
+    const row = { leagueId: league.id, championshipYear: 2026, squadId: squads.eagles.id, contestId: unsettled.id, place: 1, tiedCount: 1, rankedEntryCount: 2 };
 
     await expect(repo.insertContestFinishes([{ ...row, championshipYear: 2025 }])).rejects.toThrow(/contest_squad_finishes_contest_fkey/);
     await expect(repo.insertContestFinishes([{ ...row, squadId: other.squads.eagles.id }])).rejects.toThrow(/contest_squad_finishes_squad_fkey/);
@@ -143,7 +142,7 @@ describe('PrismaChampionshipRepository (#863)', () => {
     const masters = await contest('Masters', { settledAt: new Date('2026-04-12T23:00:00.000Z') });
     const pga = await contest('PGA', { settledAt: new Date('2026-05-12T23:00:00.000Z') });
     const finish = (contestId: string, squadId: string, place: number) => ({
-      leagueId: league.id, championshipYear: 2026, squadId, contestId, place, tiedCount: 1, rankedEntryCount: 2, points: 0,
+      leagueId: league.id, championshipYear: 2026, squadId, contestId, place, tiedCount: 1, rankedEntryCount: 2,
     });
     await repo.insertContestFinishes([
       finish(masters.id, squads.eagles.id, 1),
@@ -181,7 +180,7 @@ describe('PrismaChampionshipRepository (#863)', () => {
     const other = await seedLeague();
     const counted = await contest('Counted', { championshipYear: 2025 });
     await repo.insertContestFinishes([
-      { leagueId: league.id, championshipYear: 2025, squadId: squads.eagles.id, contestId: counted.id, place: 1, tiedCount: 1, rankedEntryCount: 2, points: 1000 },
+      { leagueId: league.id, championshipYear: 2025, squadId: squads.eagles.id, contestId: counted.id, place: 1, tiedCount: 1, rankedEntryCount: 2 },
     ]);
 
     await expect(Promise.all([

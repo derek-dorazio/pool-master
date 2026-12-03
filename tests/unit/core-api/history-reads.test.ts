@@ -15,6 +15,7 @@ import { ChampionshipService } from '../../../packages/core-api/src/modules/cham
 import { CupService } from '../../../packages/core-api/src/modules/cups/service';
 import { HistoryService } from '../../../packages/core-api/src/modules/history/service';
 import { InMemoryChampionship } from '../../support/in-memory-championship';
+import { InMemoryChampionshipProfiles } from '../../support/points-profiles';
 import { InMemoryCups } from '../../support/in-memory-cups';
 import { fakeLeagueRepo, fakeSportLeagueRepo, fakeSquadRepo } from '../../support/repo-fakes';
 
@@ -74,12 +75,16 @@ async function leagueWithSeasons(seasonCount: number) {
   const cupService = new CupService({
     cups: counted(cups, reads),
     leagues: counted(cups.leagues, reads),
+    pointsProfiles: counted(cups.pointsProfiles, reads),
     liveContests: { livePositionsOfMany: () => Promise.resolve(new Map()) },
     squads: counted(squads, reads),
     sportLeagues: counted(sportLeagues, reads),
     now: () => NOW,
   });
-  const championship = new ChampionshipService({ finishes: counted(finishes, reads), leagues: counted(cups.leagues, reads), squads: counted(squads, reads), closedYears: counted(finishes, reads) });
+  const championship = new ChampionshipService({ finishes: counted(finishes, reads), leagues: counted(cups.leagues, reads), squads: counted(squads, reads), closedYears: counted(finishes, reads),
+    pointsProfiles: counted(cups.pointsProfiles, reads),
+    championshipProfiles: counted(new InMemoryChampionshipProfiles(), reads),
+  });
   const history = new HistoryService({
     finishes: counted(finishes, reads),
     squads: counted(squads, reads),

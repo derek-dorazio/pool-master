@@ -1,7 +1,6 @@
 import { expect } from '@jest/globals';
 import {
   ContestStatus,
-  CupPointsScale,
   LeagueIconKey,
   LeagueMembershipStatus,
   LeagueRole,
@@ -13,7 +12,9 @@ import {
   LeagueNotFoundError,
   LeagueOperationError,
   LeagueService,
+  type UpdateLeagueCupSettingsInput,
 } from '../../../packages/core-api/src/modules/leagues/service';
+import { ALL_CONTESTS_PROFILE, CUP_CONTESTS_PROFILE, InMemoryChampionshipProfiles, InMemoryPointsProfiles, STANDARD_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
 import { inMemoryLeagueWorld, type InMemoryLeagueWorld } from '../../support/in-memory-league-world';
 import { asPrismaClient } from '../../support/prisma-double';
 import { expectDefined } from '../../support/expect-defined';
@@ -32,8 +33,22 @@ function serviceFor(world: InMemoryLeagueWorld, extra: { prisma?: ReturnType<typ
     memberships: world.memberships,
     joins: world.joins,
     users: world.users,
+    pointsProfiles: new InMemoryPointsProfiles(() => world.tables.leagues.rows.values()),
+    championshipProfiles: new InMemoryChampionshipProfiles(),
     ...(extra.prisma ? { prisma: extra.prisma } : {}),
   });
+}
+
+/** Championship settings on the Standard profile counting all contests, with these changes. */
+function settings(overrides: Partial<UpdateLeagueCupSettingsInput> = {}): UpdateLeagueCupSettingsInput {
+  return {
+    cupName: 'Cup',
+    platformPointsProfileId: STANDARD_PROFILE.id,
+    customPoints: null,
+    platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id,
+    hallOfLameVisible: true,
+    ...overrides,
+  };
 }
 
 describe('LeagueService — creating a league', () => {
@@ -209,7 +224,7 @@ describe('LeagueService — lifecycle', () => {
     ['activateLeague', (service: LeagueService) => service.activateLeague('missing')],
     ['updateLeagueDetails', (service: LeagueService) => service.updateLeagueDetails('missing', { name: 'x', iconKey: LeagueIconKey.TROPHY })],
     ['deleteInactiveLeague', (service: LeagueService) => service.deleteInactiveLeague('missing', 'X')],
-    ['updateCupSettings', (service: LeagueService) => service.updateCupSettings('missing', { cupName: 'Cup', cupPointsScale: CupPointsScale.STANDARD, cupCustomPoints: [], hallOfLameVisible: true }, ALL_FEATURES)],
+    ['updateCupSettings', (service: LeagueService) => service.updateCupSettings('missing', settings(), ALL_FEATURES)],
   ])('%s on an unknown league throws LeagueNotFoundError naming the league', async (_name, act) => {
     const attempt = act(serviceFor(inMemoryLeagueWorld()));
     await expect(attempt).rejects.toBeInstanceOf(LeagueNotFoundError);
@@ -275,49 +290,84 @@ describe('LeagueService — editing details and icon', () => {
 });
 
 describe('LeagueService — championship settings', () => {
-  it('stores a trimmed championship name, a custom points table and a hidden Hall of Lame on an active league', async () => {
+  it('stores a trimmed championship name, a picked points profile, Cup contests and a hidden Hall of Lame on an active league', async () => {
     const world = inMemoryLeagueWorld();
     const league = world.addLeague();
 
-    await serviceFor(world).updateCupSettings(league.id, {
+    await serviceFor(world).updateCupSettings(league.id, settings({
       cupName: '  Big Dawgs Cup  ',
-      cupPointsScale: CupPointsScale.CUSTOM,
-      cupCustomPoints: [10, 6, 3],
+      platformPointsProfileId: TOP_TEN_PROFILE.id,
+      platformChampionshipProfileId: CUP_CONTESTS_PROFILE.id,
       hallOfLameVisible: false,
-    }, ALL_FEATURES);
+    }), ALL_FEATURES);
 
     expect(world.tables.leagues.get(league.id)).toMatchObject({
       cupName: 'Big Dawgs Cup',
-      cupPointsScale: CupPointsScale.CUSTOM,
-      cupCustomPoints: [10, 6, 3],
+      platformPointsProfileId: TOP_TEN_PROFILE.id,
+      platformChampionshipProfileId: CUP_CONTESTS_PROFILE.id,
       hallOfLameVisible: false,
     });
   });
 
-  it('switching back to a built-in table clears the custom points, so no stale table lingers', async () => {
+  it('makes custom points the league\'s own profile, reuses it for the same points, and makes a new one when they change', async () => {
     const world = inMemoryLeagueWorld();
-    const league = world.addLeague({ cupPointsScale: CupPointsScale.CUSTOM, cupCustomPoints: [5, 2] });
+    const league = world.addLeague();
+    const service = serviceFor(world);
+    const custom = (points: number[]) => settings({ platformPointsProfileId: null, customPoints: points.map((value, index) => ({ place: index + 1, points: value })) });
 
-    await serviceFor(world).updateCupSettings(league.id, {
-      cupName: league.cupName,
-      cupPointsScale: CupPointsScale.TOP_TEN,
-      cupCustomPoints: [],
-      hallOfLameVisible: true,
-    }, ALL_FEATURES);
+    await service.updateCupSettings(league.id, custom([10, 6, 3]), ALL_FEATURES);
+    const first = world.tables.leagues.get(league.id)?.platformPointsProfileId;
+    await service.updateCupSettings(league.id, custom([10, 6, 3]), ALL_FEATURES);
+    const same = world.tables.leagues.get(league.id)?.platformPointsProfileId;
+    await service.updateCupSettings(league.id, custom([12, 6]), ALL_FEATURES);
+    const changed = world.tables.leagues.get(league.id)?.platformPointsProfileId;
 
-    expect(world.tables.leagues.get(league.id)).toMatchObject({ cupPointsScale: CupPointsScale.TOP_TEN, cupCustomPoints: [] });
+    expect(first).not.toBe(STANDARD_PROFILE.id);
+    expect(same).toBe(first);
+    expect(changed).not.toBe(first);
+  });
+
+  it('removes the league\'s own custom points once it picks a platform profile and nothing froze them', async () => {
+    const world = inMemoryLeagueWorld();
+    const league = world.addLeague();
+    const pointsProfiles = new InMemoryPointsProfiles(() => world.tables.leagues.rows.values());
+    const service = new LeagueService({ leagues: world.leagues, memberships: world.memberships, joins: world.joins, users: world.users, pointsProfiles, championshipProfiles: new InMemoryChampionshipProfiles() });
+
+    await service.updateCupSettings(league.id, settings({ platformPointsProfileId: null, customPoints: [{ place: 1, points: 5 }] }), ALL_FEATURES);
+    const own = world.tables.leagues.get(league.id)?.platformPointsProfileId;
+    await service.updateCupSettings(league.id, settings(), ALL_FEATURES);
+
+    expect(pointsProfiles.profiles.some((profile) => profile.id === own)).toBe(false);
+    expect(world.tables.leagues.get(league.id)).toMatchObject({ platformPointsProfileId: STANDARD_PROFILE.id });
   });
 
   it.each([
-    ['a custom table with no points', CupPointsScale.CUSTOM, []],
-    ['a built-in table sent with its own points', CupPointsScale.STANDARD, [10, 5]],
-  ])('refuses %s with CUP_CUSTOM_POINTS_INVALID and leaves the settings unchanged', async (_case, cupPointsScale, cupCustomPoints) => {
+    ['both a profile and custom points', settings({ customPoints: [{ place: 1, points: 5 }] })],
+    ['neither a profile nor custom points', settings({ platformPointsProfileId: null })],
+    ['custom points with a place missing', settings({ platformPointsProfileId: null, customPoints: [{ place: 1, points: 5 }, { place: 3, points: 1 }] })],
+    ['custom points earning more lower down', settings({ platformPointsProfileId: null, customPoints: [{ place: 1, points: 1 }, { place: 2, points: 5 }] })],
+  ])('refuses %s with CUP_CUSTOM_POINTS_INVALID and leaves the settings unchanged', async (_case, update) => {
     const world = inMemoryLeagueWorld();
     const league = world.addLeague({ cupName: 'Old Cup' });
 
-    await expect(serviceFor(world).updateCupSettings(league.id, { cupName: 'New Cup', cupPointsScale, cupCustomPoints, hallOfLameVisible: true }, ALL_FEATURES))
+    await expect(serviceFor(world).updateCupSettings(league.id, { ...update, cupName: 'New Cup' }, ALL_FEATURES))
       .rejects.toMatchObject({ code: 'CUP_CUSTOM_POINTS_INVALID', statusCode: 400 });
-    expect(world.tables.leagues.get(league.id)).toMatchObject({ cupName: 'Old Cup', cupPointsScale: CupPointsScale.STANDARD });
+    expect(world.tables.leagues.get(league.id)).toMatchObject({ cupName: 'Old Cup', platformPointsProfileId: STANDARD_PROFILE.id });
+  });
+
+  it('refuses another league\'s own custom points with 422 POINTS_PROFILE_NOT_ALLOWED, and an unknown championship profile with 422 CHAMPIONSHIP_PROFILE_NOT_FOUND', async () => {
+    const world = inMemoryLeagueWorld();
+    const league = world.addLeague({ cupName: 'Old Cup' });
+    const other = world.addLeague();
+    const service = serviceFor(world);
+    await service.updateCupSettings(other.id, settings({ platformPointsProfileId: null, customPoints: [{ place: 1, points: 5 }] }), ALL_FEATURES);
+    const othersOwn = world.tables.leagues.get(other.id)?.platformPointsProfileId ?? '';
+
+    await expect(service.updateCupSettings(league.id, settings({ cupName: 'New Cup', platformPointsProfileId: othersOwn }), ALL_FEATURES))
+      .rejects.toMatchObject({ code: 'POINTS_PROFILE_NOT_ALLOWED', statusCode: 422 });
+    await expect(service.updateCupSettings(league.id, settings({ cupName: 'New Cup', platformChampionshipProfileId: 'b0000000-0000-4000-8000-0000000000ff' }), ALL_FEATURES))
+      .rejects.toMatchObject({ code: 'CHAMPIONSHIP_PROFILE_NOT_FOUND', statusCode: 422 });
+    expect(world.tables.leagues.get(league.id)).toMatchObject({ cupName: 'Old Cup', platformPointsProfileId: STANDARD_PROFILE.id });
   });
 
   it('refuses a Hall of Lame switch with PLAN_FEATURE_NOT_INCLUDED naming RECORD_BOOK when the plan lacks the record book, leaving the settings unchanged', async () => {
@@ -325,12 +375,8 @@ describe('LeagueService — championship settings', () => {
     const league = world.addLeague({ cupName: 'Old Cup', hallOfLameVisible: true });
     const withoutRecordBook = new Set([PlanFeature.CUP_SETTINGS]);
 
-    await expect(serviceFor(world).updateCupSettings(league.id, {
-      cupName: 'New Cup',
-      cupPointsScale: CupPointsScale.STANDARD,
-      cupCustomPoints: [],
-      hallOfLameVisible: false,
-    }, withoutRecordBook)).rejects.toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', feature: PlanFeature.RECORD_BOOK });
+    await expect(serviceFor(world).updateCupSettings(league.id, settings({ cupName: 'New Cup', hallOfLameVisible: false }), withoutRecordBook))
+      .rejects.toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', feature: PlanFeature.RECORD_BOOK });
     expect(world.tables.leagues.get(league.id)).toMatchObject({ cupName: 'Old Cup', hallOfLameVisible: true });
   });
 
@@ -338,26 +384,17 @@ describe('LeagueService — championship settings', () => {
     const world = inMemoryLeagueWorld();
     const league = world.addLeague({ hallOfLameVisible: true });
 
-    await serviceFor(world).updateCupSettings(league.id, {
-      cupName: 'New Cup',
-      cupPointsScale: CupPointsScale.TOP_TEN,
-      cupCustomPoints: [],
-      hallOfLameVisible: true,
-    }, new Set([PlanFeature.CUP_SETTINGS]));
+    await serviceFor(world).updateCupSettings(league.id, settings({ cupName: 'New Cup', platformPointsProfileId: TOP_TEN_PROFILE.id }), new Set([PlanFeature.CUP_SETTINGS]));
 
-    expect(world.tables.leagues.get(league.id)).toMatchObject({ cupName: 'New Cup', cupPointsScale: CupPointsScale.TOP_TEN });
+    expect(world.tables.leagues.get(league.id)).toMatchObject({ cupName: 'New Cup', platformPointsProfileId: TOP_TEN_PROFILE.id });
   });
 
   it('refuses championship settings on an inactive league with LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', async () => {
     const world = inMemoryLeagueWorld();
     const league = world.addLeague({ isActive: false, cupName: 'Frozen Cup' });
 
-    await expect(serviceFor(world).updateCupSettings(league.id, {
-      cupName: 'Thawed Cup',
-      cupPointsScale: CupPointsScale.STANDARD,
-      cupCustomPoints: [],
-      hallOfLameVisible: true,
-    }, ALL_FEATURES)).rejects.toMatchObject({ code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', statusCode: 400 });
+    await expect(serviceFor(world).updateCupSettings(league.id, settings({ cupName: 'Thawed Cup' }), ALL_FEATURES))
+      .rejects.toMatchObject({ code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', statusCode: 400 });
     expect(world.tables.leagues.get(league.id)).toMatchObject({ cupName: 'Frozen Cup' });
   });
 });

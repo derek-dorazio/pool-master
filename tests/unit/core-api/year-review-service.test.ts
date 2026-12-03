@@ -30,6 +30,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { InMemoryChampionship } from '../../support/in-memory-championship';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
+import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../../support/points-profiles';
 
 /** 2 January 2026, US Eastern: 2025 is over. */
 const NOW = new Date('2026-01-02T15:00:00.000Z');
@@ -76,7 +77,7 @@ function cup(sportLeagueName: string, status: CupStatus, squadCount: number): Cu
       sportLeagueId: `sl-${sportLeagueName}`,
       status,
       crownedAt: null,
-      crownedPointsTable: null,
+      crownedPointsProfileId: null,
       createdAt: NOW,
     },
     sportLeagueName,
@@ -129,7 +130,7 @@ describe('YearReviewService', () => {
         logger,
       }),
       appBaseUrl: 'https://app.example.test/',
-      closedYears: { findClosedYears: async (leagueId) => (closed.get(leagueId) ?? []).map((championshipYear) => ({ championshipYear, closedAt: NOW })) },
+      closedYears: { findClosedYears: async (leagueId) => (closed.get(leagueId) ?? []).map((championshipYear) => ({ championshipYear, closedAt: NOW, platformPointsProfileId: STANDARD_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id })) },
       logger,
     });
   }
@@ -143,7 +144,6 @@ describe('YearReviewService', () => {
       place: 1,
       tiedCount: 1,
       rankedEntryCount: 4,
-      points: 100,
       settledAt: NOW,
     });
   }

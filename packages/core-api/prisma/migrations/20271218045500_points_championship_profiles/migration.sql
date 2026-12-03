@@ -168,3 +168,10 @@ ALTER TABLE "cups" ADD CONSTRAINT "cups_crowned_check" CHECK (
     (("status" = 'CROWNED') = ("crowned_at" IS NOT NULL))
     AND (("status" = 'CROWNED') = ("crowned_points_profile_id" IS NOT NULL))
 );
+
+-- The profile foreign keys, which removing a league's own points profile checks.
+CREATE INDEX "cups_crowned_points_profile_id_idx" ON "cups"("crowned_points_profile_id");
+CREATE INDEX "league_championship_years_platform_points_profile_id_idx" ON "league_championship_years"("platform_points_profile_id");
+CREATE INDEX "league_championship_years_platform_championship_profile_id_idx" ON "league_championship_years"("platform_championship_profile_id");
+CREATE INDEX "leagues_platform_points_profile_id_idx" ON "leagues"("platform_points_profile_id");
+CREATE INDEX "leagues_platform_championship_profile_id_idx" ON "leagues"("platform_championship_profile_id");

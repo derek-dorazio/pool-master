@@ -968,6 +968,9 @@ model League {
   payments                    LeaguePayment[]
 
   @@index([planRenewsAt])
+  /// Serve the profile foreign keys: removing a league's own points profile checks nothing names it (#2035).
+  @@index([platformPointsProfileId])
+  @@index([platformChampionshipProfileId])
   /// Serves the root admin league search, a substring match on the name (#1180).
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "leagues_name_trgm_idx")
   @@map("leagues")
@@ -2197,6 +2200,7 @@ model Cup {
 
   @@unique([leagueId, sportLeagueSeasonId])
   @@index([sportLeagueId])
+  @@index([crownedPointsProfileId])
   @@map("cups")
 }
 
@@ -2325,6 +2329,8 @@ model LeagueChampionshipYear {
   platformChampionshipProfile PlatformChampionshipProfile @relation(fields: [platformChampionshipProfileId], references: [id], onDelete: Restrict)
 
   @@unique([leagueId, championshipYear])
+  @@index([platformPointsProfileId])
+  @@index([platformChampionshipProfileId])
   @@map("league_championship_years")
 }
 

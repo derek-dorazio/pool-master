@@ -6,7 +6,6 @@
 import {
   ContestStatus,
   CupContestCount,
-  CupPointsScale,
   CupStatus,
   CupTrophy,
   ContestType,
@@ -17,6 +16,7 @@ import {
 import { CupService } from '../../../packages/core-api/src/modules/cups/service';
 import { InMemoryCups, type InMemoryCupContest } from '../../support/in-memory-cups';
 import { fakeSportLeagueRepo, fakeSquadRepo } from '../../support/repo-fakes';
+import { STANDARD_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
 
 const LEAGUE = 'league-1';
 const PGA = 'sport-league-pga';
@@ -50,6 +50,7 @@ function build(squads: Squad[] = [EAGLES, BIRDIES, BOGEYS]) {
   const service = new CupService({
     cups,
     leagues: cups.leagues,
+    pointsProfiles: cups.pointsProfiles,
     liveContests: { livePositionsOfMany: async (contestIds) => new Map(contestIds.map((contestId) => [contestId, live.get(contestId) ?? []])) },
     squads: fakeSquadRepo({
       findByLeague: jest.fn().mockResolvedValue(squads),
@@ -108,7 +109,7 @@ describe('CupService (#841)', () => {
     await expect(service.listSeasonYears(LEAGUE)).resolves.toEqual([2026, 2025]);
   });
 
-  it('names the cup from its season and sports league and ranks squads by STANDARD points from their best entry', async () => {
+  it('names the cup from its season and sports league and ranks squads by Standard points from their best entry', async () => {
     const { service, contest } = build();
     await service.ensureCup(KEY);
     // The Eagles' second entry finishes 3rd: only their best, 1st, scores, but it still holds 3rd.
@@ -159,9 +160,9 @@ describe('CupService (#841)', () => {
     ]);
   });
 
-  it('scores with the league\'s own points table', async () => {
+  it('scores with the league\'s points profile', async () => {
     const { cups, service, contest } = build();
-    cups.addLeague(LEAGUE, { scale: CupPointsScale.TOP_TEN, customPoints: [] });
+    cups.addLeague(LEAGUE, TOP_TEN_PROFILE);
     await service.ensureCup(KEY);
     contest('masters', [['eagles', 1], ['birdies', 2]]);
 
@@ -399,14 +400,15 @@ describe('CupService (#841)', () => {
       expect(reopened.standings.map((row) => [row.squad.name, row.tied])).toEqual([['Birdies', true], ['Eagles', true], ['Bogeys', false]]);
     });
 
-    it('keeps a crowned cup on the points table it was crowned on, and leaves a contest final later out as after the crowning', async () => {
+    it('keeps a crowned cup on the points profile it was crowned on, and leaves a contest final later out as after the crowning', async () => {
       const { cups, service, contest } = build();
       await service.ensureCup(KEY);
       contest('masters', [['eagles', 1], ['birdies', 2]]);
       const cupId = cups.cups[0]?.id ?? '';
       await service.crown(LEAGUE, cupId);
+      expect(cups.cups.find((row) => row.id === cupId)?.crownedPointsProfileId).toBe(STANDARD_PROFILE.id);
 
-      cups.addLeague(LEAGUE, { scale: CupPointsScale.TOP_TEN, customPoints: [] });
+      cups.addLeague(LEAGUE, TOP_TEN_PROFILE);
       // Settled, and its finishes written, after the crowning.
       contest('late', [['bogeys', 1]], { completedAt: new Date('2026-10-05T20:00:00.000Z') });
       const cup = await service.getCup(LEAGUE, cupId);

@@ -51,8 +51,8 @@ import type {
   SquadOwnerInvitation,
   User,
 } from '@poolmaster/shared/domain';
+import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from './points-profiles';
 import {
-  CupPointsScale,
   EventEmailDelivery,
   LeaguePlan,
   LeaguePlanChangeReason,
@@ -234,11 +234,11 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       );
       return leagues.where((row) => leagueIds.has(row.id) && matchesLeagueSearch(row, filters));
     },
-    // The points table starts STANDARD, the Hall of Lame shown, the plan PREMIUM renewing in six
+    // The points profile starts Standard and the championship counts all contests, the Hall of Lame shown, the plan PREMIUM renewing in six
     // months and no sport league muted, as the database defaults have them.
     create: async (row) => leagues.insert({
-      cupPointsScale: CupPointsScale.STANDARD,
-      cupCustomPoints: [],
+      platformPointsProfileId: STANDARD_PROFILE.id,
+      platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id,
       hallOfLameVisible: true,
       plan: LeaguePlan.PREMIUM,
       planRenewsAt: sixMonthsFromNow(),
@@ -569,8 +569,8 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
         isActive: true,
         iconKey: LeagueIconKey.TROPHY,
         cupName: `League ${leagueSequence} Cup`,
-        cupPointsScale: CupPointsScale.STANDARD,
-        cupCustomPoints: [],
+        platformPointsProfileId: STANDARD_PROFILE.id,
+        platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id,
         hallOfLameVisible: true,
         plan: LeaguePlan.PLATINUM,
         planRenewsAt: new Date('2027-04-24T12:00:00.000Z'),

@@ -163,7 +163,7 @@ export interface PointsProfileRepository {
   findByIds(ids: readonly string[]): Promise<PointsProfile[]>;
   /** The league's own profile with exactly these places, made when it has none. */
   findOrCreateForLeague(leagueId: string, places: readonly PointsProfilePlace[]): Promise<PointsProfile>;
-  /** Deletes a league's own profile nothing names any more; answers how many name it when it stays, null when it is gone. */
+  /** Deletes a league's own profile nothing names any more: 0 once deleted, how many name it when it stays, null when no league owns that id (a platform profile, or gone). */
   deleteUnlessUsed(id: string): Promise<number | null>;
 }
 

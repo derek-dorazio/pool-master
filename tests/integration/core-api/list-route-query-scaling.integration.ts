@@ -174,7 +174,7 @@ async function seedTrophyRoom({ years, contestsPerYear, cupPerContest = false, r
         await prisma.contestSquadFinish.create({
           data: {
             leagueId: seeded.league.id, championshipYear: year, squadId: squad.id, contestId: contest.id, place: position + 1, tiedCount: 1,
-            rankedEntryCount: seeded.squads.length, points: Math.max(1000 - position * 50, 0),
+            rankedEntryCount: seeded.squads.length,
           },
         });
       }

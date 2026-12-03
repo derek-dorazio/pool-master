@@ -186,11 +186,26 @@ export const ROSTER_ROWS_AS_BEFORE_SEASON_TEAM: readonly string[] = [
 ];
 
 /**
+ * A league's points table and a finish's stored points as they were before 20e (#2035, migration
+ * 045500) made them profiles: the scale enum, a league's scale (STANDARD unless set) and custom
+ * list, and the points a finish was settled with. Rows already there take STANDARD and 0 points.
+ * A crowned cup's frozen table is not put back: no migration test before 20e crowns a cup.
+ */
+export const POINTS_AS_BEFORE_PROFILES: readonly string[] = [
+  'CREATE TYPE "PrismaCupPointsScale" AS ENUM (\'STANDARD\', \'TOP_TEN\', \'FIELD_BEATEN\', \'CUSTOM\')',
+  'ALTER TABLE "leagues" ADD COLUMN "cup_points_scale" "PrismaCupPointsScale" NOT NULL DEFAULT \'STANDARD\', ADD COLUMN "cup_custom_points" INTEGER[] NOT NULL DEFAULT ARRAY[]::INTEGER[]',
+  'ALTER TABLE "leagues" ADD CONSTRAINT "leagues_cup_custom_points_check" CHECK (("cup_points_scale" = \'CUSTOM\'::"PrismaCupPointsScale") = (cardinality("cup_custom_points") > 0))',
+  'ALTER TABLE "contest_squad_finishes" ADD COLUMN "points" INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE "contest_squad_finishes" ALTER COLUMN "points" DROP DEFAULT',
+];
+
+/**
  * Cup weights as they were before 20c (#2023, migration 045300) took them out: the weight enum, a
  * contest's own weight, NORMAL unless set, and the weight a finish was settled with. Rows already
- * there take NORMAL.
+ * there take NORMAL. The points profiles that came after are put back first.
  */
 export const CUP_WEIGHTS_AS_BEFORE_REMOVAL: readonly string[] = [
+  ...POINTS_AS_BEFORE_PROFILES,
   'CREATE TYPE "PrismaCupWeight" AS ENUM (\'NORMAL\', \'BONUS\', \'DOUBLE\', \'NOT_COUNTED\')',
   'ALTER TABLE "contests" ADD COLUMN "cup_weight" "PrismaCupWeight" NOT NULL DEFAULT \'NORMAL\'',
   'ALTER TABLE "contest_squad_finishes" ADD COLUMN "weight" "PrismaCupWeight" NOT NULL DEFAULT \'NORMAL\'',

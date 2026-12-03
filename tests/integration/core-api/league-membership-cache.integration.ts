@@ -8,6 +8,8 @@ import {
   PrismaMembershipTransaction,
   PrismaUserRepository,
   PrismaLeagueJoinTransaction,
+  PrismaChampionshipProfileRepository,
+  PrismaPointsProfileRepository,
 } from '../../../packages/core-api/src/adapters';
 import { InvitationService } from '../../../packages/core-api/src/modules/leagues/invitation-service';
 import { LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
@@ -263,6 +265,8 @@ describe('league membership cache: deleting a league', () => {
       memberships,
       joins: new PrismaLeagueJoinTransaction(getAppPrisma()),
       users: new PrismaUserRepository(getAppPrisma()),
+      pointsProfiles: new PrismaPointsProfileRepository(getAppPrisma()),
+      championshipProfiles: new PrismaChampionshipProfileRepository(getAppPrisma()),
       prisma: getAppPrisma(),
     });
 

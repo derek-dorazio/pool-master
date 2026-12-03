@@ -35,7 +35,7 @@ import { TABLE_SCAN_ALLOWANCES, type TableScanAllowance } from './table-scan-all
 export const REFERENCE_TABLES = new Set([
   '_prisma_migrations', 'sports', 'sport_leagues', 'contest_config_templates',
   'event_pages', 'event_page_offers', 'platform_runtime_configs', 'platform_runtime_config_history',
-  'platform_tier_profiles', 'platform_pricing_profiles', 'platform_scoring_profiles', 'platform_scoring_profile_weights', 'platform_rating_profiles', 'providers', 'provider_leagues', 'sport_league_provider_mappings',
+  'platform_tier_profiles', 'platform_pricing_profiles', 'platform_scoring_profiles', 'platform_scoring_profile_weights', 'platform_rating_profiles', 'platform_championship_profiles', 'providers', 'provider_leagues', 'sport_league_provider_mappings',
 ]);
 
 /** An app statement as the check keeps it: its SQL and the first test that sent it. */

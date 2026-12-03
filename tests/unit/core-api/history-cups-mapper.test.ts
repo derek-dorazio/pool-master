@@ -47,7 +47,7 @@ const eagles = squad('squad-eagles', 'Eagles');
 const birdies = squad('squad-birdies', 'Birdies');
 
 const crownedAt = new Date('2026-09-01T00:00:00.000Z');
-const pgaCup = { id: 'cup-pga', leagueId: 'league-1', seasonYear: 2026, sportLeagueId: 'pga', status: CupStatus.CROWNED, crownedAt, crownedPointsTable: null, createdAt: new Date(0) };
+const pgaCup = { id: 'cup-pga', leagueId: 'league-1', seasonYear: 2026, sportLeagueId: 'pga', status: CupStatus.CROWNED, crownedAt, crownedPointsProfileId: null, createdAt: new Date(0) };
 
 const eaglesCupRow: CupStandingView = {
   squad: eagles,
@@ -95,7 +95,7 @@ const eaglesChampionshipRow: ChampionshipStandingView = {
 };
 
 describe('championship mappers', () => {
-  it('names the championship by year and cup name, and lists its standings and tiles with each squad named and iconed', () => {
+  it('names the championship by year and cup name, sends the finish matrix\'s ten places, and lists its standings and tiles with each squad named and iconed', () => {
     const view = {
       leagueId: 'league-1',
       year: 2026,
@@ -115,6 +115,7 @@ describe('championship mappers', () => {
       isOver: false,
       contestsCounted: 6,
       contestsToGo: 2,
+      matrixPlaces: 10,
       standings: [{
         squadId: 'squad-eagles',
         squadName: 'Eagles',
