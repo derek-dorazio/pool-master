@@ -2,7 +2,7 @@
  * The platform points and championship profiles (#2035) as the migration seeds them, with the
  * same ids, and in-memory profile repositories a service test reads them from.
  */
-import type { ChampionshipProfileRepository, PointsProfileRepository } from '@poolmaster/shared/db';
+import type { ChampionshipProfileRepository, LeagueCupSettingsTransaction, LeagueRepository, PointsProfileRepository } from '@poolmaster/shared/db';
 import {
   ChampionshipCounting,
   PointsProfileKind,
@@ -132,3 +132,14 @@ export function scoringOn(points: PointsProfile = STANDARD_PROFILE, championship
 
 /** The profile ids a closed year a test writes froze: the league defaults, Standard and All contests. */
 export const CLOSED_ON_DEFAULTS = { platformPointsProfileId: STANDARD_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id } as const;
+
+/**
+ * A `LeagueCupSettingsTransaction` that writes straight to the league and points profile fakes
+ * given, for service tests that assert results rather than atomicity.
+ */
+export function passThroughCupSettings(
+  leagues: Pick<LeagueRepository, 'update'>,
+  pointsProfiles: Pick<PointsProfileRepository, 'findOrCreateForLeague'>,
+): LeagueCupSettingsTransaction {
+  return { run: async (work) => work({ leagues, pointsProfiles }) };
+}

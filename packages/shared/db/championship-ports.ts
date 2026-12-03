@@ -1,4 +1,5 @@
 import type { ChampionshipCalendarInput, ChampionshipProfile, ContestSquadFinish, LeagueYearReview, ContestType, PointsProfile, PointsProfilePlace, SettledContestSquadFinish, TemplateCoverageMode } from '../domain';
+import type { LeagueRepository } from './ports';
 
 /** A contest that went final, as a year's contest list names it (#837). */
 export interface FinalContest {
@@ -165,6 +166,20 @@ export interface PointsProfileRepository {
   findOrCreateForLeague(leagueId: string, places: readonly PointsProfilePlace[]): Promise<PointsProfile>;
   /** Deletes a league's own profile nothing names any more: 0 once deleted, how many name it when it stays, null when no league owns that id (a platform profile, or gone). */
   deleteUnlessUsed(id: string): Promise<number | null>;
+}
+
+/** The writes a change of a league's points profile makes together (#2035). */
+export interface LeagueCupSettingsRepositories {
+  leagues: Pick<LeagueRepository, 'update'>;
+  pointsProfiles: Pick<PointsProfileRepository, 'findOrCreateForLeague'>;
+}
+
+/**
+ * Runs `work` in one transaction (#2035): the league's own custom points profile and the league
+ * row naming it commit together, so a failed league write never leaves a profile nothing names.
+ */
+export interface LeagueCupSettingsTransaction {
+  run<T>(work: (repos: LeagueCupSettingsRepositories) => Promise<T>): Promise<T>;
 }
 
 /** Championship profiles (#2035): seeded by migration, select-only. */

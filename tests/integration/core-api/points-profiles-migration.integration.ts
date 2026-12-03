@@ -1,5 +1,5 @@
 /**
- * Points and championship profiles (20e, #2035, migration 045500): in real Postgres the old points
+ * Points and championship profiles (20e, #2035, migration 046300): in real Postgres the old points
  * tables are put back, QA-shaped leagues on each scale are written with crowned cups and a closed
  * year, the migration's own statements run from its file, and everything is rolled back. No mocks.
  */
@@ -11,7 +11,7 @@ import { PROFILES_AS_BEFORE, migrationStatements, uncachedStatement } from '../.
 import { anySeason } from '../../support/contest-rows';
 import { ALL_CONTESTS_PROFILE, FIELD_BEATEN_PROFILE, STANDARD_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
 
-const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271218045500_points_championship_profiles/migration.sql');
+const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271218046300_points_championship_profiles/migration.sql');
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {

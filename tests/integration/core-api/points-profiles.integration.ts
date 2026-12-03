@@ -7,6 +7,7 @@ import { ChampionshipCounting, PointsProfileKind } from '@poolmaster/shared/doma
 import {
   PrismaChampionshipProfileRepository,
   PrismaLeagueChampionshipYearRepository,
+  PrismaLeagueCupSettingsTransaction,
   PrismaPointsProfileRepository,
 } from '../../../packages/core-api/src/adapters';
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
@@ -81,6 +82,22 @@ describe('points profiles (#2035)', () => {
       platformPointsProfileId: TOP_TEN_PROFILE.id,
       platformChampionshipProfileId: CUP_CONTESTS_PROFILE.id,
     })]);
+  });
+
+  it('makes a league\'s own custom points with the league row naming it, and leaves no profile behind when the league write fails', async () => {
+    const league = await seedLeague();
+    const settings = new PrismaLeagueCupSettingsTransaction(getAppPrisma());
+
+    const saved = await settings.run(async (repos) => repos.leagues.update(league.id, {
+      platformPointsProfileId: (await repos.pointsProfiles.findOrCreateForLeague(league.id, placesOf([8, 4]))).id,
+    }));
+    await expect(settings.run(async (repos) => {
+      await repos.pointsProfiles.findOrCreateForLeague(league.id, placesOf([6, 2]));
+      return repos.leagues.update(randomUUID(), { platformPointsProfileId: STANDARD_PROFILE.id });
+    })).rejects.toThrow();
+
+    const own = await getPrisma().platformPointsProfile.findMany({ where: { ownerLeagueId: league.id }, select: { id: true } });
+    expect(own).toEqual([{ id: saved.platformPointsProfileId }]);
   });
 
   it('refuses a profile with both a code and an owner, and points below 0', async () => {

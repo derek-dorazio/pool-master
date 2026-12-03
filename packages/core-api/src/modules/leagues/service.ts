@@ -6,6 +6,7 @@ import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   ChampionshipProfileRepository,
+  LeagueCupSettingsTransaction,
   LeagueJoinTransaction,
   LeagueMembershipRepository,
   LeagueRepository,
@@ -92,8 +93,10 @@ export interface LeagueServiceDeps {
   /** Writes a new league, its commissioner and their team together (#2405). */
   joins: LeagueJoinTransaction;
   users: UserRepository;
-  pointsProfiles: PointsProfileRepository;
+  pointsProfiles: Pick<PointsProfileRepository, 'findForLeague' | 'deleteUnlessUsed'>;
   championshipProfiles: Pick<ChampionshipProfileRepository, 'findByIds'>;
+  /** Makes the league's own custom points profile with the league row naming it (#2035). */
+  cupSettings: LeagueCupSettingsTransaction;
   prisma?: PrismaClient;
   logger?: FastifyBaseLogger;
 }
@@ -425,9 +428,9 @@ export class LeagueService {
       this.logger?.warn({ action: 'league.updateCupSettings.hallOfLameNotInPlan', data: { leagueId } }, 'Rejected a Hall of Lame switch the league\'s plan lacks');
       throw new PlanFeatureNotIncludedError(PlanFeature.RECORD_BOOK);
     }
-    const [championshipProfiles, pointsProfileId] = await Promise.all([
+    const [championshipProfiles, picked] = await Promise.all([
       this.deps.championshipProfiles.findByIds([updates.platformChampionshipProfileId]),
-      this.pickedPointsProfileId(leagueId, updates),
+      this.pickedPointsProfile(leagueId, updates),
     ]);
     if (championshipProfiles.length === 0) {
       this.logger?.warn({
@@ -437,13 +440,19 @@ export class LeagueService {
       throw new LeagueOperationError('That championship profile does not exist.', 'CHAMPIONSHIP_PROFILE_NOT_FOUND', 422);
     }
 
-    const updatedLeague = await this.deps.leagues.update(leagueId, {
+    // Custom points become the league's own profile in the transaction that points the league at it,
+    // so a failed league write leaves no profile behind.
+    const updatedLeague = await this.deps.cupSettings.run(async (repos) => repos.leagues.update(leagueId, {
       cupName: updates.cupName.trim(),
-      platformPointsProfileId: pointsProfileId,
+      platformPointsProfileId: 'customPoints' in picked
+        ? (await repos.pointsProfiles.findOrCreateForLeague(leagueId, picked.customPoints)).id
+        : picked.platformPointsProfileId,
       platformChampionshipProfileId: updates.platformChampionshipProfileId,
       hallOfLameVisible: updates.hallOfLameVisible,
-    });
-    // The league's own profile it just stopped naming: gone unless a crowned cup or closed year froze it.
+    }));
+    const pointsProfileId = updatedLeague.platformPointsProfileId;
+    // The league's own profile it just stopped naming: gone unless a crowned cup or closed year froze
+    // it. After the commit: a delete a foreign key refuses would abort the transaction it ran in.
     if (league.platformPointsProfileId !== pointsProfileId) {
       const stillNamedBy = await this.deps.pointsProfiles.deleteUnlessUsed(league.platformPointsProfileId);
       this.logger?.debug({
@@ -463,8 +472,11 @@ export class LeagueService {
     return updatedLeague;
   }
 
-  /** The points profile the settings name: a profile the league can pick, or its own custom points. */
-  private async pickedPointsProfileId(leagueId: string, updates: UpdateLeagueCupSettingsInput): Promise<string> {
+  /** The points profile the settings name, checked: a profile the league can pick, or custom points that are a points table. */
+  private async pickedPointsProfile(
+    leagueId: string,
+    updates: UpdateLeagueCupSettingsInput,
+  ): Promise<{ platformPointsProfileId: string } | { customPoints: PointsProfilePlace[] }> {
     const { platformPointsProfileId, customPoints } = updates;
     if (customPoints !== null && platformPointsProfileId === null) {
       const problem = customPointsProblem(customPoints);
@@ -472,7 +484,7 @@ export class LeagueService {
         this.logger?.warn({ action: 'league.updateCupSettings.customPointsInvalid', data: { leagueId, customPlaces: customPoints.length } }, 'Rejected custom points that are not a points table');
         throw new LeagueOperationError(problem, 'CUP_CUSTOM_POINTS_INVALID');
       }
-      return (await this.deps.pointsProfiles.findOrCreateForLeague(leagueId, customPoints)).id;
+      return { customPoints };
     }
     if (platformPointsProfileId !== null && customPoints === null) {
       const pickable = await this.deps.pointsProfiles.findForLeague(leagueId);
@@ -480,7 +492,7 @@ export class LeagueService {
         this.logger?.warn({ action: 'league.updateCupSettings.pointsProfileNotAllowed', data: { leagueId, platformPointsProfileId } }, 'Rejected a points profile the league cannot pick');
         throw new LeagueOperationError('That points profile is not one this league can pick.', 'POINTS_PROFILE_NOT_ALLOWED', 422);
       }
-      return platformPointsProfileId;
+      return { platformPointsProfileId };
     }
     this.logger?.warn({ action: 'league.updateCupSettings.customPointsInvalid', data: { leagueId } }, 'Rejected cup settings naming both or neither of a profile and custom points');
     throw new LeagueOperationError('Pick a points profile or give custom points, not both.', 'CUP_CUSTOM_POINTS_INVALID');

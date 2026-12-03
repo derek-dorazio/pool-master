@@ -15,13 +15,14 @@ import {
   fakeUserRepo,
   withPassThroughJoins as passThroughJoins,
 } from '../../support/repo-fakes';
-import { ALL_CONTESTS_PROFILE, InMemoryChampionshipProfiles, InMemoryPointsProfiles, STANDARD_PROFILE } from '../../support/points-profiles';
+import { ALL_CONTESTS_PROFILE, InMemoryChampionshipProfiles, InMemoryPointsProfiles, passThroughCupSettings, STANDARD_PROFILE } from '../../support/points-profiles';
 import { asPrismaClient } from '../../support/prisma-double';
 import { mockFn } from '../../support/mock-fn';
 
 /** The league service's deps with pass-through joins and the platform profiles. */
 function withPassThroughJoins<D extends Parameters<typeof passThroughJoins>[0]>(deps: D) {
-  return { ...passThroughJoins(deps), pointsProfiles: new InMemoryPointsProfiles(), championshipProfiles: new InMemoryChampionshipProfiles() };
+  const pointsProfiles = new InMemoryPointsProfiles();
+  return { ...passThroughJoins(deps), pointsProfiles, championshipProfiles: new InMemoryChampionshipProfiles(), cupSettings: passThroughCupSettings(deps.leagues as LeagueRepository, pointsProfiles) };
 }
 
 function createMockLeagueRepo(overrides: Partial<LeagueRepository> = {}): LeagueRepository {

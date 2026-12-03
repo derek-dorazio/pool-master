@@ -187,7 +187,7 @@ export const ROSTER_ROWS_AS_BEFORE_SEASON_TEAM: readonly string[] = [
 
 /**
  * A league's points table and a finish's stored points as they were before 20e (#2035, migration
- * 045500) made them profiles: the scale enum, a league's scale (STANDARD unless set) and custom
+ * 046300) made them profiles: the scale enum, a league's scale (STANDARD unless set) and custom
  * list, and the points a finish was settled with. Rows already there take STANDARD and 0 points.
  * A crowned cup's frozen table is not put back: no migration test before 20e crowns a cup.
  */
@@ -200,7 +200,7 @@ export const POINTS_AS_BEFORE_PROFILES: readonly string[] = [
 ];
 
 /**
- * Everything as it was before 20e (#2035, migration 045500): no profile tables, enums or profile
+ * Everything as it was before 20e (#2035, migration 046300): no profile tables, enums or profile
  * columns, and the old points columns back (`POINTS_AS_BEFORE_PROFILES`) with a crowned cup's
  * frozen table, so the migration itself can run. A cup already crowned takes STANDARD.
  */

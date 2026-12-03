@@ -14,7 +14,7 @@ import {
   LeagueService,
   type UpdateLeagueCupSettingsInput,
 } from '../../../packages/core-api/src/modules/leagues/service';
-import { ALL_CONTESTS_PROFILE, CUP_CONTESTS_PROFILE, InMemoryChampionshipProfiles, InMemoryPointsProfiles, STANDARD_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
+import { ALL_CONTESTS_PROFILE, CUP_CONTESTS_PROFILE, InMemoryChampionshipProfiles, InMemoryPointsProfiles, passThroughCupSettings, STANDARD_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
 import { inMemoryLeagueWorld, type InMemoryLeagueWorld } from '../../support/in-memory-league-world';
 import { asPrismaClient } from '../../support/prisma-double';
 import { expectDefined } from '../../support/expect-defined';
@@ -27,14 +27,18 @@ const ALL_FEATURES: ReadonlySet<PlanFeature> = new Set(Object.values(PlanFeature
  * stored, and which typed error each refusal raises.
  */
 
+/** The profile repositories, and a pass-through cup settings transaction over the world's leagues. */
+function profileDeps(world: InMemoryLeagueWorld, pointsProfiles: InMemoryPointsProfiles) {
+  return { pointsProfiles, championshipProfiles: new InMemoryChampionshipProfiles(), cupSettings: passThroughCupSettings(world.leagues, pointsProfiles) };
+}
+
 function serviceFor(world: InMemoryLeagueWorld, extra: { prisma?: ReturnType<typeof asPrismaClient> } = {}) {
   return new LeagueService({
     leagues: world.leagues,
     memberships: world.memberships,
     joins: world.joins,
     users: world.users,
-    pointsProfiles: new InMemoryPointsProfiles(() => world.tables.leagues.rows.values()),
-    championshipProfiles: new InMemoryChampionshipProfiles(),
+    ...profileDeps(world, new InMemoryPointsProfiles(() => world.tables.leagues.rows.values())),
     ...(extra.prisma ? { prisma: extra.prisma } : {}),
   });
 }
@@ -331,7 +335,7 @@ describe('LeagueService — championship settings', () => {
     const world = inMemoryLeagueWorld();
     const league = world.addLeague();
     const pointsProfiles = new InMemoryPointsProfiles(() => world.tables.leagues.rows.values());
-    const service = new LeagueService({ leagues: world.leagues, memberships: world.memberships, joins: world.joins, users: world.users, pointsProfiles, championshipProfiles: new InMemoryChampionshipProfiles() });
+    const service = new LeagueService({ leagues: world.leagues, memberships: world.memberships, joins: world.joins, users: world.users, ...profileDeps(world, pointsProfiles) });
 
     await service.updateCupSettings(league.id, settings({ platformPointsProfileId: null, customPoints: [{ place: 1, points: 5 }] }), ALL_FEATURES);
     const own = world.tables.leagues.get(league.id)?.platformPointsProfileId;

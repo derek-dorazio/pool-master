@@ -23,6 +23,7 @@ import {
   PrismaSportLeagueRepository,
   PrismaSquadRepository,
   PrismaUserRepository,
+  PrismaLeagueCupSettingsTransaction,
   PrismaLeagueJoinTransaction,
 } from '../../adapters';
 import { LeagueService } from './service';
@@ -72,6 +73,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
     users: userRepo,
     pointsProfiles: new PrismaPointsProfileRepository(prisma),
     championshipProfiles: new PrismaChampionshipProfileRepository(prisma),
+    cupSettings: new PrismaLeagueCupSettingsTransaction(prisma),
     prisma,
     logger: fastify.log,
   });

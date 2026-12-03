@@ -918,11 +918,11 @@ model League {
   iconKey                       PrismaLeagueIconKey      @default(TROPHY) @map("icon_key")
   /// The points profile every open cup and the open championship year score with (#2035): a
   /// platform profile or one of the league's own (`ownerLeagueId`), the service's one guard. The
-  /// default is the platform's Standard profile, seeded with this id by migration 045500.
+  /// default is the platform's Standard profile, seeded with this id by migration 046300.
   /// Source: SYSTEM (Standard at creation) | MEMBER (commissioner, championship settings). Write: UPDATED.
   platformPointsProfileId       String                   @default(dbgenerated("'a0000000-0000-4000-8000-000000000001'::uuid")) @map("platform_points_profile_id") @db.Uuid
   /// Which finishes the open championship year counts (#2035). The default is All contests,
-  /// seeded with this id by migration 045500.
+  /// seeded with this id by migration 046300.
   /// Source: SYSTEM (All contests at creation) | MEMBER (commissioner, championship settings). Write: UPDATED.
   platformChampionshipProfileId String                   @default(dbgenerated("'b0000000-0000-4000-8000-000000000001'::uuid")) @map("platform_championship_profile_id") @db.Uuid
   /// The league championship's name (#863), shown after its year: "2026 Derek's Pool Cup". Set to "<league name> Cup" at creation.

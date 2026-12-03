@@ -4,9 +4,10 @@
  * never changed.
  */
 
-import { Prisma, type PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import type { ChampionshipProfileRepository, PointsProfileRepository } from '@poolmaster/shared/db';
 import type { ChampionshipProfile, PointsProfile, PointsProfilePlace } from '@poolmaster/shared/domain';
+import { deleteUnlessUsed } from './prisma-profile-repositories';
 
 const POINTS_PROFILE_INCLUDE = {
   places: { orderBy: { place: 'asc' }, select: { place: true, points: true } },
@@ -35,7 +36,7 @@ function samePlaces(left: readonly PointsProfilePlace[], right: readonly PointsP
 }
 
 export class PrismaPointsProfileRepository implements PointsProfileRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: PrismaClient | Prisma.TransactionClient) {}
 
   async findForLeague(leagueId: string): Promise<PointsProfile[]> {
     const rows = await this.prisma.platformPointsProfile.findMany({
@@ -65,20 +66,17 @@ export class PrismaPointsProfileRepository implements PointsProfileRepository {
   async deleteUnlessUsed(id: string): Promise<number | null> {
     // Only a league's own is ever deleted; the foreign keys of a league, a crowned cup and a closed
     // year refuse a profile still named, which closes the window a count-first check would leave.
-    try {
-      await this.prisma.platformPointsProfile.delete({ where: { id, ownerLeagueId: { not: null } }, select: { id: true } });
-      return 0;
-    } catch (error) {
-      if (!(error instanceof Prisma.PrismaClientKnownRequestError)) throw error;
-      if (error.code === 'P2025') return null;
-      if (error.code !== 'P2003') throw error;
-      const [leagues, cups, years] = await Promise.all([
-        this.prisma.league.count({ where: { platformPointsProfileId: id } }),
-        this.prisma.cup.count({ where: { crownedPointsProfileId: id } }),
-        this.prisma.leagueChampionshipYear.count({ where: { platformPointsProfileId: id } }),
-      ]);
-      return leagues + cups + years;
-    }
+    return deleteUnlessUsed(
+      () => this.prisma.platformPointsProfile.delete({ where: { id, ownerLeagueId: { not: null } }, select: { id: true } }),
+      async () => {
+        const [leagues, cups, years] = await Promise.all([
+          this.prisma.league.count({ where: { platformPointsProfileId: id } }),
+          this.prisma.cup.count({ where: { crownedPointsProfileId: id } }),
+          this.prisma.leagueChampionshipYear.count({ where: { platformPointsProfileId: id } }),
+        ]);
+        return leagues + cups + years;
+      },
+    );
   }
 }
 
