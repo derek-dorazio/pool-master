@@ -1,10 +1,11 @@
 import { z } from 'zod';
-import { GameSideStatus, Sport } from '../../../../packages/shared/domain';
+import { EventGrouping, GameSideStatus, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { ProviderLeagueRefusedError } from '../../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { createFakeBalldontlie, pagedRoute, type FakeBalldontlie, type FakeRoute } from '../../../support/balldontlie-fake-api';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
 import { BALLDONTLIE_TEST_LEAGUES } from '../../../support/balldontlie-provider-rows';
+import { feedScope } from '../../../support/balldontlie-feed-scope';
 
 /**
  * The adapter's Formula 1 reads (#2045), against a fake BALLDONTLIE that checks every request it
@@ -55,22 +56,25 @@ function setup(routes: Record<string, FakeRoute> = defaultRoutes): { adapter: Ba
 
 const requestLines = (api: FakeBalldontlie) => api.requests.map((request) => `${request.path}?${decodeURIComponent(request.query.toString())}`);
 
+/** A Grand Prix weekend's feed scope: read by the vendor's own id for it, under its league (10h.3b). */
+const F1 = feedScope('f1', '2025', [], EventGrouping.EVENT_PER_SLOT);
+
 describe('BalldontlieAdapter (Formula 1)', () => {
   let restore: (() => void) | undefined;
   afterEach(() => restore?.());
 
   describe('getUpcomingEvents', () => {
-    it('lists a season\'s Grand Prix weekends, each its own slot code with every session the vendor lists, leaving out one with no start or an unclassifiable state', async () => {
+    it('lists a season\'s Grand Prix weekends, each under the vendor\'s own id as its id and slot code, with every session the vendor lists, leaving out one with no start or an unclassifiable state', async () => {
       const harness = setup();
       restore = harness.restore;
 
       const listed = await harness.adapter.getUpcomingEvents(Sport.AUTO_RACING, undefined, { providerLeagueCode: 'f1', providerSeasonId: '2025' });
 
       expect(listed.map((event) => [event.externalId, event.name, event.venue, event.providerLeagueCode])).toEqual([
-        ['f1-1108', 'Monaco Grand Prix', 'Circuit de Monaco', 'f1'],
-        ['f1-1124', 'Abu Dhabi Grand Prix', 'Yas Marina Circuit', 'f1'],
+        ['1108', 'Monaco Grand Prix', 'Circuit de Monaco', 'f1'],
+        ['1124', 'Abu Dhabi Grand Prix', 'Yas Marina Circuit', 'f1'],
       ]);
-      expect(listed[0].providerSlots).toEqual([{ code: 'f1-1108', startsAt: new Date('2025-05-23T11:30:00.000Z'), endsAt: new Date('2025-05-25T13:00:00.000Z') }]);
+      expect(listed[0].providerSlots).toEqual([{ code: '1108', startsAt: new Date('2025-05-23T11:30:00.000Z'), endsAt: new Date('2025-05-25T13:00:00.000Z') }]);
       expect(listed[1].sessions).toEqual([
         { providerSessionId: '5601', sessionType: 'Practice', startsAt: new Date('2025-12-05T09:30:00.000Z') },
         { providerSessionId: '5603', sessionType: 'Race', startsAt: new Date('2025-12-07T13:00:00.000Z') },
@@ -82,13 +86,11 @@ describe('BalldontlieAdapter (Formula 1)', () => {
       ]);
     });
 
-    it('reads nothing when no Season is named, never guessing a season from a date range', async () => {
+    it('refuses a schedule read that names no Season, never guessing a season from a date range', async () => {
       const harness = setup();
       restore = harness.restore;
 
-      const listed = await harness.adapter.getUpcomingEvents(Sport.AUTO_RACING, { from: new Date('2025-01-01T00:00:00Z'), to: new Date('2025-12-31T00:00:00Z') }, { providerLeagueCode: 'f1' });
-
-      expect(listed).toEqual([]);
+      await expect(harness.adapter.getUpcomingEvents(Sport.AUTO_RACING, { from: new Date('2025-01-01T00:00:00Z'), to: new Date('2025-12-31T00:00:00Z') }, { providerLeagueCode: 'f1' })).rejects.toThrow('by Season');
       expect(harness.api.requests).toEqual([]);
     });
 
@@ -112,7 +114,7 @@ describe('BalldontlieAdapter (Formula 1)', () => {
     restore = harness.restore;
 
     const abuDhabi = (await harness.adapter.getUpcomingEvents(Sport.AUTO_RACING, undefined, { providerLeagueCode: 'f1', providerSeasonId: '2025' }))[1];
-    const scores = await harness.adapter.getLiveScores('f1-1124', null);
+    const scores = await harness.adapter.getLiveScores('1124', F1);
 
     expect(abuDhabi).toMatchObject({ venue: undefined, location: undefined, startDate: new Date('2025-12-05T09:30:00.000Z'), endDate: new Date('2025-12-05T09:30:00.000Z') });
     if (scores.category !== 'RACE') throw new Error('expected RACE');
@@ -128,7 +130,7 @@ describe('BalldontlieAdapter (Formula 1)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('f1-1108', null);
+      const detail = await harness.adapter.getEventDetails('1108', F1);
 
       expect(detail?.participants.map((driver) => [driver.externalId, driver.name, driver.ranking, driver.sport])).toEqual([
         ['31', 'Lando Norris', 1, Sport.AUTO_RACING],
@@ -143,7 +145,7 @@ describe('BalldontlieAdapter (Formula 1)', () => {
       const harness = setup({ ...defaultRoutes, '/f1/v1/events': pagedRoute(next, (event, query) => idsIn(query, 'event_ids[]').includes(event.id)) });
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('f1-1124', null);
+      const detail = await harness.adapter.getEventDetails('1124', F1);
 
       expect(detail?.participants).toHaveLength(4);
       expect(requestLines(harness.api).filter((line) => line.startsWith('/f1/v1/driver_standings'))).toEqual([
@@ -159,17 +161,18 @@ describe('BalldontlieAdapter (Formula 1)', () => {
       });
       restore = harness.restore;
 
-      expect(await harness.adapter.getEventDetails('f1-1126', null)).toBeNull();
-      const detail = await harness.adapter.getEventDetails('f1-1108', null);
+      expect(await harness.adapter.getEventDetails('1126', F1)).toBeNull();
+      const detail = await harness.adapter.getEventDetails('1108', F1);
       expect(detail?.participants).toEqual([expect.objectContaining({ externalId: '40', name: 'Zhou Guanyu', firstName: undefined, lastName: undefined, nationality: undefined, ranking: undefined })]);
     });
 
-    it('reads nothing for an id that names no Grand Prix, such as a bare tournament number, and answers null for a weekend the vendor does not have', async () => {
+    it('reads a weekend only under its league, nothing for an id that is not the vendor\'s, and answers null for a weekend the vendor does not have', async () => {
       const harness = setup();
       restore = harness.restore;
 
-      expect(await harness.adapter.getEventDetails('f1-999', null)).toBeNull();
-      expect(await harness.adapter.getEventDetails('f1-x', null)).toBeNull();
+      expect(await harness.adapter.getEventDetails('1108', null)).toBeNull();
+      expect(await harness.adapter.getEventDetails('999', F1)).toBeNull();
+      expect(await harness.adapter.getEventDetails('gp-1108', F1)).toBeNull();
       expect(requestLines(harness.api)).toEqual(['/f1/v1/events?event_ids[]=999']);
     });
   });
@@ -179,11 +182,11 @@ describe('BalldontlieAdapter (Formula 1)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const scores = await harness.adapter.getLiveScores('f1-1108', null);
+      const scores = await harness.adapter.getLiveScores('1108', F1);
 
       expect(scores.category).toBe('RACE');
       if (scores.category !== 'RACE') return;
-      expect(scores.externalEventId).toBe('f1-1108');
+      expect(scores.externalEventId).toBe('1108');
       expect(scores.sessions.map((session) => [session.providerSessionId, session.sessionType, session.isOfficial, session.runners.length])).toEqual([
         ['5501', 'Practice', true, 0],
         ['5502', 'Qualifying', true, 2],
@@ -206,7 +209,7 @@ describe('BalldontlieAdapter (Formula 1)', () => {
       const harness = setup({ ...defaultRoutes, '/f1/v1/sessions': pagedRoute(live, (session, query) => idsIn(query, 'event_ids[]').includes(session.event.id)) });
       restore = harness.restore;
 
-      const scores = await harness.adapter.getLiveScores('f1-1108', null);
+      const scores = await harness.adapter.getLiveScores('1108', F1);
 
       if (scores.category !== 'RACE') throw new Error('expected RACE');
       expect(scores.sessions[2].isOfficial).toBe(false);
@@ -218,9 +221,9 @@ describe('BalldontlieAdapter (Formula 1)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const scores = await harness.adapter.getLiveScores('f1-1125', null);
+    const scores = await harness.adapter.getLiveScores('1125', F1);
 
-    expect(scores).toEqual({ category: 'RACE', externalEventId: 'f1-1125', sessions: [] });
+    expect(scores).toEqual({ category: 'RACE', externalEventId: '1125', sessions: [] });
     expect(requestLines(harness.api)).toEqual(['/f1/v1/sessions?event_ids[]=1125&per_page=100']);
   });
 

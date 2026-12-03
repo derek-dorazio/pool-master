@@ -29,7 +29,7 @@ const aces = rowAt(wnbaTeamListSchema.parse(readBalldontlieFixture('wnba', 'team
 
 describe('WNBA playoffs league', () => {
   it('is basketball\'s WNBA playoffs, played in the season\'s own year, ending in best-of-seven Finals', () => {
-    expect(WNBA_PLAYOFFS).toMatchObject({ key: 'wnba', sport: Sport.BASKETBALL, playoffYearOffset: 0 });
+    expect(WNBA_PLAYOFFS).toMatchObject({ key: 'wnba', sport: Sport.BASKETBALL });
     expect(WNBA_PLAYOFFS.rounds.at(-1)).toMatchObject({ name: 'WNBA Finals', seriesLength: 7 });
   });
 
@@ -99,9 +99,9 @@ describe('toWnbaPlayoffGame', () => {
   });
 
   it('makes a full playoffs, eight teams to Finals won four games to none, an event of 2025', () => {
-    const event = toPlayoffsEvent(WNBA_PLAYOFFS, 2025, { series: season2025.map(toWnbaPlayoffGame).filter((game) => game.postseason), playIn: [] });
+    const event = toPlayoffsEvent(WNBA_PLAYOFFS, '2025', { series: season2025.map(toWnbaPlayoffGame).filter((game) => game.postseason), playIn: [] });
     expect(event).toMatchObject({
-      externalId: 'wnba-2025-postseason',
+      externalId: '2025',
       name: 'WNBA Playoffs',
       sport: Sport.BASKETBALL,
       startDate: new Date('2025-09-14T23:30:00.000Z'),
