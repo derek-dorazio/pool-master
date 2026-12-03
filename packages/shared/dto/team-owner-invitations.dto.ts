@@ -2,10 +2,10 @@ import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 import {
   LeagueRole,
-  SquadOwnerInvitationStatus,
   TeamIconKey as TeamIconKeyEnum,
   type TeamIconKey,
 } from '@poolmaster/shared/domain';
+import { InvitationStateSchema } from './leagues.dto';
 import { DateTimeSchema, EmailInputSchema, SignupLocaleInputSchema, SignupTimeZoneInputSchema } from './common.dto';
 
 const TeamIconKeyValues = Object.values(TeamIconKeyEnum) as [TeamIconKey, ...TeamIconKey[]];
@@ -35,12 +35,7 @@ export const TeamOwnerInvitationDtoSchema = z.object({
   squadId: z.uuid(),
   email: z.email(),
   inviteCode: z.string(),
-  status: z.enum([
-    SquadOwnerInvitationStatus.PENDING,
-    SquadOwnerInvitationStatus.ACCEPTED,
-    SquadOwnerInvitationStatus.EXPIRED,
-    SquadOwnerInvitationStatus.REVOKED,
-  ]),
+  status: InvitationStateSchema,
   invitedBy: z.uuid().nullable().describe('Who sent it; null once that account is deleted.'),
   acceptedBy: z.uuid().optional().nullable(),
   acceptedAt: DateTimeSchema.optional().nullable(),
@@ -71,12 +66,7 @@ export type TeamOwnerInvitationListResponse = z.infer<
 export const TeamOwnerInvitationPreviewResponseSchema = z.object({
   invitation: z.object({
     inviteCode: z.string(),
-    status: z.enum([
-      SquadOwnerInvitationStatus.PENDING,
-      SquadOwnerInvitationStatus.ACCEPTED,
-      SquadOwnerInvitationStatus.EXPIRED,
-      SquadOwnerInvitationStatus.REVOKED,
-    ]),
+    status: InvitationStateSchema,
     league: z.object({
       id: z.uuid(),
       leagueCode: z.string(),

@@ -1,5 +1,6 @@
 import type { EmailMessageState } from '@poolmaster/shared/db';
 import type { LeagueInvitation, LeagueMembership, User } from '@poolmaster/shared/domain';
+import { invitationStateOf } from '@poolmaster/shared/domain';
 import type { LeagueInvitationDto, LeagueMembershipDto } from '@poolmaster/shared/dto';
 import { toUserDto } from './users.mapper';
 
@@ -46,7 +47,8 @@ export function mapLeagueInvitationToDto(
     email: invitation.email ?? null,
     inviteCode: invitation.inviteCode,
     inviteType: invitation.inviteType,
-    status: invitation.status,
+    // Where it stands as it is read, expiry included (#2411): the web app shows this, never the clock.
+    status: invitationStateOf(invitation, new Date()),
     maxUses: invitation.maxUses,
     currentUses: invitation.currentUses,
     invitedBy: invitation.invitedBy,

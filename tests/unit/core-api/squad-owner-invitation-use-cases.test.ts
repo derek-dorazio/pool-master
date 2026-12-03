@@ -703,7 +703,6 @@ describe('SquadOwnerInvitationService — preview, registration and acceptance',
   it.each([
     [SquadOwnerInvitationStatus.REVOKED, 'SQUAD_OWNER_INVITATION_REVOKED'],
     [SquadOwnerInvitationStatus.ACCEPTED, 'SQUAD_OWNER_INVITATION_ALREADY_ACCEPTED'],
-    [SquadOwnerInvitationStatus.EXPIRED, 'SQUAD_OWNER_INVITATION_EXPIRED'],
   ])('refuses a %s invitation at registration and acceptance with %s', async (status, code) => {
     const setup = leagueWithTwoTeams();
     const invitation = seedOwnerInvitation(setup, { status });
@@ -712,15 +711,17 @@ describe('SquadOwnerInvitationService — preview, registration and acceptance',
     await expect(setup.service.acceptInvitation(invitation.inviteCode, setup.world.addUser().id)).rejects.toMatchObject({ code });
   });
 
-  it('marks a past-expiry pending invitation EXPIRED when someone tries to use it', async () => {
+  it('refuses a past-expiry pending invitation at registration and acceptance with SQUAD_OWNER_INVITATION_EXPIRED, leaving it stored as PENDING', async () => {
     const setup = leagueWithTwoTeams();
     const invitation = seedOwnerInvitation(setup, { expiresAt: new Date(Date.now() - 1000) });
 
+    await expect(setup.service.requireInvitationForRegistration(invitation.inviteCode))
+      .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_EXPIRED' });
     const attempt = setup.service.acceptInvitation(invitation.inviteCode, setup.world.addUser().id);
 
     await expect(attempt).rejects.toBeInstanceOf(SquadOwnerInvitationOperationError);
     await expect(attempt).rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_EXPIRED', message: 'Invitation has expired' });
-    expect(setup.world.tables.ownerInvitations.get(invitation.id)?.status).toBe(SquadOwnerInvitationStatus.EXPIRED);
+    expect(setup.world.tables.ownerInvitations.get(invitation.id)?.status).toBe(SquadOwnerInvitationStatus.PENDING);
   });
 
   it('makes the accepting user an ACTIVE MEMBER and co-owner of the team, and records who accepted', async () => {

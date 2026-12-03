@@ -6524,6 +6524,16 @@
         ],
         "description": "Why an email was not sent: EMAIL_DISABLED email is switched off, TEMPLATE_DISABLED this kind of email is switched off, NOT_ALLOWED_IN_ENVIRONMENT the address may not be emailed here, SUPPRESSED the address bounced for good or marked an earlier email as spam, OPTED_OUT the recipient turned this kind of email off, NOT_IN_PLAN the league's plan does not include this email."
       },
+      "InvitationState": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "ACCEPTED",
+          "EXPIRED",
+          "REVOKED"
+        ],
+        "description": "Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock."
+      },
       "LeagueInvitationDto": {
         "type": "object",
         "properties": {
@@ -6562,7 +6572,7 @@
               "EXPIRED",
               "REVOKED"
             ],
-            "description": "Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED."
+            "description": "Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock."
           },
           "maxUses": {
             "type": "integer",
@@ -6686,7 +6696,7 @@
                   "EXPIRED",
                   "REVOKED"
                 ],
-                "description": "Current invitation lifecycle state."
+                "description": "Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock."
               },
               "league": {
                 "type": "object",
@@ -8295,7 +8305,7 @@
                     "EXPIRED",
                     "REVOKED"
                   ],
-                  "description": "Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED."
+                  "description": "Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock."
                 },
                 "maxUses": {
                   "type": "integer",
@@ -8467,7 +8477,7 @@
                   "EXPIRED",
                   "REVOKED"
                 ],
-                "description": "Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED."
+                "description": "Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock."
               },
               "maxUses": {
                 "type": "integer",
@@ -8623,7 +8633,7 @@
                     "EXPIRED",
                     "REVOKED"
                   ],
-                  "description": "Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED."
+                  "description": "Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock."
                 },
                 "maxUses": {
                   "type": "integer",
@@ -8729,7 +8739,7 @@
               "additionalProperties": false,
               "description": "Invitation record returned from commissioner invite-management APIs."
             },
-            "description": "The league's outstanding invitations, newest first: every PENDING invitation (email invites not yet accepted, join links not yet cancelled or used up), plus email invites that went EXPIRED without being accepted. An email invite past its expiresAt stays listed until it is accepted or cancelled; Resend Invite renews it."
+            "description": "The league's outstanding invitations, newest first: every invitation not yet accepted, cancelled or used up, email invite or join link. One past its expiresAt is listed with status EXPIRED until it is accepted or cancelled; Resend Invite renews an email invite."
           }
         },
         "required": [
@@ -8779,7 +8789,7 @@
                   "EXPIRED",
                   "REVOKED"
                 ],
-                "description": "Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED."
+                "description": "Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock."
               },
               "maxUses": {
                 "type": "integer",
@@ -9093,7 +9103,8 @@
               "ACCEPTED",
               "EXPIRED",
               "REVOKED"
-            ]
+            ],
+            "description": "Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock."
           },
           "invitedBy": {
             "description": "Who sent it; null once that account is deleted.",
@@ -9314,7 +9325,8 @@
                   "ACCEPTED",
                   "EXPIRED",
                   "REVOKED"
-                ]
+                ],
+                "description": "Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock."
               },
               "invitedBy": {
                 "description": "Who sent it; null once that account is deleted.",
@@ -9544,7 +9556,8 @@
                     "ACCEPTED",
                     "EXPIRED",
                     "REVOKED"
-                  ]
+                  ],
+                  "description": "Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock."
                 },
                 "invitedBy": {
                   "description": "Who sent it; null once that account is deleted.",
@@ -9757,7 +9770,8 @@
                   "ACCEPTED",
                   "EXPIRED",
                   "REVOKED"
-                ]
+                ],
+                "description": "Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock."
               },
               "league": {
                 "type": "object",
@@ -90330,7 +90344,7 @@
         "tags": [
           "Leagues"
         ],
-        "description": "Lists the league's outstanding invitations, newest first: every PENDING email invite and join link, plus email invites that expired without being accepted, each email invite with where its latest email stands. Accepted and cancelled invitations are not listed. Commissioner only.",
+        "description": "Lists the league's outstanding invitations, newest first: every email invite and join link not yet accepted or cancelled, each with its status worked out by the API (EXPIRED once past its expiresAt), and each email invite with where its latest email stands. Accepted and cancelled invitations are not listed. Commissioner only.",
         "parameters": [
           {
             "schema": {
