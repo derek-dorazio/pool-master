@@ -38,6 +38,7 @@ import type {
   SportLeagueRepository,
 } from '@poolmaster/shared/db';
 import {
+  formatPersonName,
   type Contest,
   type ContestConfigTemplate,
   ContestOpening,
@@ -57,6 +58,7 @@ import {
   SportEventStatus,
   sportVocabulary,
   type User,
+  DEFAULT_DISPLAY_TIME_ZONE,
 } from '@poolmaster/shared/domain';
 import type { EventPageService } from '../event-pages/service';
 import type { ContestOffering } from '../contest-management/offerings';
@@ -71,7 +73,6 @@ import {
   buildEventPageUrl,
   buildLeagueAdminContestsUrl,
   buildLeagueContestTypesUrl,
-  formatUserName,
   type ContestSetupTile,
   type EmailEventHeader,
   type EmailService,
@@ -99,7 +100,7 @@ const JUST_CREATED_MS = 6 * HOUR_MS;
 const DIGEST_WINDOW_MS = 14 * DAY_MS;
 const DIGEST_WEEK_MS = 7 * DAY_MS;
 /** The digest's hour (EMAIL_CONFIG.weeklyDigestHour) is in this zone, so it follows daylight saving. */
-const DIGEST_TIME_ZONE = 'America/New_York';
+const DIGEST_TIME_ZONE = DEFAULT_DISPLAY_TIME_ZONE;
 
 /** The events a draft contest's C4 is about: not yet started, and not called off or on hold. */
 const UPCOMING_STATUSES: readonly SportEventStatus[] = [SportEventStatus.DRAFT, SportEventStatus.SCHEDULED];
@@ -420,7 +421,7 @@ export class CommissionerNotices implements DueNotifications {
             about: `${monday}:${league.id}`,
             noticeAbout: monday,
             league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
-            data: { userName: formatUserName(user), leagueName: league.name, thisWeek, nextWeek, contestsUrl },
+            data: { userName: formatPersonName(user), leagueName: league.name, thisWeek, nextWeek, contestsUrl },
           });
         }
       } catch (error) {
@@ -457,7 +458,7 @@ export class CommissionerNotices implements DueNotifications {
           noticeAbout: set.key,
           league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
           data: {
-            userName: formatUserName(user),
+            userName: formatPersonName(user),
             leagueName: league.name,
             event,
             released,
@@ -547,7 +548,7 @@ export class CommissionerNotices implements DueNotifications {
           noticeAbout: set.key,
           league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
           data: {
-            userName: formatUserName(user),
+            userName: formatPersonName(user),
             leagueName: league.name,
             event,
             field,
@@ -644,7 +645,7 @@ export class CommissionerNotices implements DueNotifications {
         league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
         refs: { contestId: contest.id },
         data: {
-          userName: formatUserName(user),
+          userName: formatPersonName(user),
           leagueName: league.name,
           contestName: contest.name,
           closesAt,

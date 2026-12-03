@@ -19,6 +19,7 @@ const {
       id: 'user-1',
       firstName: 'Derek',
       lastName: 'Dorazio',
+      name: 'Derek Dorazio',
     },
   },
   sharedStateCalls: {

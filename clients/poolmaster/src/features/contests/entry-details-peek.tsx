@@ -1,5 +1,4 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { formatUserName } from '@/features/account/user-name';
 import { buildLeagueTeamHomePath } from '@/features/leagues/league-routing';
 import { DetailsPeek, PeekCard, QueryState } from '@/features/shared/ui';
 import { formatOwnerCount, getActiveOwners } from '@/features/teams/team-directory';
@@ -56,7 +55,7 @@ function EntryTeamCard({ leagueCode, leagueId, squadId, testId }: { leagueCode: 
   return (
     <QueryState error="We couldn't load this team." loading="Loading team..." query={teamQuery} testId={testId}>
       {(team) => {
-        const owners = getActiveOwners(team).map((member) => formatUserName(member.user.firstName, member.user.lastName));
+        const owners = getActiveOwners(team).map((member) => member.user.name);
         return (
           <PeekCard
             facts={[{ label: owners.length === 1 ? 'Owner' : 'Owners', value: owners.length ? owners.join(', ') : 'None' }]}

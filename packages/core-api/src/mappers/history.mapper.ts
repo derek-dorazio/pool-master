@@ -1,6 +1,5 @@
-import { TrophyKind, isHallOfLameRecord } from '@poolmaster/shared/domain';
+import { TrophyKind, isHallOfLameRecord, formatPersonName } from '@poolmaster/shared/domain';
 import type { ContestResultSummaryDto, HistorySummaryDto, PerpetualTrophyDto, RecordDto, RecordStandDto, SquadHistoryDto, SquadYearDto, YearReviewDto } from '@poolmaster/shared/dto';
-import { formatUserName } from '../modules/email/email-content';
 import type { ContestResultView, HistorySummaryView, PerpetualTrophyView, RecordStandView, RecordView, SquadHistoryView, SquadYearView } from '../modules/history/service';
 import type { YearReviewView } from '../modules/history/year-review-service';
 import { championshipName, toChampionshipSquadDto, toChampionshipStandingRowDto } from './championship.mapper';
@@ -95,7 +94,7 @@ export function toYearReviewDto(view: YearReviewView): YearReviewDto {
     year: view.year,
     status: view.status,
     sentAt: view.sentAt?.toISOString() ?? null,
-    sentByName: view.sentBy === null ? null : formatUserName(view.sentBy),
+    sentByName: view.sentBy === null ? null : formatPersonName(view.sentBy),
   };
 }
 

@@ -27,7 +27,7 @@ function league(overrides: Partial<CustomerLeagueDto> = {}): CustomerLeagueDto {
     name: 'Office Pool',
     isActive: true,
     plan: 'PRO',
-    owner: { userId: 'user-1', firstName: 'Ana', lastName: 'Owner' },
+    owner: { userId: 'user-1', firstName: 'Ana', lastName: 'Owner', name: 'Ana Owner' },
     memberCount: 12,
     activeContestCount: 3,
     previewEndsAt: '2027-04-24T12:00:00.000Z',

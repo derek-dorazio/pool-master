@@ -12,6 +12,7 @@ export const CustomerLeagueOwnerDtoSchema = z.object({
   userId: z.uuid(),
   firstName: z.string(),
   lastName: z.string(),
+  name: z.string().describe('The commissioner\'s name to show, worked out by the API.'),
 }).describe('The league\'s longest-serving active commissioner: the one who created it, unless they stepped down.');
 export type CustomerLeagueOwnerDto = z.infer<typeof CustomerLeagueOwnerDtoSchema>;
 
@@ -47,6 +48,7 @@ export const CustomerUserDtoSchema = z.object({
   username: z.string(),
   firstName: z.string(),
   lastName: z.string(),
+  name: z.string().describe('The name to show for this person, worked out by the API (first and last name, else username, else email).'),
   isRootAdmin: z.boolean().describe('Root admin (true) or member (false). Change it with setUserRootAdmin.'),
   status: UserStatusSchema.describe('Active, inactive (the member left; still signs in to come back) or suspended (locked out until a root admin clears it). Change it with setUserStatus.'),
   leagues: z.array(CustomerUserLeagueDtoSchema).describe('The leagues the user is an active member of, by name. Its length is the user\'s league count.'),

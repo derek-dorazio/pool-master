@@ -22,6 +22,7 @@ const user: UserDto = {
   firstName: "Morgan",
   lastName: "Member",
   status: 'ACTIVE',
+  name: 'Morgan Member',
   isRootAdmin: false,
 };
 

@@ -3,7 +3,10 @@
  * (EMAIL_CONFIG.weeklyDigestHour, 3am by default) goes out in, so it follows daylight saving.
  */
 
-const DAY_TIME_ZONE = 'America/New_York';
+import { DEFAULT_DISPLAY_TIME_ZONE } from '@poolmaster/shared/domain';
+
+/** US Eastern: the one display default (#2413), not a copy of it. */
+const DAY_TIME_ZONE = DEFAULT_DISPLAY_TIME_ZONE;
 
 /** `instant`'s date in US Eastern time, as YYYY-MM-DD. */
 export function easternDateOf(instant: Date): string {
