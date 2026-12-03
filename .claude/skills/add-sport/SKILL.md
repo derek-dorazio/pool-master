@@ -63,8 +63,10 @@ no seed, so a sport seeded by odds needs only its odds before pricing.
    Reusing a family is the normal case and needs no new tables. A **new** family is a model
    change and a much larger slice: stop and confirm with the user.
 2. **Participant type.** Individual or team.
-3. **Contest types.** List the ones the sport offers in its definition's `contestTypes`;
-   contest create refuses any other. What fits follows the scoring family:
+3. **Contest types.** A sport league offers the contest types of its active templates, and
+   nothing else: seed a template for each type it offers. The API answers a league's and a
+   sport's offered types from those rows; the registry lists none. What fits follows the scoring
+   family:
    - Every sport: the roster picks, `TIERED`, `BUDGET_PICK` and `RANDOM_DRAW`.
    - A sport played in games (head to head) can add the prediction types: `BRACKET`, a knockout
      bracket pool, picked from the first round to the final before it starts; `PICK_EM`, the winner of every game of each week,

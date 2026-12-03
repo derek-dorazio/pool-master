@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { everySportContestTypes } from '@/test/sport-play';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -89,7 +90,7 @@ const SPORT_LEAGUES = [
 ];
 
 beforeEach(() => {
-  listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: SPORT_LEAGUES } });
+  listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: SPORT_LEAGUES, sports: everySportContestTypes() } });
   listEventPagesMock.mockResolvedValue({ data: { eventPages: [] } });
 });
 
@@ -196,7 +197,7 @@ describe('How to Play', () => {
       ...SPORT_LEAGUES,
       sportLeagueFixture({ id: 'dpw', sport: 'GOLF', name: 'DP World Tour', displayOrder: 30 }),
       sportLeagueFixture({ id: 'liv', sport: 'GOLF', name: 'LIV Golf', displayOrder: 40 }),
-    ] } });
+    ], sports: everySportContestTypes() } });
     renderPage();
 
     fireEvent.click(await screen.findByTestId('how-to-play-format-TIERED-toggle'));
@@ -267,7 +268,7 @@ describe('How to Play', () => {
       sportLeagueFixture({ id: 'dpw', sport: 'GOLF', name: 'DP World Tour', displayOrder: 30 }),
       sportLeagueFixture({ id: 'liv', sport: 'GOLF', name: 'LIV Golf', displayOrder: 40 }),
       sportLeagueFixture({ id: 'kft', sport: 'GOLF', name: 'Korn Ferry Tour', displayOrder: 50 }),
-    ] } });
+    ], sports: everySportContestTypes() } });
     renderPage();
 
     await screen.findByTestId('how-to-play-format-TIERED');
@@ -423,7 +424,7 @@ describe('How to Play', () => {
 
     beforeEach(() => {
       listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: HOCKEY } });
-      listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: HOCKEY_LEAGUES } });
+      listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: HOCKEY_LEAGUES, sports: everySportContestTypes() } });
     });
 
     it('lists the sport\'s leagues in display order, one line each with no level under them', async () => {
@@ -477,7 +478,7 @@ describe('How to Play', () => {
         ...SPORT_LEAGUES,
         sportLeagueFixture({ id: 'nba', sport: 'BASKETBALL', name: 'NBA' }),
         sportLeagueFixture({ id: 'nhl', sport: 'HOCKEY', name: 'NHL' }),
-      ] } });
+      ], sports: everySportContestTypes() } });
       listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: [
         template('golf-tiered', {}),
         template('nfl-tiered', { sport: 'FOOTBALL', sportLeagueId: 'nfl' }),

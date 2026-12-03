@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { ContestType, formatContestTypeName, getSportDefinition, type Sport } from '@poolmaster/shared/domain';
+import { ContestType, formatContestTypeName, type Sport } from '@poolmaster/shared/domain';
 import type { LeagueDto } from '@/lib/api';
 import { useAuth } from '@/features/auth/auth-context';
 import { useActiveContestTemplatesQuery } from '@/features/contests/use-active-contest-templates-query';
@@ -32,7 +32,7 @@ import { SportChipRow } from './sport-chip-row';
 import { sportLeagueChoiceObject, sportLeagueChoiceSearch, useSportLeagueChoice, type FilterableSport } from './sport-league-choice';
 import { SportLeagueColumn } from './sport-league-column';
 import { useLeaguesQuery } from '@/features/leagues/use-leagues-query';
-import { useSportLeaguesQuery } from './use-sport-leagues-query';
+import { useSportContestTypesQuery, useSportLeaguesQuery } from './use-sport-leagues-query';
 import { ComingUpRow } from '@/features/event-pages/coming-up-row';
 import { LandingSection } from '@/features/event-pages/components/landing-section';
 import { howToPlayFormatAnchor } from '@/features/event-pages/event-page-paths';
@@ -56,13 +56,13 @@ function SportThumb({ sport, className }: { sport: Sport; className?: string }) 
 }
 
 /** The sports a tile is played on, as small icons on one line, "+N" for the rest. */
-function SportIcons({ sports, testId }: { sports: readonly Sport[]; testId: string }) {
+function SportIcons({ sports, testId }: { sports: readonly Pick<PublicCatalogSport, 'sport' | 'name'>[]; testId: string }) {
   return (
     <OneLineRow
       className="px-1"
       itemPx={SPORT_ICON_PX}
-      items={sports.map((sport) => ({ key: sport, node: <SportThumb className="h-5 w-5" sport={sport} /> }))}
-      label={`On ${sports.map((sport) => getSportDefinition(sport).name).join(', ')}`}
+      items={sports.map(({ sport }) => ({ key: sport, node: <SportThumb className="h-5 w-5" sport={sport} /> }))}
+      label={`On ${sports.map(({ name }) => name).join(', ')}`}
       testId={testId}
     />
   );
@@ -140,7 +140,7 @@ function FormatCard({ contestType, sports, chosen, isOpen, onToggle, createLeagu
           <FormatIllustration className={cn('aspect-[16/10] w-full rounded-xl', isOpen ? 'max-h-48' : null)} contestType={contestType} />
           <Text className="px-1" size="base" tone="default" variant="display">{typeName}</Text>
           <Text className="px-1" size="xsToSm" variant="meta">{guide.summary}</Text>
-          {isOpen || chosen ? null : <SportIcons sports={sports.map((sport) => sport.sport)} testId={`${testId}-sports-icons`} />}
+          {isOpen || chosen ? null : <SportIcons sports={sports} testId={`${testId}-sports-icons`} />}
         </>
       )}
       id={howToPlayFormatAnchor(contestType)}
@@ -186,9 +186,10 @@ export function HowToPlayPage() {
   const auth = useAuth();
   const templatesQuery = useActiveContestTemplatesQuery();
   const sportLeaguesQuery = useSportLeaguesQuery();
+  const sportContestTypesQuery = useSportContestTypesQuery();
   const catalog = useMemo(
-    () => buildPublicContestCatalog(templatesQuery.data ?? [], sportLeaguesQuery.data ?? []),
-    [sportLeaguesQuery.data, templatesQuery.data],
+    () => buildPublicContestCatalog(templatesQuery.data ?? [], sportLeaguesQuery.data ?? [], sportContestTypesQuery.data ?? []),
+    [sportContestTypesQuery.data, sportLeaguesQuery.data, templatesQuery.data],
   );
   const sports = useMemo(() => catalog.map(toHowToPlaySport), [catalog]);
   const [searchParams] = useSearchParams();

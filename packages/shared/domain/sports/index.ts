@@ -3,7 +3,7 @@
 export { ScoringFamily } from './scoring-family';
 export type { SportDefinition, SportNoun } from './sport-definition';
 export { sportNoun, sportVocabulary, type SportVocabulary } from './sport-vocabulary';
-export { SPORT_DEFINITIONS, SUPPORTED_SPORTS, getSportDefinition, sportAllowsContestType } from './registry';
+export { SPORT_DEFINITIONS, SUPPORTED_SPORTS, getSportDefinition } from './registry';
 export { formatParticipantStatusLabel } from './participant-status-label';
 export { seriesWinsNeeded } from './round-label';
 export { sportLeagueNounOf } from './league-nouns';
