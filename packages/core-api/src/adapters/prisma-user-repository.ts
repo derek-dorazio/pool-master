@@ -6,7 +6,7 @@ import type {
   UserColorScheme as PrismaUserColorScheme,
 } from '@prisma/client';
 import type { UserRepository, UserUpdate } from '@poolmaster/shared/db';
-import { AuthProvider, ColorScheme, LeagueMembershipStatus, TimeFormat, type LeagueRole, type User } from '@poolmaster/shared/domain';
+import { AuthProvider, ColorScheme, LeagueMembershipStatus, TimeFormat, UserStatus, type LeagueRole, type User } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 
 /**
@@ -55,7 +55,7 @@ export class PrismaUserRepository implements UserRepository {
 
   async findActiveRootAdmins(): Promise<User[]> {
     const rows = await this.prisma.user.findMany({
-      where: { isRootAdmin: true, isActive: true },
+      where: { isRootAdmin: true, status: UserStatus.ACTIVE },
       orderBy: { createdAt: 'desc' },
     });
     return rows.map(mapToUser);
@@ -103,7 +103,7 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   async countActiveRootAdmins(): Promise<number> {
-    return this.prisma.user.count({ where: { isRootAdmin: true, isActive: true } });
+    return this.prisma.user.count({ where: { isRootAdmin: true, status: UserStatus.ACTIVE } });
   }
 
   /**
@@ -122,7 +122,7 @@ export class PrismaUserRepository implements UserRepository {
         username: user.username,
         firstName: user.firstName,
         lastName: user.lastName,
-        isActive: user.isActive,
+        status: user.status,
         isRootAdmin: user.isRootAdmin ?? false,
         ...(credentials?.passwordHash !== undefined
           ? { passwordHash: credentials.passwordHash }
@@ -163,7 +163,7 @@ export class PrismaUserRepository implements UserRepository {
         ...(updates.username !== undefined && { username: updates.username }),
         ...(updates.firstName !== undefined && { firstName: updates.firstName }),
         ...(updates.lastName !== undefined && { lastName: updates.lastName }),
-        ...(updates.isActive !== undefined && { isActive: updates.isActive }),
+        ...(updates.status !== undefined && { status: updates.status }),
         ...(updates.isRootAdmin !== undefined && { isRootAdmin: updates.isRootAdmin }),
         ...(updates.timezone !== undefined && { timezone: updates.timezone }),
         ...(updates.locale !== undefined && { locale: updates.locale }),
@@ -193,7 +193,7 @@ export function mapToUser(row: Omit<PrismaUser, 'passwordHash'>): User {
     username: row.username,
     firstName: row.firstName,
     lastName: row.lastName,
-    isActive: row.isActive,
+    status: row.status,
     isRootAdmin: row.isRootAdmin,
     authProvider: fromPrismaAuthProvider(row.authProvider),
     timezone: row.timezone ?? undefined,

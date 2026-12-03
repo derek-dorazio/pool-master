@@ -113,9 +113,9 @@ export type UserDto = {
      */
     lastName: string;
     /**
-     * Whether the account is currently active for normal sign-in and product usage.
+     * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
      */
-    isActive: boolean;
+    status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
     /**
      * Whether the user has platform-level root-admin access.
      */
@@ -175,9 +175,9 @@ export type UserResponse = {
          */
         lastName: string;
         /**
-         * Whether the account is currently active for normal sign-in and product usage.
+         * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
          */
-        isActive: boolean;
+        status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
         /**
          * Whether the user has platform-level root-admin access.
          */
@@ -306,6 +306,21 @@ export type SetUserRootAdminRequest = {
      */
     isRootAdmin: boolean;
 };
+
+/**
+ * Root-admin status-change payload.
+ */
+export type SetUserStatusRequest = {
+    /**
+     * The status the account should have after the change. Root admin only.
+     */
+    status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+};
+
+/**
+ * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+ */
+export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
 
 /**
  * Session-revocation response.
@@ -468,9 +483,9 @@ export type AuthResponse = {
          */
         lastName: string;
         /**
-         * Whether the account is currently active for normal sign-in and product usage.
+         * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
          */
-        isActive: boolean;
+        status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
         /**
          * Whether the user has platform-level root-admin access.
          */
@@ -2218,9 +2233,9 @@ export type SquadMembershipDto = {
          */
         lastName: string;
         /**
-         * Whether the account is currently active for normal sign-in and product usage.
+         * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
          */
-        isActive: boolean;
+        status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
         /**
          * Whether the user has platform-level root-admin access.
          */
@@ -2301,9 +2316,9 @@ export type SquadOwnerDto = {
          */
         lastName: string;
         /**
-         * Whether the account is currently active for normal sign-in and product usage.
+         * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
          */
-        isActive: boolean;
+        status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
         /**
          * Whether the user has platform-level root-admin access.
          */
@@ -2419,9 +2434,9 @@ export type SquadDto = {
              */
             lastName: string;
             /**
-             * Whether the account is currently active for normal sign-in and product usage.
+             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
-            isActive: boolean;
+            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -2542,9 +2557,9 @@ export type SquadResponse = {
                  */
                 lastName: string;
                 /**
-                 * Whether the account is currently active for normal sign-in and product usage.
+                 * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
                  */
-                isActive: boolean;
+                status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
                 /**
                  * Whether the user has platform-level root-admin access.
                  */
@@ -2663,9 +2678,9 @@ export type SquadListResponse = {
                  */
                 lastName: string;
                 /**
-                 * Whether the account is currently active for normal sign-in and product usage.
+                 * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
                  */
-                isActive: boolean;
+                status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
                 /**
                  * Whether the user has platform-level root-admin access.
                  */
@@ -2756,9 +2771,9 @@ export type SquadMembershipResponse = {
              */
             lastName: string;
             /**
-             * Whether the account is currently active for normal sign-in and product usage.
+             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
-            isActive: boolean;
+            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -3207,9 +3222,9 @@ export type LeagueMembershipDto = {
          */
         lastName: string;
         /**
-         * Whether the account is currently active for normal sign-in and product usage.
+         * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
          */
-        isActive: boolean;
+        status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
         /**
          * Whether the user has platform-level root-admin access.
          */
@@ -3642,9 +3657,9 @@ export type LeagueContextResponse = {
              */
             lastName: string;
             /**
-             * Whether the account is currently active for normal sign-in and product usage.
+             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
-            isActive: boolean;
+            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -3708,9 +3723,9 @@ export type LeagueContextResponse = {
              */
             lastName: string;
             /**
-             * Whether the account is currently active for normal sign-in and product usage.
+             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
-            isActive: boolean;
+            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -3936,9 +3951,9 @@ export type LeagueListResponse = {
              */
             lastName: string;
             /**
-             * Whether the account is currently active for normal sign-in and product usage.
+             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
-            isActive: boolean;
+            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -4033,9 +4048,9 @@ export type LeagueMembersResponse = {
              */
             lastName: string;
             /**
-             * Whether the account is currently active for normal sign-in and product usage.
+             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
-            isActive: boolean;
+            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -4133,9 +4148,9 @@ export type LeagueMembershipResponse = {
              */
             lastName: string;
             /**
-             * Whether the account is currently active for normal sign-in and product usage.
+             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
-            isActive: boolean;
+            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -35101,16 +35116,27 @@ export type RecordListResponse = {
 };
 
 /**
- * One plate of a perpetual trophy: a year's contest and its winners.
+ * One plate of a perpetual trophy: a Season's winners.
  */
 export type PerpetualTrophyPlateDto = {
     /**
-     * The year of the event the contest was on: the 2026 Masters.
+     * The Season the plate is for.
+     */
+    seasonId: string;
+    /**
+     * The Season's name, such as "2025-26".
+     */
+    seasonName: string;
+    /**
+     * The Season's championship year, which orders the plates.
      */
     year: number;
-    contestId: string;
     /**
-     * The contest's 1st place squads, every one on a tie, in name order; empty when the contest went final with nobody placed.
+     * The Season's contests on the trophy, usually one; the one completed last first.
+     */
+    contestIds: Array<string>;
+    /**
+     * Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed.
      */
     winners: Array<{
         squadId: string;
@@ -35126,33 +35152,49 @@ export type PerpetualTrophyPlateDto = {
 };
 
 /**
- * A perpetual trophy: a contest of one event the league has run in two or more years.
+ * A perpetual trophy: a contest setup the league runs Season after Season, from its first Season.
  */
 export type PerpetualTrophyDto = {
     /**
-     * The trophy's id until perpetual trophies are kept by template (#2024): the first slot definition, in play order, of the slots its contests cover. Two trophies on the same slots differ by contestType.
+     * The contest setup (template) the trophy's contests are made from: with `slotDefinitionIds`, the trophy's key.
      */
-    trophyId: string;
+    templateId: string;
     /**
-     * What the trophy is run on, built by the API: its first slot's proper name, such as "Masters", else its newest run's event name. Screens add the way of picking.
+     * For a ONE_SLOT setup, the slot definitions its contests cover (the Masters tiered and the Memorial tiered are two trophies); empty for a bracket or season-long pool, keyed by its template alone.
+     */
+    slotDefinitionIds: Array<string>;
+    /**
+     * The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as "Masters Tiered: 1 golfer per tier", so two setups on one slot never share a name.
      */
     name: string;
-    sportLeagueName: string;
     /**
-     * How the contest is picked: the same slots run as two ways of picking is two trophies.
+     * The contest setup's name, the end of the trophy's name.
      */
+    templateName: string;
+    sportLeagueName: string;
     contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
     /**
-     * Newest year first; a year the league did not run it has no plate.
+     * Newest Season first; a Season the league did not run it has no plate.
      */
     plates: Array<{
         /**
-         * The year of the event the contest was on: the 2026 Masters.
+         * The Season the plate is for.
+         */
+        seasonId: string;
+        /**
+         * The Season's name, such as "2025-26".
+         */
+        seasonName: string;
+        /**
+         * The Season's championship year, which orders the plates.
          */
         year: number;
-        contestId: string;
         /**
-         * The contest's 1st place squads, every one on a tie, in name order; empty when the contest went final with nobody placed.
+         * The Season's contests on the trophy, usually one; the one completed last first.
+         */
+        contestIds: Array<string>;
+        /**
+         * Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed.
          */
         winners: Array<{
             squadId: string;
@@ -35173,33 +35215,49 @@ export type PerpetualTrophyDto = {
  */
 export type PerpetualTrophyListResponse = {
     /**
-     * In sports league, name and contest type order.
+     * In sports league, name and setup name order.
      */
     trophies: Array<{
         /**
-         * The trophy's id until perpetual trophies are kept by template (#2024): the first slot definition, in play order, of the slots its contests cover. Two trophies on the same slots differ by contestType.
+         * The contest setup (template) the trophy's contests are made from: with `slotDefinitionIds`, the trophy's key.
          */
-        trophyId: string;
+        templateId: string;
         /**
-         * What the trophy is run on, built by the API: its first slot's proper name, such as "Masters", else its newest run's event name. Screens add the way of picking.
+         * For a ONE_SLOT setup, the slot definitions its contests cover (the Masters tiered and the Memorial tiered are two trophies); empty for a bracket or season-long pool, keyed by its template alone.
+         */
+        slotDefinitionIds: Array<string>;
+        /**
+         * The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as "Masters Tiered: 1 golfer per tier", so two setups on one slot never share a name.
          */
         name: string;
-        sportLeagueName: string;
         /**
-         * How the contest is picked: the same slots run as two ways of picking is two trophies.
+         * The contest setup's name, the end of the trophy's name.
          */
+        templateName: string;
+        sportLeagueName: string;
         contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
         /**
-         * Newest year first; a year the league did not run it has no plate.
+         * Newest Season first; a Season the league did not run it has no plate.
          */
         plates: Array<{
             /**
-             * The year of the event the contest was on: the 2026 Masters.
+             * The Season the plate is for.
+             */
+            seasonId: string;
+            /**
+             * The Season's name, such as "2025-26".
+             */
+            seasonName: string;
+            /**
+             * The Season's championship year, which orders the plates.
              */
             year: number;
-            contestId: string;
             /**
-             * The contest's 1st place squads, every one on a tie, in name order; empty when the contest went final with nobody placed.
+             * The Season's contests on the trophy, usually one; the one completed last first.
+             */
+            contestIds: Array<string>;
+            /**
+             * Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed.
              */
             winners: Array<{
                 squadId: string;
@@ -37366,9 +37424,9 @@ export type CustomerUserDto = {
      */
     isRootAdmin: boolean;
     /**
-     * False for a deactivated account: it is signed out and blocked until reactivated.
+     * Active, inactive (the member left; still signs in to come back) or suspended (locked out until a root admin clears it). Change it with setUserStatus.
      */
-    isActive: boolean;
+    status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
     /**
      * The leagues the user is an active member of, by name. Its length is the user's league count.
      */
@@ -37405,9 +37463,9 @@ export type CustomerUserListResponse = {
          */
         isRootAdmin: boolean;
         /**
-         * False for a deactivated account: it is signed out and blocked until reactivated.
+         * Active, inactive (the member left; still signs in to come back) or suspended (locked out until a root admin clears it). Change it with setUserStatus.
          */
-        isActive: boolean;
+        status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
         /**
          * The leagues the user is an active member of, by name. Its length is the user's league count.
          */
@@ -39041,6 +39099,52 @@ export type EnableUserResponses = {
 };
 
 export type EnableUserResponse = EnableUserResponses[keyof EnableUserResponses];
+
+export type SetUserStatusData = {
+    body: SetUserStatusRequest;
+    path: {
+        /**
+         * `me` for the authenticated caller, or a user id.
+         */
+        userId: string;
+    };
+    query?: never;
+    url: '/api/v1/users/{userId}/status';
+};
+
+export type SetUserStatusErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+};
+
+export type SetUserStatusError = SetUserStatusErrors[keyof SetUserStatusErrors];
+
+export type SetUserStatusResponses = {
+    /**
+     * Single-user response.
+     */
+    200: UserResponse;
+};
+
+export type SetUserStatusResponse = SetUserStatusResponses[keyof SetUserStatusResponses];
 
 export type RevokeUserSessionsData = {
     body?: never;

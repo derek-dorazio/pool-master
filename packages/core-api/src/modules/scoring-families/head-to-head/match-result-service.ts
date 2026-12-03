@@ -384,7 +384,9 @@ export class MatchResultService {
       );
     }
     // Only an admin cancels a match.
-    // A single game's Game 1 is cancelled with it, with no score (#2019).
+    // A single game's one Game is cancelled with it, with no score (#2019). Its number is the model's
+    // own fact for a single game: SeriesFormat SINGLE_GAME holds exactly Game 1, and only a single
+    // game takes squares (the squares slot check), so this names the Game a squares contest is on.
     const gameOne = match.slot.seriesGames === 1 ? gameNumbered(match, 1) : null;
     const result: MatchResultWrite = {
       id: match.id, status: MatchStatus.CANCELLED, ending: MatchEnding.PLAYED, completedAt: null, outcomes: pendingOutcomes(match),

@@ -82,7 +82,7 @@ describe('database indexes', () => {
     ['the squads a user created, read when the user is deleted', 'squads', ['created_by']],
     ['active members who joined since the last member-joined sweep, in joining order', 'league_memberships', ['status', 'joined_at']],
     ['leagues whose plan ends by a time, locked by the plan sweep every five minutes', 'leagues', ['plan_renews_at']],
-    ['the active root admins the draft-event notice is sent to', 'users', ['is_root_admin', 'is_active']],
+    ['the active root admins the draft-event notice is sent to', 'users', ['is_root_admin', 'status']],
     ['the events in a status, which the lifecycle sweep moves on', 'sport_events', ['status']],
   ])('reads %s through an index leading on the columns it filters by', async (_read, table, columns) => {
     const leading = (await indexColumns(table)).map((index) => index.slice(0, columns.length));

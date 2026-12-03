@@ -13,6 +13,14 @@ enum UserAuthProvider {
   APPLE  @map("apple")
 }
 
+/// An account's standing (#2415), in this order. A member moves only between ACTIVE and
+/// INACTIVE; only a root admin sets or clears SUSPENDED.
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
 enum UserTimeFormat {
   TWELVE_HOUR      @map("12H")
   TWENTY_FOUR_HOUR @map("24H")
@@ -735,9 +743,11 @@ model User {
   firstName    String            @map("first_name") @db.VarChar(100)
   /// Source: MEMBER (sign-up, profile) | ADMIN. Write: UPDATED.
   lastName     String            @map("last_name") @db.VarChar(100)
-  /// False once the account is disabled; disabling revokes its sessions.
-  /// Source: MEMBER (disable or enable own account) | ADMIN. Write: UPDATED.
-  isActive     Boolean           @default(true) @map("is_active")
+  /// Active, inactive (the member left; hidden from views, still signs in to come back or
+  /// delete the account) or suspended (locked out by a root admin: sign-in and refresh refused,
+  /// so out once its last access token expires). Leaving ACTIVE revokes the account's sessions (#2415).
+  /// Source: MEMBER (ACTIVE or INACTIVE, own account only) | ADMIN (any value). Write: UPDATED.
+  status       UserStatus        @default(ACTIVE)
   /// How the account signs in. Sign-up sets EMAIL; no other path sets another value today.
   /// Source: SYSTEM (sign-up). Write: ONCE.
   authProvider UserAuthProvider? @map("auth_provider")
@@ -788,7 +798,7 @@ model User {
   runtimeConfigChanges     PlatformRuntimeConfigHistory[]     @relation("PlatformRuntimeConfigChangedBy")
   ownerReplacementInvites  SquadOwnerInvitation[]             @relation("SquadOwnerReplacementFor")
 
-  @@index([isRootAdmin, isActive])
+  @@index([isRootAdmin, status])
   /// Trigram indexes serve the root admin user search, a substring match on each column (#1180).
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_email_trgm_idx")
   @@index([username(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_username_trgm_idx")

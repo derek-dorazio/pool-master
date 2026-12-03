@@ -1,5 +1,5 @@
 import type { LeagueMembershipRepository, UserRepository } from '@poolmaster/shared/db';
-import { LeagueRole, type LeagueMembership, type User } from '@poolmaster/shared/domain';
+import { isActiveAccount, LeagueRole, type LeagueMembership, type User } from '@poolmaster/shared/domain';
 
 export interface LeagueMemberDeps {
   memberships: Pick<LeagueMembershipRepository, 'findByLeagues'>;
@@ -60,7 +60,7 @@ export function leagueMembersOf(
     membershipsByUser.set(membership.userId, [...(membershipsByUser.get(membership.userId) ?? []), membership]);
   }
   for (const user of users) {
-    if (!user.isActive) continue;
+    if (!isActiveAccount(user)) continue;
     for (const { leagueId, role } of membershipsByUser.get(user.id) ?? []) byLeague.get(leagueId)?.push({ user, role });
   }
   return byLeague;

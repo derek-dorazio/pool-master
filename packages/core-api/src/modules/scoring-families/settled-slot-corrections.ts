@@ -6,7 +6,7 @@
  * RESULT_CHANGED_AFTER_SETTLEMENT finding on the slot, and re-settles it. A slot still being
  * played settles with the change on its own, so nothing is raised for it, unless the change is to
  * a Game a COMPLETED squares contest was played on (#2019): that contest settled with its Game, not
- * its slot, so a series' Game 3 corrected while the series plays on is raised too.
+ * its slot, so a Saturday Wild Card game corrected while its round plays on to Monday is raised too.
  *
  * Writers call it before their write, outside its transaction (findings are written by their own
  * service): a raise that fails stops the write, so the sync's retry writes and raises again, and a

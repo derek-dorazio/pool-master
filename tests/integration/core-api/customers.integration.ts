@@ -108,7 +108,7 @@ describe('GET /api/v1/customers/users', () => {
       data: { cupName: 'Aardvark Cup', leagueCode: `AA${randomUUID().slice(0, 6).toUpperCase()}`, name: 'Aardvark League' },
     });
     await getPrisma().leagueMembership.create({ data: { leagueId: second.id, userId: member.user.id, role: 'MEMBER', status: 'ACTIVE' } });
-    await getPrisma().user.update({ where: { id: former.user.id }, data: { isActive: false } });
+    await getPrisma().user.update({ where: { id: former.user.id }, data: { status: 'INACTIVE' } });
     const rootAdmin = await createTestUser({ isRootAdmin: true });
 
     const response = await read('/api/v1/customers/users', rootAdmin.headers);
@@ -121,7 +121,7 @@ describe('GET /api/v1/customers/users', () => {
       email: member.user.email,
       firstName: 'Cy',
       isRootAdmin: false,
-      isActive: true,
+      status: 'ACTIVE',
       leagues: [
         { id: second.id, leagueCode: second.leagueCode, name: 'Aardvark League' },
         { id: league.id, leagueCode: league.leagueCode, name: league.name },
@@ -129,7 +129,7 @@ describe('GET /api/v1/customers/users', () => {
       lastSignInAt: null,
     });
     // An inactive membership is not one of the user's leagues; an inactive account is still listed.
-    expect(users.find((row) => row.id === former.user.id)).toMatchObject({ isActive: false, leagues: [] });
+    expect(users.find((row) => row.id === former.user.id)).toMatchObject({ status: 'INACTIVE', leagues: [] });
     expect(users.find((row) => row.id === rootAdmin.user.id)?.isRootAdmin).toBe(true);
   });
 

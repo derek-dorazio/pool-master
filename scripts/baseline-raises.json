@@ -2516,6 +2516,42 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "isWeekOfGames",
+      "now": 0,
+      "reason": "retired by #2024"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PERPETUAL_TROPHY_MIN_YEARS",
+      "now": 0,
+      "reason": "retired by #2024"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "trophyId",
+      "now": 0,
+      "reason": "retired by #2024"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "perpetualTrophyName",
+      "now": 0,
+      "reason": "retired by #2024"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SeriesContest",
+      "now": 0,
+      "reason": "retired by #2024"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findSeriesContests",
+      "now": 0,
+      "reason": "retired by #2024"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "squaresScoreByPeriod",
       "now": 0,
       "reason": "retired by #2019"

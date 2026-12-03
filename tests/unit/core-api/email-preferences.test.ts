@@ -19,7 +19,7 @@ const USER: User = {
   username: 'morgan',
   firstName: 'Morgan',
   lastName: 'Member',
-  isActive: true,
+  status: 'ACTIVE',
   isRootAdmin: false,
   authProvider: AuthProvider.EMAIL,
   createdAt: new Date('2026-04-21T00:00:00.000Z'),

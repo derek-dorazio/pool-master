@@ -30,7 +30,7 @@ everything, and repeating it on every row adds noise.
 
 **These rules decide every row in the tables below.** A1–A7 decide *who may call* an
 operation; A11 decides which objects A1 applies to; A8 decides *what viewer context the
-response carries*; A9 decides what `isActive` does and does not constrain; A10 and A12 decide
+response carries*; A9 decides what being inactive does and does not constrain, and what a suspended account may do; A10 and A12 decide
 *where authority is read from* — the token for root admin, a query for membership. Where a table
 and a rule disagree, the rule wins and the table is a bug. New operations are assigned a role by
 applying these rules, not by precedent from a similar-looking route.
@@ -183,7 +183,7 @@ caller. Nothing here authorises a redacted variant.
 
 ---
 
-## A9. `isActive` is a read filter, not a write lock
+## A9. Inactive is a read filter, not a write lock
 
 **Settled 2026-09-26 with the repo owner**, after this was got wrong while planning slice 1's
 service migration.
@@ -224,6 +224,25 @@ Sign-in and session refresh therefore accept an inactive account, and inactivati
 account keeps the session you did it from while revoking the others. Until 2026-10 both
 refused with `ACCOUNT_INACTIVE` and self-inactivation signed the user out, so an account
 that inactivated itself could never sign back in to reactivate or delete itself.
+
+### An account's three statuses (#2415, settled 2026-12-02)
+
+A `User` has one `status`, not a flag: `isActive` once meant both "I left the site" and "a root
+admin switched this person off", and gave a root admin no way to lock anyone out.
+
+| Status | Meaning | Who sets it |
+|---|---|---|
+| `ACTIVE` | A normal account. | The member (coming back), or a root admin. |
+| `INACTIVE` | The member left the site. Hidden from views as above, and still signs in, so they can come back or delete the account. | The member, or a root admin on their behalf. |
+| `SUSPENDED` | Locked out by a root admin. Its sessions are revoked, and sign-in is refused with 403 `ACCOUNT_SUSPENDED` and refresh with 401, so it is out once its last access token expires (at most 15 minutes; the token is not re-checked per request, Derek 12-03). Hidden from views like `INACTIVE`. | Only a root admin sets or clears it. |
+
+A member moves their own account only between `ACTIVE` and `INACTIVE` (`POST /users/me/disable`
+and `/enable`); a root admin sets any of the three on any account (`PUT /users/:userId/status`).
+Leaving `ACTIVE` revokes the account's sessions in the same transaction (a member leaving keeps
+the session they did it from). Neither `INACTIVE` nor `SUSPENDED` counts toward the
+last-root-admin rule, and delete's precondition is "not `ACTIVE`". Who may make which move is
+`userStatusMoveAllowed` in `packages/shared/domain/user-status.ts`; which accounts count as active
+is `isActiveAccount` beside it.
 
 ---
 
@@ -479,8 +498,9 @@ are wider — see the league-scoped row.
 | Change own password | `self` | A6 · requires the current password |
 | Reset another's password | `rootAdmin` | A6 · no current password; the subject differs, not just the precondition |
 | Reset own password with an emailed link | `public` | **The one unauthenticated user write** (#847). The request route (`POST /auth/password-reset/request`) answers 202 whether or not an account matches; the confirm route writes the password of whichever account the token was issued to, with no session. The token is its whole authority: random 256-bit, stored only as SHA-256, single use, 10 minutes, cancelled by a newer link or any password change. A confirm signs the account out everywhere |
-| Disable *(set `isActive = false`)* | `self`, `rootAdmin` | A6 · self-inactivate and admin-disable are **one operation** |
-| Enable | `self`, `rootAdmin` | A6 |
+| Leave the site *(ACTIVE → INACTIVE)* | `self` | A9 · your own account only; another account answers 403 `USER_WRITE_FORBIDDEN` |
+| Come back *(INACTIVE → ACTIVE)* | `self` | A9 · your own account only; a suspended account cannot clear itself |
+| Set status *(ACTIVE, INACTIVE or SUSPENDED)* | `rootAdmin` | A9 · any account; replaces the admin half of disable and enable (#2415) |
 | Delete | `self`, `rootAdmin` | A6 |
 | Revoke sessions | `self`, `rootAdmin` | A6 · self-logout and admin force-logout are **one operation** |
 | Grant / revoke root admin | `rootAdmin` | A6 |
@@ -1278,7 +1298,7 @@ cup's standings, race chart and contests, a squad opening its cup points and a c
 leaderboard. For the commissioner, the Trophy case shows "Ready to crown" with a Crown button
 (confirmed first) for each cup with a counted contest and none still open or live; a crowned
 cup's Points race shows its podium above the frozen standings. Under the cups, every year, the Trophy case lists the
-perpetual trophies, each with a plate per year naming its winners (#874). A year picker (#837) moves every tab to another year with a championship or a cup. A past season's cup with nothing open or live drops its live parts (movement, progress, the next contest), and one never crowned says so in place of a podium; a season that runs into the next year, as the NFL's, stays live until its last contest is final, and the commissioner can still crown it. While a contest an open cup counts is live, its standings carry a greyed "If it ended now" column, refreshed as often as a live leaderboard. League Home has a card of the year's cups once there is one. Commissioner tools'
+perpetual trophies, each with a plate per Season naming its winners (#874, #2024). A year picker (#837) moves every tab to another year with a championship or a cup. A past season's cup with nothing open or live drops its live parts (movement, progress, the next contest), and one never crowned says so in place of a podium; a season that runs into the next year, as the NFL's, stays live until its last contest is final, and the commissioner can still crown it. While a contest an open cup counts is live, its standings carry a greyed "If it ended now" column, refreshed as often as a live leaderboard. League Home has a card of the year's cups once there is one. Commissioner tools'
 League settings has a Championships section (name and points table, with a preview of what each
 place earns). The Trophy case's help says which contests count.
 
@@ -1318,8 +1338,8 @@ all read the closed years, never the calendar. Squads rank on points, then 1sts,
 | Read a championship year | `member` | `getChampionship`, `GET /leagues/:id/championship/:year`: standings (every active squad, at 0 until it places; an inactive squad once it has placed) with each squad's finish matrix row (1st to 10th), podiums, top tens and contests played; the medal tiles (`MOST_FIRSTS`, `MOST_SECONDS`, `MOST_THIRDS`, `MOST_PODIUMS`, `MOST_TOP_TENS`, `MOST_PLAYED`, ties naming each); `contestsCounted`, and for the current year `contestsToGo` (open and live counted contests) |
 | List a year's final contests | `member` | `listContestResults`, `GET /leagues/:id/history/contests?year=&squadId=&place=&finishOf=` (#837, the `history` module): every completed contest of the championship year (its Season's year, #2021), newest first, with its sports league, date, winners (co-winners on a tie), ranked entries and `count` (`ContestResultCount`: `COUNTED`, `NO_RESULT`, or `NOT_IN_CHAMPIONSHIP` for a squares contest; `NOT_COUNTED` is not written since cup weights went, #2023, and the championship profile gives it its meaning in #2035). With `squadId`, only the counted contests that squad placed in, each with its `squadFinish` (place and points), matching its Played count; with `place` as well, only those it finished in that place, matching its matrix cell. With `finishOf` (#1570), every contest still lists, each carrying that squad's finish in `squadFinish`, or null where it had none; the Past tab passes the viewer's team to show their place. Read from `ContestSquadFinish`, so a list always holds what the matrix counts. `place` without `squadId` is 400 `SQUAD_ID_REQUIRED`; a `squadId` or `finishOf` squad of another league is 404 `SQUAD_NOT_FOUND`. No paging |
 | Get the All years summary | `member` | `getHistorySummary`, `GET /leagues/:id/history/summary` (#837): tiles for the most championships won (years that are over) and the most cups won (crowned cups), with every squad tied at the top; then each year with a championship or a cup season, newest first, with `isOver`, its champions and its cups (crowned ones with their CHAMPION holders, open ones with whoever leads on points). No paging |
-| List the perpetual trophies | `member` | `listPerpetualTrophies`, `GET /leagues/:id/history/trophies` (#874): one trophy for each contest of exactly one event the league has run in two or more years, keyed by the slot definitions its event plays and the contest's type (#2010; an event that plays no Season slot has no trophy) (the Masters picked tiered and picked on a budget are two trophies), named in the app from both ("Super Bowl Squares") with the sports league beside it, so the ATP and WTA "US Open Bracket" tell apart. Each plate is one contest, newest championship year first, with its 1st place squads (every one on a tie), or none when it went final with nobody placed; a year the league didn't run it has no plate. A week of games (several games, one round, none sending its winner on: an NFL regular-season week, a group matchday) earns none, and contests not counted are left out. Worked out on read from the completed contests and their `ContestSquadFinish` rows. No paging |
-| List the record book | `member` | `listRecords`, `GET /leagues/:id/history/records` (#873): each `RecordType` somebody holds, in enum order, with its best value and every squad holding it, and the next value down with its holders (null when nobody else has one). Worked out on read from the league's `ContestSquadFinish` rows, Not counted ones left out: `MOST_CHAMPIONSHIPS` and `BACK_TO_BACK_CHAMPIONS` (two or more in consecutive years) count years that are over; `MOST_WINS_IN_A_YEAR` and `MOST_WINS_ALL_TIME` count 1st places; `LONGEST_PODIUM_RUN` counts contests in a row in 1st to 3rd, in settlement order, of those the squad placed in; `BIGGEST_FIELD_WON` is the win with the most ranked entries, naming the contest; `REPEAT_WINNER` is the most years in a row winning one perpetual trophy (two or more, a year the contest was not run breaking it), naming the last year's contest. Then the Hall of Lame, left out when the league's `hallOfLameVisible` is off: `MOST_RUNNER_UPS` and `MOST_FOURTHS` count 2nd and 4th places; `MOST_LAST_PLACES` counts the worst place among the squads in a contest of three or more squads; `LONGEST_DROUGHT` counts contests in a row placed in without a win, a run still going included. A holder carries the year it was set in (the year a run ended), null for an all-time count. A record nobody holds is left out. No paging |
+| List the perpetual trophies | `member` | `listPerpetualTrophies`, `GET /leagues/:id/history/trophies` (#874, #2024): one trophy for each contest setup the league runs, keyed by typed ids, never a built string: a one-slot setup by its template and the slot definitions it covers, given only when every one of them awards a trophy (`awardsTrophy`: a tournament or a final, never a week), so the Masters tiered and the Memorial tiered are two trophies; a bracket or season-long setup by its template alone. A contest with no template has none, and neither does a squares contest, which names no winner in History (#2022). Named by the API from what it is run on and then the setup's name ("Masters Tiered: 1 golfer per tier"), so two setups on one slot never share a name, with the sports league beside it. A trophy shows from its first Season. Each plate is one Season, newest first, named by the Season ("2025-26"), listing the Season's contests on it (the one completed last first) and every squad that won one of them (every 1st place squad on a tie), or none; a Season the league didn't run it has no plate. Worked out on read from the completed contests, their templates and slots, and their `ContestSquadFinish` rows; nothing is stored. No paging |
+| List the record book | `member` | `listRecords`, `GET /leagues/:id/history/records` (#873): each `RecordType` somebody holds, in enum order, with its best value and every squad holding it, and the next value down with its holders (null when nobody else has one). Worked out on read from the league's `ContestSquadFinish` rows, Not counted ones left out: `MOST_CHAMPIONSHIPS` and `BACK_TO_BACK_CHAMPIONS` (two or more in consecutive years) count years that are over; `MOST_WINS_IN_A_YEAR` and `MOST_WINS_ALL_TIME` count 1st places; `LONGEST_PODIUM_RUN` counts contests in a row in 1st to 3rd, in settlement order, of those the squad placed in; `BIGGEST_FIELD_WON` is the win with the most ranked entries, naming the contest; `REPEAT_WINNER` is the most Seasons in a row winning one perpetual trophy (two or more, in the sports league's Season order, a Season the league did not run it breaking the run), naming the last Season's contest. Then the Hall of Lame, left out when the league's `hallOfLameVisible` is off: `MOST_RUNNER_UPS` and `MOST_FOURTHS` count 2nd and 4th places; `MOST_LAST_PLACES` counts the worst place among the squads in a contest of three or more squads; `LONGEST_DROUGHT` counts contests in a row placed in without a win, a run still going included. A holder carries the year it was set in (the year a run ended), null for an all-time count. A record nobody holds is left out. No paging |
 | Get a squad's year | `member` | `getSquadYear`, `GET /leagues/:id/history/squads/:squadId?year=` (#872): the squad's row of the championship year (place of N, points, points behind 1st, movement since before the latest counted contest, finish matrix row, and the year's counted and still-to-go contests) and its row of each cup of the season with that year (place of N, points, movement, trophy). Read through the same services as the Championship and Points race tabs, so the squad page and the league pages agree. `championship` is null for an inactive squad that placed in nothing. A squad of another league is 404 `SQUAD_NOT_FOUND` |
 | Get the year in review | `commissioner` | `getYearReview`, `GET /leagues/:id/history/year-review` (#872, #2021): the league's latest closed championship year as `YearReviewStatus` `NOTHING_TO_SEND` (no year closed yet, with a null `year`, or no championship contest counted in it), `READY` (from when it closes until sent) or `SENT` with `sentAt` and `sentByName` |
 | Send the year in review | `commissioner` | `sendYearReview`, `POST /leagues/:id/history/year-review/:year/send` (#872): emails each active owner of an active squad that placed in the latest closed year its squad's year (`YEAR_IN_REVIEW`, Results category), then records the send in `league_year_reviews`. 409 `YEAR_REVIEW_NOT_OPEN` for any year but the latest closed one, `YEAR_REVIEW_NOTHING_TO_SEND`, `YEAR_REVIEW_ALREADY_SENT` |
@@ -1524,7 +1544,7 @@ only half the callers enforce is not a rule. Do not reintroduce them.
   `ACCOUNT_DELETE_DEPENDENCIES_EXIST` is the contract. The blockers are visible in the league
   and squad views A9 already governs; resolving one of possibly many into the error envelope
   cost three queries, a payload shape and a client parser.
-- **No read-only lock on an inactive account.** `isActive` is a read filter, not a write lock
+- **No read-only lock on an inactive account.** Inactive is a read filter, not a write lock
   (A9), and the lock blocked the obvious recovery — correct your details, then reactivate.
 - **No creator column on `League`.** Who runs a league is the `COMMISSIONER` membership that
   creation writes in the same operation — §12 *League creation establishes the first

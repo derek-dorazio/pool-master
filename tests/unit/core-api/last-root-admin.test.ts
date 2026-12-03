@@ -36,7 +36,7 @@ function buildUser(id: string, overrides: Partial<User> = {}): User {
     username: id,
     firstName: 'Root',
     lastName: 'Admin',
-    isActive: true,
+    status: 'ACTIVE',
     isRootAdmin: true,
     createdAt: new Date('2026-10-01T00:00:00.000Z'),
     updatedAt: new Date('2026-10-01T00:00:00.000Z'),
@@ -53,7 +53,7 @@ function createUserWorld(seed: User[]) {
       return row ? { ...row } : null;
     },
     countActiveRootAdmins: async () =>
-      [...rows.values()].filter((user) => user.isRootAdmin === true && user.isActive).length,
+      [...rows.values()].filter((user) => user.isRootAdmin === true && user.status === 'ACTIVE').length,
     update: async (id, updates) => {
       const next = { ...expectDefined(rows.get(id)), ...updates } as User;
       rows.set(id, next);
@@ -104,30 +104,30 @@ describe('last-root-admin guard counts only active root admins', () => {
   it('refuses to let the only active root admin disable themselves when the other root admin is inactive', async () => {
     const world = createUserWorld([
       buildUser('admin-active'),
-      buildUser('admin-inactive', { isActive: false }),
+      buildUser('admin-inactive', { status: 'INACTIVE' }),
     ]);
 
     const error = await rejection(world.service.disableUser(actorFor('admin-active'), 'admin-active'));
 
     expect(error.code).toBe('ACCOUNT_LAST_ROOT_ADMIN');
-    expect(world.row('admin-active')?.isActive).toBe(true);
+    expect(world.row('admin-active')?.status).toBe('ACTIVE');
   });
 
-  it('refuses the second of two root admins switching each other off, leaving one active', async () => {
+  it('refuses the second of two root admins setting each other inactive, leaving one active', async () => {
     const world = createUserWorld([buildUser('admin-a'), buildUser('admin-b')]);
 
-    await world.service.disableUser(actorFor('admin-a'), 'admin-b');
-    const error = await rejection(world.service.disableUser(actorFor('admin-a'), 'admin-a'));
+    await world.service.setStatus(actorFor('admin-a'), 'admin-b', 'INACTIVE');
+    const error = await rejection(world.service.setStatus(actorFor('admin-a'), 'admin-a', 'INACTIVE'));
 
     expect(error.code).toBe('ACCOUNT_LAST_ROOT_ADMIN');
-    expect(world.row('admin-a')?.isActive).toBe(true);
-    expect(world.row('admin-b')?.isActive).toBe(false);
+    expect(world.row('admin-a')?.status).toBe('ACTIVE');
+    expect(world.row('admin-b')?.status).toBe('INACTIVE');
   });
 
   it('refuses to demote the only active root admin when the other root admin is inactive', async () => {
     const world = createUserWorld([
       buildUser('admin-active'),
-      buildUser('admin-inactive', { isActive: false }),
+      buildUser('admin-inactive', { status: 'INACTIVE' }),
     ]);
 
     const error = await rejection(world.service.setRootAdmin(actorFor('admin-active'), 'admin-active', false));
@@ -139,7 +139,7 @@ describe('last-root-admin guard counts only active root admins', () => {
   it('lets an active root admin delete an inactive root admin, because an active one remains', async () => {
     const world = createUserWorld([
       buildUser('admin-active'),
-      buildUser('admin-inactive', { isActive: false }),
+      buildUser('admin-inactive', { status: 'INACTIVE' }),
     ]);
 
     await world.service.deleteUser(actorFor('admin-active'), 'admin-inactive', 'admin-inactive@example.com');
@@ -148,7 +148,7 @@ describe('last-root-admin guard counts only active root admins', () => {
   });
 
   it('refuses to delete an inactive root admin when no active root admin would remain', async () => {
-    const world = createUserWorld([buildUser('admin-inactive', { isActive: false })]);
+    const world = createUserWorld([buildUser('admin-inactive', { status: 'INACTIVE' })]);
 
     const error = await rejection(
       world.service.deleteUser(actorFor('admin-inactive'), 'admin-inactive', 'admin-inactive@example.com'),
@@ -161,7 +161,7 @@ describe('last-root-admin guard counts only active root admins', () => {
   it('lets an inactive root admin be demoted while an active root admin remains', async () => {
     const world = createUserWorld([
       buildUser('admin-active'),
-      buildUser('admin-inactive', { isActive: false }),
+      buildUser('admin-inactive', { status: 'INACTIVE' }),
     ]);
 
     await world.service.setRootAdmin(actorFor('admin-active'), 'admin-inactive', false);

@@ -485,20 +485,24 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     expect(unknownSquad.response?.status).toBe(404);
     expect(unknownSquad.error?.error.code).toBe('SQUAD_NOT_FOUND');
 
-    // --- Perpetual trophies (#874): the Harbour Marathon picks, run again the next year, make one ---
+    // --- Perpetual trophies (#874, #2024): the Harbour Marathon picks, a slot that awards a trophy, make one from their first Season ---
     const perpetual = async () => PerpetualTrophyListResponseSchema.parse(expectDefined((await listPerpetualTrophies({ client: member.client, path: { id: league.id } })).data)).trophies;
+    /** A trophy as `[name, contestType, [seasonName, contestIds, member won][]]`. */
+    const shape = (trophies: Awaited<ReturnType<typeof perpetual>>) => trophies.map((row) => [row.name, row.contestType, row.plates.map((plate) => [plate.seasonName, plate.contestIds, plate.winners.map((squad) => squad.squadId === memberSquadId)])]);
+    // Each race's slot awards no trophy until its definition says so: the reference data's fact, set here.
     expect(await perpetual()).toEqual([]);
-    const harbourAgain = await releaseRace('Harbour Marathon', 'HARBOUR', `${SEASON + 1}-04-18T13:30:00.000Z`, SEASON + 1);
+    await getFunctionalPrisma().sportLeagueCompetitionSlot.update({
+      where: { sportLeagueId_key: { sportLeagueId: majorsMen.id, key: `HARBOUR_${RUN_KEY}` } },
+      data: { awardsTrophy: true },
+    });
+    expect(shape(await perpetual())).toEqual([[`Harbour Marathon ${RUN} ${tieredTemplate.name}`, ContestType.TIERED, [[String(SEASON), [harbourContest], [true]]]]]);
+    const harbourAgain = await releaseRace('Harbour Marathon', 'HARBOUR', `${String(SEASON + 1)}-04-18T13:30:00.000Z`, SEASON + 1);
     const harbourAgainContest = await runContest(harbourAgain, `Harbour Picks again ${RUN}`, { Kiplimo: 1, Kipruto: 2, Tola: 3, Abdi: 4, Lemma: 5 });
-    const trophies = await perpetual();
-    expect(trophies).toHaveLength(1);
-    const trophy = expectDefined(trophies[0]);
-    expect([trophy.name, trophy.contestType]).toEqual([`Harbour Marathon ${RUN}`, ContestType.TIERED]);
-    // The commissioner's Tola 3rd wins the second year; the member won the first.
-    expect(trophy.plates.map((plate) => [plate.year, plate.contestId, plate.winners.map((squad) => squad.squadId === memberSquadId)])).toEqual([
-      [SEASON + 1, harbourAgainContest, [false]],
-      [SEASON, harbourContest, [true]],
-    ]);
+    // The commissioner's Tola 3rd wins the second Season; the member won the first.
+    expect(shape(await perpetual())).toEqual([[`Harbour Marathon ${RUN} ${tieredTemplate.name}`, ContestType.TIERED, [
+      [String(SEASON + 1), [harbourAgainContest], [false]],
+      [String(SEASON), [harbourContest], [true]],
+    ]]]);
   });
 
   it('refuses championship settings from a member with 403, and a custom table without points or past 50 places with 400', async () => {

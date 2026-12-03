@@ -183,9 +183,14 @@
             "type": "string",
             "description": "Last name shown in account and member-management surfaces."
           },
-          "isActive": {
-            "type": "boolean",
-            "description": "Whether the account is currently active for normal sign-in and product usage."
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE",
+              "SUSPENDED"
+            ],
+            "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
           },
           "isRootAdmin": {
             "type": "boolean",
@@ -237,7 +242,7 @@
           "username",
           "firstName",
           "lastName",
-          "isActive",
+          "status",
           "isRootAdmin"
         ],
         "additionalProperties": false,
@@ -269,9 +274,14 @@
                 "type": "string",
                 "description": "Last name shown in account and member-management surfaces."
               },
-              "isActive": {
-                "type": "boolean",
-                "description": "Whether the account is currently active for normal sign-in and product usage."
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "INACTIVE",
+                  "SUSPENDED"
+                ],
+                "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
               },
               "isRootAdmin": {
                 "type": "boolean",
@@ -323,7 +333,7 @@
               "username",
               "firstName",
               "lastName",
-              "isActive",
+              "status",
               "isRootAdmin"
             ],
             "additionalProperties": false,
@@ -528,6 +538,34 @@
         ],
         "additionalProperties": false,
         "description": "Root-admin role-change payload."
+      },
+      "SetUserStatusRequest": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE",
+              "SUSPENDED"
+            ],
+            "description": "The status the account should have after the change. Root admin only."
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "additionalProperties": false,
+        "description": "Root-admin status-change payload."
+      },
+      "UserStatus": {
+        "type": "string",
+        "enum": [
+          "ACTIVE",
+          "INACTIVE",
+          "SUSPENDED"
+        ],
+        "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
       },
       "RevokeUserSessionsResponse": {
         "type": "object",
@@ -783,9 +821,14 @@
                 "type": "string",
                 "description": "Last name shown in account and member-management surfaces."
               },
-              "isActive": {
-                "type": "boolean",
-                "description": "Whether the account is currently active for normal sign-in and product usage."
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "INACTIVE",
+                  "SUSPENDED"
+                ],
+                "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
               },
               "isRootAdmin": {
                 "type": "boolean",
@@ -837,7 +880,7 @@
               "username",
               "firstName",
               "lastName",
-              "isActive",
+              "status",
               "isRootAdmin"
             ],
             "additionalProperties": false,
@@ -4066,9 +4109,14 @@
                 "type": "string",
                 "description": "Last name shown in account and member-management surfaces."
               },
-              "isActive": {
-                "type": "boolean",
-                "description": "Whether the account is currently active for normal sign-in and product usage."
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "INACTIVE",
+                  "SUSPENDED"
+                ],
+                "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
               },
               "isRootAdmin": {
                 "type": "boolean",
@@ -4120,7 +4168,7 @@
               "username",
               "firstName",
               "lastName",
-              "isActive",
+              "status",
               "isRootAdmin"
             ],
             "additionalProperties": false,
@@ -4206,9 +4254,14 @@
                 "type": "string",
                 "description": "Last name shown in account and member-management surfaces."
               },
-              "isActive": {
-                "type": "boolean",
-                "description": "Whether the account is currently active for normal sign-in and product usage."
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "INACTIVE",
+                  "SUSPENDED"
+                ],
+                "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
               },
               "isRootAdmin": {
                 "type": "boolean",
@@ -4260,7 +4313,7 @@
               "username",
               "firstName",
               "lastName",
-              "isActive",
+              "status",
               "isRootAdmin"
             ],
             "additionalProperties": false,
@@ -4506,9 +4559,14 @@
                       "type": "string",
                       "description": "Last name shown in account and member-management surfaces."
                     },
-                    "isActive": {
-                      "type": "boolean",
-                      "description": "Whether the account is currently active for normal sign-in and product usage."
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ACTIVE",
+                        "INACTIVE",
+                        "SUSPENDED"
+                      ],
+                      "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                     },
                     "isRootAdmin": {
                       "type": "boolean",
@@ -4560,7 +4618,7 @@
                     "username",
                     "firstName",
                     "lastName",
-                    "isActive",
+                    "status",
                     "isRootAdmin"
                   ],
                   "additionalProperties": false,
@@ -4827,9 +4885,14 @@
                           "type": "string",
                           "description": "Last name shown in account and member-management surfaces."
                         },
-                        "isActive": {
-                          "type": "boolean",
-                          "description": "Whether the account is currently active for normal sign-in and product usage."
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "ACTIVE",
+                            "INACTIVE",
+                            "SUSPENDED"
+                          ],
+                          "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                         },
                         "isRootAdmin": {
                           "type": "boolean",
@@ -4881,7 +4944,7 @@
                         "username",
                         "firstName",
                         "lastName",
-                        "isActive",
+                        "status",
                         "isRootAdmin"
                       ],
                       "additionalProperties": false,
@@ -5157,9 +5220,14 @@
                             "type": "string",
                             "description": "Last name shown in account and member-management surfaces."
                           },
-                          "isActive": {
-                            "type": "boolean",
-                            "description": "Whether the account is currently active for normal sign-in and product usage."
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "ACTIVE",
+                              "INACTIVE",
+                              "SUSPENDED"
+                            ],
+                            "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                           },
                           "isRootAdmin": {
                             "type": "boolean",
@@ -5211,7 +5279,7 @@
                           "username",
                           "firstName",
                           "lastName",
-                          "isActive",
+                          "status",
                           "isRootAdmin"
                         ],
                         "additionalProperties": false,
@@ -5339,9 +5407,14 @@
                     "type": "string",
                     "description": "Last name shown in account and member-management surfaces."
                   },
-                  "isActive": {
-                    "type": "boolean",
-                    "description": "Whether the account is currently active for normal sign-in and product usage."
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "INACTIVE",
+                      "SUSPENDED"
+                    ],
+                    "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                   },
                   "isRootAdmin": {
                     "type": "boolean",
@@ -5393,7 +5466,7 @@
                   "username",
                   "firstName",
                   "lastName",
-                  "isActive",
+                  "status",
                   "isRootAdmin"
                 ],
                 "additionalProperties": false,
@@ -6345,9 +6418,14 @@
                 "type": "string",
                 "description": "Last name shown in account and member-management surfaces."
               },
-              "isActive": {
-                "type": "boolean",
-                "description": "Whether the account is currently active for normal sign-in and product usage."
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "INACTIVE",
+                  "SUSPENDED"
+                ],
+                "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
               },
               "isRootAdmin": {
                 "type": "boolean",
@@ -6399,7 +6477,7 @@
               "username",
               "firstName",
               "lastName",
-              "isActive",
+              "status",
               "isRootAdmin"
             ],
             "additionalProperties": false,
@@ -7202,9 +7280,14 @@
                     "type": "string",
                     "description": "Last name shown in account and member-management surfaces."
                   },
-                  "isActive": {
-                    "type": "boolean",
-                    "description": "Whether the account is currently active for normal sign-in and product usage."
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "INACTIVE",
+                      "SUSPENDED"
+                    ],
+                    "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                   },
                   "isRootAdmin": {
                     "type": "boolean",
@@ -7256,7 +7339,7 @@
                   "username",
                   "firstName",
                   "lastName",
-                  "isActive",
+                  "status",
                   "isRootAdmin"
                 ],
                 "additionalProperties": false,
@@ -7322,9 +7405,14 @@
                     "type": "string",
                     "description": "Last name shown in account and member-management surfaces."
                   },
-                  "isActive": {
-                    "type": "boolean",
-                    "description": "Whether the account is currently active for normal sign-in and product usage."
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "INACTIVE",
+                      "SUSPENDED"
+                    ],
+                    "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                   },
                   "isRootAdmin": {
                     "type": "boolean",
@@ -7376,7 +7464,7 @@
                   "username",
                   "firstName",
                   "lastName",
-                  "isActive",
+                  "status",
                   "isRootAdmin"
                 ],
                 "additionalProperties": false,
@@ -7753,9 +7841,14 @@
                       "type": "string",
                       "description": "Last name shown in account and member-management surfaces."
                     },
-                    "isActive": {
-                      "type": "boolean",
-                      "description": "Whether the account is currently active for normal sign-in and product usage."
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ACTIVE",
+                        "INACTIVE",
+                        "SUSPENDED"
+                      ],
+                      "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                     },
                     "isRootAdmin": {
                       "type": "boolean",
@@ -7807,7 +7900,7 @@
                     "username",
                     "firstName",
                     "lastName",
-                    "isActive",
+                    "status",
                     "isRootAdmin"
                   ],
                   "additionalProperties": false,
@@ -7912,9 +8005,14 @@
                       "type": "string",
                       "description": "Last name shown in account and member-management surfaces."
                     },
-                    "isActive": {
-                      "type": "boolean",
-                      "description": "Whether the account is currently active for normal sign-in and product usage."
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ACTIVE",
+                        "INACTIVE",
+                        "SUSPENDED"
+                      ],
+                      "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                     },
                     "isRootAdmin": {
                       "type": "boolean",
@@ -7966,7 +8064,7 @@
                     "username",
                     "firstName",
                     "lastName",
-                    "isActive",
+                    "status",
                     "isRootAdmin"
                   ],
                   "additionalProperties": false,
@@ -8067,9 +8165,14 @@
                     "type": "string",
                     "description": "Last name shown in account and member-management surfaces."
                   },
-                  "isActive": {
-                    "type": "boolean",
-                    "description": "Whether the account is currently active for normal sign-in and product usage."
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "INACTIVE",
+                      "SUSPENDED"
+                    ],
+                    "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                   },
                   "isRootAdmin": {
                     "type": "boolean",
@@ -8121,7 +8224,7 @@
                   "username",
                   "firstName",
                   "lastName",
-                  "isActive",
+                  "status",
                   "isRootAdmin"
                 ],
                 "additionalProperties": false,
@@ -79853,15 +79956,28 @@
       "PerpetualTrophyPlateDto": {
         "type": "object",
         "properties": {
+          "seasonId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Season the plate is for."
+          },
+          "seasonName": {
+            "type": "string",
+            "description": "The Season's name, such as \"2025-26\"."
+          },
           "year": {
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "The year of the event the contest was on: the 2026 Masters."
+            "description": "The Season's championship year, which orders the plates."
           },
-          "contestId": {
-            "type": "string",
-            "format": "uuid"
+          "contestIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The Season's contests on the trophy, usually one; the one completed last first."
           },
           "winners": {
             "type": "array",
@@ -79991,28 +80107,42 @@
               "additionalProperties": false,
               "description": "A squad named on the championship: a leader, a champion or a tile holder."
             },
-            "description": "The contest's 1st place squads, every one on a tie, in name order; empty when the contest went final with nobody placed."
+            "description": "Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed."
           }
         },
         "required": [
+          "seasonId",
+          "seasonName",
           "year",
-          "contestId",
+          "contestIds",
           "winners"
         ],
         "additionalProperties": false,
-        "description": "One plate of a perpetual trophy: a year's contest and its winners."
+        "description": "One plate of a perpetual trophy: a Season's winners."
       },
       "PerpetualTrophyDto": {
         "type": "object",
         "properties": {
-          "trophyId": {
+          "templateId": {
             "type": "string",
             "format": "uuid",
-            "description": "The trophy's id until perpetual trophies are kept by template (#2024): the first slot definition, in play order, of the slots its contests cover. Two trophies on the same slots differ by contestType."
+            "description": "The contest setup (template) the trophy's contests are made from: with `slotDefinitionIds`, the trophy's key."
+          },
+          "slotDefinitionIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a ONE_SLOT setup, the slot definitions its contests cover (the Masters tiered and the Memorial tiered are two trophies); empty for a bracket or season-long pool, keyed by its template alone."
           },
           "name": {
             "type": "string",
-            "description": "What the trophy is run on, built by the API: its first slot's proper name, such as \"Masters\", else its newest run's event name. Screens add the way of picking."
+            "description": "The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as \"Masters Tiered: 1 golfer per tier\", so two setups on one slot never share a name."
+          },
+          "templateName": {
+            "type": "string",
+            "description": "The contest setup's name, the end of the trophy's name."
           },
           "sportLeagueName": {
             "type": "string"
@@ -80028,23 +80158,35 @@
               "SURVIVOR",
               "SQUARES",
               "CLUTCH_CARD"
-            ],
-            "description": "How the contest is picked: the same slots run as two ways of picking is two trophies."
+            ]
           },
           "plates": {
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
+                "seasonId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The Season the plate is for."
+                },
+                "seasonName": {
+                  "type": "string",
+                  "description": "The Season's name, such as \"2025-26\"."
+                },
                 "year": {
                   "type": "integer",
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991,
-                  "description": "The year of the event the contest was on: the 2026 Masters."
+                  "description": "The Season's championship year, which orders the plates."
                 },
-                "contestId": {
-                  "type": "string",
-                  "format": "uuid"
+                "contestIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "description": "The Season's contests on the trophy, usually one; the one completed last first."
                 },
                 "winners": {
                   "type": "array",
@@ -80174,29 +80316,33 @@
                     "additionalProperties": false,
                     "description": "A squad named on the championship: a leader, a champion or a tile holder."
                   },
-                  "description": "The contest's 1st place squads, every one on a tie, in name order; empty when the contest went final with nobody placed."
+                  "description": "Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed."
                 }
               },
               "required": [
+                "seasonId",
+                "seasonName",
                 "year",
-                "contestId",
+                "contestIds",
                 "winners"
               ],
               "additionalProperties": false,
-              "description": "One plate of a perpetual trophy: a year's contest and its winners."
+              "description": "One plate of a perpetual trophy: a Season's winners."
             },
-            "description": "Newest year first; a year the league did not run it has no plate."
+            "description": "Newest Season first; a Season the league did not run it has no plate."
           }
         },
         "required": [
-          "trophyId",
+          "templateId",
+          "slotDefinitionIds",
           "name",
+          "templateName",
           "sportLeagueName",
           "contestType",
           "plates"
         ],
         "additionalProperties": false,
-        "description": "A perpetual trophy: a contest of one event the league has run in two or more years."
+        "description": "A perpetual trophy: a contest setup the league runs Season after Season, from its first Season."
       },
       "PerpetualTrophyListResponse": {
         "type": "object",
@@ -80206,14 +80352,26 @@
             "items": {
               "type": "object",
               "properties": {
-                "trophyId": {
+                "templateId": {
                   "type": "string",
                   "format": "uuid",
-                  "description": "The trophy's id until perpetual trophies are kept by template (#2024): the first slot definition, in play order, of the slots its contests cover. Two trophies on the same slots differ by contestType."
+                  "description": "The contest setup (template) the trophy's contests are made from: with `slotDefinitionIds`, the trophy's key."
+                },
+                "slotDefinitionIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "description": "For a ONE_SLOT setup, the slot definitions its contests cover (the Masters tiered and the Memorial tiered are two trophies); empty for a bracket or season-long pool, keyed by its template alone."
                 },
                 "name": {
                   "type": "string",
-                  "description": "What the trophy is run on, built by the API: its first slot's proper name, such as \"Masters\", else its newest run's event name. Screens add the way of picking."
+                  "description": "The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as \"Masters Tiered: 1 golfer per tier\", so two setups on one slot never share a name."
+                },
+                "templateName": {
+                  "type": "string",
+                  "description": "The contest setup's name, the end of the trophy's name."
                 },
                 "sportLeagueName": {
                   "type": "string"
@@ -80229,23 +80387,35 @@
                     "SURVIVOR",
                     "SQUARES",
                     "CLUTCH_CARD"
-                  ],
-                  "description": "How the contest is picked: the same slots run as two ways of picking is two trophies."
+                  ]
                 },
                 "plates": {
                   "type": "array",
                   "items": {
                     "type": "object",
                     "properties": {
+                      "seasonId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The Season the plate is for."
+                      },
+                      "seasonName": {
+                        "type": "string",
+                        "description": "The Season's name, such as \"2025-26\"."
+                      },
                       "year": {
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991,
-                        "description": "The year of the event the contest was on: the 2026 Masters."
+                        "description": "The Season's championship year, which orders the plates."
                       },
-                      "contestId": {
-                        "type": "string",
-                        "format": "uuid"
+                      "contestIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "description": "The Season's contests on the trophy, usually one; the one completed last first."
                       },
                       "winners": {
                         "type": "array",
@@ -80375,31 +80545,35 @@
                           "additionalProperties": false,
                           "description": "A squad named on the championship: a leader, a champion or a tile holder."
                         },
-                        "description": "The contest's 1st place squads, every one on a tie, in name order; empty when the contest went final with nobody placed."
+                        "description": "Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed."
                       }
                     },
                     "required": [
+                      "seasonId",
+                      "seasonName",
                       "year",
-                      "contestId",
+                      "contestIds",
                       "winners"
                     ],
                     "additionalProperties": false,
-                    "description": "One plate of a perpetual trophy: a year's contest and its winners."
+                    "description": "One plate of a perpetual trophy: a Season's winners."
                   },
-                  "description": "Newest year first; a year the league did not run it has no plate."
+                  "description": "Newest Season first; a Season the league did not run it has no plate."
                 }
               },
               "required": [
-                "trophyId",
+                "templateId",
+                "slotDefinitionIds",
                 "name",
+                "templateName",
                 "sportLeagueName",
                 "contestType",
                 "plates"
               ],
               "additionalProperties": false,
-              "description": "A perpetual trophy: a contest of one event the league has run in two or more years."
+              "description": "A perpetual trophy: a contest setup the league runs Season after Season, from its first Season."
             },
-            "description": "In sports league, name and contest type order."
+            "description": "In sports league, name and setup name order."
           }
         },
         "required": [
@@ -85344,9 +85518,14 @@
             "type": "boolean",
             "description": "Root admin (true) or member (false). Change it with setUserRootAdmin."
           },
-          "isActive": {
-            "type": "boolean",
-            "description": "False for a deactivated account: it is signed out and blocked until reactivated."
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE",
+              "SUSPENDED"
+            ],
+            "description": "Active, inactive (the member left; still signs in to come back) or suspended (locked out until a root admin clears it). Change it with setUserStatus."
           },
           "leagues": {
             "type": "array",
@@ -85395,7 +85574,7 @@
           "firstName",
           "lastName",
           "isRootAdmin",
-          "isActive",
+          "status",
           "leagues",
           "joinedAt",
           "lastSignInAt"
@@ -85431,9 +85610,14 @@
                   "type": "boolean",
                   "description": "Root admin (true) or member (false). Change it with setUserRootAdmin."
                 },
-                "isActive": {
-                  "type": "boolean",
-                  "description": "False for a deactivated account: it is signed out and blocked until reactivated."
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIVE",
+                    "INACTIVE",
+                    "SUSPENDED"
+                  ],
+                  "description": "Active, inactive (the member left; still signs in to come back) or suspended (locked out until a root admin clears it). Change it with setUserStatus."
                 },
                 "leagues": {
                   "type": "array",
@@ -85482,7 +85666,7 @@
                 "firstName",
                 "lastName",
                 "isRootAdmin",
-                "isActive",
+                "status",
                 "leagues",
                 "joinedAt",
                 "lastSignInAt"
@@ -87994,7 +88178,7 @@
         "tags": [
           "Users"
         ],
-        "description": "Removes the user row and the user-owned data that references it, in one transaction. Self-delete and admin-delete are ONE operation (A6). Gated: the account must already be inactive — the one place isActive is a write precondition rather than a read filter (A9) — the exact email must be confirmed, no league-scoped data may remain, and the last root admin cannot be removed.",
+        "description": "Removes the user row and the user-owned data that references it, in one transaction. Self-delete and admin-delete are ONE operation (A6). Gated: the account must not be ACTIVE — the one place the status is a write precondition rather than a read filter (A9) — the exact email must be confirmed, no league-scoped data may remain, and the last root admin cannot be removed.",
         "requestBody": {
           "required": true,
           "content": {
@@ -88764,11 +88948,11 @@
     "/api/v1/users/{userId}/disable": {
       "post": {
         "operationId": "disableUser",
-        "summary": "Disable a user",
+        "summary": "Leave the site",
         "tags": [
           "Users"
         ],
-        "description": "Sets isActive = false and revokes every live session, atomically, except, when you inactivate yourself, the cookie session you did it from (A9: an inactive account may still sign in to reactivate or delete itself). Self-inactivation and admin-disable are ONE operation (A6). Idempotent: already inactive succeeds unchanged. Rejected for the last remaining active root admin.",
+        "description": "Moves your own account from ACTIVE to INACTIVE and revokes every live session, atomically, except the cookie session you did it from (A9: an inactive account may still sign in to come back or delete itself). Your own account only: another account answers 403 USER_WRITE_FORBIDDEN, and a root admin sets it with setUserStatus. Idempotent: already inactive succeeds unchanged. A suspended account answers 403 ACCOUNT_SUSPENDED. Rejected for the last remaining active root admin.",
         "parameters": [
           {
             "schema": {
@@ -88848,11 +89032,105 @@
     "/api/v1/users/{userId}/enable": {
       "post": {
         "operationId": "enableUser",
-        "summary": "Enable a user",
+        "summary": "Come back to the site",
         "tags": [
           "Users"
         ],
-        "description": "Sets isActive = true. Self-reactivation and admin-enable are ONE operation (A6). Idempotent. Re-enabling yourself rotates a fresh session so the account is immediately usable.",
+        "description": "Moves your own account from INACTIVE to ACTIVE and rotates a fresh session so it is immediately usable. Your own account only: another account answers 403 USER_WRITE_FORBIDDEN, and a root admin sets it with setUserStatus. Idempotent. A suspended account answers 403 ACCOUNT_SUSPENDED.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^(me|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+            },
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "description": "`me` for the authenticated caller, or a user id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Single-user response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/{userId}/status": {
+      "put": {
+        "operationId": "setUserStatus",
+        "summary": "Set a user's status",
+        "tags": [
+          "Users"
+        ],
+        "description": "Root admin only (#2415): sets any account to ACTIVE, INACTIVE or SUSPENDED. Leaving ACTIVE revokes every live session of the account in the same transaction, so a suspension takes effect at once; a suspended account cannot sign in, refresh a session or make any request until a root admin sets it back. Idempotent. Rejected for the last remaining active root admin.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetUserStatusRequest"
+              }
+            }
+          }
+        },
         "parameters": [
           {
             "schema": {
@@ -94873,7 +95151,7 @@
         "tags": [
           "History"
         ],
-        "description": "The league's perpetual trophies, worked out on read: one for each contest of one event it has run in two or more years, on the same slot definitions and the same way of picking (by template from #2024), with a plate per year naming its 1st place squads (none for a contest that went final with nobody placed). A week of games (several games, one round, none sending its winner on, such as an NFL regular-season week) earns none, and contests not counted are left out. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has TROPHY_SHELF (root admins too).",
+        "description": "The league's perpetual trophies, worked out on read and never stored: one per contest setup (template) it has run, and for a ONE_SLOT setup per set of slots its contests cover, from its first Season, with a plate per Season naming its winners (1st place squads; for squares, the squad holding the final-score box; none for a contest that went final with nobody placed). A ONE_SLOT contest on a slot that awards no trophy (a week, an early round) earns none; a bracket and a season-long pool always do. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has TROPHY_SHELF (root admins too).",
         "parameters": [
           {
             "schema": {

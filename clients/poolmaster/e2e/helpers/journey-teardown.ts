@@ -188,7 +188,11 @@ export async function removeUser(
     log(`user ${created.username} was never created; nothing to remove`);
     return;
   }
-  await expectOk(api.post(`/api/v1/users/${user.id}/disable`, { headers }), 'disable user');
+  // A root admin sets another account's status; /disable is the account's own (#2415).
+  await expectOk(
+    api.put(`/api/v1/users/${user.id}/status`, { headers, data: { status: 'INACTIVE' } }),
+    'set user inactive',
+  );
   await expectOk(
     api.delete(`/api/v1/users/${user.id}`, { headers, data: { email: created.email } }),
     'delete user',

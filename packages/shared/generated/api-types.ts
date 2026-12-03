@@ -213,7 +213,7 @@ export interface paths {
         post?: never;
         /**
          * Permanently delete an inactive user
-         * @description Removes the user row and the user-owned data that references it, in one transaction. Self-delete and admin-delete are ONE operation (A6). Gated: the account must already be inactive — the one place isActive is a write precondition rather than a read filter (A9) — the exact email must be confirmed, no league-scoped data may remain, and the last root admin cannot be removed.
+         * @description Removes the user row and the user-owned data that references it, in one transaction. Self-delete and admin-delete are ONE operation (A6). Gated: the account must not be ACTIVE — the one place the status is a write precondition rather than a read filter (A9) — the exact email must be confirmed, no league-scoped data may remain, and the last root admin cannot be removed.
          */
         delete: operations["deleteUser"];
         options?: never;
@@ -375,8 +375,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Disable a user
-         * @description Sets isActive = false and revokes every live session, atomically, except, when you inactivate yourself, the cookie session you did it from (A9: an inactive account may still sign in to reactivate or delete itself). Self-inactivation and admin-disable are ONE operation (A6). Idempotent: already inactive succeeds unchanged. Rejected for the last remaining active root admin.
+         * Leave the site
+         * @description Moves your own account from ACTIVE to INACTIVE and revokes every live session, atomically, except the cookie session you did it from (A9: an inactive account may still sign in to come back or delete itself). Your own account only: another account answers 403 USER_WRITE_FORBIDDEN, and a root admin sets it with setUserStatus. Idempotent: already inactive succeeds unchanged. A suspended account answers 403 ACCOUNT_SUSPENDED. Rejected for the last remaining active root admin.
          */
         post: operations["disableUser"];
         delete?: never;
@@ -395,10 +395,30 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Enable a user
-         * @description Sets isActive = true. Self-reactivation and admin-enable are ONE operation (A6). Idempotent. Re-enabling yourself rotates a fresh session so the account is immediately usable.
+         * Come back to the site
+         * @description Moves your own account from INACTIVE to ACTIVE and rotates a fresh session so it is immediately usable. Your own account only: another account answers 403 USER_WRITE_FORBIDDEN, and a root admin sets it with setUserStatus. Idempotent. A suspended account answers 403 ACCOUNT_SUSPENDED.
          */
         post: operations["enableUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{userId}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a user's status
+         * @description Root admin only (#2415): sets any account to ACTIVE, INACTIVE or SUSPENDED. Leaving ACTIVE revokes every live session of the account in the same transaction, so a suspension takes effect at once; a suspended account cannot sign in, refresh a session or make any request until a root admin sets it back. Idempotent. Rejected for the last remaining active root admin.
+         */
+        put: operations["setUserStatus"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1900,7 +1920,7 @@ export interface paths {
         };
         /**
          * List the perpetual trophies
-         * @description The league's perpetual trophies, worked out on read: one for each contest of one event it has run in two or more years, on the same slot definitions and the same way of picking (by template from #2024), with a plate per year naming its 1st place squads (none for a contest that went final with nobody placed). A week of games (several games, one round, none sending its winner on, such as an NFL regular-season week) earns none, and contests not counted are left out. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has TROPHY_SHELF (root admins too).
+         * @description The league's perpetual trophies, worked out on read and never stored: one per contest setup (template) it has run, and for a ONE_SLOT setup per set of slots its contests cover, from its first Season, with a plate per Season naming its winners (1st place squads; for squares, the squad holding the final-score box; none for a contest that went final with nobody placed). A ONE_SLOT contest on a slot that awards no trophy (a week, an early round) earns none; a bracket and a season-long pool always do. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has TROPHY_SHELF (root admins too).
          */
         get: operations["listPerpetualTrophies"];
         put?: never;
@@ -4400,8 +4420,11 @@ export interface components {
             firstName: string;
             /** @description Last name shown in account and member-management surfaces. */
             lastName: string;
-            /** @description Whether the account is currently active for normal sign-in and product usage. */
-            isActive: boolean;
+            /**
+             * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+             * @enum {string}
+             */
+            status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
             /** @description Whether the user has platform-level root-admin access. */
             isRootAdmin: boolean;
             /**
@@ -4443,8 +4466,11 @@ export interface components {
                 firstName: string;
                 /** @description Last name shown in account and member-management surfaces. */
                 lastName: string;
-                /** @description Whether the account is currently active for normal sign-in and product usage. */
-                isActive: boolean;
+                /**
+                 * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                 /** @description Whether the user has platform-level root-admin access. */
                 isRootAdmin: boolean;
                 /**
@@ -4534,6 +4560,19 @@ export interface components {
             /** @description Whether the target user should hold the platform-level root-admin role after the change. */
             isRootAdmin: boolean;
         };
+        /** @description Root-admin status-change payload. */
+        SetUserStatusRequest: {
+            /**
+             * @description The status the account should have after the change. Root admin only.
+             * @enum {string}
+             */
+            status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+        };
+        /**
+         * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+         * @enum {string}
+         */
+        UserStatus: "ACTIVE" | "INACTIVE" | "SUSPENDED";
         /** @description Session-revocation response. */
         RevokeUserSessionsResponse: {
             /** @description How many live sessions were revoked. */
@@ -4620,8 +4659,11 @@ export interface components {
                 firstName: string;
                 /** @description Last name shown in account and member-management surfaces. */
                 lastName: string;
-                /** @description Whether the account is currently active for normal sign-in and product usage. */
-                isActive: boolean;
+                /**
+                 * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                 /** @description Whether the user has platform-level root-admin access. */
                 isRootAdmin: boolean;
                 /**
@@ -5683,8 +5725,11 @@ export interface components {
                 firstName: string;
                 /** @description Last name shown in account and member-management surfaces. */
                 lastName: string;
-                /** @description Whether the account is currently active for normal sign-in and product usage. */
-                isActive: boolean;
+                /**
+                 * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                 /** @description Whether the user has platform-level root-admin access. */
                 isRootAdmin: boolean;
                 /**
@@ -5755,8 +5800,11 @@ export interface components {
                 firstName: string;
                 /** @description Last name shown in account and member-management surfaces. */
                 lastName: string;
-                /** @description Whether the account is currently active for normal sign-in and product usage. */
-                isActive: boolean;
+                /**
+                 * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                 /** @description Whether the user has platform-level root-admin access. */
                 isRootAdmin: boolean;
                 /**
@@ -5861,8 +5909,11 @@ export interface components {
                     firstName: string;
                     /** @description Last name shown in account and member-management surfaces. */
                     lastName: string;
-                    /** @description Whether the account is currently active for normal sign-in and product usage. */
-                    isActive: boolean;
+                    /**
+                     * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -5970,8 +6021,11 @@ export interface components {
                         firstName: string;
                         /** @description Last name shown in account and member-management surfaces. */
                         lastName: string;
-                        /** @description Whether the account is currently active for normal sign-in and product usage. */
-                        isActive: boolean;
+                        /**
+                         * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                         * @enum {string}
+                         */
+                        status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                         /** @description Whether the user has platform-level root-admin access. */
                         isRootAdmin: boolean;
                         /**
@@ -6079,8 +6133,11 @@ export interface components {
                         firstName: string;
                         /** @description Last name shown in account and member-management surfaces. */
                         lastName: string;
-                        /** @description Whether the account is currently active for normal sign-in and product usage. */
-                        isActive: boolean;
+                        /**
+                         * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                         * @enum {string}
+                         */
+                        status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                         /** @description Whether the user has platform-level root-admin access. */
                         isRootAdmin: boolean;
                         /**
@@ -6160,8 +6217,11 @@ export interface components {
                     firstName: string;
                     /** @description Last name shown in account and member-management surfaces. */
                     lastName: string;
-                    /** @description Whether the account is currently active for normal sign-in and product usage. */
-                    isActive: boolean;
+                    /**
+                     * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -6472,8 +6532,11 @@ export interface components {
                 firstName: string;
                 /** @description Last name shown in account and member-management surfaces. */
                 lastName: string;
-                /** @description Whether the account is currently active for normal sign-in and product usage. */
-                isActive: boolean;
+                /**
+                 * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                 /** @description Whether the user has platform-level root-admin access. */
                 isRootAdmin: boolean;
                 /**
@@ -6789,8 +6852,11 @@ export interface components {
                     firstName: string;
                     /** @description Last name shown in account and member-management surfaces. */
                     lastName: string;
-                    /** @description Whether the account is currently active for normal sign-in and product usage. */
-                    isActive: boolean;
+                    /**
+                     * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -6841,8 +6907,11 @@ export interface components {
                     firstName: string;
                     /** @description Last name shown in account and member-management surfaces. */
                     lastName: string;
-                    /** @description Whether the account is currently active for normal sign-in and product usage. */
-                    isActive: boolean;
+                    /**
+                     * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -7015,8 +7084,11 @@ export interface components {
                     firstName: string;
                     /** @description Last name shown in account and member-management surfaces. */
                     lastName: string;
-                    /** @description Whether the account is currently active for normal sign-in and product usage. */
-                    isActive: boolean;
+                    /**
+                     * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -7092,8 +7164,11 @@ export interface components {
                     firstName: string;
                     /** @description Last name shown in account and member-management surfaces. */
                     lastName: string;
-                    /** @description Whether the account is currently active for normal sign-in and product usage. */
-                    isActive: boolean;
+                    /**
+                     * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -7170,8 +7245,11 @@ export interface components {
                     firstName: string;
                     /** @description Last name shown in account and member-management surfaces. */
                     lastName: string;
-                    /** @description Whether the account is currently active for normal sign-in and product usage. */
-                    isActive: boolean;
+                    /**
+                     * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -29844,13 +29922,20 @@ export interface components {
                 } | null;
             }[];
         };
-        /** @description One plate of a perpetual trophy: a year's contest and its winners. */
+        /** @description One plate of a perpetual trophy: a Season's winners. */
         PerpetualTrophyPlateDto: {
-            /** @description The year of the event the contest was on: the 2026 Masters. */
+            /**
+             * Format: uuid
+             * @description The Season the plate is for.
+             */
+            seasonId: string;
+            /** @description The Season's name, such as "2025-26". */
+            seasonName: string;
+            /** @description The Season's championship year, which orders the plates. */
             year: number;
-            /** Format: uuid */
-            contestId: string;
-            /** @description The contest's 1st place squads, every one on a tie, in name order; empty when the contest went final with nobody placed. */
+            /** @description The Season's contests on the trophy, usually one; the one completed last first. */
+            contestIds: string[];
+            /** @description Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed. */
             winners: {
                 /** Format: uuid */
                 squadId: string;
@@ -29863,28 +29948,36 @@ export interface components {
                 squadIconKey: "CAPTAIN_SMILE_SUNSET" | "CAPTAIN_SMILE_FIELD" | "CAPTAIN_SMILE_OCEAN" | "CAPTAIN_SMILE_MIDNIGHT" | "CAPTAIN_SMILE_CANDY" | "CAPTAIN_WINK_SUNSET" | "CAPTAIN_WINK_FIELD" | "CAPTAIN_WINK_OCEAN" | "CAPTAIN_WINK_MIDNIGHT" | "CAPTAIN_WINK_CANDY" | "CHAMPION_BEARD_SUNSET" | "CHAMPION_BEARD_FIELD" | "CHAMPION_BEARD_OCEAN" | "CHAMPION_BEARD_MIDNIGHT" | "CHAMPION_BEARD_CANDY" | "MAVERICK_MASK_SUNSET" | "MAVERICK_MASK_FIELD" | "MAVERICK_MASK_OCEAN" | "MAVERICK_MASK_MIDNIGHT" | "MAVERICK_MASK_CANDY" | "STARFACE_SUNSET" | "STARFACE_FIELD" | "STARFACE_OCEAN" | "STARFACE_MIDNIGHT" | "STARFACE_CANDY" | "HELMET_STRIPE_SUNSET" | "HELMET_STRIPE_FIELD" | "HELMET_STRIPE_OCEAN" | "HELMET_STRIPE_MIDNIGHT" | "HELMET_STRIPE_CANDY" | "HELMET_BOLT_SUNSET" | "HELMET_BOLT_FIELD" | "HELMET_BOLT_OCEAN" | "HELMET_BOLT_MIDNIGHT" | "HELMET_BOLT_CANDY" | "HELMET_HORN_SUNSET" | "HELMET_HORN_FIELD" | "HELMET_HORN_OCEAN" | "HELMET_HORN_MIDNIGHT" | "HELMET_HORN_CANDY" | "HELMET_WING_SUNSET" | "HELMET_WING_FIELD" | "HELMET_WING_OCEAN" | "HELMET_WING_MIDNIGHT" | "HELMET_WING_CANDY" | "HELMET_GRID_SUNSET" | "HELMET_GRID_FIELD" | "HELMET_GRID_OCEAN" | "HELMET_GRID_MIDNIGHT" | "HELMET_GRID_CANDY" | "GOLF_BAG_SUNSET" | "GOLF_BAG_FIELD" | "GOLF_BAG_OCEAN" | "GOLF_BAG_MIDNIGHT" | "GOLF_BAG_CANDY" | "WHISTLE_BADGE_SUNSET" | "WHISTLE_BADGE_FIELD" | "WHISTLE_BADGE_OCEAN" | "WHISTLE_BADGE_MIDNIGHT" | "WHISTLE_BADGE_CANDY" | "STOPWATCH_BADGE_SUNSET" | "STOPWATCH_BADGE_FIELD" | "STOPWATCH_BADGE_OCEAN" | "STOPWATCH_BADGE_MIDNIGHT" | "STOPWATCH_BADGE_CANDY" | "MEGAPHONE_SUNSET" | "MEGAPHONE_FIELD" | "MEGAPHONE_OCEAN" | "MEGAPHONE_MIDNIGHT" | "MEGAPHONE_CANDY" | "FOAM_FINGER_SUNSET" | "FOAM_FINGER_FIELD" | "FOAM_FINGER_OCEAN" | "FOAM_FINGER_MIDNIGHT" | "FOAM_FINGER_CANDY" | "BULL_HEAD_SUNSET" | "BULL_HEAD_FIELD" | "BULL_HEAD_OCEAN" | "BULL_HEAD_MIDNIGHT" | "BULL_HEAD_CANDY" | "LUCKY_DUCK_SUNSET" | "LUCKY_DUCK_FIELD" | "LUCKY_DUCK_OCEAN" | "LUCKY_DUCK_MIDNIGHT" | "LUCKY_DUCK_CANDY" | "TURBO_TURTLE_SUNSET" | "TURBO_TURTLE_FIELD" | "TURBO_TURTLE_OCEAN" | "TURBO_TURTLE_MIDNIGHT" | "TURBO_TURTLE_CANDY" | "FIRE_PIZZA_SUNSET" | "FIRE_PIZZA_FIELD" | "FIRE_PIZZA_OCEAN" | "FIRE_PIZZA_MIDNIGHT" | "FIRE_PIZZA_CANDY" | "BANANA_BAT_SUNSET" | "BANANA_BAT_FIELD" | "BANANA_BAT_OCEAN" | "BANANA_BAT_MIDNIGHT" | "BANANA_BAT_CANDY";
             }[];
         };
-        /** @description A perpetual trophy: a contest of one event the league has run in two or more years. */
+        /** @description A perpetual trophy: a contest setup the league runs Season after Season, from its first Season. */
         PerpetualTrophyDto: {
             /**
              * Format: uuid
-             * @description The trophy's id until perpetual trophies are kept by template (#2024): the first slot definition, in play order, of the slots its contests cover. Two trophies on the same slots differ by contestType.
+             * @description The contest setup (template) the trophy's contests are made from: with `slotDefinitionIds`, the trophy's key.
              */
-            trophyId: string;
-            /** @description What the trophy is run on, built by the API: its first slot's proper name, such as "Masters", else its newest run's event name. Screens add the way of picking. */
+            templateId: string;
+            /** @description For a ONE_SLOT setup, the slot definitions its contests cover (the Masters tiered and the Memorial tiered are two trophies); empty for a bracket or season-long pool, keyed by its template alone. */
+            slotDefinitionIds: string[];
+            /** @description The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as "Masters Tiered: 1 golfer per tier", so two setups on one slot never share a name. */
             name: string;
+            /** @description The contest setup's name, the end of the trophy's name. */
+            templateName: string;
             sportLeagueName: string;
-            /**
-             * @description How the contest is picked: the same slots run as two ways of picking is two trophies.
-             * @enum {string}
-             */
+            /** @enum {string} */
             contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
-            /** @description Newest year first; a year the league did not run it has no plate. */
+            /** @description Newest Season first; a Season the league did not run it has no plate. */
             plates: {
-                /** @description The year of the event the contest was on: the 2026 Masters. */
+                /**
+                 * Format: uuid
+                 * @description The Season the plate is for.
+                 */
+                seasonId: string;
+                /** @description The Season's name, such as "2025-26". */
+                seasonName: string;
+                /** @description The Season's championship year, which orders the plates. */
                 year: number;
-                /** Format: uuid */
-                contestId: string;
-                /** @description The contest's 1st place squads, every one on a tie, in name order; empty when the contest went final with nobody placed. */
+                /** @description The Season's contests on the trophy, usually one; the one completed last first. */
+                contestIds: string[];
+                /** @description Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed. */
                 winners: {
                     /** Format: uuid */
                     squadId: string;
@@ -29900,28 +29993,36 @@ export interface components {
         };
         /** @description The league's perpetual trophies. */
         PerpetualTrophyListResponse: {
-            /** @description In sports league, name and contest type order. */
+            /** @description In sports league, name and setup name order. */
             trophies: {
                 /**
                  * Format: uuid
-                 * @description The trophy's id until perpetual trophies are kept by template (#2024): the first slot definition, in play order, of the slots its contests cover. Two trophies on the same slots differ by contestType.
+                 * @description The contest setup (template) the trophy's contests are made from: with `slotDefinitionIds`, the trophy's key.
                  */
-                trophyId: string;
-                /** @description What the trophy is run on, built by the API: its first slot's proper name, such as "Masters", else its newest run's event name. Screens add the way of picking. */
+                templateId: string;
+                /** @description For a ONE_SLOT setup, the slot definitions its contests cover (the Masters tiered and the Memorial tiered are two trophies); empty for a bracket or season-long pool, keyed by its template alone. */
+                slotDefinitionIds: string[];
+                /** @description The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as "Masters Tiered: 1 golfer per tier", so two setups on one slot never share a name. */
                 name: string;
+                /** @description The contest setup's name, the end of the trophy's name. */
+                templateName: string;
                 sportLeagueName: string;
-                /**
-                 * @description How the contest is picked: the same slots run as two ways of picking is two trophies.
-                 * @enum {string}
-                 */
+                /** @enum {string} */
                 contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
-                /** @description Newest year first; a year the league did not run it has no plate. */
+                /** @description Newest Season first; a Season the league did not run it has no plate. */
                 plates: {
-                    /** @description The year of the event the contest was on: the 2026 Masters. */
+                    /**
+                     * Format: uuid
+                     * @description The Season the plate is for.
+                     */
+                    seasonId: string;
+                    /** @description The Season's name, such as "2025-26". */
+                    seasonName: string;
+                    /** @description The Season's championship year, which orders the plates. */
                     year: number;
-                    /** Format: uuid */
-                    contestId: string;
-                    /** @description The contest's 1st place squads, every one on a tie, in name order; empty when the contest went final with nobody placed. */
+                    /** @description The Season's contests on the trophy, usually one; the one completed last first. */
+                    contestIds: string[];
+                    /** @description Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed. */
                     winners: {
                         /** Format: uuid */
                         squadId: string;
@@ -31650,8 +31751,11 @@ export interface components {
             lastName: string;
             /** @description Root admin (true) or member (false). Change it with setUserRootAdmin. */
             isRootAdmin: boolean;
-            /** @description False for a deactivated account: it is signed out and blocked until reactivated. */
-            isActive: boolean;
+            /**
+             * @description Active, inactive (the member left; still signs in to come back) or suspended (locked out until a root admin clears it). Change it with setUserStatus.
+             * @enum {string}
+             */
+            status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
             /** @description The leagues the user is an active member of, by name. Its length is the user's league count. */
             leagues: {
                 /** Format: uuid */
@@ -31682,8 +31786,11 @@ export interface components {
                 lastName: string;
                 /** @description Root admin (true) or member (false). Change it with setUserRootAdmin. */
                 isRootAdmin: boolean;
-                /** @description False for a deactivated account: it is signed out and blocked until reactivated. */
-                isActive: boolean;
+                /**
+                 * @description Active, inactive (the member left; still signs in to come back) or suspended (locked out until a root admin clears it). Change it with setUserStatus.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                 /** @description The leagues the user is an active member of, by name. Its length is the user's league count. */
                 leagues: {
                     /** Format: uuid */
@@ -33318,6 +33425,78 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Single-user response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    setUserStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `me` for the authenticated caller, or a user id. */
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetUserStatusRequest"];
+            };
+        };
         responses: {
             /** @description Single-user response. */
             200: {
