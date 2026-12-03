@@ -780,6 +780,34 @@ describe('period scores from the feed (#2476)', () => {
     });
   }
 
+  /** An OPEN squares contest on g1's match with its digits drawn, 0 to 9 down and across. */
+  async function drawnSquaresOnGameOne(sportEventId: string, matches: PrismaSportEventRoundMatchRepository): Promise<string> {
+    const [game] = await viewsOf(matches, sportEventId);
+    const contestId = await squaresContestOn(sportEventId, expectDefined(game, 'g1').id);
+    await getPrisma().contestSquaresDraw.create({
+      data: { contestId, seed: 'period-scores', rowDigits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], columnDigits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
+    });
+    return contestId;
+  }
+
+  /** The contest's status and its frozen winners, period by period. */
+  async function squaresOutcome(contestId: string) {
+    const prisma = getPrisma();
+    const [{ status }, winners] = await Promise.all([
+      prisma.contest.findUniqueOrThrow({ where: { id: contestId }, select: { status: true } }),
+      prisma.contestSquaresWinner.findMany({ where: { contestId }, select: { periodNumber: true, homeScore: true, awayScore: true }, orderBy: { periodNumber: 'asc' } }),
+    ]);
+    return { status, winners };
+  }
+
+  // Running totals at the end of each quarter, the last the final score: home 7, 10, 24, 30; away 0, 10, 17, 27.
+  const QUARTER_WINNERS = [
+    { periodNumber: 1, homeScore: 7, awayScore: 0 },
+    { periodNumber: 2, homeScore: 10, awayScore: 10 },
+    { periodNumber: 3, homeScore: 24, awayScore: 17 },
+    { periodNumber: 4, homeScore: 30, awayScore: 27 },
+  ];
+
   // Side 2 is the home side (Duke), side 1 the away side (Houston).
   const STORED_QUARTERS = [
     [AWAY_SIDE, PeriodKind.REGULAR, 1, 0], [AWAY_SIDE, PeriodKind.REGULAR, 2, 10], [AWAY_SIDE, PeriodKind.REGULAR, 3, 7], [AWAY_SIDE, PeriodKind.REGULAR, 4, 10],
@@ -788,24 +816,12 @@ describe('period scores from the feed (#2476)', () => {
 
   it('settles a squares contest on a synced final with its quarters, with a winner for each quarter and the final score', async () => {
     const { event, externalId, teamId, matches } = await quartersBracket();
-    const [game] = await viewsOf(matches, event.id);
-    const contestId = await squaresContestOn(event.id, expectDefined(game, 'g1').id);
-    await getPrisma().contestSquaresDraw.create({
-      data: { contestId, seed: 'period-scores', rowDigits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], columnDigits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
-    });
+    const contestId = await drawnSquaresOnGameOne(event.id, matches);
 
     await publish(externalId, [finalWith(teamId, quartersOf(QUARTERS))]);
     await drainBackgroundJobs();
 
-    expect(await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId }, select: { status: true } })).toEqual({ status: ContestStatus.COMPLETED });
-    // Running totals at the end of each quarter, the last the final score: home 7, 10, 24, 30; away 0, 10, 17, 27.
-    const winners = await getPrisma().contestSquaresWinner.findMany({ where: { contestId }, select: { periodNumber: true, homeScore: true, awayScore: true }, orderBy: { periodNumber: 'asc' } });
-    expect(winners).toEqual([
-      { periodNumber: 1, homeScore: 7, awayScore: 0 },
-      { periodNumber: 2, homeScore: 10, awayScore: 10 },
-      { periodNumber: 3, homeScore: 24, awayScore: 17 },
-      { periodNumber: 4, homeScore: 30, awayScore: 27 },
-    ]);
+    await expect(squaresOutcome(contestId)).resolves.toEqual({ status: ContestStatus.COMPLETED, winners: QUARTER_WINNERS });
   });
 
   it('writes a final\'s quarters with its result, and writes nothing when the same final and quarters arrive again', async () => {
@@ -821,20 +837,28 @@ describe('period scores from the feed (#2476)', () => {
     await expect(disagreeFindings(event.id)).resolves.toEqual([]);
   });
 
-  it('writes no quarters for a final whose quarters do not add up to its score and raises PERIOD_SCORES_DISAGREE, which a later sync whose quarters fit closes, writing them', async () => {
-    const { event, externalId, teamId } = await quartersBracket();
+  it('clears the quarters a live game showed when its final\'s quarters do not add up to its score, raising PERIOD_SCORES_DISAGREE and keeping its squares contest waiting, until a sync whose quarters fit writes them, closes the finding and settles it', async () => {
+    const { event, externalId, teamId, matches } = await quartersBracket();
+    const contestId = await drawnSquaresOnGameOne(event.id, matches);
+    const game = { providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston') };
+    await publish(externalId, [{ ...game, state: ProviderGameState.IN_PROGRESS, homeScore: 24, awayScore: 17, periodScores: quartersOf(QUARTERS.slice(0, 3)) }]);
+    const live = await periodsOfGameOne(event.id);
+
     // Duke's third quarter one point short of the 30 the feed gives as its score.
-    const short = quartersOf([[7, 0], [3, 10], [13, 7], [6, 10]]);
+    await publish(externalId, [finalWith(teamId, quartersOf([[7, 0], [3, 10], [13, 7], [6, 10]]))]);
+    await drainBackgroundJobs();
 
-    await publish(externalId, [finalWith(teamId, short)]);
-
+    expect(live).toHaveLength(6);
     expect(await periodsOfGameOne(event.id)).toEqual([]);
     await expect(disagreeFindings(event.id)).resolves.toEqual([{ providerValue: 'g1', status: ProviderSyncFindingStatus.OPEN }]);
+    await expect(squaresOutcome(contestId)).resolves.toEqual({ status: ContestStatus.ACTIVE, winners: [] });
 
     await publish(externalId, [finalWith(teamId, quartersOf(QUARTERS))]);
+    await drainBackgroundJobs();
 
     expect(await periodsOfGameOne(event.id)).toEqual(STORED_QUARTERS);
     await expect(disagreeFindings(event.id)).resolves.toEqual([{ providerValue: 'g1', status: ProviderSyncFindingStatus.RESOLVED }]);
+    await expect(squaresOutcome(contestId)).resolves.toEqual({ status: ContestStatus.COMPLETED, winners: QUARTER_WINNERS });
   });
 
   it('counts a final with more periods of play than its slot\'s four quarters as not fitting, though they add up', async () => {
@@ -846,7 +870,7 @@ describe('period scores from the feed (#2476)', () => {
     await expect(disagreeFindings(event.id)).resolves.toEqual([{ providerValue: 'g1', status: ProviderSyncFindingStatus.OPEN }]);
   });
 
-  it('leaves a final\'s quarters as they are when a root admin waived its PERIOD_SCORES_DISAGREE finding, though the feed\'s no longer fit', async () => {
+  it('leaves a final\'s quarters as they are while a root admin\'s waiver of its PERIOD_SCORES_DISAGREE finding stands and the feed\'s do not fit, and writes the feed\'s again once they fit', async () => {
     const { event, externalId, teamId } = await quartersBracket();
     await publish(externalId, [finalWith(teamId, quartersOf(QUARTERS))]);
     const prisma = getPrisma();
@@ -865,6 +889,11 @@ describe('period scores from the feed (#2476)', () => {
 
     expect(await periodsOfGameOne(event.id)).toEqual(STORED_QUARTERS);
     await expect(disagreeFindings(event.id)).resolves.toEqual([{ providerValue: 'g1', status: ProviderSyncFindingStatus.WAIVED }]);
+
+    // Quarters that fit are the feed's to write again: they replace the ones left in place.
+    await publish(externalId, [finalWith(teamId, quartersOf([[7, 0], [3, 10], [11, 7], [9, 10]]))]);
+
+    expect((await periodsOfGameOne(event.id)).filter(([sideNumber]) => sideNumber === HOME_SIDE).map(([, , , points]) => points)).toEqual([7, 3, 11, 9]);
   });
 
   it('pays a fixed set of statements for a batch of finals\' quarters that fit, however many Games: one write of the periods and one finding close, and no read of the findings', async () => {
@@ -896,16 +925,20 @@ describe('period scores from the feed (#2476)', () => {
     ]);
   });
 
-  it('raises RESULT_CHANGED_AFTER_SETTLEMENT when a final\'s quarters change after its slot completed, and stores the feed\'s new quarters', async () => {
-    const { event, externalId, teamId } = await quartersBracket();
+  it('raises RESULT_CHANGED_AFTER_SETTLEMENT when a final\'s quarters change after its slot completed, storing the feed\'s new quarters and leaving its settled squares winners frozen', async () => {
+    const { event, externalId, teamId, matches } = await quartersBracket();
+    const contestId = await drawnSquaresOnGameOne(event.id, matches);
     await publish(externalId, [finalWith(teamId, quartersOf(QUARTERS))]);
+    await drainBackgroundJobs();
     const prisma = getPrisma();
     const slots = await prisma.sportEventSlot.findMany({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
     await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { id: { in: slots.map((slot) => slot.sportLeagueSeasonCompetitionSlotId) } }, data: { status: SeasonSlotStatus.COMPLETED } });
 
     // The feed moves a Duke field goal from the third quarter to the fourth; the score stands.
     await publish(externalId, [finalWith(teamId, quartersOf([[7, 0], [3, 10], [11, 7], [9, 10]]))]);
+    await drainBackgroundJobs();
 
+    await expect(squaresOutcome(contestId)).resolves.toEqual({ status: ContestStatus.COMPLETED, winners: QUARTER_WINNERS });
     const findings = await prisma.providerSyncFinding.findMany({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT }, select: { status: true } });
     expect(findings).toEqual([{ status: ProviderSyncFindingStatus.OPEN }]);
     expect((await periodsOfGameOne(event.id)).filter(([sideNumber]) => sideNumber === HOME_SIDE).map(([, , , points]) => points)).toEqual([7, 3, 11, 9]);
