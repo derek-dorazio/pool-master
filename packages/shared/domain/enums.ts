@@ -1536,6 +1536,15 @@ export const ProviderSyncFindingKind = {
    * unscored format.
    */
   EVENT_FORMAT_NOT_SCORED: 'EVENT_FORMAT_NOT_SCORED',
+  /**
+   * A roster names a player on a team the league's provider mapping knows but the Season's team
+   * list does not (#2422): the player is left off the roster, since the roster never makes a team
+   * or its Season row. WARNING, one per league and team. Raised by the roster sync. Subject:
+   * league, Provider and the team's participant id. A team id no team is mapped from stays
+   * UNMAPPED_PARTICIPANT. It resolves on the first roster sync that finds the team in the Season's
+   * team list, or no longer lists a player on it.
+   */
+  ROSTER_TEAM_NOT_IN_SEASON: 'ROSTER_TEAM_NOT_IN_SEASON',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');

@@ -1,7 +1,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { RosterIds, RosterPositionCode, RosterWrite, SportLeagueRosterRepository, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
-import { JobTrigger, ProviderSyncKind, ProviderSyncRunStatus, type SportLeague } from '@poolmaster/shared/domain';
+import { JobTrigger, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ProviderSyncRunStatus, type SportLeague } from '@poolmaster/shared/domain';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import type { ProviderRosterPlayer } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
@@ -60,6 +60,7 @@ function build(options: {
     findPositionCodes: jest.fn(async () => POSITION_CODES),
     findRosterIds: jest.fn(async () => ({
       providerId: 'provider-row',
+      participantIdByTeamExternalId: new Map([['17', 'participant-kc']]),
       seasonTeamIdByExternalId: new Map([['17', KC]]),
       playerByExternalId: new Map(),
       rowByPlayerId: new Map(),
@@ -70,6 +71,8 @@ function build(options: {
   const listSeasonRoster = options.listSeasonRoster ?? jest.fn(async () => options.roster ?? []);
   const findings = {
     raiseUnmappedParticipants: jest.fn(async (..._input: unknown[]) => undefined),
+    raise: jest.fn(async (..._input: unknown[]) => undefined),
+    resolveOfLeague: jest.fn(async (..._input: unknown[]) => 0),
     checkRunOutcome: jest.fn(async () => undefined),
   };
   const syncRuns = inMemorySyncRuns();
@@ -145,6 +148,44 @@ describe('LeagueRosterSync', () => {
       participants: [{ externalId: '99', name: 'Buffalo Bills' }, { externalId: '98', name: 'Sam Roe\'s team' }],
     });
     expect(outcome.result).toMatchObject({ listed: 3, rostered: 0, notEligible: 1, teamUnmapped: 2 });
+  });
+
+  it('leaves off a player whose team is mapped but has no row in the Season\'s team list, raising a not-in-Season finding on the team instead of an unmapped one', async () => {
+    const { run, writes, findings, league } = build({
+      roster: [player('44', { teamExternalId: '50', teamName: 'Buffalo Bills' }), player('45', { teamExternalId: '50' }), player('46')],
+      ids: { participantIdByTeamExternalId: new Map([['17', 'participant-kc'], ['50', 'participant-buf']]) },
+    });
+
+    const outcome = await run();
+
+    expect(writes[0].newPlayers.map((each) => each.externalId)).toEqual(['46']);
+    expect(findings.raiseUnmappedParticipants).toHaveBeenCalledWith(expect.objectContaining({ participants: [] }));
+    expect(findings.raise).toHaveBeenCalledWith([{
+      kind: ProviderSyncFindingKind.ROSTER_TEAM_NOT_IN_SEASON,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId: league.id,
+      sportEventId: null,
+      providerId: 'provider-row',
+      providerValue: null,
+      providerValueName: null,
+      participantId: 'participant-buf',
+    }]);
+    expect(outcome.result).toMatchObject({ listed: 3, rostered: 1, teamUnmapped: 0, teamNotInSeason: 2 });
+  });
+
+  it('resolves the league\'s not-in-Season findings for every team the roster now finds in the Season, keeping those still missing', async () => {
+    const { run, findings, league } = build({
+      roster: [player('47', { teamExternalId: '50' }), player('48')],
+      ids: { participantIdByTeamExternalId: new Map([['17', 'participant-kc'], ['50', 'participant-buf']]) },
+    });
+
+    await run();
+
+    expect(findings.resolveOfLeague).toHaveBeenCalledWith({
+      kind: ProviderSyncFindingKind.ROSTER_TEAM_NOT_IN_SEASON,
+      sportLeagueId: league.id,
+      exceptParticipantIds: ['participant-buf'],
+    });
   });
 
   it('keeps a known player\'s row as it is when the team and position have not changed, renames them when the feed does, and moves them on a trade', async () => {

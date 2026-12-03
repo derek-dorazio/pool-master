@@ -31,7 +31,7 @@ export const ProviderSyncFindingDtoSchema = z.object({
   providerValue: z.string().nullable().describe('What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT\'s participant id as the feed sent it, or a SLOT_NAME_ finding\'s normalized tournament name; null when its kind has none. Never one of our own ids: those are `participant` and `seasonSlot`.'),
   providerValueName: z.string().nullable().describe('The feed\'s own name for that value, when it sent one.'),
   syncKind: z.enum(ProviderSyncKind).nullable().describe('The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.'),
-  participant: z.object({ id: z.uuid(), name: z.string() }).nullable().describe('Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING finding; null for every other kind.'),
+  participant: z.object({ id: z.uuid(), name: z.string() }).nullable().describe('Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING or ROSTER_TEAM_NOT_IN_SEASON finding; null for every other kind.'),
   seasonSlot: z.object({
     id: z.uuid(),
     name: z.string().nullable().describe('The league\'s proper name for the slot, or a test slot\'s label; null: screens use the word for its kind.'),

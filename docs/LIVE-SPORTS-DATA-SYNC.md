@@ -489,8 +489,12 @@ for those leagues. It reads the provider's roster for the current Season's provi
   eligible for a field, and a team. A code the league has no position for is not one of its
   positions, and is dropped without a finding.
 - reads the team only through a provider mapping of one of the league's TEAM participants. A team
-  id mapped to none raises `UNMAPPED_PARTICIPANT` for the team, named as the feed names it; the writer refuses a row whose team
-  is not a TEAM participant of the league.
+  id mapped to none raises `UNMAPPED_PARTICIPANT` for the team, named as the feed names it. A
+  mapped team with no row in the Season's team list leaves its players off and raises
+  `ROSTER_TEAM_NOT_IN_SEASON` (WARNING) on the league, Provider and the team's participant, one per
+  team; the roster never makes a team or its Season row, and the next roster sync that finds the
+  team in the Season (or lists no player on it) resolves it (#2422). The writer refuses a row whose
+  team is not a TEAM participant of the league.
 - creates a player named for the first time, with its provider mapping, renames one the feed names
   differently, and moves a traded one. A player the feed stops listing keeps their row, with the
   time it last listed them.

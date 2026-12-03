@@ -392,6 +392,7 @@ export const enUS = {
       EVENT_ROUNDS_UNLISTED: 'Event rounds not listed yet',
       SLOT_HAS_NO_GAMES: 'Slot ended with no games',
       EVENT_FORMAT_NOT_SCORED: 'Event format not scored',
+      ROSTER_TEAM_NOT_IN_SEASON: 'Roster team not in Season',
     },
     ProviderSyncFindingAction: {
       MAP_PARTICIPANT: 'Map participant',
