@@ -10,6 +10,7 @@
 import type { CupPointsTable } from './cup-points';
 import type {
   AuthProvider,
+  UserStatus,
   ContestEntryStatus,
   ContestStatus,
   CupPointsScale,
@@ -61,7 +62,8 @@ export interface User extends DomainEntity {
   username: string;
   firstName: string;
   lastName: string;
-  isActive: boolean;
+  /** Active, inactive (left the site) or suspended (locked out by a root admin) (#2415). */
+  status: UserStatus;
   authProvider?: AuthProvider;
   isRootAdmin?: boolean;
   timezone?: string;

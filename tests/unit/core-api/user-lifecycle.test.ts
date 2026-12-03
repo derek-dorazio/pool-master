@@ -13,26 +13,26 @@ describe('isLastRootAdmin', () => {
   it('is true for an active root admin when they are the only active one', async () => {
     const users = fakeUserRepo({ countActiveRootAdmins: jest.fn().mockResolvedValue(1) });
 
-    await expect(isLastRootAdmin(users, { isRootAdmin: true, isActive: true })).resolves.toBe(true);
+    await expect(isLastRootAdmin(users, { isRootAdmin: true, status: 'ACTIVE' })).resolves.toBe(true);
   });
 
   it('is false for an active root admin when another active one exists', async () => {
     const users = fakeUserRepo({ countActiveRootAdmins: jest.fn().mockResolvedValue(2) });
 
-    await expect(isLastRootAdmin(users, { isRootAdmin: false, isActive: true })).resolves.toBe(false);
-    await expect(isLastRootAdmin(users, { isRootAdmin: true, isActive: true })).resolves.toBe(false);
+    await expect(isLastRootAdmin(users, { isRootAdmin: false, status: 'ACTIVE' })).resolves.toBe(false);
+    await expect(isLastRootAdmin(users, { isRootAdmin: true, status: 'ACTIVE' })).resolves.toBe(false);
   });
 
   it('is false for an inactive root admin while one active root admin remains', async () => {
     const users = fakeUserRepo({ countActiveRootAdmins: jest.fn().mockResolvedValue(1) });
 
-    await expect(isLastRootAdmin(users, { isRootAdmin: true, isActive: false })).resolves.toBe(false);
+    await expect(isLastRootAdmin(users, { isRootAdmin: true, status: 'INACTIVE' })).resolves.toBe(false);
   });
 
   it('is true for an inactive root admin when no active root admin remains', async () => {
     const users = fakeUserRepo({ countActiveRootAdmins: jest.fn().mockResolvedValue(0) });
 
-    await expect(isLastRootAdmin(users, { isRootAdmin: true, isActive: false })).resolves.toBe(true);
+    await expect(isLastRootAdmin(users, { isRootAdmin: true, status: 'INACTIVE' })).resolves.toBe(true);
   });
 
   it('is false for a non-root-admin, without counting at all', async () => {
@@ -40,8 +40,8 @@ describe('isLastRootAdmin', () => {
 
     // `isRootAdmin` is optional on the canonical User, so absent must read as "not one"
     // rather than as "unknown, go and count".
-    await expect(isLastRootAdmin(users, { isActive: true })).resolves.toBe(false);
-    await expect(isLastRootAdmin(users, { isRootAdmin: false, isActive: true })).resolves.toBe(false);
+    await expect(isLastRootAdmin(users, { status: 'ACTIVE' })).resolves.toBe(false);
+    await expect(isLastRootAdmin(users, { isRootAdmin: false, status: 'ACTIVE' })).resolves.toBe(false);
     expect(users.countActiveRootAdmins).not.toHaveBeenCalled();
   });
 });

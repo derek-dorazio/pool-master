@@ -27,7 +27,7 @@ export function toCustomerUserDto(user: CustomerUser): CustomerUserDto {
     firstName: user.firstName,
     lastName: user.lastName,
     isRootAdmin: user.isRootAdmin,
-    isActive: user.isActive,
+    status: user.status,
     leagues: user.leagues.map((league) => ({ id: league.id, leagueCode: league.leagueCode, name: league.name })),
     joinedAt: user.joinedAt.toISOString(),
     lastSignInAt: user.lastSignInAt?.toISOString() ?? null,

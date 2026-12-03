@@ -253,6 +253,22 @@ describe('refresh-token reuse racing a rotation (#1264)', () => {
     expect(live).toBe(0);
   });
 
+  it('suspends an account including the token a refresh still in flight is inserting, so the suspended person keeps no live session', async () => {
+    const service = buildAuthService();
+    const { user } = await createTestUser();
+    const session = await service.issueSessionForUser(user.id);
+    const rotation = holdRotationInFlight(user.id, session.sessionId, session.refreshToken);
+    const holderPid = await rotation.ready;
+
+    const suspend = buildUserService().setStatus({ userId: randomUUID(), isRootAdmin: true }, user.id, 'SUSPENDED');
+    await waitUntilBlockedBy(getPrisma(), holderPid);
+    await rotation.release();
+
+    await suspend;
+    const live = await getPrisma().refreshToken.count({ where: { userId: user.id, revokedAt: null } });
+    expect(live).toBe(0);
+  });
+
   it('makes a refresh wait for a reuse revoke already under way, then refuses it instead of issuing a token the revoke missed', async () => {
     const service = buildAuthService();
     const { user } = await createTestUser();

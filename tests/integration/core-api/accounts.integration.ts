@@ -259,7 +259,7 @@ describe('refresh and logout', () => {
 
   it('refreshes the session of an inactive account, which stays signed in so it can reactivate', async () => {
     const session = await signedIn();
-    await getPrisma().user.update({ where: { id: session.userId }, data: { isActive: false } });
+    await getPrisma().user.update({ where: { id: session.userId }, data: { status: 'INACTIVE' } });
 
     const response = await getApp().inject({
       method: 'POST',
@@ -593,7 +593,7 @@ describe('account lifecycle', () => {
     });
 
     expect(response.statusCode).toBe(200);
-    expect(response.json<UserResponse>().user.isActive).toBe(false);
+    expect(response.json<UserResponse>().user.status).toBe('INACTIVE');
     expect(response.cookies).toEqual([]);
     const live = await getPrisma().refreshToken.findMany({ where: { userId: session.userId, revokedAt: null } });
     expect(live.map((row) => row.tokenHash)).toEqual([hashRefreshToken(session.refreshToken)]);
@@ -603,43 +603,46 @@ describe('account lifecycle', () => {
       url: '/api/v1/users/me/enable',
       headers: session.cookieSession,
     });
-    expect(reactivated.json<UserResponse>().user.isActive).toBe(true);
+    expect(reactivated.json<UserResponse>().user.status).toBe('ACTIVE');
   });
 
-  it('an account a root admin disabled loses every session but can sign in again, as inactive, to reactivate', async () => {
+  it('an account a root admin set inactive loses every session but can sign in again, as inactive, to come back', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const session = await signedIn();
 
     await getApp().inject({
-      method: 'POST',
-      url: `/api/v1/users/${session.userId}/disable`,
-      headers: withoutJsonBodyHeaders(admin.headers),
+      method: 'PUT',
+      url: `/api/v1/users/${session.userId}/status`,
+      headers: admin.headers,
+      payload: { status: 'INACTIVE' },
     });
     expect(await liveRefreshTokens(session.userId)).toBe(0);
 
     const signIn = await login(session.identity.email);
     expect(signIn.statusCode).toBe(200);
-    expect(signIn.json<AuthResponse>().user.isActive).toBe(false);
+    expect(signIn.json<AuthResponse>().user.status).toBe('INACTIVE');
   });
 
-  it('lets a root admin disable and re-enable a user without touching the admin\'s own cookies', async () => {
+  it('lets a root admin set a user inactive and back to active without touching the admin\'s own cookies', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const session = await signedIn();
 
     const disabled = await getApp().inject({
-      method: 'POST',
-      url: `/api/v1/users/${session.userId}/disable`,
-      headers: withoutJsonBodyHeaders(admin.headers),
+      method: 'PUT',
+      url: `/api/v1/users/${session.userId}/status`,
+      headers: admin.headers,
+      payload: { status: 'INACTIVE' },
     });
     const enabled = await getApp().inject({
-      method: 'POST',
-      url: `/api/v1/users/${session.userId}/enable`,
-      headers: withoutJsonBodyHeaders(admin.headers),
+      method: 'PUT',
+      url: `/api/v1/users/${session.userId}/status`,
+      headers: admin.headers,
+      payload: { status: 'ACTIVE' },
     });
 
     expect(disabled.cookies).toEqual([]);
     expect(enabled.cookies).toEqual([]);
-    expect(enabled.json<UserResponse>().user.isActive).toBe(true);
+    expect(enabled.json<UserResponse>().user.status).toBe('ACTIVE');
     expect((await login(session.identity.email)).statusCode).toBe(200);
   });
 
@@ -669,7 +672,7 @@ describe('account lifecycle', () => {
     });
 
     const whileActive = await deleteWith(session.identity.email);
-    await getPrisma().user.update({ where: { id: session.userId }, data: { isActive: false } });
+    await getPrisma().user.update({ where: { id: session.userId }, data: { status: 'INACTIVE' } });
     const mistyped = await deleteWith(`x${session.identity.email}`);
     expect(await getPrisma().user.findUnique({ where: { id: session.userId } })).not.toBeNull();
     expect(await liveRefreshTokens(session.userId)).toBe(1);
@@ -681,20 +684,21 @@ describe('account lifecycle', () => {
     expect(await getPrisma().user.findUnique({ where: { id: session.userId } })).toBeNull();
     expect(await getPrisma().refreshToken.count({ where: { userId: session.userId } })).toBe(0);
   });
-  it('treats disabling an account that is already inactive as a no-op that leaves its sessions alone', async () => {
+  it('treats setting an already inactive account inactive as a no-op that leaves its sessions alone', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const session = await signedIn();
-    await getPrisma().user.update({ where: { id: session.userId }, data: { isActive: false } });
+    await getPrisma().user.update({ where: { id: session.userId }, data: { status: 'INACTIVE' } });
     const before = await getPrisma().user.findUniqueOrThrow({ where: { id: session.userId } });
 
     const response = await getApp().inject({
-      method: 'POST',
-      url: `/api/v1/users/${session.userId}/disable`,
-      headers: withoutJsonBodyHeaders(admin.headers),
+      method: 'PUT',
+      url: `/api/v1/users/${session.userId}/status`,
+      headers: admin.headers,
+      payload: { status: 'INACTIVE' },
     });
 
     expect(response.statusCode).toBe(200);
-    expect(response.json<UserResponse>().user.isActive).toBe(false);
+    expect(response.json<UserResponse>().user.status).toBe('INACTIVE');
     expect(await liveRefreshTokens(session.userId)).toBe(1);
     expect((await getPrisma().user.findUniqueOrThrow({ where: { id: session.userId } })).updatedAt).toEqual(before.updatedAt);
   });
@@ -709,7 +713,7 @@ describe('account lifecycle', () => {
       payload: buildCreateLeaguePayload('Blocks Account Delete'),
     });
     expect(league.statusCode).toBe(201);
-    await getPrisma().user.update({ where: { id: session.userId }, data: { isActive: false } });
+    await getPrisma().user.update({ where: { id: session.userId }, data: { status: 'INACTIVE' } });
 
     const response = await getApp().inject({
       method: 'DELETE',

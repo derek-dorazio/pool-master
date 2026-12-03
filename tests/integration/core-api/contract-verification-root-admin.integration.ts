@@ -593,10 +593,15 @@ describe('Contract verification (root admin)', () => {
     expect(UserResetPasswordResponseSchema.safeParse(resetPasswordRes.json()).success).toBe(true);
     expect(typeof resetPasswordRes.json<UserResetPasswordResponse>().temporaryPassword).toBe('string');
 
-    await getPrisma().user.update({
-      where: { id: targetUser.user.id },
-      data: { isActive: false },
+    const setStatusRes = await getApp().inject({
+      method: 'PUT',
+      url: `/api/v1/users/${targetUser.user.id}/status`,
+      headers: rootAdmin.headers,
+      payload: { status: 'SUSPENDED' },
     });
+    expect(setStatusRes.statusCode).toBe(200);
+    expect(UserResponseSchema.safeParse(setStatusRes.json()).success).toBe(true);
+    expect(setStatusRes.json<UserResponse>().user.status).toBe('SUSPENDED');
 
     const deleteUserRes = await getApp().inject({
       method: 'DELETE',

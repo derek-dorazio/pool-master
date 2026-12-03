@@ -105,6 +105,6 @@ describe('Deleting an inactive league', () => {
     await expect(prisma.leagueInvitation.count({ where: { leagueId: league.id } })).resolves.toBe(0);
     await expect(prisma.leagueMembership.count({ where: { leagueId: league.id } })).resolves.toBe(0);
     // The league goes; its members' accounts do not.
-    await expect(prisma.user.findUnique({ where: { id: commissioner.user.id } })).resolves.toMatchObject({ isActive: true });
+    await expect(prisma.user.findUnique({ where: { id: commissioner.user.id } })).resolves.toMatchObject({ status: 'ACTIVE' });
   });
 });

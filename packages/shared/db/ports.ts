@@ -26,7 +26,7 @@ import type {
   Squad,
   SquadMembership,
   SquadOwnerInvitation,
-  User, ParticipantStatus, TimeFormat, ColorScheme, PredictionVoidReason, ContestType
+  User, ParticipantStatus, TimeFormat, ColorScheme, UserStatus, PredictionVoidReason, ContestType
 } from '../domain';
 
 import type { ParticipantRanking } from './sport-catalog-ports';
@@ -47,7 +47,7 @@ export interface UserUpdate {
   username?: string;
   firstName?: string;
   lastName?: string;
-  isActive?: boolean;
+  status?: UserStatus;
   isRootAdmin?: boolean;
   /** `null` clears it. */
   timezone?: string | null;

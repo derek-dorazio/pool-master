@@ -142,7 +142,7 @@ describe('MemberService — removing a member', () => {
     expect(world.membershipOf(league.id, member.id)?.status).toBe(LeagueMembershipStatus.INACTIVE);
     expect(world.squadMembershipOf(league.id, member.id)?.status).toBe(SquadMembershipStatus.INACTIVE);
     expect(world.tables.squads.get(squad.id)?.isActive).toBe(false);
-    expect(world.tables.users.get(member.id)?.isActive).toBe(true);
+    expect(world.tables.users.get(member.id)?.status).toBe('ACTIVE');
   });
 
   it('keeps a co-owned team active for its remaining owner when one co-owner is removed', async () => {

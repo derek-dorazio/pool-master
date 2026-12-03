@@ -30,7 +30,7 @@ everything, and repeating it on every row adds noise.
 
 **These rules decide every row in the tables below.** A1–A7 decide *who may call* an
 operation; A11 decides which objects A1 applies to; A8 decides *what viewer context the
-response carries*; A9 decides what `isActive` does and does not constrain; A10 and A12 decide
+response carries*; A9 decides what being inactive does and does not constrain, and what a suspended account may do; A10 and A12 decide
 *where authority is read from* — the token for root admin, a query for membership. Where a table
 and a rule disagree, the rule wins and the table is a bug. New operations are assigned a role by
 applying these rules, not by precedent from a similar-looking route.
@@ -183,7 +183,7 @@ caller. Nothing here authorises a redacted variant.
 
 ---
 
-## A9. `isActive` is a read filter, not a write lock
+## A9. Inactive is a read filter, not a write lock
 
 **Settled 2026-09-26 with the repo owner**, after this was got wrong while planning slice 1's
 service migration.
@@ -224,6 +224,25 @@ Sign-in and session refresh therefore accept an inactive account, and inactivati
 account keeps the session you did it from while revoking the others. Until 2026-10 both
 refused with `ACCOUNT_INACTIVE` and self-inactivation signed the user out, so an account
 that inactivated itself could never sign back in to reactivate or delete itself.
+
+### An account's three statuses (#2415, settled 2026-12-02)
+
+A `User` has one `status`, not a flag: `isActive` once meant both "I left the site" and "a root
+admin switched this person off", and gave a root admin no way to lock anyone out.
+
+| Status | Meaning | Who sets it |
+|---|---|---|
+| `ACTIVE` | A normal account. | The member (coming back), or a root admin. |
+| `INACTIVE` | The member left the site. Hidden from views as above, and still signs in, so they can come back or delete the account. | The member, or a root admin on their behalf. |
+| `SUSPENDED` | Locked out by a root admin. Its sessions are revoked, and sign-in is refused with 403 `ACCOUNT_SUSPENDED` and refresh with 401, so it is out once its last access token expires (at most 15 minutes; the token is not re-checked per request, Derek 12-03). Hidden from views like `INACTIVE`. | Only a root admin sets or clears it. |
+
+A member moves their own account only between `ACTIVE` and `INACTIVE` (`POST /users/me/disable`
+and `/enable`); a root admin sets any of the three on any account (`PUT /users/:userId/status`).
+Leaving `ACTIVE` revokes the account's sessions in the same transaction (a member leaving keeps
+the session they did it from). Neither `INACTIVE` nor `SUSPENDED` counts toward the
+last-root-admin rule, and delete's precondition is "not `ACTIVE`". Who may make which move is
+`userStatusMoveAllowed` in `packages/shared/domain/user-status.ts`; which accounts count as active
+is `isActiveAccount` beside it.
 
 ---
 
@@ -479,8 +498,9 @@ are wider — see the league-scoped row.
 | Change own password | `self` | A6 · requires the current password |
 | Reset another's password | `rootAdmin` | A6 · no current password; the subject differs, not just the precondition |
 | Reset own password with an emailed link | `public` | **The one unauthenticated user write** (#847). The request route (`POST /auth/password-reset/request`) answers 202 whether or not an account matches; the confirm route writes the password of whichever account the token was issued to, with no session. The token is its whole authority: random 256-bit, stored only as SHA-256, single use, 10 minutes, cancelled by a newer link or any password change. A confirm signs the account out everywhere |
-| Disable *(set `isActive = false`)* | `self`, `rootAdmin` | A6 · self-inactivate and admin-disable are **one operation** |
-| Enable | `self`, `rootAdmin` | A6 |
+| Leave the site *(ACTIVE → INACTIVE)* | `self` | A9 · your own account only; another account answers 403 `USER_WRITE_FORBIDDEN` |
+| Come back *(INACTIVE → ACTIVE)* | `self` | A9 · your own account only; a suspended account cannot clear itself |
+| Set status *(ACTIVE, INACTIVE or SUSPENDED)* | `rootAdmin` | A9 · any account; replaces the admin half of disable and enable (#2415) |
 | Delete | `self`, `rootAdmin` | A6 |
 | Revoke sessions | `self`, `rootAdmin` | A6 · self-logout and admin force-logout are **one operation** |
 | Grant / revoke root admin | `rootAdmin` | A6 |
@@ -1517,7 +1537,7 @@ only half the callers enforce is not a rule. Do not reintroduce them.
   `ACCOUNT_DELETE_DEPENDENCIES_EXIST` is the contract. The blockers are visible in the league
   and squad views A9 already governs; resolving one of possibly many into the error envelope
   cost three queries, a payload shape and a client parser.
-- **No read-only lock on an inactive account.** `isActive` is a read filter, not a write lock
+- **No read-only lock on an inactive account.** Inactive is a read filter, not a write lock
   (A9), and the lock blocked the obvious recovery — correct your details, then reactivate.
 - **No creator column on `League`.** Who runs a league is the `COMMISSIONER` membership that
   creation writes in the same operation — §12 *League creation establishes the first

@@ -29,6 +29,7 @@ function userService(overrides: Record<string, unknown> = {}) {
     resetPassword: jest.fn((..._args: unknown[]) => Promise.resolve({ temporaryPassword: 'tmp' })),
     disableUser: jest.fn((_actor: unknown, userId: string, ..._rest: unknown[]) => answer(userId)),
     enableUser: jest.fn((_actor: unknown, userId: string) => answer(userId)),
+    setStatus: jest.fn((_actor: unknown, userId: string, ..._rest: unknown[]) => answer(userId)),
     revokeSessions: jest.fn((..._args: unknown[]) => Promise.resolve(3)),
     deleteUser: jest.fn((..._args: unknown[]) => Promise.resolve()),
     setRootAdmin: jest.fn((..._args: unknown[]) => Promise.resolve()),
@@ -143,25 +144,31 @@ describe('user handlers: credentials and lifecycle', () => {
     expect(reply.body).toEqual({ temporaryPassword: 'tmp' });
   });
 
-  it('keeps the caller\'s own session when they inactivate themselves, and no one\'s when an admin inactivates another', async () => {
+  it('keeps the session the caller leaves from, passing its refresh cookie to the service', async () => {
     const fake = userService();
     const handlers = handlersOver(fake);
 
     await callHandler(handlers.disableUser, stubRequest({ params: { userId: 'me' }, headers: { cookie }, authUser: me }));
-    await callHandler(handlers.disableUser, stubRequest({ params: { userId: 'user-2' }, headers: { cookie }, authUser: admin }));
 
-    expect(fake.disableUser.mock.calls).toEqual([[actorOf(me), 'user-1', 'refresh-1'], [actorOf(admin), 'user-2', null]]);
+    expect(fake.disableUser.mock.calls).toEqual([[actorOf(me), 'user-1', 'refresh-1']]);
   });
 
-  it('issues a fresh session when the caller re-enables themselves, and none when an admin re-enables another', async () => {
+  it('issues a fresh session when the caller comes back', async () => {
     const handlers = handlersOver(userService());
 
     const self = await callHandler(handlers.enableUser, stubRequest({ params: { userId: 'me' }, authUser: me }));
-    const other = await callHandler(handlers.enableUser, stubRequest({ params: { userId: 'user-2' }, authUser: admin }));
 
     expect(self.headers['set-cookie']).toEqual(expect.arrayContaining([expect.stringContaining('poolmaster_refresh=r')]));
-    expect(other.headers['set-cookie']).toBeUndefined();
-    expect(other.body).toMatchObject({ user: { id: 'user-2' } });
+  });
+
+  it('sets another account\'s status for a root admin and answers the updated user, issuing no session', async () => {
+    const fake = userService();
+
+    const reply = await callHandler(handlersOver(fake).setStatus, stubRequest({ params: { userId: 'user-2' }, body: { status: 'SUSPENDED' }, authUser: admin }));
+
+    expect(fake.setStatus).toHaveBeenCalledWith(actorOf(admin), 'user-2', 'SUSPENDED');
+    expect(reply.body).toMatchObject({ user: { id: 'user-2' } });
+    expect(reply.headers['set-cookie']).toBeUndefined();
   });
 
   it('clears the session cookies when the caller revokes their own sessions or deletes their own account, and not another\'s', async () => {

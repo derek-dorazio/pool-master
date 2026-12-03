@@ -213,7 +213,7 @@ export interface paths {
         post?: never;
         /**
          * Permanently delete an inactive user
-         * @description Removes the user row and the user-owned data that references it, in one transaction. Self-delete and admin-delete are ONE operation (A6). Gated: the account must already be inactive — the one place isActive is a write precondition rather than a read filter (A9) — the exact email must be confirmed, no league-scoped data may remain, and the last root admin cannot be removed.
+         * @description Removes the user row and the user-owned data that references it, in one transaction. Self-delete and admin-delete are ONE operation (A6). Gated: the account must not be ACTIVE — the one place the status is a write precondition rather than a read filter (A9) — the exact email must be confirmed, no league-scoped data may remain, and the last root admin cannot be removed.
          */
         delete: operations["deleteUser"];
         options?: never;
@@ -375,8 +375,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Disable a user
-         * @description Sets isActive = false and revokes every live session, atomically, except, when you inactivate yourself, the cookie session you did it from (A9: an inactive account may still sign in to reactivate or delete itself). Self-inactivation and admin-disable are ONE operation (A6). Idempotent: already inactive succeeds unchanged. Rejected for the last remaining active root admin.
+         * Leave the site
+         * @description Moves your own account from ACTIVE to INACTIVE and revokes every live session, atomically, except the cookie session you did it from (A9: an inactive account may still sign in to come back or delete itself). Your own account only: another account answers 403 USER_WRITE_FORBIDDEN, and a root admin sets it with setUserStatus. Idempotent: already inactive succeeds unchanged. A suspended account answers 403 ACCOUNT_SUSPENDED. Rejected for the last remaining active root admin.
          */
         post: operations["disableUser"];
         delete?: never;
@@ -395,10 +395,30 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Enable a user
-         * @description Sets isActive = true. Self-reactivation and admin-enable are ONE operation (A6). Idempotent. Re-enabling yourself rotates a fresh session so the account is immediately usable.
+         * Come back to the site
+         * @description Moves your own account from INACTIVE to ACTIVE and rotates a fresh session so it is immediately usable. Your own account only: another account answers 403 USER_WRITE_FORBIDDEN, and a root admin sets it with setUserStatus. Idempotent. A suspended account answers 403 ACCOUNT_SUSPENDED.
          */
         post: operations["enableUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{userId}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a user's status
+         * @description Root admin only (#2415): sets any account to ACTIVE, INACTIVE or SUSPENDED. Leaving ACTIVE revokes every live session of the account in the same transaction, so a suspension takes effect at once; a suspended account cannot sign in, refresh a session or make any request until a root admin sets it back. Idempotent. Rejected for the last remaining active root admin.
+         */
+        put: operations["setUserStatus"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4400,8 +4420,11 @@ export interface components {
             firstName: string;
             /** @description Last name shown in account and member-management surfaces. */
             lastName: string;
-            /** @description Whether the account is currently active for normal sign-in and product usage. */
-            isActive: boolean;
+            /**
+             * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+             * @enum {string}
+             */
+            status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
             /** @description Whether the user has platform-level root-admin access. */
             isRootAdmin: boolean;
             /**
@@ -4443,8 +4466,11 @@ export interface components {
                 firstName: string;
                 /** @description Last name shown in account and member-management surfaces. */
                 lastName: string;
-                /** @description Whether the account is currently active for normal sign-in and product usage. */
-                isActive: boolean;
+                /**
+                 * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                 /** @description Whether the user has platform-level root-admin access. */
                 isRootAdmin: boolean;
                 /**
@@ -4534,6 +4560,19 @@ export interface components {
             /** @description Whether the target user should hold the platform-level root-admin role after the change. */
             isRootAdmin: boolean;
         };
+        /** @description Root-admin status-change payload. */
+        SetUserStatusRequest: {
+            /**
+             * @description The status the account should have after the change. Root admin only.
+             * @enum {string}
+             */
+            status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+        };
+        /**
+         * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+         * @enum {string}
+         */
+        UserStatus: "ACTIVE" | "INACTIVE" | "SUSPENDED";
         /** @description Session-revocation response. */
         RevokeUserSessionsResponse: {
             /** @description How many live sessions were revoked. */
@@ -4620,8 +4659,11 @@ export interface components {
                 firstName: string;
                 /** @description Last name shown in account and member-management surfaces. */
                 lastName: string;
-                /** @description Whether the account is currently active for normal sign-in and product usage. */
-                isActive: boolean;
+                /**
+                 * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                 /** @description Whether the user has platform-level root-admin access. */
                 isRootAdmin: boolean;
                 /**
@@ -5683,8 +5725,11 @@ export interface components {
                 firstName: string;
                 /** @description Last name shown in account and member-management surfaces. */
                 lastName: string;
-                /** @description Whether the account is currently active for normal sign-in and product usage. */
-                isActive: boolean;
+                /**
+                 * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                 /** @description Whether the user has platform-level root-admin access. */
                 isRootAdmin: boolean;
                 /**
@@ -5755,8 +5800,11 @@ export interface components {
                 firstName: string;
                 /** @description Last name shown in account and member-management surfaces. */
                 lastName: string;
-                /** @description Whether the account is currently active for normal sign-in and product usage. */
-                isActive: boolean;
+                /**
+                 * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                 /** @description Whether the user has platform-level root-admin access. */
                 isRootAdmin: boolean;
                 /**
@@ -5861,8 +5909,11 @@ export interface components {
                     firstName: string;
                     /** @description Last name shown in account and member-management surfaces. */
                     lastName: string;
-                    /** @description Whether the account is currently active for normal sign-in and product usage. */
-                    isActive: boolean;
+                    /**
+                     * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -5970,8 +6021,11 @@ export interface components {
                         firstName: string;
                         /** @description Last name shown in account and member-management surfaces. */
                         lastName: string;
-                        /** @description Whether the account is currently active for normal sign-in and product usage. */
-                        isActive: boolean;
+                        /**
+                         * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                         * @enum {string}
+                         */
+                        status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                         /** @description Whether the user has platform-level root-admin access. */
                         isRootAdmin: boolean;
                         /**
@@ -6079,8 +6133,11 @@ export interface components {
                         firstName: string;
                         /** @description Last name shown in account and member-management surfaces. */
                         lastName: string;
-                        /** @description Whether the account is currently active for normal sign-in and product usage. */
-                        isActive: boolean;
+                        /**
+                         * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                         * @enum {string}
+                         */
+                        status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                         /** @description Whether the user has platform-level root-admin access. */
                         isRootAdmin: boolean;
                         /**
@@ -6160,8 +6217,11 @@ export interface components {
                     firstName: string;
                     /** @description Last name shown in account and member-management surfaces. */
                     lastName: string;
-                    /** @description Whether the account is currently active for normal sign-in and product usage. */
-                    isActive: boolean;
+                    /**
+                     * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -6472,8 +6532,11 @@ export interface components {
                 firstName: string;
                 /** @description Last name shown in account and member-management surfaces. */
                 lastName: string;
-                /** @description Whether the account is currently active for normal sign-in and product usage. */
-                isActive: boolean;
+                /**
+                 * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                 /** @description Whether the user has platform-level root-admin access. */
                 isRootAdmin: boolean;
                 /**
@@ -6789,8 +6852,11 @@ export interface components {
                     firstName: string;
                     /** @description Last name shown in account and member-management surfaces. */
                     lastName: string;
-                    /** @description Whether the account is currently active for normal sign-in and product usage. */
-                    isActive: boolean;
+                    /**
+                     * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -6841,8 +6907,11 @@ export interface components {
                     firstName: string;
                     /** @description Last name shown in account and member-management surfaces. */
                     lastName: string;
-                    /** @description Whether the account is currently active for normal sign-in and product usage. */
-                    isActive: boolean;
+                    /**
+                     * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -7015,8 +7084,11 @@ export interface components {
                     firstName: string;
                     /** @description Last name shown in account and member-management surfaces. */
                     lastName: string;
-                    /** @description Whether the account is currently active for normal sign-in and product usage. */
-                    isActive: boolean;
+                    /**
+                     * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -7092,8 +7164,11 @@ export interface components {
                     firstName: string;
                     /** @description Last name shown in account and member-management surfaces. */
                     lastName: string;
-                    /** @description Whether the account is currently active for normal sign-in and product usage. */
-                    isActive: boolean;
+                    /**
+                     * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -7170,8 +7245,11 @@ export interface components {
                     firstName: string;
                     /** @description Last name shown in account and member-management surfaces. */
                     lastName: string;
-                    /** @description Whether the account is currently active for normal sign-in and product usage. */
-                    isActive: boolean;
+                    /**
+                     * @description An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -31543,8 +31621,11 @@ export interface components {
             lastName: string;
             /** @description Root admin (true) or member (false). Change it with setUserRootAdmin. */
             isRootAdmin: boolean;
-            /** @description False for a deactivated account: it is signed out and blocked until reactivated. */
-            isActive: boolean;
+            /**
+             * @description Active, inactive (the member left; still signs in to come back) or suspended (locked out until a root admin clears it). Change it with setUserStatus.
+             * @enum {string}
+             */
+            status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
             /** @description The leagues the user is an active member of, by name. Its length is the user's league count. */
             leagues: {
                 /** Format: uuid */
@@ -31575,8 +31656,11 @@ export interface components {
                 lastName: string;
                 /** @description Root admin (true) or member (false). Change it with setUserRootAdmin. */
                 isRootAdmin: boolean;
-                /** @description False for a deactivated account: it is signed out and blocked until reactivated. */
-                isActive: boolean;
+                /**
+                 * @description Active, inactive (the member left; still signs in to come back) or suspended (locked out until a root admin clears it). Change it with setUserStatus.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
                 /** @description The leagues the user is an active member of, by name. Its length is the user's league count. */
                 leagues: {
                     /** Format: uuid */
@@ -33211,6 +33295,78 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Single-user response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    setUserStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `me` for the authenticated caller, or a user id. */
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetUserStatusRequest"];
+            };
+        };
         responses: {
             /** @description Single-user response. */
             200: {
