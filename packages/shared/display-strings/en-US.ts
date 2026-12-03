@@ -685,7 +685,6 @@ export const enUS = {
     SquadOwnerInvitationStatus: {
       PENDING: 'Pending',
       ACCEPTED: 'Accepted',
-      EXPIRED: 'Expired',
       REVOKED: 'Revoked',
     },
     InviteType: {
@@ -693,6 +692,11 @@ export const enUS = {
       LINK: 'Link',
     },
     InvitationStatus: {
+      PENDING: 'Pending',
+      ACCEPTED: 'Accepted',
+      REVOKED: 'Revoked',
+    },
+    InvitationState: {
       PENDING: 'Pending',
       ACCEPTED: 'Accepted',
       EXPIRED: 'Expired',

@@ -2283,10 +2283,10 @@ export const SquadMembershipStatusOrder = explicitOrder<SquadMembershipStatus>({
   [SquadMembershipStatus.INACTIVE]: 1,
 });
 
+/** Stored lifecycle only; whether a pending one has expired is `invitationStateOf`'s answer. */
 export const SquadOwnerInvitationStatus = {
   PENDING: 'PENDING',
   ACCEPTED: 'ACCEPTED',
-  EXPIRED: 'EXPIRED',
   REVOKED: 'REVOKED',
 } as const;
 export type SquadOwnerInvitationStatus =
@@ -2295,8 +2295,7 @@ export type SquadOwnerInvitationStatus =
 export const SquadOwnerInvitationStatusOrder = explicitOrder<SquadOwnerInvitationStatus>({
   [SquadOwnerInvitationStatus.PENDING]: 0,
   [SquadOwnerInvitationStatus.ACCEPTED]: 1,
-  [SquadOwnerInvitationStatus.EXPIRED]: 2,
-  [SquadOwnerInvitationStatus.REVOKED]: 3,
+  [SquadOwnerInvitationStatus.REVOKED]: 2,
 });
 
 // --- League Invitation ---
@@ -2309,10 +2308,10 @@ export type InviteType = (typeof InviteType)[keyof typeof InviteType];
 /** No natural order: A to Z by its display strings. */
 export const InviteTypeOrder = alphabeticalOrder('InviteType');
 
+/** Stored lifecycle only; whether a pending one has expired is `invitationStateOf`'s answer. */
 export const InvitationStatus = {
   PENDING: 'PENDING',
   ACCEPTED: 'ACCEPTED',
-  EXPIRED: 'EXPIRED',
   REVOKED: 'REVOKED',
 } as const;
 export type InvitationStatus = (typeof InvitationStatus)[keyof typeof InvitationStatus];
@@ -2320,8 +2319,26 @@ export type InvitationStatus = (typeof InvitationStatus)[keyof typeof Invitation
 export const InvitationStatusOrder = explicitOrder<InvitationStatus>({
   [InvitationStatus.PENDING]: 0,
   [InvitationStatus.ACCEPTED]: 1,
-  [InvitationStatus.EXPIRED]: 2,
-  [InvitationStatus.REVOKED]: 3,
+  [InvitationStatus.REVOKED]: 2,
+});
+
+/**
+ * Where a league or team-owner invitation stands, as the API answers it: the stored status, with a
+ * PENDING one past its expiry read as EXPIRED. Worked out only by `invitationStateOf` (#2411).
+ */
+export const InvitationState = {
+  PENDING: 'PENDING',
+  ACCEPTED: 'ACCEPTED',
+  EXPIRED: 'EXPIRED',
+  REVOKED: 'REVOKED',
+} as const;
+export type InvitationState = (typeof InvitationState)[keyof typeof InvitationState];
+/** The order the values are declared in. */
+export const InvitationStateOrder = explicitOrder<InvitationState>({
+  [InvitationState.PENDING]: 0,
+  [InvitationState.ACCEPTED]: 1,
+  [InvitationState.EXPIRED]: 2,
+  [InvitationState.REVOKED]: 3,
 });
 
 // --- Week Day ---

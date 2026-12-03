@@ -4028,6 +4028,11 @@ export type EmailMessageStatus = 'QUEUED' | 'SENDING' | 'SENT' | 'DELIVERED' | '
 export type EmailSkipReason = 'EMAIL_DISABLED' | 'TEMPLATE_DISABLED' | 'NOT_ALLOWED_IN_ENVIRONMENT' | 'SUPPRESSED' | 'OPTED_OUT' | 'NOT_IN_PLAN';
 
 /**
+ * Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
+ */
+export type InvitationState = 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
+
+/**
  * Invitation record returned from commissioner invite-management APIs.
  */
 export type LeagueInvitationDto = {
@@ -4052,7 +4057,7 @@ export type LeagueInvitationDto = {
      */
     inviteType: 'EMAIL' | 'LINK';
     /**
-     * Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED.
+     * Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
      */
     status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
     /**
@@ -4110,7 +4115,7 @@ export type InvitationPreviewResponse = {
          */
         inviteCode: string;
         /**
-         * Current invitation lifecycle state.
+         * Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
          */
         status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
         /**
@@ -4949,7 +4954,7 @@ export type SendLeagueInvitationsResponse = {
          */
         inviteType: 'EMAIL' | 'LINK';
         /**
-         * Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED.
+         * Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
          */
         status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
         /**
@@ -5032,7 +5037,7 @@ export type GenerateInviteLinkResponse = {
          */
         inviteType: 'EMAIL' | 'LINK';
         /**
-         * Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED.
+         * Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
          */
         status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
         /**
@@ -5083,7 +5088,7 @@ export type GenerateInviteLinkResponse = {
  */
 export type ListLeagueInvitationsResponse = {
     /**
-     * The league's outstanding invitations, newest first: every PENDING invitation (email invites not yet accepted, join links not yet cancelled or used up), plus email invites that went EXPIRED without being accepted. An email invite past its expiresAt stays listed until it is accepted or cancelled; Resend Invite renews it.
+     * The league's outstanding invitations, newest first: every invitation not yet accepted, cancelled or used up, email invite or join link. One past its expiresAt is listed with status EXPIRED until it is accepted or cancelled; Resend Invite renews an email invite.
      */
     invitations: Array<{
         /**
@@ -5107,7 +5112,7 @@ export type ListLeagueInvitationsResponse = {
          */
         inviteType: 'EMAIL' | 'LINK';
         /**
-         * Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED.
+         * Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
          */
         status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
         /**
@@ -5182,7 +5187,7 @@ export type ResendLeagueInvitationResponse = {
          */
         inviteType: 'EMAIL' | 'LINK';
         /**
-         * Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED.
+         * Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
          */
         status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
         /**
@@ -5332,6 +5337,9 @@ export type TeamOwnerInvitationDto = {
     squadId: string;
     email: string;
     inviteCode: string;
+    /**
+     * Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
+     */
     status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
     /**
      * Who sent it; null once that account is deleted.
@@ -5375,6 +5383,9 @@ export type TeamOwnerInvitationResponse = {
         squadId: string;
         email: string;
         inviteCode: string;
+        /**
+         * Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
+         */
         status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
         /**
          * Who sent it; null once that account is deleted.
@@ -5416,6 +5427,9 @@ export type TeamOwnerInvitationListResponse = {
         squadId: string;
         email: string;
         inviteCode: string;
+        /**
+         * Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
+         */
         status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
         /**
          * Who sent it; null once that account is deleted.
@@ -5453,6 +5467,9 @@ export type TeamOwnerInvitationListResponse = {
 export type TeamOwnerInvitationPreviewResponse = {
     invitation: {
         inviteCode: string;
+        /**
+         * Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
+         */
         status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
         league: {
             id: string;

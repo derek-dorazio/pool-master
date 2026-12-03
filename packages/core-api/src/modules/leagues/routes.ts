@@ -383,7 +383,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
       tags: ['Leagues'],
       summary: 'List a league\'s outstanding invitations',
       description:
-        'Lists the league\'s outstanding invitations, newest first: every PENDING email invite and join link, plus email invites that expired without being accepted, each email invite with where its latest email stands. Accepted and cancelled invitations are not listed. Commissioner only.',
+        'Lists the league\'s outstanding invitations, newest first: every email invite and join link not yet accepted or cancelled, each with its status worked out by the API (EXPIRED once past its expiresAt), and each email invite with where its latest email stands. Accepted and cancelled invitations are not listed. Commissioner only.',
       operationId: 'listLeagueInvitations',
       response: {
         200: schemaRef('ListLeagueInvitationsResponse'),
