@@ -63,6 +63,7 @@ export type SharedEnums = {
   TiebreakerKind: Enums.TiebreakerKind;
   ScoringDefinition: Enums.ScoringDefinition;
   TemplateCoverageMode: Enums.TemplateCoverageMode;
+  BoardLayout: Enums.BoardLayout;
   GamePickBasis: Enums.GamePickBasis;
   PickEmMode: Enums.PickEmMode;
   PickOutcome: Enums.PickOutcome;

@@ -42459,6 +42459,14 @@
             ],
             "description": "How the shown event is scored, from its sport league."
           },
+          "boardLayout": {
+            "type": "string",
+            "enum": [
+              "FIELD",
+              "MATCHUPS"
+            ],
+            "description": "How a client lays out the board (#2020), set by the API from the shown event's scoring family: FIELD ranks the event's field by its scores; MATCHUPS shows each picked team's games."
+          },
           "scoringDefinitionId": {
             "type": "string",
             "enum": [
@@ -43364,6 +43372,7 @@
           "sport",
           "participantType",
           "scoringFamily",
+          "boardLayout",
           "scoringDefinitionId",
           "countingRule",
           "upsetBonus",

@@ -254,6 +254,10 @@ export const enUS = {
       ALL_LISTED: 'All of these',
       FROM_SLOT: 'From one of these on',
     },
+    BoardLayout: {
+      FIELD: 'Field',
+      MATCHUPS: 'Matchups',
+    },
     GamePickBasis: {
       STRAIGHT_UP: 'Straight up',
       AGAINST_THE_SPREAD: 'Against the spread',

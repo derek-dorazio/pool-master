@@ -38,6 +38,7 @@ import {
   type ContestLeaderboardCountingRule,
   type ParticipantScore,
 } from '../modules/contests/contest-leaderboard-calculator';
+import { getScoringFamilyModule } from '../modules/scoring-families/registry';
 import type { SportEventParticipantView } from '../modules/events/sport-event-participant-service';
 import { mapSportEventParticipantToDto } from './sport-event-participants.mapper';
 
@@ -423,6 +424,7 @@ export function toContestLeaderboardResponse(
     sport: leaderboard.sport,
     participantType: leaderboard.participantType,
     scoringFamily: leaderboard.scoringFamily,
+    boardLayout: getScoringFamilyModule(leaderboard.scoringFamily).boardLayout,
     scoringDefinitionId: leaderboard.scoringDefinitionId,
     countingRule: leaderboard.countingRule,
     upsetBonus: leaderboard.upsetBonus,
