@@ -158,6 +158,7 @@ export function fakeLeagueMembershipRepo(
 ): LeagueMembershipRepository {
   return {
     findByLeague: many(),
+    lockLeague: nothing(),
     findByLeagues: many(),
     findByUser: many(),
     countActiveByLeagues: jest.fn().mockResolvedValue(new Map()),
@@ -551,6 +552,7 @@ export function fakeContestConfigTemplateRepo(
 ): ContestConfigTemplateRepository {
   return {
     findById: one(),
+    findOfferedContestTypes: async () => new Map(),
     list: many(),
     update: echoUpdate(),
     findSlotDefinitions: many(),

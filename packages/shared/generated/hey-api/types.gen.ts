@@ -7040,7 +7040,7 @@ export type SportLeagueDto = {
      */
     sportName: string;
     /**
-     * The ways of picking a contest in the sport league may use, in the order screens list them (#2107): its sport's formats.
+     * The ways of picking a contest in the sport league may use, in the order screens list them (#2107): the contest types of its active templates, in its own template order (#2020). Empty for a league with no active template.
      */
     contestTypes: Array<'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD'>;
     /**
@@ -7220,7 +7220,7 @@ export type SportLeagueListResponse = {
          */
         sportName: string;
         /**
-         * The ways of picking a contest in the sport league may use, in the order screens list them (#2107): its sport's formats.
+         * The ways of picking a contest in the sport league may use, in the order screens list them (#2107): the contest types of its active templates, in its own template order (#2020). Empty for a league with no active template.
          */
         contestTypes: Array<'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD'>;
         /**
@@ -7342,6 +7342,19 @@ export type SportLeagueListResponse = {
          */
         updatedAt: string;
     }>;
+    /**
+     * Each sport among the matching sport leagues, in the sports' display order, with the contest types its active ones offer (#2020).
+     */
+    sports: Array<{
+        /**
+         * The sport.
+         */
+        sport: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
+        /**
+         * The contest types its listed active sport leagues offer, in the order screens list them: the leagues in their display order, each league's types in its own template order, each type once. Empty when none of them offers one, or every one is switched off.
+         */
+        contestTypes: Array<'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD'>;
+    }>;
 };
 
 /**
@@ -7377,7 +7390,7 @@ export type SportLeagueResponse = {
          */
         sportName: string;
         /**
-         * The ways of picking a contest in the sport league may use, in the order screens list them (#2107): its sport's formats.
+         * The ways of picking a contest in the sport league may use, in the order screens list them (#2107): the contest types of its active templates, in its own template order (#2020). Empty for a league with no active template.
          */
         contestTypes: Array<'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD'>;
         /**
@@ -14836,6 +14849,287 @@ export type ContestConfigurationRequest = {
 };
 
 /**
+ * A template plus the Season slots a contest made from it would cover now (#2020). Computed on each read, never stored.
+ */
+export type ContestOfferingDto = {
+    /**
+     * The template (ContestConfigTemplateDto) a contest of the offering is made from.
+     */
+    templateId: string;
+    /**
+     * How an entry in a contest of the offering picks: the template's.
+     */
+    contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
+    /**
+     * The sport league whose template and Season it is.
+     */
+    sportLeagueId: string;
+    /**
+     * The Season whose slots it covers: its sport league's current Season.
+     */
+    sportLeagueSeasonId: string;
+    /**
+     * The event a contest of the offering is made on (createContest's sportEventIds): its first covered slot's.
+     */
+    sportEventId: string;
+    /**
+     * The Season slot it starts at, which createContest takes as startingSlotId.
+     */
+    startingSlotId: string;
+    /**
+     * The Season slots a contest of the offering covers, in play order: the ones createContest would cover now.
+     */
+    seasonSlotIds: Array<string>;
+    /**
+     * What it covers, built from the covered slots' names: "Super Bowl", "Weeks 1–18", "Wild Card to Super Bowl". A test slot adds its label.
+     */
+    label: string;
+    /**
+     * The contest name Create contest starts from: the label, then the contest type ("Super Bowl Bracket").
+     */
+    suggestedName: string;
+    /**
+     * The covered slots' earliest start; null until one has its games.
+     */
+    startsAt: string | null;
+    /**
+     * The covered slots' latest end; null until one has its games.
+     */
+    endsAt: string | null;
+    /**
+     * OPEN: a contest of the offering can be created now. NOT_YET: its event is not released or its field is not loaded. An offering that can no longer open is left out.
+     */
+    opening: 'OPEN' | 'NOT_YET';
+    /**
+     * Why it is NOT_YET (EVENT_NOT_RELEASED or FIELD_NOT_LOADED); null when OPEN.
+     */
+    openingReason: 'EVENT_NOT_RELEASED' | 'FIELD_NOT_LOADED' | 'FIELD_NOT_DECIDED' | 'BRACKET_NOT_SET' | 'EVENT_STARTED' | 'NO_GAME_LEFT' | null;
+    /**
+     * The template's scoring, which a contest made from the offering starts with (#2018).
+     */
+    defaultScoring: {
+        scoringDefinition: 'STROKES_TO_PAR_TOTAL';
+        /**
+         * To-par total settings: what an unplayed round scores against par.
+         */
+        settings: {
+            /**
+             * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
+             */
+            unplayedRoundToPar: number;
+        };
+    } | {
+        scoringDefinition: 'FINISH_POSITION_POINTS';
+        /**
+         * Finish-position points settings: what each place scores and the "did not finish" value.
+         */
+        settings: {
+            /**
+             * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
+             */
+            places: Array<{
+                /**
+                 * The finishing place, 1 the winner.
+                 */
+                place: number;
+                /**
+                 * What that place scores.
+                 */
+                points: number;
+            }>;
+            /**
+             * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
+             */
+            didNotFinishPoints: number;
+        };
+    } | {
+        scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
+        /**
+         * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
+         */
+        settings: {
+            /**
+             * What a win in the contest's first covered round scores.
+             */
+            pointsPerWin: number;
+            /**
+             * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
+             */
+            roundMultiplier: number;
+            /**
+             * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+             */
+            upsetBonusPerSeed: number;
+        };
+    } | {
+        scoringDefinition: 'CORRECT_PICK';
+        /**
+         * A pick'em's settings; null for a survivor, which scores survival, not points.
+         */
+        settings: {
+            /**
+             * What a correct pick scores; in a confidence pool, times the pick's confidence.
+             */
+            pointsPerWin: number;
+            /**
+             * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+             */
+            pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+        } | null;
+    } | {
+        scoringDefinition: 'SQUARES_PERIOD_WIN';
+    };
+};
+
+/**
+ * Narrows a league's offerings.
+ */
+export type ListContestOfferingsQuery = {
+    /**
+     * Only this sport league's offerings; omitted, every sport league's.
+     */
+    sportLeagueId?: string;
+};
+
+/**
+ * What a commissioner can make a contest of (#2020).
+ */
+export type ContestOfferingListResponse = {
+    /**
+     * Every offering that can open now or later, soonest first, then in each league's template order.
+     */
+    offerings: Array<{
+        /**
+         * The template (ContestConfigTemplateDto) a contest of the offering is made from.
+         */
+        templateId: string;
+        /**
+         * How an entry in a contest of the offering picks: the template's.
+         */
+        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
+        /**
+         * The sport league whose template and Season it is.
+         */
+        sportLeagueId: string;
+        /**
+         * The Season whose slots it covers: its sport league's current Season.
+         */
+        sportLeagueSeasonId: string;
+        /**
+         * The event a contest of the offering is made on (createContest's sportEventIds): its first covered slot's.
+         */
+        sportEventId: string;
+        /**
+         * The Season slot it starts at, which createContest takes as startingSlotId.
+         */
+        startingSlotId: string;
+        /**
+         * The Season slots a contest of the offering covers, in play order: the ones createContest would cover now.
+         */
+        seasonSlotIds: Array<string>;
+        /**
+         * What it covers, built from the covered slots' names: "Super Bowl", "Weeks 1–18", "Wild Card to Super Bowl". A test slot adds its label.
+         */
+        label: string;
+        /**
+         * The contest name Create contest starts from: the label, then the contest type ("Super Bowl Bracket").
+         */
+        suggestedName: string;
+        /**
+         * The covered slots' earliest start; null until one has its games.
+         */
+        startsAt: string | null;
+        /**
+         * The covered slots' latest end; null until one has its games.
+         */
+        endsAt: string | null;
+        /**
+         * OPEN: a contest of the offering can be created now. NOT_YET: its event is not released or its field is not loaded. An offering that can no longer open is left out.
+         */
+        opening: 'OPEN' | 'NOT_YET';
+        /**
+         * Why it is NOT_YET (EVENT_NOT_RELEASED or FIELD_NOT_LOADED); null when OPEN.
+         */
+        openingReason: 'EVENT_NOT_RELEASED' | 'FIELD_NOT_LOADED' | 'FIELD_NOT_DECIDED' | 'BRACKET_NOT_SET' | 'EVENT_STARTED' | 'NO_GAME_LEFT' | null;
+        /**
+         * The template's scoring, which a contest made from the offering starts with (#2018).
+         */
+        defaultScoring: {
+            scoringDefinition: 'STROKES_TO_PAR_TOTAL';
+            /**
+             * To-par total settings: what an unplayed round scores against par.
+             */
+            settings: {
+                /**
+                 * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
+                 */
+                unplayedRoundToPar: number;
+            };
+        } | {
+            scoringDefinition: 'FINISH_POSITION_POINTS';
+            /**
+             * Finish-position points settings: what each place scores and the "did not finish" value.
+             */
+            settings: {
+                /**
+                 * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
+                 */
+                places: Array<{
+                    /**
+                     * The finishing place, 1 the winner.
+                     */
+                    place: number;
+                    /**
+                     * What that place scores.
+                     */
+                    points: number;
+                }>;
+                /**
+                 * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
+                 */
+                didNotFinishPoints: number;
+            };
+        } | {
+            scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
+            /**
+             * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
+             */
+            settings: {
+                /**
+                 * What a win in the contest's first covered round scores.
+                 */
+                pointsPerWin: number;
+                /**
+                 * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
+                 */
+                roundMultiplier: number;
+                /**
+                 * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+                 */
+                upsetBonusPerSeed: number;
+            };
+        } | {
+            scoringDefinition: 'CORRECT_PICK';
+            /**
+             * A pick'em's settings; null for a survivor, which scores survival, not points.
+             */
+            settings: {
+                /**
+                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                 */
+                pointsPerWin: number;
+                /**
+                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 */
+                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+            } | null;
+        } | {
+            scoringDefinition: 'SQUARES_PERIOD_WIN';
+        };
+    }>;
+};
+
+/**
  * One inherited event tier and its participant assignments.
  */
 export type EffectiveTierDto = {
@@ -18979,6 +19273,10 @@ export type ContestEntryStandingDto = {
      */
     position: number | null;
     /**
+     * Whether another entry shares this place; false while unscored.
+     */
+    tied: boolean;
+    /**
      * Position as shown, "T" prefixed for a tie.
      */
     displayPosition: string | null;
@@ -19431,6 +19729,10 @@ export type ContestLeaderboardResponse = {
          * The entry's rank in the contest by its total, direction-free: 1 is best in every sport. Null while unscored.
          */
         position: number | null;
+        /**
+         * Whether another entry shares this place; false while unscored.
+         */
+        tied: boolean;
         /**
          * Position as shown, "T" prefixed for a tie.
          */
@@ -20115,6 +20417,10 @@ export type ContestEntryPlaceDto = {
      */
     position: number;
     /**
+     * Whether another entry shares this place.
+     */
+    tied: boolean;
+    /**
      * The place as the leaderboard shows it, "T3" when shared.
      */
     displayPosition: string;
@@ -20198,6 +20504,10 @@ export type MyContestEntriesResponse = {
          * The entry's place in its contest as its leaderboard stands, 1 best in every sport; entries level share it.
          */
         position: number;
+        /**
+         * Whether another entry shares this place.
+         */
+        tied: boolean;
         /**
          * The place as the leaderboard shows it, "T3" when shared.
          */
@@ -20663,6 +20973,10 @@ export type SurvivorLeaderboardResponse = {
          */
         position: number;
         /**
+         * Whether another entry shares this place.
+         */
+        tied: boolean;
+        /**
          * The place as shown, "T2" when shared.
          */
         displayPosition: string;
@@ -20802,6 +21116,10 @@ export type PickEmLeaderboardResponse = {
          */
         position: number | null;
         /**
+         * Whether another entry shares this place; false while unplaced.
+         */
+        tied: boolean;
+        /**
          * The place as shown, "T2" when shared.
          */
         displayPosition: string | null;
@@ -20830,6 +21148,10 @@ export type PickEmLeaderboardResponse = {
              * The entry's place in the week: by points, then, once the week's last game is played, by how close its tiebreaker was to that game's total points. Null where points is.
              */
             position: number | null;
+            /**
+             * Whether another entry shares this place; false while unplaced.
+             */
+            tied: boolean;
             /**
              * The place as shown, "T2" when shared.
              */
@@ -20900,6 +21222,10 @@ export type BracketLeaderboardResponse = {
          * The entry's place: by points, then, once the final is played, by how close its tiebreaker was to the final's total points. Entries still level share a place.
          */
         position: number;
+        /**
+         * Whether another entry shares this place.
+         */
+        tied: boolean;
         /**
          * The place as shown, "T2" when shared.
          */
@@ -29373,6 +29699,10 @@ export type CupStandingRowDto = {
      */
     position: number;
     /**
+     * Whether another squad shares this place.
+     */
+    tied: boolean;
+    /**
      * The place as shown: "T2" for a shared 2nd.
      */
     displayPosition: string;
@@ -29496,6 +29826,10 @@ export type CupDto = {
          */
         position: number;
         /**
+         * Whether another squad shares this place.
+         */
+        tied: boolean;
+        /**
          * The place as shown: "T2" for a shared 2nd.
          */
         displayPosition: string;
@@ -29614,6 +29948,10 @@ export type CupListResponse = {
              * Place in the cup, 1 best. Squads equal on points, wins and podiums share it.
              */
             position: number;
+            /**
+             * Whether another squad shares this place.
+             */
+            tied: boolean;
             /**
              * The place as shown: "T2" for a shared 2nd.
              */
@@ -29734,6 +30072,10 @@ export type CupResponse = {
              * Place in the cup, 1 best. Squads equal on points, wins and podiums share it.
              */
             position: number;
+            /**
+             * Whether another squad shares this place.
+             */
+            tied: boolean;
             /**
              * The place as shown: "T2" for a shared 2nd.
              */
@@ -29939,6 +30281,10 @@ export type CupProjectedStandingDto = {
      */
     position: number;
     /**
+     * Whether another squad shares this place.
+     */
+    tied: boolean;
+    /**
      * The place as shown: "T2" for a shared 2nd.
      */
     displayPosition: string;
@@ -29994,6 +30340,10 @@ export type CupProjectionDto = {
          */
         position: number;
         /**
+         * Whether another squad shares this place.
+         */
+        tied: boolean;
+        /**
          * The place as shown: "T2" for a shared 2nd.
          */
         displayPosition: string;
@@ -30041,6 +30391,10 @@ export type CupProjectionResponse = {
              * Place in the cup if the live contests ended now, 1 best; ties share it as in the standings.
              */
             position: number;
+            /**
+             * Whether another squad shares this place.
+             */
+            tied: boolean;
             /**
              * The place as shown: "T2" for a shared 2nd.
              */
@@ -30097,6 +30451,10 @@ export type ChampionshipStandingRowDto = {
      * Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it.
      */
     position: number;
+    /**
+     * Whether another squad shares this place.
+     */
+    tied: boolean;
     /**
      * The place as shown: "T2" for a shared 2nd.
      */
@@ -30216,6 +30574,10 @@ export type ChampionshipDto = {
          * Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it.
          */
         position: number;
+        /**
+         * Whether another squad shares this place.
+         */
+        tied: boolean;
         /**
          * The place as shown: "T2" for a shared 2nd.
          */
@@ -30339,6 +30701,10 @@ export type ChampionshipResponse = {
              * Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it.
              */
             position: number;
+            /**
+             * Whether another squad shares this place.
+             */
+            tied: boolean;
             /**
              * The place as shown: "T2" for a shared 2nd.
              */
@@ -32717,6 +33083,10 @@ export type ContestResultSquadFinishDto = {
      */
     place: number;
     /**
+     * Whether another squad shares this place.
+     */
+    tied: boolean;
+    /**
      * The place as shown: "T2" for a shared 2nd.
      */
     displayPlace: string;
@@ -32771,6 +33141,10 @@ export type ContestResultSummaryDto = {
          * The squad's place from its best entry, 1 best.
          */
         place: number;
+        /**
+         * Whether another squad shares this place.
+         */
+        tied: boolean;
         /**
          * The place as shown: "T2" for a shared 2nd.
          */
@@ -32831,6 +33205,10 @@ export type ContestResultListResponse = {
              * The squad's place from its best entry, 1 best.
              */
             place: number;
+            /**
+             * Whether another squad shares this place.
+             */
+            tied: boolean;
             /**
              * The place as shown: "T2" for a shared 2nd.
              */
@@ -33196,6 +33574,10 @@ export type SquadChampionshipDto = {
          */
         position: number;
         /**
+         * Whether another squad shares this place.
+         */
+        tied: boolean;
+        /**
          * The place as shown: "T2" for a shared 2nd.
          */
         displayPosition: string;
@@ -33277,6 +33659,10 @@ export type SquadCupDto = {
          * Place in the cup, 1 best. Squads equal on points, wins and podiums share it.
          */
         position: number;
+        /**
+         * Whether another squad shares this place.
+         */
+        tied: boolean;
         /**
          * The place as shown: "T2" for a shared 2nd.
          */
@@ -33372,6 +33758,10 @@ export type SquadYearDto = {
              */
             position: number;
             /**
+             * Whether another squad shares this place.
+             */
+            tied: boolean;
+            /**
              * The place as shown: "T2" for a shared 2nd.
              */
             displayPosition: string;
@@ -33452,6 +33842,10 @@ export type SquadYearDto = {
              * Place in the cup, 1 best. Squads equal on points, wins and podiums share it.
              */
             position: number;
+            /**
+             * Whether another squad shares this place.
+             */
+            tied: boolean;
             /**
              * The place as shown: "T2" for a shared 2nd.
              */
@@ -33552,6 +33946,10 @@ export type SquadYearResponse = {
                  */
                 position: number;
                 /**
+                 * Whether another squad shares this place.
+                 */
+                tied: boolean;
+                /**
                  * The place as shown: "T2" for a shared 2nd.
                  */
                 displayPosition: string;
@@ -33632,6 +34030,10 @@ export type SquadYearResponse = {
                  * Place in the cup, 1 best. Squads equal on points, wins and podiums share it.
                  */
                 position: number;
+                /**
+                 * Whether another squad shares this place.
+                 */
+                tied: boolean;
                 /**
                  * The place as shown: "T2" for a shared 2nd.
                  */
@@ -33830,6 +34232,10 @@ export type SquadHistoryDto = {
                  */
                 position: number;
                 /**
+                 * Whether another squad shares this place.
+                 */
+                tied: boolean;
+                /**
                  * The place as shown: "T2" for a shared 2nd.
                  */
                 displayPosition: string;
@@ -33910,6 +34316,10 @@ export type SquadHistoryDto = {
                  * Place in the cup, 1 best. Squads equal on points, wins and podiums share it.
                  */
                 position: number;
+                /**
+                 * Whether another squad shares this place.
+                 */
+                tied: boolean;
                 /**
                  * The place as shown: "T2" for a shared 2nd.
                  */
@@ -34063,6 +34473,10 @@ export type SquadHistoryResponse = {
                      */
                     position: number;
                     /**
+                     * Whether another squad shares this place.
+                     */
+                    tied: boolean;
+                    /**
                      * The place as shown: "T2" for a shared 2nd.
                      */
                     displayPosition: string;
@@ -34143,6 +34557,10 @@ export type SquadHistoryResponse = {
                      * Place in the cup, 1 best. Squads equal on points, wins and podiums share it.
                      */
                     position: number;
+                    /**
+                     * Whether another squad shares this place.
+                     */
+                    tied: boolean;
                     /**
                      * The place as shown: "T2" for a shared 2nd.
                      */
@@ -40212,7 +40630,7 @@ export type CreateContestErrors = {
      */
     409: ErrorEnvelope;
     /**
-     * The event, format or template cannot make this contest. The event: SPORT_EVENT_NOT_FOUND, SPORT_EVENT_NOT_RELEASED, SPORT_EVENT_FIELD_NOT_LOADED. The cutoff, one code per kind: CONTEST_FIRST_GAME_STARTED (the event has started) or CONTEST_SQUARES_GAME_STARTED (the squares game has kicked off). The format, which follows from the contest type: CONTEST_FORMAT_NOT_ALLOWED (the event does not allow it). The games of a pick'em or survivor contest: CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED, or CONTEST_EVENT_SPREAD_MISSING (a pick'em pool against the spread on a week with a game lacking its spread). CONTEST_SPREAD_NOT_OFFERED: a pick'em pool against the spread from a template whose setup offers no spread (#792, #2016). The contest type: CONTEST_TYPE_NOT_ALLOWED (the event's sport does not offer it). The coverage: CONTEST_COVERAGE_NO_LISTED_SLOT (the events hold none of the slots the template lists), CONTEST_COVERAGE_SLOT_NOT_CHOSEN (a one-slot template lists several of them and no `startingSlotId` chooses one), CONTEST_COVERAGE_SLOT_NOT_COVERABLE (`startingSlotId` is not a listed slot of the events). The configuration: CONTEST_RULES_CONTEST_TYPE_MISMATCH (rules of another contest type than the contest's), CONTEST_TIER_FIELD_OUT_OF_RANGE, CONTEST_BUDGET_FIELD_OUT_OF_RANGE (counted scores above the roster size), CONTEST_CONFIGURATION_INVALID (template missing, inactive, or for another contest type), or CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH (the template is one sport league's own preset and the event belongs to another league; a template with no sport league is offered for every league of its sport).
+     * The event, format or template cannot make this contest. The event: SPORT_EVENT_NOT_FOUND, SPORT_EVENT_NOT_RELEASED, SPORT_EVENT_FIELD_NOT_LOADED. The cutoff, one code per kind: CONTEST_FIRST_GAME_STARTED (the event has started) or CONTEST_SQUARES_GAME_STARTED (the squares game has kicked off). The format, which follows from the contest type: CONTEST_FORMAT_NOT_ALLOWED (the event does not allow it). The games of a pick'em or survivor contest: CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED, or CONTEST_EVENT_SPREAD_MISSING (a pick'em pool against the spread on a week with a game lacking its spread). CONTEST_SPREAD_NOT_OFFERED: a pick'em pool against the spread from a template whose setup offers no spread (#792, #2016). The coverage: CONTEST_COVERAGE_NO_LISTED_SLOT (the events hold none of the slots the template lists), CONTEST_COVERAGE_SLOT_NOT_CHOSEN (a one-slot template lists several of them and no `startingSlotId` chooses one), CONTEST_COVERAGE_SLOT_NOT_COVERABLE (`startingSlotId` is not a listed slot of the events). The configuration: CONTEST_RULES_CONTEST_TYPE_MISMATCH (rules of another contest type than the contest's), CONTEST_TIER_FIELD_OUT_OF_RANGE, CONTEST_BUDGET_FIELD_OUT_OF_RANGE (counted scores above the roster size), CONTEST_CONFIGURATION_INVALID (template missing, inactive, or for another contest type), or CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH (the template is one sport league's own preset and the event belongs to another league; a template with no sport league is offered for every league of its sport).
      */
     422: ErrorEnvelope;
 };
@@ -40365,6 +40783,46 @@ export type GetLeaguePlanUsageResponses = {
 
 export type GetLeaguePlanUsageResponse = GetLeaguePlanUsageResponses[keyof GetLeaguePlanUsageResponses];
 
+export type ListContestOfferingsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * Only this sport league's offerings; omitted, every sport league's.
+         */
+        sportLeagueId?: string;
+    };
+    url: '/api/v1/leagues/{id}/contest-management/offerings';
+};
+
+export type ListContestOfferingsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+};
+
+export type ListContestOfferingsError = ListContestOfferingsErrors[keyof ListContestOfferingsErrors];
+
+export type ListContestOfferingsResponses = {
+    /**
+     * What a commissioner can make a contest of (#2020).
+     */
+    200: ContestOfferingListResponse;
+};
+
+export type ListContestOfferingsResponse = ListContestOfferingsResponses[keyof ListContestOfferingsResponses];
+
 export type GetContestConfigurationData = {
     body?: never;
     path: {
@@ -40485,7 +40943,7 @@ export type OpenContestErrors = {
      */
     409: ErrorEnvelope;
     /**
-     * CONTEST_TIER_FIELD_OUT_OF_RANGE — the stored configuration no longer fits the event's tiers; edit the draft first. CONTEST_RULES_CONTEST_TYPE_MISMATCH or CONTEST_BUDGET_FIELD_OUT_OF_RANGE — stored rules that break their contest type's checks. CONTEST_TYPE_NOT_ALLOWED — the event's sport no longer offers the contest's type.
+     * CONTEST_TIER_FIELD_OUT_OF_RANGE — the stored configuration no longer fits the event's tiers; edit the draft first. CONTEST_RULES_CONTEST_TYPE_MISMATCH or CONTEST_BUDGET_FIELD_OUT_OF_RANGE — stored rules that break their contest type's checks.
      */
     422: ErrorEnvelope;
 };

@@ -1270,6 +1270,8 @@ describe('Contract verification (root admin)', () => {
       expect(
         leagueListRes.json<SportLeagueListResponse>().sportLeagues.some((l) => l.id === leagueId),
       ).toBe(true);
+      // Each sport among the leagues, with what its active ones offer (#2020).
+      expect(leagueListRes.json<SportLeagueListResponse>().sports.map(({ sport }) => sport)).toEqual([Sport.GOLF]);
 
       // --- getSportLeague (200: { sportLeague }) ----------------------------------
       const leagueRes = await getApp().inject({ method: 'GET', url: `/api/v1/sport-leagues/${leagueId}`, headers: rootAdmin.headers });

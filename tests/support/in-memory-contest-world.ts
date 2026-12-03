@@ -787,6 +787,8 @@ export class InMemoryContestWorld {
     return {
       findByLeague: async (leagueId) =>
         [...this.memberships.values()].filter((row) => row.leagueId === leagueId),
+      // One request at a time here: there is no other writer to wait for.
+      lockLeague: async () => undefined,
       findByLeagues: async (leagueIds, roles) =>
         [...this.memberships.values()].filter((row) => leagueIds.includes(row.leagueId) && (roles === undefined || roles.includes(row.role))),
       findByUser: async (userId) =>

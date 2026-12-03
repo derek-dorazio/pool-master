@@ -483,7 +483,7 @@ describe('League Home', () => {
   it('keeps a contest gone final in the last few days in More contests with the team\'s finish, asking the server for only those days', async () => {
     primeMocks({
       contests: [contest('open-1', 'RBC Heritage Tiers', 'OPEN')],
-      finals: [buildContestResult({ completedAt: '2026-04-09T12:00:00.000Z', contestId: 'week-11', name: 'Week 11 Pick\'em', rankedEntryCount: 14, squadFinish: { displayPlace: '5', place: 5, points: 0 } })],
+      finals: [buildContestResult({ completedAt: '2026-04-09T12:00:00.000Z', contestId: 'week-11', name: 'Week 11 Pick\'em', rankedEntryCount: 14, squadFinish: { tied: false, displayPlace: '5', place: 5, points: 0 } })],
     });
 
     renderLeagueHome();

@@ -7,6 +7,7 @@
 import { Prisma, PrismaParticipantType, PrismaSlotProviderMatchType, PrismaSlotWindowStatus, type PrismaClient } from '@prisma/client';
 import type {
   CoverableSeasonSlotRow,
+  CurrentSeasonSlot,
   NameMatchedSlotsRecord,
   SeasonSlotGameChoices,
   SeasonSlotWithEvent,
@@ -106,6 +107,16 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       sportEventId: row.eventSlot?.sportEventId ?? null,
       isTestData: row.isTestData,
     }));
+  }
+
+  async findCurrentSeasonSlots(slotDefinitionIds: readonly string[]): Promise<CurrentSeasonSlot[]> {
+    if (slotDefinitionIds.length === 0) return [];
+    const rows = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
+      where: { sportLeagueCompetitionSlotId: { in: [...slotDefinitionIds] }, season: { currentOf: { isNot: null } } },
+      select: { ...SLOT_WITH_EVENT_SELECT, sportLeagueSeasonCompetitionId: true },
+      orderBy: { id: 'asc' },
+    });
+    return rows.map(({ sportLeagueSeasonCompetitionId, ...row }) => ({ ...toSlotWithEvent(row), seasonCompetitionId: sportLeagueSeasonCompetitionId }));
   }
 
   async findSlotsByIds(seasonSlotIds: readonly string[]): Promise<SeasonSlotWithEvent[]> {

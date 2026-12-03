@@ -6,6 +6,7 @@ import { TieredRosterChoiceDtoSchema } from './events.dto';
 import {
   BracketContestRulesSchema,
   BudgetContestRulesSchema,
+  ContestOpening,
   ContestOpeningReason,
   ContestRulesRequestSchema,
   ContestRulesWithEntryLimitSchema,
@@ -105,9 +106,6 @@ export const CONTEST_RULES_CONTEST_TYPE_MISMATCH = 'CONTEST_RULES_CONTEST_TYPE_M
 
 /** Error code for a scoring definition the event's sport does not offer (#622). */
 export const CONTEST_SCORING_DEFINITION_NOT_ALLOWED = 'CONTEST_SCORING_DEFINITION_NOT_ALLOWED';
-
-/** Error code for a contest type the event's sport does not offer (#602). */
-export const CONTEST_TYPE_NOT_ALLOWED = 'CONTEST_TYPE_NOT_ALLOWED';
 
 /** Error code for a pick'em pool against the spread in a sport whose pools have no spread (#792): soccer. */
 export const CONTEST_SPREAD_NOT_OFFERED = 'CONTEST_SPREAD_NOT_OFFERED';
@@ -375,7 +373,38 @@ export type ContestManagementResponse = z.infer<
   typeof ContestManagementResponseSchema
 >;
 
+const ContestOfferingDtoSchema = z.object({
+  templateId: z.uuid().describe('The template (ContestConfigTemplateDto) a contest of the offering is made from.'),
+  contestType: z.enum(ContestType).describe('How an entry in a contest of the offering picks: the template\'s.'),
+  sportLeagueId: z.uuid().describe('The sport league whose template and Season it is.'),
+  sportLeagueSeasonId: z.uuid().describe('The Season whose slots it covers: its sport league\'s current Season.'),
+  sportEventId: z.uuid().describe('The event a contest of the offering is made on (createContest\'s sportEventIds): its first covered slot\'s.'),
+  startingSlotId: z.uuid().describe('The Season slot it starts at, which createContest takes as startingSlotId.'),
+  seasonSlotIds: z.array(z.uuid()).min(1).describe('The Season slots a contest of the offering covers, in play order: the ones createContest would cover now.'),
+  label: z.string().describe('What it covers, built from the covered slots\' names: "Super Bowl", "Weeks 1–18", "Wild Card to Super Bowl". A test slot adds its label.'),
+  suggestedName: z.string().describe('The contest name Create contest starts from: the label, then the contest type ("Super Bowl Bracket").'),
+  startsAt: z.iso.datetime().nullable().describe('The covered slots\' earliest start; null until one has its games.'),
+  endsAt: z.iso.datetime().nullable().describe('The covered slots\' latest end; null until one has its games.'),
+  opening: z.enum([ContestOpening.OPEN, ContestOpening.NOT_YET]).describe('OPEN: a contest of the offering can be created now. NOT_YET: its event is not released or its field is not loaded. An offering that can no longer open is left out.'),
+  openingReason: z.enum(ContestOpeningReason).nullable().describe('Why it is NOT_YET (EVENT_NOT_RELEASED or FIELD_NOT_LOADED); null when OPEN.'),
+  defaultScoring: ContestScoringDtoSchema.describe('The template\'s scoring, which a contest made from the offering starts with (#2018).'),
+}).describe('A template plus the Season slots a contest made from it would cover now (#2020). Computed on each read, never stored.');
+export type ContestOfferingDto = z.infer<typeof ContestOfferingDtoSchema>;
+
+const ListContestOfferingsQuerySchema = z.object({
+  sportLeagueId: z.uuid().optional().describe('Only this sport league\'s offerings; omitted, every sport league\'s.'),
+}).describe('Narrows a league\'s offerings.');
+export type ListContestOfferingsQuery = z.infer<typeof ListContestOfferingsQuerySchema>;
+
+export const ContestOfferingListResponseSchema = z.object({
+  offerings: z.array(ContestOfferingDtoSchema).describe('Every offering that can open now or later, soonest first, then in each league\'s template order.'),
+}).describe('What a commissioner can make a contest of (#2020).');
+export type ContestOfferingListResponse = z.infer<typeof ContestOfferingListResponseSchema>;
+
 registerSchema('ContestConfigurationRequest', ContestConfigurationRequestSchema);
+registerSchema('ContestOfferingDto', ContestOfferingDtoSchema);
+registerSchema('ListContestOfferingsQuery', ListContestOfferingsQuerySchema);
+registerSchema('ContestOfferingListResponse', ContestOfferingListResponseSchema);
 registerSchema('EffectiveTierDto', EffectiveTierDtoSchema);
 registerSchema('ContestManagementSportEventDto', ContestManagementSportEventDtoSchema);
 registerSchema('ContestManagementDetailDto', ContestManagementDetailDtoSchema);

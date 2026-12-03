@@ -10,7 +10,6 @@ import {
   PlanCap,
   ContestType,
   type Sport,
-  sportAllowsContestType,
   sportVocabulary,
   suggestContestName,
   SUPPORTED_SPORTS,
@@ -19,7 +18,7 @@ import { listContestConfigTemplates, type ContestConfigTemplateDto, type LeagueD
 import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 import { useAuth } from '@/features/auth/auth-context';
-import { useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
+import { useSportContestTypesQuery, useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
 import { useSportLeaguesUsed } from '@/features/plans/use-sport-leagues-used';
 import { contestEventsFor, contestEventsForTemplate } from '../contest-template-events';
 import {
@@ -111,6 +110,15 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     () => SUPPORTED_SPORTS.filter((candidate) => (sportLeaguesQuery.data ?? []).some((sportLeague) => sportLeague.sport === candidate && sportLeague.isActive)),
     [sportLeaguesQuery.data],
   );
+  // The contest types each sport offers, from its leagues' active templates (#2020): the API's
+  // answer, never the web's.
+  const sportContestTypesQuery = useSportContestTypesQuery();
+  const contestTypesOf = useCallback(
+    // poolmaster-allow-list-lookup: one entry per sport, the reference data the sport picker lists anyway
+    (candidate: Sport): readonly ContestType[] => sportContestTypesQuery.data?.find((offer) => offer.sport === candidate)?.contestTypes ?? [],
+    [sportContestTypesQuery.data],
+  );
+  const offeredContestTypes = useMemo(() => contestTypesOf(sport), [contestTypesOf, sport]);
   // A template is one sport league's, so its sport is that league's (#2010).
   // poolmaster-allow-list-lookup: the sport leagues, reference data the sport picker lists anyway
   const requestedTemplateSport = sportLeaguesQuery.data?.find((sportLeague) => sportLeague.id === requestedTemplate?.sportLeagueId)?.sport ?? null;
@@ -255,17 +263,17 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   // A new sport starts over: its own events and presets, and a format it offers. Its scoring
   // definition comes with the preset chosen next.
   const selectSport = useCallback((next: Sport) => {
-    const definition = getSportDefinition(next);
+    const offered = contestTypesOf(next);
     const current = form.getValues('contestType');
     setFormValues({
       sport: next,
       sportEventId: '',
       selectedTemplateId: '',
-      contestType: sportAllowsContestType(definition, current)
+      contestType: offered.includes(current)
         ? current
-        : formatChoicesFor(definition)[0]?.contestType ?? current,
+        : formatChoicesFor(offered)[0]?.contestType ?? current,
     });
-  }, [form, setFormValues]);
+  }, [contestTypesOf, form, setFormValues]);
 
   const chooseEvent = useCallback((event: SportEventDto) => {
     setFormValues({ sportEventId: event.id });
@@ -320,16 +328,16 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   // A newly chosen sport, sport league or event's slot definitions start on their default preset;
   // while they stay, Custom stays Custom. A sport league starts on the format its defaults sort first
   // (the Formula 1 default is a budget contest, #625; an NFL week a pick'em, #802), unless the
-  // sport does not offer it, the event has no prices for it yet, or the event cannot take it (a
-  // knockout under way takes only a second-chance bracket or squares).
+  // event has no prices for it yet, or the event cannot take it (a knockout under way takes only a
+  // second-chance bracket or squares). The league's templates are its offer (#2020), so a default
+  // among them is a format it offers.
   useEffect(() => {
     if (defaultPresetAppliedFor.current === presetsKey || templatesQuery.data === undefined) {
       return;
     }
     const startingFormat = leagueStartingFormatOf(
       templatesQuery.data,
-      (format) => sportAllowsContestType(sportDefinition, format)
-        && !(format === ContestType.BUDGET_PICK && isBudgetUnavailable)
+      (format) => !(format === ContestType.BUDGET_PICK && isBudgetUnavailable)
         && (selectedEvent === null || contestEventsFor([selectedEvent], format).length > 0),
     );
     if (startingFormat && startingFormat !== form.getValues('contestType')) {
@@ -345,7 +353,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     if (defaultPreset) {
       selectPreset(defaultPreset.id);
     }
-  }, [form, isBudgetUnavailable, presets, presetsKey, selectFormat, selectPreset, selectedEvent, sportDefinition, templatesQuery.data]);
+  }, [form, isBudgetUnavailable, presets, presetsKey, selectFormat, selectPreset, selectedEvent, templatesQuery.data]);
 
   // A requested template is settled once, when the templates of the event it starts on arrive: it
   // is applied over the league's default the effect above may have started on. With no event that
@@ -427,6 +435,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     isSquaresGameMissing,
     lockedEventIds,
     memberRules,
+    offeredContestTypes,
     offeredSports,
     parsedScoring,
     presets,

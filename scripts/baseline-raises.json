@@ -2,6 +2,12 @@
   "$comment": "The one sanctioned way to raise a rule-scanner baseline, for a PR that makes a scanner stricter: one entry per raised baseline entry, { file, key, now, reason }. rules:check:baseline-ratchet lets that exact count through, and the reviewer sees it in the diff. Delete the entry once the baseline is back at or below its base. See rules/react-ui-rules.md §5 Shared-Component and Helper Adoption Gate.",
   "raises": [
     {
+      "file": "eslint-rules/raw-sql-baseline.json",
+      "key": "packages/core-api/src/adapters/prisma-league-membership-repository.ts",
+      "now": 1,
+      "reason": "#2409: the league row lock the last-commissioner rule takes inside the write's transaction; Prisma has no row locks"
+    },
+    {
       "file": "scripts/retired-names.json",
       "key": "clearEventMatchResult",
       "now": 0,
@@ -234,6 +240,12 @@
       "key": "holdsGame",
       "now": 0,
       "reason": "retired by #2007"
+    },
+    {
+      "file": "scripts/dead-exports.json",
+      "key": "own:packages/shared/dto/contest-management.dto.ts",
+      "now": 14,
+      "reason": "#2020: ContestOfferingListResponseSchema is exported for the offerings contract verification and query-scaling tests, as the file's other response schemas are"
     },
     {
       "file": "scripts/dead-exports.json",
@@ -2183,6 +2195,18 @@
       "key": "pickEmAgainstTheSpread",
       "now": 0,
       "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CONTEST_TYPE_NOT_ALLOWED",
+      "now": 0,
+      "reason": "retired by #2020"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "sportAllowsContestType",
+      "now": 0,
+      "reason": "retired by #2020 (19.3a)"
     },
     {
       "file": "scripts/retired-names.json",

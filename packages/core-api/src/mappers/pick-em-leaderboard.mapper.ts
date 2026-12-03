@@ -4,6 +4,7 @@
  */
 
 import type { PickEmMode, PickOutcome, SportEventStatus } from '@poolmaster/shared/domain';
+import { markSharedPlaces } from '@poolmaster/shared/domain';
 import type { PickEmLeaderboardResponse } from '@poolmaster/shared/dto';
 
 export interface PickEmLeaderboardWeekRow {
@@ -73,6 +74,19 @@ export function toPickEmLeaderboardSnapshotResponse(snapshot: { board: PickEmLea
 }
 
 export function toPickEmLeaderboardResponse(model: PickEmLeaderboardModel): PickEmLeaderboardResponse {
+  // A week's place is shared among the entries' results for that same week.
+  const weeksBySlot = new Map<string, PickEmLeaderboardEntryWeekRow[]>();
+  for (const week of model.entries.flatMap((entry) => entry.weeks)) {
+    const results = weeksBySlot.get(week.contestSeasonSlotId);
+    if (results) results.push(week);
+    else weeksBySlot.set(week.contestSeasonSlotId, [week]);
+  }
+  const tiedWeeks = new Set<PickEmLeaderboardEntryWeekRow>();
+  for (const results of weeksBySlot.values()) {
+    for (const marked of markSharedPlaces(results.map((week) => ({ week, position: week.position })))) {
+      if (marked.tied) tiedWeeks.add(marked.week);
+    }
+  }
   return {
     contestId: model.contestId,
     currentWeekId: model.currentWeekId,
@@ -83,9 +97,9 @@ export function toPickEmLeaderboardResponse(model: PickEmLeaderboardModel): Pick
       startDate: week.startDate.toISOString(),
       winnerEntryIds: [...week.winnerEntryIds],
     })),
-    entries: model.entries.map((entry) => ({
+    entries: markSharedPlaces(model.entries).map((entry) => ({
       ...entry,
-      weeks: entry.weeks.map((week) => ({ ...week, missedPicks: week.missedPicks.map((miss) => ({ ...miss })) })),
+      weeks: entry.weeks.map((week) => ({ ...week, tied: tiedWeeks.has(week), missedPicks: week.missedPicks.map((miss) => ({ ...miss })) })),
       currentWeekPicks: entry.currentWeekPicks.map((pick) => ({ ...pick })),
     })),
   };

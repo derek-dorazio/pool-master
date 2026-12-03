@@ -1117,7 +1117,6 @@ export const enUS = {
     CONTEST_SCORING_DEFINITION_NOT_ALLOWED: 'That scoring is not offered for this contest.',
     CONTEST_TIEBREAKER_NOT_TAKEN: 'This contest has no tiebreaker to guess.',
     CONTEST_TIEBREAKER_OUT_OF_RANGE: 'That tiebreaker guess is outside the range this contest takes.',
-    CONTEST_TYPE_NOT_ALLOWED: 'That pick type is not offered for this event.',
     CONTEST_SPREAD_NOT_OFFERED: 'This contest cannot be scored against the spread.',
     CONTEST_SQUARES_GAME_INVALID: 'That game cannot be used for squares.',
     CONTEST_SQUARES_GAME_REQUIRED: 'Choose the game for squares.',
@@ -1549,6 +1548,10 @@ export const enUS = {
     week: 'Week',
     weekNumber: 'Week {{n}}',
     weekRange: 'Weeks {{first}}–{{last}}',
+    // A contest offering (#2020): what its covered slots are called, and the contest name it suggests.
+    slotRange: '{{first}} to {{last}}',
+    testSlotLabel: '{{name}} ({{label}})',
+    offeringName: '{{slots}} {{contestType}}',
     // A tier of an event's field, by its number (1 is the top tier).
     tierNumber: 'Tier {{n}}',
     earlierRounds: 'Earlier rounds',
