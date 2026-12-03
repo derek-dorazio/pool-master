@@ -124,10 +124,14 @@ export interface CupTally {
   podiums: number;
 }
 
-/** A tally with its place: `position` 1 is best, shared on a tie, and `displayPosition` reads "T2" for one. */
 /** A ranked tally: its place, whether another tally shares it (#2022: the one fact a screen reads), and the place as shown. */
 export type Ranked<T> = T & { position: number; tied: boolean; displayPosition: string };
 export type RankedCupTally<T extends CupTally> = Ranked<T>;
+
+/** Whether `row` shares its place: another of `rows` holds the same place by `samePlace`. The one rule for `tied`. */
+export function sharesPlace<T>(row: T, rows: readonly T[], samePlace: (left: T, right: T) => boolean): boolean {
+  return rows.filter((other) => samePlace(other, row)).length > 1;
+}
 
 /**
  * Ranks tallies best first by `compare` (negative when the left is ahead); tallies it calls equal
@@ -137,7 +141,7 @@ export function rankTallies<T>(tallies: readonly T[], compare: (left: T, right: 
   const sorted = [...tallies].sort(compare);
   return sorted.map((tally) => {
     const position = 1 + sorted.filter((other) => compare(other, tally) < 0).length;
-    const shared = sorted.filter((other) => compare(other, tally) === 0).length > 1;
+    const shared = sharesPlace(tally, sorted, (left, right) => compare(left, right) === 0);
     return { ...tally, position, tied: shared, displayPosition: shared ? `T${position}` : String(position) };
   });
 }

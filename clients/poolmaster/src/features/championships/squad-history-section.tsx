@@ -94,7 +94,7 @@ export function SquadHistorySection({
                 <div data-testid="squad-history-medal-firsts"><MetricTile label="Contest 1sts" value={historyQuery.data.medals.firsts} /></div>
                 <div data-testid="squad-history-medal-seconds"><MetricTile label="Contest 2nds" value={historyQuery.data.medals.seconds} /></div>
                 <div data-testid="squad-history-medal-thirds"><MetricTile label="Contest 3rds" value={historyQuery.data.medals.thirds} /></div>
-                <div data-testid="squad-history-medal-top-tens"><MetricTile label="Top 10s" value={historyQuery.data.medals.topTens} /></div>
+                <div data-testid="squad-history-medal-top-tens"><MetricTile label="Contest top 10s" value={historyQuery.data.medals.topTens} /></div>
               </MetricGrid>
             </SectionBody>
             {trophies.length || plates.length ? (

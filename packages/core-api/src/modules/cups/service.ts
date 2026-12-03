@@ -25,6 +25,7 @@ import {
   cupFinishPoints,
   leaguePointsTable,
   rankCupTallies,
+  sharesPlace,
   type Cup,
   type CupPointsTable,
   type CupStanding,
@@ -460,7 +461,7 @@ export class CupService {
           ? (frozenByCup.get(cup.id) ?? []).flatMap((row, _index, frozen) => {
             const squad = squadById.get(row.squadId);
             // A crowned cup's frozen places: a place two squads hold is shared.
-            const tied = frozen.filter((other) => other.position === row.position).length > 1;
+            const tied = sharesPlace(row, frozen, (left, right) => left.position === right.position);
             return squad === undefined ? [] : [{ ...row, tied, squad, movement: null, pointsAfter: pointsAfter.get(row.squadId) ?? [] }];
           })
           : openStandings(table, squads, counted, pointsAfter),
