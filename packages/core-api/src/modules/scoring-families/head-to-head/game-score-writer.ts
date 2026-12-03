@@ -66,10 +66,13 @@ import {
   matchIsNeutralSite,
   sidesSetAt,
   CompetitionFieldSource,
+  PeriodKind,
+  type GamePeriodScore,
 } from '@poolmaster/shared/domain';
-import type { GameScoreUpdate } from '@poolmaster/shared/dto';
+import type { GamePeriodScoreUpdate, GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
+  GamePeriodScoresWrite,
   GameSideScoreWrite,
   MatchStatusWrite,
   ParticipantProviderMappingRepository,
@@ -86,6 +89,8 @@ import { DomainEventType, type DomainEvents } from '../../domain-events';
 import type { LiveScoreGameFinding, LiveScorePersistenceResult } from '../../ingestion/core/score-publisher';
 import { summarizeSyncWriteRows, type SyncWriteDetailRow } from '../../ingestion/core/sync-write-diagnostics';
 import type { LiveScoreTargetEvent } from '../scoring-family-module';
+import type { ProviderSyncFindingService } from '../../ingestion/findings/provider-sync-finding-service';
+import type { SettledSlotCorrections } from '../settled-slot-corrections';
 import { holdsResult, storedResultSides, type MatchResultService } from './match-result-service';
 
 export interface GameScoreWriterDeps {
@@ -95,6 +100,10 @@ export interface GameScoreWriterDeps {
   eventParticipants: Pick<SportEventParticipantRepository, 'findByIds'>;
   mappings: Pick<ParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
   results: Pick<MatchResultService, 'recordResult'>;
+  /** Which of the event's PERIOD_SCORES_DISAGREE findings a root admin waived (#2476): read only for a final game whose periods do not fit. */
+  findings: Pick<ProviderSyncFindingService, 'waivedValuesOfSource'>;
+  /** The step every result writer takes before changing a COMPLETED slot's play (18.B): a decided Game's periods changing. */
+  settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled'>;
   /** What follows a Game moved out of its event (#2048): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect'>;
   now?: () => Date;
@@ -188,15 +197,21 @@ export async function writeGameScores(
     return [{ write: { id: gameId, ...write }, winnerSideNumber }];
   });
   const scores = scored.map((each) => each.write);
+  const periods = await gamePeriods(deps, sportEventId, placed, sidesOf, teamsOf);
+  // A decided Game's periods changing changes a settled slot's play (18.B), raised before the write.
+  await deps.settledSlots.raiseIfSettled(sportEventId, periods.decided.map(({ match }) => match.slot.seasonSlotId));
+  const decidedAt = deps.now?.() ?? new Date();
   // A Game made in a slot, or moved out of one, changes the games its event's slots choose their tiebreaker games from.
-  // A Game moved out of an event voids the picks on it there (#2016).
+  // A Game moved out of an event voids the picks on it there (#2016). A decided Game's periods
+  // arriving may be the last a squares contest on it waits for (#2476), as an admin's entry is.
   const gamesChanged = combineJobsForWrite(...await Promise.all([
     ...[...placement.gamesChangedEventIds]
       .map((changedEventId) => deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_GAMES_CHANGED, sportEventId: changedEventId })),
     ...[...placement.movedFromEventIds]
       .map((movedFromEventId) => deps.domainEvents.collect({ type: DomainEventType.GAMES_POSTPONED_OR_MOVED, sportEventId: movedFromEventId })),
+    ...periods.decided.map(({ match }) => deps.domainEvents.collect({ type: DomainEventType.GAME_DECIDED, sportEventId, sportEventRoundMatchId: match.id, decidedAt })),
   ]));
-  await deps.games.applySync({ providerCode, created: placement.created, mapped: placement.mapped, moved: placement.moved, scores }, gamesChanged.jobs);
+  await deps.games.applySync({ providerCode, created: placement.created, mapped: placement.mapped, moved: placement.moved, scores, periods: periods.writes }, gamesChanged.jobs);
   gamesChanged.queued();
 
   const series = seriesStandings(deps, sportEventId, placed, placement.overLength, storedGames, scored);
@@ -290,8 +305,105 @@ export async function writeGameScores(
     updatesPersisted: persisted,
     updatesSkipped: games.length - persisted,
     writeDiagnostics: summarizeSyncWriteRows(rows),
-    gameFindings: placement.findings,
+    gameFindings: [...placement.findings, ...periods.disagree.map((providerValue) => ({ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, providerValue }))],
+    resolvedGameFindings: periods.agree.map((providerValue) => ({ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, providerValue })),
   };
+}
+
+/** What a sync does to a final Game's periods, by whether the feed's fit it (#2476). */
+export type PeriodRowsDecision = 'WRITE' | 'CLEAR' | 'LEAVE';
+
+/**
+ * What a final Game's periods become (#2476): the feed's when they fit the Game, the feed being the
+ * source; none when they do not, so a squares contest waits rather than settling on a wrong box;
+ * and left as they are when a root admin waived the Game's finding, having entered them by hand
+ * (the one-off remediation ADR 0013 allows).
+ */
+export function periodRowsDecision(feedAgrees: boolean, findingWaived: boolean): PeriodRowsDecision {
+  if (feedAgrees) return 'WRITE';
+  return findingWaived ? 'LEAVE' : 'CLEAR';
+}
+
+/**
+ * Whether a final game's periods fit its Game (#2476): as many periods of play as its slot's
+ * period count, and every side's periods, overtime included, adding up to its final score.
+ */
+function periodsFit(game: GameScoreUpdate, periods: readonly GamePeriodScoreUpdate[], match: SportEventRoundMatch): boolean {
+  const count = match.slot.periods?.count;
+  const regular = periods.filter((period) => period.kind === PeriodKind.REGULAR);
+  const sum = (points: (period: GamePeriodScoreUpdate) => number) => periods.reduce((total, period) => total + points(period), 0);
+  return regular.length === count && sum((period) => period.home) === game.homeScore && sum((period) => period.away) === game.awayScore;
+}
+
+/** What the sync writes to its Games' periods, and the findings their fit raises or resolves. */
+interface GamePeriodsPlan {
+  writes: GamePeriodScoresWrite[];
+  /** The Games already decided whose periods this sync changes: a squares contest on one may now settle. */
+  decided: PlacedGame[];
+  /** The provider's ids of the final games whose periods do not fit them. */
+  disagree: string[];
+  /** The provider's ids of the final games whose periods fit them. */
+  agree: string[];
+}
+
+/**
+ * Each placed game's periods (#2476), as the feed says they stand: those over while it is played,
+ * every one once it is final where they fit the Game (`periodRowsDecision`), on the match's sides
+ * through the same team mapping as its score. A Game whose periods are unchanged is not written;
+ * neither is a game the feed sends no periods for, one whose teams are not the match's, one of a
+ * slot kept by no period, or a decided Game the feed still calls in play. The event's waived
+ * findings are read only when a final game's periods do not fit.
+ */
+async function gamePeriods(
+  deps: GameScoreWriterDeps,
+  sportEventId: string,
+  placed: readonly PlacedGame[],
+  sidesOf: ReadonlyMap<string, string>,
+  teamsOf: ReadonlyMap<string, string>,
+): Promise<GamePeriodsPlan> {
+  const candidates = placed.flatMap((each) => {
+    const { feed, match, stored } = each;
+    const sides = feed.periodScores === undefined || match.slot.periods === null ? null : feedSidesOf(feed, match, sidesOf, teamsOf);
+    if (feed.periodScores === undefined || sides === null) return [];
+    const final = feed.state === ProviderGameState.FINAL;
+    if (!final && (feed.state !== ProviderGameState.IN_PROGRESS || stored?.status === MatchStatus.COMPLETED)) return [];
+    return [{ placed: each, sides, periods: feed.periodScores, final, fits: final && periodsFit(feed, feed.periodScores, match) }];
+  });
+  const disagree = candidates.filter((each) => each.final && !each.fits).map((each) => each.placed.feed.providerGameId);
+  const waived = disagree.length === 0
+    ? new Set<string>()
+    : await deps.findings.waivedValuesOfSource(deps.providerId, { kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, sportEventId, providerValues: disagree });
+  const plan: GamePeriodsPlan = { writes: [], decided: [], disagree, agree: candidates.filter((each) => each.fits).map((each) => each.placed.feed.providerGameId) };
+  for (const { placed: each, sides, periods, final, fits } of candidates) {
+    const decision = final ? periodRowsDecision(fits, waived.has(each.feed.providerGameId)) : 'WRITE';
+    if (decision === 'LEAVE') continue;
+    const kept = decision === 'CLEAR' ? [] : periods;
+    const write: GamePeriodScoresWrite = {
+      sportEventRoundMatchId: each.match.id,
+      gameId: each.gameId,
+      sides: [
+        { sideNumber: sides.home, periodScores: kept.map(({ kind, periodNumber, home }) => ({ kind, periodNumber, score: home })) },
+        { sideNumber: sides.away, periodScores: kept.map(({ kind, periodNumber, away }) => ({ kind, periodNumber, score: away })) },
+      ],
+    };
+    if (holdsPeriods(each.stored, write)) continue;
+    plan.writes.push(write);
+    if (each.stored?.status === MatchStatus.COMPLETED) plan.decided.push(each);
+  }
+  return plan;
+}
+
+/** Whether the Game already holds exactly these periods of play on each side, its shoot-out aside; a Game not yet stored holds none. */
+function holdsPeriods(stored: SportEventRoundMatchGame | null, write: GamePeriodScoresWrite): boolean {
+  const key = (periods: readonly GamePeriodScore[]) => periods
+    .filter((period) => period.kind !== PeriodKind.SHOOTOUT)
+    .map((period) => `${period.kind}:${String(period.periodNumber)}:${String(period.score)}`)
+    .sort()
+    .join(',');
+  return write.sides.every(({ sideNumber, periodScores }) => {
+    const held = stored?.sideResults.find((result) => result.sideNumber === sideNumber)?.periodScores ?? [];
+    return key(held) === key(periodScores);
+  });
 }
 
 /** A match's final result in this batch, read against the match as the batch last wrote it. */
@@ -555,6 +667,26 @@ async function participantsOfTeams(deps: GameScoreWriterDeps, sportEventId: stri
 }
 
 /**
+ * The match's side numbers the provider's home and away teams are, through each team's provider
+ * mapping; null when its teams are not the match's two (a side still to be decided, an unmapped
+ * team, or a link to the wrong game).
+ */
+function feedSidesOf(
+  game: GameScoreUpdate,
+  match: SportEventRoundMatch,
+  sidesOf: ReadonlyMap<string, string>,
+  teamsOf: ReadonlyMap<string, string>,
+): { home: number; away: number } | null {
+  const gameHome = teamsOf.get(game.homeTeamExternalId);
+  const gameAway = teamsOf.get(game.awayTeamExternalId);
+  const teamOf = (side: SportEventRoundMatch['sides'][number]) => (side.sportEventParticipantId === null ? undefined : sidesOf.get(side.sportEventParticipantId));
+  const homeSide = match.sides.find((side) => gameHome !== undefined && teamOf(side) === gameHome);
+  const awaySide = match.sides.find((side) => gameAway !== undefined && teamOf(side) === gameAway);
+  if (homeSide === undefined || awaySide === undefined || homeSide.sideNumber === awaySide.sideNumber) return null;
+  return { home: homeSide.sideNumber, away: awaySide.sideNumber };
+}
+
+/**
  * The game's result on the match's sides, or null when its teams are not the match's two (a side
  * still to be decided, an unmapped team, or a link to the wrong game). The provider's home team's
  * side played at HOME and the other AWAY, or both NONE at a neutral site. Level scores with a
@@ -568,20 +700,16 @@ function resultFromGame(
   teamsOf: ReadonlyMap<string, string>,
 ): MatchResultFromGame | null {
   if (game.homeScore === null || game.awayScore === null) return null;
-  const gameHome = teamsOf.get(game.homeTeamExternalId);
-  const gameAway = teamsOf.get(game.awayTeamExternalId);
-  const teamOf = (side: SportEventRoundMatch['sides'][number]) => (side.sportEventParticipantId === null ? undefined : sidesOf.get(side.sportEventParticipantId));
-  const homeSide = match.sides.find((side) => gameHome !== undefined && teamOf(side) === gameHome);
-  const awaySide = match.sides.find((side) => gameAway !== undefined && teamOf(side) === gameAway);
-  if (homeSide === undefined || awaySide === undefined || homeSide.sideNumber === awaySide.sideNumber) return null;
+  const feedSides = feedSidesOf(game, match, sidesOf, teamsOf);
+  if (feedSides === null) return null;
   const shootout = game.homeShootoutScore === undefined || game.homeShootoutScore === null
     || game.awayShootoutScore === undefined || game.awayShootoutScore === null
     ? null
     : { home: game.homeShootoutScore, away: game.awayShootoutScore };
   // A shoot-out decides only a level game; a provider's shoot-out beside a decided score is ignored.
   const level = game.homeScore === game.awayScore;
-  const home: ScoredSide = { sideNumber: homeSide.sideNumber, score: game.homeScore, shootoutScore: level && shootout ? shootout.home : null };
-  const away: ScoredSide = { sideNumber: awaySide.sideNumber, score: game.awayScore, shootoutScore: level && shootout ? shootout.away : null };
+  const home: ScoredSide = { sideNumber: feedSides.home, score: game.homeScore, shootoutScore: level && shootout ? shootout.home : null };
+  const away: ScoredSide = { sideNumber: feedSides.away, score: game.awayScore, shootoutScore: level && shootout ? shootout.away : null };
   const sides: FeedSideScore[] = [
     { ...home, homeAway: matchIsNeutralSite(match) ? HomeAway.NONE : HomeAway.HOME },
     { ...away, homeAway: matchIsNeutralSite(match) ? HomeAway.NONE : HomeAway.AWAY },

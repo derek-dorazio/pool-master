@@ -89,6 +89,9 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
       raised.push([...raises]);
       return raises.map((raise, index) => ({ id: `raised-${String(index)}`, kind: raise.kind, severity: raise.severity, sportLeagueId: raise.sportLeagueId }));
     },
+    findWaivedValues: async ({ kind, sportEventId, providerValues }) => new Set(rows
+      .filter((row) => row.kind === kind && row.sportEvent?.id === sportEventId && row.status === ProviderSyncFindingStatus.WAIVED && row.providerValue !== null && providerValues.includes(row.providerValue))
+      .map((row) => row.providerValue ?? '')),
     resolveOpen: async (filter) => { resolved.push(filter); return 0; },
     escalateOpen: async (filter, severity) => { escalated.push({ filter, severity }); return 0; },
     findAll: async () => rows,

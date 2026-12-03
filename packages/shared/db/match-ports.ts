@@ -211,6 +211,11 @@ export interface SportEventRoundMatchGameSync {
   mapped: readonly { sportEventRoundMatchGameId: string; externalId: string }[];
   moved: readonly { id: string; movedToGameId: string }[];
   scores: readonly SportEventRoundMatchGameScoreWrite[];
+  /**
+   * Games whose periods of play the sync replaces (#2476), its shoot-out kept: each with every
+   * period it now has, none to clear them. A Game left out keeps its periods.
+   */
+  periods: readonly GamePeriodScoresWrite[];
 }
 
 /** Repository port for the Games of an event's matches (#2007) and their provider ids. */

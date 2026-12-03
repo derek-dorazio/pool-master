@@ -10,6 +10,7 @@ import type {
 import {
   ProviderSyncFindingStatus,
   type ProviderSyncFinding,
+  type ProviderSyncFindingKind,
   type ProviderSyncFindingOpened,
   type ProviderSyncFindingRaise,
   type ProviderSyncFindingSeverity,
@@ -46,6 +47,15 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
         if (attempt >= RAISE_TRIES || !isUniqueViolation(error)) throw error;
       }
     }
+  }
+
+  async findWaivedValues({ kind, sportEventId, providerId, providerValues }: { kind: ProviderSyncFindingKind; sportEventId: string; providerId: string; providerValues: readonly string[] }): Promise<Set<string>> {
+    if (providerValues.length === 0) return new Set();
+    const rows = await this.prisma.providerSyncFinding.findMany({
+      where: { kind, sportEventId, providerId, providerValue: { in: [...providerValues] }, status: ProviderSyncFindingStatus.WAIVED },
+      select: { providerValue: true },
+    });
+    return new Set(rows.flatMap((row) => (row.providerValue === null ? [] : [row.providerValue])));
   }
 
   async resolveOpen(filter: ProviderSyncFindingResolveFilter, resolvedAt: Date): Promise<number> {

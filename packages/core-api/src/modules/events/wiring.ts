@@ -192,7 +192,7 @@ export function createGameScoreWriterDeps(
   providerId: string,
   domainEvents: Pick<DomainEvents, 'collect'>,
   contestActivation: Pick<EventLifecycleService, 'activateContestsPastCutoff'>,
-  findings: Pick<ProviderSyncFindingService, 'raise'>,
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'waivedValuesOfSource'>,
   logger?: FastifyBaseLogger,
 ): GameScoreWriterDeps {
   return {
@@ -202,6 +202,8 @@ export function createGameScoreWriterDeps(
     eventParticipants: new PrismaSportEventParticipantRepository(prisma),
     mappings: new PrismaParticipantProviderMappingRepository(prisma),
     results: createMatchResultService(prisma, domainEvents, contestActivation, findings, logger),
+    findings,
+    settledSlots: createSettledSlotCorrections(prisma, findings, logger),
     domainEvents,
     logger,
   };

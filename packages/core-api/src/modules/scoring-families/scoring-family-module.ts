@@ -41,8 +41,11 @@ export interface LiveScoreWriteDeps {
    * with its "Contest is live" email, as an admin's does (#1954).
    */
   contestActivation: Pick<EventLifecycleService, 'activateContestsPastCutoff'>;
-  /** Where a write raises what a root admin must look at: a result corrected after its slot completed (18.B). */
-  findings: Pick<ProviderSyncFindingService, 'raise'>;
+  /**
+   * Where a write raises what a root admin must look at: a result corrected after its slot
+   * completed (18.B); and which of a game's findings a root admin waived (#2476).
+   */
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'waivedValuesOfSource'>;
   logger?: FastifyBaseLogger;
 }
 

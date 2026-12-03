@@ -302,6 +302,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
       providerCode: 'BALLDONTLIE',
       created: [{ id: randomUUID(), sportEventId: event.id, sportEventRoundMatchId: first.id, sportEventSlotId: gameOne.sportEventSlotId, gameNumber: 2, isNeutralSite: false }],
       mapped: [], moved: [], scores: [],
+      periods: [],
     });
     await repos().matches.update(first.id, { isNeutralSite: false });
 

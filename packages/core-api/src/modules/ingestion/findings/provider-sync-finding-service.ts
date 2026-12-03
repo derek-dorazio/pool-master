@@ -406,6 +406,26 @@ export class ProviderSyncFindingService {
   }
 
   /**
+   * The provider values of an event's WAIVED findings of the kind against a Provider (named by its
+   * source id), among those given (#2476): none for a source with no Provider row.
+   */
+  async waivedValuesOfSource(providerSourceId: string, input: { kind: ProviderSyncFindingKind; sportEventId: string; providerValues: readonly string[] }): Promise<Set<string>> {
+    const provider = this.providerOfSourceId(providerSourceId);
+    if (provider === undefined) return new Set();
+    return this.deps.repository.findWaivedValues({ ...input, providerId: provider.id });
+  }
+
+  /**
+   * An event's OPEN findings of the kind against a Provider (named by its source id) about these
+   * provider values resolve (#2476): the subjects a sync found fixed. Returns how many did.
+   */
+  async resolveOfEventValuesOfSource(providerSourceId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportEventId: string; providerValues: readonly string[] }): Promise<number> {
+    const provider = this.providerOfSourceId(providerSourceId);
+    if (provider === undefined || input.providerValues.length === 0) return 0;
+    return this.deps.repository.resolveOpen({ ...input, providerId: provider.id }, this.now());
+  }
+
+  /**
    * A league's OPEN findings of the kind against a Provider (named by its source id) about one of
    * `subjects`' events and provider values, but naming another participant than that subject
    * does, resolve in one statement (#2388): the subject raised now replaces them. Returns how

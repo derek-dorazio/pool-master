@@ -150,7 +150,7 @@ describe('ProviderGameSlateService', () => {
     await store.gameRepo().applySync({
       providerCode: 'BALLDONTLIE',
       created: [{ id: 'game-two', sportEventId: event.id, sportEventRoundMatchId: first.id, sportEventSlotId: gameOne.sportEventSlotId, gameNumber: 2, isNeutralSite: gameOne.isNeutralSite }],
-      mapped: [], moved: [], scores: [],
+      mapped: [], moved: [], scores: [], periods: [],
     });
 
     await expect(service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: WEEK }))
