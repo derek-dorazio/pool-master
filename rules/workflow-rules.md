@@ -216,6 +216,25 @@ not tell what was being asked, and each answer moved further from the settled de
   raised, not bridged*); a logic issue in the code. None of them is
   fixed by changing the model unless the question shows, as its own Model issue, that the
   model is wrong.
+- **Search the decision record before asking.** A question goes to the owner only after a
+  search shows the owner has not already answered it. In one planning round, questions about
+  squares on NBA play-in games and on soccer went to the owner when the record already said
+  squares run on football and the March Madness final only, never on series, soccer or
+  hockey (see `docs/CONTEST-TEMPLATE-GUIDELINES.md` for the rule itself; this list is only an
+  illustration). Search, at the least:
+  - `docs/CONTEST-TEMPLATE-GUIDELINES.md` (which contest types each league offers, and why);
+  - the `///` comments in `schema.prisma` for every table the question touches;
+  - `docs/adr/`;
+  - the `rules/` section for the layer;
+  - the bodies **and comments** of the epic, the slice ticket and every ticket they link
+    (`gh api -X GET search/issues -f q='repo:<repo> is:issue <terms>'`), and the discussions of
+    the PRs that implemented them (`is:pr`), where some decisions were settled in review.
+
+  The question then says what was searched. A plan or review that finds the record answers it
+  writes the answer into the plan with its source instead of asking. Where the record says one
+  thing and the data or code another (a template removed but its slot flag still set), that
+  mismatch is a finding, not a question. A pre-review checks each question for this before it
+  reaches the owner.
 - **The escalation format.** A question escalated to the owner gives, in this order:
   **Ticket** (the issue number), **Kind**, **Description** (what the ticket does), **Issue**
   (the one problem), **Options**, and **Recommendation and rationale**. Work that does not

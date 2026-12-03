@@ -1,10 +1,9 @@
-import { formatContestTypeName } from '@poolmaster/shared/domain';
 import type { PerpetualTrophyDto, PerpetualTrophyPlateDto } from '@/lib/api';
 import { joinNames } from './cup-view';
 
-/** A perpetual trophy's name, from what it is run on and its way of picking: "Super Bowl Squares". */
-export function perpetualTrophyName(trophy: Pick<PerpetualTrophyDto, 'name' | 'contestType'>): string {
-  return `${trophy.name} ${formatContestTypeName(trophy.contestType)}`;
+/** A trophy's key on screen, from its typed ids (#2024): its template and, for a ONE_SLOT trophy, its slots. */
+export function perpetualTrophyKey(trophy: Pick<PerpetualTrophyDto, 'templateId' | 'slotDefinitionIds'>): string {
+  return [trophy.templateId, ...trophy.slotDefinitionIds].join('-');
 }
 
 /**
@@ -12,7 +11,7 @@ export function perpetualTrophyName(trophy: Pick<PerpetualTrophyDto, 'name' | 'c
  * trophies of a shared name tell apart: "2026 US Open Bracket (ATP)".
  */
 export function describeWonPlate({ trophy, plate }: WonPlate): string {
-  return `${plate.year} ${perpetualTrophyName(trophy)} (${trophy.sportLeagueName})`;
+  return `${plate.seasonName} ${trophy.name} (${trophy.sportLeagueName})`;
 }
 
 /** Who a plate names: "Gimme Putts", "Gimme Putts and Fore Play", or "No result" when nobody placed. */
@@ -26,7 +25,7 @@ export interface WonPlate {
   plate: PerpetualTrophyPlateDto;
 }
 
-/** The plates a squad's name is on, newest year first, then by trophy. */
+/** The plates a squad's name is on, newest Season first, then by trophy. */
 export function platesWonBy(trophies: PerpetualTrophyDto[], squadId: string): WonPlate[] {
   return trophies
     .flatMap((trophy) => trophy.plates

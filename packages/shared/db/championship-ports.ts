@@ -1,4 +1,4 @@
-import type { ChampionshipCalendarInput, ContestSquadFinish, LeagueYearReview, ContestType, SettledContestSquadFinish } from '../domain';
+import type { ChampionshipCalendarInput, ContestSquadFinish, LeagueYearReview, ContestType, SettledContestSquadFinish, TemplateCoverageMode } from '../domain';
 
 /** A contest that went final, as a year's contest list names it (#837). */
 export interface FinalContest {
@@ -20,27 +20,41 @@ export interface FinalContest {
  */
 export type FinalContestFilter = { championshipYear: number; finishedSince?: Date } | { contestIds: readonly string[] };
 
-/**
- * A final contest of exactly one event (#874): what a perpetual trophy is built from. Until #2024
- * a trophy is keyed by the slot definitions the event covers (#2010): each Season has a slot of
- * each, so the same definitions and contest type again is the same contest run again.
- */
-export interface SeriesContest {
+/** A slot definition a contest covers, as its perpetual trophy is keyed and named by (#2024). */
+export interface TrophySlotDefinition {
   id: string;
+  /** The league's proper name for the slot, such as "Masters"; null when it has none. */
+  name: string | null;
+  /** `SportLeagueCompetitionSlot.awardsTrophy`: whether winning the slot wins a trophy. */
+  awardsTrophy: boolean;
+}
+
+/**
+ * A completed contest made from a template (#874, #2024): what a perpetual trophy is built from. A
+ * contest with no template is left out, as it gives no trophy.
+ */
+export interface TrophyContest {
+  id: string;
+  templateId: string;
+  /** The template's name, such as "Tiered Picks". */
+  templateName: string;
+  coverageMode: TemplateCoverageMode;
   contestType: ContestType;
-  /** The slot definitions of the event's Season slots, in play order; empty for an event with none. */
-  slotDefinitionIds: string[];
-  /** The event's name, such as "Masters Tournament 2026". */
-  eventName: string;
-  /** The league's proper name for the first of those definitions, such as "Masters"; null when it has none. */
-  slotName: string | null;
+  /** The definitions of the Season slots it covers, each once, in play order. */
+  slotDefinitions: TrophySlotDefinition[];
+  /** The event on its covered slots when there is exactly one, such as "Masters Tournament 2026"; else null. */
+  eventName: string | null;
+  sportLeagueId: string;
   sportLeagueName: string;
-  /** The year the edition's Season is named for: the 2026 Masters. */
-  championshipYear: number;
+  /** Its Season: the id, the name ("2025-26") and the championship year that orders a sport league's Seasons. */
+  season: { id: string; name: string; championshipYear: number };
+  /**
+   * The Season before its own in its sport league's order: the one with the next lower
+   * championship year (set by migration), so a skipped Season is no gap. Null for the first.
+   */
+  previousSeasonId: string | null;
   /** When it went final; null for a contest completed before the time was kept. */
   completedAt: Date | null;
-  /** The event's games, counted: how many, over how many rounds, and how many send their winner on. */
-  games: { count: number; roundCount: number; sendingWinnerOn: number };
 }
 
 /** Each squad's finish in a settled contest (#863, #2022), written at settlement and read by league and year. */
@@ -68,8 +82,8 @@ export interface ChampionshipRepository {
   countContestEntries(contestIds: readonly string[]): Promise<ReadonlyMap<string, number>>;
   /** The contests named that the squad has an entry in, placed or not (#2022: a team's Past contests), each once. */
   findEnteredContestIds(squadId: string, contestIds: readonly string[]): Promise<string[]>;
-  /** The league's completed contests of exactly one event, with the slot definitions it covers (#874, #2010). */
-  findSeriesContests(leagueId: string): Promise<SeriesContest[]>;
+  /** The league's completed contests made from a template, with what keys and names their perpetual trophies (#874, #2024). */
+  findTrophyContests(leagueId: string): Promise<TrophyContest[]>;
 }
 
 /** Whether a league's year in review was sent (#872 slice 4). */

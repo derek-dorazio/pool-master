@@ -107,13 +107,21 @@ describe('rankRecords', () => {
   });
 
   describe('repeat winner', () => {
-    /** A perpetual trophy with a plate per `[year, contestId, winners]`, newest first as the trophy keeps them. */
-    const trophy = (plates: Array<[number, string, string[]]>): PerpetualTrophy => ({
-      trophyId: 'masters',
-      name: 'Masters Tournament',
+    /**
+     * A perpetual trophy with a plate per `[year, contestId, winners]`, newest first as the trophy
+     * keeps them; each Season's previous one is the year before unless `previous` names another.
+     */
+    const trophy = (plates: Array<[number, string, string[]]>, previous: Record<number, number | null> = {}): PerpetualTrophy => ({
+      templateId: 'masters-tiered',
+      slotDefinitionIds: ['masters'],
+      name: 'Masters Tiered',
+      templateName: 'Tiered majors pool',
       sportLeagueName: 'PGA Tour',
       contestType: ContestType.TIERED,
-      plates: plates.map(([year, contestId, winnerSquadIds]) => ({ year, contestId, winnerSquadIds })),
+      plates: plates.map(([year, contestId, winnerSquadIds]) => {
+        const previousYear = year in previous ? previous[year] ?? null : year - 1;
+        return { seasonId: `s-${String(year)}`, seasonName: String(year), year, previousSeasonId: previousYear === null ? null : `s-${String(previousYear)}`, contestIds: [contestId], winnerSquadIds };
+      }),
     });
     const repeat = (trophies: PerpetualTrophy[]) => record(rankRecords([], [], trophies, { hallOfLame: false }), RecordType.REPEAT_WINNER);
 
@@ -133,11 +141,18 @@ describe('rankRecords', () => {
     it('breaks a run on a year the league did not run the contest, and keeps wins of different trophies apart', () => {
       const best = repeat([
         trophy([[2026, 'masters-2026', ['eagles']], [2024, 'masters-2024', ['eagles']]]),
-        { ...trophy([[2026, 'bowl-2026', ['birdies']], [2025, 'bowl-2025', ['birdies']]]), trophyId: 'super-bowl', contestType: ContestType.SQUARES },
-        { ...trophy([[2025, 'open-2025', ['eagles']]]), trophyId: 'us-open' },
+        { ...trophy([[2026, 'bowl-2026', ['birdies']], [2025, 'bowl-2025', ['birdies']]]), templateId: 'super-bowl-squares', contestType: ContestType.SQUARES },
+        { ...trophy([[2025, 'open-2025', ['eagles']]]), slotDefinitionIds: ['us-open'] },
       ]);
 
       expect(stand(best?.best)).toEqual([2, [['birdies', 2026, 'bowl-2026']]]);
+    });
+
+    it('counts a run across a Season that was never held, since the Season before it in the sport league\'s order is the one two years back', () => {
+      // No 2020 Season: 2021's previous Season is 2019's.
+      const best = repeat([trophy([[2021, 'masters-2021', ['eagles']], [2019, 'masters-2019', ['eagles']]], { 2021: 2019 })]);
+
+      expect(stand(best?.best)).toEqual([2, [['eagles', 2021, 'masters-2021']]]);
     });
 
     it('holds no record for a trophy nobody has won twice in a row', () => {
