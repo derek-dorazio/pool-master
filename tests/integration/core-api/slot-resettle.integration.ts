@@ -191,7 +191,7 @@ describe('the Re-settle repository on rows that are not there', () => {
   });
 });
 
-/** A season of two weeks with `contests` contests covering week 1, for the Re-settle preview's cost. */
+/** A season of two weeks, week 1 played, with `contests` contests covering week 1, for the Re-settle preview's cost. */
 async function seedContestsOnSlot(contests: number) {
   const season = await seedSeasonOfTwoWeeks();
   const prisma = getPrisma();
@@ -202,8 +202,11 @@ async function seedContestsOnSlot(contests: number) {
       data: { leagueId: league.leagueId, ...(await contestOnEvents(prisma, [season.event.id])), name: `Another pool ${String(index)}`, status: ContestStatus.OPEN, contestType: season.contest.contestType },
     });
   }
+  const seasonSlotId = expectDefined(season.contest.coveredSlots[0]).seasonSlotId;
+  // Week 1 played: a slot still being played offers only its Final squares contests (#2019).
+  await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { status: 'COMPLETED' } });
   const admin = await createTestUser({ displayName: `Re-settle Preview Admin ${String(contests)}`, isRootAdmin: true });
-  return { eventId: season.event.id, seasonSlotId: expectDefined(season.contest.coveredSlots[0]).seasonSlotId, admin };
+  return { eventId: season.event.id, seasonSlotId, admin };
 }
 
 describe('the Re-settle preview costs the same statements for 2 contests as for 20', () => {

@@ -198,8 +198,8 @@ export async function writeGameScores(
   });
   const scores = scored.map((each) => each.write);
   const periods = await gamePeriods(deps, sportEventId, placed, sidesOf, teamsOf);
-  // A decided Game's periods changing changes a settled slot's play (18.B), raised before the write.
-  await deps.settledSlots.raiseIfSettled(sportEventId, periods.decided.map(({ match }) => match.slot.seasonSlotId));
+  // A decided Game's periods changing may move a settled squares contest's box (#2019), raised before the write.
+  await deps.settledSlots.raiseIfSettled(sportEventId, [], periods.decided.map(({ gameId, match }) => ({ id: gameId, seasonSlotId: match.slot.seasonSlotId })));
   const decidedAt = deps.now?.() ?? new Date();
   // A Game made in a slot, or moved out of one, changes the games its event's slots choose their tiebreaker games from.
   // A Game moved out of an event voids the picks on it there (#2016). A decided Game's periods
@@ -209,7 +209,10 @@ export async function writeGameScores(
       .map((changedEventId) => deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_GAMES_CHANGED, sportEventId: changedEventId })),
     ...[...placement.movedFromEventIds]
       .map((movedFromEventId) => deps.domainEvents.collect({ type: DomainEventType.GAMES_POSTPONED_OR_MOVED, sportEventId: movedFromEventId })),
-    ...periods.decided.map(({ match }) => deps.domainEvents.collect({ type: DomainEventType.GAME_DECIDED, sportEventId, sportEventRoundMatchId: match.id, decidedAt })),
+    ...periods.decided.flatMap(({ gameId, match }) => [
+      deps.domainEvents.collect({ type: DomainEventType.GAME_DECIDED, sportEventId, sportEventRoundMatchId: match.id, decidedAt }),
+      deps.domainEvents.collect({ type: DomainEventType.MATCH_GAME_DECIDED, sportEventId, sportEventRoundMatchGameId: gameId, decidedAt }),
+    ]),
   ]));
   await deps.games.applySync({ providerCode, created: placement.created, mapped: placement.mapped, moved: placement.moved, scores, periods: periods.writes }, gamesChanged.jobs);
   gamesChanged.queued();

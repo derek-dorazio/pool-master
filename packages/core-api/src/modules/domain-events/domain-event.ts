@@ -34,6 +34,13 @@ export const DomainEventType = {
    */
   GAME_DECIDED: 'GAME_DECIDED',
   /**
+   * One Game of a match was decided (#2019): it was completed or cancelled, or a score came after it
+   * was completed. Said by the match result write, an admin's or a provider's alike, for a single
+   * game's one Game, by its id, so what follows (the squares contests on it settling) never finds
+   * the Game by its place in the match. A series result says it for none: no series takes squares.
+   */
+  MATCH_GAME_DECIDED: 'MATCH_GAME_DECIDED',
+  /**
    * A contest entry's week of picks for one event moved status: submitted, or sent back to draft by
    * a change its picks no longer pass (`PredictionService`). A pick saved without moving it is not one.
    */
@@ -144,7 +151,16 @@ export interface GameDecided {
   sportEventId: string;
   /** The game, a `SportEventRoundMatch`. */
   sportEventRoundMatchId: string;
-  /** When it was decided: the moment its contests settle at. */
+  /** When it was decided. */
+  decidedAt: Date;
+}
+
+export interface MatchGameDecided {
+  type: typeof DomainEventType.MATCH_GAME_DECIDED;
+  sportEventId: string;
+  /** The Game decided, a `SportEventRoundMatchGame`. */
+  sportEventRoundMatchGameId: string;
+  /** When it was decided: the moment the squares contests on it settle at. */
   decidedAt: Date;
 }
 
@@ -325,7 +341,7 @@ export interface ContestResultsCorrected {
   resettleJobId: string;
 }
 
-export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | SeasonCompetitionStatusChanged | SeasonPhaseStatusChanged | SeasonSlotsRescheduled | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected;
+export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | SeasonCompetitionStatusChanged | SeasonPhaseStatusChanged | SeasonSlotsRescheduled | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected;
 
 /** The member of `DomainEvent` whose type is `T`. */
 export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { type: T }>;

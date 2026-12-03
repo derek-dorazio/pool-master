@@ -1,5 +1,4 @@
 import {
-  MatchStatus,
   PeriodUnit,
   SQUARES_GRID_SIZE,
   assertNever,
@@ -9,16 +8,13 @@ import { displayString, type DisplayForm } from '@poolmaster/shared/display-stri
 import type {
   SlotPeriodsDto,
   SportEventRoundMatchDto,
+  SportEventRoundMatchGameDto,
   SportEventParticipantDto,
   SquaresBoardResponse,
   SquaresBoxDto,
   SquaresWinnerDto,
 } from '@/lib/api';
-import { billedSides, gameOne, regulationPeriodScores, sideOn } from '@/lib/match-sides';
-
-/** The side down the grid's rows and the side across its columns, as the board's contract places them. */
-const SQUARES_ROW_SIDE = 1;
-const SQUARES_COLUMN_SIDE = 2;
+import { billedSides } from '@/lib/match-sides';
 
 /** The grid's positions, top to bottom and left to right. */
 export const SQUARES_POSITIONS = Array.from({ length: SQUARES_GRID_SIZE }, (_, index) => index);
@@ -124,97 +120,12 @@ export function teamNamesById(field: readonly SportEventParticipantDto[]): Reado
   return new Map(field.map((row) => [row.id, row.participant.name]));
 }
 
-/** A side's points in each period and in all, for the score-by-quarter table (#1758). */
-export type SquaresPeriodScoreLine = {
-  /** Each period's points, first to last; null for a period not started. The last includes overtime. */
-  periods: (number | null)[];
-  /** The score so far; null before kickoff. */
-  total: number | null;
-};
-
-/** The score by period (#1758): each side's points in each period, the period being played, and the totals. */
-export type SquaresScoreByPeriod = {
-  /** Each period's short name: Q1 to Q4, H1 and H2, or P1 to P3. */
-  periodNames: string[];
-  /** The side down the rows. */
-  row: SquaresPeriodScoreLine;
-  /** The side across the columns. */
-  column: SquaresPeriodScoreLine;
-  /** The period being played while the game is live; null before kickoff and once it is over. */
-  livePeriodNumber: number | null;
-};
-
-/** The period being played: the one after the last whose score is in, while the game is live. */
-function livePeriodNumber(game: SportEventRoundMatchDto, periods: SlotPeriodsDto) {
-  return game.status === MatchStatus.IN_PROGRESS
-    ? Math.min(regulationPeriodScores(gameOne(game), SQUARES_ROW_SIDE).size + 1, periods.count)
-    : null;
+/** The Game the board is played on: its match's Game the board names by id (#2019). */
+export function squaresBoardGame(board: Pick<SquaresBoardResponse, 'game' | 'sportEventRoundMatchGameId'>): SportEventRoundMatchGameDto | undefined {
+  return board.game.games.find((game) => game.id === board.sportEventRoundMatchGameId);
 }
 
-/** A side's score in the game now, or null before kickoff. */
-function scoreNowOf(game: SportEventRoundMatchDto, sideNumber: number) {
-  return sideOn(game, sideNumber)?.score ?? null;
-}
-
-/**
- * The game's score by period (#1758), from the score at each period's end and the game's score
- * now: a period's points are its end score less the one before, the period being played counts
- * from the score now, and the last period runs to the final score, overtime included. Before
- * kickoff every period and total is null.
- */
-export function squaresScoreByPeriod(game: SportEventRoundMatchDto, periods: SlotPeriodsDto): SquaresScoreByPeriod {
-  const { count } = periods;
-  const live = livePeriodNumber(game, periods);
-  const line = (sideNumber: number): SquaresPeriodScoreLine => {
-    const scoreNow = scoreNowOf(game, sideNumber);
-    const endScores = regulationPeriodScores(gameOne(game), sideNumber);
-    // The score at the end of each period: the recorded one, else the score now for the live or last period.
-    const endOf = (periodNumber: number) => {
-      const recorded = endScores.get(periodNumber);
-      if (recorded !== undefined) {
-        return recorded;
-      }
-      const runsToScoreNow = periodNumber === live || (periodNumber === count && game.status === MatchStatus.COMPLETED);
-      return runsToScoreNow ? scoreNow : null;
-    };
-    const sidePeriods = Array.from({ length: count }, (_, index) => {
-      const end = endOf(index + 1);
-      const before = index === 0 ? 0 : endOf(index);
-      return end === null || before === null ? null : end - before;
-    });
-    const lastRecorded = Math.max(0, ...endScores.keys());
-    return { periods: sidePeriods, total: scoreNow ?? endScores.get(lastRecorded) ?? null };
-  };
-  return {
-    periodNames: Array.from({ length: count }, (_, index) => periodShortName(index + 1, periods)),
-    row: line(SQUARES_ROW_SIDE),
-    column: line(SQUARES_COLUMN_SIDE),
-    livePeriodNumber: live,
-  };
-}
-
-/** The box winning the period being played, by the score now (#1758). */
-export type SquaresLiveBox = {
-  periodNumber: number;
-  rowIndex: number;
-  columnIndex: number;
-};
-
-/**
- * The box that would win the period being played if it ended now (#1758): the row of the row
- * side's score's last digit and the column of the column side's. Null unless the digits are drawn and the
- * game is live with a score.
- */
-export function squaresLiveBox(board: Pick<SquaresBoardResponse, 'digits' | 'game' | 'periods'>): SquaresLiveBox | null {
-  const periodNumber = livePeriodNumber(board.game, board.periods);
-  const rowScore = scoreNowOf(board.game, SQUARES_ROW_SIDE);
-  const columnScore = scoreNowOf(board.game, SQUARES_COLUMN_SIDE);
-  if (periodNumber === null || board.digits === null || rowScore === null || columnScore === null) {
-    return null;
-  }
-  return {
-    periodNumber,
-    rowIndex: board.digits.rowDigits.indexOf(rowScore % 10),
-    columnIndex: board.digits.columnDigits.indexOf(columnScore % 10),
-  };
+/** Each period's short name, first to last, for the score-by-period table's heads: Q1 to Q4, H1 and H2, or P1 to P3. */
+export function squaresPeriodNames(periods: SlotPeriodsDto): string[] {
+  return Array.from({ length: periods.count }, (_, index) => periodShortName(index + 1, periods));
 }

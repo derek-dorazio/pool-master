@@ -1228,7 +1228,7 @@ describe('Seeded template coverage (#2010)', () => {
     expect(withoutSlots).toEqual([]);
   });
 
-  it("maps the NFL's templates to its slots: pick'em one week, survivor from a week on, a bracket and the roster pools across the postseason, squares on any one game slot", async () => {
+  it("maps the NFL's templates to its slots: pick'em one week, survivor from a week on, a bracket and the roster pools across the postseason, squares on any one postseason game slot", async () => {
     const nfl = await getPrisma().sportLeague.findFirstOrThrow({ where: { name: 'NFL' } });
     const coverage = Object.fromEntries((await templates())
       .filter((template) => template.sportLeagueId === nfl.id)
@@ -1241,7 +1241,7 @@ describe('Seeded template coverage (#2010)', () => {
       'nfl-bracket-doubling': [TemplateCoverageMode.ALL_LISTED, [LeaguePhase.POSTSEASON]],
       'nfl-tiered-pick-3': [TemplateCoverageMode.ALL_LISTED, [LeaguePhase.POSTSEASON]],
       'nfl-budget-pick-3': [TemplateCoverageMode.ALL_LISTED, [LeaguePhase.POSTSEASON]],
-      'nfl-squares': [TemplateCoverageMode.ONE_SLOT, [LeaguePhase.POSTSEASON, LeaguePhase.REGULAR]],
+      'nfl-squares': [TemplateCoverageMode.ONE_SLOT, [LeaguePhase.POSTSEASON]],
     });
   });
 

@@ -150,6 +150,11 @@ async function mapGameOne(sportEventId: string, roundNumber: number, matchNumber
   await prisma.sportEventRoundMatchGameProviderMapping.create({ data: { sportEventRoundMatchGameId: game.id, providerId: provider.id, externalId: providerGameId } });
 }
 
+/** The id of a match's Game 1, the Game a squares contest on that match is played on here. */
+async function gameOneId(sportEventRoundMatchId: string): Promise<string> {
+  return (await squaresGameCreate(getPrisma(), sportEventRoundMatchId)).create.sportEventRoundMatchGameId;
+}
+
 /** Takes every provider id off the event's Games, as before any sync mapped them. */
 function unmapGames(sportEventId: string) {
   return getPrisma().sportEventRoundMatchGameProviderMapping.deleteMany({ where: { game: { sportEventId } } });
@@ -278,7 +283,7 @@ describe('game scores from a provider', () => {
     const jobs = await getPrisma().backgroundJob.findMany({ where: { type: { in: [BackgroundJobType.CONTEST_STARTED_EMAILS, BackgroundJobType.SETTLE_GAME_CONTESTS] } }, select: { type: true, payload: true } });
     expect(jobs).toEqual(expect.arrayContaining([
       { type: BackgroundJobType.CONTEST_STARTED_EMAILS, payload: expect.objectContaining({ contestId, sportEventId: event.id }) },
-      { type: BackgroundJobType.SETTLE_GAME_CONTESTS, payload: expect.objectContaining({ sportEventId: event.id, sportEventRoundMatchId: expectDefined(game, 'g1').id }) },
+      { type: BackgroundJobType.SETTLE_GAME_CONTESTS, payload: expect.objectContaining({ sportEventId: event.id, sportEventRoundMatchGameId: await gameOneId(expectDefined(game, 'g1').id) }) },
     ]));
     expect(jobs).toHaveLength(2);
   });
@@ -802,17 +807,18 @@ describe('period scores from the feed (#2476)', () => {
     const prisma = getPrisma();
     const [{ status }, winners] = await Promise.all([
       prisma.contest.findUniqueOrThrow({ where: { id: contestId }, select: { status: true } }),
-      prisma.contestSquaresWinner.findMany({ where: { contestId }, select: { periodNumber: true, homeScore: true, awayScore: true }, orderBy: { periodNumber: 'asc' } }),
+      prisma.contestSquaresWinner.findMany({ where: { contestId }, select: { periodNumber: true, isFinal: true, rowIndex: true, columnIndex: true }, orderBy: { periodNumber: 'asc' } }),
     ]);
     return { status, winners };
   }
 
   // Running totals at the end of each quarter, the last the final score: home 7, 10, 24, 30; away 0, 10, 17, 27.
+  // Each winner is a box (#2019): its row the away side's (side 1) last digit, its column the home side's, the digits drawn in order.
   const QUARTER_WINNERS = [
-    { periodNumber: 1, homeScore: 7, awayScore: 0 },
-    { periodNumber: 2, homeScore: 10, awayScore: 10 },
-    { periodNumber: 3, homeScore: 24, awayScore: 17 },
-    { periodNumber: 4, homeScore: 30, awayScore: 27 },
+    { periodNumber: 1, isFinal: false, rowIndex: 0, columnIndex: 7 },
+    { periodNumber: 2, isFinal: false, rowIndex: 0, columnIndex: 0 },
+    { periodNumber: 3, isFinal: false, rowIndex: 7, columnIndex: 4 },
+    { periodNumber: 4, isFinal: true, rowIndex: 7, columnIndex: 0 },
   ];
 
   // Side 2 is the home side (Duke), side 1 the away side (Houston).

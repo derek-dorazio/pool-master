@@ -887,14 +887,14 @@ describe('writeGameScores: a game\'s periods from the feed (#2476)', () => {
     expect(periodsOf(unperiodized.applySync)).toEqual([]);
   });
 
-  it('treats periods arriving on a Game already decided as the game deciding again, and checks the slot for a settled result first', async () => {
+  it('treats periods arriving on a Game already decided as that Game deciding again, settling its squares contests, and first checks for a settled squares contest on the Game', async () => {
     const [m1, ...rest] = quartered();
     const decided = { ...m1, status: MatchStatus.COMPLETED, games: m1.games.map((stored) => ({ ...stored, status: MatchStatus.COMPLETED })) };
     const { deps, applySync, raiseIfSettled } = writer([decided, ...rest]);
 
     await writeGameScores(deps, EVENT, [final(QUARTER_POINTS)]);
 
-    expect(raiseIfSettled).toHaveBeenCalledWith(EVENT_ID, [decided.slot.seasonSlotId]);
+    expect(raiseIfSettled).toHaveBeenCalledWith(EVENT_ID, [], [{ id: 'm1-g1', seasonSlotId: decided.slot.seasonSlotId }]);
     expect(applySync.mock.calls[0][1]).toEqual(expect.arrayContaining([expect.objectContaining({ type: BackgroundJobType.SETTLE_GAME_CONTESTS })]));
   });
 });

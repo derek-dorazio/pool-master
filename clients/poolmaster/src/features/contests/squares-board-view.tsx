@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { ContestStatus, MatchStatus } from '@poolmaster/shared/domain';
+import { ContestStatus } from '@poolmaster/shared/domain';
 import {
   claimSquaresBox,
   clearSquaresBox,
@@ -26,7 +26,7 @@ import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { MineMarker } from './mine-marker';
-import { formatClaimedCount, formatGridTaken, squaresMomentRows, squaresScoreByPeriod } from './squares-board';
+import { formatClaimedCount, formatGridTaken, squaresBoardGame, squaresMomentRows, squaresPeriodNames } from './squares-board';
 import { SquaresScoreTable } from './squares-score-table';
 import { SquaresGrid, type SquaresBoxAction } from './squares-grid';
 import { useSquaresBoardQuery } from './use-squares-board';
@@ -152,7 +152,7 @@ export function SquaresBoardView({
     : myEntryId;
   const boxCountOf = (contestEntryId: string) => board.boxes.filter((box) => box.contestEntryId === contestEntryId).length;
   const myBoxCount = claimingEntryId === null ? 0 : boxCountOf(claimingEntryId);
-  const isOver = board.contestStatus === ContestStatus.COMPLETED || board.game.status === MatchStatus.COMPLETED;
+  const isOver = board.contestStatus === ContestStatus.COMPLETED || squaresBoardGame(board)?.isFinal === true;
   const homeTeam = board.columnTeamName ?? 'Home team';
   const awayTeam = board.rowTeamName ?? 'Away team';
   // A winning box's entry's team, for the winner's (i) (#1564).
@@ -189,7 +189,7 @@ export function SquaresBoardView({
               label: 'Score',
               value: 'score',
               testId: 'squares-tab-score',
-              content: <SquaresScoreTable rowTeamName={awayTeam} columnTeamName={homeTeam} score={squaresScoreByPeriod(board.game, board.periods)} />,
+              content: <SquaresScoreTable rowTeamName={awayTeam} columnTeamName={homeTeam} periodNames={squaresPeriodNames(board.periods)} score={board.scoreLines} />,
             },
             {
               label: 'Winners',
@@ -199,6 +199,7 @@ export function SquaresBoardView({
                 <SquaresWinners
                   rowTeamName={awayTeam}
                   columnTeamName={homeTeam}
+                  digits={board.digits}
                   leagueCode={leagueCode}
                   leagueId={contest.leagueId}
                   moments={squaresMomentRows(board)}

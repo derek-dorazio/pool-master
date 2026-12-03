@@ -419,7 +419,11 @@
     "trophyId": "#2024 (20d): a trophy is keyed by templateId and slotDefinitionIds",
     "perpetualTrophyName": "#2024 (20d): the trophy's name from the API",
     "SeriesContest": "#2024 (20d): TrophyContest",
-    "findSeriesContests": "#2024 (20d): findTrophyContests"
+    "findSeriesContests": "#2024 (20d): findTrophyContests",
+    "squaresScoreByPeriod": "#2019 (18c): SquaresBoardDto.scoreLines, read from the Game by the API",
+    "SquaresScoreByPeriod": "#2019 (18c): SquaresScoreLinesDto",
+    "SquaresPeriodScoreLine": "#2019 (18c): SquaresScoreLineDto",
+    "regulationPeriodScores": "#2019 (18c): squaresScoringMoments / squaresScoreLines in the shared domain"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -525,8 +529,8 @@
   "homeSpread": 0,
   "predictedHome": 0,
   "predictedAway": 0,
-  "MatchSide": 21,
-  "sideNumberOfMatchSide": 10,
+  "MatchSide": 16,
+  "sideNumberOfMatchSide": 5,
   "matchSideOfSideNumber": 0,
   "teamOnMatchSide": 0,
   "SportEventParticipantRound": 0,
@@ -839,5 +843,9 @@
   "trophyId": 0,
   "perpetualTrophyName": 0,
   "SeriesContest": 0,
-  "findSeriesContests": 0
+  "findSeriesContests": 0,
+  "squaresScoreByPeriod": 0,
+  "SquaresScoreByPeriod": 0,
+  "SquaresPeriodScoreLine": 0,
+  "regulationPeriodScores": 0
 }

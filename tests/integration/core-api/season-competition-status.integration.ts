@@ -90,7 +90,7 @@ async function season() {
       data: {
         sportLeagueId, sportLeagueCompetitionId: competitionId, key: `${slotKind}_${String(definitionCount)}`, slotKind,
         weekNumber: slotKind === SlotKind.WEEK ? definitionCount : null,
-        awardsTrophy: false, squaresEligible: true, isNeutralSite: false, seriesFormat: 'SINGLE_GAME', seriesGames: 1, pairing: 'FIXED', matchFormat, canEndTied: false,
+        awardsTrophy: false, squaresEligible: slotKind !== SlotKind.WEEK, isNeutralSite: false, seriesFormat: 'SINGLE_GAME', seriesGames: 1, pairing: 'FIXED', matchFormat, canEndTied: false,
       },
       select: { id: true },
     });

@@ -2959,8 +2959,8 @@ model ContestEntrySquare {
   @@map("contest_entry_squares")
 }
 
-/// A squares contest's digits (#711): 0 to 9 shuffled once for the rows (the away team) and once
-/// for the columns (the home team), replayable from the seed. Its existence closes claiming, as a
+/// A squares contest's digits (#711): 0 to 9 shuffled once for the rows (side 1) and once for the
+/// columns (side 2, #2019), replayable from the seed. Its existence closes claiming, as a
 /// random draw's closes entries; the unique key stops two presses drawing twice.
 /// Definitive for: a squares contest's digits.
 model ContestSquaresDraw {
@@ -2986,8 +2986,10 @@ model ContestSquaresDraw {
 }
 
 /// Each scoring moment's winning box, frozen when a squares contest settles (#711, design Q3.7),
-/// so a score correction after Final cannot move it. `periodNumber` runs 1 to the game's period
-/// count, the last being the final score, overtime included. No entry when nobody held the box.
+/// so a score correction after Final cannot move it: it raises a finding for a root admin's
+/// Re-settle (#2019). `periodNumber` runs 1 to the Game's period count, the last being the final
+/// score, overtime included, which `isFinal` names. The moment's score is the Game's, read from its
+/// period scores, never copied here. No entry when nobody held the box.
 /// Definitive for: a squares contest's settled winning box per scoring moment.
 model ContestSquaresWinner {
   id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -2995,10 +2997,9 @@ model ContestSquaresWinner {
   contestId      String   @map("contest_id") @db.Uuid
   /// Source: COMPUTED (squares settlement, from the Game's period scores and the digits). Write: SYNCED.
   periodNumber   Int      @map("period_number")
-  /// Source: COMPUTED (squares settlement, from the Game's period scores and the digits). Write: SYNCED.
-  homeScore      Int      @map("home_score")
-  /// Source: COMPUTED (squares settlement, from the Game's period scores and the digits). Write: SYNCED.
-  awayScore      Int      @map("away_score")
+  /// Whether the moment is the final score, overtime included, rather than a period's end.
+  /// Source: COMPUTED (squares settlement, from the Game's status and its slot's period count). Write: SYNCED.
+  isFinal        Boolean  @map("is_final")
   /// Source: COMPUTED (squares settlement, from the Game's period scores and the digits). Write: SYNCED.
   rowIndex       Int      @map("row_index")
   /// Source: COMPUTED (squares settlement, from the Game's period scores and the digits). Write: SYNCED.
@@ -4614,6 +4615,8 @@ model SportLeagueCompetitionSlot {
   /// Whether a squares pool can be played on the slot's games: single postseason games with period
   /// scores, as the owner's decision lists them (docs/CONTEST-TEMPLATE-GUIDELINES.md, Squares; #2476):
   /// the NFL's playoffs, college football's playoff, bowls and title games, and the March Madness final.
+  /// Database check: only on a SINGLE_GAME slot that is not a WEEK: never a series, a two-legged
+  /// tie or a regular-season week (#2019).
   /// Source: MIGRATION. Write: ONCE.
   squaresEligible          Boolean            @map("squares_eligible")
   /// Whether the slot's games are played at a neutral site, neither side at home (#2154): a Super
