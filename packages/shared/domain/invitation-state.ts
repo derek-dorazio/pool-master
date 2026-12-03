@@ -5,10 +5,10 @@
  * preview and accepting all read it from here, and the web app shows what the API answers.
  */
 import { assertNever } from './assert-never';
-import { InvitationState } from './enums';
+import { InvitationState, type InvitationStatus, type SquadOwnerInvitationStatus } from './enums';
 
-/** The stored statuses of both kinds of invitation, which share these three values. */
-type StoredInvitationStatus = 'PENDING' | 'ACCEPTED' | 'REVOKED';
+/** The stored statuses of both kinds of invitation. */
+type StoredInvitationStatus = InvitationStatus | SquadOwnerInvitationStatus;
 
 /** One invitation as the state reads it. */
 export interface InvitationStateFacts {

@@ -39,7 +39,7 @@ export function newInviteCode(): string {
 /** The date `days` days after `now`, for an expiry a commissioner chose. */
 export function daysAfter(now: Date, days: number): Date {
   const date = new Date(now);
-  date.setDate(date.getDate() + days);
+  date.setUTCDate(date.getUTCDate() + days);
   return date;
 }
 
