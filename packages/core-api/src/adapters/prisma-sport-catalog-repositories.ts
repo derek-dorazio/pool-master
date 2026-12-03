@@ -549,11 +549,11 @@ export class PrismaSportEventRepository implements SportEventRepository {
         data: {
           status: transition.to,
           ...(transition.endDate && { endDate: transition.endDate }),
-          ...(transition.releasedAt && { releasedAt: transition.releasedAt }),
-          ...(transition.autoReleaseCheck !== undefined && {
-            autoReleaseCheckedAt: transition.autoReleaseCheck?.checkedAt ?? null,
-            autoReleaseOutcome: transition.autoReleaseCheck?.outcome ?? null,
-            autoReleaseFailedChecks: transition.autoReleaseCheck?.failedChecks ?? [],
+          ...(transition.release && {
+            releasedAt: transition.release.releasedAt,
+            autoReleaseCheckedAt: transition.release.autoReleaseCheck?.checkedAt ?? null,
+            autoReleaseOutcome: transition.release.autoReleaseCheck?.outcome ?? null,
+            autoReleaseFailedChecks: transition.release.autoReleaseCheck?.failedChecks ?? [],
           }),
         },
       });

@@ -175,10 +175,10 @@ describe('PrismaSportEventRepository.recordAutoReleaseCheck', () => {
     await repository.recordAutoReleaseCheck(byHand.id, { checkedAt: NOW, outcome: AutoReleaseCheckOutcome.HELD, failedChecks: [ReleaseCheckKey.TIERS_ASSIGNED] });
 
     await repository.transitionStatus(auto.id, {
-      from: 'DRAFT', to: 'SCHEDULED', releasedAt: NOW,
-      autoReleaseCheck: { checkedAt: NOW, outcome: AutoReleaseCheckOutcome.RELEASED, failedChecks: [] },
+      from: 'DRAFT', to: 'SCHEDULED',
+      release: { releasedAt: NOW, autoReleaseCheck: { checkedAt: NOW, outcome: AutoReleaseCheckOutcome.RELEASED, failedChecks: [] } },
     });
-    await repository.transitionStatus(byHand.id, { from: 'DRAFT', to: 'SCHEDULED', releasedAt: NOW, autoReleaseCheck: null });
+    await repository.transitionStatus(byHand.id, { from: 'DRAFT', to: 'SCHEDULED', release: { releasedAt: NOW, autoReleaseCheck: null } });
 
     await expect(repository.findAutoReleaseCheck(auto.id)).resolves.toEqual({ checkedAt: NOW, outcome: AutoReleaseCheckOutcome.RELEASED, failedChecks: [] });
     await expect(repository.findAutoReleaseCheck(byHand.id)).resolves.toBeNull();

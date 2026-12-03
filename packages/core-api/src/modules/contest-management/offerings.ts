@@ -160,14 +160,16 @@ export function offeringsOf(
         const row = slotsById.get(id);
         return row === undefined ? [] : [row];
       });
+      const startRow = slotsById.get(start.id);
+      if (startRow === undefined) return [];
       const label = offeringLabel(covered.map((row) => row.slot));
       const offering: ContestOffering = {
         templateId: template.id,
         contestType: template.contestType,
         sportLeagueId: template.sportLeagueId,
-        sportLeagueSeasonId: covered[0].sportLeagueSeasonId,
+        sportLeagueSeasonId: startRow.sportLeagueSeasonId,
         sportEventId,
-        startingSlotId: resolved.seasonSlotIds[0],
+        startingSlotId: start.id,
         seasonSlotIds: resolved.seasonSlotIds,
         label,
         suggestedName: offeringSuggestedName(label, template.contestType),

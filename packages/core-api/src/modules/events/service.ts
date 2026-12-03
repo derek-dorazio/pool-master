@@ -29,6 +29,7 @@ import type {
   SyncedSlotsRecord,
 } from '@poolmaster/shared/db';
 import {
+  type AutoReleaseCheck,
   AutoReleaseCheckOutcome,
   eventDatesFromSlots,
   testEventSlotRefusal,
@@ -71,7 +72,6 @@ import {
   ProviderEventIdKind,
   MatchFormat,
   type CompetitionFormat,
-  type AutoReleaseCheck,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
 import { describeFailedReleaseCheck, evaluateReleaseChecks, failedReleaseChecks, manualReleaseBlockers } from './release-checks';
@@ -940,7 +940,8 @@ export class SportEventService {
         422,
       );
     }
-    // The admin's judgement replaces the automatic one: no stored hold outlives the release.
+    // The admin's judgement replaces the automatic one: no stored hold outlives the release, which
+    // clears it with the status.
     const released = await this.release(sportEventId, { type: 'ROOT_ADMIN' }, null);
     // A release moves only the status (its follow-ups are jobs), so the counts and slots read for
     // its checks still hold: the answer is the released event with them, not a second read.
@@ -1001,20 +1002,15 @@ export class SportEventService {
 
   /**
    * DRAFT → SCHEDULED through the one status path, whether a root admin (ROOT_ADMIN) or the sweep
-   * (SYSTEM) released it; answers the event as the release left it.
+   * (SYSTEM) released it, with the automatic release check it leaves as the event's latest;
+   * answers the event as the release left it.
    */
-  /** Releases the event, writing `autoReleaseCheck` with it: the stored check, or null to clear it. */
-  private async release(
-    sportEventId: string,
-    actor: SportEventStatusTransitionActor,
-    autoReleaseCheck: AutoReleaseCheck | null,
-  ): Promise<SportEvent> {
+  private async release(sportEventId: string, actor: SportEventStatusTransitionActor, autoReleaseCheck: AutoReleaseCheck | null): Promise<SportEvent> {
     const { sportEvent } = await this.deps.lifecycle.applySportEventStatusTransition({
       sportEventId,
       toStatus: SportEventStatus.SCHEDULED,
       actor,
-      release: true,
-      autoReleaseCheck,
+      release: { autoReleaseCheck },
     });
     this.deps.logger?.info({ sportEventId }, 'Released sport event for contests');
     return sportEvent;
