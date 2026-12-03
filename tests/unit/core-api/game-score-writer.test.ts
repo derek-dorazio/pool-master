@@ -851,6 +851,21 @@ describe('writeGameScores: a game\'s periods from the feed (#2476)', () => {
     expect(periodsOf(second.applySync)).toEqual([]);
   });
 
+  it('writes no periods of a game not yet started, or of a game in play whose Game is already decided, and reads no waived finding for either', async () => {
+    const scheduled = { ...game('g1', 'KC', 'BUF', 0, 0, ProviderGameState.SCHEDULED), periodScores: QUARTER_POINTS.slice(0, 1) };
+    const upcoming = writer(quartered());
+    await writeGameScores(upcoming.deps, EVENT, [scheduled]);
+    expect(periodsOf(upcoming.applySync)).toEqual([]);
+    expect(upcoming.waivedValuesOfSource).not.toHaveBeenCalled();
+
+    const [m1, ...rest] = quartered();
+    const decided = { ...m1, games: m1.games.map((stored) => ({ ...stored, status: MatchStatus.COMPLETED })) };
+    const live = { ...game('g1', 'KC', 'BUF', 14, 10, ProviderGameState.IN_PROGRESS), periodScores: QUARTER_POINTS.slice(0, 2) };
+    const late = writer([decided, ...rest]);
+    await writeGameScores(late.deps, EVENT, [live]);
+    expect(periodsOf(late.applySync)).toEqual([]);
+  });
+
   it('writes nothing of a game whose feed sends no periods, or of a slot kept by no period', async () => {
     const none = writer(quartered());
     await writeGameScores(none.deps, EVENT, [game('g1', 'KC', 'BUF', 24, 20)]);

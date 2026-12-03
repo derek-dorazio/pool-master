@@ -350,6 +350,26 @@ describe('ProviderSyncFindingService holding a synced Game\'s periods for a root
 
     expect([table.raised, table.waived]).toEqual([[], []]);
   });
+
+  it('reads which of an event\'s Games hold a WAIVED finding at the source\'s Provider, and none for a source with no Provider row', async () => {
+    const { findings, table } = service();
+    table.rows.push(finding({ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, status: ProviderSyncFindingStatus.WAIVED, providerValue: 'g1', sportEvent: { id: 'event-1' } as never }));
+    const input = { kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, sportEventId: 'event-1', providerValues: ['g1', 'g2'] };
+
+    await expect(findings.waivedValuesOfSource(providerSourceIdOf(PROVIDER.code), input)).resolves.toEqual(new Set(['g1']));
+    await expect(findings.waivedValuesOfSource('mock-contest-feed', input)).resolves.toEqual(new Set());
+  });
+
+  it('resolves an event\'s OPEN findings about the Games a sync found fixed, and touches none for no Game or an unknown source', async () => {
+    const { findings, table } = service();
+    const input = { kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, sportLeagueId: LEAGUE.id, sportEventId: 'event-1', providerValues: ['g1'] };
+
+    await findings.resolveOfEventValuesOfSource(providerSourceIdOf(PROVIDER.code), input);
+    await findings.resolveOfEventValuesOfSource(providerSourceIdOf(PROVIDER.code), { ...input, providerValues: [] });
+    await findings.resolveOfEventValuesOfSource('mock-contest-feed', input);
+
+    expect(table.resolved).toEqual([{ ...input, providerId: PROVIDER.id }]);
+  });
 });
 
 describe('ProviderSyncFindingService rate-limit findings', () => {
