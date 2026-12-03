@@ -10,14 +10,14 @@ const NOW = new Date('2026-02-10T12:00:00.000Z');
 const LATER = new Date('2026-03-01T12:00:00.000Z');
 const NFL_2025: LeagueChampionshipYearKey = { leagueId: 'league-1', championshipYear: 2025 };
 
-const OPEN_STATE: ChampionshipYearState = { contestCount: 2, unfinishedContestCount: 0, unfinishedSeasonSlotCount: 0 };
+const OPEN_STATE: ChampionshipYearState = { contestCount: 2, unfinishedContestCount: 0, unfinishedSeasonPhaseCount: 0 };
 
-/** The port over a few rows: closed years, each year's state, and which contests and slots reach which years. */
+/** The port over a few rows: closed years, each year's state, and which contests and Seasons reach which years. */
 class InMemoryChampionshipYears implements Omit<LeagueChampionshipYearRepository, 'readCalendarInput'> {
   closed = new Map<string, ClosedChampionshipYear>();
   states = new Map<string, ChampionshipYearState>();
   contestYears = new Map<string, LeagueChampionshipYearKey>();
-  slotYears = new Map<string, LeagueChampionshipYearKey[]>();
+  seasonYears = new Map<string, LeagueChampionshipYearKey[]>();
 
   private keyOf({ leagueId, championshipYear }: LeagueChampionshipYearKey): string {
     return `${leagueId}:${String(championshipYear)}`;
@@ -36,7 +36,7 @@ class InMemoryChampionshipYears implements Omit<LeagueChampionshipYearRepository
   }
 
   async readYearState(key: LeagueChampionshipYearKey): Promise<ChampionshipYearState> {
-    return this.states.get(this.keyOf(key)) ?? { contestCount: 0, unfinishedContestCount: 0, unfinishedSeasonSlotCount: 0 };
+    return this.states.get(this.keyOf(key)) ?? { contestCount: 0, unfinishedContestCount: 0, unfinishedSeasonPhaseCount: 0 };
   }
 
   async close(key: LeagueChampionshipYearKey, closedAt: Date): Promise<boolean> {
@@ -49,8 +49,8 @@ class InMemoryChampionshipYears implements Omit<LeagueChampionshipYearRepository
     return this.contestYears.get(contestId) ?? null;
   }
 
-  async findLeagueYearsOfSeasonSlot(seasonSlotId: string): Promise<LeagueChampionshipYearKey[]> {
-    return this.slotYears.get(seasonSlotId) ?? [];
+  async findLeagueYearsOfSeason(sportLeagueSeasonId: string): Promise<LeagueChampionshipYearKey[]> {
+    return this.seasonYears.get(sportLeagueSeasonId) ?? [];
   }
 }
 
@@ -60,7 +60,7 @@ function build(now = NOW) {
 }
 
 describe('ChampionshipYearCloseService (#2021)', () => {
-  it('closes a year once every contest in it is final and every Season slot of it has finished, stamped with when it closed', async () => {
+  it('closes a year once every contest in it is final and every Season phase of it has completed, stamped with when it closed', async () => {
     const { years, service } = build();
     years.setState(NFL_2025, {});
 
@@ -68,12 +68,12 @@ describe('ChampionshipYearCloseService (#2021)', () => {
     expect(await years.findClosedYears('league-1')).toEqual([{ championshipYear: 2025, closedAt: NOW }]);
   });
 
-  it('keeps a year open while a contest in it is not final, or a Season slot of it is still to play', async () => {
+  it('keeps a year open while a contest in it is not final, or a Season phase of it has not completed', async () => {
     const { years, service } = build();
     years.setState(NFL_2025, { unfinishedContestCount: 1 });
     await expect(service.closeYear(NFL_2025)).resolves.toBe(false);
 
-    years.setState(NFL_2025, { unfinishedSeasonSlotCount: 1 });
+    years.setState(NFL_2025, { unfinishedSeasonPhaseCount: 1 });
     await expect(service.closeYear(NFL_2025)).resolves.toBe(false);
 
     expect(await years.findClosedYears('league-1')).toEqual([]);
@@ -107,14 +107,14 @@ describe('ChampionshipYearCloseService (#2021)', () => {
     await expect(service.closeContestYear('gone')).resolves.toEqual({ changedCount: 0 });
   });
 
-  it('closes the year of each league its Season slot reaches that nothing holds open, leaving the others open', async () => {
+  it('closes the year of each league with a contest in the Season that nothing holds open, leaving the others open', async () => {
     const { years, service } = build();
     const otherLeague = { leagueId: 'league-2', championshipYear: 2025 };
     years.setState(NFL_2025, {});
     years.setState(otherLeague, { unfinishedContestCount: 1 });
-    years.slotYears.set('super-bowl-slot', [NFL_2025, otherLeague]);
+    years.seasonYears.set('nfl-2025', [NFL_2025, otherLeague]);
 
-    await expect(service.closeSeasonYears('super-bowl-slot')).resolves.toEqual({ changedCount: 1 });
+    await expect(service.closeSeasonYears('nfl-2025')).resolves.toEqual({ changedCount: 1 });
     expect(await years.isClosed(NFL_2025)).toBe(true);
     expect(await years.isClosed(otherLeague)).toBe(false);
   });

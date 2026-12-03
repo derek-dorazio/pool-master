@@ -497,6 +497,7 @@ const SportLeagueSeasonCompetitionDtoSchema = z.object({
   orderIndex: z.number().int().min(1).describe('Its definition\'s place in its phase.'),
   status: z.enum(SeasonCompetitionStatus).describe('How far it has got this Season.'),
   championParticipantId: z.uuid().nullable().describe('Who won it; null until it is COMPLETED, and always for a competition with no FINAL slot.'),
+  championName: z.string().nullable().describe('The champion\'s name, as its field row shows it; null with no champion.'),
   slots: z.array(SportLeagueSeasonCompetitionSlotDtoSchema).describe('In play order: weeks by number, then the knockout rounds to the final; tournaments by start, undated ones last. A test slot follows its definition\'s synced slot.'),
   slotsNeedingDates: z.number().int().min(0).describe('How many of its slots need dates (needsDates).'),
 }).describe('One competition of one Season (#2153).');
