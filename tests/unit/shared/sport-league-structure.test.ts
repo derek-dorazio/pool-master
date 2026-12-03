@@ -123,6 +123,25 @@ describe('orderSportLeagueStructure, ties', () => {
     expect(phases[0]?.competitions[0]?.slots[0]?.providerMappings.map((entry) => entry.providerSeasonPlace)).toEqual([regularWeek(2), { seasonType: ProviderSeasonType.POSTSEASON, place: 1 }, null, null]);
   });
 
+  it('orders one provider\'s season place mappings of one season type by place, and keeps two with no place level', () => {
+    const playIn = { seasonType: ProviderSeasonType.PLAY_IN, place: null };
+    const { phases } = orderSportLeagueStructure([phase(LeaguePhase.POSTSEASON, [slot('ROUND_1', SlotKind.KNOCKOUT_ROUND, {
+      providerMappings: [
+        mapping('Only', SlotProviderMatchType.SEASON_PLACE, { seasonType: ProviderSeasonType.POSTSEASON, place: 3 }),
+        mapping('Only', SlotProviderMatchType.SEASON_PLACE, playIn),
+        mapping('Only', SlotProviderMatchType.SEASON_PLACE, { seasonType: ProviderSeasonType.POSTSEASON, place: 1 }),
+        mapping('Only', SlotProviderMatchType.SEASON_PLACE, playIn),
+      ],
+    })])]);
+
+    expect(phases[0]?.competitions[0]?.slots[0]?.providerMappings.map((entry) => entry.providerSeasonPlace)).toEqual([
+      playIn,
+      playIn,
+      { seasonType: ProviderSeasonType.POSTSEASON, place: 1 },
+      { seasonType: ProviderSeasonType.POSTSEASON, place: 3 },
+    ]);
+  });
+
   it('puts a dated week before an undated tournament in one phase, and orders two weeks by number before key', () => {
     const { phases } = orderSportLeagueStructure([phase(LeaguePhase.REGULAR, [
       slot('MASTERS', SlotKind.TOURNAMENT),

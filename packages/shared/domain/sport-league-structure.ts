@@ -132,9 +132,13 @@ function compareMappings(left: SlotProviderMappingDefinition, right: SlotProvide
     || (left.providerValue ?? '').localeCompare(right.providerValue ?? '');
 }
 
-/** Season places in the order a season plays them, then by the vendor's place; none sorts first. */
+/**
+ * Season places in the order a season plays them, then by the vendor's place, a season type with no
+ * place first. Only SEASON_PLACE mappings have one, and the match type is compared first, so a
+ * mapping with none is only ever compared with another with none.
+ */
 function compareSeasonPlaces(left: ProviderSeasonPlace | null, right: ProviderSeasonPlace | null): number {
-  if (left === null || right === null) return (left === null ? 0 : 1) - (right === null ? 0 : 1);
+  if (left === null || right === null) return 0;
   return bySeasonType(left.seasonType, right.seasonType) || (left.place ?? 0) - (right.place ?? 0);
 }
 
