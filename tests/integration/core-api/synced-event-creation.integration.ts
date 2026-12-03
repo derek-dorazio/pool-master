@@ -71,8 +71,9 @@ function buildScheduler(feed: { shiftDays: number; name?: string; dropped?: bool
   const prisma = getAppPrisma();
   const listSeasonEvents = jest.fn(async (sportLeagueId: string, providerSeasonId: string) => {
     const league = await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId } });
-    // A feed that dropped the tournaments lists none.
-    return feed.dropped === true ? [] : [tourEvent(league.name, Number(providerSeasonId), feed.shiftDays, feed.name)];
+    const listed = tourEvent(league.name, Number(providerSeasonId), feed.shiftDays, feed.name);
+    // A feed that dropped the tournament lists another in its place, which no slot places.
+    return feed.dropped === true ? [{ ...listed, externalId: `${listed.externalId}-other`, name: 'Other Open', providerSlots: [] }] : [listed];
   });
   const backgroundJobs = integrationBackgroundJobs(prisma);
   const leagueEventsSync = new LeagueEventsSync({
@@ -176,7 +177,7 @@ describe('Synced event creation (ADR 0011)', () => {
     feed.dropped = true;
     await scheduler.runSweep();
 
-    expect(await findings()).toEqual([{ severity: 'ERROR', status: 'OPEN', sportEventId: covered.id, providerValue: `${synced.name}-2027`, providerValueName: covered.name }]);
+    expect(await findings()).toEqual([{ severity: 'ERROR', status: 'OPEN', sportEventId: covered.id, providerValue: `${synced.name}-2027`, providerValueName: null }]);
     // Nothing queued or sent tells a commissioner or member.
     expect(await emailJobs()).toBe(emailJobsBefore);
     expect(await prisma.emailMessage.count()).toBe(emailsBefore);

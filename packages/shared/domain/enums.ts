@@ -1543,7 +1543,10 @@ export const ProviderSyncFindingKind = {
    * told. Raised by the events sync, for every synced league whose events hold the provider's id.
    * Subject: league, Provider, the event and the provider's id for it. It resolves once the feed
    * lists the event again, or no open or live contest covers it any more, or it is completed or
-   * cancelled; one still unlisted once it has started stays open.
+   * cancelled. No sync resolves it once the event has started (a dropped event's start passes
+   * with no feed to move it on): a root admin cancels the event or waives the finding. A listing
+   * with no event at all raises one for the Season instead (no event, the Season's provider id), so
+   * an outage that empties the feed raises one ERROR rather than one per event.
    */
   COVERED_EVENT_UNLISTED: 'COVERED_EVENT_UNLISTED',
 } as const;

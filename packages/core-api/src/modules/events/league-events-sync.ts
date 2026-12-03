@@ -347,7 +347,7 @@ export class LeagueEventsSync {
     await this.checkSlotDates(sportLeagueId, providerId, season, imported.slotsNeedingDates);
     await this.checkConferenceTeams(sportLeagueId, providerId, season, imported.slotsWithoutConferenceTeams);
     const updated = await this.options.sportEvents.keepProviderEventsCurrent({ sportLeagueId, providerId, providerEvents, eventNames: imported.eventNames, slateEvents: imported.slateEvents });
-    await this.checkCoveredEventsListed(sportLeagueId, providerId, season.id, await this.options.sportEvents.findCoveredEventsUnlisted({ sportLeagueSeasonId: season.id, sportLeagueProviderMappingId, providerEvents }));
+    await this.checkCoveredEventsListed(sportLeagueId, providerId, season, providerEvents.length === 0, await this.options.sportEvents.findCoveredEventsUnlisted({ sportLeagueSeasonId: season.id, sportLeagueProviderMappingId, providerEvents }));
     return { sportLeagueSeasonId: season.id, seasonName: season.name, created: imported.created, skipped: imported.skipped, updated };
   }
 
@@ -416,24 +416,51 @@ export class LeagueEventsSync {
   /**
    * One ERROR COVERED_EVENT_UNLISTED per event an open or live contest covers that the feed no
    * longer lists, before it starts (#2431), for root admins only: no commissioner or member is
-   * told. The Season's others resolve in one statement: listed again, no longer covered, completed
-   * or cancelled. One still unlisted once its event has started stays open, but none is raised for
-   * an event already under way.
+   * told. A listing with no event at all raises one for the Season instead, named by its provider
+   * id, so an outage that empties the feed pages once rather than once per event; it resolves once
+   * the feed lists events again or nothing unstarted is left unlisted. The Season's event findings
+   * resolve in one statement: listed again, no longer covered, completed or cancelled. One still
+   * unlisted once its event has started stays open, but none is raised for an event already under way.
    */
-  private async checkCoveredEventsListed(sportLeagueId: string, providerId: string, sportLeagueSeasonId: string, unlisted: readonly CoveredEventUnlisted[]): Promise<void> {
+  private async checkCoveredEventsListed(
+    sportLeagueId: string,
+    providerId: string,
+    season: SyncableSportLeagueSeason & { providerSeasonId: string },
+    feedListsNothing: boolean,
+    unlisted: readonly CoveredEventUnlisted[],
+  ): Promise<void> {
     const unstarted = unlisted.filter((event) => !event.started);
-    if (unstarted.length > 0) await this.options.findings.raiseOfSource(providerId, unstarted.map((event) => ({
-      kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED,
-      severity: ProviderSyncFindingSeverity.ERROR,
-      sportLeagueId,
-      sportEventId: event.sportEventId,
-      providerValue: event.externalId,
-      providerValueName: event.name,
-    })));
+    const seasonDropped = feedListsNothing && unstarted.length > 0;
+    if (seasonDropped) {
+      await this.options.findings.raiseOfSource(providerId, [{
+        kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED,
+        severity: ProviderSyncFindingSeverity.ERROR,
+        sportLeagueId,
+        sportEventId: null,
+        providerValue: season.providerSeasonId,
+        providerValueName: null,
+      }]);
+    } else {
+      if (unstarted.length > 0) await this.options.findings.raiseOfSource(providerId, unstarted.map((event) => ({
+        kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED,
+        severity: ProviderSyncFindingSeverity.ERROR,
+        sportLeagueId,
+        sportEventId: event.sportEventId,
+        providerValue: event.externalId,
+        // The event is named through its own row, never copied here (it would go stale on a rename).
+        providerValueName: null,
+      })));
+      await this.options.findings.resolveOfSource(providerId, {
+        kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED,
+        sportLeagueId,
+        sportEventId: null,
+        providerValues: [season.providerSeasonId],
+      });
+    }
     await this.options.findings.resolveOfSource(providerId, {
       kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED,
       sportLeagueId,
-      sportLeagueSeasonId,
+      sportLeagueSeasonId: season.id,
       exceptProviderValues: unlisted.map((event) => event.externalId),
     });
   }

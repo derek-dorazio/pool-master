@@ -740,8 +740,11 @@ column. Each finding names its sport league; its event, Provider row and the fee
   feed lists. Each one the feed no longer lists before it starts raises `COVERED_EVENT_UNLISTED`
   (ERROR) on the league, Provider, event and provider's id, for root admins only: no commissioner
   or member is emailed or told, until the logic and the provider are proven. The Season's others
-  resolve on every run: listed again, no longer covered, completed or cancelled; one still
-  unlisted after its event started stays open. A Season slate's events hold no id of their own
+  resolve on every run: listed again, no longer covered, completed or cancelled. No sync resolves
+  one once its event has started (nothing moves a dropped event on): a root admin cancels the event
+  or waives the finding. A listing with no event at all for the Season (a vendor outage answering
+  `data: []`) raises one Season-level finding instead, with no event and the Season's provider id,
+  so the alarm pages once; it resolves once the feed lists events again. A Season slate's events hold no id of their own
   (#2338), so a slot game league's missing games are `SLOT_HAS_NO_GAMES`'s instead. The finding
   offers no fix of its own: the provider is the source of truth (ADR 0013), and any one-off
   recovery is a separately scoped ticket.

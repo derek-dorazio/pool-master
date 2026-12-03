@@ -588,9 +588,26 @@ describe('LeagueEventsSync', () => {
 
       expect(sportEvents.findCoveredEventsUnlisted).toHaveBeenCalledWith({ sportLeagueSeasonId: own.current.id, sportLeagueProviderMappingId: expect.any(String), providerEvents: [providerEvent('masters')] });
       expect(findings.raiseOfSource).toHaveBeenCalledWith('balldontlie', [
-        { kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED, severity: ProviderSyncFindingSeverity.ERROR, sportLeagueId: pga.id, sportEventId: zurich.sportEventId, providerValue: 'zurich', providerValueName: 'Zurich Classic' },
+        { kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED, severity: ProviderSyncFindingSeverity.ERROR, sportLeagueId: pga.id, sportEventId: zurich.sportEventId, providerValue: 'zurich', providerValueName: null },
       ]);
+      expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED, sportLeagueId: pga.id, sportEventId: null, providerValues: [own.current.providerSeasonId] });
       expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED, sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id, exceptProviderValues: ['zurich', 'under-way'] });
+    });
+
+    it('raises one Season-level COVERED_EVENT_UNLISTED, not one per event, when the feed lists no event at all for the Season, and keeps the Season\'s event findings open (#2431)', async () => {
+      const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+      const own = seasonsOf();
+      const pga = syncedLeague(seasons, {}, own);
+      const covered = [{ sportEventId: randomUUID(), externalId: 'masters', name: 'Masters', started: false }, { sportEventId: randomUUID(), externalId: 'open', name: 'Open', started: false }];
+      const listSeasonEvents: ListSeasonEvents = jest.fn(async (_league: string, _season: string) => []);
+      const { sync, findings } = build({ leagues: [pga], seasons, listSeasonEvents, coveredUnlisted: covered });
+
+      await sync.run({ sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+
+      const raised = findings.raiseOfSource.mock.calls.flatMap(([, found]) => found as Array<{ kind: string }>).filter((found) => found.kind === ProviderSyncFindingKind.COVERED_EVENT_UNLISTED);
+      expect(raised).toEqual([{ kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED, severity: ProviderSyncFindingSeverity.ERROR, sportLeagueId: pga.id, sportEventId: null, providerValue: own.current.providerSeasonId, providerValueName: null }]);
+      expect(findings.resolveOfSource).not.toHaveBeenCalledWith('balldontlie', expect.objectContaining({ kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED, sportEventId: null }));
+      expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED, sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id, exceptProviderValues: ['masters', 'open'] });
     });
 
     it('raises no COVERED_EVENT_UNLISTED when the feed still lists every covered event, and resolves all of the Season\'s (#2431)', async () => {
@@ -603,6 +620,7 @@ describe('LeagueEventsSync', () => {
 
       expect(findings.raiseOfSource).not.toHaveBeenCalledWith('balldontlie', expect.arrayContaining([expect.objectContaining({ kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED })]));
       expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED, sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id, exceptProviderValues: [] });
+      expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED, sportLeagueId: pga.id, sportEventId: null, providerValues: [own.current.providerSeasonId] });
     });
 
     it('resolves every open EVENT_FORMAT_NOT_SCORED of the league once the feed sends no format at all, raising none (#2430)', async () => {
