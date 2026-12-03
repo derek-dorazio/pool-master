@@ -1547,6 +1547,10 @@ export const enUS = {
     slotRange: '{{first}} to {{last}}',
     testSlotLabel: '{{name}} ({{label}})',
     offeringName: '{{slots}} {{contestType}}',
+    // What an offering covers, from its first date to its last; an event under way, and its next slot.
+    dateRange: '{{first}} to {{last}}',
+    underWay: 'Under way',
+    underWayNext: 'Under way · {{slot}} next',
     // A tier of an event's field, by its number (1 is the top tier).
     tierNumber: 'Tier {{n}}',
     earlierRounds: 'Earlier rounds',

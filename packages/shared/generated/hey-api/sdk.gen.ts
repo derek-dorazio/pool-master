@@ -999,7 +999,7 @@ export const getLeaguePlanUsage = <ThrowOnError extends boolean = false>(options
 /**
  * List what a contest can be made of now
  *
- * Every active template, of one sport league or all, with the Season slots of its league's current Season a contest made from it would cover now (#2020): its label, suggested name, dates, whether it can open now, and its default scoring. Create contest sends an offering's templateId, contestType, sportEventId and startingSlotId. An offering that can no longer open is left out. Commissioner only. Three reads, however many templates, slots and events.
+ * Every active template, of one sport league or all, with the Season slots of its league's current Season a contest made from it would cover now (#2020): its label, suggested name, dates, the teams seated in its slots' games, whether it can open now, and its default scoring; and each of their events once, with the name of its next slot still to start, for its card. Create contest sends an offering's templateId, contestType, sportEventId and startingSlotId, and starts from its suggested name. An offering that can no longer open is left out. Commissioner only. Five reads, however many templates, slots and events.
  */
 export const listContestOfferings = <ThrowOnError extends boolean = false>(options: Options<ListContestOfferingsData, ThrowOnError>): RequestResult<ListContestOfferingsResponses, ListContestOfferingsErrors, ThrowOnError> => (options.client ?? client).get<ListContestOfferingsResponses, ListContestOfferingsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

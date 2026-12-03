@@ -14,7 +14,7 @@ import { CreateContestPage } from './create-contest-page';
 import { eventRoundsResponse, roundSlot, TOURNAMENT_ROUND_SLOTS } from '../test/round-slots';
 import { homeAwayMatchFixture, type HomeAwayMatchFixture } from '../test/match-fixtures';
 import type { SportEventRoundSlotDto } from '@/lib/api';
-import { WEEK_SLOT_ID, openingsUnderWay, sportSlotId, templateSlotFixture, withEventOpenings } from '../test/contest-admin-fixtures';
+import { WEEK_SLOT_ID, offeringFixture, offeringsServedFrom, openingsUnderWay, sportSlotId, templateSlotFixture, withEventOpenings } from '../test/contest-admin-fixtures';
 import { everySportContestTypes } from '@/test/sport-play';
 
 /** How the templates here score (#2018), as the API sends a template's `scoring`. */
@@ -47,6 +47,7 @@ const {
   getLeagueByCodeMock,
   getSportLeagueMock,
   listContestConfigTemplatesMock,
+  listContestOfferingsMock,
   listEventParticipantsMock,
   listEventRoundsMock,
   listEventSquaresGamesMock,
@@ -72,6 +73,7 @@ const {
     getLeagueByCodeMock: vi.fn(),
     getSportLeagueMock: vi.fn(),
     listContestConfigTemplatesMock: vi.fn(),
+    listContestOfferingsMock: vi.fn(),
     listEventParticipantsMock: vi.fn(),
     listEventRoundsMock: vi.fn(),
     listEventSquaresGamesMock: vi.fn(),
@@ -88,6 +90,7 @@ bindApiMocks({
   getLeagueByCode: getLeagueByCodeMock,
   getSportLeague: getSportLeagueMock,
   listContestConfigTemplates: listContestConfigTemplatesMock,
+  listContestOfferings: listContestOfferingsMock,
   listEventParticipants: listEventParticipantsMock,
   listEventRounds: listEventRoundsMock,
   listEventSquaresGames: listEventSquaresGamesMock,
@@ -108,6 +111,12 @@ const ACTIVE_LEAGUE_IN_EVERY_SPORT = [
 ];
 
 beforeEach(() => {
+  // The league's offerings (#2020), as the API answers them for the events and templates served.
+  listContestOfferingsMock.mockImplementation(() => offeringsServedFrom({
+    listEvents: listEventsMock.getMockImplementation(),
+    listTemplates: listContestConfigTemplatesMock.getMockImplementation(),
+    sports: SUPPORTED_SPORTS,
+  }));
   listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: ACTIVE_LEAGUE_IN_EVERY_SPORT, sports: everySportContestTypes() } });
 });
 
@@ -434,7 +443,7 @@ async function submitOnceReady() {
 /** The soonest event, the default preset and the suggested name are set once the reads land. */
 async function waitForStartingChoices() {
   await waitFor(() => expect(screen.getByTestId('contest-template-golf-tiered-pick-6')).toBeChecked());
-  await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('Masters Tournament Pick 6'));
+  await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('Masters Tournament Tiered'));
 }
 
 describe('Commissioner tools › Contests › Create contest', () => {
@@ -465,9 +474,9 @@ describe('Commissioner tools › Contests › Create contest', () => {
     expect(screen.getByTestId('contest-format-TIERED')).toBeChecked();
     expect(screen.getByTestId('contest-template-golf-tiered-pick-6')).toBeChecked();
     expect(screen.getByTestId('contest-template-golf-tiered-pick-6')).toHaveTextContent('Select one from each tier, 4 count');
-    await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('Masters Tournament Pick 6'));
+    await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('Masters Tournament Tiered'));
     expect(screen.getByTestId('contest-members-will-see')).toHaveTextContent(
-      'Masters Tournament Pick 6Pick 1 golfer from each of 6 tiers. The best 4 scores count. 1 entry per member.',
+      'Masters Tournament TieredPick 1 golfer from each of 6 tiers. The best 4 scores count. 1 entry per member.',
     );
     expect(screen.getByTestId('create-contest-submit')).toHaveTextContent('Create contest');
   });
@@ -499,8 +508,9 @@ describe('Commissioner tools › Contests › Create contest', () => {
     expect(await screen.findByTestId('admin-contest-destination')).toHaveTextContent('contest-90');
     expect(createContestMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' } }));
     expect(submittedBody()).toEqual({
-      name: 'Masters Tournament Pick 6',
+      name: 'Masters Tournament Tiered',
       sportEventIds: ['event-1'],
+      startingSlotId: 'season-slot-event-1',
       contestType: 'TIERED',
       templateId: '11111111-1111-4111-8111-111111111111',
       configuration: { contestType: 'TIERED', picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 1 },
@@ -516,22 +526,24 @@ describe('Commissioner tools › Contests › Create contest', () => {
     fireEvent.click(screen.getByTestId('contest-event-event-2'));
 
     expect(screen.getByTestId('contest-event-event-2')).toBeChecked();
-    await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('RBC Heritage Pick 5'));
+    await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('RBC Heritage Tiered'));
     expect(screen.getByText('5 tiers × 1 = 5 golfers per entry')).toBeInTheDocument();
   });
 
-  it('keeps the suggested name in step with the preset until the commissioner types their own', async () => {
+  it('names the contest as the API suggests for the chosen event and format, whatever preset, until the commissioner types their own', async () => {
     primeCommonMocks();
 
     renderCreateContestPage();
 
     await waitForStartingChoices();
     fireEvent.click(screen.getByTestId('contest-template-golf-tiered-pick-12'));
-    await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('Masters Tournament Pick 12'));
+    await waitFor(() => expect(screen.getByTestId('contest-template-golf-tiered-pick-12')).toBeChecked());
+    expect(screen.getByTestId('contest-name')).toHaveValue('Masters Tournament Tiered');
 
     fireEvent.change(screen.getByTestId('contest-name'), { target: { value: 'Spring Major' } });
-    fireEvent.click(screen.getByTestId('contest-template-golf-tiered-pick-6'));
+    fireEvent.click(screen.getByTestId('contest-event-event-2'));
 
+    await waitFor(() => expect(screen.getByTestId('contest-event-event-2')).toBeChecked());
     expect(screen.getByTestId('contest-name')).toHaveValue('Spring Major');
   });
 
@@ -609,6 +621,11 @@ describe('Commissioner tools › Contests › Create contest', () => {
     // count is known, and its default applied, before the preset arrives.
     let releaseTemplates: (value: unknown) => void = () => undefined;
     listContestConfigTemplatesMock.mockReturnValue(new Promise((resolve) => { releaseTemplates = resolve; }));
+    const [event] = (singleEvent() as { data: { events: Array<{ id: string; name: string; startDate: string }> } }).data.events;
+    listContestOfferingsMock.mockResolvedValue({ data: {
+      offerings: [offeringFixture(event, { id: '44444444-4444-4444-8444-444444444444', contestType: 'TIERED', sportLeagueId: 'GOLF-league', scoring: GOLF_SCORING })],
+      events: [],
+    } });
 
     renderCreateContestPage();
 
@@ -641,17 +658,6 @@ describe('Commissioner tools › Contests › Create contest', () => {
 
     await screen.findByText('6 tiers × 2 = 12 golfers per entry');
     expect(screen.getByTestId('contest-tiered-counted-scores')).toHaveValue(10);
-  });
-
-  it('starts scores that count at the chosen event\'s tier count less two when there is no preset', async () => {
-    primeCommonMocks();
-    listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: [] } });
-    listEventsMock.mockResolvedValue(singleEvent({ tierCount: 4 }));
-
-    renderCreateContestPage();
-
-    await waitFor(() => expect(screen.getByTestId('contest-tiered-counted-scores')).toHaveValue(2));
-    expect(screen.getByText('4 tiers × 1 = 4 golfers per entry')).toBeInTheDocument();
   });
 
   it('keeps Create contest disabled and says why while the rules are incomplete or out of range', async () => {
@@ -726,19 +732,29 @@ describe('Commissioner tools › Contests › Create contest', () => {
     expect(screen.getByTestId('contest-sport-GOLF')).toBeInTheDocument();
   });
 
-  it('offers basketball\'s roster formats, Pick\'em and Bracket', async () => {
-    primeCommonMocks();
+  it('offers only the formats the chosen event\'s own league offers, never one only another league of the sport offers', async () => {
+    const nbaTiered = { ...basketballPresets()[0], id: '80300000-0000-4000-8000-000000000009', sportLeagueId: 'nba', contestType: 'TIERED', contestFormat: 'ROSTER', templateKey: 'nba-tiered', name: 'NBA TIERED', configuration: { contestType: 'TIERED', maxEntriesPerSquad: 1, picksPerTier: 1, countedScores: 2 } };
+    primeBasketballMocks(
+      [basketballEvent(), basketballEvent({ id: 'bb-nba', name: 'NBA Playoffs', sportLeagueId: 'nba', startDate: '2099-04-18T16:00:00.000Z' })],
+      TOURNAMENT_ROUND_SLOTS,
+      [...basketballPresets(), nbaTiered],
+    );
     renderCreateContestPage();
     await waitForStartingChoices();
 
     fireEvent.click(screen.getByTestId('contest-sport-BASKETBALL'));
 
-    await waitFor(() => expect(screen.getByTestId('contest-sport-BASKETBALL')).toBeChecked());
-    expect(screen.getByTestId('contest-format-TIERED')).toBeInTheDocument();
-    expect(screen.getByTestId('contest-format-BUDGET_PICK')).toBeInTheDocument();
-    expect(screen.getByTestId('contest-format-RANDOM_DRAW')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('contest-event-bb-1')).toBeChecked());
     expect(screen.getByTestId('contest-format-PICK_EM')).toHaveTextContent('Pick’em');
     expect(screen.getByTestId('contest-format-BRACKET')).toBeInTheDocument();
+    expect(screen.queryByTestId('contest-format-TIERED')).not.toBeInTheDocument();
+    expect(screen.getByTestId('contest-event-bb-1-formats')).toHaveTextContent('Pick’em · Bracket');
+    expect(screen.getByTestId('contest-event-bb-nba-formats')).toHaveTextContent('Tiered');
+
+    fireEvent.click(screen.getByTestId('contest-event-bb-nba'));
+
+    expect(await screen.findByTestId('contest-format-TIERED')).toBeInTheDocument();
+    expect(screen.queryByTestId('contest-format-PICK_EM')).not.toBeInTheDocument();
   });
 
   it('leads the "Members will see" preview with the chosen format\'s picture, and swaps it when the format changes', async () => {
@@ -781,6 +797,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
     expect(submittedBody()).toEqual({
       name: 'Week 1 Pick’em',
       sportEventIds: ['week-1'],
+      startingSlotId: 'season-slot-week-1',
       contestType: 'PICK_EM',
       templateId: BASKETBALL_PICK_EM_TEMPLATE_ID,
       configuration: { contestType: 'PICK_EM', mode: 'CONFIDENCE', maxEntriesPerSquad: 1 },
@@ -816,6 +833,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
     expect(submittedBody()).toEqual({
       name: 'March Madness Bracket',
       sportEventIds: ['bb-1'],
+      startingSlotId: 'season-slot-bb-1',
       contestType: 'BRACKET',
       templateId: BASKETBALL_BRACKET_TEMPLATE_ID,
       configuration: {
@@ -829,13 +847,12 @@ describe('Commissioner tools › Contests › Create contest', () => {
     });
   });
 
-  it('lists no event for a bracket once its knockout is under way, as a bracket is picked before the first game', async () => {
+  it('lists no knockout under way when the league offers only a bracket or pick\'em on it, as those are picked before the first game', async () => {
     primeBasketballMocks([basketballEvent(MARCH_MADNESS_UNDER_WAY)]);
     renderCreateContestPage();
     await waitForStartingChoices();
 
     fireEvent.click(screen.getByTestId('contest-sport-BASKETBALL'));
-    fireEvent.click(await screen.findByTestId('contest-format-BRACKET'));
 
     expect(await screen.findByTestId('create-contest-no-events')).toBeInTheDocument();
     expect(screen.queryByTestId('contest-event-bb-live')).not.toBeInTheDocument();
@@ -886,7 +903,11 @@ describe('Commissioner tools › Contests › Create contest', () => {
       function primeRequestedBracket(events: Array<Record<string, unknown>>, query = '') {
         primeBasketballMocks(events, TOURNAMENT_ROUND_SLOTS, BRACKET_TEMPLATES);
         const byQuery = listContestConfigTemplatesMock.getMockImplementation() as (options: TemplateQuery) => Promise<{ data: { templates: unknown[] } }>;
-        listContestConfigTemplatesMock.mockImplementation(async (options: TemplateQuery) => (options.query?.slotDefinitionIds
+        // The NBA serves its own copies of the bracket setups: a template is one league's.
+        const nbaCopies = BRACKET_TEMPLATES.map((template) => ({ ...template, id: template.id.replace('80200000', '80200001'), sportLeagueId: 'nba' }));
+        listContestConfigTemplatesMock.mockImplementation(async (options: TemplateQuery) => (options.query?.sportLeagueId === 'nba'
+          ? { data: { templates: nbaCopies } }
+          : options.query?.slotDefinitionIds
           ? byQuery(options)
           : { data: { templates: [...(await byQuery({ query: { slotDefinitionIds: [sportSlotId('GOLF')] } })).data.templates, ...BRACKET_TEMPLATES] } }));
         renderCreateContestPage(`/league/BIGDAWGS/admin/contests/new?template=${REQUESTED.id}${query}`);
@@ -930,7 +951,8 @@ describe('Commissioner tools › Contests › Create contest', () => {
 
     await waitFor(() => expect(screen.getByTestId('contest-template-golf-tiered-pick-12')).toBeChecked());
     expect(screen.getByTestId('contest-event-event-2')).toBeChecked();
-    expect(screen.getByTestId('contest-event-event-1')).not.toBeChecked();
+    // The Masters is the PGA TOUR's, which offers none of the LPGA Tour's setups.
+    expect(screen.queryByTestId('contest-event-event-1')).not.toBeInTheDocument();
   });
 
   it('starts on the usual default when the template asked for is not one of the active templates', async () => {
@@ -1146,7 +1168,7 @@ describe('Commissioner tools › Contests › Create contest › Budget format (
     expect(screen.getByTestId('contest-budget-roster-size')).toHaveValue(6);
     expect(screen.getByTestId('contest-budget-counted-scores')).toHaveValue(4);
     expect(screen.getByTestId('contest-budget-salary-cap')).toHaveTextContent('$50,000 salary cap');
-    await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('Masters Tournament Budget Pick 6'));
+    await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('Masters Tournament Budget'));
     expect(screen.getByTestId('contest-members-will-see')).toHaveTextContent(
       'Pick 6 golfers whose prices fit under the $50,000 salary cap. The best 4 scores count. 1 entry per member.',
     );
@@ -1157,8 +1179,9 @@ describe('Commissioner tools › Contests › Create contest › Budget format (
 
     await waitFor(() => expect(createContestMock).toHaveBeenCalledTimes(1));
     expect(submittedBody()).toEqual({
-      name: 'Masters Tournament Budget Pick 5',
+      name: 'Masters Tournament Budget',
       sportEventIds: ['event-1'],
+      startingSlotId: 'season-slot-event-1',
       contestType: 'BUDGET_PICK',
       templateId: BUDGET_TEMPLATE.id,
       configuration: { contestType: 'BUDGET_PICK', rosterSize: 5, countedScores: 4, maxEntriesPerSquad: 1 },
@@ -1254,7 +1277,7 @@ describe('Commissioner tools › Contests › Create contest › Sweepstakes for
     fireEvent.click(screen.getByTestId('contest-template-golf-random-draw-3-best-2'));
     expect(screen.getByLabelText('Golfers per entry')).toHaveValue(3);
     expect(screen.getByLabelText('Scores that count')).toHaveValue(2);
-    await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('Masters Tournament Sweepstake'));
+    await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('Masters Tournament Sweepstakes'));
     expect(screen.getByTestId('contest-members-will-see')).toHaveTextContent(
       'The draw deals each entry 3 golfers at random. The best 2 scores count. 1 entry per member.',
     );
@@ -1263,8 +1286,9 @@ describe('Commissioner tools › Contests › Create contest › Sweepstakes for
 
     await waitFor(() => expect(createContestMock).toHaveBeenCalledTimes(1));
     expect(submittedBody()).toEqual({
-      name: 'Masters Tournament Sweepstake',
+      name: 'Masters Tournament Sweepstakes',
       sportEventIds: ['event-1'],
+      startingSlotId: 'season-slot-event-1',
       contestType: 'RANDOM_DRAW',
       templateId: '77777777-7777-4777-8777-777777777777',
       configuration: { contestType: 'RANDOM_DRAW', picksPerEntry: 3, countedScores: 2, maxEntriesPerSquad: 1 },
@@ -1374,8 +1398,9 @@ describe('Commissioner tools › Contests › Create contest for a horse race', 
 
     await waitFor(() => expect(createContestMock).toHaveBeenCalledTimes(1));
     expect(submittedBody()).toEqual({
-      name: 'Kentucky Derby Pick 3',
+      name: 'Kentucky Derby Tiered',
       sportEventIds: ['race-1'],
+      startingSlotId: 'season-slot-race-1',
       contestType: 'TIERED',
       templateId: RACE_PRESET_ID,
       configuration: {
@@ -1509,6 +1534,7 @@ describe('Commissioner tools › Contests › Create contest for a Formula 1 rac
     await waitFor(() => expect(createContestMock).toHaveBeenCalledTimes(1));
     expect(submittedBody()).toMatchObject({
       sportEventIds: ['f1-race-1'],
+      startingSlotId: 'season-slot-f1-race-1',
       contestType: 'BUDGET_PICK',
       templateId: '62500000-0000-4000-8000-000000000011',
     });
@@ -1747,11 +1773,47 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     await waitFor(() => expect(createContestMock).toHaveBeenCalledTimes(1));
     expect(submittedBody()).toMatchObject({
       sportEventIds: ['nfl-playoffs'],
+      startingSlotId: 'season-slot-nfl-playoffs',
       contestType: 'SQUARES',
       sportEventRoundMatchGameId: 'game-afc-g1',
       templateId: NFL_SQUARES_TEMPLATE.id,
       configuration: { contestType: 'SQUARES', maxSquaresPerEntry: 10, maxEntriesPerSquad: 1 },
     });
+  });
+
+  it('says a playoff under way is under way and names its next slot, and lets a setup that can start at either open slot cover the one chosen', async () => {
+    primeFootballMocks();
+    createContestMock.mockResolvedValue({ data: { contest: { id: 'contest-squares' } } });
+    const playoffs = { id: 'nfl-playoffs', name: 'NFL Playoffs', startDate: '2099-01-10T18:00:00.000Z' };
+    const squares = { id: NFL_SQUARES_TEMPLATE.id, contestType: 'SQUARES', sportLeagueId: NFL_SQUARES_TEMPLATE.sportLeagueId, scoring: NFL_SQUARES_TEMPLATE.scoring } as const;
+    // The playoffs' squares setup can start at either slot still open; every other event is served as usual.
+    const served = await offeringsServedFrom({ listEvents: listEventsMock.getMockImplementation(), listTemplates: listContestConfigTemplatesMock.getMockImplementation(), sports: SUPPORTED_SPORTS });
+    listContestOfferingsMock.mockResolvedValue({ data: {
+      offerings: [
+        ...served.data.offerings.filter((offering) => offering.sportEventId !== playoffs.id),
+        { ...offeringFixture(playoffs, squares), startingSlotId: 'slot-conference', seasonSlotIds: ['slot-conference'], label: 'Conference Championship', suggestedName: 'Conference Championship Squares', teams: [{ participantId: 'team-buf', name: 'Buffalo Bills' }, { participantId: 'team-kc', name: 'Kansas City Chiefs' }] },
+        { ...offeringFixture(playoffs, squares), startingSlotId: 'slot-super-bowl', seasonSlotIds: ['slot-super-bowl'], label: 'Super Bowl', suggestedName: 'Super Bowl Squares' },
+      ],
+      events: [...served.data.events.filter((event) => event.sportEventId !== playoffs.id), { sportEventId: playoffs.id, nextSlotName: 'Super Bowl' }],
+    } });
+    renderCreateContestPage();
+    await waitForStartingChoices();
+
+    fireEvent.click(screen.getByTestId('contest-sport-FOOTBALL'));
+    await waitFor(() => expect(screen.getByTestId('contest-event-nfl-playoffs')).toBeChecked());
+
+    expect(screen.getByTestId('contest-event-nfl-playoffs')).toHaveTextContent('Under way · Super Bowl next');
+    expect(screen.getByTestId('contest-event-nfl-playoffs-formats')).toHaveTextContent('Squares');
+    await waitFor(() => expect(screen.getByTestId('contest-covers-slot-conference')).toBeChecked());
+    expect(screen.getByTestId('contest-covers-slot-conference')).toHaveTextContent('Buffalo Bills, Kansas City Chiefs');
+    await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('Conference Championship Squares'));
+
+    fireEvent.click(screen.getByTestId('contest-covers-slot-super-bowl'));
+
+    await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('Super Bowl Squares'));
+    await submitOnceReady();
+    await waitFor(() => expect(createContestMock).toHaveBeenCalledTimes(1));
+    expect(submittedBody()).toMatchObject({ name: 'Super Bowl Squares', sportEventIds: ['nfl-playoffs'], startingSlotId: 'slot-super-bowl', templateId: NFL_SQUARES_TEMPLATE.id });
   });
 
   it('says the games could not load, in red with Retry, and offers them once Retry succeeds', async () => {
@@ -1936,6 +1998,12 @@ describe('Commissioner tools › Contests › Create contest › the plan\'s spo
       },
     });
     listSportLeaguesUsedMock.mockResolvedValue({ data: { championshipYear: 2099, sportLeagueIds, overCapSportLeagueIds } });
+    // Each tour has its own copies of golf's setups: a template is one league's.
+    const golfTemplates = listContestConfigTemplatesMock.getMockImplementation() as (options: TemplateQuery) => Promise<{ data: { templates: Array<Record<string, unknown>> } }>;
+    listContestConfigTemplatesMock.mockImplementation(async (options: TemplateQuery) => {
+      const { data } = await golfTemplates(options);
+      return { data: { templates: data.templates.map((template) => ({ ...template, sportLeagueId: options.query?.sportLeagueId })) } };
+    });
   }
 
   afterEach(() => {

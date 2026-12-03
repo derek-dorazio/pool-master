@@ -27,9 +27,9 @@ export function createContestManagementHandlers(
     const logger = createRequestContextLogger(request);
     const { sportLeagueId } = request.query;
     logger.debug({ leagueId: request.params.id, sportLeagueId }, 'contest management offerings route start');
-    const offerings = await contestManagementService.listOfferings({ ...(sportLeagueId !== undefined && { sportLeagueId }) });
+    const { offerings, events } = await contestManagementService.listOfferings({ ...(sportLeagueId !== undefined && { sportLeagueId }) });
     logger.info({ leagueId: request.params.id, sportLeagueId, offeringCount: offerings.length }, 'contest management offerings route completed');
-    return reply.send({ offerings: offerings.map(toContestOfferingDto) });
+    return reply.send({ offerings: offerings.map(toContestOfferingDto), events });
   }
 
   async function getContest(

@@ -1,5 +1,5 @@
 import { withCoverage } from './covered-slots';
-import { ContestOpening, ContestOpeningReason, ContestType } from '@poolmaster/shared/domain';
+import { ContestOpening, ContestOpeningReason, ContestType, formatContestTypeName } from '@poolmaster/shared/domain';
 import { sportContestTypes, sportPlay } from '@/test/sport-play';
 import { RULES_LIMITS, SCORING_BOUNDS, tieredChoices } from '@/test/rules-bounds';
 import type {
@@ -7,6 +7,8 @@ import type {
   ContestDto,
   ContestEntryDto,
   ContestManagementDetailDto,
+  ContestOfferingDto,
+  ContestOfferingEventDto,
   ContestSportEventDto,
   EffectiveTierDto,
   SelectionStateResponse,
@@ -265,4 +267,65 @@ export function buildSelectionState(overrides: Partial<SelectionStateResponse> =
     isComplete: false,
     ...overrides,
   };
+}
+
+type MockRead = ((options: Record<string, unknown>) => unknown) | undefined;
+type ServedEvent = Pick<SportEventDto, 'id' | 'name' | 'sport' | 'sportLeagueId' | 'slotDefinitionIds' | 'contestOpenings' | 'startDate'> & { endDate?: string | null };
+type ServedTemplate = Pick<ContestConfigTemplateDto, 'id' | 'contestType' | 'sportLeagueId' | 'scoring'>;
+
+/**
+ * An offering (#2020) of the template on the event, as the API sends it: covering the event as one
+ * slot named for the event, and suggesting the event's name and the contest type.
+ */
+export function offeringFixture(
+  event: Pick<ServedEvent, 'id' | 'name' | 'startDate'> & { endDate?: string | null },
+  template: ServedTemplate,
+  opening: typeof ContestOpening.OPEN | typeof ContestOpening.NOT_YET = ContestOpening.OPEN,
+): ContestOfferingDto {
+  return {
+    templateId: template.id,
+    contestType: template.contestType,
+    sportLeagueId: template.sportLeagueId,
+    sportLeagueSeasonId: 'season-current',
+    sportEventId: event.id,
+    startingSlotId: `season-slot-${event.id}`,
+    seasonSlotIds: [`season-slot-${event.id}`],
+    label: event.name,
+    suggestedName: `${event.name} ${formatContestTypeName(template.contestType)}`,
+    startsAt: event.startDate,
+    endsAt: event.endDate ?? null,
+    opening,
+    openingReason: opening === ContestOpening.OPEN ? null : ContestOpeningReason.EVENT_NOT_RELEASED,
+    defaultScoring: template.scoring,
+    teams: [],
+  };
+}
+
+/**
+ * A league's offerings (#2020) as the API would answer them for the events and templates a test
+ * serves: each template its event's slot read returns, on each event of the sports, while the
+ * event opens to its contest type now or later. Read through the mocks' own implementations, so
+ * deriving them records no call of either. Each offering covers its event as one slot named for
+ * the event, and suggests the event's name and the contest type.
+ */
+export async function offeringsServedFrom(
+  { listEvents, listTemplates, sports }: { listEvents: MockRead; listTemplates: MockRead; sports: readonly SportEventDto['sport'][] },
+): Promise<{ data: { offerings: ContestOfferingDto[]; events: ContestOfferingEventDto[] } }> {
+  const offerings: ContestOfferingDto[] = [];
+  for (const sport of sports) {
+    const served = withEventOpenings(await listEvents?.({ query: { sport } })) as { data?: { events?: ServedEvent[] } } | undefined;
+    // A read that answers every sport alike serves each event under its own sport only.
+    for (const event of (served?.data?.events ?? []).filter((each) => each.sport === sport)) {
+      const read = await listTemplates?.({ query: { sportLeagueId: event.sportLeagueId, slotDefinitionIds: event.slotDefinitionIds, active: 'true' } }) as { data?: { templates?: ServedTemplate[] } } | undefined;
+      // A template is one sport league's, and offered only on its own league's events: a test event
+      // that names its league takes only that league's templates.
+      for (const template of (read?.data?.templates ?? []).filter((each) => (event.sportLeagueId as string | undefined) === undefined || each.sportLeagueId === event.sportLeagueId)) {
+        const opening = event.contestOpenings.find((row) => row.contestType === template.contestType);
+        if (opening === undefined || opening.opening === ContestOpening.CLOSED) continue;
+        offerings.push(offeringFixture(event, template, opening.opening));
+      }
+    }
+  }
+  const eventIds = [...new Set(offerings.map((offering) => offering.sportEventId))];
+  return { data: { offerings, events: eventIds.map((sportEventId) => ({ sportEventId, nextSlotName: null })) } };
 }

@@ -371,6 +371,16 @@ export type ContestManagementResponse = z.infer<
   typeof ContestManagementResponseSchema
 >;
 
+const ContestOfferingTeamDtoSchema = z.object({
+  participantId: z.uuid().describe('The team (ParticipantDto.id).'),
+  name: z.string().describe('Its name.'),
+}).describe('A team seated in an offering\'s games.');
+
+const ContestOfferingEventDtoSchema = z.object({
+  sportEventId: z.uuid().describe('The event (SportEventDto.id) an offering is made on.'),
+  nextSlotName: z.string().nullable().describe('The name of its next slot still to start ("Divisional round"); null when none is ahead.'),
+}).describe('An event the offerings are made on, as its card reads it.');
+
 const ContestOfferingDtoSchema = z.object({
   templateId: z.uuid().describe('The template (ContestConfigTemplateDto) a contest of the offering is made from.'),
   contestType: z.enum(ContestType).describe('How an entry in a contest of the offering picks: the template\'s.'),
@@ -386,6 +396,7 @@ const ContestOfferingDtoSchema = z.object({
   opening: z.enum([ContestOpening.OPEN, ContestOpening.NOT_YET]).describe('OPEN: a contest of the offering can be created now. NOT_YET: its event is not released or its field is not loaded. An offering that can no longer open is left out.'),
   openingReason: z.enum(ContestOpeningReason).nullable().describe('Why it is NOT_YET (EVENT_NOT_RELEASED or FIELD_NOT_LOADED); null when OPEN.'),
   defaultScoring: ContestScoringDtoSchema.describe('The template\'s scoring, which a contest made from the offering starts with (#2018).'),
+  teams: z.array(ContestOfferingTeamDtoSchema).describe('The teams seated in its covered slots\' games, each once, in play order: empty until a game has a team, and for an event of individuals such as a golf round.'),
 }).describe('A template plus the Season slots a contest made from it would cover now (#2020). Computed on each read, never stored.');
 export type ContestOfferingDto = z.infer<typeof ContestOfferingDtoSchema>;
 
@@ -396,10 +407,13 @@ export type ListContestOfferingsQuery = z.infer<typeof ListContestOfferingsQuery
 
 export const ContestOfferingListResponseSchema = z.object({
   offerings: z.array(ContestOfferingDtoSchema).describe('Every offering that can open now or later, soonest first, then in each league\'s template order.'),
+  events: z.array(ContestOfferingEventDtoSchema).describe('Each event the offerings are made on, once, in the offerings\' order, with its next slot still to start.'),
 }).describe('What a commissioner can make a contest of (#2020).');
 export type ContestOfferingListResponse = z.infer<typeof ContestOfferingListResponseSchema>;
 
 registerSchema('ContestConfigurationRequest', ContestConfigurationRequestSchema);
+registerSchema('ContestOfferingTeamDto', ContestOfferingTeamDtoSchema);
+registerSchema('ContestOfferingEventDto', ContestOfferingEventDtoSchema);
 registerSchema('ContestOfferingDto', ContestOfferingDtoSchema);
 registerSchema('ListContestOfferingsQuery', ListContestOfferingsQuerySchema);
 registerSchema('ContestOfferingListResponse', ContestOfferingListResponseSchema);
