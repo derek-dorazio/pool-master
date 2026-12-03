@@ -1,3 +1,4 @@
+import { enumLabel } from '@poolmaster/shared/display-strings';
 import { CHAMPIONSHIP_MATRIX_PLACES, ContestResultCount, CupStatus } from '@poolmaster/shared/domain';
 import type { ChampionshipDto, ChampionshipStandingRowDto, ContestResultSummaryDto, HistoryCupDto, HistoryYearDto } from '@/lib/api';
 import { formatCupPointsCount, formatOrdinal } from '@/features/shared/ui';
@@ -101,11 +102,11 @@ export function describeContestResult(contest: ContestResultSummaryDto): Contest
     case ContestResultCount.COUNTED:
       return { badge: null, note: won };
     case ContestResultCount.NOT_COUNTED:
-      return { badge: 'Not counted', note: won };
+      return { badge: enumLabel('ContestResultCount', contest.count), note: won };
     case ContestResultCount.NO_RESULT:
-      return { badge: 'No result', note: 'Every event was cancelled, so nobody placed' };
+      return { badge: enumLabel('ContestResultCount', contest.count), note: 'Every event was cancelled, so nobody placed' };
     case ContestResultCount.NOT_IN_CHAMPIONSHIP:
-      return { badge: 'Not in the Championship', note: won };
+      return { badge: enumLabel('ContestResultCount', contest.count), note: won };
   }
 }
 

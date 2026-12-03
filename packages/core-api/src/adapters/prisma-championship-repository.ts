@@ -133,14 +133,20 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
         select: { contestId: true, position: true, contestEntry: { select: { squadId: true } } },
       }),
     ]);
-    return contestIds.map((contestId) => {
-      const winnerSquadIds = new Set(winners.flatMap((row) => (row.contestId === contestId && row.contestEntry ? [row.contestEntry.squadId] : [])));
-      return {
-        contestId,
-        winnerSquadIds: [...winnerSquadIds],
-        entryPlaces: standings.flatMap((row) => (row.contestId === contestId && row.position !== null ? [{ squadId: row.contestEntry.squadId, position: row.position }] : [])),
-      };
-    });
+    // Each contest's rows, grouped once.
+    const winnersByContest = new Map<string, Set<string>>();
+    for (const row of winners) {
+      if (row.contestEntry) winnersByContest.set(row.contestId, (winnersByContest.get(row.contestId) ?? new Set()).add(row.contestEntry.squadId));
+    }
+    const placesByContest = new Map<string, SquaresContestResult['entryPlaces']>();
+    for (const row of standings) {
+      if (row.position !== null) placesByContest.set(row.contestId, [...(placesByContest.get(row.contestId) ?? []), { squadId: row.contestEntry.squadId, position: row.position }]);
+    }
+    return contestIds.map((contestId) => ({
+      contestId,
+      winnerSquadIds: [...(winnersByContest.get(contestId) ?? [])],
+      entryPlaces: placesByContest.get(contestId) ?? [],
+    }));
   }
 
   async findSeriesContests(leagueId: string): Promise<SeriesContest[]> {
