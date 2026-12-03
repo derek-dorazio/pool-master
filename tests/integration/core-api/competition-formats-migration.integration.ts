@@ -1,5 +1,5 @@
 /**
- * The scored formats migration 043600 seeds (#2430), against real Postgres: PGA TOUR's BALLDONTLIE
+ * The scored formats migration 043710 seeds (#2430), against real Postgres: PGA TOUR's BALLDONTLIE
  * mapping, the one feed that names a format, scores individual stroke play and nothing else, so a
  * team stroke play tournament on it is neither offered nor released. No mocks.
  */
@@ -20,7 +20,7 @@ const BALLDONTLIE = '6f1e9a52-3b7d-4c1a-9e2f-0d5b8a7c4e11';
 /** The provider leagues whose adapter maps a format onto each event: BALLDONTLIE's PGA. A new one is added here with its rows. */
 const FORMAT_SENDING_LEAGUES = [{ providerId: BALLDONTLIE, code: 'pga' }] as const;
 
-describe('the scored formats (migration 043600)', () => {
+describe('the scored formats (migration 043710)', () => {
   it('gives PGA TOUR\'s mapping to BALLDONTLIE\'s PGA league individual stroke play as its one scored format', async () => {
     const mappings = await getPrisma().sportLeagueProviderMapping.findMany({
       where: { sportLeagueId: PGA_TOUR, providerLeague: { providerId: BALLDONTLIE, code: 'pga' } },
