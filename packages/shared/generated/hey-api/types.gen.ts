@@ -29308,6 +29308,10 @@ export type CupStandingRowDto = {
      */
     position: number;
     /**
+     * Whether another squad shares this place.
+     */
+    tied: boolean;
+    /**
      * The place as shown: "T2" for a shared 2nd.
      */
     displayPosition: string;
@@ -29431,6 +29435,10 @@ export type CupDto = {
          */
         position: number;
         /**
+         * Whether another squad shares this place.
+         */
+        tied: boolean;
+        /**
          * The place as shown: "T2" for a shared 2nd.
          */
         displayPosition: string;
@@ -29549,6 +29557,10 @@ export type CupListResponse = {
              * Place in the cup, 1 best. Squads equal on points, wins and podiums share it.
              */
             position: number;
+            /**
+             * Whether another squad shares this place.
+             */
+            tied: boolean;
             /**
              * The place as shown: "T2" for a shared 2nd.
              */
@@ -29669,6 +29681,10 @@ export type CupResponse = {
              * Place in the cup, 1 best. Squads equal on points, wins and podiums share it.
              */
             position: number;
+            /**
+             * Whether another squad shares this place.
+             */
+            tied: boolean;
             /**
              * The place as shown: "T2" for a shared 2nd.
              */
@@ -29874,6 +29890,10 @@ export type CupProjectedStandingDto = {
      */
     position: number;
     /**
+     * Whether another squad shares this place.
+     */
+    tied: boolean;
+    /**
      * The place as shown: "T2" for a shared 2nd.
      */
     displayPosition: string;
@@ -29929,6 +29949,10 @@ export type CupProjectionDto = {
          */
         position: number;
         /**
+         * Whether another squad shares this place.
+         */
+        tied: boolean;
+        /**
          * The place as shown: "T2" for a shared 2nd.
          */
         displayPosition: string;
@@ -29976,6 +30000,10 @@ export type CupProjectionResponse = {
              * Place in the cup if the live contests ended now, 1 best; ties share it as in the standings.
              */
             position: number;
+            /**
+             * Whether another squad shares this place.
+             */
+            tied: boolean;
             /**
              * The place as shown: "T2" for a shared 2nd.
              */
@@ -30032,6 +30060,10 @@ export type ChampionshipStandingRowDto = {
      * Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it.
      */
     position: number;
+    /**
+     * Whether another squad shares this place.
+     */
+    tied: boolean;
     /**
      * The place as shown: "T2" for a shared 2nd.
      */
@@ -30151,6 +30183,10 @@ export type ChampionshipDto = {
          * Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it.
          */
         position: number;
+        /**
+         * Whether another squad shares this place.
+         */
+        tied: boolean;
         /**
          * The place as shown: "T2" for a shared 2nd.
          */
@@ -30274,6 +30310,10 @@ export type ChampionshipResponse = {
              * Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it.
              */
             position: number;
+            /**
+             * Whether another squad shares this place.
+             */
+            tied: boolean;
             /**
              * The place as shown: "T2" for a shared 2nd.
              */
@@ -32652,6 +32692,10 @@ export type ContestResultSquadFinishDto = {
      */
     place: number;
     /**
+     * Whether another squad shares this place.
+     */
+    tied: boolean;
+    /**
      * The place as shown: "T2" for a shared 2nd.
      */
     displayPlace: string;
@@ -32706,6 +32750,10 @@ export type ContestResultSummaryDto = {
          * The squad's place from its best entry, 1 best.
          */
         place: number;
+        /**
+         * Whether another squad shares this place.
+         */
+        tied: boolean;
         /**
          * The place as shown: "T2" for a shared 2nd.
          */
@@ -32766,6 +32814,10 @@ export type ContestResultListResponse = {
              * The squad's place from its best entry, 1 best.
              */
             place: number;
+            /**
+             * Whether another squad shares this place.
+             */
+            tied: boolean;
             /**
              * The place as shown: "T2" for a shared 2nd.
              */
@@ -33131,6 +33183,10 @@ export type SquadChampionshipDto = {
          */
         position: number;
         /**
+         * Whether another squad shares this place.
+         */
+        tied: boolean;
+        /**
          * The place as shown: "T2" for a shared 2nd.
          */
         displayPosition: string;
@@ -33212,6 +33268,10 @@ export type SquadCupDto = {
          * Place in the cup, 1 best. Squads equal on points, wins and podiums share it.
          */
         position: number;
+        /**
+         * Whether another squad shares this place.
+         */
+        tied: boolean;
         /**
          * The place as shown: "T2" for a shared 2nd.
          */
@@ -33307,6 +33367,10 @@ export type SquadYearDto = {
              */
             position: number;
             /**
+             * Whether another squad shares this place.
+             */
+            tied: boolean;
+            /**
              * The place as shown: "T2" for a shared 2nd.
              */
             displayPosition: string;
@@ -33387,6 +33451,10 @@ export type SquadYearDto = {
              * Place in the cup, 1 best. Squads equal on points, wins and podiums share it.
              */
             position: number;
+            /**
+             * Whether another squad shares this place.
+             */
+            tied: boolean;
             /**
              * The place as shown: "T2" for a shared 2nd.
              */
@@ -33487,6 +33555,10 @@ export type SquadYearResponse = {
                  */
                 position: number;
                 /**
+                 * Whether another squad shares this place.
+                 */
+                tied: boolean;
+                /**
                  * The place as shown: "T2" for a shared 2nd.
                  */
                 displayPosition: string;
@@ -33567,6 +33639,10 @@ export type SquadYearResponse = {
                  * Place in the cup, 1 best. Squads equal on points, wins and podiums share it.
                  */
                 position: number;
+                /**
+                 * Whether another squad shares this place.
+                 */
+                tied: boolean;
                 /**
                  * The place as shown: "T2" for a shared 2nd.
                  */
@@ -33765,6 +33841,10 @@ export type SquadHistoryDto = {
                  */
                 position: number;
                 /**
+                 * Whether another squad shares this place.
+                 */
+                tied: boolean;
+                /**
                  * The place as shown: "T2" for a shared 2nd.
                  */
                 displayPosition: string;
@@ -33845,6 +33925,10 @@ export type SquadHistoryDto = {
                  * Place in the cup, 1 best. Squads equal on points, wins and podiums share it.
                  */
                 position: number;
+                /**
+                 * Whether another squad shares this place.
+                 */
+                tied: boolean;
                 /**
                  * The place as shown: "T2" for a shared 2nd.
                  */
@@ -33998,6 +34082,10 @@ export type SquadHistoryResponse = {
                      */
                     position: number;
                     /**
+                     * Whether another squad shares this place.
+                     */
+                    tied: boolean;
+                    /**
                      * The place as shown: "T2" for a shared 2nd.
                      */
                     displayPosition: string;
@@ -34078,6 +34166,10 @@ export type SquadHistoryResponse = {
                      * Place in the cup, 1 best. Squads equal on points, wins and podiums share it.
                      */
                     position: number;
+                    /**
+                     * Whether another squad shares this place.
+                     */
+                    tied: boolean;
                     /**
                      * The place as shown: "T2" for a shared 2nd.
                      */

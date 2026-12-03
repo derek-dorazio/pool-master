@@ -57,6 +57,7 @@ function standing(position: number, points: number, finishes: number[], played: 
   return {
     squad: ROW_SQUAD,
     position,
+    tied: false,
     displayPosition: String(position),
     points,
     finishes: [...finishes, ...Array<number>(10 - finishes.length).fill(0)],

@@ -13,6 +13,7 @@ export function toCupStandingRowDto(row: CupStandingView): CupStandingRowDto {
     squadIconKey: row.squad.iconKey,
     squadIsActive: row.squad.isActive,
     position: row.position,
+    tied: row.tied,
     displayPosition: row.displayPosition,
     points: row.points,
     wins: row.wins,
@@ -76,6 +77,7 @@ export function toCupProjectionDto(view: CupProjectionView): CupProjectionDto {
     standings: view.standings.map((row) => ({
       squadId: row.squad.id,
       position: row.position,
+      tied: row.tied,
       displayPosition: row.displayPosition,
       points: row.points,
       gained: row.gained,

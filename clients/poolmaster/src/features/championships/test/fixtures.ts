@@ -8,6 +8,7 @@ export function buildCupStanding(overrides: Partial<CupStandingRowDto> = {}): Cu
     squadIconKey: 'CAPTAIN_SMILE_FIELD',
     squadIsActive: true,
     position: 1,
+    tied: false,
     displayPosition: '1',
     points: 0,
     wins: 0,
@@ -99,9 +100,9 @@ export function buildRunningCupProjection(): CupProjectionDto {
     cupId: 'cup-pga',
     contests: [{ contestId: 'contest-4', name: 'Tour Championship Tiers', cupWeight: 'NORMAL' }],
     standings: [
-      { squadId: 'team-1', position: 1, displayPosition: '1', points: 2650, gained: 1000, movement: 1 },
-      { squadId: 'team-2', position: 2, displayPosition: '2', points: 2600, gained: 800, movement: -1 },
-      { squadId: 'team-3', position: 3, displayPosition: '3', points: 2000, gained: 650, movement: 0 },
+      { squadId: 'team-1', position: 1, tied: false, displayPosition: '1', points: 2650, gained: 1000, movement: 1 },
+      { squadId: 'team-2', position: 2, tied: false, displayPosition: '2', points: 2600, gained: 800, movement: -1 },
+      { squadId: 'team-3', position: 3, tied: false, displayPosition: '3', points: 2000, gained: 650, movement: 0 },
     ],
   };
 }
@@ -113,6 +114,7 @@ export function buildChampionshipStanding(overrides: Partial<ChampionshipStandin
     squadIconKey: 'CAPTAIN_SMILE_FIELD',
     squadIsActive: true,
     position: 1,
+    tied: false,
     displayPosition: '1',
     points: 0,
     finishes: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -141,15 +143,15 @@ export function buildRunningChampionship(overrides: Partial<ChampionshipDto> = {
     contestsToGo: 2,
     standings: [
       buildChampionshipStanding({
-        ...bandits, position: 1, displayPosition: '1', points: 2450,
+        ...bandits, position: 1, tied: false, displayPosition: '1', points: 2450,
         finishes: [2, 0, 1, 0, 0, 0, 0, 0, 0, 0], podiums: 3, topTens: 3, played: 3,
       }),
       buildChampionshipStanding({
-        ...crushers, position: 2, displayPosition: '2', points: 2300,
+        ...crushers, position: 2, tied: false, displayPosition: '2', points: 2300,
         finishes: [1, 2, 0, 0, 0, 0, 0, 0, 0, 0], podiums: 3, topTens: 3, played: 3,
       }),
       buildChampionshipStanding({
-        squadId: 'team-3', squadName: 'Fore Play', squadIconKey: 'CAPTAIN_SMILE_SUNSET', position: 3, displayPosition: '3', points: 1950,
+        squadId: 'team-3', squadName: 'Fore Play', squadIconKey: 'CAPTAIN_SMILE_SUNSET', position: 3, tied: false, displayPosition: '3', points: 1950,
         finishes: [0, 1, 2, 0, 0, 0, 0, 0, 0, 0], podiums: 3, topTens: 3, played: 3,
       }),
     ],
