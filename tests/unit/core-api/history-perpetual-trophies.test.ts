@@ -3,7 +3,7 @@
  * same slot definitions and contest type (#2010), with a plate per year's winners.
  */
 import type { SeriesContest } from '@poolmaster/shared/db';
-import { CupWeight, ContestType, type LeagueYearFinish } from '@poolmaster/shared/domain';
+import { CupWeight, ContestType, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
 import { buildPerpetualTrophies, isWeekOfGames } from '../../../packages/core-api/src/modules/history/perpetual-trophies';
 
 function contest(id: string, championshipYear: number, overrides: Partial<SeriesContest> = {}): SeriesContest {
@@ -22,10 +22,10 @@ function contest(id: string, championshipYear: number, overrides: Partial<Series
   };
 }
 
-function win(contestId: string, squadId: string, place = 1): LeagueYearFinish {
+function win(contestId: string, squadId: string, place = 1): SettledContestSquadFinish {
   return {
     leagueId: 'league',
-    year: 2025,
+    championshipYear: 2025,
     squadId,
     contestId,
     place,

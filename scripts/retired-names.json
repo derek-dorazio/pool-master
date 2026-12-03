@@ -360,7 +360,12 @@
     "NCAA_TOURNAMENT_LEAGUES": "#2182 (10h.3b): no list of leagues to match an id against",
     "FINISHED_SLOT_STATUSES": "#2158 (14c): the year close follows the Season phase status (seasonPhaseStatusOf), not slot statuses",
     "findLeagueYearsOfSeasonSlot": "#2158 (14c): findLeagueYearsOfSeason",
-    "unfinishedSeasonSlotCount": "#2158 (14c): unfinishedSeasonPhaseCount"
+    "unfinishedSeasonSlotCount": "#2158 (14c): unfinishedSeasonPhaseCount",
+    "LeagueYearFinish": "#2022 (20b): ContestSquadFinish, a squad's finish in one settled contest",
+    "leagueYearFinish": "#2022 (20b): contestSquadFinish",
+    "recordFinishes": "#2022 (20b): ChampionshipService.recordContestFinishes, the one writer",
+    "recordContest": "#2022 (20b): ChampionshipService.recordContestFinishes, the one writer",
+    "correctContest": "#2022 (20b): ChampionshipService.recordContestFinishes on a COMPLETED contest"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -721,5 +726,10 @@
   "NCAA_TOURNAMENT_LEAGUES": 0,
   "FINISHED_SLOT_STATUSES": 0,
   "findLeagueYearsOfSeasonSlot": 0,
-  "unfinishedSeasonSlotCount": 0
+  "unfinishedSeasonSlotCount": 0,
+  "LeagueYearFinish": 0,
+  "leagueYearFinish": 0,
+  "recordFinishes": 0,
+  "recordContest": 0,
+  "correctContest": 0
 }

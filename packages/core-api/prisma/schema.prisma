@@ -930,7 +930,7 @@ model League {
 
   memberships           LeagueMembership[]
   cups                  Cup[]
-  yearFinishes          LeagueYearFinish[]
+  squadFinishes         ContestSquadFinish[]
   yearReviews           LeagueYearReview[]
   closedYears           LeagueChampionshipYear[]
   squads                Squad[]
@@ -1115,7 +1115,7 @@ model Squad {
   memberships      SquadMembership[]
   entries          ContestEntry[]
   ownerInvitations SquadOwnerInvitation[]
-  yearFinishes     LeagueYearFinish[]
+  squadFinishes    ContestSquadFinish[]
   cupStandings     CupStanding[]
 
   @@unique([leagueId, name])
@@ -2051,13 +2051,15 @@ model Contest {
   squaresDraw            ContestSquaresDraw?
   squaresWinners         ContestSquaresWinner[]
   emailMessages          EmailMessage[]
-  yearFinishes           LeagueYearFinish[]
+  squadFinishes          ContestSquadFinish[]
   expansions             ContestExpansion[]
   payments               LeaguePayment[]
   leaderboardSnapshots   ContestLeaderboardSnapshot[]
 
   /// The target of a covered slot's composite key, which keeps the slot in the contest's Season.
   @@unique([id, sportLeagueSeasonId])
+  /// The scoped target of a squad finish's key (#2022, #2335).
+  @@unique([id, leagueId, championshipYear])
   @@index([leagueId, sportLeagueSeasonId])
   @@index([sportLeagueSeasonId])
   @@index([status])
@@ -2137,48 +2139,51 @@ model CupStanding {
   @@map("cup_standings")
 }
 
-/// One squad's finish in one settled contest, for the league championship (#863): written once,
-/// when the contest goes final, from its best entry's frozen place and the league's points table
-/// at that moment, so a later table or weight change never shifts a past year. A contest counts in
-/// the calendar year it went final, in US Eastern.
-/// Definitive for: a squad's championship points from one settled contest.
-model LeagueYearFinish {
+/// One squad's finish in one settled contest (#863, #2022): from its best entry's frozen place,
+/// written when the contest settles and rewritten only by a Re-settle (18.B), through
+/// `ChampionshipService.recordContestFinishes`. A squares contest writes none. Its completion time
+/// is its contest's `settledAt`, not copied here. Read by league and championship year for the
+/// championship matrix, medals and records.
+/// Definitive for: a squad's finish in one settled contest, from its best entry.
+model ContestSquadFinish {
   id               String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  /// Source: FK (League). Write: ONCE.
+  /// Source: COPY (Contest.leagueId, held by the scoped key to the contest). Write: ONCE.
   leagueId         String          @map("league_id") @db.Uuid
-  /// Source: COPY (Contest.championshipYear). Write: ONCE.
-  year             Int
+  /// Source: COPY (Contest.championshipYear, held by the scoped key to the contest). Write: ONCE.
+  championshipYear Int             @map("championship_year")
   /// Source: FK (Squad). Write: ONCE.
   squadId          String          @map("squad_id") @db.Uuid
   /// Source: FK (Contest). Write: ONCE.
   contestId        String          @map("contest_id") @db.Uuid
-  /// The squad's best entry's place, 1 best.
-  /// Source: COMPUTED (settlement, from ContestEntryStanding). Write: ONCE.
+  /// The squad's best entry's place, 1 best. These and points are rewritten only by a Re-settle.
+  /// Source: COMPUTED (settlement, from ContestEntryStanding). Write: UPDATED.
   place            Int
-  /// Entries sharing the place, the squad's own included, for the point split.
-  /// Source: COMPUTED (settlement, from ContestEntryStanding). Write: ONCE.
+  /// Entries sharing the place, the squad's own included.
+  /// Source: COMPUTED (settlement, from ContestEntryStanding). Write: UPDATED.
   tiedCount        Int             @map("tied_count")
   /// Entries ranked in the contest.
-  /// Source: COMPUTED (settlement, from ContestEntryStanding). Write: ONCE.
+  /// Source: COMPUTED (settlement, from ContestEntryStanding). Write: UPDATED.
   rankedEntryCount Int             @map("ranked_entry_count")
+  /// PENDING REFACTOR #2023: dropped with cup weights (20c).
   /// Source: COPY (Contest.cupWeight, at settlement). Write: ONCE.
   weight           PrismaCupWeight
   /// Tenths of a point, from the points table and weight at settlement.
-  /// Source: COMPUTED (settlement, from the league's points table and the weight). Write: ONCE.
+  /// PENDING REFACTOR #2035: computed from the Championship's profile on read (20e).
+  /// Source: COMPUTED (settlement, from the league's points table and the weight). Write: UPDATED.
   points           Int
-  /// Source: SYSTEM. Write: ONCE.
-  settledAt        DateTime        @map("settled_at") @db.Timestamptz
   createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz
 
   // The squad delete guard keeps a squad with results; the cascades let a league go whole.
   league  League  @relation(fields: [leagueId], references: [id], onDelete: Cascade)
   squad   Squad   @relation(fields: [squadId], references: [id], onDelete: Cascade)
-  contest Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  // Scoped to the contest (#2332, #2335): neither the league nor the year can disagree with it.
+  contest Contest @relation(fields: [contestId, leagueId, championshipYear], references: [id, leagueId, championshipYear], onDelete: Cascade, onUpdate: Cascade, map: "contest_squad_finishes_contest_fkey")
 
   @@unique([contestId, squadId])
-  @@index([leagueId, year])
+  @@index([contestId, leagueId, championshipYear])
+  @@index([leagueId, championshipYear])
   @@index([squadId])
-  @@map("league_year_finishes")
+  @@map("contest_squad_finishes")
 }
 
 /// A league's year in review (#872): its commissioner sent every squad its year's email. One per

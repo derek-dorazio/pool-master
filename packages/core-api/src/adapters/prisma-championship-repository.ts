@@ -4,7 +4,7 @@
 
 import type { PrismaClient } from '@prisma/client';
 import type { ChampionshipRepository, FinalContest, FinalContestFilter, SeriesContest } from '@poolmaster/shared/db';
-import { compareCoveredSlots, ContestStatus, CupWeight, type LeagueYearFinish } from '@poolmaster/shared/domain';
+import { compareCoveredSlots, ContestStatus, CupWeight, type ContestSquadFinish, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 
 /** A slot definition with what puts it in play order. */
@@ -12,7 +12,7 @@ const TROPHY_DEFINITION_SELECT = { id: true, key: true, name: true, slotKind: tr
 
 const FINISH_SELECT = {
   leagueId: true,
-  year: true,
+  championshipYear: true,
   squadId: true,
   contestId: true,
   place: true,
@@ -20,51 +20,57 @@ const FINISH_SELECT = {
   rankedEntryCount: true,
   weight: true,
   points: true,
-  settledAt: true,
+  // The contest's settled time is the finish's (#2022): it is not copied onto the row.
+  contest: { select: { settledAt: true } },
 } as const;
+
+/** Finishes in the order their contests settled, then by contest. */
+const SETTLED_ORDER = [{ contest: { settledAt: 'asc' } }, { contestId: 'asc' }] as const;
+
+/** A finish row as read; its contest settled when it was written, so a contest with no settled time is a broken row. */
+function settledFinishOf({ contest, ...finish }: ContestSquadFinish & { contest: { settledAt: Date | null } }): SettledContestSquadFinish {
+  if (contest.settledAt === null) throw new Error(`Contest ${finish.contestId} has squad finishes but no settled time.`);
+  return { ...finish, settledAt: contest.settledAt };
+}
 
 export class PrismaChampionshipRepository implements ChampionshipRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async recordFinishes(finishes: readonly LeagueYearFinish[]): Promise<number> {
+  async insertContestFinishes(finishes: readonly ContestSquadFinish[]): Promise<number> {
     if (finishes.length === 0) {
       return 0;
     }
     // Settlement can run twice for one contest (an event re-sent as final): the first write stands.
-    const result = await this.prisma.leagueYearFinish.createMany({ data: [...finishes], skipDuplicates: true });
+    const result = await this.prisma.contestSquadFinish.createMany({ data: [...finishes], skipDuplicates: true });
     return result.count;
   }
 
-  async replaceContestFinishes(contestId: string, finishes: readonly Omit<LeagueYearFinish, 'settledAt'>[], settledAt: Date): Promise<number> {
+  async replaceContestFinishes(contestId: string, finishes: readonly ContestSquadFinish[]): Promise<number> {
     return this.prisma.$transaction(async (tx) => {
-      // The time the contest first settled stands: a correction does not move it.
-      const first = await tx.leagueYearFinish.findFirst({ where: { contestId }, select: { settledAt: true }, orderBy: { settledAt: 'asc' } });
-      await tx.leagueYearFinish.deleteMany({ where: { contestId } });
+      await tx.contestSquadFinish.deleteMany({ where: { contestId } });
       if (finishes.length === 0) return 0;
-      const result = await tx.leagueYearFinish.createMany({ data: finishes.map((finish) => ({ ...finish, settledAt: first?.settledAt ?? settledAt })) });
+      const result = await tx.contestSquadFinish.createMany({ data: [...finishes] });
       return result.count;
     });
   }
 
-  async findByLeague(leagueId: string): Promise<LeagueYearFinish[]> {
-    return this.prisma.leagueYearFinish.findMany({
-      where: { leagueId },
-      orderBy: [{ settledAt: 'asc' }, { contestId: 'asc' }],
-      select: FINISH_SELECT,
-    });
+  async findByLeague(leagueId: string): Promise<SettledContestSquadFinish[]> {
+    const rows = await this.prisma.contestSquadFinish.findMany({ where: { leagueId }, orderBy: [...SETTLED_ORDER], select: FINISH_SELECT });
+    return rows.map(settledFinishOf);
   }
 
-  async findByLeagueYear(leagueId: string, year: number, settledSince?: Date): Promise<LeagueYearFinish[]> {
-    return this.prisma.leagueYearFinish.findMany({
-      where: { leagueId, year, ...(settledSince === undefined ? {} : { settledAt: { gte: settledSince } }) },
-      orderBy: [{ settledAt: 'asc' }, { contestId: 'asc' }],
+  async findByLeagueYear(leagueId: string, championshipYear: number, settledSince?: Date): Promise<SettledContestSquadFinish[]> {
+    const rows = await this.prisma.contestSquadFinish.findMany({
+      where: { leagueId, championshipYear, ...(settledSince === undefined ? {} : { contest: { settledAt: { gte: settledSince } } }) },
+      orderBy: [...SETTLED_ORDER],
       select: FINISH_SELECT,
     });
+    return rows.map(settledFinishOf);
   }
 
   async hasCountedFinish(leagueId: string, year: number): Promise<boolean> {
-    const row = await this.prisma.leagueYearFinish.findFirst({
-      where: { leagueId, year, weight: { not: CupWeight.NOT_COUNTED } },
+    const row = await this.prisma.contestSquadFinish.findFirst({
+      where: { leagueId, championshipYear: year, weight: { not: CupWeight.NOT_COUNTED } },
       select: { contestId: true },
     });
     return row !== null;
@@ -184,11 +190,11 @@ function coveredDefinitions(definitions: (Parameters<typeof compareCoveredSlots>
 }
 
 /**
- * Went final at or after `since`: its end, or for a contest with no end its first settled finish,
- * as the history list dates a contest.
+ * Went final at or after `since`: its end, or for a contest with no end the time it settled, as the
+ * history list dates a contest.
  */
 function finishedSinceWhere(since: Date | undefined) {
   return since === undefined ? {} : {
-    OR: [{ endsAt: { gte: since } }, { endsAt: null, yearFinishes: { some: { settledAt: { gte: since } } } }],
+    OR: [{ endsAt: { gte: since } }, { endsAt: null, settledAt: { gte: since } }],
   };
 }

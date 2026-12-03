@@ -2,18 +2,18 @@
  * The record book (#873): each record ranked from the league's counted contest finishes and its
  * championships of years over, with every holder on a tie and the next best.
  */
-import { CupWeight, RecordType, ContestType, isHallOfLameRecord, type LeagueYearFinish } from '@poolmaster/shared/domain';
+import { CupWeight, RecordType, ContestType, isHallOfLameRecord, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
 import type { PerpetualTrophy } from '../../../packages/core-api/src/modules/history/perpetual-trophies';
 import { rankRecords, type RankedRecord } from '../../../packages/core-api/src/modules/history/records';
 
 let settled = 0;
 
 /** A squad's finish, settled after every finish made before it. */
-function finish(squadId: string, place: number, overrides: Partial<LeagueYearFinish> = {}): LeagueYearFinish {
+function finish(squadId: string, place: number, overrides: Partial<SettledContestSquadFinish> = {}): SettledContestSquadFinish {
   settled += 1;
   return {
     leagueId: 'league',
-    year: 2025,
+    championshipYear: 2025,
     squadId,
     contestId: `contest-${String(settled)}`,
     place,
@@ -27,7 +27,7 @@ function finish(squadId: string, place: number, overrides: Partial<LeagueYearFin
 }
 
 /** The record book alone, the Hall of Lame hidden, as for most tests here. */
-function rankBook(finishes: LeagueYearFinish[], championships: Parameters<typeof rankRecords>[1]): RankedRecord[] {
+function rankBook(finishes: SettledContestSquadFinish[], championships: Parameters<typeof rankRecords>[1]): RankedRecord[] {
   return rankRecords(finishes, championships, [], { hallOfLame: false });
 }
 
@@ -69,12 +69,12 @@ describe('rankRecords', () => {
 
   it('counts wins in a year and of all time, a shared 1st counting for each, and leaves out contests not counted', () => {
     const records = rankBook([
-      finish('eagles', 1, { year: 2024 }),
-      finish('eagles', 1, { year: 2025 }),
-      finish('eagles', 1, { year: 2025, tiedCount: 2 }),
-      finish('birdies', 1, { year: 2025, tiedCount: 2, contestId: 'contest-3' }),
-      finish('birdies', 1, { year: 2025, weight: CupWeight.NOT_COUNTED }),
-      finish('birdies', 1, { year: 2025, weight: CupWeight.NOT_COUNTED }),
+      finish('eagles', 1, { championshipYear: 2024 }),
+      finish('eagles', 1, { championshipYear: 2025 }),
+      finish('eagles', 1, { championshipYear: 2025, tiedCount: 2 }),
+      finish('birdies', 1, { championshipYear: 2025, tiedCount: 2, contestId: 'contest-3' }),
+      finish('birdies', 1, { championshipYear: 2025, weight: CupWeight.NOT_COUNTED }),
+      finish('birdies', 1, { championshipYear: 2025, weight: CupWeight.NOT_COUNTED }),
     ], []);
 
     expect(stand(record(records, RecordType.MOST_WINS_IN_A_YEAR)?.best)).toEqual([2, [['eagles', 2025, null]]]);
@@ -85,13 +85,13 @@ describe('rankRecords', () => {
 
   it('finds the longest run of contests on the podium in settlement order, ending in the year it ended, a 4th breaking it', () => {
     const records = rankBook([
-      finish('eagles', 1, { year: 2024 }),
-      finish('eagles', 3, { year: 2024 }),
-      finish('eagles', 2, { year: 2025 }),
-      finish('eagles', 4, { year: 2025 }),
-      finish('eagles', 1, { year: 2025 }),
-      finish('birdies', 2, { year: 2025 }),
-      finish('birdies', 5, { year: 2025 }),
+      finish('eagles', 1, { championshipYear: 2024 }),
+      finish('eagles', 3, { championshipYear: 2024 }),
+      finish('eagles', 2, { championshipYear: 2025 }),
+      finish('eagles', 4, { championshipYear: 2025 }),
+      finish('eagles', 1, { championshipYear: 2025 }),
+      finish('birdies', 2, { championshipYear: 2025 }),
+      finish('birdies', 5, { championshipYear: 2025 }),
     ], []);
 
     expect(stand(record(records, RecordType.LONGEST_PODIUM_RUN)?.best)).toEqual([3, [['eagles', 2025, null]]]);
@@ -191,12 +191,12 @@ describe('rankRecords', () => {
 
     it('counts the longest run of contests placed in without a win, in settlement order, a run still going included', () => {
       const records = rankRecords([
-        finish('eagles', 2, { year: 2024 }),
-        finish('eagles', 5, { year: 2024 }),
-        finish('eagles', 1, { year: 2025 }),
-        finish('birdies', 3, { year: 2025 }),
-        finish('eagles', 4, { year: 2025 }),
-        finish('birdies', 2, { year: 2026 }),
+        finish('eagles', 2, { championshipYear: 2024 }),
+        finish('eagles', 5, { championshipYear: 2024 }),
+        finish('eagles', 1, { championshipYear: 2025 }),
+        finish('birdies', 3, { championshipYear: 2025 }),
+        finish('eagles', 4, { championshipYear: 2025 }),
+        finish('birdies', 2, { championshipYear: 2026 }),
       ], [], [], { hallOfLame: true });
 
       // Eagles went two without a win to 2024, then won; Birdies' two is still running in 2026.

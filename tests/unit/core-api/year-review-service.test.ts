@@ -137,7 +137,7 @@ describe('YearReviewService', () => {
   function countedFinish(year: number, weight: CupWeight = CupWeight.NORMAL): void {
     finishes.finishes.push({
       leagueId: league.id,
-      year,
+      championshipYear: year,
       squadId: 'any',
       contestId: `contest-${String(finishes.finishes.length)}`,
       place: 1,

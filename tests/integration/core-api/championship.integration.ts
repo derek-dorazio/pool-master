@@ -32,7 +32,7 @@ async function seedLeague() {
   const squad = (name: string) => prisma.squad.create({ data: { leagueId: league.id, name: `${name} ${suffix}`, createdBy: commissioner.user.id } });
   const squads = { eagles: await squad('Eagles'), birdies: await squad('Birdies') };
   /** A contest of `events` fresh editions of the fixture tour, each in a slot of `slotDefinitionId` when given. */
-  const contest = async (name: string, options: { status?: 'OPEN' | 'ACTIVE' | 'COMPLETED' | 'DRAFT'; events?: number; cupWeight?: 'NORMAL' | 'NOT_COUNTED'; endsAt?: Date; slotDefinitionId?: string; championshipYear?: number } = {}) => {
+  const contest = async (name: string, options: { status?: 'OPEN' | 'ACTIVE' | 'COMPLETED' | 'DRAFT'; events?: number; cupWeight?: 'NORMAL' | 'NOT_COUNTED'; endsAt?: Date; settledAt?: Date; slotDefinitionId?: string; championshipYear?: number } = {}) => {
     const editions = [];
     for (let index = 0; index < (options.events ?? 1); index++) {
       const edition = await freshEventEdition(prisma, { championshipYear: options.championshipYear ?? 2026 });
@@ -57,6 +57,7 @@ async function seedLeague() {
         status: options.status ?? 'COMPLETED',
         cupWeight: options.cupWeight ?? 'NORMAL',
         endsAt: options.endsAt ?? null,
+        settledAt: options.settledAt ?? null,
         contestType: 'TIERED',
       },
     });
@@ -66,13 +67,14 @@ async function seedLeague() {
 }
 
 describe('PrismaChampionshipRepository (#863)', () => {
-  it('writes a contest\'s finishes once, keeping the first when settlement writes them again, and reads them back by league and year, or only those settled since a moment', async () => {
+  it('writes a contest\'s squad finishes once, keeping the first when settlement writes them again, and reads them back by league and year with the contest\'s settled time, or only those whose contest settled since a moment', async () => {
     const repo = new PrismaChampionshipRepository(getAppPrisma());
     const { league, squads, contest } = await seedLeague();
-    const masters = await contest('Masters');
-    const finish = (squadId: string, place: number, year = 2026) => ({
+    const settledAt = new Date('2026-04-12T23:00:00.000Z');
+    const masters = await contest('Masters', { settledAt });
+    const finish = (squadId: string, place: number) => ({
       leagueId: league.id,
-      year,
+      championshipYear: 2026,
       squadId,
       contestId: masters.id,
       place,
@@ -80,35 +82,69 @@ describe('PrismaChampionshipRepository (#863)', () => {
       rankedEntryCount: 2,
       weight: CupWeight.NORMAL,
       points: place === 1 ? 1000 : 800,
-      settledAt: new Date('2026-04-12T23:00:00.000Z'),
     });
 
-    await expect(repo.recordFinishes([finish(squads.eagles.id, 1), finish(squads.birdies.id, 2)])).resolves.toBe(2);
-    await expect(repo.recordFinishes([finish(squads.eagles.id, 2)])).resolves.toBe(0);
-    await expect(repo.recordFinishes([])).resolves.toBe(0);
+    await expect(repo.insertContestFinishes([finish(squads.eagles.id, 1), finish(squads.birdies.id, 2)])).resolves.toBe(2);
+    await expect(repo.insertContestFinishes([finish(squads.eagles.id, 2)])).resolves.toBe(0);
+    await expect(repo.insertContestFinishes([])).resolves.toBe(0);
 
     const rows = await repo.findByLeagueYear(league.id, 2026);
-    expect(rows.map((row) => [row.squadId, row.place, row.points]).sort((left, right) => Number(left[1]) - Number(right[1]))).toEqual([
-      [squads.eagles.id, 1, 1000],
-      [squads.birdies.id, 2, 800],
+    expect(rows.map((row) => [row.squadId, row.place, row.points, row.settledAt]).sort((left, right) => Number(left[1]) - Number(right[1]))).toEqual([
+      [squads.eagles.id, 1, 1000, settledAt],
+      [squads.birdies.id, 2, 800, settledAt],
     ]);
     await expect(repo.findByLeagueYear(league.id, 2025)).resolves.toEqual([]);
-    // Settled at 23:00: kept from that moment, left out after it (#1782).
+    // Its contest settled at 23:00: kept from that moment, left out after it (#1782).
     await expect(repo.findByLeagueYear(league.id, 2026, new Date('2026-04-12T23:00:00.000Z'))).resolves.toHaveLength(2);
     await expect(repo.findByLeagueYear(league.id, 2026, new Date('2026-04-12T23:00:00.001Z'))).resolves.toEqual([]);
     await expect(repo.findByLeague(league.id)).resolves.toHaveLength(2);
+  });
+
+  it('replaces a re-settled contest\'s squad finishes with its new places, leaving another contest\'s alone, and clears them when nobody places now', async () => {
+    const repo = new PrismaChampionshipRepository(getAppPrisma());
+    const { league, squads, contest } = await seedLeague();
+    const masters = await contest('Masters', { settledAt: new Date('2026-04-12T23:00:00.000Z') });
+    const open = await contest('Open', { settledAt: new Date('2026-07-20T23:00:00.000Z') });
+    const finish = (contestId: string, squadId: string, place: number) => ({
+      leagueId: league.id, championshipYear: 2026, squadId, contestId, place, tiedCount: 1, rankedEntryCount: 2, weight: CupWeight.NORMAL, points: place === 1 ? 1000 : 800,
+    });
+    await repo.insertContestFinishes([finish(masters.id, squads.eagles.id, 1), finish(masters.id, squads.birdies.id, 2), finish(open.id, squads.eagles.id, 1)]);
+
+    await expect(repo.replaceContestFinishes(masters.id, [finish(masters.id, squads.birdies.id, 1), finish(masters.id, squads.eagles.id, 2)])).resolves.toBe(2);
+    const places = async () => (await repo.findByLeague(league.id)).map((row) => [row.contestId, row.squadId, row.place]);
+    // In the order their contests settled: the Masters first.
+    await expect(places()).resolves.toEqual(expect.arrayContaining([
+      [masters.id, squads.birdies.id, 1],
+      [masters.id, squads.eagles.id, 2],
+      [open.id, squads.eagles.id, 1],
+    ]));
+    expect((await places())[2]).toEqual([open.id, squads.eagles.id, 1]);
+
+    await expect(repo.replaceContestFinishes(masters.id, [])).resolves.toBe(0);
+    await expect(places()).resolves.toEqual([[open.id, squads.eagles.id, 1]]);
+  });
+
+  it('refuses a finish whose league or championship year disagrees with its contest\'s, and refuses to read a finish whose contest has no settled time', async () => {
+    const repo = new PrismaChampionshipRepository(getAppPrisma());
+    const { league, squads, contest } = await seedLeague();
+    const unsettled = await contest('Unsettled');
+    const row = { leagueId: league.id, championshipYear: 2026, squadId: squads.eagles.id, contestId: unsettled.id, place: 1, tiedCount: 1, rankedEntryCount: 2, weight: CupWeight.NORMAL, points: 1000 };
+
+    await expect(repo.insertContestFinishes([{ ...row, championshipYear: 2025 }])).rejects.toThrow(/contest_squad_finishes_contest_fkey/);
+    await repo.insertContestFinishes([row]);
+    await expect(repo.findByLeague(league.id)).rejects.toThrow(`Contest ${unsettled.id} has squad finishes but no settled time.`);
   });
 
   it('answers whether the league has a counted finish in a year: not for a year of only NOT_COUNTED finishes, nor another league\'s (#1166)', async () => {
     const repo = new PrismaChampionshipRepository(getAppPrisma());
     const { league, squads, contest } = await seedLeague();
     const other = await seedLeague();
-    const counted = await contest('Counted');
-    const notCounted = await contest('Not counted', { cupWeight: 'NOT_COUNTED' });
-    const finish = (leagueId: string, squadId: string, contestId: string, year: number, weight: CupWeight) => ({
-      leagueId, year, squadId, contestId, place: 1, tiedCount: 1, rankedEntryCount: 2, weight, points: weight === CupWeight.NOT_COUNTED ? 0 : 1000, settledAt: new Date(`${String(year)}-06-01T00:00:00.000Z`),
+    const counted = await contest('Counted', { championshipYear: 2025 });
+    const notCounted = await contest('Not counted', { cupWeight: 'NOT_COUNTED', championshipYear: 2024 });
+    const finish = (leagueId: string, squadId: string, contestId: string, championshipYear: number, weight: CupWeight) => ({
+      leagueId, championshipYear, squadId, contestId, place: 1, tiedCount: 1, rankedEntryCount: 2, weight, points: weight === CupWeight.NOT_COUNTED ? 0 : 1000,
     });
-    await repo.recordFinishes([
+    await repo.insertContestFinishes([
       finish(league.id, squads.eagles.id, counted.id, 2025, CupWeight.NORMAL),
       finish(league.id, squads.eagles.id, notCounted.id, 2024, CupWeight.NOT_COUNTED),
     ]);

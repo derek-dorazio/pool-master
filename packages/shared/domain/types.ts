@@ -399,12 +399,13 @@ export interface CupStanding {
 }
 
 /**
- * One squad's finish in one settled contest, for the league championship (#863), written once at
- * settlement. `year` is the calendar year the contest went final in, US Eastern.
+ * One squad's finish in one settled contest (#863, #2022), from its best entry: written when the
+ * contest settles, rewritten only by a Re-settle. A squares contest has none.
  */
-export interface LeagueYearFinish {
+export interface ContestSquadFinish {
   leagueId: string;
-  year: number;
+  /** Its contest's championship year (#2021). */
+  championshipYear: number;
   squadId: string;
   contestId: string;
   /** The squad's best entry's place, 1 best. */
@@ -415,6 +416,10 @@ export interface LeagueYearFinish {
   weight: CupWeight;
   /** Tenths of a point. */
   points: number;
+}
+
+/** A finish as read, with when its contest settled (`Contest.settledAt`), the one completion time. */
+export interface SettledContestSquadFinish extends ContestSquadFinish {
   settledAt: Date;
 }
 

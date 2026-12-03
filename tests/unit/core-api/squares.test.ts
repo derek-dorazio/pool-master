@@ -112,7 +112,7 @@ function setup(options: { status?: ContestStatus; maxSquaresPerEntry?: number } 
   };
   const service = new SquaresService(serviceDeps);
   const deps = world.contestServiceDeps({ matches: games.matchRepo(), participants: games.participantRepo(), eventParticipants: games.fieldService() });
-  const settlement = new ContestSettlementService({ domainEvents: testDomainEvents(), ...deps, contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: squares.repo(), championship: { recordContest: async () => 0, correctContest: async () => 0 } });
+  const settlement = new ContestSettlementService({ domainEvents: testDomainEvents(), ...deps, contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: squares.repo(), championship: { recordContestFinishes: async () => 0 } });
 
   const actor = (name: string, isRootAdmin = false): SquaresActor => ({ userId: expectDefined(users.get(name)), isRootAdmin });
   const updateGame = (changes: HomeAwayFields & Partial<SportEventRoundMatch>) => {
@@ -742,7 +742,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     expect(context.contestStatus()).toBe(ContestStatus.ACTIVE);
   });
 
-  it('reads the event\'s games once, gives the championship the final places read once, and writes the results email, board rebuild and championship year close jobs with the move (#1355, #1387, #1973, #2021)', async () => {
+  it('reads the event\'s games once, hands the championship finish writer the final places read once, and writes the results email, board rebuild and championship year close jobs with the move (#1355, #1387, #1973, #2021)', async () => {
     const context = setup({ status: ContestStatus.ACTIVE });
     context.squares.addBox(context.contest.id, context.alice.id, 0, 7);
     context.squares.addBox(context.contest.id, context.bob.id, 3, 4);
@@ -755,7 +755,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     const gameReads = jest.spyOn(matches, 'findBySportEvents');
     const standings = context.world.standingRepo();
     const standingReads = jest.spyOn(standings, 'findByContest');
-    const recordContest = jest.fn<ChampionshipService['recordContest']>(async () => 0);
+    const recordContestFinishes = jest.fn<ChampionshipService['recordContestFinishes']>(async () => 0);
     const jobs = new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
     const queued = jest.spyOn(jobs, 'queued');
     const settlement = new ContestSettlementService({
@@ -765,7 +765,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
       contests: context.world.contestRepo(),
       sportEvents: context.world.sportEventRepo(),
       squares: context.squares.repo(),
-      championship: { recordContest, correctContest: async () => 0 },
+      championship: { recordContestFinishes },
       domainEvents: testDomainEvents({ queue: jobs }),
     });
     const completedAt = later(KICKOFF, 4);
@@ -775,7 +775,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     expect(gameReads).toHaveBeenCalledTimes(1);
     expect(standingReads).toHaveBeenCalledTimes(1);
     // Alice holds the final's box and the first quarter's, Bob the second's.
-    expect(recordContest).toHaveBeenCalledWith(expect.objectContaining({ id: context.contest.id }), completedAt, [
+    expect(recordContestFinishes).toHaveBeenCalledWith(expect.objectContaining({ id: context.contest.id }), [
       { squadId: context.alice.squadId, position: 1 },
       { squadId: context.bob.squadId, position: 2 },
     ]);
@@ -808,7 +808,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     context.drawInOrder();
     const quarters = [period(1, 7, 0), period(2, 14, 3), period(3, 21, 13)];
     context.updateGame({ status: MatchStatus.COMPLETED, homeScore: 27, awayScore: 20, periodScores: [...quarters, period(4, 24, 20)] });
-    const correctContest = jest.fn<ChampionshipService['correctContest']>(async () => 0);
+    const recordContestFinishes = jest.fn<ChampionshipService['recordContestFinishes']>(async () => 0);
     const settlement = new ContestSettlementService({
       ...context.deps,
       matches: context.games.matchRepo(),
@@ -816,7 +816,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
       contests: context.world.contestRepo(),
       sportEvents: context.world.sportEventRepo(),
       squares: context.squares.repo(),
-      championship: { recordContest: async () => 0, correctContest },
+      championship: { recordContestFinishes },
       domainEvents: testDomainEvents(),
     });
     await settlement.settleFinishedGame(context.superBowl.id, context.game.id, { completedAt: later(KICKOFF, 4) });
@@ -829,7 +829,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
 
     expect(summary).toMatchObject({ slotsSettled: 1 });
     expect(context.contestStatus()).toBe(ContestStatus.COMPLETED);
-    expect(correctContest).toHaveBeenCalledWith(expect.objectContaining({ id: context.contest.id }), correctedAt, [
+    expect(recordContestFinishes).toHaveBeenLastCalledWith(expect.objectContaining({ id: context.contest.id, status: ContestStatus.COMPLETED }), [
       { squadId: context.bob.squadId, position: 1 },
       { squadId: context.alice.squadId, position: 2 },
     ]);
@@ -903,7 +903,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
       contests: context.world.contestRepo(),
       sportEvents: context.world.sportEventRepo(),
       squares: context.squares.repo(),
-      championship: { recordContest: async () => 0, correctContest: async () => 0 },
+      championship: { recordContestFinishes: async () => 0 },
     });
 
     await expect(settlement.settleFinishedGame(context.superBowl.id, context.game.id, { completedAt: later(KICKOFF, 4) })).resolves.toBe(2);

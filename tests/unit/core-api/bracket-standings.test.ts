@@ -121,7 +121,7 @@ function setup(options: { scoring?: ContestScoring; contestStatus?: ContestStatu
     now: () => now,
   });
   const contestService = new ContestService(deps);
-  const settlement = new ContestSettlementService({ domainEvents: testDomainEvents(), ...deps, contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContest: async () => 0, correctContest: async () => 0 } });
+  const settlement = new ContestSettlementService({ domainEvents: testDomainEvents(), ...deps, contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } });
 
   return {
     entrySlotId,
@@ -278,8 +278,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     const settlement = new ContestSettlementService({
       domainEvents: testDomainEvents(), ...context.deps, contests: context.world.contestRepo(), sportEvents: context.world.sportEventRepo(), squares: fakeSquaresRepo(),
       championship: {
-        correctContest: async () => 0,
-        recordContest: async () => {
+        recordContestFinishes: async () => {
           if (!failNext) return 0;
           failNext = false;
           throw new Error('championship write failed');
@@ -347,7 +346,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
       contests: context.world.contestRepo(),
       sportEvents: context.world.sportEventRepo(),
       squares: fakeSquaresRepo(),
-      championship: { recordContest: async () => 0, correctContest: async () => 0 },
+      championship: { recordContestFinishes: async () => 0 },
     });
 
     const summaries = [await settlement.settleContest(context.contest.id, { settleAt: SETTLED_AT }), await settlement.settleContest(second.id, { settleAt: SETTLED_AT })];
