@@ -248,7 +248,11 @@ export interface MembershipReadOptions {
 }
 
 export interface LeagueMembershipRepository {
-  /** The league's ACTIVE memberships, earliest joiner first. */
+  /**
+   * The league's ACTIVE memberships, earliest joiner first. Always read from the database, never
+   * the task's cache: `requireCommissionerLeft` reads the commissioners with it under the league
+   * row lock, so it must stay uncached and ACTIVE-only.
+   */
   findByLeague(leagueId: string): Promise<LeagueMembership[]>;
   /**
    * Takes the league's row lock until the transaction this repository runs in ends (#2409), so

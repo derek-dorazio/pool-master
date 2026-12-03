@@ -80,6 +80,8 @@ export class MemberService {
         'LEAGUE_MEMBER_INACTIVE',
       );
     }
+    // Read before the transaction, which is safe: a stale read can only add a check the lock then
+    // settles, and a promotion never needs one.
     const demotesCommissioner = membership.role === LeagueRole.COMMISSIONER && input.newRole !== LeagueRole.COMMISSIONER;
     const updatedMembership = await this.refusingLastCommissioner(() => this.membershipTransaction.run(async (repos) => {
       if (demotesCommissioner) {
