@@ -21,11 +21,13 @@ export interface TestCompetition {
  * migration gave every phase's first competition). The order index defaults to 1 and the event
  * grouping to ONE_EVENT, even for a REGULAR competition, though the migration seeds every REGULAR
  * and PRESEASON competition EVENT_PER_SLOT: a test that models a regular season's weeks as an
- * event each passes `EventGrouping.EVENT_PER_SLOT`.
+ * event each passes `EventGrouping.EVENT_PER_SLOT`. Its name is `name`, or none: a test whose events
+ * are made from a Season's slate names the competition, as the reference data names every
+ * one-event competition of a synced league (#2442).
  */
 export async function competitionFor(
   prisma: LeagueDb,
-  input: { sportLeagueId: string; phase: LeaguePhase; code?: string; orderIndex?: number; isSynced?: boolean; eventGrouping?: EventGrouping; fieldSource?: CompetitionFieldSource },
+  input: { sportLeagueId: string; phase: LeaguePhase; code?: string; name?: string; orderIndex?: number; isSynced?: boolean; eventGrouping?: EventGrouping; fieldSource?: CompetitionFieldSource },
 ): Promise<TestCompetition> {
   const { sportLeagueId, phase } = input;
   // createMany with skipDuplicates, then a read: two first uses can race safely.
@@ -37,8 +39,9 @@ export async function competitionFor(
     if (first !== null) return { phaseId: phaseRow.id, competitionId: first.id };
   }
   const code = input.code ?? phase;
+  const eventGrouping = input.eventGrouping ?? EventGrouping.ONE_EVENT;
   await prisma.sportLeagueCompetition.createMany({
-    data: [{ sportLeagueId, sportLeaguePhaseId: phaseRow.id, leaguePhase: phase, code, orderIndex: input.orderIndex ?? 1, eventGrouping: input.eventGrouping ?? EventGrouping.ONE_EVENT, fieldSource: input.fieldSource ?? CompetitionFieldSource.FEED }],
+    data: [{ sportLeagueId, sportLeaguePhaseId: phaseRow.id, leaguePhase: phase, code, name: input.name ?? null, orderIndex: input.orderIndex ?? 1, eventGrouping, fieldSource: input.fieldSource ?? CompetitionFieldSource.FEED }],
     skipDuplicates: true,
   });
   const competition = await prisma.sportLeagueCompetition.findUniqueOrThrow({ where: { sportLeagueId_code: { sportLeagueId, code } }, select: { id: true } });

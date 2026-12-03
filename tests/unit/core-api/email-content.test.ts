@@ -41,8 +41,8 @@ describe('contest links', () => {
 
 describe('formatStandingPlace', () => {
   it('reads 1st, 2nd, 3rd, 4th, the teens and 21st by their suffixes, and a shared place as its T', () => {
-    expect([1, 2, 3, 4, 11, 12, 13, 21, 112].map((position) => formatStandingPlace({ position, displayPosition: String(position) })))
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 112].map((position) => formatStandingPlace({ position, tied: false })))
       .toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '112th']);
-    expect(formatStandingPlace({ position: 2, displayPosition: 'T2' })).toBe('T2');
+    expect(formatStandingPlace({ position: 2, tied: true })).toBe('T2');
   });
 });

@@ -27,6 +27,7 @@ import {
 import { contestTemplateId, createContestRow } from '../../support/contest-rows';
 import { freshEventEdition } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
+import { TEST_SCORING } from '../../support/scoring-fixtures';
 
 // The request read memo over the contest, configuration, team membership, sport event and sport
 // league reads against Postgres (#1200): within one request each row is read once and shared, a
@@ -157,7 +158,7 @@ describe('request read memo over contests, teams and events (#1200)', () => {
         configuration: await configurations.findByContest(contest.id),
         team: await squadMemberships.findByLeagueAndUser(league.id, user.id),
       };
-      await configurations.create({ contestId: contest.id, templateId }, null);
+      await configurations.create({ contestId: contest.id, templateId, scoring: TEST_SCORING }, null);
       await squadMemberships.create({
         squadId: squad.id, leagueId: league.id, userId: user.id, status: SquadMembershipStatus.ACTIVE, joinedAt: new Date(),
       });
@@ -176,7 +177,7 @@ describe('request read memo over contests, teams and events (#1200)', () => {
   it('reads no contest and no configuration after the request deletes the contest', async () => {
     const { contest } = await seed();
     const { contests, configurations } = repos();
-    await configurations.create({ contestId: contest.id, templateId: await contestTemplateId(getPrisma(), contest.id) }, null);
+    await configurations.create({ contestId: contest.id, templateId: await contestTemplateId(getPrisma(), contest.id), scoring: TEST_SCORING }, null);
 
     const after = await runWithReadMemo(async () => {
       await contests.findById(contest.id);

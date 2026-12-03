@@ -11,7 +11,7 @@ import type {
   SportEventSlotTierRepository,
   SportEventRepository,
 } from '@poolmaster/shared/db';
-import { tierSetSlotOf, MatchStatus, SportEventParticipantStatus, coveredRoundNumbers, eventPlaysMatches, playsKnockoutRounds, squaresGameChoices, hasSportEventStarted, matchSpread } from '@poolmaster/shared/domain';
+import { tierSetSlotOf, MatchStatus, SportEventParticipantStatus, eventPlaysMatches, squaresGameChoices, hasSportEventStarted, matchSpread } from '@poolmaster/shared/domain';
 import { findBracketProblem, findKnockoutProblem, knockoutGames } from '../scoring-families/head-to-head/bracket-picks';
 import { ContestCutoffKind, cutoffTiming, isSlotFieldDecided } from '../contests/entry-window';
 import { knockoutSeeds } from '../scoring-families/head-to-head/score-team';
@@ -54,9 +54,7 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
       championshipYear: event.championshipYear,
       playsMatches: eventPlaysMatches(event),
       participantCount: loaded.get(event.id) ?? 0,
-      rounds: event.roundCount > 0 ? event.roundCount : null,
       slotDefinitionIds: event.slotDefinitions.map((definition) => definition.id),
-      playsOnlyKnockoutRounds: event.slotDefinitions.every((definition) => playsKnockoutRounds(definition.slotKind)),
       participantType: event.participantType,
       scoringFamily: event.scoringFamily,
     }));
@@ -101,10 +99,6 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
       const eventRounds = knockoutGames(played).length > 0 ? played : await rounds.findBySportEvent(sportEventId);
       return findKnockoutProblem(played, knockoutSeeds(entries), eventRounds);
     },
-    // Counted from the event's rounds and their slots, not its games (#2241): slots govern rounds,
-    // so a tournament's knockout rounds are known before any knockout game is placed.
-    countCoveredRounds: async (sportEventId, coverage) =>
-      coveredRoundNumbers(coverage, await rounds.findBySportEvent(sportEventId)).length,
     findSquaresGameChoices: async (sportEventId, now) => squaresGameChoices(await matches.findBySportEvent(sportEventId), now),
     findCutoffTiming: async (sportEvent, cutoff) => cutoffTiming(cutoff, sportEvent, cutoff.kind === ContestCutoffKind.GAME_START ? await matches.findBySportEvent(sportEvent.id) : []),
   };

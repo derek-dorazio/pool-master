@@ -14,8 +14,10 @@ import {
   toWorldCupSeasonEvents,
   toWorldCupTeamParticipant,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/fifa-world-cup-mapping';
-import { gameSlotCodeOf } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/provider-slot-codes';
+import { gamePlaceOf } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/provider-slot-places';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
+import { post } from '../../../support/provider-places';
+import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 
 const matchesIn = (file: string): FifaMatch[] => fifaMatchListSchema.parse(readBalldontlieFixture('fifa', file)).data;
 const edition2022 = matchesIn('matches-2022.json');
@@ -40,7 +42,7 @@ const byVendorNumber = (number: number): FifaMatch => {
 describe('World Cup teams', () => {
   it('lists a nation under its raw feed id and name, carrying the league\'s keyword and no status, since the feed states none', () => {
     const [argentina] = fifaTeamListSchema.parse(readBalldontlieFixture('fifa', 'teams.json')).data;
-    expect(toWorldCupTeamParticipant(argentina, '/fifa/worldcup/v1/teams')).toEqual({
+    expect(toWorldCupTeamParticipant(Sport.SOCCER, argentina, '/fifa/worldcup/v1/teams')).toEqual({
       externalId: '9',
       providerId: 'balldontlie',
       sport: Sport.SOCCER,
@@ -48,12 +50,12 @@ describe('World Cup teams', () => {
       abbreviation: 'ARG',
       metadata: {},
     });
-    expect(toWorldCupTeamParticipant({ id: 99, name: 'Wales', abbreviation: null }, '/fifa/worldcup/v1/teams').abbreviation).toBeUndefined();
+    expect(toWorldCupTeamParticipant(Sport.SOCCER, { id: 99, name: 'Wales', abbreviation: null }, '/fifa/worldcup/v1/teams').abbreviation).toBeUndefined();
   });
 
   it('refuses a team with no id or no name', () => {
-    expect(() => toWorldCupTeamParticipant({ name: 'Argentina' }, '/fifa/worldcup/v1/teams')).toThrow('a team has no id');
-    expect(() => toWorldCupTeamParticipant({ id: 9 }, '/fifa/worldcup/v1/teams')).toThrow('team 9 has no name');
+    expect(() => toWorldCupTeamParticipant(Sport.SOCCER, { name: 'Argentina' }, '/fifa/worldcup/v1/teams')).toThrow('a team has no id');
+    expect(() => toWorldCupTeamParticipant(Sport.SOCCER, { id: 9 }, '/fifa/worldcup/v1/teams')).toThrow('team 9 has no name');
   });
 });
 
@@ -87,30 +89,31 @@ describe('World Cup match scores', () => {
 
 describe('a World Cup match\'s code (10h.3a)', () => {
   it('codes a knockout match by its stage\'s place in the vendor\'s order, the third-place play-off by its stage like any other, and a group stage match not at all', () => {
-    expect(gameSlotCodeOf(WORLD_CUP_MATCHES_ENDPOINT, byVendorNumber(73))).toBe('POST:2');
-    expect(gameSlotCodeOf(WORLD_CUP_MATCHES_ENDPOINT, byVendorNumber(103))).toBe('POST:6');
-    expect(gameSlotCodeOf(WORLD_CUP_MATCHES_ENDPOINT, byVendorNumber(104))).toBe('POST:7');
-    expect(gameSlotCodeOf(WORLD_CUP_MATCHES_ENDPOINT, groupMatch2022 ?? byVendorNumber(73))).toBeNull();
-    expect(gameSlotCodeOf(WORLD_CUP_MATCHES_ENDPOINT, { ...byVendorNumber(73), stage: undefined })).toBeNull();
-    expect(gameSlotCodeOf(WORLD_CUP_MATCHES_ENDPOINT, { ...byVendorNumber(73), group: undefined })).toBe('POST:2');
+    expect(gamePlaceOf(WORLD_CUP_MATCHES_ENDPOINT, byVendorNumber(73))).toEqual(post(2));
+    expect(gamePlaceOf(WORLD_CUP_MATCHES_ENDPOINT, byVendorNumber(103))).toEqual(post(6));
+    expect(gamePlaceOf(WORLD_CUP_MATCHES_ENDPOINT, byVendorNumber(104))).toEqual(post(7));
+    expect(gamePlaceOf(WORLD_CUP_MATCHES_ENDPOINT, groupMatch2022 ?? byVendorNumber(73))).toBeNull();
+    expect(gamePlaceOf(WORLD_CUP_MATCHES_ENDPOINT, { ...byVendorNumber(73), stage: undefined })).toBeNull();
+    expect(gamePlaceOf(WORLD_CUP_MATCHES_ENDPOINT, { ...byVendorNumber(73), group: undefined })).toEqual(post(2));
   });
 });
 
 describe('a World Cup edition as one event (10h.3a)', () => {
   it('makes an edition one event under its season id, read by its slots\' codes, with each coded stage\'s first and last kick-off', () => {
-    const [event] = toWorldCupSeasonEvents(2026, fullKnockout2026);
-    expect(event).toMatchObject({ externalId: '2026', idKind: ProviderEventIdKind.SEASON_SLATE, providerId: 'balldontlie', sport: Sport.SOCCER, name: 'FIFA World Cup 2026' });
-    expect(event.providerSlots.map((slot) => slot.code)).toEqual(['POST:2', 'POST:3', 'POST:4', 'POST:5', 'POST:6', 'POST:7']);
+    const [event] = toWorldCupSeasonEvents(Sport.SOCCER, 2026, fullKnockout2026);
+    expect(event).toMatchObject({ externalId: '2026', idKind: ProviderEventIdKind.SEASON_SLATE, providerId: 'balldontlie', sport: Sport.SOCCER });
+    expect(event).not.toHaveProperty('name');
+    expect(event.providerSlots.map((slot) => slot.place)).toEqual([post(2), post(3), post(4), post(5), post(6), post(7)]);
     expect(event.startDate).toEqual(new Date(byVendorNumber(73).datetime ?? ''));
   });
 
   it('makes no event of an edition with no coded match, and places a group stage match on no slot', () => {
-    expect(toWorldCupSeasonEvents(2022, edition2022.filter((match) => match.group))).toEqual([]);
-    expect(toWorldCupSeasonEvents(2022, edition2022)[0].providerSlots.map((slot) => slot.code)).toEqual(['POST:2', 'POST:5', 'POST:6']);
+    expect(toWorldCupSeasonEvents(Sport.SOCCER, 2022, edition2022.filter((match) => match.group))).toEqual([]);
+    expect(toWorldCupSeasonEvents(Sport.SOCCER, 2022, edition2022)[0].providerSlots.map((slot) => slot.place)).toEqual([post(2), post(5), post(6)]);
   });
 
   it('refuses a match with no kick-off time', () => {
-    expect(() => toWorldCupGamesEvent('2026', '2026', [{ ...byVendorNumber(73), datetime: undefined }])).toThrow('match 2673 has no datetime');
+    expect(() => toWorldCupGamesEvent(Sport.SOCCER, '2026', [{ ...byVendorNumber(73), datetime: undefined }])).toThrow('match 2673 has no datetime');
   });
 });
 
@@ -120,13 +123,13 @@ describe('a World Cup edition\'s games (10h.3a)', () => {
     expect(games).toHaveLength(16);
     expect(games[0]).toEqual({
       games: [{ providerGameId: '2673', gameNumber: 1 }],
-      slotCode: 'POST:2',
+      slotPlace: post(2),
       homeTeamExternalId: String(byVendorNumber(73).home_team?.id),
       awayTeamExternalId: String(byVendorNumber(73).away_team?.id),
       scheduledAt: new Date(byVendorNumber(73).datetime ?? ''),
     });
     const settled = fullKnockout2026.map((match) => (match.match_number === 89 ? { ...match, away_team: { id: 7, name: 'Germany' }, away_team_source: null, datetime: undefined } : match));
-    expect(toWorldCupScheduledGames(settled).find((game) => game.games[0]?.providerGameId === '2689')).toMatchObject({ slotCode: 'POST:3', homeTeamExternalId: '23', awayTeamExternalId: '7', scheduledAt: null });
+    expect(toWorldCupScheduledGames(settled).find((game) => game.games[0]?.providerGameId === '2689')).toMatchObject({ slotPlace: post(3), homeTeamExternalId: '23', awayTeamExternalId: '7', scheduledAt: null });
   });
 
   it('refuses a decided match with no id', () => {
@@ -139,12 +142,12 @@ describe('a World Cup edition\'s group standings as seeds (10h.3a)', () => {
     expect(toWorldCupPlayoffSeeds([
       { team: { id: 15 }, group: { name: 'A' }, position: 1 },
       { team: { id: 16 }, group: { name: 'A' }, position: 3 },
-    ])).toEqual([{ externalId: '15', seed: 1, groupValue: 'A' }, { externalId: '16', seed: 3, groupValue: 'A' }]);
+    ], BALLDONTLIE_PATHS.worldcup.standings)).toEqual([{ externalId: '15', seed: 1, groupValue: 'A' }, { externalId: '16', seed: 3, groupValue: 'A' }]);
   });
 
   it('refuses a standing with no team, no position or no group name', () => {
-    expect(() => toWorldCupPlayoffSeeds([{ group: { name: 'A' }, position: 1 }])).toThrow('a standing has no team id');
-    expect(() => toWorldCupPlayoffSeeds([{ team: { id: 15 }, group: { name: 'A' } }])).toThrow('team 15\'s standing has no position');
-    expect(() => toWorldCupPlayoffSeeds([{ team: { id: 15 }, group: {}, position: 1 }])).toThrow('team 15\'s standing has no group name');
+    expect(() => toWorldCupPlayoffSeeds([{ group: { name: 'A' }, position: 1 }], BALLDONTLIE_PATHS.worldcup.standings)).toThrow('a standing has no team id');
+    expect(() => toWorldCupPlayoffSeeds([{ team: { id: 15 }, group: { name: 'A' } }], BALLDONTLIE_PATHS.worldcup.standings)).toThrow('team 15\'s standing has no position');
+    expect(() => toWorldCupPlayoffSeeds([{ team: { id: 15 }, group: {}, position: 1 }], BALLDONTLIE_PATHS.worldcup.standings)).toThrow('team 15\'s standing has no group name');
   });
 });

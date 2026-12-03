@@ -16,12 +16,10 @@ import {
   PickOutcome,
   ContestType,
   SportEventStatus,
-  UpsetBonusRule,
   contestEntrySlotTiebreaker,
-  parseContestScoringSettings,
   type ContestConfiguration,
   type ContestEntry,
-  type ParticipantContestScoringRule,
+  type ContestScoring,
   TiebreakerKind,
 } from '@poolmaster/shared/domain';
 import { loadBracketStandings } from '../../../packages/core-api/src/modules/contests/bracket-standings';
@@ -36,7 +34,6 @@ import { LEADERBOARD_BOARD_FORMAT, LeaderboardKind } from '../../../packages/cor
 import {
   EIGHT_SEEDS,
   eightTeamBracket,
-  knockoutScoringRule,
   withResults,
   type GameResult,
 } from '../../support/bracket-fixtures';
@@ -44,7 +41,8 @@ import { expectDefined } from '../../support/expect-defined';
 import { placeOnStoredBoard, storeUnderOlderBoardFormat } from '../../support/in-memory-leaderboard-snapshots';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { InMemoryGamePicks } from '../../support/in-memory-game-picks';
-import { fakeParticipantContestScoringRuleRepo, fakeSquaresRepo } from '../../support/repo-fakes';
+import { fakeSquaresRepo } from '../../support/repo-fakes';
+import { TEST_SCORING, knockoutScoring } from '../../support/scoring-fixtures';
 import { testDomainEvents } from '../../support/domain-events';
 import { fakeLogger } from '../../support/fake-logger';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
@@ -67,7 +65,7 @@ const FINAL_T1_70_66 = new Map<number, GameResult>([[7, { home: 'T1', away: 'T2'
 const CHALK: Array<[number, string]> = [[1, 'T1'], [2, 'T4'], [3, 'T2'], [4, 'T3'], [5, 'T1'], [6, 'T2'], [7, 'T1']];
 const CARA: Array<[number, string]> = [[1, 'T8'], [2, 'T4'], [3, 'T2'], [4, 'T3'], [5, 'T4'], [6, 'T2'], [7, 'T2']];
 
-function setup(options: { rules?: (configurationId: string) => ParticipantContestScoringRule[]; contestStatus?: ContestStatus; seeds?: ReadonlyMap<string, number | null> } = {}) {
+function setup(options: { scoring?: ContestScoring; contestStatus?: ContestStatus; seeds?: ReadonlyMap<string, number | null> } = {}) {
   const world = new InMemoryContestWorld();
   const games = new InMemoryGamePicks(world);
   const league = world.addLeague();
@@ -79,12 +77,11 @@ function setup(options: { rules?: (configurationId: string) => ParticipantContes
     contestType: ContestType.BRACKET,
     sportEventIds: [sportEvent.id],
   });
-  const configuration = world.addConfiguration(contest.id, {
+  world.addConfiguration(contest.id, {
     configJson: { contestType: ContestType.BRACKET },
     tiebreaker: { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 999 },
+    scoring: options.scoring ?? knockoutScoring({ pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 }),
   });
-  const rules = options.rules?.(configuration.id)
-    ?? [knockoutScoringRule(configuration.id, { roundValues: [1, 2, 4], upsetBonus: { rule: UpsetBonusRule.NONE } })];
 
   const viewer = world.addUser({ email: 'viewer@example.com' });
   world.addMember(league.id, viewer.id);
@@ -118,18 +115,13 @@ function setup(options: { rules?: (configurationId: string) => ParticipantContes
 
   let now = DURING;
   const deps = world.contestServiceDeps({
-    scoringRules: fakeParticipantContestScoringRuleRepo({
-      findByContestConfiguration: jest.fn().mockResolvedValue(rules),
-      // The background rebuild reads every contest's rules at once.
-      findByContestConfigurations: jest.fn().mockResolvedValue(rules),
-    }),
     eventParticipants: games.fieldService(),
     predictions: games.predictionRepo(),
     matches: games.matchRepo(),
     now: () => now,
   });
   const contestService = new ContestService(deps);
-  const settlement = new ContestSettlementService({ domainEvents: testDomainEvents(), ...deps, contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContest: async () => 0, correctContest: async () => 0 } });
+  const settlement = new ContestSettlementService({ domainEvents: testDomainEvents(), ...deps, contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } });
 
   return {
     entrySlotId,
@@ -286,8 +278,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     const settlement = new ContestSettlementService({
       domainEvents: testDomainEvents(), ...context.deps, contests: context.world.contestRepo(), sportEvents: context.world.sportEventRepo(), squares: fakeSquaresRepo(),
       championship: {
-        correctContest: async () => 0,
-        recordContest: async () => {
+        recordContestFinishes: async () => {
           if (!failNext) return 0;
           failNext = false;
           throw new Error('championship write failed');
@@ -326,6 +317,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     });
     context.world.addConfiguration(second.id, {
       configJson: { contestType: ContestType.BRACKET },
+      scoring: knockoutScoring({ pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 }),
     });
     context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK, FINAL_T1_70_66);
     context.completeEvent();
@@ -354,7 +346,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
       contests: context.world.contestRepo(),
       sportEvents: context.world.sportEventRepo(),
       squares: fakeSquaresRepo(),
-      championship: { recordContest: async () => 0, correctContest: async () => 0 },
+      championship: { recordContestFinishes: async () => 0 },
     });
 
     const summaries = [await settlement.settleContest(context.contest.id, { settleAt: SETTLED_AT }), await settlement.settleContest(second.id, { settleAt: SETTLED_AT })];
@@ -373,13 +365,8 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     expect(context.world.standings.size).toBe(0);
   });
 
-  it('skips a bracket whose scoring rule is not knockout round points, writing nothing and leaving it ACTIVE', async () => {
-    const context = setup({
-      rules: (configurationId) => [{
-        ...knockoutScoringRule(configurationId, { roundValues: [1], upsetBonus: { rule: UpsetBonusRule.NONE } }),
-        scoring: parseContestScoringSettings('GOLF_RELATIVE_TO_PAR_TOTAL', { unplayedRoundToPar: 8 }),
-      }],
-    });
+  it('skips a bracket whose scoring is not knockout round points, writing nothing and leaving it ACTIVE', async () => {
+    const context = setup({ scoring: TEST_SCORING });
     context.completeEvent();
 
     const summary = await context.settle();
@@ -426,19 +413,15 @@ describe('ContestService.getBracketLeaderboard', () => {
     expect(error).toMatchObject({ code: 'CONTEST_FORMAT_MISMATCH' });
   });
 
-  it('refuses a bracket with no scoring rule with CONTEST_LEADERBOARD_SCORING_RULE_MISSING, and one not scored by knockout round points with _SCORING_DEFINITION_UNKNOWN', async () => {
-    const missing = setup({ rules: () => [] });
+  it('refuses a bracket with no configuration to score by with CONTEST_LEADERBOARD_SCORING_MISSING, and one not scored by knockout round points with _SCORING_MISMATCH', async () => {
+    const missing = setup();
+    missing.world.configurations.clear();
     expect(await refusal(missing.contestService.getBracketLeaderboard(missing.contest.id, missing.viewer.id)))
-      .toMatchObject({ code: 'CONTEST_LEADERBOARD_SCORING_RULE_MISSING' });
+      .toMatchObject({ code: 'CONTEST_LEADERBOARD_SCORING_MISSING' });
 
-    const golf = setup({
-      rules: (configurationId) => [{
-        ...knockoutScoringRule(configurationId, { roundValues: [1], upsetBonus: { rule: UpsetBonusRule.NONE } }),
-        scoring: parseContestScoringSettings('GOLF_RELATIVE_TO_PAR_TOTAL', { unplayedRoundToPar: 8 }),
-      }],
-    });
+    const golf = setup({ scoring: TEST_SCORING });
     expect(await refusal(golf.contestService.getBracketLeaderboard(golf.contest.id, golf.viewer.id)))
-      .toMatchObject({ code: 'CONTEST_LEADERBOARD_SCORING_DEFINITION_UNKNOWN' });
+      .toMatchObject({ code: 'CONTEST_LEADERBOARD_SCORING_MISMATCH' });
   });
 
   it('answers the live standings once the event is under way: points, most possible, correct picks, tiebreakers and each entry\'s champion pick', async () => {

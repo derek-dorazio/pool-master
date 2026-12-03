@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
-import { nflGameListSchema, nflStandingListSchema, type NflGame, type NflStanding } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nfl-contract';
+import { NFL_GAMES_ENDPOINT, nflStandingListSchema, type NflGame, type NflStanding } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nfl-contract';
 import {
   toGameScoreUpdates,
   toNflFieldParticipants,
@@ -13,8 +13,10 @@ import {
   toNflTeamParticipant,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nfl-mapping';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
+import { post, reg } from '../../../support/provider-places';
+import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 
-const gamesIn = (file: string): NflGame[] => nflGameListSchema.parse(readBalldontlieFixture('nfl', file)).data;
+const gamesIn = (file: string): NflGame[] => NFL_GAMES_ENDPOINT.schema.parse(readBalldontlieFixture('nfl', file)).data;
 const week12 = gamesIn('games-2026-week-12.json');
 const [weekFinal, weekLive] = week12;
 const postseason2025 = gamesIn('games-2025-postseason.json');
@@ -22,10 +24,10 @@ const postseason2026 = gamesIn('games-2026-postseason-partial.json');
 const standingRows = z.object({ data: z.array(z.looseObject({ season: z.number() })) }).parse(readBalldontlieFixture('nfl', 'standings.json')).data;
 const standings2025: NflStanding[] = nflStandingListSchema.parse({ data: standingRows.filter((row) => row.season === 2025) }).data;
 /** A postseason's games as the event its slots' codes read them into, with the 2025 standings' seeds as its field. */
-const postseasonEvent = (games: readonly NflGame[]) => toNflPostseasonDetail('postseason-event', games, toNflPlayoffField(standings2025));
+const postseasonEvent = (games: readonly NflGame[]) => toNflPostseasonDetail(Sport.FOOTBALL, 'postseason-event', games, toNflPlayoffField(Sport.FOOTBALL, standings2025, BALLDONTLIE_PATHS.nfl.standings));
 
 /** A week's games as the event its slot's code reads them into, under the id it was asked by. */
-const weekEvent = (games: readonly NflGame[]) => toNflSlotDetail('week-12-event', games);
+const weekEvent = (games: readonly NflGame[]) => toNflSlotDetail(Sport.FOOTBALL, 'week-12-event', games);
 
 function withState(game: NflGame, status_state: CompetitionStatusState): NflGame {
   return { ...game, status_state };
@@ -40,7 +42,7 @@ describe('NFL events', () => {
       startDate: new Date('2026-11-26T17:30:00.000Z'),
       endDate: new Date('2026-12-01T01:15:00.000Z'),
       providerSlots: [
-        { code: 'REG:12', startsAt: new Date('2026-11-26T17:30:00.000Z'), endsAt: new Date('2026-12-01T01:15:00.000Z') },
+        { place: reg(12), startsAt: new Date('2026-11-26T17:30:00.000Z'), endsAt: new Date('2026-12-01T01:15:00.000Z') },
       ],
     });
   });
@@ -52,30 +54,30 @@ describe('NFL events', () => {
   });
 
   it('reduces each playoff game to the vendor\'s own postseason week, the Super Bowl\'s week 5 after the gap, and a week\'s games to REG and its week (#2005)', () => {
-    expect(postseasonEvent(postseason2025).providerSlots.map((play) => play.code)).toEqual(['POST:1', 'POST:2', 'POST:3', 'POST:5']);
-    expect(weekEvent(week12).providerSlots.map((play) => play.code)).toEqual(['REG:12']);
+    expect(postseasonEvent(postseason2025).providerSlots.map((play) => play.place)).toEqual([post(1), post(2), post(3), post(5)]);
+    expect(weekEvent(week12).providerSlots.map((play) => play.place)).toEqual([reg(12)]);
   });
 
   it('refuses a game with no date', () => {
     expect(() => weekEvent([{ ...weekFinal, date: undefined }])).toThrow('has no date');
   });
 
-  it('makes a season one event under the provider\'s season id, its regular season and postseason alike, a play per week named for its week and the postseason\'s named for the playoffs', () => {
-    const events = toNflSportEvents(2026, [...postseason2026, weekLive, weekFinal]);
+  it('makes a season one event under the provider\'s season id, its regular season and postseason alike, a play per week named for its week and the postseason\'s named by none, so its competition names its event', () => {
+    const events = toNflSportEvents(Sport.FOOTBALL, 2026, [...postseason2026, weekLive, weekFinal]);
     expect(events.map((event) => event.externalId)).toEqual(['2026']);
-    expect(events[0].providerSlots.map((play) => [play.code, play.name])).toEqual([['REG:12', 'NFL Week 12'], ...[...new Set(postseason2026.map((game) => game.week))].map((week) => [`POST:${String(week)}`, 'NFL Playoffs'])]);
+    expect(events[0].providerSlots.map((play) => [play.place, play.name])).toEqual([[reg(12), 'NFL Week 12'], ...[...new Set(postseason2026.map((game) => game.week))].map((week) => [post(week ?? 0), undefined])]);
   });
 
   it('makes no event of a season with no game yet, and refuses a game that does not say whether it is a postseason game', () => {
-    expect(toNflSportEvents(2026, [weekLive]).map((event) => event.externalId)).toEqual(['2026']);
-    expect(toNflSportEvents(2026, [])).toEqual([]);
-    expect(() => toNflSportEvents(2026, [{ ...weekLive, postseason: undefined }])).toThrow('has no postseason');
+    expect(toNflSportEvents(Sport.FOOTBALL, 2026, [weekLive]).map((event) => event.externalId)).toEqual(['2026']);
+    expect(toNflSportEvents(Sport.FOOTBALL, 2026, [])).toEqual([]);
+    expect(() => toNflSportEvents(Sport.FOOTBALL, 2026, [{ ...weekLive, postseason: undefined }])).toThrow('has no postseason');
   });
 });
 
 describe('NFL teams', () => {
   it('makes a team a participant under the feed\'s raw id, as the provider gives it, with no status the feed does not state', () => {
-    const [team] = toNflFieldParticipants([weekFinal]);
+    const [team] = toNflFieldParticipants(Sport.FOOTBALL, [weekFinal]);
     expect(team).toEqual({
       externalId: '25',
       providerId: 'balldontlie',
@@ -88,15 +90,15 @@ describe('NFL teams', () => {
   });
 
   it('lists each team of a scope\'s games once', () => {
-    const teams = toNflFieldParticipants(postseason2025);
+    const teams = toNflFieldParticipants(Sport.FOOTBALL, postseason2025);
     expect(teams).toHaveLength(14);
     expect(new Set(teams.map((team) => team.externalId)).size).toBe(14);
   });
 
   it('refuses a team with no id or no name, and a game with a side missing', () => {
-    expect(() => toNflTeamParticipant({ full_name: 'Detroit Lions' }, '/nfl/v1/teams')).toThrow('a team has no id');
-    expect(() => toNflTeamParticipant({ id: 25 }, '/nfl/v1/teams')).toThrow('a team has no full_name');
-    expect(() => toNflFieldParticipants([{ ...weekFinal, visitor_team: undefined }])).toThrow('has no visitor_team');
+    expect(() => toNflTeamParticipant(Sport.FOOTBALL, { full_name: 'Detroit Lions' }, '/nfl/v1/teams')).toThrow('a team has no id');
+    expect(() => toNflTeamParticipant(Sport.FOOTBALL, { id: 25 }, '/nfl/v1/teams')).toThrow('a team has no full_name');
+    expect(() => toNflFieldParticipants(Sport.FOOTBALL, [{ ...weekFinal, visitor_team: undefined }])).toThrow('has no visitor_team');
   });
 });
 
@@ -132,8 +134,8 @@ describe('NFL game scores', () => {
 });
 
 describe('NFL postseason field and games', () => {
-  const field = toNflPlayoffField(standings2025);
-  const games = toNflPostseasonDetail('postseason-event', postseason2025, field).games ?? [];
+  const field = toNflPlayoffField(Sport.FOOTBALL, standings2025, BALLDONTLIE_PATHS.nfl.standings);
+  const games = toNflPostseasonDetail(Sport.FOOTBALL, 'postseason-event', postseason2025, field).games ?? [];
 
   it('fields each conference\'s top seven from the standings, AFC first and best seed first, with no seed of their own, and leaves out the eighth', () => {
     expect(field.map((participant) => participant.abbreviation)).toEqual([
@@ -144,22 +146,21 @@ describe('NFL postseason field and games', () => {
   });
 
   it('gives each conference\'s seeds 1 to 7 from the standings by the team\'s feed id, for a root admin to load, and leaves out the eighth', () => {
-    const seeds = toNflPlayoffSeeds(standings2025);
+    const seeds = toNflPlayoffSeeds(Sport.FOOTBALL, standings2025, BALLDONTLIE_PATHS.nfl.standings);
     expect(seeds.map((seed) => seed.seed)).toEqual([1, 2, 3, 4, 5, 6, 7, 1, 2, 3, 4, 5, 6, 7]);
     expect(seeds.map((seed) => seed.externalId)).toEqual(field.map((participant) => participant.externalId));
   });
 
   it('codes each postseason game by its vendor week, the Super Bowl POST:5, and never counts a round from the week\'s place', () => {
-    expect(games.map((game) => game.slotCode)).toEqual(['POST:1', 'POST:1', 'POST:1', 'POST:1', 'POST:1', 'POST:1', 'POST:2', 'POST:2', 'POST:2', 'POST:2', 'POST:3', 'POST:3', 'POST:5']);
-    expect(games.every((game) => game.roundNumber === undefined)).toBe(true);
+    expect(games.map((game) => game.slotPlace)).toEqual([post(1), post(1), post(1), post(1), post(1), post(1), post(2), post(2), post(2), post(2), post(3), post(3), post(5)]);
   });
 
   it('leaves out a game with a team outside the field, such as an all-star game, and a game whose teams are not decided', () => {
     const allStar: NflGame = { ...postseason2025[0], id: 999, week: 4, home_team: { id: 90, full_name: 'AFC' }, visitor_team: { id: 91, full_name: 'NFC' } };
     const undecided: NflGame = { ...postseason2025[12], id: 998, home_team: undefined };
-    const scheduled = toNflPostseasonDetail('postseason-event', [...postseason2025, allStar, undecided], field).games ?? [];
+    const scheduled = toNflPostseasonDetail(Sport.FOOTBALL, 'postseason-event', [...postseason2025, allStar, undecided], field).games ?? [];
     expect(scheduled.map((game) => game.games[0]?.providerGameId)).not.toContain('999');
     expect(scheduled.map((game) => game.games[0]?.providerGameId)).not.toContain('998');
-    expect(scheduled.at(-1)).toMatchObject({ games: [{ providerGameId: '402513', gameNumber: 1 }], slotCode: 'POST:5' });
+    expect(scheduled.at(-1)).toMatchObject({ games: [{ providerGameId: '402513', gameNumber: 1 }], slotPlace: post(5) });
   });
 });

@@ -5,13 +5,12 @@
  * built for it. The games and teams endpoints name no paid tier in the vendor's document.
  */
 
+import type { Sport } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { BalldontlieClient } from './balldontlie-client';
 import { ncaafGameListSchema, ncaafTeamListSchema, type NcaafGame } from './ncaaf-contract';
 import {
-  NCAAF_GAMES_PATH,
-  NCAAF_TEAMS_PATH,
   teamsOfGames,
   toCfpGameScoreUpdates,
   toNcaafScheduledGames,
@@ -24,9 +23,19 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 /** A `format: date` query value: the UTC calendar date. */
 const calendarDate = (moment: Date) => moment.toISOString().slice(0, 10);
 
+/** The endpoints a season's slate is read from. */
+export interface SlateLeaguePaths {
+  readonly games: string;
+  readonly teams: string;
+}
+
 export class NcaafReader {
   constructor(
     private readonly client: BalldontlieClient,
+    /** The league's Provider league row's (#2442). */
+    private readonly sport: Sport,
+    /** Its league's row of the vendor's paths, handed in by the adapter (#2442). */
+    private readonly paths: SlateLeaguePaths,
     private readonly now: () => number,
   ) {}
 
@@ -36,7 +45,7 @@ export class NcaafReader {
    */
   async seasonEvents(season: number): Promise<SportEvent[]> {
     const games = await this.gamesOf(season);
-    return games.length === 0 ? [] : [toNcaafSeasonEvent(season, games)];
+    return games.length === 0 ? [] : [toNcaafSeasonEvent(this.sport, season, games, this.paths.games)];
   }
 
   /**
@@ -46,13 +55,13 @@ export class NcaafReader {
   async eventDetails(season: number): Promise<SportEventDetail | null> {
     const games = await this.gamesOf(season);
     if (games.length === 0) return null;
-    return { ...toNcaafSeasonEvent(season, games), participants: teamsOfGames(games), games: toNcaafScheduledGames(games) };
+    return { ...toNcaafSeasonEvent(this.sport, season, games, this.paths.games), participants: teamsOfGames(this.sport, games, this.paths.games), games: toNcaafScheduledGames(games, this.paths.games) };
   }
 
   /** Every college football team the vendor lists. */
   async teams(): Promise<ProviderParticipant[]> {
-    const page = await this.client.get(NCAAF_TEAMS_PATH, {}, ncaafTeamListSchema);
-    return page.data.map((team) => toNcaafTeamParticipant(team, NCAAF_TEAMS_PATH));
+    const page = await this.client.get(this.paths.teams, {}, ncaafTeamListSchema);
+    return page.data.map((team) => toNcaafTeamParticipant(this.sport, team, this.paths.teams));
   }
 
   /**
@@ -62,12 +71,12 @@ export class NcaafReader {
   async liveScores(): Promise<LiveScoreResult> {
     const now = this.now();
     const dates = [now - MS_PER_DAY, now, now + MS_PER_DAY].map((moment) => calendarDate(new Date(moment)));
-    const games = await this.client.getAllPages(NCAAF_GAMES_PATH, { 'dates[]': dates }, ncaafGameListSchema);
-    return { category: 'GAME', games: toCfpGameScoreUpdates(games) };
+    const games = await this.client.getAllPages(this.paths.games, { 'dates[]': dates }, ncaafGameListSchema);
+    return { category: 'GAME', games: toCfpGameScoreUpdates(games, this.paths.games) };
   }
 
   /** The season's games, numbered by the year the season starts, as the vendor numbers them. */
   private gamesOf(season: number): Promise<NcaafGame[]> {
-    return this.client.getAllPages(NCAAF_GAMES_PATH, { 'seasons[]': [season] }, ncaafGameListSchema);
+    return this.client.getAllPages(this.paths.games, { 'seasons[]': [season] }, ncaafGameListSchema);
   }
 }

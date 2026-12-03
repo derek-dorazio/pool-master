@@ -17,7 +17,9 @@
 import { z } from 'zod';
 import { balldontliePaginationSchema } from './balldontlie-client';
 import { competitionStatusStateSchema } from './competition-status';
-import { ProviderSeasonType, type GamesEndpoint } from './provider-slot-codes';
+import { ProviderSeasonType } from '@poolmaster/shared/domain';
+import type { GamesEndpoint } from './provider-slot-places';
+import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 
 /** `FIFATeam`: a nation, from an edition's teams and on each side of a match. */
 export const fifaTeamSchema = z.object({
@@ -94,10 +96,10 @@ export const fifaMatchListSchema = z.object({
  * slots' codes are the 48-team edition's stage orders (round of 32 = 2 to final = 7): a past
  * edition of another shape (2022's, final = 6) is history entered once and never synced, since
  * its orders would place games on the wrong slots. Should one ever need syncing, that is a Model
- * gap (per-Season slot codes), not a branch here.
+ * gap (per-Season slot places), not a branch here.
  */
 export const WORLD_CUP_MATCHES_ENDPOINT: GamesEndpoint<FifaMatch> = {
-  path: '/fifa/worldcup/v1/matches',
+  path: BALLDONTLIE_PATHS.worldcup.games,
   schema: fifaMatchListSchema,
   season: { param: 'seasons[]', list: true },
   query: {},

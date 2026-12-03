@@ -18,6 +18,7 @@ import {
   ReleaseCheckKey,
   Sport,
   SportEventStatus,
+  ProviderSeasonType,
 } from '@poolmaster/shared/domain';
 import { PrismaSportLeaguePageReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-page-reader';
 import { asPrismaClient } from '../../support/prisma-double';
@@ -219,7 +220,7 @@ describe('PrismaSportLeaguePageReader.readStructure', () => {
       seriesFormat: SeriesFormat.SINGLE_GAME, seriesGames: 1, pairing: SlotPairing.FIXED,
       matchFormat: MatchFormat.HEAD_TO_HEAD, canEndTied: true, periodUnit: PeriodUnit.HALF, periodCount: 2,
       providerMappings: [{
-        id: 'm1', matchType: SlotProviderMatchType.PROVIDER_CODE, providerValue: 'REG:1',
+        id: 'm1', matchType: SlotProviderMatchType.SEASON_PLACE, providerValue: null, providerSeasonType: ProviderSeasonType.REGULAR_SEASON, providerPlace: 1,
         sportLeagueProviderMapping: { providerLeague: { code: 'nfl', name: 'NFL', provider: { id: 'bdl', name: 'BALLDONTLIE' } } },
       }],
     };
@@ -235,7 +236,7 @@ describe('PrismaSportLeaguePageReader.readStructure', () => {
           seriesFormat: SeriesFormat.SINGLE_GAME, seriesGames: 1, pairing: SlotPairing.FIXED,
           matchFormat: MatchFormat.HEAD_TO_HEAD, canEndTied: true, periodUnit: PeriodUnit.HALF, periodCount: 2,
           providerMappings: [{
-            id: 'm1', matchType: SlotProviderMatchType.PROVIDER_CODE, providerValue: 'REG:1',
+            id: 'm1', matchType: SlotProviderMatchType.SEASON_PLACE, providerValue: null, providerSeasonPlace: { seasonType: ProviderSeasonType.REGULAR_SEASON, place: 1 },
             providerId: 'bdl', providerName: 'BALLDONTLIE', providerLeagueCode: 'nfl', providerLeagueName: 'NFL',
           }],
         }] }],

@@ -23,7 +23,7 @@ import { assertSquadNameAvailable, resolveAvailableDefaultSquadName } from './sq
 import {
   inactivateLeagueMemberUnit,
   LastCommissionerError,
-  requireAnotherActiveCommissioner,
+  requireCommissionerLeft,
 } from '../leagues/member-lifecycle';
 import { revokePendingOwnerInvitations } from './owner-membership';
 import type { SquadActor } from './squad-actor';
@@ -233,11 +233,17 @@ export class SquadService {
 
     const activeMemberships = await this.squadMembershipRepo.findBySquad(squadId);
 
-    await this.requireCommissionerOutsideSquad(leagueId, squadId, activeMemberships.map((m) => m.userId));
-
     // One transaction, so the team, every owner's memberships and its invitations end together.
     // Sequential: an interactive transaction runs one statement at a time.
-    await this.membershipTransaction.run(async (repos) => {
+    await this.refusingLastCommissioner(() => this.membershipTransaction.run(async (repos) => {
+      // Ending the team ends every owner's league membership, so it must not take the league's
+      // last active commissioner with it (#218).
+      await requireCommissionerLeft({
+        leagueId,
+        leavingUserIds: activeMemberships.map((owner) => owner.userId),
+        leagueMemberships: repos.leagueMemberships,
+        logger: this.logger,
+      });
       for (const membership of activeMemberships) {
         await inactivateLeagueMemberUnit({
           leagueId,
@@ -260,7 +266,7 @@ export class SquadService {
         ownerInvitationRepo: repos.squadOwnerInvitations,
         logger: this.logger,
       });
-    });
+    }));
 
     const squadDto = await this.getSquadDetails(leagueId, squadId);
     this.logger?.info({
@@ -383,14 +389,21 @@ export class SquadService {
      * That unit no longer touches the user's account, so the invitee can still sign in and
      * accept a re-invitation — which restores their original squad, contest history intact.
      */
-    await this.requireAnotherActiveCommissioner(leagueId, targetUserId);
-    await this.membershipTransaction.run(async (repos) => inactivateLeagueMemberUnit({
-      leagueId,
-      userId: targetUserId,
-      membershipRepo: repos.leagueMemberships,
-      squadRepo: repos.squads,
-      squadMembershipRepo: repos.squadMemberships,
-      logger: this.logger,
+    await this.refusingLastCommissioner(() => this.membershipTransaction.run(async (repos) => {
+      await requireCommissionerLeft({
+        leagueId,
+        leavingUserIds: [targetUserId],
+        leagueMemberships: repos.leagueMemberships,
+        logger: this.logger,
+      });
+      return inactivateLeagueMemberUnit({
+        leagueId,
+        userId: targetUserId,
+        membershipRepo: repos.leagueMemberships,
+        squadRepo: repos.squads,
+        squadMembershipRepo: repos.squadMemberships,
+        logger: this.logger,
+      });
     }));
 
     const updated = await this.squadMembershipRepo.findBySquadAndUser(squadId, targetUserId);
@@ -483,56 +496,16 @@ export class SquadService {
     }, 'Deleted inactive squad');
   }
 
-  /**
-   * #218 — the same rule `MemberService` applies, translated into this module's error type.
-   *
-   * It matters here because a co-owner can be the league's last commissioner while sitting on
-   * somebody else's squad: removing them from that squad would now end their league membership
-   * and leave the league with nobody who can administer it.
-   */
-  private async requireAnotherActiveCommissioner(
-    leagueId: string,
-    targetUserId: string,
-  ): Promise<void> {
+  /** The shared last-commissioner refusal (#218), raised as this module's operation error. */
+  private async refusingLastCommissioner<T>(work: () => Promise<T>): Promise<T> {
     try {
-      await requireAnotherActiveCommissioner({
-        leagueId,
-        targetUserId,
-        membershipRepo: this.leagueMembershipRepo,
-        logger: this.logger,
-      });
+      return await work();
     } catch (err) {
       if (err instanceof LastCommissionerError) {
         throw new SquadOperationError(err.message, err.code);
       }
       throw err;
     }
-  }
-
-  /**
-   * Inactivating a team ends every owner's league membership, so it must not take the league's
-   * last active commissioner with it — the rule `removeOwner` applies to one owner (#218),
-   * applied to all of the team's owners at once.
-   */
-  private async requireCommissionerOutsideSquad(
-    leagueId: string,
-    squadId: string,
-    ownerUserIds: string[],
-  ): Promise<void> {
-    const owners = new Set(ownerUserIds);
-    // findByLeague answers ACTIVE memberships only.
-    const commissioners = (await this.leagueMembershipRepo.findByLeague(leagueId)).filter(
-      (membership) => membership.role === LeagueRole.COMMISSIONER,
-    );
-    if (commissioners.length === 0 || commissioners.some((membership) => !owners.has(membership.userId))) {
-      return;
-    }
-    this.logger?.warn({
-      action: 'squad.inactivate.lastCommissioner',
-      data: { leagueId, squadId },
-    }, 'Rejected inactivating the team of the league\'s last active commissioner');
-    const lastCommissioner = new LastCommissionerError();
-    throw new SquadOperationError(lastCommissioner.message, lastCommissioner.code);
   }
 
   /** The squad with its owners, in one read (#1165), or 404 when it is not this league's. */

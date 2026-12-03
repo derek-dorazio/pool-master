@@ -13,7 +13,6 @@ import {
   PlayInLinkTargetKind,
   PlayInOutcome,
   SlotKind,
-  UpsetBonusRule,
   type BracketSeat,
   type KnockoutRoundPointsSettings,
   type PlayInLink,
@@ -316,16 +315,16 @@ describe('findBracketProblem', () => {
 });
 
 describe('scoreBracketPicks', () => {
-  const ROUND_VALUES = [1, 2, 4];
-  const NO_BONUS: KnockoutRoundPointsSettings = { roundValues: ROUND_VALUES, upsetBonus: { rule: UpsetBonusRule.NONE } };
-  const SEED_BONUS: KnockoutRoundPointsSettings = { roundValues: ROUND_VALUES, upsetBonus: { rule: UpsetBonusRule.SEED_DIFFERENCE, multiplier: 1 } };
+  // 1, 2 and 4 points for a correct pick in rounds 1 to 3.
+  const NO_BONUS: KnockoutRoundPointsSettings = { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 };
+  const SEED_BONUS: KnockoutRoundPointsSettings = { ...NO_BONUS, upsetBonusPerSeed: 1 };
   // Round 1: T1 and T3 win at home; T5 beats T4 and T7 beats T2, both upsets. Round 2 still to play.
   const afterRoundOne = withResults(eightTeamBracket(), new Map([
     [1, { winner: HOME }], [2, { winner: AWAY }], [3, { winner: AWAY }], [4, { winner: HOME }],
   ]));
   const picks = [pick(1, 'T1'), pick(2, 'T5'), pick(3, 'T2'), pick(4, 'T3'), pick(5, 'T1'), pick(6, 'T2'), pick(7, 'T2')];
 
-  it('scores each correct pick its round\'s value, busts every pick on a team that is out, and leaves the rest pending', () => {
+  it('scores each correct pick its round\'s points, busts every pick on a team that is out, and leaves the rest pending', () => {
     const score = scoreBracketPicks(afterRoundOne, picks, EIGHT_SEEDS, NO_BONUS);
 
     expect(Object.fromEntries(score.picks)).toEqual({
@@ -378,7 +377,7 @@ describe('scoreBracketPicks', () => {
       [7, { home: 'AFC-1', away: 'AFC-7', winner: HOME }],
       [8, { home: 'AFC-3', away: 'AFC-5', winner: AWAY }],
     ]));
-    const score = scoreBracketPicks(realResults, [pick(7, 'AFC-5')], NFL_SEEDS, { roundValues: [1, 2, 4, 8], upsetBonus: { rule: UpsetBonusRule.NONE } });
+    const score = scoreBracketPicks(realResults, [pick(7, 'AFC-5')], NFL_SEEDS, { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 });
 
     expect(score.picks.get('m7')).toEqual({ outcome: PickOutcome.CORRECT, points: 2 });
   });
@@ -395,7 +394,7 @@ describe('scoreBracketPicks', () => {
     const seeds = knockoutSeeds([{ id: 'T1', seedNumber: 1 }, { id: 'T8', seedNumber: 8 }, { id: 'X' }]);
     const bracket = bracketMatches('event-unseeded', [{ matchNumber: 1, round: 1, home: 'T1', away: 'X' }]);
     const score = scoreBracketPicks(withResults(bracket, new Map([[1, { winner: AWAY }]])), [pick(1, 'X')], seeds, {
-      roundValues: [1], upsetBonus: { rule: UpsetBonusRule.SEED_DIFFERENCE, multiplier: 2 },
+      pointsPerWin: 1, roundMultiplier: 1, upsetBonusPerSeed: 2,
     });
 
     expect(seeds.get('X')).toBe(8);
@@ -404,7 +403,7 @@ describe('scoreBracketPicks', () => {
 });
 
 describe('scoreBracketPicks — a field with byes', () => {
-  const SETTINGS: KnockoutRoundPointsSettings = { roundValues: [1, 2, 4], upsetBonus: { rule: UpsetBonusRule.NONE } };
+  const SETTINGS: KnockoutRoundPointsSettings = { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 };
 
   it('scores a pick of a bye team only for the game it was picked to win: the bye itself earns the entry nothing', () => {
     // Round 1: T4 and T3 win; round 2: T1 (on a bye) beats T4, T3 beats T2 (on a bye).
@@ -427,7 +426,7 @@ describe('scoreBracketPicks — a field with byes', () => {
 });
 
 describe('scoreBracketPicks — edges', () => {
-  const ONE_ROUND: KnockoutRoundPointsSettings = { roundValues: [1], upsetBonus: { rule: UpsetBonusRule.SEED_DIFFERENCE, multiplier: 1 } };
+  const ONE_ROUND: KnockoutRoundPointsSettings = { pointsPerWin: 1, roundMultiplier: 1, upsetBonusPerSeed: 1 };
 
   it('ignores a pick on a game the bracket does not have', () => {
     const score = scoreBracketPicks(eightTeamBracket(), [pick(99, 'T1')], EIGHT_SEEDS, ONE_ROUND);
@@ -436,13 +435,13 @@ describe('scoreBracketPicks — edges', () => {
     expect(score.picks.size).toBe(0);
   });
 
-  it('scores a correct pick in a round the contest gives no value 0, and adds no upset bonus without seeds', () => {
+  it('scores a correct pick in a later round the same as round 1 under a multiplier of 1, and adds no upset bonus without seeds', () => {
     const played = withResults(eightTeamBracket(), new Map([[1, { winner: AWAY }], [5, { home: 'T8', away: 'T4', winner: HOME }]]));
 
     const score = scoreBracketPicks(played, [pick(1, 'T8'), pick(5, 'T8')], new Map(), ONE_ROUND);
 
     expect(score.picks.get('m1')).toEqual({ outcome: PickOutcome.CORRECT, points: 1 });
-    expect(score.picks.get('m5')).toEqual({ outcome: PickOutcome.CORRECT, points: 0 });
+    expect(score.picks.get('m5')).toEqual({ outcome: PickOutcome.CORRECT, points: 1 });
   });
 
   it('scores a walkover win over an empty side its round value with no upset bonus, and busts a team that lost a result to an empty side', () => {
@@ -553,7 +552,7 @@ describe('a bracket over the rounds its contest covers, the play-in left out (#2
       [4, { home: 'T1', away: 'T2', winner: HOME }],
     ]));
     const games = contestCoveredGames(results, coveringRoundsFrom(results, 2));
-    const settings: KnockoutRoundPointsSettings = { roundValues: [1, 4], upsetBonus: { rule: UpsetBonusRule.NONE } };
+    const settings: KnockoutRoundPointsSettings = { pointsPerWin: 1, roundMultiplier: 4, upsetBonusPerSeed: 0 };
 
     const score = scoreBracketPicks(games, [pick(2, 'T1'), pick(3, 'T2'), pick(4, 'T1')], new Map(), settings);
 
@@ -562,7 +561,7 @@ describe('a bracket over the rounds its contest covers, the play-in left out (#2
 });
 
 describe('a team withdrawn after the draw and replaced in its first-round game (#704)', () => {
-  const NO_BONUS: KnockoutRoundPointsSettings = { roundValues: [1, 2, 4], upsetBonus: { rule: UpsetBonusRule.NONE } };
+  const NO_BONUS: KnockoutRoundPointsSettings = { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 };
   // T8 withdrew before game 1, and LL took its place against T1.
   const replaced = eightTeamBracket().map((match) => (match.matchNumber === 1 ? withHomeAway(match, { awaySportEventParticipantId: 'LL' }) : match));
   const withdrawn = new Set(['T8']);
@@ -626,7 +625,7 @@ describe('a first-round side a play-in feeds, picked as its seat', () => {
   // Game 1's away side is fed by a play-in between two teams; its winner takes the seat's seed, 8.
   const SEAT = 'seat-8';
   const fedSeats: FedSeat[] = [{ seasonSeatId: SEAT, sportEventRoundMatchId: 'm1', sideNumber: AWAY_SIDE, seed: 8, seedGroupId: null, candidateParticipantIds: ['p-8a', 'p-8b'] }];
-  const ROUND_POINTS: KnockoutRoundPointsSettings = { roundValues: [1, 2, 4], upsetBonus: { rule: UpsetBonusRule.SEED_DIFFERENCE, multiplier: 1 } };
+  const ROUND_POINTS: KnockoutRoundPointsSettings = { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 1 };
   // Before the play-in, game 1's away side holds no team.
   const unplayed = eightTeamBracket().map((match) => (match.matchNumber === 1 ? withHomeAway(match, { awaySportEventParticipantId: null }) : match));
   // After it, the winner (T8) is on that side.

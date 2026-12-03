@@ -10,7 +10,7 @@
  * result with Zod and persists it through the event's scoring family.
  */
 
-import type { CompetitionFormat, MatchSide, ProviderCode, ProviderEventIdKind, ProviderEventScope, SportEventParticipantStatus, ProviderSlotPlay, ProviderSession, Sport, SportStat } from '@poolmaster/shared/domain';
+import type { CompetitionFormat, ProviderCode, ProviderEventIdKind, ProviderEventScope, ProviderPlace, ProviderSeasonType, SportEventParticipantStatus, ProviderSlotPlay, ProviderSession, Sport, SportStat } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import { JobErrorType } from '@poolmaster/shared/domain';
 
@@ -80,7 +80,7 @@ export interface SportDataProvider {
    * throws `ProviderLeagueUnknownError`, and a refusal by the provider's plan
    * `ProviderLeagueRefusedError`, as the events read does.
    */
-  getRoster?(sport: Sport, options: ProviderEventListOptions): Promise<ProviderRosterPlayer[]>;
+  getRoster?(sport: Sport, options: Omit<ProviderEventListOptions, 'seasonTypes'>): Promise<ProviderRosterPlayer[]>;
 
   /**
    * One provider league's box scores for some of its games (#2026): each player's line in each
@@ -154,6 +154,12 @@ export interface ProviderEventListOptions {
    * by Season (#2182), so it refuses a read without one (`ProviderSeasonNotNamedError`).
    */
   providerSeasonId?: string;
+  /**
+   * The season types the league's slot mappings name (#2442): a provider that asks for games by
+   * season type asks for these alone, never a per-league request. Empty for a league whose
+   * mappings name none (one placed by name or by window), whose reads take no season type.
+   */
+  seasonTypes: readonly ProviderSeasonType[];
 }
 
 /**
@@ -217,13 +223,32 @@ export interface DateRange {
   to: Date;
 }
 
-export interface SportEvent {
+/**
+ * A provider's event, discriminated on what its id names (#2338, #2442): one of our events (a
+ * tournament, a Grand Prix weekend) carries the feed's own name for it, a stated feed value; a
+ * Season's slate carries none, since its events are named by their competitions
+ * (`SportLeagueCompetition.name`) or their slots' plays.
+ */
+export type SportEvent = ProviderOwnEvent | ProviderSeasonSlate;
+
+/** A provider event that is one of our events: the feed names it. */
+export interface ProviderOwnEvent extends SportEventCommon {
+  idKind: typeof ProviderEventIdKind.EVENT;
+  name: string;
+}
+
+/** A provider event that is a Season's slate of games: the feed names none of our events by it. */
+export interface ProviderSeasonSlate extends SportEventCommon {
+  idKind: typeof ProviderEventIdKind.SEASON_SLATE;
+  name?: never;
+}
+
+interface SportEventCommon {
   externalId: string;
   /** What `externalId` names (#2338): one of our events, or a Season's slate of games. */
   idKind: ProviderEventIdKind;
   providerId: string;
   sport: Sport;
-  name: string;
   venue?: string;
   location?: string;
   startDate: Date;
@@ -257,7 +282,9 @@ export interface SportEvent {
   format?: CompetitionFormat;
 }
 
-export interface SportEventDetail extends SportEvent {
+export type SportEventDetail = SportEvent & SportEventDetailParts;
+
+interface SportEventDetailParts {
   participants: ProviderParticipant[];
   /**
    * The event's games as the provider schedules them, for an event whose games the provider lists
@@ -265,24 +292,6 @@ export interface SportEventDetail extends SportEvent {
    * matches from them (`ProviderGameSlateService`).
    */
   games?: ProviderScheduledGame[];
-  /**
-   * The event's whole bracket, for a playoff whose shape is fixed (the NFL postseason, #1728):
-   * every match from the first round to the final, each side the team the seeds place there or
-   * null while a result or a reseed decides it. Left out until the provider's seeds fill the first
-   * round. A synced league's draft event loads it as its bracket; `games` then keeps it current.
-   */
-  bracket?: ProviderBracketMatch[];
-}
-
-/** One match of a provider's fixed-shape bracket, numbered within its round and linked as the event's bracket is (#2161). */
-export interface ProviderBracketMatch {
-  roundNumber: number;
-  matchNumber: number;
-  homeTeamExternalId: string | null;
-  awayTeamExternalId: string | null;
-  scheduledAt: Date | null;
-  /** The match and side its winner goes to; null for the final, and for a match before a reseed. */
-  advancesTo: { roundNumber: number; matchNumber: number; side: MatchSide } | null;
 }
 
 /**
@@ -296,16 +305,13 @@ export interface ProviderScheduledGame {
    */
   games: ProviderScheduledGameId[];
   /**
-   * The round the feed names for the match; absent where it names none (a series playoffs',
-   * #2182): the match is then the stored one its two teams hold, never a round worked out.
+   * The place the provider puts the game in (postseason round 3, #2341, #2442), where the feed names
+   * one: the match is then in the event's round whose Season slot that place maps to, never a round
+   * counted from the games. A game whose place maps none of the event's slots is left out. Absent
+   * where the feed names no place (#2442): the match is in the round of the slot a root admin
+   * confirmed the game on, else the stored one its two teams hold, never a round worked out.
    */
-  roundNumber?: number;
-  /**
-   * The provider's own code for the place the game is in (`POST:3`, #2341), where the feed names
-   * one: the match is then in the event's round whose Season slot that code maps to, never a round
-   * counted from the games. A game whose code maps none of the event's slots is left out.
-   */
-  slotCode?: string;
+  slotPlace?: ProviderPlace;
   homeTeamExternalId: string;
   awayTeamExternalId: string;
   scheduledAt: Date | null;

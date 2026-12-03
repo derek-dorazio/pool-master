@@ -16,6 +16,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type {
+  ContestConfigTemplateRepository,
   ContestRepository,
   SportEventCreate,
   SportEventRoundSchedule,
@@ -28,6 +29,7 @@ import type {
   SyncedSlotsRecord,
 } from '@poolmaster/shared/db';
 import {
+  type AutoReleaseCheck,
   AutoReleaseCheckOutcome,
   eventDatesFromSlots,
   testEventSlotRefusal,
@@ -39,7 +41,7 @@ import {
   nextSlotToStart,
   pairingNeedsSeeds,
   matchProviderSlots,
-  codePlaysByBracket,
+  placePlaysByBracket,
   placeSlotsByName,
   providerSourceIdOf,
   type ProviderSlotPlay,
@@ -56,6 +58,7 @@ import {
   type Sport,
   type SportEvent,
   SportEventStatus,
+  type ContestType,
   type SportLeague,
   type SportEventTierSlot,
   tierSetSlotOf,
@@ -69,6 +72,9 @@ import {
   ProviderEventIdKind,
   MatchFormat,
   type CompetitionFormat,
+  samePlace,
+  SlotProviderMatchType,
+  type ProviderPlace,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
 import { describeFailedReleaseCheck, evaluateReleaseChecks, failedReleaseChecks, manualReleaseBlockers } from './release-checks';
@@ -115,6 +121,8 @@ export interface SportEventSummary {
   tierSets: Array<{ slot: SportEventTierSlot; tierCount: number }>;
   /** The Season slots it covers (#2004), in play order; empty for an event with none yet. */
   slots: SportLeagueSeasonSlot[];
+  /** The contest types its sport league's active templates offer, in the league's order (#2020). */
+  offeredContestTypes: ContestType[];
   /** Null unless the read asked for them: see `SportEventAdminCounts`. */
   adminCounts: SportEventAdminCounts | null;
   /**
@@ -151,7 +159,11 @@ export interface ProviderEventDetail {
    * events are found by their Season slots, and no event holds its id.
    */
   idKind: ProviderEventIdKind;
-  name: string;
+  /**
+   * The feed's own name for one of our events (a tournament, a Grand Prix weekend); null for a
+   * Season's slate, whose events are named by their competitions or their slots' plays (#2442).
+   */
+  name: string | null;
   venue: string | null;
   startDate: Date;
   endDate: Date | null;
@@ -177,27 +189,33 @@ export interface ProviderEventDetail {
  * its games matched no slot, no template lists a slot they matched, those slots have an event, or
  * it lists sessions and none is scheduled of a type its league plays (#2045), or a field plays it
  * and its feed lists no rounds or sessions yet (#2355), so it is made once the feed lists them,
- * or its format is not one its league's provider scores (#2430), so it is never offered.
+ * or its format is not one its league's provider scores (#2430), so it is never offered, or it is
+ * a Season's slate whose games reach a competition with no name and plays the feed names none of
+ * (#2442): the model names a slate's events (`SportLeagueCompetition.name`), so nothing is made.
  */
-export type ProviderEventSkipReason = 'ALREADY_LINKED' | 'ALREADY_STARTED' | 'NO_SLOT' | 'NO_TEMPLATE' | 'SLOT_TAKEN' | 'NO_PLAYED_SESSION' | 'NO_ROUNDS_LISTED' | 'FORMAT_NOT_SCORED';
+export type ProviderEventSkipReason = 'ALREADY_LINKED' | 'ALREADY_STARTED' | 'NO_SLOT' | 'NO_TEMPLATE' | 'SLOT_TAKEN' | 'NO_PLAYED_SESSION' | 'NO_ROUNDS_LISTED' | 'FORMAT_NOT_SCORED' | 'NO_EVENT_NAME';
 
 /** What a provider Season import (#385, #2003, #2005) created, what it left alone and why, and the codes it could not place. */
 export interface ProviderSeasonImport {
   created: SportEventAdminSummary[];
-  skipped: Array<{ externalId: string; name: string; reason: ProviderEventSkipReason }>;
+  /** Each provider event left alone, with the feed's name for it (null for a Season's slate, #2442). */
+  skipped: Array<{ externalId: string; name: string | null; reason: ProviderEventSkipReason }>;
   /**
    * Each provider event whose format its league's provider does not score (#2430): those left
    * alone for it, and any already made whose feed now names an unscored format.
    */
-  unscoredFormats: Array<{ externalId: string; name: string; format: CompetitionFormat; linked: boolean }>;
-  /** Each code no slot mapping includes, once, with the name of an event whose games carry it. */
-  unmatched: Array<{ code: string; eventName: string }>;
-  /** Each place the slot mappings placed games in, with the name of the event they are in (#2012). */
-  placed: Array<ProviderSlotPlay & { eventName: string }>;
-  /** Each game with no code no slot confirms or seats, with its event's name: not synced (#2012, #2349). */
-  unplaced: Array<ProviderSlotPlay & { eventName: string }>;
+  unscoredFormats: Array<{ externalId: string; name: string | null; format: CompetitionFormat; linked: boolean }>;
+  /**
+   * Each place no slot mapping includes, once, with the feed's name of an event whose games are in
+   * it (null where a Season's slate carries them, which the feed names none of our events by, #2442).
+   */
+  unmatched: Array<{ place: ProviderPlace; eventName: string | null }>;
+  /** Each place the slot mappings placed games in, with the feed's name of the event they are in (#2012), as `unmatched`. */
+  placed: Array<ProviderSlotPlay & { eventName: string | null }>;
+  /** Each game with no place no slot confirms or seats, with its event's feed name as `unmatched`: not synced (#2012, #2349). */
+  unplaced: Array<ProviderSlotPlay & { eventName: string | null }>;
   /** Each confirmed game a seated playoff slot would also take: kept where it was confirmed, and reported (#2349). */
-  conflicted: Array<ProviderSlotPlay & { eventName: string }>;
+  conflicted: Array<ProviderSlotPlay & { eventName: string | null }>;
   /**
    * The keys of the slots placed by date window that still need their dates after this import
    * (#2012, #1924); null when the Season has no slot placed by date window.
@@ -231,6 +249,11 @@ export interface ProviderSeasonImport {
    * event: the slot keeps its dates, and raises its own SLOT_CHANGED_AFTER_COMPLETED (#2347).
    */
   changedAfterCompleted: Array<{ sportEventId: string; seasonSlotId: string }>;
+  /**
+   * The Season slots a slate's games reached whose event the model cannot name (#2442), each with
+   * the slate's id: skipped as NO_EVENT_NAME, and raised as EVENT_NAME_MISSING.
+   */
+  unnamedSlots: Array<{ seasonSlotId: string; externalId: string }>;
 }
 
 /** A covered event its feed no longer lists (#2431), by our id and the provider's, and whether it has started. */
@@ -278,6 +301,8 @@ export interface SportEventServiceDeps {
   sportEvents: SportEventRepository;
   sportLeagues: SportLeagueRepository;
   sports: SportRepository;
+  /** The contest types each event's sport league offers: its active templates' (#2020). */
+  templates: Pick<ContestConfigTemplateRepository, 'findOfferedContestTypes'>;
   /** The Season slot a test event is made on (#2004). */
   seasons: Pick<SportLeagueSeasonRepository, 'findSlotsByIds' | 'findSyncSlots' | 'findSlotNamePatterns' | 'findSessionTypes' | 'findScoredFormats' | 'linkNameMatchedSlots' | 'recordSyncedSlots'>;
   rounds: SportEventRoundService;
@@ -475,7 +500,7 @@ export class SportEventService {
     /** Each edition's competition name, in step with `editions`; null where the provider's name stands. */
     const editionNames: Array<string | null> = [];
     const skipped: ProviderSeasonImport['skipped'] = [];
-    const unmatched = new Map<string, ProviderSeasonImport['unmatched'][number]>();
+    const unmatched: Array<ProviderSeasonImport['unmatched'][number]> = [];
     const eventSlots: SyncedSlotsRecord['eventSlots'][number][] = [];
     const slotDates: SyncedSlotsRecord['slotDates'][number][] = [];
     const rescheduledEventIds = new Set<string>();
@@ -485,6 +510,7 @@ export class SportEventService {
     const placed: ProviderSeasonImport['placed'] = [];
     const unplaced: ProviderSeasonImport['unplaced'] = [];
     const conflicted: ProviderSeasonImport['conflicted'] = [];
+    const unnamedSlots: ProviderSeasonImport['unnamedSlots'] = [];
     /** Slots an event of this slate takes, so a second provider event cannot take one too. */
     const taken = new Set(slots.flatMap((slot) => (slot.sportEventId === null ? [] : [slot.seasonSlotId])));
     for (const providerEvent of providerEvents) {
@@ -504,8 +530,9 @@ export class SportEventService {
       };
       const { matched, unmatched: missed, unplaced: unplacedGames, conflicted: conflictedGames } = matchProviderSlots(providerEvent.providerSlots, slots, fieldOf);
       for (const play of missed) {
-        // A tournament name matching handled is reported by its name, not again by its code.
-        if (!unmatched.has(play.code) && !named.handledCodes.has(play.code)) unmatched.set(play.code, { code: play.code, eventName: name });
+        // A tournament name matching handled is reported by its name, not again by its vendor id.
+        const handled = play.place.matchType === SlotProviderMatchType.PROVIDER_CODE && named.handledCodes.has(play.place.code);
+        if (!handled && !unmatched.some((each) => samePlace(each.place, play.place))) unmatched.push({ place: play.place, eventName: name });
       }
       unplaced.push(...unplacedGames.map((game) => ({ ...game, eventName: name })));
       conflicted.push(...conflictedGames.map((game) => ({ ...game, eventName: name })));
@@ -575,12 +602,19 @@ export class SportEventService {
         // rounds are all there before its later rounds have games: a postseason's bracket.
         const unplayed = oneEventSlotsBeside(plays.map(({ slot }) => slot), slots, taken);
         for (const slot of unplayed) taken.add(slot.seasonSlotId);
-        // The model names its event where it can; the provider's name is the slate's or the Season's (#2154, #2182).
+        // The model names its event where it can (#2154, #2182); else the feed's own name for one of our events.
         const competitionName = plays.map(({ slot, play }) => syncedEventName(slot, play)).find((each) => each !== null) ?? null;
+        const editionName = competitionName ?? name;
+        // A slate names none of our events (#2442): with no competition or play name, the model has none to give it.
+        if (editionName === null) {
+          skipped.push({ externalId, name, reason: 'NO_EVENT_NAME' });
+          unnamedSlots.push(...plays.map(({ slot }) => ({ seasonSlotId: slot.seasonSlotId, externalId })));
+          continue;
+        }
         editionNames.push(competitionName);
         editions.push(providerEdition({
           ...providerEvent,
-          name: competitionName ?? name,
+          name: editionName,
           sportLeagueId: sportLeague.id,
           sportLeagueSeasonId: input.sportLeagueSeasonId,
           providerId: input.providerId,
@@ -626,7 +660,7 @@ export class SportEventService {
         slotsLinkedCount: eventSlots.length,
         slotDatesChangedCount: slotDates.length,
         changedAfterCompletedSlotIds: [...changedAfterCompleted.keys()],
-        unmatchedCodes: [...unmatched.keys()],
+        unmatchedPlaces: unmatched.map((each) => each.place),
         // Provider events whose games carry no place at all, which no slot mapping can place.
         noCodeCount: input.providerEvents.filter((providerEvent) => providerEvent.providerSlots.length === 0).length,
         unplacedGameCount: unplaced.length,
@@ -644,29 +678,29 @@ export class SportEventService {
     const unscoredFormats = providerEvents.flatMap(({ externalId, name, format }) => (
       format !== undefined && !scored.has(format) ? [{ externalId, name, format, linked: linkedIdsByExternalId.has(externalId) }] : []
     ));
-    return { created, skipped, unscoredFormats, unmatched: [...unmatched.values()], placed, unplaced, conflicted, slotsNeedingDates, slotsWithoutConferenceTeams, unplacedNames: named.unplaced, eventNames, slateEvents, changedAfterCompleted: [...changedAfterCompleted.values()] };
+    return { created, skipped, unscoredFormats, unmatched, placed, unplaced, conflicted, slotsNeedingDates, slotsWithoutConferenceTeams, unplacedNames: named.unplaced, eventNames, slateEvents, changedAfterCompleted: [...changedAfterCompleted.values()], unnamedSlots };
   }
 
   /**
    * Codes each game the feed names no round for by the bracket (#2182): a series playoffs' game
    * takes the slot of the match its two teams hold, a first-round match by its seats and a later
-   * one by its stored sides. One read, and none when no game lacks a code.
+   * one by its stored sides. One read, and none when no game lacks a place.
    */
   private async placeByBracket<Event extends ProviderEventDetail>(
     { sportLeagueSeasonId, sportLeagueProviderMappingId, providerEvents }: { sportLeagueSeasonId: string; sportLeagueProviderMappingId: string; providerEvents: readonly Event[] },
     slots: readonly SyncSeasonSlot[],
   ): Promise<Event[]> {
-    const uncoded = providerEvents.some((providerEvent) => providerEvent.providerSlots.some((play) => play.code === null && play.teams?.length === 2));
-    const coded = slots.filter((slot) => slot.providerCode !== null);
+    const uncoded = providerEvents.some((providerEvent) => providerEvent.providerSlots.some((play) => play.place === null && play.teams?.length === 2));
+    const coded = slots.filter((slot) => slot.providerPlace !== null);
     if (!uncoded || coded.length === 0) return [...providerEvents];
     const holders = await this.deps.seats.matchHolders(sportLeagueSeasonId, coded.map((slot) => slot.seasonSlotId), sportLeagueProviderMappingId);
-    return providerEvents.map((providerEvent) => ({ ...providerEvent, providerSlots: codePlaysByBracket(providerEvent.providerSlots, holders, coded) }));
+    return providerEvents.map((providerEvent) => ({ ...providerEvent, providerSlots: placePlaysByBracket(providerEvent.providerSlots, holders, coded) }));
   }
 
   /**
-   * The name step of a Season import (#2011): each provider event of one play that no code places
-   * is placed by its normalized name (`placeSlotsByName`), the slots it places are written, and
-   * the Season's slots read again so the import matches them by code. Nothing is read or written
+   * The name step of a Season import (#2011): each provider event of one play that no mapping
+   * places, by a vendor id, is placed by its normalized name (`placeSlotsByName`), the slots it
+   * places are written, and the Season's slots read again so the import matches them by that id. Nothing is read or written
    * for a league with no NAME_PATTERN mapping.
    */
   private async placeByName(
@@ -676,16 +710,18 @@ export class SportEventService {
   ): Promise<{ slots: SyncSeasonSlot[]; handledCodes: Set<string>; unplaced: ProviderSeasonImport['unplacedNames'] }> {
     const unplacedEvents = namePatterns.length === 0 ? [] : input.providerEvents.flatMap((providerEvent) => {
       const [play] = providerEvent.providerSlots;
-      if (providerEvent.providerSlots.length !== 1 || play.code === null) return [];
-      const { code } = play;
+      // Only one of our events, which the feed names, is placed by its name: a slate names none (#2442).
+      // A name links only a vendor id (a tournament's): a season place is its mappings' alone.
+      if (providerEvent.providerSlots.length !== 1 || play.place?.matchType !== SlotProviderMatchType.PROVIDER_CODE || providerEvent.name === null) return [];
+      const { place } = play;
       return matchProviderSlots([play], seasonSlots).matched.length === 0
-        ? [{ name: providerEvent.name, play: { ...play, code } }]
+        ? [{ name: providerEvent.name, play: { ...play, place } }]
         : [];
     });
     if (unplacedEvents.length === 0) return { slots: seasonSlots, handledCodes: new Set(), unplaced: [] };
     const placements = placeSlotsByName(unplacedEvents, seasonSlots, namePatterns);
-    const links = placements.flatMap((placement) => (placement.outcome === 'LINK' ? [{ seasonSlotId: placement.seasonSlotId, code: placement.play.code }] : []));
-    const creates = placements.flatMap((placement) => (placement.outcome === 'CREATE' ? [{ slotDefinitionId: placement.slotDefinitionId, code: placement.play.code }] : []));
+    const links = placements.flatMap((placement) => (placement.outcome === 'LINK' ? [{ seasonSlotId: placement.seasonSlotId, code: placement.play.place.code }] : []));
+    const creates = placements.flatMap((placement) => (placement.outcome === 'CREATE' ? [{ slotDefinitionId: placement.slotDefinitionId, code: placement.play.place.code }] : []));
     const unplaced = new Map<string, ProviderSeasonImport['unplacedNames'][number]>();
     for (const placement of placements) {
       if ((placement.outcome === 'UNMATCHED' || placement.outcome === 'AMBIGUOUS') && !unplaced.has(placement.normalizedName)) {
@@ -713,7 +749,7 @@ export class SportEventService {
     const slots = links.length + creates.length === missing.size
       ? seasonSlots
       : await this.deps.seasons.findSyncSlots(input.sportLeagueSeasonId, input.sportLeagueProviderMappingId);
-    return { slots, handledCodes: new Set(unplacedEvents.map(({ play }) => play.code)), unplaced: [...unplaced.values()] };
+    return { slots, handledCodes: new Set(unplacedEvents.map(({ play }) => play.place.code)), unplaced: [...unplaced.values()] };
   }
 
   /**
@@ -909,9 +945,9 @@ export class SportEventService {
         422,
       );
     }
-    const released = await this.release(sportEventId, { type: 'ROOT_ADMIN' });
-    // The admin's judgement replaces the automatic one: no stored hold outlives the release.
-    await this.deps.sportEvents.recordAutoReleaseCheck(sportEventId, null);
+    // The admin's judgement replaces the automatic one: no stored hold outlives the release, which
+    // clears it with the status.
+    const released = await this.release(sportEventId, { type: 'ROOT_ADMIN' }, null);
     // A release moves only the status (its follow-ups are jobs), so the counts and slots read for
     // its checks still hold: the answer is the released event with them, not a second read.
     return { ...summary, event: { ...released, autoReleaseCheck: undefined } };
@@ -948,8 +984,7 @@ export class SportEventService {
       );
       return { outcome: ReleaseAttemptOutcome.HELD, checks, sameHoldAsBefore };
     }
-    await this.release(sportEventId, { type: 'SYSTEM' });
-    await this.deps.sportEvents.recordAutoReleaseCheck(sportEventId, { checkedAt, outcome: AutoReleaseCheckOutcome.RELEASED, failedChecks: [] });
+    await this.release(sportEventId, { type: 'SYSTEM' }, { checkedAt, outcome: AutoReleaseCheckOutcome.RELEASED, failedChecks: [] });
     this.deps.logger?.info({ action: 'events.autoRelease.released', data: { sportEventId } }, 'Released a sport event automatically');
     return { outcome: ReleaseAttemptOutcome.RELEASED, checks };
   }
@@ -972,14 +1007,15 @@ export class SportEventService {
 
   /**
    * DRAFT → SCHEDULED through the one status path, whether a root admin (ROOT_ADMIN) or the sweep
-   * (SYSTEM) released it; answers the event as the release left it.
+   * (SYSTEM) released it, with the automatic release check it leaves as the event's latest;
+   * answers the event as the release left it.
    */
-  private async release(sportEventId: string, actor: SportEventStatusTransitionActor): Promise<SportEvent> {
+  private async release(sportEventId: string, actor: SportEventStatusTransitionActor, autoReleaseCheck: AutoReleaseCheck | null): Promise<SportEvent> {
     const { sportEvent } = await this.deps.lifecycle.applySportEventStatusTransition({
       sportEventId,
       toStatus: SportEventStatus.SCHEDULED,
       actor,
-      release: true,
+      release: { autoReleaseCheck },
     });
     this.deps.logger?.info({ sportEventId }, 'Released sport event for contests');
     return sportEvent;
@@ -1140,6 +1176,7 @@ export class SportEventService {
     }));
     await this.deps.rounds.createSchedules(schedules);
     const tiersByEvent = await this.deps.tiers.createDefaultTiers(sportLeague, events.map((event) => event.id));
+    const offeredContestTypes = (await this.deps.templates.findOfferedContestTypes([sportLeague.id])).get(sportLeague.id) ?? [];
     return events.map((event, index): SportEventAdminSummary => {
       const made = tiersByEvent.get(event.id);
       const tiers = made?.tiers ?? [];
@@ -1152,6 +1189,7 @@ export class SportEventService {
         tierSizes: tiers.map(() => 0),
         tierSetSlot: made?.slot ?? null,
         tierSets: (made?.holding ?? []).map((slot) => ({ slot, tierCount: tiers.length })),
+        offeredContestTypes,
         slots: slots.filter((slot) => editions[index]?.event.seasonSlotIds?.includes(slot.id)),
         adminCounts: {
           untieredParticipantCount: 0,
@@ -1186,10 +1224,11 @@ export class SportEventService {
    */
   private async summarize(events: SportEvent[]): Promise<SportEventSummary[]> {
     const ids = events.map((event) => event.id);
-    const [participants, slots, holdingSlots] = await Promise.all([
+    const [participants, slots, holdingSlots, offered] = await Promise.all([
       this.deps.sportEvents.countParticipants(ids),
       this.deps.sportEvents.findSlots(ids),
       this.deps.tiers.holdingSlots(ids),
+      this.deps.templates.findOfferedContestTypes(events.map((event) => event.sportLeagueId)),
     ]);
     const tierSetSlots = new Map(events.flatMap((event): Array<[string, SportEventTierSlot]> => {
       const tierSetSlot = tierSetSlotOf(holdingSlots.get(event.id) ?? []);
@@ -1209,6 +1248,7 @@ export class SportEventService {
         tierSetSlot,
         tierSets: holding.map((slot) => ({ slot, tierCount: tiers.get(slot.id) ?? 0 })),
         slots: slots.get(event.id) ?? [],
+        offeredContestTypes: offered.get(event.sportLeagueId) ?? [],
         adminCounts: null,
       };
     });
@@ -1279,7 +1319,9 @@ function playsHeadToHead(slots: ReadonlyArray<{ matchFormat: MatchFormat }>): bo
  * sequential days, so `rounds` always matches the rounds created; never a guessed count.
  */
 function providerEdition(
-  input: ProviderEventDetail & {
+  input: Omit<ProviderEventDetail, 'name'> & {
+    /** The name it takes (`syncedEventName`, else the feed's own name for one of our events). */
+    name: string;
     externalId: string;
     sportLeagueId: string;
     sportLeagueSeasonId: string;
@@ -1385,7 +1427,7 @@ function providerDetailUpdates(
     // A format the feed names replaces the stored one (#2430); a feed that names none keeps it.
     ...(providerEvent.format !== undefined && providerEvent.format !== event.format && { format: providerEvent.format }),
     // poolmaster-allow-name-match: the sync compares the feed's name with the stored one to update it, not to find a row
-    ...(providerEvent.name !== event.name && { name: providerEvent.name }),
+    ...(providerEvent.name !== null && providerEvent.name !== event.name && { name: providerEvent.name }),
     ...(providerEvent.venue !== null && providerEvent.venue !== (event.venue ?? null) && { venue: providerEvent.venue }),
     ...(providerEvent.startDate.getTime() !== event.startDate.getTime() && { startDate: providerEvent.startDate }),
     ...(providerEvent.endDate !== null && providerEvent.endDate.getTime() !== event.endDate?.getTime() && { endDate: providerEvent.endDate }),

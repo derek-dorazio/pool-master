@@ -15,14 +15,15 @@
 import { z } from 'zod';
 import { balldontliePaginationSchema } from './balldontlie-client';
 import { competitionStatusStateSchema } from './competition-status';
-import { ProviderSeasonType, type GamesEndpoint } from './provider-slot-codes';
+import { ProviderSeasonType } from '@poolmaster/shared/domain';
+import type { GamesEndpoint } from './provider-slot-places';
+import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 
 /** The `season_types[]` values of `/nfl/v1/games`: 1 is the preseason, which no event covers. */
-export const NflSeasonType = {
+const NflSeasonType = {
   REGULAR_SEASON: 2,
   POSTSEASON: 3,
 } as const;
-export type NflSeasonType = (typeof NflSeasonType)[keyof typeof NflSeasonType];
 
 /** `NFLTeam`, from `/nfl/v1/teams` and on each side of a game. */
 export const nflTeamSchema = z.object({
@@ -73,21 +74,26 @@ export const nflGameSchema = z.object({
 });
 export type NflGame = z.infer<typeof nflGameSchema>;
 
-export const nflGameListSchema = z.object({
+const nflGameListSchema = z.object({
   data: z.array(nflGameSchema),
   meta: balldontliePaginationSchema.optional(),
 });
 
 /**
- * The NFL's row of the games endpoint table (#2182): a season's regular season and postseason
- * games, each game's code its `postseason` flag spelled `REG` or `POST` and the vendor's `week`,
- * which numbers the postseason's rounds too.
+ * The NFL's row of the games endpoint table (#2182): a season's games of the season types the
+ * league's slot mappings name, asked for by `season_types[]` (#2442), each game's place its
+ * `postseason` flag's season type and the vendor's `week`, which numbers the postseason's rounds too.
  */
 export const NFL_GAMES_ENDPOINT: GamesEndpoint<NflGame> = {
-  path: '/nfl/v1/games',
+  path: BALLDONTLIE_PATHS.nfl.games,
   schema: nflGameListSchema,
   season: { param: 'seasons[]', list: true },
-  query: { 'season_types[]': [NflSeasonType.REGULAR_SEASON, NflSeasonType.POSTSEASON] },
+  query: {},
+  seasonTypeRequest: {
+    param: 'season_types[]',
+    list: true,
+    spellings: [{ seasonType: ProviderSeasonType.REGULAR_SEASON, value: NflSeasonType.REGULAR_SEASON }, { seasonType: ProviderSeasonType.POSTSEASON, value: NflSeasonType.POSTSEASON }],
+  },
   seasonType: {
     field: 'postseason',
     spellings: [{ value: false, seasonType: ProviderSeasonType.REGULAR_SEASON }, { value: true, seasonType: ProviderSeasonType.POSTSEASON }],

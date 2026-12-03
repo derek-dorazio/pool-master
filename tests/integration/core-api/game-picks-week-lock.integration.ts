@@ -21,7 +21,6 @@ import {
   PrismaContestEntryRoundMatchPredictionRepository,
   PrismaContestEntryRepository,
   PrismaContestRepository,
-  PrismaParticipantContestScoringRuleRepository,
   PrismaParticipantRepository,
   PrismaSportEventRoundMatchRepository,
   PrismaSportEventParticipantRepository,
@@ -74,7 +73,6 @@ function predictionService(before: () => Promise<void> = async () => {}) {
     domainEvents: testDomainEvents(),
     contests: new PrismaContestRepository(prisma),
     configurations: new PrismaContestConfigurationRepository(prisma),
-    scoringRules: new PrismaParticipantContestScoringRuleRepository(prisma),
     entries: new PrismaContestEntryRepository(prisma),
     squadMemberships: new PrismaSquadMembershipRepository(prisma),
     sportEvents: new PrismaSportEventRepository(prisma),
@@ -123,7 +121,7 @@ async function seedPickedWeek() {
       scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
-      configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
+      configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP },
     },
   });
   // The week's entry slot (#2016): its status and tiebreaker sit on the entry's row for it.

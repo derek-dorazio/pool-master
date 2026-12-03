@@ -412,7 +412,7 @@ describe('EntryReminders.queueDue', () => {
     const week = world.addSportEvent({ name: 'Week 7', startDate: CLOSES_AT });
     const contest = world.addContest(league.id, { contestType: ContestType.PICK_EM, sportEventIds: [week.id] });
     world.addConfiguration(contest.id, {
-      configJson: { contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP', againstTheSpread: false },
+      configJson: { contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP' },
     });
     // The week's games play its Season slot, which the contest covers.
     const seasonSlotId = expectDefined(world.seasonSlotIdsOfEvent(week.id).at(0));

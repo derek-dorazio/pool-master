@@ -40,6 +40,7 @@ export type SharedEnums = {
   SeasonCompetitionStatus: Enums.SeasonCompetitionStatus;
   SlotWindowStatus: Enums.SlotWindowStatus;
   SlotProviderMatchType: Enums.SlotProviderMatchType;
+  ProviderSeasonType: Enums.ProviderSeasonType;
   MatchFormat: Enums.MatchFormat;
   PeriodUnit: Enums.PeriodUnit;
   InjuryStatusCode: Enums.InjuryStatusCode;
@@ -60,7 +61,10 @@ export type SharedEnums = {
   GolfRoundScoreChange: Enums.GolfRoundScoreChange;
   ContestType: Enums.ContestType;
   TiebreakerKind: Enums.TiebreakerKind;
+  ScoringDefinition: Enums.ScoringDefinition;
   TemplateCoverageMode: Enums.TemplateCoverageMode;
+  BoardLayout: Enums.BoardLayout;
+  GamePickBasis: Enums.GamePickBasis;
   PickEmMode: Enums.PickEmMode;
   PickOutcome: Enums.PickOutcome;
   PredictionVoidReason: Enums.PredictionVoidReason;

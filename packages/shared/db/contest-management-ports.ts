@@ -6,8 +6,7 @@ import type {
   ContestEntryPick,
   ContestTemplateSlot,
   ContestTiebreaker,
-  ParticipantContestScoringRule,
-  ParticipantContestScoringRuleCreate,
+  ContestType,
   SportEventParticipantStatus,
 } from '../domain';
 
@@ -15,8 +14,9 @@ export interface ContestConfigurationRepository {
   findByContest(contestId: string): Promise<ContestConfiguration | null>;
   /** Several contests' configurations in one read; a contest with none is left out. */
   findByContests(contestIds: readonly string[]): Promise<ContestConfiguration[]>;
-  /** Writes a contest's configuration with its own scoring row; `tiebreaker` is the template's, copied (#2018). */
+  /** Writes a contest's configuration with its own scoring rows; `tiebreaker` is the template's, copied (#2018). */
   create(configuration: ContestConfigurationWrite, tiebreaker: ContestTiebreaker | null): Promise<ContestConfiguration>;
+  /** A `scoring` replaces the contest's scoring settings in the same transaction (#2018). */
   update(
     id: string,
     updates: Partial<ContestConfigurationWrite>,
@@ -25,6 +25,12 @@ export interface ContestConfigurationRepository {
 
 export interface ContestConfigTemplateRepository {
   findById(id: string): Promise<ContestConfigTemplate | null>;
+  /**
+   * The contest types each sport league offers (#2020): those of its active templates, in the
+   * league's own order (each type's first template by sort order, then name). A league with no
+   * active template has no entry. One read, however many leagues.
+   */
+  findOfferedContestTypes(sportLeagueIds: readonly string[]): Promise<Map<string, ContestType[]>>;
   /**
    * Ordered by sport league, format, sort order, name. `slotDefinitionIds` narrows to the
    * templates covering one of those slot definitions (#2010); `sportLeagueId` narrows to that
@@ -42,21 +48,6 @@ export interface ContestConfigTemplateRepository {
   update(id: string, updates: ContestConfigTemplateUpdate): Promise<ContestConfigTemplate>;
   /** The sport league's slot definitions with these ids, as a template lists them (#2010); another league's are left out. */
   findSlotDefinitions(sportLeagueId: string, ids: readonly string[]): Promise<ContestTemplateSlot[]>;
-}
-
-export interface ParticipantContestScoringRuleRepository {
-  findByContestConfiguration(
-    contestConfigurationId: string,
-  ): Promise<ParticipantContestScoringRule[]>;
-  /** Every rule of each configuration, in one read (#1315), in sort order within each. */
-  findByContestConfigurations(
-    contestConfigurationIds: readonly string[],
-  ): Promise<ParticipantContestScoringRule[]>;
-  create(
-    rule: ParticipantContestScoringRuleCreate,
-  ): Promise<ParticipantContestScoringRule>;
-  /** Removes every rule of one configuration in one statement, before its scoring is replaced. */
-  deleteByContestConfiguration(contestConfigurationId: string): Promise<void>;
 }
 
 /** The participant a pick points at, as a contest entry shows it. */
@@ -229,6 +220,8 @@ export interface ContestConfigTemplateUpdate {
   isDefault?: boolean;
   active?: boolean;
   configJson?: ContestConfigTemplate['configJson'];
+  /** Replaces the template's scoring settings (#2018); contests already made keep their copy. */
+  scoring?: ContestConfigTemplate['scoring'];
   coverageMode?: ContestConfigTemplate['coverageMode'];
   /** The slot definitions the template covers from now on, replacing its list. */
   slotDefinitionIds?: readonly string[];

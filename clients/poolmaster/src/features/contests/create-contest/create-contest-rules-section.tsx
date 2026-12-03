@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import { FormSection, InlineError } from '@/features/shared/ui';
 import { ContestRulesFields } from '../contest-rules-fields';
 import type { ContestRulesBounds } from '../contest-rules-form';
+import type { ContestScoringBoundsDto } from '@poolmaster/shared/dto';
 import type { ScoringSettingsFieldsProps } from '../contest-scoring-settings';
 import type { CreateContestFormValues } from './create-contest-helpers';
 
@@ -17,6 +18,7 @@ export function CreateContestRulesSection({
   rulesError,
   salaryCap,
   ScoringFields,
+  scoringBounds,
   scoringError,
   scoresPicks,
   sportDefinition,
@@ -30,6 +32,8 @@ export function CreateContestRulesSection({
   salaryCap: number | null;
   /** The scoring definition's own inputs, or null when it takes none. */
   ScoringFields: ((props: ScoringSettingsFieldsProps) => ReactElement) | null;
+  /** The range of each scoring setting, from the chosen template; null before one is chosen. */
+  scoringBounds: ContestScoringBoundsDto | null;
   scoringError: string | null;
   /** Whether the contest type scores an entry's picks, as the API says (`contestFormat`). */
   scoresPicks: boolean;
@@ -56,6 +60,7 @@ export function CreateContestRulesSection({
       {rulesError !== null ? <InlineError testId="contest-rules-error">{rulesError}</InlineError> : null}
       {ScoringFields ? (
         <ScoringFields
+          bounds={scoringBounds}
           onChange={onChange}
           scoresPicks={scoresPicks}
           values={values}

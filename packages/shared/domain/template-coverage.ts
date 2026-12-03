@@ -7,7 +7,7 @@
 import { MatchFormat, ContestType, SlotKind, TemplateCoverageMode } from './enums';
 import type { ContestTemplateSlot } from './contest-management-types';
 import type { Contest } from './types';
-import type { ContestScoringSettings } from './contest-scoring';
+import { knockoutRoundPoints, type KnockoutRoundPointsSettings } from './contest-scoring';
 import { compareSlotDefinitions, compareSlotPlaces } from './sport-league-structure';
 
 /** Why a template's listed slots are refused (#2010, #2153). */
@@ -21,11 +21,6 @@ export const TemplateCoverageProblem = {
   ALL_LISTED_SPANS_EVENTS: 'ALL_LISTED_SPANS_EVENTS',
   /** A bracket lists a slot where a side need not advance: a field, or a week of a season's games. */
   BRACKET_OUTSIDE_KNOCKOUT: 'BRACKET_OUTSIDE_KNOCKOUT',
-  /**
-   * A template scored by knockout round points that covers all its listed bracket rounds gives
-   * other than one round value for each (#2177): a round with no value would score nothing.
-   */
-  ROUND_VALUES_MISMATCH: 'ROUND_VALUES_MISMATCH',
 } as const;
 export type TemplateCoverageProblem = (typeof TemplateCoverageProblem)[keyof typeof TemplateCoverageProblem];
 
@@ -50,39 +45,13 @@ export function playsKnockoutRounds(slotKind: SlotKind): boolean {
 }
 
 /**
- * Whether a listed slot is one round of a bracket (#2177): slots govern rounds, so each knockout
- * slot is a round, and the FINAL slot's round is the final (`playsKnockoutRounds`). A TOURNAMENT
- * slot is an event of its own, whose rounds its slot does not show.
- */
-function isBracketRoundSlot(slot: Pick<ContestTemplateSlot, 'slotKind' | 'matchFormat'>): boolean {
-  return isBracketSlot(slot) && playsKnockoutRounds(slot.slotKind) && slot.slotKind !== SlotKind.TOURNAMENT;
-}
-
-/**
- * The bracket rounds a template's scoring must give a value for, in play order, or null when its
- * slots do not show them: a template covering all its listed slots, none a TOURNAMENT, scores
- * every listed bracket round (#2177). One that covers a slot at a time, or a tournament, plays
- * whatever rounds its event has.
- */
-function templateBracketRounds<Slot extends Pick<ContestTemplateSlot, 'slotKind' | 'matchFormat'>>(
-  template: { coverageMode: TemplateCoverageMode },
-  slots: readonly Slot[],
-): Slot[] | null {
-  if (template.coverageMode !== TemplateCoverageMode.ALL_LISTED || slots.some((slot) => slot.slotKind === SlotKind.TOURNAMENT)) {
-    return null;
-  }
-  return slots.filter(isBracketRoundSlot);
-}
-
-/**
  * The first problem with a template's listed slots, or null when they are fine. ALL_LISTED and
  * FROM_SLOT list slots of one competition (a ONE_SLOT contest covers one slot, so never crosses); ALL_LISTED covers one event's slots, so a TOURNAMENT slot (an event of
- * its own) is listed alone; a bracket lists only slots where one side always advances; and
- * knockout round points give one value for each bracket round the slots list
- * (`templateBracketRounds`).
+ * its own) is listed alone; and a bracket lists only slots where one side always advances.
+ * Knockout round points give every covered round its value (#2018), so any slots fit them.
  */
 export function templateCoverageProblem(
-  template: { coverageMode: TemplateCoverageMode; contestType: ContestType; configJson: { scoring?: ContestScoringSettings } },
+  template: { coverageMode: TemplateCoverageMode; contestType: ContestType },
   slots: readonly Pick<ContestTemplateSlot, 'sportLeagueCompetitionId' | 'slotKind' | 'matchFormat'>[],
 ): TemplateCoverageProblem | null {
   if (template.coverageMode !== TemplateCoverageMode.ONE_SLOT && new Set(slots.map((slot) => slot.sportLeagueCompetitionId)).size > 1) {
@@ -96,11 +65,6 @@ export function templateCoverageProblem(
   }
   if (template.contestType === ContestType.BRACKET && !slots.every(isBracketSlot)) {
     return TemplateCoverageProblem.BRACKET_OUTSIDE_KNOCKOUT;
-  }
-  const scoring = template.configJson.scoring;
-  const rounds = templateBracketRounds(template, slots);
-  if (scoring?.participantScoringDefinitionId === 'KNOCKOUT_ROUND_POINTS' && rounds !== null && scoring.config.roundValues.length !== rounds.length) {
-    return TemplateCoverageProblem.ROUND_VALUES_MISMATCH;
   }
   return null;
 }
@@ -148,14 +112,14 @@ export function coveredRoundNumbers(coverage: ContestRoundCoverage, matches: rea
 }
 
 /**
- * What a win in round `roundNumber` scores under knockout round points (#2014): the value of that
- * round's place among the contest's covered rounds (`roundValues[0]` the first covered round,
- * whatever its number in the event). Undefined for a round the contest does not cover, which
- * scores nothing, and for a covered round past the table's end.
+ * What a win in round `roundNumber` scores under knockout round points (#2014, #2018), before any
+ * upset bonus: the round's place among the contest's covered rounds is its round n (1 the first
+ * covered round, whatever its number in the event), scored `pointsPerWin × roundMultiplier^(n−1)`.
+ * A round the contest does not cover scores nothing.
  */
-export function coveredRoundValue(roundValues: readonly number[], coveredRounds: readonly number[], roundNumber: number): number | undefined {
+export function coveredRoundPoints(settings: KnockoutRoundPointsSettings, coveredRounds: readonly number[], roundNumber: number): number {
   const place = coveredRounds.indexOf(roundNumber);
-  return place === -1 ? undefined : roundValues.at(place);
+  return place === -1 ? 0 : knockoutRoundPoints(settings, place + 1);
 }
 
 /** A contest's coverage (#2014): the definitions of the Season slots it covers. */

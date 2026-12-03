@@ -1,13 +1,15 @@
 import {
   FinishPositionPointsSettingsSchema,
-  ContestType,
   KnockoutRoundPointsSettingsSchema,
-  UpsetBonusRule,
+  ScoringDefinition,
   describeKnockoutRoundPoints,
+  type ContestScoring,
   type ContestScoringSettings,
+  type ContestType,
   type ParticipantScoringDefinitionId,
   type SportVocabulary,
 } from '@poolmaster/shared/domain';
+import type { ContestScoringBoundsDto } from '@poolmaster/shared/dto';
 import type { ReactElement } from 'react';
 import { FinishPositionPointsFields, KnockoutRoundPointsFields } from './contest-scoring-settings-fields';
 
@@ -16,26 +18,27 @@ import { FinishPositionPointsFields, KnockoutRoundPointsFields } from './contest
  * fields of the contest's scoring definition are read; a definition that takes no settings reads
  * none of them.
  */
+// poolmaster-allow-dto-shape: the inputs' text for each setting, not the {min, max} bounds the DTO of the same names carries
 export type ScoringSettingsValues = {
   /** A finish-position contest's points by place, winner first: "5, 3, 1". */
-  pointsTable: string;
+  placePoints: string;
   /** What a finish-position runner that does not finish scores. */
   didNotFinishPoints: string;
-  /** A knockout contest's points for a win in each round, first round first: "1, 2, 4, 8". */
-  roundValues: string;
-  /** Whether a knockout win by the worse seed adds the seed difference. */
-  upsetBonusRule: UpsetBonusRule;
-  /** What the seed difference is multiplied by when the upset bonus is on. */
-  upsetBonusMultiplier: string;
+  /** What a win in a knockout contest's first covered round scores. */
+  pointsPerWin: string;
+  /** What each later round multiplies a win's points by: 1 keeps them, 2 doubles them. */
+  roundMultiplier: string;
+  /** What each seed of difference adds to a win by the worse seed: 0 is no upset bonus. */
+  upsetBonusPerSeed: string;
 };
 
 /** Before a preset fills them: blank, so nothing is sent that the commissioner did not see. */
 export const EMPTY_SCORING_SETTINGS_VALUES: ScoringSettingsValues = {
-  pointsTable: '',
+  placePoints: '',
   didNotFinishPoints: '',
-  roundValues: '',
-  upsetBonusRule: UpsetBonusRule.NONE,
-  upsetBonusMultiplier: '1',
+  pointsPerWin: '',
+  roundMultiplier: '',
+  upsetBonusPerSeed: '',
 };
 
 type ScoringSettingsResult =
@@ -43,6 +46,8 @@ type ScoringSettingsResult =
   | { scoring: null; error: string };
 
 export type ScoringSettingsFieldsProps = {
+  /** The range of each setting, as the API checks it (`scoringBounds` on the chosen template). */
+  bounds: ContestScoringBoundsDto | null;
   onChange: (next: Partial<ScoringSettingsValues>) => void;
   /**
    * Whether the contest type scores an entry's picks rather than the teams it holds (a bracket's
@@ -58,10 +63,10 @@ interface ScoringSettingsUi {
   /** The definition's inputs, or null when it takes no settings and so shows none. */
   Fields: ((props: ScoringSettingsFieldsProps) => ReactElement) | null;
   /** The form's values for a preset's settings; the other definitions' values are kept. */
-  toValues: (scoring: ContestScoringSettings, current: ScoringSettingsValues) => ScoringSettingsValues;
+  toValues: (scoring: ContestScoring, current: ScoringSettingsValues) => ScoringSettingsValues;
   /**
    * The settings to send, or the first thing wrong with them. Null `scoring` sends none, and the
-   * contest takes its template's preset or its sport's default.
+   * contest takes its template's settings.
    */
   parse: (values: ScoringSettingsValues) => ScoringSettingsResult;
   /**
@@ -71,8 +76,8 @@ interface ScoringSettingsUi {
   describe: (scoring: ContestScoringSettings | null, contestType: ContestType) => string | null;
 }
 
-/** "5, 3, 1" as numbers. A blank, a non-whole number or a negative one reads as not a table. */
-function parsePointsTable(text: string): number[] | null {
+/** "5, 3, 1" as numbers. A blank, a non-whole number or a negative one reads as not a list. */
+function parsePointsList(text: string): number[] | null {
   const cells = text.split(/[\s,]+/).filter((cell) => cell !== '');
   if (cells.length === 0) {
     return null;
@@ -81,93 +86,94 @@ function parsePointsTable(text: string): number[] | null {
   return points.every((value) => Number.isInteger(value) && value >= 0) ? points : null;
 }
 
+/** A number typed in an input, or NaN for a blank, which the shared schema refuses. */
+function parseNumber(text: string): number {
+  const trimmed = text.trim();
+  return trimmed === '' ? Number.NaN : Number(trimmed);
+}
+
 const finishPositionPointsUi: ScoringSettingsUi = {
   Fields: FinishPositionPointsFields,
-  toValues: (scoring, current) => (scoring.participantScoringDefinitionId === 'FINISH_POSITION_POINTS'
+  toValues: (scoring, current) => (scoring.scoringDefinition === ScoringDefinition.FINISH_POSITION_POINTS
     ? {
       ...current,
-      pointsTable: scoring.config.pointsTable.join(', '),
-      didNotFinishPoints: String(scoring.config.didNotFinishPoints),
+      placePoints: scoring.settings.places.map(({ points }) => points).join(', '),
+      didNotFinishPoints: String(scoring.settings.didNotFinishPoints),
     }
     : current),
   parse: (values) => {
-    const pointsTable = parsePointsTable(values.pointsTable);
-    if (pointsTable === null) {
-      return { scoring: null, error: 'Enter the points table as whole numbers, winner first, such as 5, 3, 1.' };
+    const points = parsePointsList(values.placePoints);
+    if (points === null) {
+      return { scoring: null, error: 'Enter the points for each place as whole numbers, winner first, such as 5, 3, 1.' };
     }
-    const didNotFinishText = values.didNotFinishPoints.trim();
-    const didNotFinishPoints = didNotFinishText === '' ? Number.NaN : Number(didNotFinishText);
     // The shared schema is the server's own check: its message is the one the form shows.
-    const parsed = FinishPositionPointsSettingsSchema.safeParse({ pointsTable, didNotFinishPoints });
+    const parsed = FinishPositionPointsSettingsSchema.safeParse({
+      places: points.map((each, index) => ({ place: index + 1, points: each })),
+      didNotFinishPoints: parseNumber(values.didNotFinishPoints),
+    });
     if (!parsed.success) {
       const issue = parsed.error.issues.at(0);
       return {
         scoring: null,
         error: issue?.path.at(0) === 'didNotFinishPoints'
-          ? 'Points for not finishing must be a whole number, 0 or more.'
-          : issue?.message ?? 'The points table is not valid.',
+          ? 'Points for not finishing must be a whole number in range.'
+          : issue?.message ?? 'The points for each place are not valid.',
       };
     }
     return {
-      scoring: { participantScoringDefinitionId: 'FINISH_POSITION_POINTS', config: parsed.data },
+      scoring: { scoringDefinition: ScoringDefinition.FINISH_POSITION_POINTS, settings: parsed.data },
       error: null,
     };
   },
-  describe: (scoring) => (scoring?.participantScoringDefinitionId === 'FINISH_POSITION_POINTS'
-    ? `Points by finishing place: ${scoring.config.pointsTable.join(', ')}.`
+  describe: (scoring) => (scoring?.scoringDefinition === ScoringDefinition.FINISH_POSITION_POINTS
+    ? `Points by finishing place: ${scoring.settings.places.map(({ points }) => points).join(', ')}.`
     : null),
 };
 
-/** A whole number of 1 or more, or NaN for a blank or anything else. */
-function parseMultiplier(text: string): number {
-  const trimmed = text.trim();
-  return trimmed === '' ? Number.NaN : Number(trimmed);
-}
+/** What the form says of a knockout setting the shared schema refused. */
+const KNOCKOUT_SETTING_ERRORS: Readonly<Record<string, string>> = {
+  pointsPerWin: 'Points for a win must be a whole number in range.',
+  roundMultiplier: 'The round multiplier must be a whole number in range.',
+  upsetBonusPerSeed: 'The upset bonus per seed must be a whole number in range: 0 is no bonus.',
+};
 
 const knockoutRoundPointsUi: ScoringSettingsUi = {
   Fields: KnockoutRoundPointsFields,
-  toValues: (scoring, current) => (scoring.participantScoringDefinitionId === 'KNOCKOUT_ROUND_POINTS'
+  toValues: (scoring, current) => (scoring.scoringDefinition === ScoringDefinition.KNOCKOUT_ROUND_POINTS
     ? {
       ...current,
-      roundValues: scoring.config.roundValues.join(', '),
-      upsetBonusRule: scoring.config.upsetBonus.rule,
-      upsetBonusMultiplier: scoring.config.upsetBonus.rule === UpsetBonusRule.SEED_DIFFERENCE
-        ? String(scoring.config.upsetBonus.multiplier)
-        : current.upsetBonusMultiplier,
+      pointsPerWin: String(scoring.settings.pointsPerWin),
+      roundMultiplier: String(scoring.settings.roundMultiplier),
+      upsetBonusPerSeed: String(scoring.settings.upsetBonusPerSeed),
     }
     : current),
   parse: (values) => {
-    const roundValues = parsePointsTable(values.roundValues);
-    if (roundValues === null) {
-      return { scoring: null, error: 'Enter the points for a win in each round as whole numbers, first round first, such as 1, 2, 4, 8.' };
-    }
-    const upsetBonus = values.upsetBonusRule === UpsetBonusRule.SEED_DIFFERENCE
-      ? { rule: UpsetBonusRule.SEED_DIFFERENCE, multiplier: parseMultiplier(values.upsetBonusMultiplier) }
-      : { rule: UpsetBonusRule.NONE };
-    // The shared schema is the server's own check: its message is the one the form shows.
-    const parsed = KnockoutRoundPointsSettingsSchema.safeParse({ roundValues, upsetBonus });
+    // The shared schema is the server's own check, with the API's bounds.
+    const parsed = KnockoutRoundPointsSettingsSchema.safeParse({
+      pointsPerWin: parseNumber(values.pointsPerWin),
+      roundMultiplier: parseNumber(values.roundMultiplier),
+      upsetBonusPerSeed: parseNumber(values.upsetBonusPerSeed),
+    });
     if (!parsed.success) {
-      const issue = parsed.error.issues.at(0);
+      const field = parsed.error.issues.at(0)?.path.at(0);
       return {
         scoring: null,
-        error: issue?.path.at(0) === 'upsetBonus'
-          ? 'The upset bonus multiplier must be a whole number, 1 or more.'
-          : issue?.message ?? 'The round points are not valid.',
+        error: typeof field === 'string' && field in KNOCKOUT_SETTING_ERRORS ? KNOCKOUT_SETTING_ERRORS[field] : 'The round points are not valid.',
       };
     }
     return {
-      scoring: { participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS', config: parsed.data },
+      scoring: { scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS, settings: parsed.data },
       error: null,
     };
   },
-  describe: (scoring, contestType) => (scoring?.participantScoringDefinitionId === 'KNOCKOUT_ROUND_POINTS'
-    ? describeKnockoutRoundPoints(scoring.config, contestType)
+  describe: (scoring, contestType) => (scoring?.scoringDefinition === ScoringDefinition.KNOCKOUT_ROUND_POINTS
+    ? describeKnockoutRoundPoints(scoring.settings, contestType)
     : null),
 };
 
 /**
- * No settings to show or send: pick'em and squares score by their mode, and golf's total against
- * par takes its unplayed-round score from the template's preset.
+ * No settings to show or send: golf's total against par takes its unplayed-round score from the
+ * template, and a definition that scores no participant (correct picks, squares) has none.
  */
 const noSettingsUi: ScoringSettingsUi = {
   Fields: null,
@@ -177,25 +183,27 @@ const noSettingsUi: ScoringSettingsUi = {
 };
 
 /**
- * Create contest's scoring settings, keyed by the contest's scoring definition. Exhaustive over
- * the definition ids, so a definition added to the shared registry fails the web build until
- * Create contest knows whether it takes settings. Reached through the event's sport definition
- * or a preset's scoring, never by comparing sports.
+ * Create contest's scoring settings, keyed by the contest's participant scoring definition.
+ * Exhaustive over the definition ids, so a definition added to the shared registry fails the web
+ * build until Create contest knows whether it takes settings.
  */
 export const SCORING_SETTINGS_UI: Readonly<Record<ParticipantScoringDefinitionId, ScoringSettingsUi>> = {
-  GOLF_RELATIVE_TO_PAR_TOTAL: noSettingsUi,
+  STROKES_TO_PAR_TOTAL: noSettingsUi,
   FINISH_POSITION_POINTS: finishPositionPointsUi,
   KNOCKOUT_ROUND_POINTS: knockoutRoundPointsUi,
 };
 
+function isParticipantScoringDefinition(definition: ScoringDefinition): definition is ParticipantScoringDefinitionId {
+  return definition in SCORING_SETTINGS_UI;
+}
+
 /**
- * The scoring settings Create contest offers a contest of this contest type. A pick'em pool
- * scores by its mode alone (1 point, or the pick's confidence value), and a squares pool by the
- * quarters its boxes win (#711), so they take none; every other type takes its scoring
- * definition's.
+ * The scoring settings Create contest offers for the chosen template's scoring definition (its
+ * `scoring`, from the API), or none before a template is chosen. Pick'em, survivor and squares
+ * score by a definition with no settings, so they offer none.
  */
-export function scoringSettingsUiFor(contestType: ContestType, definitionId: ParticipantScoringDefinitionId): ScoringSettingsUi {
-  return contestType === ContestType.PICK_EM || contestType === ContestType.SQUARES
-    ? noSettingsUi
-    : SCORING_SETTINGS_UI[definitionId];
+export function scoringSettingsUiFor(definition: ScoringDefinition | null): ScoringSettingsUi {
+  return definition !== null && isParticipantScoringDefinition(definition)
+    ? SCORING_SETTINGS_UI[definition]
+    : noSettingsUi;
 }

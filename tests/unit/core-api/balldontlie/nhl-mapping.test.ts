@@ -1,10 +1,11 @@
 import { Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { nhlGameListSchema, nhlTeamListSchema, type NhlGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nhl-contract';
-import { isNhlFranchise, NHL_PLAYOFFS, toNhlPlayoffGame, toNhlPlayoffTeam } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nhl-mapping';
+import { isNhlFranchise, toNhlPlayoffGame, toNhlPlayoffTeam } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nhl-mapping';
 import { toPlayoffSeriesGames } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
 import { toPlayoffsEvent } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
+import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 
 /** The row at `index`; a fixture without one is a broken fixture. */
 function rowAt<Row>(rows: readonly Row[], index: number): Row {
@@ -28,12 +29,8 @@ const partialScheduled = rowAt(partial, 2);
 const florida = rowAt(nhlTeamListSchema.parse(readBalldontlieFixture('nhl', 'teams.json')).data, 6);
 
 describe('NHL playoffs league', () => {
-  it('is hockey\'s playoffs, read from the vendor\'s NHL endpoints', () => {
-    expect(NHL_PLAYOFFS).toMatchObject({ key: 'nhl', sport: Sport.HOCKEY });
-  });
-
   it('groups a real postseason\'s games into its 15 series, one per pair of teams, with no round counted from them', () => {
-    const series = toPlayoffSeriesGames(postseason2024.map(toNhlPlayoffGame));
+    const series = toPlayoffSeriesGames(postseason2024.map((game) => toNhlPlayoffGame(game, BALLDONTLIE_PATHS.nhl.games)));
 
     expect(series).toHaveLength(15);
   });
@@ -65,7 +62,7 @@ describe('isNhlFranchise', () => {
 
 describe('toNhlPlayoffGame', () => {
   it('places a game on its day and reads its season, teams, state and score', () => {
-    expect(toNhlPlayoffGame(partialFinal)).toMatchObject({
+    expect(toNhlPlayoffGame(partialFinal, BALLDONTLIE_PATHS.nhl.games)).toMatchObject({
       id: 2025030111,
       season: 2025,
       start: Date.UTC(2026, 3, 18),
@@ -78,33 +75,32 @@ describe('toNhlPlayoffGame', () => {
   });
 
   it('reads a score the vendor sends as null, before the game starts, as no score', () => {
-    expect(toNhlPlayoffGame(partialScheduled)).toMatchObject({ state: 'scheduled', homeScore: null, awayScore: null });
-    expect(toNhlPlayoffGame(without(without(partialScheduled, 'home_score'), 'away_score'))).toMatchObject({ homeScore: null, awayScore: null });
+    expect(toNhlPlayoffGame(partialScheduled, BALLDONTLIE_PATHS.nhl.games)).toMatchObject({ state: 'scheduled', homeScore: null, awayScore: null });
+    expect(toNhlPlayoffGame(without(without(partialScheduled, 'home_score'), 'away_score'), BALLDONTLIE_PATHS.nhl.games)).toMatchObject({ homeScore: null, awayScore: null });
   });
 
   it.each(['id', 'season', 'postseason', 'game_date', 'home_team', 'away_team'] as const)('refuses a game with no %s, naming it', (field) => {
     const game = without(partialFinal, field);
     const row = field === 'id' ? 'game (no id)' : 'game 2025030111';
-    expect(() => toNhlPlayoffGame(game)).toThrow(new BalldontlieContractError('/nhl/v1/games', [`${row} has no ${field}`]));
+    expect(() => toNhlPlayoffGame(game, BALLDONTLIE_PATHS.nhl.games)).toThrow(new BalldontlieContractError('/nhl/v1/games', [`${row} has no ${field}`]));
   });
 
   it('refuses a game whose side has no team id, naming the games path', () => {
-    expect(() => toNhlPlayoffGame({ ...partialFinal, away_team: { full_name: 'Ottawa Senators' } }))
+    expect(() => toNhlPlayoffGame({ ...partialFinal, away_team: { full_name: 'Ottawa Senators' } }, BALLDONTLIE_PATHS.nhl.games))
       .toThrow(new BalldontlieContractError('/nhl/v1/games', ['a team has no id']));
   });
 
   it('gives each series one play with no code and its two teams, from Game 1 to its last game, so the events sync places it by the bracket match they hold and never by a counted round', () => {
-    const event = toPlayoffsEvent(NHL_PLAYOFFS, '2024', { series: postseason2024.map(toNhlPlayoffGame), playIn: [] });
+    const event = toPlayoffsEvent(Sport.HOCKEY, '2024', { series: postseason2024.map((game) => toNhlPlayoffGame(game, BALLDONTLIE_PATHS.nhl.games)), playIn: [] });
     expect(event.providerSlots).toHaveLength(15);
-    expect(event.providerSlots.every((play) => play.code === null && play.teams?.length === 2)).toBe(true);
+    expect(event.providerSlots.every((play) => play.place === null && play.teams?.length === 2)).toBe(true);
     expect(event.providerSlots.at(-1)?.endsAt).toEqual(event.endDate);
   });
 
   it('makes a full postseason, sixteen teams to a Stanley Cup Final won four games to two, an event of 2025', () => {
-    const event = toPlayoffsEvent(NHL_PLAYOFFS, '2024', { series: postseason2024.map(toNhlPlayoffGame), playIn: [] });
+    const event = toPlayoffsEvent(Sport.HOCKEY, '2024', { series: postseason2024.map((game) => toNhlPlayoffGame(game, BALLDONTLIE_PATHS.nhl.games)), playIn: [] });
     expect(event).toMatchObject({
       externalId: '2024',
-      name: 'NHL Playoffs',
       sport: Sport.HOCKEY,
       startDate: new Date('2025-04-19T00:00:00Z'),
       endDate: new Date('2025-06-14T00:00:00Z'),

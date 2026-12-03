@@ -22,6 +22,7 @@ import {
   SlotPairing,
   SlotWindowStatus,
   SlotProviderMatchType,
+  ProviderSeasonType,
   ParticipantAddedBy,
   ParticipantType,
   ProviderCode,
@@ -87,7 +88,7 @@ export const SportLeagueDtoSchema = z.object({
   sportUrlSegment: z.string().regex(URL_SEGMENT_PATTERN).describe('Its sport\'s URL segment (SportDto.urlSegment), such as basketball: the ?sport= of a link to the league.'),
   sportDisplayOrder: z.number().int().describe('Its sport\'s display order (SportDto.displayOrder): lists that group leagues by sport put the sports in this order, lower first.'),
   sportName: z.string().describe('Its sport\'s name, such as "Football", as screens title the sport (#2107).'),
-  contestTypes: z.array(z.enum(ContestType)).describe('The ways of picking a contest in the sport league may use, in the order screens list them (#2107): its sport\'s formats.'),
+  contestTypes: z.array(z.enum(ContestType)).describe('The ways of picking a contest in the sport league may use, in the order screens list them (#2107): the contest types of its active templates, in its own template order (#2020). Empty for a league with no active template.'),
   name: z.string().describe('Sport league name, e.g. "PGA Tour".'),
   urlSegment: z.string().regex(URL_SEGMENT_PATTERN).describe('The sport league\'s name in web addresses within its sport, such as wnba (How to Play\'s ?sport=basketball&league=wnba). Stored, never built from the name, and kept forever.'),
   currentSeasonId: z.uuid().nullable().describe('The sport league\'s current Season (SportLeagueSeasonDto): the Season under way; between Seasons the next once the sync has made an event in it, otherwise the one that ended last. Recomputed once a day, never set by a request. Null only for a sport league no migration has given a Season.'),
@@ -127,8 +128,14 @@ export const SportLeagueParticipantListQuerySchema = z.object({
 }).describe('Which of a sport league\'s participants to list.');
 export type SportLeagueParticipantListQuery = z.infer<typeof SportLeagueParticipantListQuerySchema>;
 
+const SportContestTypesDtoSchema = z.object({
+  sport: z.enum(Sport).describe('The sport.'),
+  contestTypes: z.array(z.enum(ContestType)).describe('The contest types its listed active sport leagues offer, in the order screens list them: the leagues in their display order, each league\'s types in its own template order, each type once. Empty when none of them offers one, or every one is switched off.'),
+}).describe('What a contest in a sport can be (#2020): computed by the API from its sport leagues\' active templates, never by a screen.');
+
 export const SportLeagueListResponseSchema = z.object({
   sportLeagues: z.array(SportLeagueDtoSchema).describe('Matching sport leagues, by name.'),
+  sports: z.array(SportContestTypesDtoSchema).describe('Each sport among the matching sport leagues, in the sports\' display order, with the contest types its active ones offer (#2020).'),
 }).describe('Sport leagues matching the filters.');
 export type SportLeagueListResponse = z.infer<typeof SportLeagueListResponseSchema>;
 
@@ -379,8 +386,12 @@ export const SlotProviderMappingDtoSchema = z.object({
   providerName: z.string(),
   providerLeagueCode: z.string().describe('The provider\'s own code for the league the mapping reads, such as nfl.'),
   providerLeagueName: z.string(),
-  matchType: z.enum(SlotProviderMatchType).describe('How a provider\'s game is matched to the slot; the sync tries PROVIDER_CODE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.'),
-  providerValue: z.string().nullable().describe('The adapter\'s code (REG:5, POST:3) or the normalized tournament name a game is matched on; null for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot\'s window.'),
+  matchType: z.enum(SlotProviderMatchType).describe('How a provider\'s game is matched to the slot; the sync tries PROVIDER_CODE, then SEASON_PLACE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places.'),
+  providerValue: z.string().nullable().describe('The vendor id (PROVIDER_CODE) or the normalized tournament name (NAME_PATTERN) a game is matched on; null for SEASON_PLACE, which matches by `providerSeasonPlace`, for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot\'s window.'),
+  providerSeasonPlace: z.object({
+    seasonType: z.enum(ProviderSeasonType).describe('The part of its season the provider puts the slot\'s games in.'),
+    place: z.number().int().nullable().describe('The provider\'s own week or round within that season type; null where it places the games by season type alone (a play-in).'),
+  }).nullable().describe('A SEASON_PLACE mapping\'s season type and place; null for every other match type.'),
 }).describe('How one provider\'s games match a slot definition. Inclusion only: a provider value no mapping names is not synced.');
 export type SlotProviderMappingDto = z.infer<typeof SlotProviderMappingDtoSchema>;
 
@@ -497,6 +508,7 @@ const SportLeagueSeasonCompetitionDtoSchema = z.object({
   orderIndex: z.number().int().min(1).describe('Its definition\'s place in its phase.'),
   status: z.enum(SeasonCompetitionStatus).describe('How far it has got this Season.'),
   championParticipantId: z.uuid().nullable().describe('Who won it; null until it is COMPLETED, and always for a competition with no FINAL slot.'),
+  championName: z.string().nullable().describe('The champion\'s name, as its field row shows it; null with no champion.'),
   slots: z.array(SportLeagueSeasonCompetitionSlotDtoSchema).describe('In play order: weeks by number, then the knockout rounds to the final; tournaments by start, undated ones last. A test slot follows its definition\'s synced slot.'),
   slotsNeedingDates: z.number().int().min(0).describe('How many of its slots need dates (needsDates).'),
 }).describe('One competition of one Season (#2153).');

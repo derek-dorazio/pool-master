@@ -11,31 +11,43 @@
 import { z } from 'zod';
 import {
   BackgroundJobType,
-  MatchSide,
   isSportEventStatusFinished,
+  ProviderSeasonType,
+  SlotProviderMatchType,
   type BackgroundJobRequest,
 } from '@poolmaster/shared/domain';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import type { DomainEventType, SportEventFieldSynced } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
+import type { ProviderScheduledGame } from '../ingestion/core/provider-interface';
+
+/** A game's place as the port types it (`ProviderPlace`, #2442): a season type and place, or a vendor id. */
+const ProviderPlaceSchema = z.discriminatedUnion('matchType', [
+  z.object({ matchType: z.literal(SlotProviderMatchType.SEASON_PLACE), seasonType: z.enum(ProviderSeasonType), place: z.number().int().nullable() }),
+  z.object({ matchType: z.literal(SlotProviderMatchType.PROVIDER_CODE), code: z.string().min(1) }),
+]);
 
 const ProviderScheduledGameSchema = z.object({
   games: z.array(z.object({ providerGameId: z.string().min(1), gameNumber: z.number().int().min(1) })).min(1),
-  // Absent where the feed names no round (a series playoffs', #2182).
-  roundNumber: z.number().int().optional(),
+  // The place the provider puts the game in (#2341), absent where the feed names none (#2442).
+  slotPlace: ProviderPlaceSchema.optional(),
   homeTeamExternalId: z.string().min(1),
   awayTeamExternalId: z.string().min(1),
   scheduledAt: z.iso.datetime().nullable(),
 });
 
-const ProviderBracketMatchSchema = z.object({
-  roundNumber: z.number().int(),
-  matchNumber: z.number().int(),
-  homeTeamExternalId: z.string().min(1).nullable(),
-  awayTeamExternalId: z.string().min(1).nullable(),
-  scheduledAt: z.iso.datetime().nullable(),
-  advancesTo: z.object({ roundNumber: z.number().int(), matchNumber: z.number().int(), side: z.enum(MatchSide) }).nullable(),
-});
+/** True when each type is assignable to the other. */
+type Mutual<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+/** True when two object types have the same fields, and the same fields in each of their games. */
+type SameGame<A extends { games: ReadonlyArray<object> }, B extends { games: ReadonlyArray<object> }> =
+  [Mutual<A, B>, Mutual<keyof A, keyof B>, Mutual<keyof A['games'][number], keyof B['games'][number]>] extends [true, true, true] ? true : false;
+/** Compiles only when its argument is `true`. */
+type Holds<Check extends true> = Check;
+/**
+ * The job carries the port's games as they are, each kickoff as an instant: a field the port adds
+ * and this schema does not fails typecheck here, never dropped by the runner's parse (#2442).
+ */
+export type JobGameIsPortGame = Holds<SameGame<z.infer<typeof ProviderScheduledGameSchema>, Omit<ProviderScheduledGame, 'scheduledAt'> & { scheduledAt: string | null }>>;
 
 export const SyncEventGamesAndTiersJobPayloadSchema = z.object({
   sportEventId: z.string().min(1),
@@ -44,8 +56,6 @@ export const SyncEventGamesAndTiersJobPayloadSchema = z.object({
   externalId: z.string().min(1),
   /** The provider's games of the event, when it listed any. */
   games: z.array(ProviderScheduledGameSchema).optional(),
-  /** A fixed-shape playoff's whole bracket, when the provider gave one. */
-  bracket: z.array(ProviderBracketMatchSchema).optional(),
 });
 export type SyncEventGamesAndTiersJobPayload = z.infer<typeof SyncEventGamesAndTiersJobPayloadSchema>;
 
@@ -62,7 +72,6 @@ export function syncEventGamesAndTiersJob(jobs: Pick<BackgroundJobQueue, 'reques
     providerId: synced.providerId,
     externalId: synced.externalId,
     ...(synced.games !== undefined && { games: synced.games.map((game) => ({ ...game, scheduledAt: isoOrNull(game.scheduledAt) })) }),
-    ...(synced.bracket !== undefined && { bracket: synced.bracket.map((match) => ({ ...match, scheduledAt: isoOrNull(match.scheduledAt) })) }),
   }, {
     dedupeKey: `${BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS}:${synced.sportEvent.id}`,
   });

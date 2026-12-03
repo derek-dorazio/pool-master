@@ -8,23 +8,12 @@
  * season's playoffs run from April into June 2026.
  */
 
-import { Sport } from '@poolmaster/shared/domain';
 import { BalldontlieContractError, type BalldontlieClient } from './balldontlie-client';
 import { nhlGameListSchema, nhlTeamListSchema, type NhlGame, type NhlTeam } from './nhl-contract';
-import { type PlayoffGame, type PlayoffsLeague, type PlayoffTeam } from './series-playoffs';
-import type { PlayoffsSource } from './series-playoffs-reader';
+import { type PlayoffGame, type PlayoffTeam } from './series-playoffs';
+import type { PlayoffsSource, SeriesLeaguePaths } from './series-playoffs-reader';
 import { teamConference } from './team-conference';
-
-// poolmaster-allow-test-export: its mapping test maps the league's games through it until the per-league files fold into the one path
-export const NHL_PLAYOFFS: PlayoffsLeague = {
-  key: 'nhl',
-  sport: Sport.HOCKEY,
-  eventName: 'NHL Playoffs',
-  // Sixteen teams, every series best of seven.
-};
-
-const GAMES_PATH = '/nhl/v1/games';
-const TEAMS_PATH = '/nhl/v1/teams';
+import { POSTSEASON_FLAG_REQUEST } from './provider-slot-places';
 
 /** A field the document leaves optional but without which a row cannot be placed or scored. */
 function required<Value>(value: Value | undefined, path: string, row: string, field: string): Value {
@@ -46,15 +35,15 @@ export function toNhlPlayoffTeam(team: NhlTeam, path: string): PlayoffTeam {
  * A game placed on its day (`game_date`). Its start time, `start_time_utc`, is a string whose
  * format the document leaves open, so it is not read: the day is all an event's dates need.
  */
-export function toNhlPlayoffGame(game: NhlGame): PlayoffGame {
+export function toNhlPlayoffGame(game: NhlGame, path: string): PlayoffGame {
   const row = `game ${game.id === undefined ? '(no id)' : String(game.id)}`;
   return {
-    id: required(game.id, GAMES_PATH, row, 'id'),
-    season: required(game.season, GAMES_PATH, row, 'season'),
-    postseason: required(game.postseason, GAMES_PATH, row, 'postseason'),
-    start: Date.parse(required(game.game_date, GAMES_PATH, row, 'game_date')),
-    home: toNhlPlayoffTeam(required(game.home_team, GAMES_PATH, row, 'home_team'), GAMES_PATH),
-    away: toNhlPlayoffTeam(required(game.away_team, GAMES_PATH, row, 'away_team'), GAMES_PATH),
+    id: required(game.id, path, row, 'id'),
+    season: required(game.season, path, row, 'season'),
+    postseason: required(game.postseason, path, row, 'postseason'),
+    start: Date.parse(required(game.game_date, path, row, 'game_date')),
+    home: toNhlPlayoffTeam(required(game.home_team, path, row, 'home_team'), path),
+    away: toNhlPlayoffTeam(required(game.away_team, path, row, 'away_team'), path),
     state: game.status_state,
     homeScore: game.home_score ?? null,
     awayScore: game.away_score ?? null,
@@ -70,17 +59,21 @@ export function isNhlFranchise(team: NhlTeam): boolean {
   return Boolean(team.conference_name);
 }
 
-/** The NHL's reads: a season's postseason games and every current franchise. Its feed sends no seed: a root admin sets them (#2182). */
-export function nhlPlayoffsSource(client: BalldontlieClient): PlayoffsSource {
+/**
+ * The NHL's reads: a season's games of the season types its slot mappings name, asked for by the
+ * `postseason` flag (#2442), and every current franchise. Its feed sends no seed: a root admin sets
+ * them (#2182).
+ */
+export function nhlPlayoffsSource(client: BalldontlieClient, paths: SeriesLeaguePaths): PlayoffsSource {
   return {
-    league: NHL_PLAYOFFS,
-    async games(season) {
-      const games = await client.getAllPages(GAMES_PATH, { seasons: [season], postseason: true }, nhlGameListSchema);
-      return games.map(toNhlPlayoffGame);
+    seasonTypeRequest: POSTSEASON_FLAG_REQUEST,
+    async games(season, filter) {
+      const games = await client.getAllPages(paths.games, { seasons: [season], ...filter }, nhlGameListSchema);
+      return games.map((game) => toNhlPlayoffGame(game, paths.games));
     },
     async teams() {
-      const teams = await client.getAllPages(TEAMS_PATH, {}, nhlTeamListSchema);
-      return teams.filter(isNhlFranchise).map((team) => toNhlPlayoffTeam(team, TEAMS_PATH));
+      const teams = await client.getAllPages(paths.teams, {}, nhlTeamListSchema);
+      return teams.filter(isNhlFranchise).map((team) => toNhlPlayoffTeam(team, paths.teams));
     },
   };
 }

@@ -22,7 +22,7 @@ import {
   submitContestEntry,
   selectContestPick,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestStatus, isAtPlace, MatchSide, MatchStatus, ContestType, Sport } from '@poolmaster/shared/domain';
+import { ContestStatus, isAtPlace, MatchSide, MatchStatus, ContestType, Sport, type ContestScoringSettings } from '@poolmaster/shared/domain';
 import {
   ContestEntryDetailResponseSchema,
   ContestEntryListResponseSchema,
@@ -63,9 +63,9 @@ const FIELD: readonly { name: string; seed: number }[] = [
   { name: 'Vermont', seed: 15 },
   { name: 'Texas', seed: 16 },
 ];
-const SCORING = {
-  participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS' as const,
-  config: { roundValues: [1, 2], upsetBonus: { rule: 'SEED_DIFFERENCE' as const, multiplier: 1 } },
+const SCORING: ContestScoringSettings = {
+  scoringDefinition: 'KNOCKOUT_ROUND_POINTS',
+  settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 1 },
 };
 
 const created = {
@@ -172,7 +172,7 @@ describe('SDK Functional: Basketball knockout scoring', () => {
     await acceptInvitation({ client: member.client, body: { inviteCode: expectDefined(invite.data).invitation.inviteCode } });
 
     const templateId = await contestTemplateFor([eventId], ContestType.TIERED);
-    const contestBody = (roundValues: number[]) => ({
+    const contestBody = (scoring: ContestScoringSettings) => ({
       name: `Harbour Bracket Pool ${RUN}`,
       sportEventIds: [eventId],
       templateId,
@@ -182,14 +182,14 @@ describe('SDK Functional: Basketball knockout scoring', () => {
         contestType: ContestType.TIERED,
         picksPerTier: 1,
         countedScores: 2,
-        scoring: { ...SCORING, config: { ...SCORING.config, roundValues } },
+        scoring,
       },
     });
     expectFunctionalError(
-      await createContest({ client: commissioner.client, path: { id: league.id }, body: contestBody([1, 2, 4]) }),
-      { status: 422, code: 'CONTEST_SCORING_ROUNDS_MISMATCH' },
+      await createContest({ client: commissioner.client, path: { id: league.id }, body: contestBody({ scoringDefinition: 'FINISH_POSITION_POINTS', settings: { places: [{ place: 1, points: 5 }], didNotFinishPoints: 0 } }) }),
+      { status: 422, code: 'CONTEST_SCORING_DEFINITION_NOT_ALLOWED' },
     );
-    const contest = await createContest({ client: commissioner.client, path: { id: league.id }, body: contestBody([1, 2]) });
+    const contest = await createContest({ client: commissioner.client, path: { id: league.id }, body: contestBody(SCORING) });
     expect(contest.response?.status).toBe(201);
     const contestId = expectDefined(contest.data).contest.id;
     expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);

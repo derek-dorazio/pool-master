@@ -86,7 +86,6 @@ export const BASELINES = [
   { file: 'scripts/text-style-baseline.json', read: countsPerFile },
   { file: 'scripts/titled-tile-baseline.json', read: countsPerFile },
   { file: 'scripts/card-corner-baseline.json', read: countsPerFile },
-  { file: 'scripts/balldontlie-league-name-baseline.json', read: countsPerFile },
   { file: 'scripts/duplicate-baseline.json', read: countsPerPair },
   { file: 'eslint-rules/query-states-baseline.mjs', read: listedFiles },
   { file: 'eslint-rules/button-style-baseline.json', read: countsPerFile },
@@ -151,6 +150,40 @@ export function resolveBaseRef(env = process.env, mergeBaseWith = (ref) => git([
   return mergeBaseWith('origin/main');
 }
 
+/**
+ * Each key a JSON object repeats, in the order met. `JSON.parse` keeps only a repeated key's last
+ * value, so a bad merge that runs two entries into one object loses the first silently (it lost
+ * two declared raises once); the raw text is scanned instead.
+ */
+export function duplicateKeys(text) {
+  const repeated = [];
+  const open = [];
+  for (let at = 0; at < text.length; at += 1) {
+    const char = text[at];
+    const top = open.at(-1);
+    if (char === '"') {
+      let end = at + 1;
+      while (text[end] !== '"') end += text[end] === '\\' ? 2 : 1;
+      if (top?.keys && top.expectsKey) {
+        const key = JSON.parse(text.slice(at, end + 1));
+        if (top.keys.has(key)) repeated.push(key);
+        top.keys.add(key);
+        top.expectsKey = false;
+      }
+      at = end;
+    } else if (char === '{') {
+      open.push({ keys: new Set(), expectsKey: true });
+    } else if (char === '[') {
+      open.push({ keys: null, expectsKey: false });
+    } else if (char === '}' || char === ']') {
+      open.pop();
+    } else if (char === ',' && top?.keys) {
+      top.expectsKey = true;
+    }
+  }
+  return repeated;
+}
+
 function git(args) {
   const result = spawnSync('git', args, { encoding: 'utf8' });
   return result.status === 0 ? result.stdout.trim() : null;
@@ -173,6 +206,14 @@ function main() {
   const raisesPath = join(repoRoot, RAISES_FILE);
   const raisesText = existsSync(raisesPath) ? readFileSync(raisesPath, 'utf8') : '{}';
   let failed = false;
+  for (const file of [RAISES_FILE, ...BASELINES.map((baseline) => baseline.file).filter((name) => name.endsWith('.json'))]) {
+    const path = join(repoRoot, file);
+    const repeated = existsSync(path) ? duplicateKeys(readFileSync(path, 'utf8')) : [];
+    if (repeated.length > 0) {
+      failed = true;
+      console.error(`${file} repeats ${repeated.join(', ')} within one object, so a JSON read keeps only the last: split the merged entries apart.`);
+    }
+  }
   for (const { file, read } of BASELINES) {
     const baseText = readAt(ref, file);
     if (baseText === null) continue;

@@ -1,0 +1,122 @@
+/**
+ * A scoring configuration's rows (#2018): its definition, the settings row of that definition and
+ * its tiebreaker, read with the template or contest that owns it, and written as one nested create
+ * or a replacement of its settings. The only place that knows how scoring is stored.
+ */
+import type { Prisma } from '@prisma/client';
+import {
+  GamePickBasis,
+  ScoringDefinition,
+  type ContestScoring,
+  type ContestTiebreaker,
+  type TiebreakerKind,
+} from '@poolmaster/shared/domain';
+
+/** What every scoring configuration read joins: its settings rows and tiebreaker. */
+export const SCORING_CONFIGURATION_INCLUDE = {
+  tiebreaker: { select: { kind: true, min: true, max: true } },
+  strokesToPar: { select: { unplayedRoundToPar: true } },
+  finishPoints: { select: { didNotFinishPoints: true, places: { select: { place: true, points: true }, orderBy: { place: 'asc' } } } },
+  gamePoints: { select: { pointsPerWin: true, roundMultiplier: true, upsetBonusPerSeed: true, pickBasis: true } },
+} as const satisfies Prisma.ContestScoringConfigurationInclude;
+
+/** A scoring configuration row read with `SCORING_CONFIGURATION_INCLUDE`. */
+export interface ScoringConfigurationRow {
+  id: string;
+  scoringDefinition: ScoringDefinition;
+  tiebreaker: { kind: TiebreakerKind; min: number; max: number } | null;
+  strokesToPar: { unplayedRoundToPar: number } | null;
+  finishPoints: { didNotFinishPoints: number; places: Array<{ place: number; points: number }> } | null;
+  gamePoints: { pointsPerWin: number; roundMultiplier: number; upsetBonusPerSeed: number; pickBasis: GamePickBasis } | null;
+}
+
+/** The configuration's tiebreaker; null when it has none. */
+export function mapTiebreaker(row: Pick<ScoringConfigurationRow, 'tiebreaker'>): ContestTiebreaker | null {
+  return row.tiebreaker === null ? null : { kind: row.tiebreaker.kind, min: row.tiebreaker.min, max: row.tiebreaker.max };
+}
+
+/**
+ * The configuration's scoring. A participant definition always has its settings row (every write
+ * makes it); one without it is a data defect and fails loudly here, never read as a guess.
+ */
+export function mapScoring(row: ScoringConfigurationRow): ContestScoring {
+  const missing = (): never => {
+    throw new Error(`Scoring configuration ${row.id} scores by ${row.scoringDefinition} but has no settings row`);
+  };
+  switch (row.scoringDefinition) {
+    case ScoringDefinition.STROKES_TO_PAR_TOTAL:
+      return { scoringDefinition: row.scoringDefinition, settings: { unplayedRoundToPar: (row.strokesToPar ?? missing()).unplayedRoundToPar } };
+    case ScoringDefinition.FINISH_POSITION_POINTS: {
+      const finish = row.finishPoints ?? missing();
+      return {
+        scoringDefinition: row.scoringDefinition,
+        settings: { didNotFinishPoints: finish.didNotFinishPoints, places: finish.places.map(({ place, points }) => ({ place, points })) },
+      };
+    }
+    case ScoringDefinition.KNOCKOUT_ROUND_POINTS: {
+      const game = row.gamePoints ?? missing();
+      return {
+        scoringDefinition: row.scoringDefinition,
+        settings: { pointsPerWin: game.pointsPerWin, roundMultiplier: game.roundMultiplier, upsetBonusPerSeed: game.upsetBonusPerSeed },
+      };
+    }
+    case ScoringDefinition.CORRECT_PICK:
+      // A pick'em's row holds its settings; a survivor has none, scoring survival, not points.
+      return {
+        scoringDefinition: row.scoringDefinition,
+        settings: row.gamePoints === null ? null : { pointsPerWin: row.gamePoints.pointsPerWin, pickBasis: row.gamePoints.pickBasis },
+      };
+    case ScoringDefinition.SQUARES_PERIOD_WIN:
+      return { scoringDefinition: row.scoringDefinition };
+  }
+}
+
+/** The settings rows a scoring writes, as nested creates under its configuration. */
+function settingsCreate(scoring: ContestScoring): Omit<Prisma.ContestScoringConfigurationCreateInput, 'scoringDefinition'> {
+  switch (scoring.scoringDefinition) {
+    case ScoringDefinition.STROKES_TO_PAR_TOTAL:
+      return { strokesToPar: { create: { unplayedRoundToPar: scoring.settings.unplayedRoundToPar } } };
+    case ScoringDefinition.FINISH_POSITION_POINTS:
+      return {
+        finishPoints: {
+          create: {
+            didNotFinishPoints: scoring.settings.didNotFinishPoints,
+            places: { create: scoring.settings.places.map(({ place, points }) => ({ place, points })) },
+          },
+        },
+      };
+    case ScoringDefinition.KNOCKOUT_ROUND_POINTS:
+      // A knockout always picks straight up (database check).
+      return { gamePoints: { create: { ...scoring.settings, pickBasis: GamePickBasis.STRAIGHT_UP } } };
+    case ScoringDefinition.CORRECT_PICK:
+      // A correct pick has no round multiplier and no upset bonus (database check).
+      return scoring.settings === null
+        ? {}
+        : { gamePoints: { create: { pointsPerWin: scoring.settings.pointsPerWin, roundMultiplier: 1, upsetBonusPerSeed: 0, pickBasis: scoring.settings.pickBasis } } };
+    case ScoringDefinition.SQUARES_PERIOD_WIN:
+      return {};
+  }
+}
+
+/** A new scoring configuration holding this scoring and tiebreaker, as one nested create. */
+export function scoringConfigurationCreate(scoring: ContestScoring, tiebreaker: ContestTiebreaker | null): Prisma.ContestScoringConfigurationCreateInput {
+  return {
+    scoringDefinition: scoring.scoringDefinition,
+    ...settingsCreate(scoring),
+    ...(tiebreaker !== null && { tiebreaker: { create: { kind: tiebreaker.kind, min: tiebreaker.min, max: tiebreaker.max } } }),
+  };
+}
+
+/**
+ * Replaces a configuration's scoring in place (#2018): its settings rows go and the new ones are
+ * written; its tiebreaker stays. Run inside the caller's transaction.
+ */
+export async function replaceScoring(tx: Prisma.TransactionClient, configurationId: string, scoring: ContestScoring): Promise<void> {
+  await tx.contestScoringStrokesToPar.deleteMany({ where: { configurationId } });
+  await tx.contestScoringFinishPoints.deleteMany({ where: { configurationId } });
+  await tx.contestScoringGamePoints.deleteMany({ where: { configurationId } });
+  await tx.contestScoringConfiguration.update({
+    where: { id: configurationId },
+    data: { scoringDefinition: scoring.scoringDefinition, ...settingsCreate(scoring) },
+  });
+}

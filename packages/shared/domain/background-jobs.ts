@@ -132,6 +132,8 @@ export const BACKGROUND_JOB_KINDS = {
   [BackgroundJobType.RECHECK_EVENT_REMINDERS]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.REFRESH_SLOT_STATUS]: BackgroundJobKind.OTHER,
   [BackgroundJobType.REFRESH_EVENT_STATUS]: BackgroundJobKind.OTHER,
+  [BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS]: BackgroundJobKind.OTHER,
+  [BackgroundJobType.REFRESH_SEASON_PHASE_STATUS]: BackgroundJobKind.OTHER,
   [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: BackgroundJobKind.OTHER,
   [BackgroundJobType.CLOSE_SEASON_CHAMPIONSHIP_YEARS]: BackgroundJobKind.OTHER,
   [BackgroundJobType.REOPEN_EVENT_CONTESTS]: BackgroundJobKind.OTHER,

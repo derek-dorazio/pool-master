@@ -38,6 +38,7 @@ export * from './latest-participant-round';
 export * from './bracket-final';
 export * from './slot-tiebreaker';
 export * from './slot-status';
+export * from './season-competition-status';
 export * from './sport-rows';
 export * from './event-match-format';
 export * from './template-coverage';
@@ -64,15 +65,21 @@ export * from './provider-sessions';
 export { assertNever, type AssertTrue } from './assert-never';
 export {
   compareScores,
+  ContestScoringRequestSchema,
   ContestScoringSettingsSchema,
-  FINISH_POSITION_POINTS_TABLE_MAX_PLACES,
+  CONTEST_SCORING_BOUNDS,
+  CorrectPickSettingsSchema,
+  contestScoringBounds,
   FinishPositionPointsSettingsSchema,
+  isParticipantScoring,
+  isPickEmScoring,
+  contestPickBasis,
+  knockoutRoundPoints,
   formatParticipantScore,
   KnockoutRoundPointsSettingsSchema,
   PARTICIPANT_SCORING_DEFINITIONS,
   PARTICIPANT_SCORING_SETTINGS_SCHEMAS,
   ParticipantScoringDefinitionIdSchema,
-  parseContestScoringSettings,
   rankSortedScores,
   rankSortedStandings,
   tiebreakerDistance,
@@ -83,12 +90,14 @@ export {
   formatTiebreakerGuess,
   compareTieOrders,
   scoreRankOf,
-  UpsetBonusRule,
-  UpsetBonusSchema,
 } from './contest-scoring';
 export type {
+  ContestScoring,
+  ContestScoringRequest,
   ContestScoringSettings,
-  ContestScoringSettingsParse,
+  CorrectPickSettings,
+  PickEmScoring,
+  FinishPlacePoints,
   FinishPositionPointsSettings,
   KnockoutRoundPointsSettings,
   ParticipantScoringSettings,
@@ -101,15 +110,13 @@ export type {
   TiebreakerFacts,
   TiebreakerGuessIssue,
   ScoreUnit,
-  UpsetBonus,
+  StrokesToParTotalSettings,
 } from './contest-scoring';
 export type {
   ContestConfigTemplate,
   ContestConfiguration,
   ContestConfigurationWrite,
   ContestTiebreaker,
-  ParticipantContestScoringRule,
-  ParticipantContestScoringRuleCreate,
   SportEvent,
   SportEventReadinessReason,
   SportEventReadinessStatus,
@@ -123,7 +130,8 @@ export type {
   ContestSquaresGame,
   Cup,
   CupStanding,
-  LeagueYearFinish,
+  ContestSquadFinish,
+  SettledContestSquadFinish,
   LeagueYearReview,
   ContestEntry,
   ContestEntrySlotStatus,

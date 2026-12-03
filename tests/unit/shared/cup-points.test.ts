@@ -5,6 +5,7 @@ import {
   cupPlacePoints,
   cupWeightRaisesPoints,
   rankCupTallies,
+  markSharedPlaces,
   squadContestFinishes,
 } from '@poolmaster/shared/domain';
 
@@ -80,7 +81,7 @@ describe('a squad\'s finish from its best entry (#841)', () => {
 });
 
 describe('ranking cup totals (#841)', () => {
-  it('ranks on points, then wins, then podiums, and lets squads equal on all three share the place as T2', () => {
+  it('ranks on points, then wins, then podiums, and lets squads equal on all three share the place as T3, marked tied', () => {
     const ranked = rankCupTallies([
       { squadId: 'c', points: 1000, wins: 0, podiums: 2 },
       { squadId: 'a', points: 1500, wins: 1, podiums: 1 },
@@ -88,9 +89,16 @@ describe('ranking cup totals (#841)', () => {
       { squadId: 'd', points: 1000, wins: 0, podiums: 2 },
       { squadId: 'e', points: 0, wins: 0, podiums: 0 },
     ]);
-    expect(ranked.map((row) => [row.squadId, row.displayPosition])).toEqual([
-      ['a', '1'], ['b', '2'], ['c', 'T3'], ['d', 'T3'], ['e', '5'],
+    expect(ranked.map((row) => [row.squadId, row.displayPosition, row.tied])).toEqual([
+      ['a', '1', false], ['b', '2', false], ['c', 'T3', true], ['d', 'T3', true], ['e', '5', false],
     ]);
+  });
+});
+
+describe('markSharedPlaces', () => {
+  it('marks every row holding a place another row also holds as tied, and an unplaced row as not tied', () => {
+    const rows = [{ id: 'a', position: 1 }, { id: 'b', position: 2 }, { id: 'c', position: 2 }, { id: 'd', position: null }];
+    expect(markSharedPlaces(rows).map((row) => [row.id, row.tied])).toEqual([['a', false], ['b', true], ['c', true], ['d', false]]);
   });
 });
 

@@ -1,11 +1,17 @@
 import {
   compareScores,
-  ContestRulesWithEntryLimitSchema,
-  FINISH_POSITION_POINTS_TABLE_MAX_PLACES,
+  CONTEST_SCORING_BOUNDS,
+  ContestRulesRequestSchema,
+  ContestScoringSettingsSchema,
   FinishPositionPointsSettingsSchema,
+  KnockoutRoundPointsSettingsSchema,
   PARTICIPANT_SCORING_DEFINITIONS,
   PARTICIPANT_SCORING_SETTINGS_SCHEMAS,
-  parseContestScoringSettings,
+  contestScoringBounds,
+  isParticipantScoring,
+  contestPickBasis,
+  CorrectPickSettingsSchema,
+  knockoutRoundPoints,
   rankSortedScores,
   rankSortedStandings,
   formatTiebreakerGuess,
@@ -21,7 +27,7 @@ import {
 
 describe('participant scoring definitions', () => {
   it('declares golf stroke play lower-is-better and renders level par as "E"', () => {
-    const definition = PARTICIPANT_SCORING_DEFINITIONS.GOLF_RELATIVE_TO_PAR_TOTAL;
+    const definition = PARTICIPANT_SCORING_DEFINITIONS.STROKES_TO_PAR_TOTAL;
 
     expect(definition.direction).toBe('LOWER_IS_BETTER');
     expect([-3, 0, 4].map(definition.format)).toEqual(['-3', 'E', '+4']);
@@ -29,7 +35,7 @@ describe('participant scoring definitions', () => {
 
   // #248 — the rule `displayType`/`displayValue` used to carry, now the registry's.
   describe('formatRound (golf)', () => {
-    const { formatRound } = PARTICIPANT_SCORING_DEFINITIONS.GOLF_RELATIVE_TO_PAR_TOTAL;
+    const { formatRound } = PARTICIPANT_SCORING_DEFINITIONS.STROKES_TO_PAR_TOTAL;
 
     it('renders a round the golfer finished as its strokes', () => {
       expect(formatRound({ status: 'FINISHED', strokes: 69, scoreToPar: -3 })).toBe('69');
@@ -92,37 +98,86 @@ describe('participant scoring settings', () => {
     expect(Object.keys(PARTICIPANT_SCORING_SETTINGS_SCHEMAS).sort()).toEqual(Object.keys(PARTICIPANT_SCORING_DEFINITIONS).sort());
   });
 
-  it('reads golf\'s to-par total settings as their unplayed-round score, dropping keys retired before settings were typed', () => {
-    expect(parseContestScoringSettings('GOLF_RELATIVE_TO_PAR_TOTAL', { unplayedRoundToPar: 8 })).toEqual({
-      success: true,
-      data: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', config: { unplayedRoundToPar: 8 } },
-    });
-    expect(parseContestScoringSettings('GOLF_RELATIVE_TO_PAR_TOTAL', { unplayedRoundToPar: 8, cutRule: { type: 'FIXED_SCORE', fixedScore: 80 }, playoffHandling: 'EXCLUDE_PLAYOFF_HOLES' }))
-      .toEqual({ success: true, data: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', config: { unplayedRoundToPar: 8 } } });
+  it('reads golf\'s to-par total settings as their unplayed-round score', () => {
+    expect(ContestScoringSettingsSchema.parse({ scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }))
+      .toEqual({ scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } });
   });
 
   it.each([
-    ['an array', []],
-    ['a string', 'points'],
-    ['null', null],
-    ['an object with no unplayed-round score', {}],
-    ['an unplayed-round score below 0', { unplayedRoundToPar: -1 }],
-    ['an unplayed-round score above 20', { unplayedRoundToPar: 21 }],
+    ['no unplayed-round score', {}],
+    ['an unplayed-round score below the lowest bound', { unplayedRoundToPar: CONTEST_SCORING_BOUNDS.unplayedRoundToPar.min - 1 }],
+    ['an unplayed-round score above the highest bound', { unplayedRoundToPar: CONTEST_SCORING_BOUNDS.unplayedRoundToPar.max + 1 }],
     ['a fractional unplayed-round score', { unplayedRoundToPar: 8.5 }],
-  ])('refuses golf settings stored as %s with SETTINGS_INVALID', (_label, config) => {
-    expect(parseContestScoringSettings('GOLF_RELATIVE_TO_PAR_TOTAL', config)).toEqual({
-      success: false,
-      reason: 'SETTINGS_INVALID',
-      participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL',
-    });
+  ])('refuses golf settings with %s', (_label, settings) => {
+    expect(ContestScoringSettingsSchema.safeParse({ scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings }).success).toBe(false);
   });
 
-  it('reads settings for a definition the registry does not know as DEFINITION_UNKNOWN, keeping the stored id', () => {
-    expect(parseContestScoringSettings('STABLEFORD_POINTS', {})).toEqual({
-      success: false,
-      reason: 'DEFINITION_UNKNOWN',
-      participantScoringDefinitionId: 'STABLEFORD_POINTS',
-    });
+  it('refuses a definition that takes no settings, or none the registry knows', () => {
+    expect(ContestScoringSettingsSchema.safeParse({ scoringDefinition: 'CORRECT_PICK', settings: {} }).success).toBe(false);
+    expect(ContestScoringSettingsSchema.safeParse({ scoringDefinition: 'STABLEFORD_POINTS', settings: {} }).success).toBe(false);
+  });
+
+  it('tells a form each setting\'s bounds as a copy, so a caller changing it cannot move the server\'s', () => {
+    const bounds = contestScoringBounds();
+    bounds.pointsPerWin.max = 1;
+
+    expect(contestScoringBounds()).toEqual(CONTEST_SCORING_BOUNDS);
+  });
+});
+
+describe('knockout round points', () => {
+  it('scores a win in round n the points per win times the multiplier to the power n - 1', () => {
+    const doubling = { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 };
+    const flat = { pointsPerWin: 10, roundMultiplier: 1, upsetBonusPerSeed: 0 };
+
+    expect([1, 2, 3, 4].map((round) => knockoutRoundPoints(doubling, round))).toEqual([1, 2, 4, 8]);
+    expect([1, 6].map((round) => knockoutRoundPoints(flat, round))).toEqual([10, 10]);
+  });
+
+  it('keeps the largest bracket total the bounds allow within a stored score\'s int4: an eight-round, 256-team bracket at every maximum, each pick won by the worst seed', () => {
+    const rounds = 8;
+    const fieldSize = 2 ** rounds;
+    const largest = {
+      pointsPerWin: CONTEST_SCORING_BOUNDS.pointsPerWin.max,
+      roundMultiplier: CONTEST_SCORING_BOUNDS.roundMultiplier.max,
+      upsetBonusPerSeed: CONTEST_SCORING_BOUNDS.upsetBonusPerSeed.max,
+    };
+    // Round n has fieldSize / 2^n games; each correct pick scores its round's points plus the
+    // largest upset bonus a field of this size allows (the last seed beating the first).
+    const total = Array.from({ length: rounds }, (_, index) => index + 1).reduce((sum, round) => sum
+      + (fieldSize / 2 ** round) * (knockoutRoundPoints(largest, round) + largest.upsetBonusPerSeed * (fieldSize - 1)), 0);
+
+    expect(total).toBeLessThan(2 ** 31 - 1);
+  });
+
+  it.each([
+    ['no points for a win', { pointsPerWin: 0, roundMultiplier: 2, upsetBonusPerSeed: 0 }],
+    ['a multiplier that shrinks the points', { pointsPerWin: 1, roundMultiplier: 0, upsetBonusPerSeed: 0 }],
+    ['a negative upset bonus', { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: -1 }],
+    ['a fractional multiplier', { pointsPerWin: 1, roundMultiplier: 1.5, upsetBonusPerSeed: 0 }],
+  ])('refuses knockout settings with %s', (_label, settings) => {
+    expect(KnockoutRoundPointsSettingsSchema.safeParse(settings).success).toBe(false);
+  });
+
+  it('reads a contest\'s pick basis from its pick\'em settings, and every other contest\'s, a survivor\'s included, as straight up', () => {
+    expect(contestPickBasis({ scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 1, pickBasis: 'AGAINST_THE_SPREAD' } })).toBe('AGAINST_THE_SPREAD');
+    expect(contestPickBasis({ scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 1, pickBasis: 'STRAIGHT_UP' } })).toBe('STRAIGHT_UP');
+    expect(contestPickBasis({ scoringDefinition: 'CORRECT_PICK', settings: null })).toBe('STRAIGHT_UP');
+    expect(contestPickBasis({ scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 1, upsetBonusPerSeed: 0 } })).toBe('STRAIGHT_UP');
+  });
+
+  it('takes pick\'em settings of a whole number of points per win of at least 1 and a known pick basis', () => {
+    expect(CorrectPickSettingsSchema.safeParse({ pointsPerWin: 1, pickBasis: 'AGAINST_THE_SPREAD' }).success).toBe(true);
+    expect(CorrectPickSettingsSchema.safeParse({ pointsPerWin: 0, pickBasis: 'STRAIGHT_UP' }).success).toBe(false);
+    expect(CorrectPickSettingsSchema.safeParse({ pointsPerWin: 1.5, pickBasis: 'STRAIGHT_UP' }).success).toBe(false);
+    expect(CorrectPickSettingsSchema.safeParse({ pointsPerWin: 1, pickBasis: 'MONEYLINE' }).success).toBe(false);
+  });
+
+  it('scores correct picks and squares period wins with no settings, and only the others as participant scoring', () => {
+    expect(isParticipantScoring({ scoringDefinition: 'CORRECT_PICK', settings: null })).toBe(false);
+    expect(isParticipantScoring({ scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 1, pickBasis: 'STRAIGHT_UP' } })).toBe(false);
+    expect(isParticipantScoring({ scoringDefinition: 'SQUARES_PERIOD_WIN' })).toBe(false);
+    expect(isParticipantScoring({ scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 1, upsetBonusPerSeed: 0 } })).toBe(true);
   });
 });
 
@@ -136,45 +191,34 @@ describe('finish-position points', () => {
     expect(definition.formatRound).toBeNull();
   });
 
-  it('accepts Win / Place / Show and a table with zeros and equal places', () => {
-    expect(FinishPositionPointsSettingsSchema.safeParse({ pointsTable: [5, 3, 1], didNotFinishPoints: 0 }).success).toBe(true);
-    expect(FinishPositionPointsSettingsSchema.safeParse({ pointsTable: [10, 10, 0], didNotFinishPoints: 2 }).success).toBe(true);
+  it('accepts Win / Place / Show and places with zeros and equal points', () => {
+    expect(FinishPositionPointsSettingsSchema.safeParse({ places: [{ place: 1, points: 5 }, { place: 2, points: 3 }, { place: 3, points: 1 }], didNotFinishPoints: 0 }).success).toBe(true);
+    expect(FinishPositionPointsSettingsSchema.safeParse({ places: [{ place: 1, points: 10 }, { place: 2, points: 10 }, { place: 3, points: 0 }], didNotFinishPoints: 2 }).success).toBe(true);
   });
 
   it.each([
-    ['an empty points table', { pointsTable: [], didNotFinishPoints: 0 }],
-    ['a negative place value', { pointsTable: [5, -1], didNotFinishPoints: 0 }],
-    ['a fractional place value', { pointsTable: [5, 2.5], didNotFinishPoints: 0 }],
-    ['a worse place scoring more than a better one', { pointsTable: [3, 5, 1], didNotFinishPoints: 0 }],
-    ['more places than the table allows', { pointsTable: Array.from({ length: FINISH_POSITION_POINTS_TABLE_MAX_PLACES + 1 }, () => 1), didNotFinishPoints: 0 }],
-    ['negative did-not-finish points', { pointsTable: [5, 3, 1], didNotFinishPoints: -1 }],
-    ['no did-not-finish points', { pointsTable: [5, 3, 1] }],
+    ['no places', { places: [], didNotFinishPoints: 0 }],
+    ['a negative place value', { places: [{ place: 1, points: 5 }, { place: 2, points: -1 }], didNotFinishPoints: 0 }],
+    ['a fractional place value', { places: [{ place: 1, points: 5 }, { place: 2, points: 2.5 }], didNotFinishPoints: 0 }],
+    ['a worse place scoring more than a better one', { places: [{ place: 1, points: 3 }, { place: 2, points: 5 }, { place: 3, points: 1 }], didNotFinishPoints: 0 }],
+    ['a place skipped', { places: [{ place: 1, points: 5 }, { place: 3, points: 1 }], didNotFinishPoints: 0 }],
+    ['more places than the bounds allow', { places: Array.from({ length: CONTEST_SCORING_BOUNDS.finishPlaces.max + 1 }, (_, index) => ({ place: index + 1, points: 1 })), didNotFinishPoints: 0 }],
+    ['negative did-not-finish points', { places: [{ place: 1, points: 5 }, { place: 2, points: 3 }, { place: 3, points: 1 }], didNotFinishPoints: -1 }],
+    ['no did-not-finish points', { places: [{ place: 1, points: 5 }] }],
   ])('refuses settings with %s', (_label, settings) => {
     expect(FinishPositionPointsSettingsSchema.safeParse(settings).success).toBe(false);
   });
 
-  it('reads stored finish-position settings back typed, and a stored table that is not one as SETTINGS_INVALID', () => {
-    expect(parseContestScoringSettings('FINISH_POSITION_POINTS', { pointsTable: [5, 3, 1], didNotFinishPoints: 0 })).toEqual({
-      success: true,
-      data: { participantScoringDefinitionId: 'FINISH_POSITION_POINTS', config: { pointsTable: [5, 3, 1], didNotFinishPoints: 0 } },
-    });
-    expect(parseContestScoringSettings('FINISH_POSITION_POINTS', {})).toEqual({
-      success: false,
-      reason: 'SETTINGS_INVALID',
-      participantScoringDefinitionId: 'FINISH_POSITION_POINTS',
-    });
-  });
-
-  it('lets contest rules carry finish-position scoring and refuses scoring settings that do not match their definition', () => {
+  it('lets a commissioner\'s contest rules carry finish-position scoring and refuses scoring settings that do not match their definition', () => {
     const rules = { contestType: 'TIERED', picksPerTier: 1, countedScores: 3 };
 
-    expect(ContestRulesWithEntryLimitSchema.safeParse({
+    expect(ContestRulesRequestSchema.safeParse({
       ...rules,
-      scoring: { participantScoringDefinitionId: 'FINISH_POSITION_POINTS', config: { pointsTable: [5, 3, 1], didNotFinishPoints: 0 } },
+      scoring: { scoringDefinition: 'FINISH_POSITION_POINTS', settings: { places: [{ place: 1, points: 5 }, { place: 2, points: 3 }, { place: 3, points: 1 }], didNotFinishPoints: 0 } },
     }).success).toBe(true);
-    expect(ContestRulesWithEntryLimitSchema.safeParse({
+    expect(ContestRulesRequestSchema.safeParse({
       ...rules,
-      scoring: { participantScoringDefinitionId: 'FINISH_POSITION_POINTS', config: {} },
+      scoring: { scoringDefinition: 'FINISH_POSITION_POINTS', settings: {} },
     }).success).toBe(false);
   });
 });

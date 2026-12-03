@@ -238,6 +238,8 @@ enum PrismaBackgroundJobType {
   SYNC_LEAGUE_ROSTER
   REFRESH_SLOT_STATUS
   REFRESH_EVENT_STATUS
+  REFRESH_SEASON_COMPETITION_STATUS
+  REFRESH_SEASON_PHASE_STATUS
   CLOSE_LEAGUE_CHAMPIONSHIP_YEAR
   CLOSE_SEASON_CHAMPIONSHIP_YEARS
   REOPEN_EVENT_CONTESTS
@@ -458,6 +460,26 @@ enum PrismaTemplateCoverageMode {
   FROM_SLOT
 }
 
+/// How a contest scores its picks (#2018): one per scoring configuration; mirrors the domain
+/// `ScoringDefinition`. STROKES_TO_PAR_TOTAL, a golfer's total against par; FINISH_POSITION_POINTS,
+/// points by finishing place; KNOCKOUT_ROUND_POINTS, points for each knockout round a team wins (a
+/// bracket's correct picks too); CORRECT_PICK, a pick'em's or survivor's correct pick;
+/// SQUARES_PERIOD_WIN, a squares box winning a period.
+enum PrismaScoringDefinition {
+  STROKES_TO_PAR_TOTAL
+  FINISH_POSITION_POINTS
+  KNOCKOUT_ROUND_POINTS
+  CORRECT_PICK
+  SQUARES_PERIOD_WIN
+}
+
+/// What a correct game pick names (#720, #2018): STRAIGHT_UP, the game's winner;
+/// AGAINST_THE_SPREAD, the team that covers its spread. Mirrors the domain `GamePickBasis`.
+enum PrismaGamePickBasis {
+  STRAIGHT_UP
+  AGAINST_THE_SPREAD
+}
+
 /// What a contest's tiebreaker guess is of (#368, #2018): WINNING_SCORE_TO_PAR, the event winner's
 /// total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker Game. Mirrors
 /// the domain `TiebreakerKind`.
@@ -617,8 +639,12 @@ enum PrismaProviderSyncFindingKind {
   RESULT_CHANGED_AFTER_SETTLEMENT
   EVENT_ROUNDS_UNLISTED
   SLOT_HAS_NO_GAMES
+  CHAMPION_UNDETERMINED
+  CHAMPION_CHANGED
   EVENT_FORMAT_NOT_SCORED
   COVERED_EVENT_UNLISTED
+  EVENT_NAME_MISSING
+  ROSTER_TEAM_NOT_IN_SEASON
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -913,7 +939,7 @@ model League {
 
   memberships           LeagueMembership[]
   cups                  Cup[]
-  yearFinishes          LeagueYearFinish[]
+  squadFinishes         ContestSquadFinish[]
   yearReviews           LeagueYearReview[]
   closedYears           LeagueChampionshipYear[]
   squads                Squad[]
@@ -1098,10 +1124,12 @@ model Squad {
   memberships      SquadMembership[]
   entries          ContestEntry[]
   ownerInvitations SquadOwnerInvitation[]
-  yearFinishes     LeagueYearFinish[]
+  squadFinishes    ContestSquadFinish[]
   cupStandings     CupStanding[]
 
   @@unique([leagueId, name])
+  // The key a row naming a squad of its league points at (#2335): a contest squad finish.
+  @@unique([id, leagueId])
   @@index([leagueId, isActive])
   @@index([createdBy])
   @@map("squads")
@@ -2034,13 +2062,15 @@ model Contest {
   squaresDraw            ContestSquaresDraw?
   squaresWinners         ContestSquaresWinner[]
   emailMessages          EmailMessage[]
-  yearFinishes           LeagueYearFinish[]
+  squadFinishes          ContestSquadFinish[]
   expansions             ContestExpansion[]
   payments               LeaguePayment[]
   leaderboardSnapshots   ContestLeaderboardSnapshot[]
 
   /// The target of a covered slot's composite key, which keeps the slot in the contest's Season.
   @@unique([id, sportLeagueSeasonId])
+  /// The scoped target of a squad finish's key (#2022, #2335).
+  @@unique([id, leagueId, championshipYear])
   @@index([leagueId, sportLeagueSeasonId])
   @@index([sportLeagueSeasonId])
   @@index([status])
@@ -2120,48 +2150,52 @@ model CupStanding {
   @@map("cup_standings")
 }
 
-/// One squad's finish in one settled contest, for the league championship (#863): written once,
-/// when the contest goes final, from its best entry's frozen place and the league's points table
-/// at that moment, so a later table or weight change never shifts a past year. A contest counts in
-/// the calendar year it went final, in US Eastern.
-/// Definitive for: a squad's championship points from one settled contest.
-model LeagueYearFinish {
+/// One squad's finish in one settled contest (#863, #2022): from its best entry's frozen place,
+/// written when the contest settles and rewritten only by a Re-settle (18.B), through
+/// `ChampionshipService.recordContestFinishes`. A squares contest writes none. Its completion time
+/// is its contest's `settledAt`, not copied here. Read by league and championship year for the
+/// championship matrix, medals and records.
+/// Definitive for: a squad's finish in one settled contest, from its best entry.
+model ContestSquadFinish {
   id               String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  /// Source: FK (League). Write: ONCE.
+  /// Source: COPY (Contest.leagueId, held by the scoped key to the contest). Write: ONCE.
   leagueId         String          @map("league_id") @db.Uuid
-  /// Source: COPY (Contest.championshipYear). Write: ONCE.
-  year             Int
+  /// Source: COPY (Contest.championshipYear, held by the scoped key to the contest). Write: ONCE.
+  championshipYear Int             @map("championship_year")
   /// Source: FK (Squad). Write: ONCE.
   squadId          String          @map("squad_id") @db.Uuid
   /// Source: FK (Contest). Write: ONCE.
   contestId        String          @map("contest_id") @db.Uuid
-  /// The squad's best entry's place, 1 best.
-  /// Source: COMPUTED (settlement, from ContestEntryStanding). Write: ONCE.
+  /// The squad's best entry's place, 1 best. These and points are rewritten only by a Re-settle.
+  /// Source: COMPUTED (settlement, from ContestEntryStanding). Write: UPDATED.
   place            Int
-  /// Entries sharing the place, the squad's own included, for the point split.
-  /// Source: COMPUTED (settlement, from ContestEntryStanding). Write: ONCE.
+  /// Entries sharing the place, the squad's own included.
+  /// Source: COMPUTED (settlement, from ContestEntryStanding). Write: UPDATED.
   tiedCount        Int             @map("tied_count")
   /// Entries ranked in the contest.
-  /// Source: COMPUTED (settlement, from ContestEntryStanding). Write: ONCE.
+  /// Source: COMPUTED (settlement, from ContestEntryStanding). Write: UPDATED.
   rankedEntryCount Int             @map("ranked_entry_count")
+  /// PENDING REFACTOR #2023: dropped with cup weights (20c).
   /// Source: COPY (Contest.cupWeight, at settlement). Write: ONCE.
   weight           PrismaCupWeight
   /// Tenths of a point, from the points table and weight at settlement.
-  /// Source: COMPUTED (settlement, from the league's points table and the weight). Write: ONCE.
+  /// PENDING REFACTOR #2035: computed from the Championship's profile on read (20e).
+  /// Source: COMPUTED (settlement, from the league's points table and the weight). Write: UPDATED.
   points           Int
-  /// Source: SYSTEM. Write: ONCE.
-  settledAt        DateTime        @map("settled_at") @db.Timestamptz
   createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz
 
   // The squad delete guard keeps a squad with results; the cascades let a league go whole.
   league  League  @relation(fields: [leagueId], references: [id], onDelete: Cascade)
-  squad   Squad   @relation(fields: [squadId], references: [id], onDelete: Cascade)
-  contest Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  // Scoped to the league (#2335): a finish never names another league's squad.
+  squad   Squad   @relation(fields: [squadId, leagueId], references: [id, leagueId], onDelete: Cascade, onUpdate: Cascade, map: "contest_squad_finishes_squad_fkey")
+  // Scoped to the contest (#2332, #2335): neither the league nor the year can disagree with it.
+  contest Contest @relation(fields: [contestId, leagueId, championshipYear], references: [id, leagueId, championshipYear], onDelete: Cascade, onUpdate: Cascade, map: "contest_squad_finishes_contest_fkey")
 
+  // Its leading contest id also serves the contest key's cascade.
   @@unique([contestId, squadId])
-  @@index([leagueId, year])
-  @@index([squadId])
-  @@map("league_year_finishes")
+  @@index([leagueId, championshipYear])
+  @@index([squadId, leagueId])
+  @@map("contest_squad_finishes")
 }
 
 /// A league's year in review (#872): its commissioner sent every squad its year's email. One per
@@ -2262,10 +2296,9 @@ model ContestConfiguration {
   createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
-  contest                 Contest                         @relation(fields: [contestId], references: [id])
-  template                ContestConfigTemplate           @relation(fields: [templateId], references: [id])
-  scoringConfiguration    ContestScoringConfiguration     @relation("ContestConfigurationScoring", fields: [scoringConfigurationId], references: [id], onDelete: Restrict)
-  participantScoringRules ParticipantContestScoringRule[]
+  contest              Contest                     @relation(fields: [contestId], references: [id])
+  template             ContestConfigTemplate       @relation(fields: [templateId], references: [id])
+  scoringConfiguration ContestScoringConfiguration @relation("ContestConfigurationScoring", fields: [scoringConfigurationId], references: [id], onDelete: Restrict)
 
   @@index([templateId])
   @@map("contest_configurations")
@@ -2430,15 +2463,121 @@ model EventPageOffer {
 /// never share one. Scoring settings join it in 18b.2.
 /// Definitive for: the scoring of one template or one contest.
 model ContestScoringConfiguration {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  id                String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// How the contest scores its picks. A definition with settings has its own settings row,
+  /// held to this definition by its scoped key (configuration id and definition).
+  /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
+  scoringDefinition PrismaScoringDefinition @map("scoring_definition")
+  createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime                @updatedAt @map("updated_at") @db.Timestamptz
 
-  template             ContestConfigTemplate?    @relation("ContestConfigTemplateScoring")
-  contestConfiguration ContestConfiguration?     @relation("ContestConfigurationScoring")
+  template             ContestConfigTemplate?      @relation("ContestConfigTemplateScoring")
+  contestConfiguration ContestConfiguration?       @relation("ContestConfigurationScoring")
   tiebreaker           ContestScoringTiebreaker?
+  strokesToPar         ContestScoringStrokesToPar?
+  finishPoints         ContestScoringFinishPoints?
+  gamePoints           ContestScoringGamePoints?
 
+  @@unique([id, scoringDefinition], map: "contest_scoring_configurations_id_definition_key")
   @@map("contest_scoring_configurations")
+}
+
+/// A STROKES_TO_PAR_TOTAL configuration's settings (#2018): what each round a golfer did not play
+/// (a missed cut, a withdrawal, no score once the field moved past it) adds against par.
+/// Definitive for: what an unplayed round scores in a to-par contest or template.
+model ContestScoringStrokesToPar {
+  /// Source: FK (ContestScoringConfiguration). Write: ONCE.
+  configurationId    String                  @id @map("configuration_id") @db.Uuid
+  /// Always STROKES_TO_PAR_TOTAL (database check); with the id, the scoped key to the configuration.
+  /// Source: COPY (ContestScoringConfiguration.scoringDefinition). Write: ONCE.
+  scoringDefinition  PrismaScoringDefinition @map("scoring_definition")
+  /// Strokes over par, 0 to 20 (database check); 8 is the usual rule.
+  /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
+  unplayedRoundToPar Int                     @map("unplayed_round_to_par")
+  createdAt          DateTime                @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime                @updatedAt @map("updated_at") @db.Timestamptz
+
+  configuration ContestScoringConfiguration @relation(fields: [configurationId, scoringDefinition], references: [id, scoringDefinition], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([configurationId, scoringDefinition])
+  @@map("contest_scoring_strokes_to_par")
+}
+
+/// A FINISH_POSITION_POINTS configuration's settings (#2018): what a runner that did not finish
+/// scores; the points for each place are its place rows.
+/// Definitive for: a finish-points contest's or template's "did not finish" value.
+model ContestScoringFinishPoints {
+  /// Source: FK (ContestScoringConfiguration). Write: ONCE.
+  configurationId    String                  @id @map("configuration_id") @db.Uuid
+  /// Always FINISH_POSITION_POINTS (database check); with the id, the scoped key to the configuration.
+  /// Source: COPY (ContestScoringConfiguration.scoringDefinition). Write: ONCE.
+  scoringDefinition  PrismaScoringDefinition @map("scoring_definition")
+  /// What a runner scores when it did not finish, was disqualified or did not start; at least 0.
+  /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
+  didNotFinishPoints Int                     @map("did_not_finish_points")
+  createdAt          DateTime                @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime                @updatedAt @map("updated_at") @db.Timestamptz
+
+  configuration ContestScoringConfiguration       @relation(fields: [configurationId, scoringDefinition], references: [id, scoringDefinition], onDelete: Cascade, onUpdate: Cascade)
+  places        ContestScoringFinishPlacePoints[]
+
+  @@unique([configurationId, scoringDefinition])
+  @@map("contest_scoring_finish_points")
+}
+
+/// The points one finishing place scores in a finish-points configuration (#2018). A place with no
+/// row scores 0; a better place never scores fewer points than a worse one (checked by the service).
+/// Definitive for: the points a finishing place earns in a contest or template.
+model ContestScoringFinishPlacePoints {
+  /// Source: FK (ContestScoringFinishPoints). Write: ONCE.
+  configurationId String   @map("configuration_id") @db.Uuid
+  /// The finishing place, 1 the winner; at least 1.
+  /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: ONCE.
+  place           Int
+  /// At least 0.
+  /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: ONCE.
+  points          Int
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  finishPoints ContestScoringFinishPoints @relation(fields: [configurationId], references: [configurationId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([configurationId, place])
+  @@map("contest_scoring_finish_place_points")
+}
+
+/// A KNOCKOUT_ROUND_POINTS or CORRECT_PICK configuration's settings (#2018): a win (a knockout) or
+/// a correct pick (a pick'em) in the contest's round n (n counting its covered rounds or weeks in
+/// play order) scores pointsPerWin × roundMultiplier^(n−1), times its confidence in a confidence
+/// pick'em, plus upsetBonusPerSeed for each seed of difference when a worse seed wins a knockout.
+/// A survivor's CORRECT_PICK has no row: it scores survival, not points.
+/// Definitive for: what a knockout win or a correct pick'em pick scores in a contest or template, and what a pick names.
+model ContestScoringGamePoints {
+  /// Source: FK (ContestScoringConfiguration). Write: ONCE.
+  configurationId   String                  @id @map("configuration_id") @db.Uuid
+  /// KNOCKOUT_ROUND_POINTS or CORRECT_PICK (database check); with the id, the scoped key to the configuration.
+  /// Source: COPY (ContestScoringConfiguration.scoringDefinition). Write: ONCE.
+  scoringDefinition PrismaScoringDefinition @map("scoring_definition")
+  /// What a win in the contest's first covered round scores; at least 1.
+  /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
+  pointsPerWin      Int                     @map("points_per_win")
+  /// What each later round multiplies a win by; at least 1, and 1 scores every round the same. Always 1 for a correct pick (database check): no stored order numbers a pick'em's weeks.
+  /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
+  roundMultiplier   Int                     @map("round_multiplier")
+  /// What each seed of difference adds when a worse seed wins; at least 0, and 0 is no bonus. Always 0 for a correct pick (database check).
+  /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
+  upsetBonusPerSeed Int                     @map("upset_bonus_per_seed")
+  /// What a correct pick names: the winner, or the team that covers the spread. A knockout's is
+  /// always STRAIGHT_UP (database check).
+  /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
+  pickBasis         PrismaGamePickBasis     @map("pick_basis")
+  createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime                @updatedAt @map("updated_at") @db.Timestamptz
+
+  configuration ContestScoringConfiguration @relation(fields: [configurationId, scoringDefinition], references: [id, scoringDefinition], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([configurationId, scoringDefinition])
+  @@map("contest_scoring_game_points")
 }
 
 /// A scoring configuration's tiebreaker (#368, #2018): what an entry guesses and the range it may
@@ -2463,31 +2602,6 @@ model ContestScoringTiebreaker {
   configuration ContestScoringConfiguration @relation(fields: [configurationId], references: [id], onDelete: Cascade)
 
   @@map("contest_scoring_tiebreakers")
-}
-
-/// One scoring rule a contest's configuration applies to its picks, by a scoring definition
-/// key from code.
-/// Definitive for: a contest's participant scoring rules.
-model ParticipantContestScoringRule {
-  id                             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  /// Source: FK (ContestConfiguration). Write: ONCE.
-  contestConfigurationId         String   @map("contest_configuration_id") @db.Uuid
-  /// A scoring definition's key in code, not a foreign key.
-  /// Source: COPY (the template's scoring) | MEMBER (commissioner, while Set up). Write: ONCE.
-  participantScoringDefinitionId String   @map("participant_scoring_definition_id") @db.VarChar(100)
-  /// Source: COPY (the template's scoring) | MEMBER (commissioner, while Set up). Write: ONCE.
-  sortOrder                      Int      @map("sort_order")
-  /// Source: COPY (the template's scoring) | MEMBER (commissioner, while Set up). Write: ONCE.
-  config                         Json     @default("{}")
-  /// Source: COPY (the template's scoring) | MEMBER (commissioner, while Set up). Write: ONCE.
-  active                         Boolean  @default(true)
-  createdAt                      DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt                      DateTime @updatedAt @map("updated_at") @db.Timestamptz
-
-  contestConfiguration ContestConfiguration @relation(fields: [contestConfigurationId], references: [id])
-
-  @@unique([contestConfigurationId, sortOrder])
-  @@map("participant_contest_scoring_rules")
 }
 
 // =============================================================================
@@ -2938,7 +3052,7 @@ model ContestEntryPick {
 /// Definitive for: a sport event, its lifecycle status and its release.
 model SportEvent {
   id                      String                         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  /// Source: FEED (the provider event's name, or `SportLeagueCompetition.name` where set) | ADMIN (test events, event edit). Write: SYNCED.
+  /// Source: FEED (`SportLeagueCompetition.name` where set, else the slot's play name, else the feed's own name for an event-shaped league's event, #2442) | ADMIN (test events, event edit). Write: SYNCED.
   name                    String                         @db.VarChar(500)
   /// Source: FEED (the provider event's venue) | ADMIN (test events, event edit). Write: SYNCED.
   venue                   String?                        @db.VarChar(500)
@@ -4178,10 +4292,19 @@ enum PrismaSeasonSlotStatus {
 /// the games of a window no other slot places (#2154). Mirrors the domain `SlotProviderMatchType`.
 enum PrismaSlotProviderMatchType {
   PROVIDER_CODE
+  SEASON_PLACE
   NAME_PATTERN
   DATE_WINDOW
   CALENDAR_WEEK
   REST_OF_PHASE
+}
+
+/// The part of its season a provider puts a game in (#2442): a SEASON_PLACE slot mapping's season
+/// type, with the provider's own week or round in it. Mirrors the domain `ProviderSeasonType`.
+enum PrismaProviderSeasonType {
+  REGULAR_SEASON
+  PLAY_IN
+  POSTSEASON
 }
 
 /// Whether a Season slot's date window is the schedule's published dates or a best guess while
@@ -4267,7 +4390,9 @@ model SportLeagueCompetition {
   /// Source: MIGRATION. Write: ONCE.
   orderIndex         Int                          @map("order_index")
   /// The league's own proper name for it (College Football Playoff, Bowl Games), which names the
-  /// event the sync makes for it (#2154). Null: the event takes the provider event's name.
+  /// event the sync makes for it (#2154). Set on every ONE_EVENT competition of a league read from a
+  /// Season's slate, which names none of our events (#2442). Null: the event takes its slot's play
+  /// name, or the feed's own name for an event-shaped league's event (a tournament).
   /// Source: MIGRATION. Write: ONCE.
   name               String?                      @db.VarChar(100)
   /// Whether its Season slots make one event or one each (#2182), set by migration and read when
@@ -4533,8 +4658,9 @@ model SportLeagueCompetitionSlot {
 /// How one provider's games are matched to a slot definition (#2002, plan §1): inclusion only, so
 /// a provider value no row names is never synced. Keyed by the league's own provider mapping, so
 /// the slot and the provider league are always the same sport league's. Set by migration; slice 12
-/// adds NAME_PATTERN rows from findings. Database check: `providerValue` is null exactly for
-/// CALENDAR_WEEK, DATE_WINDOW and REST_OF_PHASE.
+/// adds NAME_PATTERN rows from findings. Database checks: `providerValue` is set exactly for
+/// PROVIDER_CODE and NAME_PATTERN; `providerSeasonType` is set exactly for SEASON_PLACE, and
+/// `providerPlace` only for SEASON_PLACE.
 /// Definitive for: none, a provider mapping of SportLeagueCompetitionSlot.
 model SportLeagueCompetitionSlotProviderMapping {
   id                           String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -4546,18 +4672,31 @@ model SportLeagueCompetitionSlotProviderMapping {
   sportLeagueProviderMappingId String                      @map("sport_league_provider_mapping_id") @db.Uuid
   /// Source: MIGRATION | ADMIN (link a tournament name: NAME_PATTERN). Write: ONCE.
   matchType                    PrismaSlotProviderMatchType @map("match_type")
-  /// What the provider's game is matched on: the adapter's code (`REG:5`, `POST:3`) or a
-  /// normalized tournament name. Null for CALENDAR_WEEK, which matches by the global date rule,
-  /// and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.
+  /// What the provider's game is matched on: a vendor id (PROVIDER_CODE) or a normalized
+  /// tournament name (NAME_PATTERN). Null for SEASON_PLACE, which matches by its typed season type
+  /// and place, for CALENDAR_WEEK, which matches by the global date rule, and for DATE_WINDOW and
+  /// REST_OF_PHASE, which match by the Season slot's window.
   /// Source: MIGRATION | ADMIN (link a tournament name: NAME_PATTERN). Write: ONCE.
   providerValue                String?                     @map("provider_value") @db.VarChar(200)
+  /// A SEASON_PLACE mapping's season type (#2442): the part of its season the provider puts the
+  /// slot's games in. The season types a league's mappings name are the only ones its games are
+  /// requested for. Null for every other match type.
+  /// Source: MIGRATION. Write: ONCE.
+  providerSeasonType           PrismaProviderSeasonType?   @map("provider_season_type")
+  /// A SEASON_PLACE mapping's place (#2442): the provider's own week or round within the season
+  /// type (NFL week 5, World Cup stage 2), as the provider numbers it, never ours. Null where the
+  /// provider places the games by season type alone (a play-in), and for every other match type.
+  /// Source: MIGRATION. Write: ONCE.
+  providerPlace                Int?                        @map("provider_place")
   createdAt                    DateTime                    @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                    DateTime                    @updatedAt @map("updated_at") @db.Timestamptz
 
   slot                       SportLeagueCompetitionSlot @relation(fields: [sportLeagueId, sportLeagueCompetitionSlotId], references: [sportLeagueId, id], onDelete: Cascade, map: "competition_slot_provider_mappings_slot_fkey")
   sportLeagueProviderMapping SportLeagueProviderMapping @relation(fields: [sportLeagueId, sportLeagueProviderMappingId], references: [sportLeagueId, id], onDelete: Cascade, map: "competition_slot_provider_mappings_provider_mapping_fkey")
 
-  /// A provider value names at most one slot of the league.
+  /// A provider value names at most one slot of the league. A season type and place name at most
+  /// one too: a partial unique index in the migration (`..._season_place_key`, NULLS NOT DISTINCT,
+  /// WHERE match_type is SEASON_PLACE) holds it; Prisma cannot declare one.
   @@unique([sportLeagueProviderMappingId, matchType, providerValue], map: "competition_slot_provider_mappings_value_key")
   /// A slot has one row per provider (plan §1), one way each feed's games are matched to it, except
   /// NAME_PATTERN: "link to existing" adds a tournament's other names as more patterns (#2011). A
@@ -4653,8 +4792,9 @@ model SportLeagueSeasonPhase {
   sportLeagueSeasonId String                        @map("sport_league_season_id") @db.Uuid
   /// Source: FK (SportLeaguePhase). Write: ONCE.
   sportLeaguePhaseId  String                        @map("sport_league_phase_id") @db.Uuid
-  /// How far the phase has got this Season (#2153); slice 14 (#2013) moves it.
-  /// Source: COMPUTED (`SlotStatusService`, from its slots). Write: SYNCED.
+  /// How far the phase has got this Season (#2153), from its competitions that have a real Season
+  /// slot (`seasonPhaseStatusOf`); it moves either way, as they do.
+  /// Source: COMPUTED (`SeasonCompetitionStatusService`, from its competitions). Write: SYNCED.
   status              PrismaSeasonCompetitionStatus @default(SCHEDULED)
   createdAt           DateTime                      @default(now()) @map("created_at") @db.Timestamptz
   updatedAt           DateTime                      @updatedAt @map("updated_at") @db.Timestamptz
@@ -4670,9 +4810,9 @@ model SportLeagueSeasonPhase {
 }
 
 /// One competition of one Season (#2153): every competition definition of the league, with how
-/// far it has got and its champion. Slice 14 (#2013) moves the status and sets the champion from
-/// the FINAL slot's match. Database check: the champion is set only once the competition is
-/// COMPLETED.
+/// far it has got and its champion. `SeasonCompetitionStatusService` (#2158) moves the status from
+/// its real Season slots and sets the champion from the FINAL slot's match. Database check: the
+/// champion is set only once the competition is COMPLETED.
 /// Definitive for: how far a competition has got in one Season, and its champion.
 model SportLeagueSeasonCompetition {
   id                       String                        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -4686,11 +4826,15 @@ model SportLeagueSeasonCompetition {
   sportLeaguePhaseId       String                        @map("sport_league_phase_id") @db.Uuid
   /// Source: FK (SportLeagueCompetition). Write: ONCE.
   sportLeagueCompetitionId String                        @map("sport_league_competition_id") @db.Uuid
-  /// Source: COMPUTED (`SlotStatusService`, from its slots). Write: SYNCED.
+  /// From its real Season slots (`seasonCompetitionStatusOf`); it moves either way, as they do.
+  /// Source: COMPUTED (`SeasonCompetitionStatusService`, from its slots). Write: SYNCED.
   status                   PrismaSeasonCompetitionStatus @default(SCHEDULED)
   /// The participant who won it; null until COMPLETED, and always null for a competition with no
-  /// FINAL slot.
-  /// Source: COMPUTED (`SlotStatusService`, from the FINAL slot's match). Write: ONCE.
+  /// FINAL slot. Rewritten when the feed corrects the FINAL (CHAMPION_CHANGED), cleared when the
+  /// competition reopens (`seasonChampionOf`). Found by the slot definition's `slotKind = FINAL`,
+  /// not by `awardsTrophy`: awardsTrophy decides a single-slot trophy (a bowl), while a
+  /// competition's champion is always the winner of its FINAL.
+  /// Source: COMPUTED (`SeasonCompetitionStatusService`, from the FINAL slot's match). Write: UPDATED.
   championParticipantId    String?                       @map("champion_participant_id") @db.Uuid
   createdAt                DateTime                      @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                DateTime                      @updatedAt @map("updated_at") @db.Timestamptz
@@ -5185,8 +5329,18 @@ model ProviderSyncFinding {
   /// The feed's own name for that value, when it sent one. Not part of the subject.
   /// Source: FEED (the provider's name for the value). Write: ONCE.
   providerValueName     String?                           @map("provider_value_name") @db.VarChar(255)
-  /// Our own participant the finding is about: the team of a PLAYER_RATING_HISTORY_MISSING finding
-  /// (#2347). Part of the subject; null for every kind that does not declare it
+  /// The season type of the place the feed put games in, where the finding is about a place no
+  /// slot mapping names or one dated outside its Season (SLOT_VALUE_UNMAPPED, SLOT_OUTSIDE_SEASON,
+  /// #2442): typed, as SEASON_PLACE mappings hold it, never a code in `providerValue`. Part of the
+  /// subject; null for every other finding, and for a place the feed names by a vendor id.
+  /// Source: FEED (the place as sent). Write: ONCE.
+  providerSeasonType    PrismaProviderSeasonType?         @map("provider_season_type")
+  /// The vendor's own week or round within `providerSeasonType`; null where the feed places the
+  /// games by season type alone, and with no season type. Part of the subject.
+  /// Source: FEED (the place as sent). Write: ONCE.
+  providerPlace         Int?                              @map("provider_place")
+  /// Our own participant the finding is about: the team of a PLAYER_RATING_HISTORY_MISSING
+  /// (#2347) or ROSTER_TEAM_NOT_IN_SEASON (#2422) finding. Part of the subject; null for every kind that does not declare it
   /// (`providerSyncFindingSubjectColumns`).
   /// Source: FK (Participant). Write: ONCE.
   participantId         String?                           @map("participant_id") @db.Uuid
@@ -5231,7 +5385,7 @@ model ProviderSyncFinding {
 
   /// One row per kind and subject. The migration builds it NULLS NOT DISTINCT, so a subject
   /// with no event or value still has one row; Prisma cannot say so here.
-  @@unique([kind, sportLeagueId, sportEventId, providerId, providerValue, syncKind, participantId, seasonSlotId], map: "provider_sync_findings_subject_key")
+  @@unique([kind, sportLeagueId, sportEventId, providerId, providerValue, providerSeasonType, providerPlace, syncKind, participantId, seasonSlotId], map: "provider_sync_findings_subject_key")
   /// The Sports page's open counts per league, and a league's findings.
   @@index([sportLeagueId, status, severity])
   @@index([sportEventId])

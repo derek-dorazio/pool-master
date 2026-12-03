@@ -12,9 +12,15 @@ describe('league structure rows', () => {
 
   it('writes a mapping as its provider and league, how it matches, and its value when it has one', () => {
     const mapping = {
-      id: 'm', providerId: 'p', providerName: 'BALLDONTLIE', providerLeagueCode: 'pga', providerLeagueName: 'PGA TOUR', matchType: 'NAME_PATTERN', providerValue: 'masters tournament',
+      id: 'm', providerId: 'p', providerName: 'BALLDONTLIE', providerLeagueCode: 'pga', providerLeagueName: 'PGA TOUR', matchType: 'NAME_PATTERN', providerValue: 'masters tournament', providerSeasonPlace: null,
     } as const;
     expect(mappingText(mapping)).toBe('BALLDONTLIE pga · Name pattern masters tournament');
+  });
+
+  it('writes a season place mapping as its season type and the provider\'s week or round, or the season type alone', () => {
+    const mapping = { id: 'm', providerId: 'p', providerName: 'BALLDONTLIE', providerLeagueCode: 'nba', providerLeagueName: 'NBA', matchType: 'SEASON_PLACE', providerValue: null } as const;
+    expect(mappingText({ ...mapping, providerSeasonPlace: { seasonType: 'POSTSEASON', place: 3 } })).toBe('BALLDONTLIE nba · Season place Postseason · 3');
+    expect(mappingText({ ...mapping, providerSeasonPlace: { seasonType: 'PLAY_IN', place: null } })).toBe('BALLDONTLIE nba · Season place Play-in');
   });
 
   it('writes a position\'s provider code as its provider and league, then the code the feed sends', () => {

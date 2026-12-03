@@ -1,7 +1,7 @@
 import { withCoverage } from './covered-slots';
-import { ContestOpening, ContestOpeningReason, ContestType, eventSportDefinition } from '@poolmaster/shared/domain';
-import { sportPlay } from '@/test/sport-play';
-import { RULES_LIMITS, tieredChoices } from '@/test/rules-bounds';
+import { ContestOpening, ContestOpeningReason, ContestType } from '@poolmaster/shared/domain';
+import { sportContestTypes, sportPlay } from '@/test/sport-play';
+import { RULES_LIMITS, SCORING_BOUNDS, tieredChoices } from '@/test/rules-bounds';
 import type {
   ContestConfigTemplateDto,
   ContestDto,
@@ -17,8 +17,8 @@ import type {
 export const FUTURE_START = '2099-04-09T12:40:00.000Z';
 
 /**
- * The API's contest openings for an event before it starts: every contest type its definition
- * offers, OPEN when it is contest-ready and NOT_YET otherwise. A test of a knockout under way
+ * The API's contest openings for an event before it starts: every contest type its sport's seeded
+ * templates offer, OPEN when it is contest-ready and NOT_YET otherwise. A test of a knockout under way
  * passes its own.
  */
 export function openingsBeforeStart(
@@ -27,7 +27,7 @@ export function openingsBeforeStart(
 ): SportEventDto['contestOpenings'] {
   // The reason the API gives each: none when OPEN, the release wait when NOT_YET.
   const reason = opening === ContestOpening.OPEN ? null : opening === ContestOpening.NOT_YET ? ContestOpeningReason.EVENT_NOT_RELEASED : ContestOpeningReason.EVENT_STARTED;
-  return eventSportDefinition(event).contestTypes.map((contestType) => ({ contestType, opening, reason }));
+  return sportContestTypes(event.sport).map((contestType) => ({ contestType, opening, reason }));
 }
 
 /**
@@ -37,7 +37,7 @@ export function openingsBeforeStart(
 export function openingsUnderWay(
   event: Pick<SportEventDto, 'sport' | 'participantType' | 'scoringFamily'>,
 ): SportEventDto['contestOpenings'] {
-  return eventSportDefinition(event).contestTypes.map((contestType) => ({
+  return sportContestTypes(event.sport).map((contestType) => ({
     contestType,
     opening: contestType === ContestType.SQUARES ? ContestOpening.OPEN : ContestOpening.CLOSED,
     reason: contestType === ContestType.SQUARES ? null : ContestOpeningReason.EVENT_STARTED,
@@ -221,6 +221,8 @@ export function buildManagedContest(
       countedScores: 4,
     },
     rulesLimits: RULES_LIMITS,
+    scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
+    scoringBounds: SCORING_BOUNDS,
     salaryCap: null,
     openBlockedBy: null,
     ...overrides,

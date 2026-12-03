@@ -40,11 +40,11 @@ describe('formatOrdinal', () => {
 
 describe('formatPlace', () => {
   it('reads an unshared place as an ordinal', () => {
-    expect(formatPlace({ position: 6, displayPosition: '6' })).toBe('6th');
+    expect(formatPlace({ position: 6, tied: false })).toBe('6th');
   });
 
-  it('keeps a shared place as the server writes it, T2', () => {
-    expect(formatPlace({ position: 2, displayPosition: 'T2' })).toBe('T2');
+  it('writes a place the API marks tied as T2', () => {
+    expect(formatPlace({ position: 2, tied: true })).toBe('T2');
   });
 });
 

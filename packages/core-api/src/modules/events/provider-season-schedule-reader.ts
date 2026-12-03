@@ -8,6 +8,7 @@
 
 import type { PrismaClient } from '@prisma/client';
 import { SELECTED_PROVIDER_MAPPING_INCLUDE, toSelectedProviderMapping } from '../../adapters/prisma-sport-catalog-repositories';
+import { readMappedSeasonTypes } from '../../adapters/prisma-slot-provider-place';
 import { LeagueProviderNotResolvedError, ProviderRegistry, type LeagueProviderSource } from '../ingestion/core/provider-registry';
 import { ProviderLeagueRefusedError, ProviderLeagueUnknownError, type ProviderParticipant, type ProviderPlayerGameStats, type ProviderPlayoffSeed, type ProviderRosterPlayer, type SportDataProvider } from '../ingestion/core/provider-interface';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
@@ -28,7 +29,8 @@ export class ProviderSeasonScheduleError extends Error {
 export interface ProviderEventDetailSummary {
   /** What its id names (#2338): one of our events, or a Season's slate whose events are found by their slots. */
   idKind: ProviderEventIdKind;
-  name: string;
+  /** The feed's own name for one of our events; null for a Season's slate, which names none (#2442). */
+  name: string | null;
   venue: string | null;
   startDate: Date;
   endDate: Date | null;
@@ -50,7 +52,8 @@ export class ProviderSeasonScheduleReader {
   /**
    * One Season's slate, for the league's events sync (#2003): the events of the provider league its
    * selected provider mapping names (#1997), by the code the provider stamps on each, never by a
-   * name, asked for by the provider's own id for the Season. The provider is asked for that league
+   * name, asked for by the provider's own id for the Season and the season types the league's slot
+   * mappings name (#2442). The provider is asked for that league
    * alone, and a refusal of it by the provider's plan is a `PROVIDER_LEAGUE_REFUSED` error (#1797);
    * a code the provider does not read is a `PROVIDER_LEAGUE_UNKNOWN` error, with nothing read (#2005).
    * The provider is the one that mapping names (#2073): 422 SPORT_LEAGUE_NOT_SYNCED when the league
@@ -69,14 +72,16 @@ export class ProviderSeasonScheduleReader {
     }
     const { provider, mapping } = this.providerFor({ name: sportLeague.name, selectedProviderMapping: toSelectedProviderMapping(sportLeague.selectedProviderMapping) });
     const providerLeagueCode = mapping.providerLeagueCode;
+    // Only the season types the league's slot mappings name are asked for (#2442).
+    const seasonTypes = await readMappedSeasonTypes(this.prisma, mapping.id);
 
-    const events = await provider.getUpcomingEvents(sportLeague.sport.sport, undefined, { providerLeagueCode, providerSeasonId }).catch(asScheduleError);
+    const events = await provider.getUpcomingEvents(sportLeague.sport.sport, undefined, { providerLeagueCode, providerSeasonId, seasonTypes }).catch(asScheduleError);
     return events
       .filter((event) => event.providerLeagueCode === providerLeagueCode)
       .map((event) => ({
         externalId: event.externalId,
         idKind: event.idKind,
-        name: event.name,
+        name: event.name ?? null,
         venue: event.venue ?? null,
         startDate: event.startDate,
         endDate: event.endDate ?? null,

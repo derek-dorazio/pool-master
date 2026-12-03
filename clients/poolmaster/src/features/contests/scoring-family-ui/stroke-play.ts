@@ -55,7 +55,7 @@ export function formatThru(participant: SportEventParticipantDto, sport: SportWo
 export const strokePlayUi: ScoringFamilyUi = {
   leaderboard(response, sport) {
     // Stroke play has one scoring definition: golf's total relative to par.
-    const definition = PARTICIPANT_SCORING_DEFINITIONS.GOLF_RELATIVE_TO_PAR_TOTAL;
+    const definition = PARTICIPANT_SCORING_DEFINITIONS.STROKES_TO_PAR_TOTAL;
     // A withdrawn golfer's unplayed rounds can fall on rounds nobody has played yet, so those get
     // columns too.
     const unplayedRoundNumbers = response.entries.flatMap((entry) =>

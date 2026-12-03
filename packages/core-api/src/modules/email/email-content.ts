@@ -153,9 +153,9 @@ export function formatTenthsOfPoints(tenths: number): string {
 
 const ORDINAL_SUFFIXES = new Map([[1, 'st'], [2, 'nd'], [3, 'rd']]);
 
-/** A place as a sentence reads it: "6th", or "T2" for a shared 2nd. */
-export function formatStandingPlace(row: { position: number; displayPosition: string }): string {
-  if (row.displayPosition.startsWith('T')) return row.displayPosition;
+/** A place as a sentence reads it: "6th", or "T2" for a shared 2nd, from whether the place is shared. */
+export function formatStandingPlace(row: { position: number; tied: boolean }): string {
+  if (row.tied) return `T${String(row.position)}`;
   const lastTwo = row.position % 100;
   const suffix = lastTwo >= 11 && lastTwo <= 13 ? 'th' : ORDINAL_SUFFIXES.get(row.position % 10) ?? 'th';
   return `${String(row.position)}${suffix}`;

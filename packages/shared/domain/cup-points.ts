@@ -124,9 +124,23 @@ export interface CupTally {
   podiums: number;
 }
 
-/** A tally with its place: `position` 1 is best, shared on a tie, and `displayPosition` reads "T2" for one. */
-export type Ranked<T> = T & { position: number; displayPosition: string };
+/** A ranked tally: its place, whether another tally shares it (#2022: the one fact a screen reads), and the place as shown. */
+export type Ranked<T> = T & { position: number; tied: boolean; displayPosition: string };
 export type RankedCupTally<T extends CupTally> = Ranked<T>;
+
+/**
+ * Each row marked `tied` when another row holds its place (#2022): the one rule for `tied`, for a
+ * ranked tally, a crowned cup's frozen places and every contest board alike. An unplaced row is
+ * not tied. It needs every placed row of the standings: given a subset (one entry, a filtered
+ * view), a place shared with a row left out would read as not tied.
+ */
+export function markSharedPlaces<T extends { position: number | null }>(rows: readonly T[]): Array<T & { tied: boolean }> {
+  const holders = new Map<number, number>();
+  for (const row of rows) {
+    if (row.position !== null) holders.set(row.position, (holders.get(row.position) ?? 0) + 1);
+  }
+  return rows.map((row) => ({ ...row, tied: row.position !== null && (holders.get(row.position) ?? 0) > 1 }));
+}
 
 /**
  * Ranks tallies best first by `compare` (negative when the left is ahead); tallies it calls equal
@@ -134,11 +148,8 @@ export type RankedCupTally<T extends CupTally> = Ranked<T>;
  */
 export function rankTallies<T>(tallies: readonly T[], compare: (left: T, right: T) => number): Ranked<T>[] {
   const sorted = [...tallies].sort(compare);
-  return sorted.map((tally) => {
-    const position = 1 + sorted.filter((other) => compare(other, tally) < 0).length;
-    const shared = sorted.filter((other) => compare(other, tally) === 0).length > 1;
-    return { ...tally, position, displayPosition: shared ? `T${position}` : String(position) };
-  });
+  const placed = sorted.map((tally) => ({ ...tally, position: 1 + sorted.filter((other) => compare(other, tally) < 0).length }));
+  return markSharedPlaces(placed).map((tally) => ({ ...tally, displayPosition: tally.tied ? `T${tally.position}` : String(tally.position) }));
 }
 
 /** Ranks squads in a cup: more points, then more wins, then more podiums; squads equal on all three share the place. */

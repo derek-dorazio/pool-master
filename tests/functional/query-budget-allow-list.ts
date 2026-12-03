@@ -13,5 +13,4 @@ export const QUERY_BUDGET_ALLOW_LIST: QueryBudgetAllowList = {
   // A field read also reads the event's seats once per request (10h.2c.5), and these read the field or its results more than once.
   'POST /api/v1/events/:eventId/rounds/:roundNumber/golf-scores': { ticket: 2371 },
   'POST /api/v1/leagues/:id/contest-management/contests/:contestId/open': { ticket: 2371 },
-  'PUT /api/v1/leagues/:id/contest-management/contests/:contestId/coverage': { ticket: 2371 },
 };

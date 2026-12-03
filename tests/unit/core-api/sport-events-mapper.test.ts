@@ -1,5 +1,5 @@
 import { sportPlay } from '../../support/sport-play';
-import { AutoReleaseCheckOutcome, ContestStatus, MatchFormat, ReleaseCheckKey, RoundStatus, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, type SportEvent, type SportEventTierSlot } from '@poolmaster/shared/domain';
+import { AutoReleaseCheckOutcome, ContestStatus, ContestType, MatchFormat, ReleaseCheckKey, RoundStatus, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, type SportEvent, type SportEventTierSlot } from '@poolmaster/shared/domain';
 import {
   mapSportEventContestsToResponse,
   mapSportEventRoundToDto,
@@ -49,6 +49,8 @@ function summary(sportEvent: SportEvent, participantCount: number, untieredParti
     tierSets: tierSetSlot === null ? [] : [{ slot: tierSetSlot, tierCount: 0 }],
     adminCounts: { untieredParticipantCount, unpricedParticipantCount: 0, emptyTierNumbers: [], contestCount: 0 },
     slots: [],
+    // A golf league's templates offer tiered, budget and random-draw contests.
+    offeredContestTypes: [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW],
   };
 }
 
@@ -81,7 +83,7 @@ describe('SportEvent round count on the wire (#2008)', () => {
 });
 
 describe('SportEvent contest openings and tier lock on the wire (#1929)', () => {
-  it('opens every format golf offers on a contest-ready event, and locks its tiers and prices since it is released', () => {
+  it('opens every format the event\'s league offers on a contest-ready event, and locks its tiers and prices since it is released', () => {
     expect(mapSportEventToDto(summary(event(), 72))).toMatchObject({
       contestOpenings: [
         { contestType: 'TIERED', opening: 'OPEN' },
@@ -211,7 +213,7 @@ describe('SportEvent tiered roster choices on the wire (#2107)', () => {
 
 describe('SportEvent admin counts on the wire (#1198)', () => {
   it('carries null admin counts for a read that did not count them, keeping the field size and tier count', () => {
-    expect(mapSportEventToDto({ event: event(), participantCount: 72, tierCount: 6, tierSizes: [], tierSetSlot: null, tierSets: [], adminCounts: null, slots: [] })).toMatchObject({
+    expect(mapSportEventToDto({ event: event(), participantCount: 72, tierCount: 6, tierSizes: [], tierSetSlot: null, tierSets: [], adminCounts: null, slots: [], offeredContestTypes: [] })).toMatchObject({
       participantCount: 72,
       tierCount: 6,
       adminCounts: null,
@@ -223,7 +225,7 @@ describe('SportEvent admin counts on the wire (#1198)', () => {
 describe('SportEvent admin facts on the wire', () => {
   it('carries the event\'s tier count and admin counts', () => {
     const adminCounts = { untieredParticipantCount: 0, unpricedParticipantCount: 0, emptyTierNumbers: [6], contestCount: 2 };
-    expect(mapSportEventToDto({ event: event({ status: 'SCHEDULED' }), participantCount: 0, tierCount: 6, tierSizes: [], tierSetSlot: null, tierSets: [], adminCounts, slots: [] })).toMatchObject({
+    expect(mapSportEventToDto({ event: event({ status: 'SCHEDULED' }), participantCount: 0, tierCount: 6, tierSizes: [], tierSetSlot: null, tierSets: [], adminCounts, slots: [], offeredContestTypes: [] })).toMatchObject({
       tierCount: 6,
       adminCounts,
     });

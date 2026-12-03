@@ -1,21 +1,23 @@
 import { z } from 'zod';
 import type { AssertTrue } from './assert-never';
 
-import { ContestType, GameSideStatus, TiebreakerKind } from './enums';
+import { ContestType, GamePickBasis, GameSideStatus, ScoringDefinition, TiebreakerKind } from './enums';
 import { isRosterContestType } from './contest-validity';
 import { ScoringFamily } from './sports/scoring-family';
 import type { ContestTiebreaker } from './contest-management-types';
 import type { SportEventParticipantStanding } from './sport-catalog-types';
 
 /**
- * Only ids with a live scoring engine are listed. The exhaustive
- * `PARTICIPANT_SCORING_DEFINITIONS` record below means an id added here fails
- * the build until its direction, unit and format are declared.
+ * The scoring definitions that score each participant an entry picks (#2018): a roster contest's
+ * and a bracket's. Each has a direction, a unit and a format below, and its settings. The others
+ * (`CORRECT_PICK`, `SQUARES_PERIOD_WIN`) score a prediction or a box, by their own engines. The
+ * exhaustive `PARTICIPANT_SCORING_DEFINITIONS` record means a definition added here fails the
+ * build until its direction, unit and format are declared.
  */
 export const ParticipantScoringDefinitionIdSchema = z.enum([
-  'GOLF_RELATIVE_TO_PAR_TOTAL',
-  'FINISH_POSITION_POINTS',
-  'KNOCKOUT_ROUND_POINTS',
+  ScoringDefinition.STROKES_TO_PAR_TOTAL,
+  ScoringDefinition.FINISH_POSITION_POINTS,
+  ScoringDefinition.KNOCKOUT_ROUND_POINTS,
 ]);
 export type ParticipantScoringDefinitionId = z.infer<
   typeof ParticipantScoringDefinitionIdSchema
@@ -41,7 +43,7 @@ export interface ParticipantScoringDefinition {
   /**
    * How one participant's round renders under this measure — the per-round column of a
    * leaderboard. Here rather than in each client because the server no longer preformats it
-   * (#248 deleted `displayType`/`displayValue`): a client reads the definition id off the
+   * (#248 deleted `displayType`/`displayValue`): a client reads the definition off the
    * leaderboard response and renders every round through this one function. Null for a measure
    * with no per-round score (finish-position points: a race has one result, not round scores).
    */
@@ -63,10 +65,10 @@ const formatStrokesToPar = (value: number): string =>
 
 /**
  * Exhaustive over the definition ids (`satisfies`), and typed per id, so a caller naming one
- * definition gets its own formatters: golf's to-par total always formats rounds.
+ * definition gets its own formatters: the to-par total always formats rounds.
  */
 export const PARTICIPANT_SCORING_DEFINITIONS = {
-  GOLF_RELATIVE_TO_PAR_TOTAL: {
+  STROKES_TO_PAR_TOTAL: {
     direction: 'LOWER_IS_BETTER',
     unit: 'STROKES_TO_PAR',
     format: formatStrokesToPar,
@@ -77,8 +79,8 @@ export const PARTICIPANT_SCORING_DEFINITIONS = {
       : formatStrokesToPar(round.scoreToPar)),
   },
   /**
-   * Finish position (#622): the points a runner's finishing place earns from the contest's points
-   * table, more is better. A race has one result, so there is no per-round score.
+   * Finish position (#622): the points a runner's finishing place earns from the contest's place
+   * points, more is better. A race has one result, so there is no per-round score.
    */
   FINISH_POSITION_POINTS: {
     direction: 'HIGHER_IS_BETTER',
@@ -87,8 +89,8 @@ export const PARTICIPANT_SCORING_DEFINITIONS = {
     formatRound: null,
   },
   /**
-   * Knockout round points (#699): the value of each round a team wins a match in, plus an upset
-   * bonus when the contest has one on, more is better. A match is one result, not round scores.
+   * Knockout round points (#699): what each round a team wins a match in is worth, plus an upset
+   * bonus when the contest has one, more is better. A match is one result, not round scores.
    */
   KNOCKOUT_ROUND_POINTS: {
     direction: 'HIGHER_IS_BETTER',
@@ -103,97 +105,97 @@ export function formatParticipantScore(definitionId: ParticipantScoringDefinitio
   return PARTICIPANT_SCORING_DEFINITIONS[definitionId].format(value);
 }
 
-/** The most places a finish-position points table may score. */
-export const FINISH_POSITION_POINTS_TABLE_MAX_PLACES = 50;
+/**
+ * The limits of each setting a commissioner may change (#2018), one place for the server's checks
+ * and for what the API tells a form: the web holds no scoring numbers of its own.
+ */
+export const CONTEST_SCORING_BOUNDS = {
+  unplayedRoundToPar: { min: 0, max: 20 },
+  finishPlaces: { min: 1, max: 50 },
+  placePoints: { min: 0, max: 1000 },
+  didNotFinishPoints: { min: 0, max: 1000 },
+  pointsPerWin: { min: 1, max: 1000 },
+  // 4 covers every real rule, and keeps the largest bracket total within a stored score's int4.
+  roundMultiplier: { min: 1, max: 4 },
+  upsetBonusPerSeed: { min: 0, max: 100 },
+} as const satisfies Record<string, { min: number; max: number }>;
+
+/** The scoring bounds as plain data, a copy a response can carry. */
+export function contestScoringBounds(): { [Setting in keyof typeof CONTEST_SCORING_BOUNDS]: { min: number; max: number } } {
+  return {
+    unplayedRoundToPar: { ...CONTEST_SCORING_BOUNDS.unplayedRoundToPar },
+    finishPlaces: { ...CONTEST_SCORING_BOUNDS.finishPlaces },
+    placePoints: { ...CONTEST_SCORING_BOUNDS.placePoints },
+    didNotFinishPoints: { ...CONTEST_SCORING_BOUNDS.didNotFinishPoints },
+    pointsPerWin: { ...CONTEST_SCORING_BOUNDS.pointsPerWin },
+    roundMultiplier: { ...CONTEST_SCORING_BOUNDS.roundMultiplier },
+    upsetBonusPerSeed: { ...CONTEST_SCORING_BOUNDS.upsetBonusPerSeed },
+  };
+}
+
+const bounded = (bounds: { min: number; max: number }) => z.number().int().min(bounds.min).max(bounds.max);
+
+/** The points one finishing place scores (#2018): place 1 is the winner. */
+const FinishPlacePointsSchema = z.object({
+  place: bounded({ min: 1, max: CONTEST_SCORING_BOUNDS.finishPlaces.max }).describe('The finishing place, 1 the winner.'),
+  points: bounded(CONTEST_SCORING_BOUNDS.placePoints).describe('What that place scores.'),
+}).describe('The points one finishing place scores.');
+export type FinishPlacePoints = z.infer<typeof FinishPlacePointsSchema>;
 
 /**
- * A finish-position contest's settings (#622, plans/racing-sports.md Q9.1): `pointsTable[0]` is
- * what first place scores, `pointsTable[1]` second, and so on; a place beyond the table scores 0.
+ * A finish-position contest's settings (#622, #2018): what each place scores, places 1 to n each
+ * once, a better place never scoring fewer points than a worse one; a place beyond them scores 0.
  * A runner that did not finish, was disqualified or did not start scores `didNotFinishPoints`.
- * A better place never scores fewer points than a worse one.
  */
 export const FinishPositionPointsSettingsSchema = z.object({
-  pointsTable: z.array(z.number().int().min(0))
-    .min(1)
-    .max(FINISH_POSITION_POINTS_TABLE_MAX_PLACES)
+  places: z.array(FinishPlacePointsSchema)
+    .min(CONTEST_SCORING_BOUNDS.finishPlaces.min)
+    .max(CONTEST_SCORING_BOUNDS.finishPlaces.max)
     .refine(
-      (table) => table.every((points, index) => index === 0 || points <= table[index - 1]),
+      (places) => places.every((row, index) => row.place === index + 1),
+      { error: 'The places must be 1, 2, 3 and so on, each once, in order.' },
+    )
+    .refine(
+      (places) => places.every((row, index) => index === 0 || row.points <= places[index - 1].points),
       { error: 'A better finishing place cannot score fewer points than a worse one.' },
     )
-    .describe(`Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most ${FINISH_POSITION_POINTS_TABLE_MAX_PLACES} places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].`),
-  // Required rather than defaulted: the settings travel inside a discriminated union, where a
-  // JSON Schema default is not applied, and a template states its 0 like every other value.
-  didNotFinishPoints: z.number().int().min(0)
+    .describe(`What each finishing place scores, place 1 first and each place once, at most ${CONTEST_SCORING_BOUNDS.finishPlaces.max} places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.`),
+  didNotFinishPoints: bounded(CONTEST_SCORING_BOUNDS.didNotFinishPoints)
     .describe('What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.'),
-}).describe('Finish-position points settings: the contest\'s points table and its "did not finish" value.');
+}).describe('Finish-position points settings: what each place scores and the "did not finish" value.');
 export type FinishPositionPointsSettings = z.infer<typeof FinishPositionPointsSettingsSchema>;
 
-/** The most rounds a knockout round-points table may score: a 128-place draw plays seven, the NFL four. */
-const KNOCKOUT_ROUND_VALUES_MAX_ROUNDS = 8;
-
-/** How a knockout win over a better seed earns more (plans/knockout-and-pickem-design.md §3.2). */
-export const UpsetBonusRule = {
-  NONE: 'NONE',
-  /** The winner's seed minus the loser's, times the multiplier, when the winner is the worse seed. */
-  SEED_DIFFERENCE: 'SEED_DIFFERENCE',
-} as const;
-export type UpsetBonusRule = (typeof UpsetBonusRule)[keyof typeof UpsetBonusRule];
-
-// The arm with a field of its own goes first: request validation tries the OpenAPI anyOf in order
-// and strips a field the arm does not declare, so a NONE arm tried first would drop `multiplier`.
-export const UpsetBonusSchema = z.discriminatedUnion('rule', [
-  z.object({
-    rule: z.literal(UpsetBonusRule.SEED_DIFFERENCE),
-    multiplier: z.number().int().min(1).describe('What each seed of difference is worth. 1 is the usual rule; 2 doubles the bonus.'),
-  }),
-  z.object({ rule: z.literal(UpsetBonusRule.NONE) }),
-]).describe('The upset bonus: none, or the seed difference times a multiplier when a worse seed (a higher number) beats a better one. No bonus for equal seeds or when the better seed wins. An unseeded team counts as the field\'s worst seed.');
-export type UpsetBonus = z.infer<typeof UpsetBonusSchema>;
-
 /**
- * A knockout contest's settings (#699, plans/knockout-and-pickem-design.md §3.2): `roundValues[0]`
- * is what a round-1 win scores, `roundValues[1]` a round-2 win, and so on, one value per round of
- * the event (contest setup refuses a table of another length). A bye counts as a win (#2170): a
- * team placed straight into a later round scores the value of each round it skipped once that
- * round is decided, with no upset bonus.
+ * A knockout contest's settings (#699, #2018): a win in the contest's round n, n counting the
+ * rounds it covers in play order, scores `pointsPerWin × roundMultiplier^(n−1)`; a win by a worse
+ * seed adds `upsetBonusPerSeed` for each seed of difference. A bye counts as a win (#2170): a team
+ * placed straight into a later round scores each skipped round once that round is decided, with
+ * no upset bonus.
  */
 export const KnockoutRoundPointsSettingsSchema = z.object({
-  roundValues: z.array(z.number().int().min(0))
-    .min(1)
-    .max(KNOCKOUT_ROUND_VALUES_MAX_ROUNDS)
-    .describe(`Points for a win in each round, round 1 first, one value per round of the event (at most ${KNOCKOUT_ROUND_VALUES_MAX_ROUNDS}). Doubling for a six-round bracket is [1, 2, 4, 8, 16, 32]. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus.`),
-  upsetBonus: UpsetBonusSchema,
-}).describe('Knockout round-points settings: the value of a win in each round and the upset bonus.');
+  pointsPerWin: bounded(CONTEST_SCORING_BOUNDS.pointsPerWin)
+    .describe('What a win in the contest\'s first covered round scores.'),
+  roundMultiplier: bounded(CONTEST_SCORING_BOUNDS.roundMultiplier)
+    .describe('What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.'),
+  upsetBonusPerSeed: bounded(CONTEST_SCORING_BOUNDS.upsetBonusPerSeed)
+    .describe('What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field\'s worst seed.'),
+}).describe('Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.');
 export type KnockoutRoundPointsSettings = z.infer<typeof KnockoutRoundPointsSettingsSchema>;
 
-/** The most strokes over par an unplayed golf round may score. */
-const UNPLAYED_ROUND_TO_PAR_MAX = 20;
-
 /**
- * A golf to-par contest's settings: what each round a golfer did not play (a missed cut, a
- * withdrawal, no score once the field moved past it) adds to their contest to-par. A fixed number
- * against par, never read off a course's par: +8 is the usual rule, an 80 on a par 72.
+ * A to-par contest's settings: what each round a golfer did not play (a missed cut, a withdrawal,
+ * no score once the field moved past it) adds to their contest to-par. A fixed number against
+ * par, never read off a course's par: +8 is the usual rule, an 80 on a par 72.
  */
-const GolfRelativeToParTotalSettingsSchema = z.object({
-  // Required rather than defaulted, like every other setting: the settings travel inside a
-  // discriminated union, where a JSON Schema default is not applied.
-  unplayedRoundToPar: z.number().int().min(0).max(UNPLAYED_ROUND_TO_PAR_MAX)
-    .describe(`What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to ${UNPLAYED_ROUND_TO_PAR_MAX}. 8 is the usual rule.`),
-}).describe('Golf to-par total settings: what an unplayed round scores against par.');
+const StrokesToParTotalSettingsSchema = z.object({
+  unplayedRoundToPar: bounded(CONTEST_SCORING_BOUNDS.unplayedRoundToPar)
+    .describe(`What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, ${CONTEST_SCORING_BOUNDS.unplayedRoundToPar.min} to ${CONTEST_SCORING_BOUNDS.unplayedRoundToPar.max}. 8 is the usual rule.`),
+}).describe('To-par total settings: what an unplayed round scores against par.');
+export type StrokesToParTotalSettings = z.infer<typeof StrokesToParTotalSettingsSchema>;
 
-/**
- * What a contest may set for its scoring definition: the Zod schema of a participant scoring
- * rule's `config` column, keyed by the definition id. Exhaustive over the definition ids, so a
- * definition added above fails the build until its settings are declared, even when it takes
- * none. The column is written through these types and read back through these schemas
- * (`parseContestScoringSettings`), so it is typed on both sides.
- *
- * Golf's to-par total takes what an unplayed round scores. Its schema strips unknown keys rather
- * than refusing them, because rules written before the settings were typed can still carry the
- * retired `cutRule`/`playoffHandling` keys, which never changed a score.
- */
+/** Each participant scoring definition's settings schema; exhaustive, so a new definition declares its settings. */
 export const PARTICIPANT_SCORING_SETTINGS_SCHEMAS = {
-  GOLF_RELATIVE_TO_PAR_TOTAL: GolfRelativeToParTotalSettingsSchema,
+  STROKES_TO_PAR_TOTAL: StrokesToParTotalSettingsSchema,
   FINISH_POSITION_POINTS: FinishPositionPointsSettingsSchema,
   KNOCKOUT_ROUND_POINTS: KnockoutRoundPointsSettingsSchema,
 } as const satisfies Record<ParticipantScoringDefinitionId, z.ZodType>;
@@ -204,35 +206,32 @@ export type ParticipantScoringSettings<Id extends ParticipantScoringDefinitionId
 >;
 
 /**
- * A contest's scoring definition with the settings it was configured with: a participant
- * scoring rule's definition id and `config`, correlated, so a scoring family narrows on
- * `participantScoringDefinitionId` to read its own settings.
+ * A participant-scored contest's definition with its settings, correlated, so a scoring family
+ * narrows on `scoringDefinition` to read its own settings: what a commissioner sends, a template
+ * presets, and a roster or bracket contest stores.
  */
 export type ContestScoringSettings = {
   [Id in ParticipantScoringDefinitionId]: {
-    participantScoringDefinitionId: Id;
-    config: ParticipantScoringSettings<Id>;
+    scoringDefinition: Id;
+    settings: ParticipantScoringSettings<Id>;
   };
 }[ParticipantScoringDefinitionId];
 
-/**
- * A contest's scoring definition and settings as one schema, discriminated by the definition id:
- * what a commissioner sends and a template presets. Its parse is `ContestScoringSettings`.
- */
-export const ContestScoringSettingsSchema = z.discriminatedUnion('participantScoringDefinitionId', [
+/** `ContestScoringSettings` as one schema, discriminated by the definition. */
+export const ContestScoringSettingsSchema = z.discriminatedUnion('scoringDefinition', [
   z.object({
-    participantScoringDefinitionId: z.literal('GOLF_RELATIVE_TO_PAR_TOTAL'),
-    config: PARTICIPANT_SCORING_SETTINGS_SCHEMAS.GOLF_RELATIVE_TO_PAR_TOTAL,
+    scoringDefinition: z.literal(ScoringDefinition.STROKES_TO_PAR_TOTAL),
+    settings: StrokesToParTotalSettingsSchema,
   }),
   z.object({
-    participantScoringDefinitionId: z.literal('FINISH_POSITION_POINTS'),
-    config: PARTICIPANT_SCORING_SETTINGS_SCHEMAS.FINISH_POSITION_POINTS,
+    scoringDefinition: z.literal(ScoringDefinition.FINISH_POSITION_POINTS),
+    settings: FinishPositionPointsSettingsSchema,
   }),
   z.object({
-    participantScoringDefinitionId: z.literal('KNOCKOUT_ROUND_POINTS'),
-    config: PARTICIPANT_SCORING_SETTINGS_SCHEMAS.KNOCKOUT_ROUND_POINTS,
+    scoringDefinition: z.literal(ScoringDefinition.KNOCKOUT_ROUND_POINTS),
+    settings: KnockoutRoundPointsSettingsSchema,
   }),
-]).describe("A contest's participant scoring definition with its settings. The definition must be one the event's sport offers; omitted, the contest takes its template's preset or its sport's default.");
+]).describe("A contest's participant scoring definition with its settings. The definition must be the one the contest's setup scores by; omitted, the contest takes its setup's settings.");
 
 type SameType<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 // Compile-time proof that the schema above and `ContestScoringSettings` admit the same values: a
@@ -240,33 +239,66 @@ type SameType<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
 export type SettingsSchemaMatchesType = AssertTrue<SameType<ContestScoringSettings, z.infer<typeof ContestScoringSettingsSchema>>>;
 
 /**
- * A stored rule's definition id and config, read back. A row can name a definition the registry
- * no longer has (`DEFINITION_UNKNOWN`) or hold a config its definition's schema refuses
- * (`SETTINGS_INVALID`); either reads as a failed parse, never as a guessed value.
+ * A pick'em's settings (#720, #2018): what a correct pick scores (times its confidence in a
+ * confidence pool), and what a correct pick names, the game's winner or the team that covers its
+ * spread. A pick'em has no round multiplier: no stored order numbers its weeks.
  */
-export type ContestScoringSettingsParse =
-  | { success: true; data: ContestScoringSettings }
-  | {
-    success: false;
-    reason: 'DEFINITION_UNKNOWN' | 'SETTINGS_INVALID';
-    /** The definition id as stored. */
-    participantScoringDefinitionId: string;
-  };
+export const CorrectPickSettingsSchema = z.object({
+  pointsPerWin: bounded(CONTEST_SCORING_BOUNDS.pointsPerWin)
+    .describe('What a correct pick scores; in a confidence pool, times the pick\'s confidence.'),
+  pickBasis: z.enum(GamePickBasis)
+    .describe('STRAIGHT_UP: a pick names the game\'s winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).'),
+}).describe('Pick\'em settings: what a correct pick scores and what it names.');
+export type CorrectPickSettings = z.infer<typeof CorrectPickSettingsSchema>;
 
-/** Reads a stored rule's definition id and `config` through the definition's settings schema. */
-export function parseContestScoringSettings(
-  participantScoringDefinitionId: string,
-  config: unknown,
-): ContestScoringSettingsParse {
-  const id = ParticipantScoringDefinitionIdSchema.safeParse(participantScoringDefinitionId);
-  if (!id.success) {
-    return { success: false, reason: 'DEFINITION_UNKNOWN', participantScoringDefinitionId };
-  }
-  // Parsed as one value so the definition id and its settings stay correlated.
-  const settings = ContestScoringSettingsSchema.safeParse({ participantScoringDefinitionId: id.data, config });
-  return settings.success
-    ? { success: true, data: settings.data }
-    : { success: false, reason: 'SETTINGS_INVALID', participantScoringDefinitionId };
+/** A pick'em's scoring: correct picks, with its settings. */
+const PickEmScoringSchema = z.object({
+  scoringDefinition: z.literal(ScoringDefinition.CORRECT_PICK),
+  settings: CorrectPickSettingsSchema,
+}).describe('A pick\'em\'s scoring: correct picks, with what one scores and names.');
+export type PickEmScoring = z.infer<typeof PickEmScoringSchema>;
+
+/**
+ * Scoring a commissioner may send (#2018): a participant-scored contest's settings or a pick'em's.
+ * Its definition must be the contest's setup's.
+ */
+export const ContestScoringRequestSchema = z.discriminatedUnion('scoringDefinition', [
+  ...ContestScoringSettingsSchema.options,
+  PickEmScoringSchema,
+]).describe("A contest's scoring definition with its settings: a participant-scored contest's, or a pick'em's. The definition must be the one the contest's setup scores by; omitted, the contest takes its setup's settings.");
+export type ContestScoringRequest = z.infer<typeof ContestScoringRequestSchema>;
+
+/**
+ * How a contest or template scores (#2018): a participant-scored definition with its settings; a
+ * prediction's correct pick, with a pick'em's settings, or none for a survivor, which scores
+ * survival, not points; or a squares box's period win, which takes no settings.
+ */
+export type ContestScoring =
+  | ContestScoringSettings
+  | { scoringDefinition: typeof ScoringDefinition.CORRECT_PICK; settings: CorrectPickSettings | null }
+  | { scoringDefinition: typeof ScoringDefinition.SQUARES_PERIOD_WIN };
+
+/** Whether a contest's scoring is a pick'em's: correct picks with settings. */
+export function isPickEmScoring(scoring: ContestScoring): scoring is PickEmScoring {
+  return scoring.scoringDefinition === ScoringDefinition.CORRECT_PICK && scoring.settings !== null;
+}
+
+/**
+ * Whether a contest's game picks count against the spread or straight up (#720, #2018): its
+ * pick'em settings' pick basis; every other contest's picks are straight up.
+ */
+export function contestPickBasis(scoring: ContestScoring): GamePickBasis {
+  return isPickEmScoring(scoring) ? scoring.settings.pickBasis : GamePickBasis.STRAIGHT_UP;
+}
+
+/** Whether a contest's scoring scores each participant an entry picks, with settings. */
+export function isParticipantScoring(scoring: ContestScoring): scoring is ContestScoringSettings {
+  return scoring.scoringDefinition !== ScoringDefinition.CORRECT_PICK && scoring.scoringDefinition !== ScoringDefinition.SQUARES_PERIOD_WIN;
+}
+
+/** What a knockout win in the contest's round `n` (1 its first covered round) scores, before any upset bonus. */
+export function knockoutRoundPoints(settings: KnockoutRoundPointsSettings, roundNumber: number): number {
+  return settings.pointsPerWin * settings.roundMultiplier ** (roundNumber - 1);
 }
 
 /**

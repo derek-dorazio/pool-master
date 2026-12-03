@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Prisma } from '@prisma/client';
-import { Sport, type Contest } from '@poolmaster/shared/domain';
+import { Sport, type Contest, type ContestScoring } from '@poolmaster/shared/domain';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import type { ContestSettlementService, ContestSettlementSummary } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import {
@@ -27,7 +26,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { sportRowKeys } from '../../support/sport-rows';
 import { oneEventSlotId } from '../../support/test-slots';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate, standingSlotOfEventRow } from '../../support/contest-rows';
-import { templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { CORRECT_PICK_SCORING, TEST_SCORING, newScoringConfigurationId } from '../../support/scoring-configuration';
 
 /** When the fixtures' events end, and their contests settle. */
 const EVENT_END = new Date('2026-05-31T22:00:00.000Z');
@@ -152,13 +151,13 @@ describe('pool-master-eux.6: schedule-driven Golf contest settlement', () => {
           contestType: 'TIERED',
         },
       }),
-      // #246: the golf fallback is gone, so a configuration without a scoring rule is
-      // skipped rather than settled under an assumed direction.
+      // #246: a roster contest whose scoring scores no participant is skipped rather than
+      // settled under an assumed direction.
       createSettlementContest({
         leagueId: league.id,
         sportEventId: event.id,
         name: `No Rule Settlement ${suffix}`,
-        withScoringRule: false,
+        scoring: CORRECT_PICK_SCORING,
       }),
     ]);
     const directEntries = await createSettlementEntries({
@@ -188,11 +187,22 @@ describe('pool-master-eux.6: schedule-driven Golf contest settlement', () => {
     expect(statuses.find((contest) => contest.id === directContest.id)?.endsAt)
       .toEqual(new Date('2026-05-31T22:00:00.000Z'));
     await expect(prisma.contestEntryStanding.count({ where: { contestId: noRuleContest.id } })).resolves.toBe(0);
+    // Each squad's finish in the contest, written by the championship's one writer under the
+    // contest's league and year; when it settled is the contest's own settled time (#2022).
+    await expect(prisma.contestSquadFinish.findMany({
+      where: { contestId: { in: [directContest.id, invalidContest.id, noRuleContest.id] } },
+      orderBy: { place: 'asc' },
+      select: { contestId: true, squadId: true, leagueId: true, championshipYear: true, place: true, tiedCount: true, rankedEntryCount: true },
+    })).resolves.toEqual([
+      { contestId: directContest.id, squadId: squadOne.id, leagueId: league.id, championshipYear: directContest.championshipYear, place: 1, tiedCount: 1, rankedEntryCount: 2 },
+      { contestId: directContest.id, squadId: squadTwo.id, leagueId: league.id, championshipYear: directContest.championshipYear, place: 2, tiedCount: 1, rankedEntryCount: 2 },
+    ]);
+    await expect(prisma.contest.findUniqueOrThrow({ where: { id: directContest.id }, select: { settledAt: true } })).resolves.toEqual({ settledAt: EVENT_END });
     await runner.drain();
     expect(told).toEqual([{
       contestId: directContest.id,
       final: {
-        scoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL',
+        scoringDefinitionId: 'STROKES_TO_PAR_TOTAL',
         entries: [
           { entryId: directEntries.winner.id, entryName: 'Winner', squadId: squadOne.id, squadName: squadOne.name, position: 1, displayPosition: '1', score: -9 },
           { entryId: directEntries.runnerUp.id, entryName: 'Runner Up', squadId: squadTwo.id, squadName: squadTwo.name, position: 2, displayPosition: '2', score: 1 },
@@ -323,33 +333,6 @@ describe('golf contest settlement — which contests settle', () => {
     await expect(prisma.contest.findUniqueOrThrow({ where: { id: active.id }, select: { status: true } }))
       .resolves.toEqual({ status: 'COMPLETED' });
     await expect(prisma.contestEntryStanding.count({ where: { contestId: draft.id } })).resolves.toBe(0);
-  });
-
-  it('scores each contest under its own scoring settings: one whose settings are not a settings object stays unsettled, while one beside it with retired keys settles', async () => {
-    const prisma = getPrisma();
-    const service = createContestSettlementService(getAppPrisma(), undefined, { domainEvents: testDomainEvents() });
-    const { league, event, suffix } = await seedCompletedEvent();
-    const invalidSettings = await createSettlementContest({
-      leagueId: league.id,
-      sportEventId: event.id,
-      name: `Invalid Settings ${suffix}`,
-      scoringRuleConfig: ['points'],
-    });
-    const retiredKeys = await createSettlementContest({
-      leagueId: league.id,
-      sportEventId: event.id,
-      name: `Retired Keys ${suffix}`,
-      scoringRuleConfig: { unplayedRoundToPar: 8, cutRule: { type: 'FIXED_SCORE', fixedScore: 80 }, playoffHandling: 'EXCLUDE_PLAYOFF_HOLES' },
-    });
-
-    const summaries = await settleEvent(service, event.id);
-
-    expect(outcomes(summaries)).toMatchObject({ [invalidSettings.id]: [false, 0], [retiredKeys.id]: [true, 0] });
-    await expect(prisma.contest.findUniqueOrThrow({ where: { id: invalidSettings.id }, select: { status: true } }))
-      .resolves.toEqual({ status: 'ACTIVE' });
-    await expect(prisma.contest.findUniqueOrThrow({ where: { id: retiredKeys.id }, select: { status: true } }))
-      .resolves.toEqual({ status: 'COMPLETED' });
-    await expect(prisma.contestEntryStanding.count({ where: { contestId: invalidSettings.id } })).resolves.toBe(0);
   });
 
   it('completes a contest without building its final results email, leaving that to a job that is retried when the email cannot be queued', async () => {
@@ -525,11 +508,10 @@ describe('golf contest settlement — unplayed rounds score 80 strokes', () => {
     });
     await prisma.contestConfiguration.create({
       data: {
-        scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
+        scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }),
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
         configJson: { contestType: 'TIERED', picksPerTier: 1, countedScores: 2 },
-        participantScoringRules: { create: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 1, config: { unplayedRoundToPar: 8 } } },
       },
     });
     const entry = await prisma.contestEntry.create({
@@ -611,9 +593,9 @@ async function createSettlementContest(input: {
   sportEventId: string;
   name: string;
   /** Every real configuration carries a scoring rule (#246); false builds one that does not. */
-  withScoringRule?: boolean;
   /** The rule's stored `config` column; the column's default (`{}`) when omitted. */
-  scoringRuleConfig?: Prisma.InputJsonValue;
+  /** How the contest scores; golf's total against par unless a test says otherwise. */
+  scoring?: ContestScoring;
   status?: 'DRAFT' | 'OPEN' | 'ACTIVE';
 }) {
   const prisma = getPrisma();
@@ -628,19 +610,10 @@ async function createSettlementContest(input: {
   });
   await prisma.contestConfiguration.create({
     data: {
-      scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
+      scoringConfigurationId: await newScoringConfigurationId(prisma, input.scoring ?? TEST_SCORING),
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
       configJson: { contestType: 'TIERED', picksPerTier: 1, countedScores: 2 },
-      ...(input.withScoringRule !== false && {
-        participantScoringRules: {
-          create: {
-            participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL',
-            sortOrder: 1,
-            config: input.scoringRuleConfig ?? { unplayedRoundToPar: 8 },
-          },
-        },
-      }),
     },
   });
   return contest;

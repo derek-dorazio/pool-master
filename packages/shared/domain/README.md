@@ -32,6 +32,7 @@ are covered by the `sports/` row, not one row each.
 | Matching a provider's games to Season slots | `slot-matching.ts` | `matchProviderSlots`, `placeSlotsByName` |
 | Which provider sessions are played as Rounds | `provider-sessions.ts` | `sessionRounds` |
 | Slot status from its matches, event status from its slots | `slot-status.ts` | `seasonSlotStatusOf`, `sportEventStatusOfSlots` |
+| Season competition status from its real slots, Season phase status from its competitions, a competition's champion from its FINAL | `season-competition-status.ts` | `seasonCompetitionStatusOf`, `seasonPhaseStatusOf`, `seasonChampionOf` |
 | A slot's tiebreaker game | `slot-tiebreaker.ts` | `chooseSlotTiebreakerGame` |
 | A contest tiebreaker: whether a guess is taken, the actual value, the distance and tie order, the guess as words | `contest-scoring.ts` | `tiebreakerGuessIssue`, `tiebreakerActual`, `winningScoreToPar`, `tiebreakerDistance`, `rankSortedStandings`, `formatTiebreakerGuess`; the kind and range are `ContestScoringTiebreaker` rows |
 | Event lifecycle transitions | `sport-event-lifecycle.ts` | `isDeclaredSportEventTransition` |
@@ -56,7 +57,7 @@ are covered by the `sports/` row, not one row each.
 | A player's rating | `player-rating.ts` | `playerRating` |
 | Contest rules per contest type, and their limits | `contest-rules.ts` | `ContestRulesSchema`, `survivorLivesOf` |
 | Contest rules in words (app and email alike) | `contest-rules-text.ts` | `formatContestRules` |
-| Contest scoring settings, score order and ranking | `contest-scoring.ts` | `parseContestScoringSettings`, `compareScores`, `rankSortedScores` |
+| Contest scoring settings, score order and ranking | `contest-scoring.ts` | `knockoutRoundPoints`, `isParticipantScoring`, `contestScoringBounds`, `compareScores`, `rankSortedScores` |
 | Which contest formats fit a league and an event | `contest-validity.ts` | `isContestFormatValidForEvent`, `contestFormatForContestType` |
 | A template's coverage and the slots a contest covers | `template-coverage.ts` | `resolveCoveredSeasonSlots`, `templateCoverageProblem`, `isWeekEvent` |
 | A contest's events and an entry's status per slot | `contest-events.ts` | `contestEntrySlotStatus`, `hasSubmittedAnySlot` |
@@ -65,7 +66,9 @@ are covered by the `sports/` row, not one row each.
 | Contests on one event (root admin) | `sport-event-contests.ts` | |
 | Squares grid, scoring moments and winners | `squares.ts` | `squaresWinners` |
 | Cup and championship points | `cup-points.ts` | `cupFinishPoints`, `rankCupTallies` |
+| Whether a place is shared (`tied`), on a ranked tally or on any board's rows | `cup-points.ts` | `markSharedPlaces`, over every placed row (`rankTallies` marks through it); screens and emails read `tied`, never a "T" in the display position (#2022) |
 | The league championship tally | `championship.ts` | `tallyChampionship` |
+| Medals (1sts, 2nds, 3rds, top tens) over any finishes | `championship.ts` | `medalsOf`; the tally, the squad page and the year review all read it (#2022) |
 | A league's championship years | `championship-calendar.ts` | `championshipCalendar`; never the clock |
 | League plan limits | `league-plans.ts` | `findFallingPlanLimit` |
 | Providers, their adapters and synced events | `providers.ts` | `isProviderSyncedEvent`, `eventSyncKindsOf` |
@@ -90,7 +93,8 @@ A fact the database stores is written by one service; every other caller goes th
 |---|---|
 | `SportEvent.status` | `EventLifecycleService` (`events/event-lifecycle-service.ts`) |
 | `Contest.status` | `ContestLifecycle` (`contests/contest-lifecycle.ts`) |
-| Season slot status and dates, Season competition status | `SlotStatusService` (`events/slot-status-service.ts`) |
+| Season slot status and dates | `SlotStatusService` (`events/slot-status-service.ts`) |
+| Season competition and phase status, a competition's champion | `SeasonCompetitionStatusService` (`events/season-competition-status-service.ts`) |
 | A slot's tiebreaker game | `SlotTiebreakerService` (`events/slot-tiebreaker-service.ts`) |
 | Season bracket seats | `BracketSeatService` (`events/bracket-seat-service.ts`) |
 | A seated event's playoff seeds (read from its Season seats; a field row holds none) | `readSeatSeeds` (`packages/core-api/src/adapters/seat-seeds.ts`), which every field read and the League page's event facts call |

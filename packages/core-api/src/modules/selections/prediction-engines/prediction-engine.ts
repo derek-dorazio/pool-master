@@ -10,7 +10,7 @@
  */
 
 import type {
-  ContestScoringSettings,
+  ContestScoring,
   ContestRules,
   PredictionContestType,
   SportEventRoundMatch,
@@ -167,7 +167,8 @@ export interface PredictionEngine {
     seedOf: ReadonlyMap<string, number | null>;
     withdrawn: ReadonlySet<string>;
     fedSeats: readonly FedSeat[];
-    scoring: ContestScoringSettings | null;
+    /** The contest's scoring: a bracket's knockout points, a pick'em's correct-pick settings. */
+    scoring: ContestScoring | null;
   }): PicksScore | null;
 
   /** Everything that stops the week being submitted, empty when it may be. */

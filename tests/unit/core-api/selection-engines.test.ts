@@ -1,3 +1,4 @@
+import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { ContestType } from '@poolmaster/shared/domain';
 import type { ContestConfiguration } from '@poolmaster/shared/domain';
 import { budgetPickSelectionEngine } from '../../../packages/core-api/src/modules/selections/selection-engines/budget-pick';
@@ -38,6 +39,7 @@ function configuration(overrides: Partial<ContestConfiguration> = {}): ContestCo
     id: 'config-1',
     templateId: 'template-1',
     tiebreaker: null,
+    scoring: TEST_SCORING,
     contestId: 'contest-1',
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),

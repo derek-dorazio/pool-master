@@ -1,10 +1,11 @@
 import { Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { wnbaGameListSchema, wnbaTeamListSchema, type WnbaGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-contract';
-import { isWnbaFranchise, toWnbaPlayoffGame, toWnbaPlayoffTeam, WNBA_PLAYOFFS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-mapping';
+import { isWnbaFranchise, toWnbaPlayoffGame, toWnbaPlayoffTeam } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-mapping';
 import { toPlayoffSeriesGames } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
 import { toPlayoffsEvent } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
+import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 
 /** The row at `index`; a fixture without one is a broken fixture. */
 function rowAt<Row>(rows: readonly Row[], index: number): Row {
@@ -28,12 +29,8 @@ const playoffFinal = rowAt(partial, 1);
 const aces = rowAt(wnbaTeamListSchema.parse(readBalldontlieFixture('wnba', 'teams.json')).data, 2);
 
 describe('WNBA playoffs league', () => {
-  it('is basketball\'s WNBA playoffs, read from the vendor\'s WNBA endpoints', () => {
-    expect(WNBA_PLAYOFFS).toMatchObject({ key: 'wnba', sport: Sport.BASKETBALL });
-  });
-
   it('groups a real postseason\'s games into its 7 series, one per pair of teams, with no round counted from them', () => {
-    const series = toPlayoffSeriesGames(season2025.map(toWnbaPlayoffGame).filter((game) => game.postseason));
+    const series = toPlayoffSeriesGames(season2025.map((game) => toWnbaPlayoffGame(game, BALLDONTLIE_PATHS.wnba.games)).filter((game) => game.postseason));
 
     expect(series).toHaveLength(7);
   });
@@ -65,12 +62,12 @@ describe('isWnbaFranchise', () => {
 
 describe('toWnbaPlayoffGame', () => {
   it('reads whether a game is a playoff game from its postseason flag', () => {
-    expect(toWnbaPlayoffGame(playoffFinal).postseason).toBe(true);
-    expect(toWnbaPlayoffGame(regularSeason).postseason).toBe(false);
+    expect(toWnbaPlayoffGame(playoffFinal, BALLDONTLIE_PATHS.wnba.games).postseason).toBe(true);
+    expect(toWnbaPlayoffGame(regularSeason, BALLDONTLIE_PATHS.wnba.games).postseason).toBe(false);
   });
 
   it('places a game at its tip-off and reads its season, teams, state and score', () => {
-    expect(toWnbaPlayoffGame(playoffFinal)).toMatchObject({
+    expect(toWnbaPlayoffGame(playoffFinal, BALLDONTLIE_PATHS.wnba.games)).toMatchObject({
       id: 4262001,
       season: 2026,
       start: Date.parse('2026-09-13T19:00:00.000Z'),
@@ -83,19 +80,18 @@ describe('toWnbaPlayoffGame', () => {
   });
 
   it('reads a game the vendor sends with no score as no score', () => {
-    expect(toWnbaPlayoffGame(without(without(playoffFinal, 'home_score'), 'away_score'))).toMatchObject({ homeScore: null, awayScore: null });
+    expect(toWnbaPlayoffGame(without(without(playoffFinal, 'home_score'), 'away_score'), BALLDONTLIE_PATHS.wnba.games)).toMatchObject({ homeScore: null, awayScore: null });
   });
 
   it.each(['id', 'season', 'postseason', 'date', 'home_team', 'visitor_team'] as const)('refuses a game with no %s, naming it', (field) => {
     const row = field === 'id' ? 'game (no id)' : 'game 4262001';
-    expect(() => toWnbaPlayoffGame(without(playoffFinal, field))).toThrow(new BalldontlieContractError('/wnba/v1/games', [`${row} has no ${field}`]));
+    expect(() => toWnbaPlayoffGame(without(playoffFinal, field), BALLDONTLIE_PATHS.wnba.games)).toThrow(new BalldontlieContractError('/wnba/v1/games', [`${row} has no ${field}`]));
   });
 
   it('makes a full playoffs, eight teams to Finals won four games to none, an event of 2025', () => {
-    const event = toPlayoffsEvent(WNBA_PLAYOFFS, '2025', { series: season2025.map(toWnbaPlayoffGame).filter((game) => game.postseason), playIn: [] });
+    const event = toPlayoffsEvent(Sport.BASKETBALL, '2025', { series: season2025.map((game) => toWnbaPlayoffGame(game, BALLDONTLIE_PATHS.wnba.games)).filter((game) => game.postseason), playIn: [] });
     expect(event).toMatchObject({
       externalId: '2025',
-      name: 'WNBA Playoffs',
       sport: Sport.BASKETBALL,
       startDate: new Date('2025-09-14T23:30:00.000Z'),
       endDate: new Date('2025-10-09T23:30:00.000Z'),

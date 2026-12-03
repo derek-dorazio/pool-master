@@ -12,7 +12,6 @@
   "export:registry.ts:SPORT_DEFINITIONS",
   "export:registry.ts:SUPPORTED_SPORTS",
   "export:registry.ts:getSportDefinition",
-  "export:registry.ts:sportAllowsContestType",
   "export:round-label.ts:seriesWinsNeeded",
   "export:running.ts:runningSportDefinition",
   "export:scoring-family.ts:ScoringFamily",
@@ -29,7 +28,5 @@
   "export:sport-vocabulary.ts:sportVocabulary",
   "export:tennis.ts:tennisSportDefinition",
   "field:name",
-  "field:scoringDefinitions",
-  "field:contestTypes",
   "field:sport"
 ]

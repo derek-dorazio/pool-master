@@ -8,6 +8,7 @@ import type { ContestEntryWithSquad } from '@poolmaster/shared/db';
 import {
   ContestType,
   SeasonSlotStatus,
+  isPickEmScoring,
   contestEntrySlotTiebreaker,
   tiebreakerActual,
   standingPicks,
@@ -61,8 +62,9 @@ export interface PickEmScoring extends GamePickScoring {
 }
 
 /**
- * How the contest scores its picks, read from its stored rules: its mode, and whether against
- * the spread (#720); and its tiebreaker, which orders entries tied on a week's points (#368).
+ * How the contest scores its picks: its mode, from its stored rules; whether against the spread
+ * (#720) and what a correct pick is worth, from its scoring settings (#2018); and its tiebreaker,
+ * which orders entries tied on a week's points (#368).
  */
 export async function loadPickEmScoring(
   deps: Pick<PickEmStandingsReadDeps, 'configurations'>,
@@ -70,10 +72,11 @@ export async function loadPickEmScoring(
 ): Promise<PickEmScoring> {
   const configuration = await deps.configurations.findByContest(contestId);
   const rules = configuration?.configJson;
-  if (configuration === null || rules?.contestType !== ContestType.PICK_EM) {
+  if (configuration === null || rules?.contestType !== ContestType.PICK_EM || !isPickEmScoring(configuration.scoring)) {
     throw new PickEmRulesMissingError(contestId);
   }
-  return { mode: rules.mode, againstTheSpread: rules.againstTheSpread, tiebreaker: configuration.tiebreaker };
+  const { pickBasis, pointsPerWin } = configuration.scoring.settings;
+  return { mode: rules.mode, pickBasis, pointsPerWin, tiebreaker: configuration.tiebreaker };
 }
 
 /** The week's games as they count (#743, #762): what both the week's standings and the season leaderboard read. */

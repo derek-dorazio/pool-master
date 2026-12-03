@@ -166,6 +166,7 @@ export function ManageContestPage() {
     tierCount,
     sportVocabulary(event.sport).participant,
     managedContest.salaryCap,
+    managedContest.scoring,
   );
   const eventLabel = event.venue ? `${event.name} · ${event.venue}` : event.name;
   const isMultiEvent = contest.sportEvents.length > 1;
@@ -194,6 +195,7 @@ export function ManageContestPage() {
         event={event}
         leagueCode={leagueCode}
         teamCount={activeTeamCount}
+        scoring={managedContest.scoring}
         tiebreaker={managedContest.tiebreaker}
         tierCount={tierCount}
       />

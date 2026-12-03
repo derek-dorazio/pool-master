@@ -1,4 +1,4 @@
-import type { ChampionshipCalendarInput, CupWeight, LeagueYearFinish, LeagueYearReview, ContestType } from '../domain';
+import type { ChampionshipCalendarInput, ContestSquadFinish, CupWeight, LeagueYearReview, ContestType, SettledContestSquadFinish } from '../domain';
 
 /** A contest that went final, as a year's contest list names it (#837). */
 export interface FinalContest {
@@ -44,20 +44,21 @@ export interface SeriesContest {
   games: { count: number; roundCount: number; sendingWinnerOn: number };
 }
 
-/** The league championship's finishes, written at settlement and read by year (#863). */
+/** Each squad's finish in a settled contest (#863, #2022), written at settlement and read by league and year. */
 export interface ChampionshipRepository {
-  /** Writes a settled contest's finishes; one already written for its contest and squad is kept. Answers how many it wrote. */
-  recordFinishes(finishes: readonly LeagueYearFinish[]): Promise<number>;
+  /** Writes a contest's finishes as it first settles; one already written for its contest and squad is kept. Answers how many it wrote. */
+  insertContestFinishes(finishes: readonly ContestSquadFinish[]): Promise<number>;
   /**
    * Replaces a re-settled contest's finishes with these (18.B), all or none: its squads placed
-   * again, one no longer placed gone. Each keeps the time the contest first settled. Answers how
-   * many it wrote; `settledAt` dates them when the contest had none.
+   * again, one no longer placed gone. Answers how many it wrote.
    */
-  replaceContestFinishes(contestId: string, finishes: readonly Omit<LeagueYearFinish, 'settledAt'>[], settledAt: Date): Promise<number>;
-  /** Every finish of the league, of every year. */
-  findByLeague(leagueId: string): Promise<LeagueYearFinish[]>;
-  /** The league's finishes of one year; with `settledSince`, only those settled at or after it (#1782). */
-  findByLeagueYear(leagueId: string, year: number, settledSince?: Date): Promise<LeagueYearFinish[]>;
+  replaceContestFinishes(contestId: string, finishes: readonly ContestSquadFinish[]): Promise<number>;
+  /** Every finish of the league, of every year, in the order their contests settled. */
+  findByLeague(leagueId: string): Promise<SettledContestSquadFinish[]>;
+  /** The league's finishes of one championship year; with `settledSince`, only those whose contest settled at or after it (#1782). */
+  findByLeagueYear(leagueId: string, championshipYear: number, settledSince?: Date): Promise<SettledContestSquadFinish[]>;
+  /** The places of every finish the squad has in the league, counted or not (#2022: its all-time medals). */
+  findSquadPlaces(leagueId: string, squadId: string): Promise<number[]>;
   /** Whether the league has a counted finish in the year. */
   hasCountedFinish(leagueId: string, year: number): Promise<boolean>;
   /** The league's open and live contests that will count once final, by their championship year (#2021). */
@@ -88,10 +89,12 @@ export interface ChampionshipYearState {
   /** Of those, the ones not yet final. */
   unfinishedContestCount: number;
   /**
-   * The year's Season slots still to finish, in the sport leagues of those contests: a test slot
-   * only when one of those contests covers it, since a Season's real slots are what end it.
+   * The year's Season phases not yet COMPLETED, in the sport leagues of those contests (#2158): only
+   * phases with a real Season slot, since a phase with none has nothing to play. A phase's status is
+   * its competitions', and theirs their real slots' (`seasonCompetitionStatusOf`), so a test slot
+   * never holds a year open; a contest covering one holds it until the contest is final.
    */
-  unfinishedSeasonSlotCount: number;
+  unfinishedSeasonPhaseCount: number;
 }
 
 /** A league and one of its championship years. */
@@ -107,8 +110,8 @@ export interface LeagueChampionshipYearRepository {
   readYearState(key: LeagueChampionshipYearKey, now: Date): Promise<ChampionshipYearState>;
   /**
    * What the league's championship calendar is read from: its counted contests by year (drafts
-   * that can never open aside), its closed years, the slots still to finish in its open years (as
-   * `readYearState` counts them) and the current Season year of every active sport league, not
+   * that can never open aside), its closed years, the slots still to finish in its open years (the
+   * ones whose phases hold the year open in `readYearState`) and the current Season year of every active sport league, not
    * only the league's own: a league with no contests has none of its own.
    */
   readCalendarInput(leagueId: string, now: Date): Promise<ChampionshipCalendarInput>;
@@ -116,6 +119,6 @@ export interface LeagueChampionshipYearRepository {
   close(key: LeagueChampionshipYearKey, closedAt: Date): Promise<boolean>;
   /** The league and championship year of a contest; null when it is gone. */
   findContestYear(contestId: string): Promise<LeagueChampionshipYearKey | null>;
-  /** Each league with a contest in the Season slot's Season, with that Season's year. */
-  findLeagueYearsOfSeasonSlot(seasonSlotId: string): Promise<LeagueChampionshipYearKey[]>;
+  /** Each league with a contest in the Season, with that Season's year. */
+  findLeagueYearsOfSeason(sportLeagueSeasonId: string): Promise<LeagueChampionshipYearKey[]>;
 }

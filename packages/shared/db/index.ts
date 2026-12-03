@@ -17,7 +17,6 @@ export type {
   ContestLeaderboardSnapshotRepository,
   ContestLeaderboardSnapshotWrite,
   ContestWinner,
-  ParticipantContestScoringRuleRepository,
 } from './contest-management-ports';
 export type {
   ContestCreate,
@@ -119,6 +118,7 @@ export type {
 export type { SlotTiebreakerGame, SlotTiebreakerRepository, SlotTiebreakerState, SlotTiebreakerWrite } from './slot-tiebreaker-ports';
 export type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketRound, EventBracketSeats, EventSeedGroup, PlayInMatchAdvances, PlayInSeatPickVoids, SeasonSeatGroup, SeasonSeatTeam, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView } from './bracket-seat-ports';
 export type { SlotStatusRepository, SlotStatusSetBy, SlotStatusState } from './slot-status-ports';
+export type { SeasonCompetitionMove, SeasonCompetitionStatusRepository, SeasonCompetitionStatusState, SeasonPhaseStatusState } from './season-competition-status-ports';
 export type {
   ParticipantMatchQuery,
   ParticipantRanking,
@@ -172,6 +172,7 @@ export type {
   SportLeagueSeasonRepository,
   SeasonSlotWithEvent,
   CoverableSeasonSlotRow,
+  CurrentSeasonSlot,
   SyncedSlotsRecord,
   SeasonSlotGameChoices,
   NameMatchedSlotsRecord,

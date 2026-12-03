@@ -6,6 +6,7 @@ import { createFakeBalldontlie, pagedRoute, type FakeBalldontlie, type FakeRoute
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
 import { feedScope } from '../../../support/balldontlie-feed-scope';
 import { BALLDONTLIE_TEST_LEAGUES } from '../../../support/balldontlie-provider-rows';
+import { mappedSeasonTypes } from '../../../support/provider-places';
 
 /**
  * The adapter's MLB reads against a fake BALLDONTLIE that checks every request it sends, and
@@ -70,9 +71,9 @@ describe('BalldontlieAdapter (MLB)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const events = await harness.adapter.getUpcomingEvents(Sport.BASEBALL, undefined, { providerLeagueCode: 'mlb', providerSeasonId: '2025' });
+      const events = await harness.adapter.getUpcomingEvents(Sport.BASEBALL, undefined, { providerLeagueCode: 'mlb', seasonTypes: mappedSeasonTypes('mlb'), providerSeasonId: '2025' });
 
-      expect(events.map((event) => [event.externalId, event.name])).toEqual([['2025', 'MLB Postseason']]);
+      expect(events.map((event) => [event.externalId, event.name])).toEqual([['2025', undefined]]);
       expect(requestLine(harness.api)).toEqual(['/mlb/v1/games?seasons[]=2025&postseason=true&per_page=100']);
     });
 
@@ -80,7 +81,7 @@ describe('BalldontlieAdapter (MLB)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      await expect(harness.adapter.getUpcomingEvents(Sport.BASEBALL, { from: new Date('2025-01-01T00:00:00Z'), to: new Date('2026-12-31T23:59:59Z') }, { providerLeagueCode: 'mlb' })).rejects.toThrow('by Season');
+      await expect(harness.adapter.getUpcomingEvents(Sport.BASEBALL, { from: new Date('2025-01-01T00:00:00Z'), to: new Date('2026-12-31T23:59:59Z') }, { providerLeagueCode: 'mlb', seasonTypes: mappedSeasonTypes('mlb') })).rejects.toThrow('by Season');
       expect(requestLine(harness.api)).toEqual([]);
     });
 
@@ -88,7 +89,7 @@ describe('BalldontlieAdapter (MLB)', () => {
       const harness = setup(defaultRoutes, Date.UTC(2026, 1, 1));
       restore = harness.restore;
 
-      await harness.adapter.getUpcomingEvents(Sport.BASEBALL, undefined, { providerLeagueCode: 'mlb', providerSeasonId: '2025' });
+      await harness.adapter.getUpcomingEvents(Sport.BASEBALL, undefined, { providerLeagueCode: 'mlb', seasonTypes: mappedSeasonTypes('mlb'), providerSeasonId: '2025' });
 
       expect(seasonsRead(harness.api)).toEqual(['2025']);
     });
@@ -119,7 +120,6 @@ describe('BalldontlieAdapter (MLB)', () => {
       expect(detail?.participants).toHaveLength(8);
       expect(detail?.participants.every((participant) => participant.seed === undefined)).toBe(true);
       expect(detail?.games).toHaveLength(4);
-      expect(detail?.bracket).toBeUndefined();
       expect(requestLine(harness.api).filter((line) => !line.startsWith('/mlb/v1/games'))).toEqual([]);
     });
 

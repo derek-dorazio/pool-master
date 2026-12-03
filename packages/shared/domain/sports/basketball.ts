@@ -1,4 +1,4 @@
-import { ContestType, Sport } from '../enums';
+import { Sport } from '../enums';
 import type { SportDefinition } from './sport-definition';
 
 /**
@@ -17,8 +17,6 @@ import type { SportDefinition } from './sport-definition';
 export const basketballSportDefinition: SportDefinition = {
   sport: Sport.BASKETBALL,
   name: 'Basketball',
-  contestTypes: [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW, ContestType.PICK_EM, ContestType.BRACKET, ContestType.SURVIVOR, ContestType.SQUARES],
-  scoringDefinitions: ['KNOCKOUT_ROUND_POINTS'],
   // A six-round bracket reads First Round, Second Round, Sweet 16, Elite Eight, Final Four,
   // National Championship; a shorter one keeps the names counted back from its final.
 };
