@@ -392,6 +392,7 @@ export const enUS = {
       EVENT_ROUNDS_UNLISTED: 'Event rounds not listed yet',
       SLOT_HAS_NO_GAMES: 'Slot ended with no games',
       EVENT_FORMAT_NOT_SCORED: 'Event format not scored',
+      COVERED_EVENT_UNLISTED: 'Covered event dropped by the feed',
     },
     ProviderSyncFindingAction: {
       MAP_PARTICIPANT: 'Map participant',

@@ -244,6 +244,19 @@ export interface SportEventAutoReleaseCandidate {
  */
 export type SportEventLink = { id: string; name: string; sportLeagueId: string; providerId: string | null };
 
+/**
+ * One of a Season's events an OPEN or ACTIVE contest covers, by the id the league's selected
+ * provider mapping keeps for it (#2431): what the events sync checks its feed still lists.
+ */
+export interface CoveredProviderEvent {
+  sportEventId: string;
+  name: string;
+  /** The event's id at the provider. */
+  externalId: string;
+  startDate: Date;
+  status: SportEventStatus;
+}
+
 export interface SportEventRepository {
   findById(id: string): Promise<SportEvent | null>;
   /** The events with these ids, in no particular order; an unknown id is left out. */
@@ -262,6 +275,12 @@ export interface SportEventRepository {
    * names nothing.
    */
   deleteProviderRefs(providerId: string, sportEventIds: readonly string[]): Promise<void>;
+  /**
+   * The Season's events that hold an id at this provider mapping and play a Season slot an OPEN or
+   * ACTIVE contest covers, neither test events nor completed nor cancelled (#2431), in one
+   * read: each with that id, its start and its status.
+   */
+  findCoveredAtProvider(input: { sportLeagueSeasonId: string; sportLeagueProviderMappingId: string }): Promise<CoveredProviderEvent[]>;
   /**
    * Each event's active field as the provider's feed ids for its teams in the sport league, by
    * event id, in one read (#2012): what a date window places by. An event with no field is left out.

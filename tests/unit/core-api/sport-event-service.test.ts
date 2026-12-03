@@ -882,6 +882,48 @@ describe('SportEventService.importProviderSeason by tournament name', () => {
   });
 });
 
+describe('SportEventService.findCoveredEventsUnlisted (#2431)', () => {
+  const covered = (externalId: string, startDate: Date, status: SportEventStatus = SportEventStatus.SCHEDULED) => ({ sportEventId: `event-${externalId}`, name: `Open ${externalId}`, externalId, startDate, status });
+
+  it('answers each covered event whose id the feed\'s slate no longer lists, started once under way or past its start, and never one the slate lists', async () => {
+    const { service, store } = setup();
+    const seasonId = 'season-2026';
+    const later = new Date(NOW.getTime() + 86_400_000);
+    store.coveredAtProvider.set(seasonId, [
+      covered('listed', later),
+      covered('dropped', later),
+      covered('dropped-past-start', new Date(NOW.getTime() - 1)),
+      covered('dropped-under-way', later, SportEventStatus.IN_PROGRESS),
+    ]);
+
+    const unlisted = await service.findCoveredEventsUnlisted({
+      sportLeagueSeasonId: seasonId,
+      sportLeagueProviderMappingId: 'mapping',
+      providerEvents: [providerEvent('listed', 'Listed', null, later, null)],
+    });
+
+    expect(unlisted).toEqual([
+      { sportEventId: 'event-dropped', externalId: 'dropped', name: 'Open dropped', started: false },
+      { sportEventId: 'event-dropped-past-start', externalId: 'dropped-past-start', name: 'Open dropped-past-start', started: true },
+      { sportEventId: 'event-dropped-under-way', externalId: 'dropped-under-way', name: 'Open dropped-under-way', started: true },
+    ]);
+  });
+
+  it('compares only the slate\'s ids that name one of our events: a Season slate\'s id lists no event, so a covered event is unlisted beside it', async () => {
+    const { service, store } = setup();
+    const later = new Date(NOW.getTime() + 86_400_000);
+    store.coveredAtProvider.set('season', [covered('week-1', later)]);
+
+    const unlisted = await service.findCoveredEventsUnlisted({
+      sportLeagueSeasonId: 'season',
+      sportLeagueProviderMappingId: 'mapping',
+      providerEvents: [providerEvent('week-1', 'Slate', null, later, null, ProviderEventIdKind.SEASON_SLATE)],
+    });
+
+    expect(unlisted.map((event) => event.externalId)).toEqual(['week-1']);
+  });
+});
+
 describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
   const DAY = 24 * 60 * 60 * 1000;
   const listed = providerEvent('pga-2026-a', 'Alpha Open', 'A Links', new Date('2026-03-05T12:00:00.000Z'), new Date('2026-03-08T23:00:00.000Z'));

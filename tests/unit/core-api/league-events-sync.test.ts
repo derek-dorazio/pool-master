@@ -20,7 +20,7 @@ import {
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
 import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
-import type { ProviderEventDetailsChange, ProviderSeasonImport } from '../../../packages/core-api/src/modules/events/service';
+import type { CoveredEventUnlisted, ProviderEventDetailsChange, ProviderSeasonImport } from '../../../packages/core-api/src/modules/events/service';
 import type { ProviderParticipant } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { buildProviderMapping, buildSportLeague } from '../../factories';
 import { fakeLogger } from '../../support/fake-logger';
@@ -71,6 +71,8 @@ function build(options: {
   teams?: ProviderParticipant[];
   importProviderSeason?: jest.Mock;
   keepProviderEventsCurrent?: jest.Mock;
+  /** The covered events the feed no longer lists; none when omitted. */
+  coveredUnlisted?: CoveredEventUnlisted[];
   /** False leaves queued jobs waiting until the test drains the runner. */
   wakes?: boolean;
   now?: Date;
@@ -104,6 +106,7 @@ function build(options: {
         eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: [], unscoredFormats: [],
       })),
     keepProviderEventsCurrent: options.keepProviderEventsCurrent ?? jest.fn(async (): Promise<ProviderEventDetailsChange[]> => []),
+    findCoveredEventsUnlisted: jest.fn(async (_input: { sportLeagueSeasonId: string; sportLeagueProviderMappingId: string; providerEvents: readonly unknown[] }): Promise<CoveredEventUnlisted[]> => options.coveredUnlisted ?? []),
   };
   const sportLeagues = {
     findById: jest.fn(async (id: string) => options.leagues.find((league) => league.id === id) ?? null),
@@ -570,6 +573,36 @@ describe('LeagueEventsSync', () => {
         { kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED, severity: ProviderSyncFindingSeverity.ERROR, sportLeagueId: pga.id, sportEventId: null, providerValue: 'made', providerValueName: 'Made Classic: Unnamed or unknown format' },
       ]);
       expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED, sportLeagueId: pga.id, exceptProviderValues: ['zurich', 'made'] });
+    });
+
+    it('raises a root-admin ERROR COVERED_EVENT_UNLISTED for each covered event the feed no longer lists before it starts, none for one already started, and resolves the Season\'s others but those still unlisted (#2431)', async () => {
+      const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+      const own = seasonsOf();
+      const pga = syncedLeague(seasons, {}, own);
+      const zurich = { sportEventId: randomUUID(), externalId: 'zurich', name: 'Zurich Classic', started: false };
+      const underWay = { sportEventId: randomUUID(), externalId: 'under-way', name: 'Under Way Open', started: true };
+      const listSeasonEvents: ListSeasonEvents = jest.fn(async (_league: string, _season: string) => [providerEvent('masters')]);
+      const { sync, findings, sportEvents } = build({ leagues: [pga], seasons, listSeasonEvents, coveredUnlisted: [zurich, underWay] });
+
+      await sync.run({ sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+
+      expect(sportEvents.findCoveredEventsUnlisted).toHaveBeenCalledWith({ sportLeagueSeasonId: own.current.id, sportLeagueProviderMappingId: expect.any(String), providerEvents: [providerEvent('masters')] });
+      expect(findings.raiseOfSource).toHaveBeenCalledWith('balldontlie', [
+        { kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED, severity: ProviderSyncFindingSeverity.ERROR, sportLeagueId: pga.id, sportEventId: zurich.sportEventId, providerValue: 'zurich', providerValueName: 'Zurich Classic' },
+      ]);
+      expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED, sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id, exceptProviderValues: ['zurich', 'under-way'] });
+    });
+
+    it('raises no COVERED_EVENT_UNLISTED when the feed still lists every covered event, and resolves all of the Season\'s (#2431)', async () => {
+      const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+      const own = seasonsOf();
+      const pga = syncedLeague(seasons, {}, own);
+      const { sync, findings } = build({ leagues: [pga], seasons });
+
+      await sync.run({ sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+
+      expect(findings.raiseOfSource).not.toHaveBeenCalledWith('balldontlie', expect.arrayContaining([expect.objectContaining({ kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED })]));
+      expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED, sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id, exceptProviderValues: [] });
     });
 
     it('resolves every open EVENT_FORMAT_NOT_SCORED of the league once the feed sends no format at all, raising none (#2430)', async () => {

@@ -139,6 +139,7 @@ export type {
   SportEventParticipantView,
   FieldReadEvent,
   SportEventLink,
+  CoveredProviderEvent,
   SportEventProviderSummary,
   SportEventAutoReleaseCandidate,
   SportEventReleaseFacts,

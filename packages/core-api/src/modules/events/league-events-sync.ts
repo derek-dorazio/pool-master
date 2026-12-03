@@ -48,7 +48,7 @@ import { syncLeagueEventsJob, type SyncLeagueEventsJobPayload } from './league-e
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type { IngestionPersistence } from '../ingestion/persistence/ingestion-persistence';
 import type { ProviderParticipant } from '../ingestion/core/provider-interface';
-import type { ProviderSeasonImport, SportEventService } from './service';
+import type { CoveredEventUnlisted, ProviderSeasonImport, SportEventService } from './service';
 
 /**
  * The provider's refusals a retry cannot fix: the league is unknown, is not synced from the provider, or is
@@ -70,7 +70,7 @@ export interface LeagueEventsSyncOptions {
   seasonSchedule: Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams'>;
   /** Each read Season's team list, from the league's teams (#2182, 10h.2c.3). */
   seasonTeams: Pick<IngestionPersistence, 'persistSeasonTeams'>;
-  sportEvents: Pick<SportEventService, 'importProviderSeason' | 'keepProviderEventsCurrent'>;
+  sportEvents: Pick<SportEventService, 'importProviderSeason' | 'keepProviderEventsCurrent' | 'findCoveredEventsUnlisted'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'resolveOfSource' | 'escalateOfSource' | 'checkRunOutcome'>;
   syncRuns: Pick<ProviderSyncRunRepository, 'create' | 'update' | 'findByBackgroundJobIds'>;
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll' | 'enqueueRequestReturning'>;
@@ -347,6 +347,7 @@ export class LeagueEventsSync {
     await this.checkSlotDates(sportLeagueId, providerId, season, imported.slotsNeedingDates);
     await this.checkConferenceTeams(sportLeagueId, providerId, season, imported.slotsWithoutConferenceTeams);
     const updated = await this.options.sportEvents.keepProviderEventsCurrent({ sportLeagueId, providerId, providerEvents, eventNames: imported.eventNames, slateEvents: imported.slateEvents });
+    await this.checkCoveredEventsListed(sportLeagueId, providerId, season.id, await this.options.sportEvents.findCoveredEventsUnlisted({ sportLeagueSeasonId: season.id, sportLeagueProviderMappingId, providerEvents }));
     return { sportLeagueSeasonId: season.id, seasonName: season.name, created: imported.created, skipped: imported.skipped, updated };
   }
 
@@ -409,6 +410,31 @@ export class LeagueEventsSync {
       kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED,
       sportLeagueId,
       exceptProviderValues: unscored.map((row) => row.externalId),
+    });
+  }
+
+  /**
+   * One ERROR COVERED_EVENT_UNLISTED per event an open or live contest covers that the feed no
+   * longer lists, before it starts (#2431), for root admins only: no commissioner or member is
+   * told. The Season's others resolve in one statement: listed again, no longer covered, completed
+   * or cancelled. One still unlisted once its event has started stays open, but none is raised for
+   * an event already under way.
+   */
+  private async checkCoveredEventsListed(sportLeagueId: string, providerId: string, sportLeagueSeasonId: string, unlisted: readonly CoveredEventUnlisted[]): Promise<void> {
+    const unstarted = unlisted.filter((event) => !event.started);
+    if (unstarted.length > 0) await this.options.findings.raiseOfSource(providerId, unstarted.map((event) => ({
+      kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED,
+      severity: ProviderSyncFindingSeverity.ERROR,
+      sportLeagueId,
+      sportEventId: event.sportEventId,
+      providerValue: event.externalId,
+      providerValueName: event.name,
+    })));
+    await this.options.findings.resolveOfSource(providerId, {
+      kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED,
+      sportLeagueId,
+      sportLeagueSeasonId,
+      exceptProviderValues: unlisted.map((event) => event.externalId),
     });
   }
 

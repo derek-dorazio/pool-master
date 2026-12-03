@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ProviderCode, Sport, ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { ProviderCode, ProviderSyncFindingKind, Sport, ProviderEventIdKind } from '@poolmaster/shared/domain';
 import { PrismaBackgroundJobRepository, PrismaProviderSyncRunRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
@@ -17,6 +17,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
 import { testSlotId } from '../../support/test-slots';
 import { syncSlotsFor } from '../../support/sync-slots';
+import { contestOnEvents } from '../../support/contest-rows';
 
 // A synced sport league's events created by the sync tick (ADR 0011, #1725, #2009) against real
 // Postgres: the tick queues one events sync job per synced league (#1819), the job runner runs
@@ -66,11 +67,12 @@ function tourEvent(tour: string, year: number, shiftDays = 0, name = `${tour} Op
   return { externalId, idKind: ProviderEventIdKind.EVENT, name, venue: 'Course', startDate, endDate, rounds: 4, providerSlots: [{ code: externalId, startsAt: startDate, endsAt: endDate }] };
 }
 
-function buildScheduler(feed: { shiftDays: number; name?: string } = { shiftDays: 0 }) {
+function buildScheduler(feed: { shiftDays: number; name?: string; dropped?: boolean } = { shiftDays: 0 }) {
   const prisma = getAppPrisma();
   const listSeasonEvents = jest.fn(async (sportLeagueId: string, providerSeasonId: string) => {
     const league = await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId } });
-    return [tourEvent(league.name, Number(providerSeasonId), feed.shiftDays, feed.name)];
+    // A feed that dropped the tournaments lists none.
+    return feed.dropped === true ? [] : [tourEvent(league.name, Number(providerSeasonId), feed.shiftDays, feed.name)];
   });
   const backgroundJobs = integrationBackgroundJobs(prisma);
   const leagueEventsSync = new LeagueEventsSync({
@@ -149,6 +151,40 @@ describe('Synced event creation (ADR 0011)', () => {
     await scheduler.runSweep();
 
     expect(await getPrisma().sportEvent.count({ where: { sportLeagueId: synced.id } })).toBe(2);
+  });
+
+  it('raises a root-admin ERROR on a covered event before it starts once the feed drops it, none on an uncovered one, with no email or notice to anyone, and resolves it once the feed lists it again (#2431)', async () => {
+    const synced = await golfLeague();
+    const feed = { shiftDays: 0, dropped: false };
+    const { scheduler } = buildScheduler(feed);
+    await scheduler.runSweep();
+    const prisma = getPrisma();
+    const [covered] = await prisma.sportEvent.findMany({ where: { sportLeagueId: synced.id }, orderBy: { startDate: 'asc' } });
+    await prisma.sportEvent.update({ where: { id: covered.id }, data: { status: 'SCHEDULED' } });
+    const suffix = randomUUID().slice(0, 8).toUpperCase();
+    const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `DROP${suffix}`, name: `Dropped League ${suffix}`, iconKey: 'TROPHY' } });
+    await prisma.contest.create({ data: { leagueId: league.id, ...(await contestOnEvents(prisma, [covered.id])), name: `Dropped Contest ${suffix}`, status: 'OPEN', contestType: 'TIERED' } });
+    const findings = () => prisma.providerSyncFinding.findMany({
+      where: { sportLeagueId: synced.id, kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED },
+      select: { severity: true, status: true, sportEventId: true, providerValue: true, providerValueName: true },
+    });
+    // Every job that sends an email to a commissioner or member is one of these.
+    const emailJobs = () => prisma.backgroundJob.count({ where: { type: { in: ['CONTEST_STARTED_EMAILS', 'CONTEST_SETTLED_EMAILS', 'CONTEST_EVENT_CHANGED_EMAILS', 'CONTEST_REOPENED_EMAILS', 'CONTEST_RESULTS_CORRECTED_EMAILS'] } } });
+    const emailJobsBefore = await emailJobs();
+    const emailsBefore = await prisma.emailMessage.count();
+
+    feed.dropped = true;
+    await scheduler.runSweep();
+
+    expect(await findings()).toEqual([{ severity: 'ERROR', status: 'OPEN', sportEventId: covered.id, providerValue: `${synced.name}-2027`, providerValueName: covered.name }]);
+    // Nothing queued or sent tells a commissioner or member.
+    expect(await emailJobs()).toBe(emailJobsBefore);
+    expect(await prisma.emailMessage.count()).toBe(emailsBefore);
+
+    feed.dropped = false;
+    await scheduler.runSweep();
+
+    expect(await findings()).toEqual([expect.objectContaining({ sportEventId: covered.id, status: 'RESOLVED' })]);
   });
 
   it('moves a released event and its rounds when the provider moves it, renames it, and leaves a completed one as it was (#1727)', async () => {
