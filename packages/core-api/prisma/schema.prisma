@@ -1385,7 +1385,6 @@ model Sport {
 
   sportLeagues    SportLeague[]
   providerLeagues ProviderLeague[]
-  eventPages      EventPage[]
 
   @@map("sports")
 }
@@ -2383,13 +2382,13 @@ model ContestConfigTemplateSlot {
 /// Definitive for: a public event page and the slot it shows.
 model EventPage {
   id                           String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  /// Source: MIGRATION. Write: ONCE.
-  sport                        PrismaSport
-  /// The page's URL name within its sport: lower case letters and digits in words joined by
+  /// The page's URL name after its sport's: lower case letters and digits in words joined by
   /// single dashes (`isUrlSegment`, checked by the table too). Stored, never derived, and
-  /// evergreen: it names the page, not a year.
+  /// evergreen: it names the page, not a year. Unique across every sport (#2414): the page's
+  /// sport is its sport league's, so the table keeps no two pages at one address by keeping no
+  /// two pages with one name.
   /// Source: MIGRATION. Write: ONCE.
-  urlSegment                   String      @map("url_segment") @db.VarChar(100)
+  urlSegment                   String      @unique @map("url_segment") @db.VarChar(100)
   /// Where the page sits among its sport's pages wherever they are listed together (How to
   /// Play's Coming up row). Lower comes first.
   /// Source: MIGRATION. Write: ONCE.
@@ -2400,7 +2399,8 @@ model EventPage {
   /// The page a retired page's URL now goes to; null when it has no successor.
   /// Source: FK (EventPage; MIGRATION). Write: ONCE.
   redirectToPageId             String?     @map("redirect_to_page_id") @db.Uuid
-  /// The sport league whose slot the page shows (#2050).
+  /// The sport league whose slot the page shows (#2050). Its sport is the page's (#2414): the
+  /// page's address and its place among the sports read the sport league's sport.
   /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId                String      @map("sport_league_id") @db.Uuid
   /// The slot definition the page shows (#2010, #2050): every offer on it is shown with the next
@@ -2410,8 +2410,6 @@ model EventPage {
   createdAt                    DateTime    @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                    DateTime    @updatedAt @map("updated_at") @db.Timestamptz
 
-  /// The page's sport row (#2042), for its URL segment and display order.
-  sportConfig  Sport                      @relation(fields: [sport], references: [sport], onDelete: Restrict)
   redirectTo   EventPage?                 @relation("EventPageRedirect", fields: [redirectToPageId], references: [id], onDelete: Restrict)
   redirectedBy EventPage[]                @relation("EventPageRedirect")
   offers       EventPageOffer[]
@@ -2419,7 +2417,6 @@ model EventPage {
   /// The composite key keeps the definition one of the page's own sport league's.
   definition   SportLeagueCompetitionSlot @relation(fields: [sportLeagueId, sportLeagueCompetitionSlotId], references: [sportLeagueId, id], onDelete: Restrict, map: "event_pages_definition_fkey")
 
-  @@unique([sport, urlSegment])
   @@index([redirectToPageId])
   @@index([sportLeagueId, sportLeagueCompetitionSlotId])
   @@map("event_pages")

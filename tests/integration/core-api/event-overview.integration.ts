@@ -11,7 +11,6 @@ import {
   FieldOrderBasis,
   ProviderSyncKind,
   ProviderSyncRunStatus,
-  Sport,
   SportEventReleaseAtKind,
   SportEventReleaseMode,
   SportEventStatus,
@@ -118,7 +117,7 @@ describe('GET /api/v1/events/{eventId}/overview', () => {
     const definitionId = await keyedSlotDefinitionId(prisma, event.sportLeagueId, urlSegment.toUpperCase().replace(/-/g, '_'));
     await putEventInSlot(prisma, event.id, definitionId);
     const template = await prisma.contestConfigTemplate.findFirstOrThrow({ select: { id: true } });
-    const page = await prisma.eventPage.create({ data: { sport: Sport.GOLF, urlSegment, displayOrder: 9000, sportLeagueId: event.sportLeagueId, sportLeagueCompetitionSlotId: definitionId } });
+    const page = await prisma.eventPage.create({ data: { urlSegment, displayOrder: 9000, sportLeagueId: event.sportLeagueId, sportLeagueCompetitionSlotId: definitionId } });
     await prisma.eventPageOffer.create({ data: { eventPageId: page.id, templateId: template.id, sortOrder: 1, isPrimary: true } });
     const rootAdmin = await createTestUser({ isRootAdmin: true });
 

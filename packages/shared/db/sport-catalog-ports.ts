@@ -164,7 +164,6 @@ export interface SportEventUpdate {
   startDate?: Date;
   endDate?: Date | null;
   autoLifecycleEnabled?: boolean;
-  status?: SportEventStatus;
 }
 
 export interface SportEventStatusTransition {

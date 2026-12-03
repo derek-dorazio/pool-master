@@ -414,7 +414,7 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
       // A page names a slot definition (#2010, #2050): the event's page shows one of its slots.
       this.prisma.eventPage.findFirst({
         where: { sportLeagueId, definition: { seasonSlots: { some: { eventSlot: { sportEventId } } } }, isActive: true },
-        select: { urlSegment: true, sportConfig: { select: { urlSegment: true } } },
+        select: { urlSegment: true, sportLeague: { select: { sport: { select: { urlSegment: true } } } } },
         orderBy: [{ displayOrder: 'asc' }, { id: 'asc' }],
       }),
       // A seated event's seeds are its seats' (#2182, 10h.2c.5).
@@ -452,7 +452,7 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
         name: row.participant.name,
         mapping: mappingByParticipant.get(row.participantId) ?? null,
       })),
-      eventPagePath: page ? buildEventPagePath({ sportUrlSegment: page.sportConfig.urlSegment, urlSegment: page.urlSegment }) : null,
+      eventPagePath: page ? buildEventPagePath({ sportUrlSegment: page.sportLeague.sport.urlSegment, urlSegment: page.urlSegment }) : null,
     };
   }
 

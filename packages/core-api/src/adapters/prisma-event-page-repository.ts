@@ -14,18 +14,21 @@ import {
 } from '@poolmaster/shared/domain';
 import { mapContestConfigTemplate, TEMPLATE_INCLUDE } from './prisma-contest-management-repositories';
 
-/** A page's address reads its sport's stored URL segment (#2042). */
-const ADDRESS_SELECT = { sport: true, urlSegment: true, sportConfig: { select: { urlSegment: true } } } as const;
-const PAGE_INCLUDE = { sportConfig: { select: { urlSegment: true } }, redirectTo: { select: ADDRESS_SELECT }, sportLeague: { select: { name: true } } } as const;
+/**
+ * A page's sport is its sport league's (#2414), and its address reads that sport's stored URL
+ * segment (#2042).
+ */
+const SPORT_LEAGUE_SELECT = { name: true, sport: { select: { sport: true, urlSegment: true } } } as const;
+const ADDRESS_SELECT = { urlSegment: true, sportLeague: { select: SPORT_LEAGUE_SELECT } } as const;
+const PAGE_INCLUDE = { redirectTo: { select: ADDRESS_SELECT }, sportLeague: { select: SPORT_LEAGUE_SELECT } } as const;
 
 interface AddressRow {
-  sport: Sport;
   urlSegment: string;
-  sportConfig: { urlSegment: string };
+  sportLeague: { name: string; sport: { sport: Sport; urlSegment: string } };
 }
 
 function mapAddress(row: AddressRow): EventPageAddress {
-  return { sport: row.sport, sportUrlSegment: row.sportConfig.urlSegment, urlSegment: row.urlSegment };
+  return { sport: row.sportLeague.sport.sport, sportUrlSegment: row.sportLeague.sport.urlSegment, urlSegment: row.urlSegment };
 }
 
 function mapEventPage(row: AddressRow & {
@@ -35,7 +38,6 @@ function mapEventPage(row: AddressRow & {
   redirectTo: AddressRow | null;
   sportLeagueId: string;
   sportLeagueCompetitionSlotId: string;
-  sportLeague: { name: string };
 }): EventPage {
   return {
     id: row.id,
@@ -54,7 +56,7 @@ export class PrismaEventPageRepository implements EventPageRepository {
 
   async findByUrlSegments(sportUrlSegment: string, urlSegment: string): Promise<EventPage | null> {
     const row = await this.prisma.eventPage.findFirst({
-      where: { urlSegment, sportConfig: { urlSegment: sportUrlSegment } },
+      where: { urlSegment, sportLeague: { sport: { urlSegment: sportUrlSegment } } },
       include: PAGE_INCLUDE,
     });
     return row === null ? null : mapEventPage(row);
@@ -63,9 +65,9 @@ export class PrismaEventPageRepository implements EventPageRepository {
   async findActive(sport?: Sport): Promise<EventPage[]> {
     // Grouped by sport in the sports' own display order, then each sport's pages in theirs.
     const rows = await this.prisma.eventPage.findMany({
-      where: { isActive: true, ...(sport !== undefined && { sport }) },
+      where: { isActive: true, ...(sport !== undefined && { sportLeague: { sport: { sport } } }) },
       include: PAGE_INCLUDE,
-      orderBy: [{ sportConfig: { displayOrder: 'asc' } }, { displayOrder: 'asc' }, { urlSegment: 'asc' }],
+      orderBy: [{ sportLeague: { sport: { displayOrder: 'asc' } } }, { displayOrder: 'asc' }, { urlSegment: 'asc' }],
     });
     return rows.map(mapEventPage);
   }
