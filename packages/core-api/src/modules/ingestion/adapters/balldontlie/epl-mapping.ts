@@ -22,7 +22,6 @@ import { EPL_MATCHES_ENDPOINT, type SoccerMatch, type SoccerTeam } from './socce
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { participantFeedId } from './participant-feed-id';
 import { gamePlaceOf, slotPlaysOf } from './provider-slot-places';
-import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 
 /** A field the document leaves optional but without which a row cannot be used. */
 function required<Value>(value: Value | null | undefined, path: string, row: string, field: string): Value {
@@ -40,7 +39,7 @@ const matchName = (match: SoccerMatch) => `match ${match.id === undefined ? '(no
  * of our events (#2442): its matchweeks do.
  */
 export function toEplGamesEvent(sport: Sport, externalId: string, matches: readonly SoccerMatch[], placeName?: (match: SoccerMatch) => string): SportEvent {
-  const times = matches.map((match) => Date.parse(required(match.date, BALLDONTLIE_PATHS.epl.games, matchName(match), 'date')));
+  const times = matches.map((match) => Date.parse(required(match.date, EPL_MATCHES_ENDPOINT.path, matchName(match), 'date')));
   return {
     externalId,
     // A slot game league's events are read by the Season's slot places (#2338): the id names its slate.
@@ -66,13 +65,14 @@ export function toEplSeasonEvents(sport: Sport, season: number, matches: readonl
   return placed.length === 0 ? [] : [toEplGamesEvent(sport, String(season), placed, (match) => `Premier League Matchweek ${String(match.round_number)}`)];
 }
 
-export function toEplTeamParticipant(sport: Sport, team: SoccerTeam): ProviderParticipant {
-  const id = required(team.id, BALLDONTLIE_PATHS.epl.teams, 'a team', 'id');
+/** A team of the teams list, read from `teamsPath`, the league's teams endpoint. */
+export function toEplTeamParticipant(sport: Sport, team: SoccerTeam, teamsPath: string): ProviderParticipant {
+  const id = required(team.id, teamsPath, 'a team', 'id');
   return {
     externalId: participantFeedId(id),
     providerId: BALLDONTLIE_PROVIDER_ID,
     sport,
-    name: required(team.name, BALLDONTLIE_PATHS.epl.teams, `team ${String(id)}`, 'name'),
+    name: required(team.name, teamsPath, `team ${String(id)}`, 'name'),
     ...(team.abbreviation ? { abbreviation: team.abbreviation } : {}),
     metadata: {},
   };
@@ -82,15 +82,15 @@ export function toEplTeamParticipant(sport: Sport, team: SoccerTeam): ProviderPa
  * The teams playing a matchweek's matches, each once, in the order they first appear, named
  * from the season's teams. A match's team the teams list does not name is refused.
  */
-export function toEplFieldParticipants(sport: Sport, matches: readonly SoccerMatch[], teams: readonly SoccerTeam[]): ProviderParticipant[] {
+export function toEplFieldParticipants(sport: Sport, matches: readonly SoccerMatch[], teams: readonly SoccerTeam[], teamsPath: string): ProviderParticipant[] {
   const teamsById = new Map(teams.map((team) => [team.id, team]));
   const field = new Map<string, ProviderParticipant>();
   for (const match of matches) {
     for (const [side, teamId] of [['home_team_id', match.home_team_id], ['away_team_id', match.away_team_id]] as const) {
-      const id = required(teamId, BALLDONTLIE_PATHS.epl.games, matchName(match), side);
+      const id = required(teamId, EPL_MATCHES_ENDPOINT.path, matchName(match), side);
       const team = teamsById.get(id);
-      if (!team) throw new BalldontlieContractError(BALLDONTLIE_PATHS.epl.teams, [`the season's teams do not list team ${String(id)} of ${matchName(match)}`]);
-      const participant = toEplTeamParticipant(sport, team);
+      if (!team) throw new BalldontlieContractError(teamsPath, [`the season's teams do not list team ${String(id)} of ${matchName(match)}`]);
+      const participant = toEplTeamParticipant(sport, team, teamsPath);
       field.set(participant.externalId, participant);
     }
   }
@@ -110,11 +110,11 @@ function slotPlaceOf(match: SoccerMatch): { slotPlace?: ProviderPlace } {
  */
 export function toEplScheduledGames(matches: readonly SoccerMatch[]): ProviderScheduledGame[] {
   return matches.map((match) => ({
-    games: [{ providerGameId: String(required(match.id, BALLDONTLIE_PATHS.epl.games, 'a match', 'id')), gameNumber: 1 }],
+    games: [{ providerGameId: String(required(match.id, EPL_MATCHES_ENDPOINT.path, 'a match', 'id')), gameNumber: 1 }],
     ...slotPlaceOf(match),
-    homeTeamExternalId: participantFeedId(required(match.home_team_id, BALLDONTLIE_PATHS.epl.games, matchName(match), 'home_team_id')),
-    awayTeamExternalId: participantFeedId(required(match.away_team_id, BALLDONTLIE_PATHS.epl.games, matchName(match), 'away_team_id')),
-    scheduledAt: new Date(required(match.date, BALLDONTLIE_PATHS.epl.games, matchName(match), 'date')),
+    homeTeamExternalId: participantFeedId(required(match.home_team_id, EPL_MATCHES_ENDPOINT.path, matchName(match), 'home_team_id')),
+    awayTeamExternalId: participantFeedId(required(match.away_team_id, EPL_MATCHES_ENDPOINT.path, matchName(match), 'away_team_id')),
+    scheduledAt: new Date(required(match.date, EPL_MATCHES_ENDPOINT.path, matchName(match), 'date')),
   }));
 }
 
@@ -129,9 +129,9 @@ export function toEplGameScoreUpdates(matches: readonly SoccerMatch[]): GameScor
     // A final with no score is passed on as one, and skipped there.
     const started = hasStarted(state);
     return [{
-      providerGameId: String(required(match.id, BALLDONTLIE_PATHS.epl.games, 'a match', 'id')),
-      homeTeamExternalId: participantFeedId(required(match.home_team_id, BALLDONTLIE_PATHS.epl.games, matchName(match), 'home_team_id')),
-      awayTeamExternalId: participantFeedId(required(match.away_team_id, BALLDONTLIE_PATHS.epl.games, matchName(match), 'away_team_id')),
+      providerGameId: String(required(match.id, EPL_MATCHES_ENDPOINT.path, 'a match', 'id')),
+      homeTeamExternalId: participantFeedId(required(match.home_team_id, EPL_MATCHES_ENDPOINT.path, matchName(match), 'home_team_id')),
+      awayTeamExternalId: participantFeedId(required(match.away_team_id, EPL_MATCHES_ENDPOINT.path, matchName(match), 'away_team_id')),
       state,
       homeScore: started ? match.home_score ?? null : null,
       awayScore: started ? match.away_score ?? null : null,

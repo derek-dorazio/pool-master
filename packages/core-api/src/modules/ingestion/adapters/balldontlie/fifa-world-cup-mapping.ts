@@ -27,7 +27,6 @@ import { WORLD_CUP_MATCHES_ENDPOINT, type FifaMatch, type FifaStanding, type Fif
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { participantFeedId } from './participant-feed-id';
 import { gamePlaceOf, slotPlaysOf } from './provider-slot-places';
-import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 
 /** A field the document leaves optional but without which a row cannot be used. */
 function required<Value>(value: Value | null | undefined, path: string, row: string, field: string): Value {
@@ -45,7 +44,7 @@ const matchName = (match: FifaMatch) => `match ${match.id === undefined ? '(no i
  * places a slot. A slate names none of our events (#2442): its competitions do.
  */
 export function toWorldCupGamesEvent(sport: Sport, externalId: string, matches: readonly FifaMatch[]): SportEvent {
-  const times = matches.map((match) => Date.parse(required(match.datetime, BALLDONTLIE_PATHS.worldcup.games, matchName(match), 'datetime')));
+  const times = matches.map((match) => Date.parse(required(match.datetime, WORLD_CUP_MATCHES_ENDPOINT.path, matchName(match), 'datetime')));
   return {
     externalId,
     // A slot game league's events are read by the Season's slot places (#2338): the id names its slate.
@@ -93,9 +92,9 @@ export function toWorldCupGameScoreUpdates(matches: readonly FifaMatch[]): GameS
     // A final with no score is passed on as one, and skipped there.
     const started = hasStarted(state);
     return [{
-      providerGameId: String(required(match.id, BALLDONTLIE_PATHS.worldcup.games, 'a match with both teams', 'id')),
-      homeTeamExternalId: participantFeedId(required(match.home_team.id, BALLDONTLIE_PATHS.worldcup.games, matchName(match), 'home team id')),
-      awayTeamExternalId: participantFeedId(required(match.away_team.id, BALLDONTLIE_PATHS.worldcup.games, matchName(match), 'away team id')),
+      providerGameId: String(required(match.id, WORLD_CUP_MATCHES_ENDPOINT.path, 'a match with both teams', 'id')),
+      homeTeamExternalId: participantFeedId(required(match.home_team.id, WORLD_CUP_MATCHES_ENDPOINT.path, matchName(match), 'home team id')),
+      awayTeamExternalId: participantFeedId(required(match.away_team.id, WORLD_CUP_MATCHES_ENDPOINT.path, matchName(match), 'away team id')),
       state,
       homeScore: started ? match.home_score ?? null : null,
       awayScore: started ? match.away_score ?? null : null,
@@ -118,7 +117,7 @@ export function toWorldCupScheduledGames(matches: readonly FifaMatch[]): Provide
     const away = match.away_team?.id;
     if (slotPlace === null || home === undefined || away === undefined) return [];
     return [{
-      games: [{ providerGameId: String(required(match.id, BALLDONTLIE_PATHS.worldcup.games, 'a match', 'id')), gameNumber: 1 }],
+      games: [{ providerGameId: String(required(match.id, WORLD_CUP_MATCHES_ENDPOINT.path, 'a match', 'id')), gameNumber: 1 }],
       slotPlace,
       homeTeamExternalId: participantFeedId(home),
       awayTeamExternalId: participantFeedId(away),
@@ -135,14 +134,14 @@ export function toWorldCupScheduledGames(matches: readonly FifaMatch[]): Provide
  * Season, from FIFA's published bracket, so no place here fills it. The standings say where each
  * team stands now; the root admin loads them once the group stage is over.
  */
-export function toWorldCupPlayoffSeeds(standings: readonly FifaStanding[]): ProviderPlayoffSeed[] {
+export function toWorldCupPlayoffSeeds(standings: readonly FifaStanding[], path: string): ProviderPlayoffSeed[] {
   return standings.map((standing) => {
-    const team = required(standing.team?.id, BALLDONTLIE_PATHS.worldcup.standings, 'a standing', 'team id');
+    const team = required(standing.team?.id, path, 'a standing', 'team id');
     const row = `team ${String(team)}'s standing`;
     return {
       externalId: participantFeedId(team),
-      seed: required(standing.position, BALLDONTLIE_PATHS.worldcup.standings, row, 'position'),
-      groupValue: required(standing.group?.name, BALLDONTLIE_PATHS.worldcup.standings, row, 'group name'),
+      seed: required(standing.position, path, row, 'position'),
+      groupValue: required(standing.group?.name, path, row, 'group name'),
     };
   });
 }

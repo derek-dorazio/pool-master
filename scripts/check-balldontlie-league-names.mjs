@@ -12,26 +12,27 @@
  * - a member of the `Sport` enum (`Sport.BASKETBALL`);
  * - a league's row of the endpoint table reached by its code in code (`BALLDONTLIE_PATHS.nba`),
  *   anywhere but the table's own file: a reader reaches its row by its league row's code;
+ * - a league code as an unquoted object key (`nba: …`) or a member reached by it (`paths.nba`);
  * - a round count or bracket shape: `firstFourRound`, `championshipRound`, `seriesCount`,
  *   `seriesLength`, or a constant whose name holds `ROUNDS` (an enum member read through its enum,
  *   `ProviderWebhookEventSet.GOLF_ROUNDS`, is not one).
  *
- * Each file's count is compared with `scripts/balldontlie-league-name-baseline.json`, the per-league
- * files still waiting to fold into the one path. It fails both ways, like the text-style check: a
- * file over its baseline has a new league name, and one under it has been cleaned up, so its entry
- * comes down in the same PR (`--update` only lowers entries and drops those that reach 0).
+ * There is no baseline: the per-league files folded into the one path (10h.4c.2, #2442), each reader
+ * handed its league's row of the endpoint table, so any count in any file fails.
+ *
+ * An identifier that names a vendor contract (`nbaPlayoffsSource`, `NFL_GAMES_ENDPOINT`,
+ * `NCAA_MEN`) is allowed: it is the vendor's per-league knowledge, which lives in the contracts. A
+ * league code quoted, as a key or as a member is not.
  *
  * A line that legitimately names one, such as a row of the one table keyed by the provider's league
  * code that holds the vendor's endpoint paths, takes `// poolmaster-allow-league-name: <reason>` on
  * the line itself or the line before. Comment lines are exempt.
  */
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { compareWithBaseline, ratchetBaseline } from './check-text-styles.mjs';
 
-export const BASELINE_FILE = 'scripts/balldontlie-league-name-baseline.json';
 const ADAPTER_DIR = 'packages/core-api/src/modules/ingestion/adapters/balldontlie';
 
 /**
@@ -46,6 +47,8 @@ const NAMES = [
   new RegExp(`(['"\`])(?:${CODES})\\1|(['"\`])[^'"\`\\n]*/(?:${CODES})/`, 'g'),
   new RegExp(String.raw`\bSport\.[A-Z][A-Z_]*\b`, 'g'),
   new RegExp(String.raw`\bBALLDONTLIE_PATHS\.[a-z]\w*`, 'g'),
+  // A league code as an unquoted object key (`nba: …`) or a member reached by it (`paths.nba`).
+  new RegExp(`(?<![\\w.'"\`$])(?:${CODES})\\s*:(?!:)|(?<!\\bBALLDONTLIE_PATHS)\\.(?:${CODES})\\b`, 'g'),
   new RegExp(String.raw`\b(?:firstFourRound|championshipRound|seriesCount|seriesLength)\b|(?<![.\w])[A-Z][A-Z_]*ROUNDS[A-Z_]*\b`, 'g'),
 ];
 const MARKER = /poolmaster-allow-league-name(?![\w-])\s*:\s*\S/;
@@ -77,23 +80,11 @@ function main() {
     const count = countLeagueNames(readFileSync(join(repoRoot, path), 'utf8'));
     if (count > 0) counts[path] = count;
   }
-  const baseline = JSON.parse(readFileSync(join(repoRoot, BASELINE_FILE), 'utf8'));
-  const update = process.argv.includes('--update');
-  if (update) {
-    const lowered = ratchetBaseline(counts, baseline);
-    writeFileSync(join(repoRoot, BASELINE_FILE), `${JSON.stringify(lowered, null, 2)}\n`);
-    console.log(`Lowered ${BASELINE_FILE}: ${Object.keys(lowered).length} files.`);
+  for (const [path, count] of Object.entries(counts)) {
+    console.error(`${path} names a league or sport, or holds a round count, ${count} time(s). Read it from the model (rules/workflow-rules.md §1 *One global solution, never one sport's*): a reader is handed its league's row of the endpoint table; a vendor endpoint path in the one table keyed by league code takes "// poolmaster-allow-league-name: <reason>".`);
   }
-  const { over, under } = compareWithBaseline(counts, update ? ratchetBaseline(counts, baseline) : baseline);
-  for (const { path, count, allowed } of over) {
-    console.error(`${path} names a league or sport, or holds a round count, ${count} time(s) (baseline ${allowed}). Read it from the model (rules/workflow-rules.md §1 *One global solution, never one sport's*); a vendor endpoint path in the one table keyed by league code takes "// poolmaster-allow-league-name: <reason>".`);
-  }
-  for (const { path, count, allowed } of under) {
-    console.error(`${path} now names a league or sport ${count} time(s) (baseline ${allowed}). Lower its entry: run node scripts/check-balldontlie-league-names.mjs --update.`);
-  }
-  if (over.length > 0 || under.length > 0) process.exit(1);
-  const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
-  console.log(`BALLDONTLIE league names match the baseline: ${total} in ${Object.keys(counts).length} files.`);
+  if (Object.keys(counts).length > 0) process.exit(1);
+  console.log('No BALLDONTLIE adapter file names a league or sport, or holds a round count.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

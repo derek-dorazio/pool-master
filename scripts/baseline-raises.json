@@ -2305,6 +2305,18 @@
       "reason": "retired by #2442"
     },
     {
+      "file": "scripts/retired-names.json",
+      "key": "pgaTournaments",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "pgaPlayers",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
       "file": "scripts/balldontlie-league-name-baseline.json",
       "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter.ts",
       "now": 6,

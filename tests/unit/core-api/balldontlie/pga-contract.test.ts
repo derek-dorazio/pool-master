@@ -17,6 +17,7 @@ import { toGolfRoundUpdates } from '../../../../packages/core-api/src/modules/in
 import { balldontliePaginationSchema } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { contractGapsAgainst } from '../../../support/balldontlie-contract-gaps';
 import { describeErrors, loadVendorSpec, readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
+import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 
 /**
  * The BALLDONTLIE PGA TOUR contract, held three ways against the vendor's own published
@@ -164,7 +165,7 @@ describe('BALLDONTLIE PGA places', () => {
     return pgaTournamentResultListSchema.parse(raw).data.map((result, index) => ({
       position: result.position,
       positionNumeric: raw.data[index].position_numeric,
-      places: toGolfRoundUpdates(tournament, [result]).map((update) => update.place ?? null),
+      places: toGolfRoundUpdates(tournament, [result], BALLDONTLIE_PATHS.pga.results).map((update) => update.place ?? null),
     }));
   });
 

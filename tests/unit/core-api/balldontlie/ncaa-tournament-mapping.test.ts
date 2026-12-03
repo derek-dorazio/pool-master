@@ -2,10 +2,8 @@ import { ProviderEventIdKind } from '@poolmaster/shared/domain';
 import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
-import { ncaabBracketListSchema, ncaaBracketListSchema, ncaaTeamListSchema, type NcaaBracketGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-contract';
+import { ncaabBracketListSchema, ncaaBracketListSchema, ncaaTeamListSchema, NCAA_MEN, NCAA_WOMEN, type NcaaBracketGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-contract';
 import {
-  NCAA_MEN,
-  NCAA_WOMEN,
   toNcaaFieldParticipants,
   toNcaaGameScoreUpdates,
   toNcaaScheduledGames,

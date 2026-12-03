@@ -1,6 +1,7 @@
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
 import { nbaTeamListSchema } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nba-contract';
 import { toNbaPlayoffGame, toNbaPlayoffTeam, toNbaPlayoffTeams } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nba-mapping';
+import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 
 /**
  * The NBA normalizers' refusals: the vendor's document leaves every field but the state optional,
@@ -30,19 +31,19 @@ describe('NBA playoffs normalizers', () => {
   });
 
   it('refuses a game with no id, saying it has none', () => {
-    expect(() => toNbaPlayoffGame({ ...GAME, id: undefined })).toThrow('game (no id) has no id');
+    expect(() => toNbaPlayoffGame({ ...GAME, id: undefined }, BALLDONTLIE_PATHS.nba.games)).toThrow('game (no id) has no id');
   });
 
   it('refuses a game with neither a tip-off nor a day, since it cannot be placed in the playoffs', () => {
-    expect(() => toNbaPlayoffGame({ ...GAME, date: undefined, datetime: null })).toThrow('game 18444001 has no date');
+    expect(() => toNbaPlayoffGame({ ...GAME, date: undefined, datetime: null }, BALLDONTLIE_PATHS.nba.games)).toThrow('game 18444001 has no date');
   });
 
   it('refuses a game that does not say whether it is a playoff game, rather than guessing', () => {
-    expect(() => toNbaPlayoffGame({ ...GAME, postseason: undefined })).toThrow('game 18444001 has no postseason');
+    expect(() => toNbaPlayoffGame({ ...GAME, postseason: undefined }, BALLDONTLIE_PATHS.nba.games)).toThrow('game 18444001 has no postseason');
   });
 
   it('reads a game with no score yet as having none, not 0-0', () => {
-    expect(toNbaPlayoffGame({ ...GAME, home_team_score: undefined, visitor_team_score: undefined })).toMatchObject({ homeScore: null, awayScore: null });
+    expect(toNbaPlayoffGame({ ...GAME, home_team_score: undefined, visitor_team_score: undefined }, BALLDONTLIE_PATHS.nba.games)).toMatchObject({ homeScore: null, awayScore: null });
   });
 
   it('reads a teams list holding a defunct franchise with a blank conference and division, keeping only the teams in the East or West', () => {
@@ -57,6 +58,6 @@ describe('NBA playoffs normalizers', () => {
       ],
     });
 
-    expect(toNbaPlayoffTeams(page.data).map((team) => team.name)).toEqual(['Oklahoma City Thunder', 'Indiana Pacers']);
+    expect(toNbaPlayoffTeams(page.data, BALLDONTLIE_PATHS.nba.teams).map((team) => team.name)).toEqual(['Oklahoma City Thunder', 'Indiana Pacers']);
   });
 });

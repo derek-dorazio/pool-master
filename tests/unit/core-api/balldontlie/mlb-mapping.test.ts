@@ -5,6 +5,7 @@ import { isMlbClub, toMlbPlayoffGame, toMlbPlayoffTeam } from '../../../../packa
 import { toPlayoffSeriesGames } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
 import { toPlayoffsEvent } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
+import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 
 /** The row at `index`; a fixture without one is a broken fixture. */
 function rowAt<Row>(rows: readonly Row[], index: number): Row {
@@ -29,7 +30,7 @@ const dodgers = rowAt(mlbTeamListSchema.parse(readBalldontlieFixture('mlb', 'tea
 
 describe('MLB postseason league', () => {
   it('groups a real postseason\'s games into its 11 series, one per pair of teams, with no round counted from them', () => {
-    const series = toPlayoffSeriesGames(postseason2025.map(toMlbPlayoffGame));
+    const series = toPlayoffSeriesGames(postseason2025.map((game) => toMlbPlayoffGame(game, BALLDONTLIE_PATHS.mlb.games)));
 
     expect(series).toHaveLength(11);
   });
@@ -65,7 +66,7 @@ describe('isMlbClub', () => {
 
 describe('toMlbPlayoffGame', () => {
   it('places a game at its first pitch and takes each side\'s runs as its score', () => {
-    expect(toMlbPlayoffGame(partialFinal)).toMatchObject({
+    expect(toMlbPlayoffGame(partialFinal, BALLDONTLIE_PATHS.mlb.games)).toMatchObject({
       id: 5066001,
       season: 2026,
       start: Date.parse('2026-09-29T18:08:00.000Z'),
@@ -78,22 +79,22 @@ describe('toMlbPlayoffGame', () => {
   });
 
   it('reads a game with no line yet, before the first pitch, as no score', () => {
-    expect(toMlbPlayoffGame(partialScheduled)).toMatchObject({ state: 'scheduled', homeScore: null, awayScore: null });
-    expect(toMlbPlayoffGame({ ...partialFinal, home_team_data: {}, away_team_data: {} })).toMatchObject({ homeScore: null, awayScore: null });
+    expect(toMlbPlayoffGame(partialScheduled, BALLDONTLIE_PATHS.mlb.games)).toMatchObject({ state: 'scheduled', homeScore: null, awayScore: null });
+    expect(toMlbPlayoffGame({ ...partialFinal, home_team_data: {}, away_team_data: {} }, BALLDONTLIE_PATHS.mlb.games)).toMatchObject({ homeScore: null, awayScore: null });
   });
 
   it.each(['id', 'season', 'postseason', 'date', 'home_team', 'away_team'] as const)('refuses a game with no %s, naming it', (field) => {
     const row = field === 'id' ? 'game (no id)' : 'game 5066001';
-    expect(() => toMlbPlayoffGame(without(partialFinal, field))).toThrow(new BalldontlieContractError('/mlb/v1/games', [`${row} has no ${field}`]));
+    expect(() => toMlbPlayoffGame(without(partialFinal, field), BALLDONTLIE_PATHS.mlb.games)).toThrow(new BalldontlieContractError('/mlb/v1/games', [`${row} has no ${field}`]));
   });
 
   it('refuses a game whose side has no team id, naming the games path', () => {
-    expect(() => toMlbPlayoffGame({ ...partialFinal, away_team: { display_name: 'Detroit Tigers' } }))
+    expect(() => toMlbPlayoffGame({ ...partialFinal, away_team: { display_name: 'Detroit Tigers' } }, BALLDONTLIE_PATHS.mlb.games))
       .toThrow(new BalldontlieContractError('/mlb/v1/games', ['a team has no id']));
   });
 
   it('makes a full postseason, twelve teams to a World Series won four games to three, an event of 2025', () => {
-    const event = toPlayoffsEvent(Sport.BASEBALL, '2025', { series: postseason2025.map(toMlbPlayoffGame), playIn: [] });
+    const event = toPlayoffsEvent(Sport.BASEBALL, '2025', { series: postseason2025.map((game) => toMlbPlayoffGame(game, BALLDONTLIE_PATHS.mlb.games)), playIn: [] });
     expect(event).toMatchObject({
       externalId: '2025',
       sport: Sport.BASEBALL,
@@ -103,7 +104,7 @@ describe('toMlbPlayoffGame', () => {
   });
 
   it('gives each series one play with no code and its two teams, from Game 1 to its last game, so the events sync places it by the bracket match they hold and never by a counted round', () => {
-    const event = toPlayoffsEvent(Sport.BASEBALL, '2025', { series: postseason2025.map(toMlbPlayoffGame), playIn: [] });
+    const event = toPlayoffsEvent(Sport.BASEBALL, '2025', { series: postseason2025.map((game) => toMlbPlayoffGame(game, BALLDONTLIE_PATHS.mlb.games)), playIn: [] });
     expect(event.providerSlots).toHaveLength(11);
     expect(event.providerSlots.every((play) => play.place === null && play.teams?.length === 2)).toBe(true);
     expect(event.providerSlots.at(-1)?.endsAt).toEqual(new Date('2025-10-30T23:08:00.000Z'));
