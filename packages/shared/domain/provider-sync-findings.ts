@@ -4,15 +4,27 @@
  * league; its event, Provider and the provider's own value are there when its kind has them.
  */
 import type { BackgroundJobStarter } from './background-jobs';
+import type { ProviderPlace, ProviderSeasonPlace } from './slot-matching';
 import {
   ProviderSyncFindingAction,
   ProviderSyncFindingKind,
   ProviderSyncFindingStatus,
+  SlotProviderMatchType,
   type ProviderSyncFindingSeverity,
   type ProviderSyncKind,
   type SlotKind,
   type Sport,
 } from './enums';
+
+/**
+ * A place as a finding's subject names it (#2442): a season place in its typed columns, a vendor
+ * id (a tournament's) as the feed's value.
+ */
+export function findingSubjectOfPlace(place: ProviderPlace): { providerValue: string | null; providerSeasonPlace: ProviderSeasonPlace | null } {
+  return place.matchType === SlotProviderMatchType.SEASON_PLACE
+    ? { providerValue: null, providerSeasonPlace: { seasonType: place.seasonType, place: place.place } }
+    : { providerValue: place.code, providerSeasonPlace: null };
+}
 
 /** What a finding is about: one row per kind and subject. */
 export interface ProviderSyncFindingSubject {
@@ -23,6 +35,11 @@ export interface ProviderSyncFindingSubject {
   providerId: string | null;
   /** What the feed sent that nothing maps, such as a participant id. */
   providerValue: string | null;
+  /**
+   * The season type and place the feed put games in, for a finding about a place (#2442): typed,
+   * never a code in `providerValue`. Left out, or null, for every other finding.
+   */
+  providerSeasonPlace?: ProviderSeasonPlace | null;
   /** The sync a SYNC_FAILED finding is about (#2092); no other kind has one, so it is left out. */
   syncKind?: ProviderSyncKind | null;
   /** Our own participant the finding is about, for a kind that declares it (#2347); left out otherwise. */
@@ -60,6 +77,8 @@ export interface ProviderSyncFinding {
   provider: { id: string; name: string } | null;
   providerValue: string | null;
   providerValueName: string | null;
+  /** The season type and place the finding is about (#2442); null for a finding about no place, or a vendor id's. */
+  providerSeasonPlace: ProviderSeasonPlace | null;
   /** The sync a SYNC_FAILED finding is about; null for every other kind. */
   syncKind: ProviderSyncKind | null;
   /** Our own participant it is about (a PLAYER_RATING_HISTORY_MISSING finding's team); null for other kinds. */

@@ -5,6 +5,7 @@
  * (#1545). The games and teams endpoints name no paid tier in the vendor's document.
  */
 
+import { ProviderSeasonType } from '@poolmaster/shared/domain';
 import { BalldontlieContractError, type BalldontlieClient } from './balldontlie-client';
 import {
   NBA_CONFERENCES,
@@ -68,10 +69,13 @@ export function toNbaPlayoffGame(game: NbaGame): PlayoffGame {
  * sends no seed: a root admin sets them (#2182).
  */
 export function nbaPlayoffsSource(client: BalldontlieClient): PlayoffsSource {
-  const gamesOf = async (season: number, seasonType: string) => (await client.getAllPages(BALLDONTLIE_PATHS.nba.games, { 'seasons[]': [season], season_type: seasonType }, nbaGameListSchema)).map(toNbaPlayoffGame);
   return {
-    games: (season) => gamesOf(season, NBA_PLAYOFFS_SEASON_TYPE),
-    playInGames: (season) => gamesOf(season, NBA_PLAY_IN_SEASON_TYPE),
+    seasonTypeRequest: {
+      param: 'season_type',
+      list: false,
+      spellings: [{ seasonType: ProviderSeasonType.POSTSEASON, value: NBA_PLAYOFFS_SEASON_TYPE }, { seasonType: ProviderSeasonType.PLAY_IN, value: NBA_PLAY_IN_SEASON_TYPE }],
+    },
+    games: async (season, filter) => (await client.getAllPages(BALLDONTLIE_PATHS.nba.games, { 'seasons[]': [season], ...filter }, nbaGameListSchema)).map(toNbaPlayoffGame),
     async teams() {
       const page = await client.get(BALLDONTLIE_PATHS.nba.teams, {}, nbaTeamListSchema);
       return toNbaPlayoffTeams(page.data);

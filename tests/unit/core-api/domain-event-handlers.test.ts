@@ -28,6 +28,7 @@ import { eventChangedJob, recordingSportEventChangedNotice } from '../../support
 import { expectDefined } from '../../support/expect-defined';
 import { settleContestJobHandler } from '../../../packages/core-api/src/modules/contests/settle-slot-job-requests';
 import { recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
+import { reg } from '../../support/provider-places';
 
 const START = new Date('2026-05-02T20:00:00.000Z');
 const SETTLE_AT = new Date('2026-05-04T23:00:00.000Z');
@@ -275,12 +276,12 @@ describe('SPORT_EVENT_FIELD_SYNCED handlers', () => {
   it('keeps each game\'s slot code through the job\'s payload as the runner reads it, so a coded game is still placed by its code when the job runs', async () => {
     const synced: SportEventFieldSynced = {
       ...fieldSynced(SportEventStatus.DRAFT),
-      games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], slotCode: 'REG:2', homeTeamExternalId: 'bears', awayTeamExternalId: 'lions', scheduledAt: KICKOFF }],
+      games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], slotPlace: reg(2), homeTeamExternalId: 'bears', awayTeamExternalId: 'lions', scheduledAt: KICKOFF }],
     };
 
     const [job] = await follow.jobs(synced, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
 
-    expect(BACKGROUND_JOB_PAYLOADS[BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS].parse(job.payload)).toMatchObject({ games: [{ slotCode: 'REG:2' }] });
+    expect(BACKGROUND_JOB_PAYLOADS[BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS].parse(job.payload)).toMatchObject({ games: [{ slotPlace: reg(2) }] });
   });
 
   it('follows a sync of every event still to be played, and of no finished or cancelled one', () => {

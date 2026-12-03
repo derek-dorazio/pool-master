@@ -20,6 +20,7 @@ import {
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/pga-mapping';
 import { expectDefined } from '../../../support/expect-defined';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
+import { vendor } from '../../../support/provider-places';
 
 const tournaments = pgaTournamentListSchema.parse(readBalldontlieFixture('pga', 'tournaments-2026.json')).data;
 const tournament = (id: number): PgaTournament => expectDefined(tournaments.find((entry) => entry.id === id));
@@ -45,7 +46,7 @@ describe('BALLDONTLIE PGA tournament to sport event', () => {
       rounds: 4,
       format: CompetitionFormat.INDIVIDUAL_SCORE,
       providerSlots: [
-        { code: '40', startsAt: new Date('2026-08-06T00:00:00.000Z'), endsAt: new Date('2026-08-09T00:00:00.000Z') },
+        { place: vendor('40'), startsAt: new Date('2026-08-06T00:00:00.000Z'), endsAt: new Date('2026-08-09T00:00:00.000Z') },
       ],
     });
   });

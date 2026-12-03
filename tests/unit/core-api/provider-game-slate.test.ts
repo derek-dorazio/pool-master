@@ -4,7 +4,7 @@ import { withHomeAway, homeAwayOf } from '../../support/match-sides';
 import { testDomainEvents } from '../../support/domain-events';
 import { expect, jest } from '@jest/globals';
 import type { ContestRepository } from '@poolmaster/shared/db';
-import { compareMatchPlaces, EventGrouping, isAtPlace, matchIsNeutralSite, MatchSide, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, type SportEventStatus as Status, HomeAway, sideNumberOfMatchSide } from '@poolmaster/shared/domain';
+import { compareMatchPlaces, EventGrouping, isAtPlace, matchIsNeutralSite, MatchSide, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, type SportEventStatus as Status, HomeAway, sideNumberOfMatchSide, type ProviderPlace } from '@poolmaster/shared/domain';
 import { ProviderGameSlateService } from '../../../packages/core-api/src/modules/events/provider-game-slate';
 import { SportEventBracketService, type BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { SportEventRoundService } from '../../../packages/core-api/src/modules/events/sport-event-round-service';
@@ -12,6 +12,7 @@ import type { ProviderScheduledGame } from '../../../packages/core-api/src/modul
 import { InMemorySportEvents, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { fakeLogger } from '../../support/fake-logger';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
+import { post, reg } from '../../support/provider-places';
 
 // A synced league's game week takes its games from its provider (ADR 0011, #1728), against an
 // in-memory store and the real bracket service: what a draft loads and replaces, what a released
@@ -44,7 +45,7 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
   if (neutralSite) store.neutralSiteSlots.add(store.eventSlotOf(event.id).id);
   void store.addRounds(event.id, Array.from({ length: rounds }, (_, index) => ({ roundNumber: index + 1, scheduledDate: KICKOFF })));
   // The week's games name their place by the provider's code, which its Season slot maps (#2442).
-  store.feedScopes.set(event.id, { providerLeagueCode: 'nfl', providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT, slotCodes: [{ seasonSlotId: store.eventSlotOf(event.id).id, code: 'REG:11' }] });
+  store.feedScopes.set(event.id, { providerLeagueCode: 'nfl', providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT, seasonTypes: [], slotPlaces: [{ seasonSlotId: store.eventSlotOf(event.id).id, place: reg(11) }] });
   const field = Object.fromEntries(TEAMS.map((name) => {
     const team = store.addParticipant(sport.id, name, { participantType: 'TEAM' });
     void store.mappingRepo().bind({ participantId: team.id, sportLeagueId: team.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: `team-${name}`, participantType: 'TEAM', mappedAt: KICKOFF });
@@ -81,7 +82,7 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
 }
 
 function game(id: string, home: string, away: string, hoursAfterKickoff: number): ProviderScheduledGame {
-  return { games: [{ providerGameId: id, gameNumber: 1 }], slotCode: 'REG:11', homeTeamExternalId: `team-${home}`, awayTeamExternalId: `team-${away}`, scheduledAt: new Date(KICKOFF.getTime() + hoursAfterKickoff * HOUR) };
+  return { games: [{ providerGameId: id, gameNumber: 1 }], slotPlace: reg(11), homeTeamExternalId: `team-${home}`, awayTeamExternalId: `team-${away}`, scheduledAt: new Date(KICKOFF.getTime() + hoursAfterKickoff * HOUR) };
 }
 
 const WEEK = [game('g2', 'Packers', 'Vikings', 3), game('g1', 'Bears', 'Lions', 0)];
@@ -337,7 +338,7 @@ describe('ProviderGameSlateService', () => {
       store.neutralSiteSlots.add(slots[2]);
       void store.addRounds(event.id, [1, 2, 3].map((roundNumber) => ({ roundNumber, scheduledDate: roundDefault(roundNumber) })), (roundNumber) => slots[slotIndexOfRound(roundNumber)]);
       // Each round's games name it by the provider's code, which its Season slot maps (#2442).
-      store.feedScopes.set(event.id, { providerLeagueCode: 'nfl', providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT, slotCodes: slots.map((seasonSlotId, index) => ({ seasonSlotId, code: `POST:${String(index + 1)}` })) });
+      store.feedScopes.set(event.id, { providerLeagueCode: 'nfl', providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT, seasonTypes: [], slotPlaces: slots.map((seasonSlotId, index) => ({ seasonSlotId, place: post(index + 1) })) });
       const field = new Map(SEEDS.map((seed) => {
         const participant = store.addParticipant(sport.id, `Seed ${seed}`, { participantType: 'TEAM' });
         void store.mappingRepo().bind({ participantId: participant.id, sportLeagueId: participant.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: team(seed), participantType: 'TEAM', mappedAt: KICKOFF });
@@ -428,7 +429,7 @@ describe('ProviderGameSlateService', () => {
     ];
     const playoffGame = (id: string, roundNumber: number, home: number, away: number, hoursAfterKickoff = 0): ProviderScheduledGame => ({
       games: [{ providerGameId: id, gameNumber: 1 }],
-      slotCode: `POST:${String(roundNumber)}`,
+      slotPlace: post(roundNumber),
       homeTeamExternalId: team(home),
       awayTeamExternalId: team(away),
       scheduledAt: new Date(KICKOFF.getTime() + hoursAfterKickoff * HOUR),
@@ -509,19 +510,19 @@ describe('ProviderGameSlateService', () => {
     it('places each coded game in the round of the slot its code maps to, never by a round the feed counts, and leaves out a game whose code maps no slot', async () => {
       const { sync, sides, rowOf, store, event, slots, playWildCard } = playoffSetup();
       store.feedScopes.set(event.id, {
-        providerLeagueCode: 'nfl', providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT,
-        slotCodes: [{ seasonSlotId: slots[0], code: 'POST:1' }, { seasonSlotId: slots[1], code: 'POST:2' }, { seasonSlotId: slots[2], code: 'POST:5' }],
+        providerLeagueCode: 'nfl', providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT, seasonTypes: [],
+        slotPlaces: [{ seasonSlotId: slots[0], place: post(1) }, { seasonSlotId: slots[1], place: post(2) }, { seasonSlotId: slots[2], place: post(5) }],
       });
       // A coded game as the feed sends it: its code, and the round the feed counted, which is ignored.
-      const coded = (game: ProviderScheduledGame, slotCode: string): ProviderScheduledGame => ({ ...game, slotCode });
+      const coded = (game: ProviderScheduledGame, slotPlace: ProviderPlace): ProviderScheduledGame => ({ ...game, slotPlace });
       await sync(WILD_CARD);
       await store.sportEventRepo().update(event.id, { status: SportEventStatus.SCHEDULED });
       playWildCard();
 
       // The feed counted the Divisional games as round 1 (their week was the first it had with both
       // teams), and sent a game under a code no slot maps; the codes alone say where each is.
-      const divisional = [coded(playoffGame('d1', 1, 1, 6, 168), 'POST:2'), coded(playoffGame('d2', 1, 2, 4, 170), 'POST:2')];
-      await expect(sync([...WILD_CARD.map((game) => coded(game, 'POST:1')), ...divisional, coded(playoffGame('x1', 1, 3, 5, 200), 'POST:4')]))
+      const divisional = [coded(playoffGame('d1', 1, 1, 6, 168), post(2)), coded(playoffGame('d2', 1, 2, 4, 170), post(2))];
+      await expect(sync([...WILD_CARD.map((game) => coded(game, post(1))), ...divisional, coded(playoffGame('x1', 1, 3, 5, 200), post(4))]))
         .resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 2, matchNumber: 1 }, { roundNumber: 2, matchNumber: 2 }] });
 
       expect(sides().slice(3, 5)).toEqual([[2, 1, rowOf(1), rowOf(6)], [2, 2, rowOf(2), rowOf(4)]]);
@@ -532,16 +533,16 @@ describe('ProviderGameSlateService', () => {
       // The first slot plays rounds 1 and 2 here, so its code names no one round.
       const { sync, sides, store, event, slots, playWildCard } = playoffSetup({ slotIndexOfRound: (roundNumber) => (roundNumber === 3 ? 2 : 0) });
       store.feedScopes.set(event.id, {
-        providerLeagueCode: 'nfl', providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT,
-        slotCodes: [{ seasonSlotId: slots[0], code: 'POST:2' }],
+        providerLeagueCode: 'nfl', providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT, seasonTypes: [],
+        slotPlaces: [{ seasonSlotId: slots[0], place: post(2) }],
       });
-      const coded = (game: ProviderScheduledGame, slotCode: string): ProviderScheduledGame => ({ ...game, slotCode });
+      const coded = (game: ProviderScheduledGame, slotPlace: ProviderPlace): ProviderScheduledGame => ({ ...game, slotPlace });
       await sync(WILD_CARD);
       await store.sportEventRepo().update(event.id, { status: SportEventStatus.SCHEDULED });
       playWildCard();
       const before = sides();
 
-      await expect(sync([...WILD_CARD, coded(playoffGame('d1', 1, 1, 6, 168), 'POST:2'), coded(playoffGame('d2', 1, 2, 4, 170), 'POST:2')]))
+      await expect(sync([...WILD_CARD, coded(playoffGame('d1', 1, 1, 6, 168), post(2)), coded(playoffGame('d2', 1, 2, 4, 170), post(2))]))
         .resolves.toEqual({ outcome: 'UNCHANGED', sportEventId: event.id });
 
       expect(sides()).toEqual(before);

@@ -14,6 +14,7 @@ import { type PlayoffGame, type PlayoffTeam } from './series-playoffs';
 import type { PlayoffsSource } from './series-playoffs-reader';
 import { teamConference } from './team-conference';
 import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
+import { POSTSEASON_FLAG_REQUEST } from './provider-slot-places';
 
 /** A field the document leaves optional but without which a row cannot be placed or scored. */
 function required<Value>(value: Value | undefined, path: string, row: string, field: string): Value {
@@ -59,11 +60,16 @@ export function isNhlFranchise(team: NhlTeam): boolean {
   return Boolean(team.conference_name);
 }
 
-/** The NHL's reads: a season's postseason games and every current franchise. Its feed sends no seed: a root admin sets them (#2182). */
+/**
+ * The NHL's reads: a season's games of the season types its slot mappings name, asked for by the
+ * `postseason` flag (#2442), and every current franchise. Its feed sends no seed: a root admin sets
+ * them (#2182).
+ */
 export function nhlPlayoffsSource(client: BalldontlieClient): PlayoffsSource {
   return {
-    async games(season) {
-      const games = await client.getAllPages(BALLDONTLIE_PATHS.nhl.games, { seasons: [season], postseason: true }, nhlGameListSchema);
+    seasonTypeRequest: POSTSEASON_FLAG_REQUEST,
+    async games(season, filter) {
+      const games = await client.getAllPages(BALLDONTLIE_PATHS.nhl.games, { seasons: [season], ...filter }, nhlGameListSchema);
       return games.map(toNhlPlayoffGame);
     },
     async teams() {

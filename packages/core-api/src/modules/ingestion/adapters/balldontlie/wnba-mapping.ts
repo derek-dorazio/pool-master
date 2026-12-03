@@ -75,8 +75,8 @@ export function toWnbaSeeds(standings: readonly WnbaStanding[]): ReadonlyMap<str
 /** The WNBA's reads: a season's games, of which the reader keeps the playoffs, every current franchise, and the season's playoff seeds. */
 export function wnbaPlayoffsSource(client: BalldontlieClient): PlayoffsSource {
   return {
-    async games(season) {
-      const games = await client.getAllPages(BALLDONTLIE_PATHS.wnba.games, { 'seasons[]': [season] }, wnbaGameListSchema);
+    async games(season, filter) {
+      const games = await client.getAllPages(BALLDONTLIE_PATHS.wnba.games, { 'seasons[]': [season], ...filter }, wnbaGameListSchema);
       return games.map(toWnbaPlayoffGame);
     },
     async teams() {

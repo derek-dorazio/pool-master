@@ -12,6 +12,8 @@ import {
   SlotKind,
   SlotPairing,
   SlotProviderMatchType,
+  ProviderSeasonType,
+  type ProviderSeasonPlace,
   type SlotProviderMappingDefinition,
   type SportLeagueCompetitionDefinition,
   type SportLeaguePhaseDefinition,
@@ -28,12 +30,17 @@ function slot(key: string, slotKind: SlotKind, overrides: Partial<SportLeagueSlo
   };
 }
 
-function mapping(providerName: string, matchType: SlotProviderMatchType, providerValue: string | null): SlotProviderMappingDefinition {
+/** A slot mapping: a season place mapping takes its typed place, any other its value, if it has one. */
+function mapping(providerName: string, matchType: SlotProviderMatchType, value: ProviderSeasonPlace | string | null): SlotProviderMappingDefinition {
   return {
     id: '00000000-0000-4000-8000-000000000001', providerId: '00000000-0000-4000-8000-000000000002', providerName,
-    providerLeagueCode: 'nba', providerLeagueName: 'NBA', matchType, providerValue,
+    providerLeagueCode: 'nba', providerLeagueName: 'NBA', matchType,
+    providerValue: typeof value === 'string' ? value : null,
+    providerSeasonPlace: typeof value === 'string' ? null : value,
   };
 }
+
+const regularWeek = (place: number): ProviderSeasonPlace => ({ seasonType: ProviderSeasonType.REGULAR_SEASON, place });
 
 function competition(code: string, orderIndex: number, slots: SportLeagueSlotDefinition[]): SportLeagueCompetitionDefinition {
   return { id: `00000000-0000-4000-8000-${String(orderIndex).padStart(12, '0')}`, code, orderIndex, conferenceId: null, slots };
@@ -83,37 +90,37 @@ describe('orderSportLeagueStructure', () => {
     expect(phases[0]?.competitions[0]?.slots.map((item) => item.key)).toEqual(['MASTERS', 'US_OPEN']);
   });
 
-  it('orders a slot\'s mappings by provider, then provider code before name pattern before calendar week', () => {
+  it('orders a slot\'s mappings by provider, then season place before calendar week', () => {
     const { phases } = orderSportLeagueStructure([phase(LeaguePhase.REGULAR, [slot('WEEK_1', SlotKind.WEEK, {
       weekNumber: 1,
       providerMappings: [
-        mapping('Second', SlotProviderMatchType.PROVIDER_CODE, 'REG:1'),
+        mapping('Second', SlotProviderMatchType.SEASON_PLACE, regularWeek(1)),
         mapping('First', SlotProviderMatchType.CALENDAR_WEEK, null),
-        mapping('First', SlotProviderMatchType.PROVIDER_CODE, 'REG:1'),
+        mapping('First', SlotProviderMatchType.SEASON_PLACE, regularWeek(1)),
       ],
     })])]);
 
     expect(phases[0]?.competitions[0]?.slots[0]?.providerMappings.map((entry) => [entry.providerName, entry.matchType])).toEqual([
-      ['First', SlotProviderMatchType.PROVIDER_CODE],
+      ['First', SlotProviderMatchType.SEASON_PLACE],
       ['First', SlotProviderMatchType.CALENDAR_WEEK],
-      ['Second', SlotProviderMatchType.PROVIDER_CODE],
+      ['Second', SlotProviderMatchType.SEASON_PLACE],
     ]);
   });
 });
 
 describe('orderSportLeagueStructure, ties', () => {
-  it('orders one provider\'s mappings of one match type by value, and keeps two valueless ones level', () => {
+  it('orders one provider\'s season place mappings by season type then place, and keeps two valueless ones level', () => {
     const { phases } = orderSportLeagueStructure([phase(LeaguePhase.REGULAR, [slot('WEEK_1', SlotKind.WEEK, {
       weekNumber: 1,
       providerMappings: [
-        mapping('Only', SlotProviderMatchType.PROVIDER_CODE, 'REG:2'),
+        mapping('Only', SlotProviderMatchType.SEASON_PLACE, { seasonType: ProviderSeasonType.POSTSEASON, place: 1 }),
         mapping('Only', SlotProviderMatchType.CALENDAR_WEEK, null),
-        mapping('Only', SlotProviderMatchType.PROVIDER_CODE, 'REG:1'),
+        mapping('Only', SlotProviderMatchType.SEASON_PLACE, regularWeek(2)),
         mapping('Only', SlotProviderMatchType.CALENDAR_WEEK, null),
       ],
     })])]);
 
-    expect(phases[0]?.competitions[0]?.slots[0]?.providerMappings.map((entry) => entry.providerValue)).toEqual(['REG:1', 'REG:2', null, null]);
+    expect(phases[0]?.competitions[0]?.slots[0]?.providerMappings.map((entry) => entry.providerSeasonPlace)).toEqual([regularWeek(2), { seasonType: ProviderSeasonType.POSTSEASON, place: 1 }, null, null]);
   });
 
   it('puts a dated week before an undated tournament in one phase, and orders two weeks by number before key', () => {
@@ -130,13 +137,13 @@ describe('orderSportLeagueStructure, ties', () => {
 describe('mapSportLeagueStructureToDto', () => {
   it('sends every field of every phase, competition, slot and mapping as the response schema describes them', () => {
     const structure = orderSportLeagueStructure([phase(LeaguePhase.POSTSEASON, [
-      slot('FINAL', SlotKind.FINAL, { name: 'NBA Finals', seriesFormat: SeriesFormat.BEST_OF, seriesGames: 7, awardsTrophy: true, providerMappings: [mapping('BALLDONTLIE', SlotProviderMatchType.PROVIDER_CODE, 'POST:5')] }),
+      slot('FINAL', SlotKind.FINAL, { name: 'NBA Finals', seriesFormat: SeriesFormat.BEST_OF, seriesGames: 7, awardsTrophy: true, providerMappings: [mapping('BALLDONTLIE', SlotProviderMatchType.SEASON_PLACE, { seasonType: ProviderSeasonType.POSTSEASON, place: 5 })] }),
     ])]);
 
     const dto = mapSportLeagueStructureToDto(structure);
 
     expect(SportLeagueStructureResponseSchema.parse(dto)).toEqual(dto);
     expect(dto.phases[0]?.competitions[0]).toEqual(expect.objectContaining({ code: LeaguePhase.POSTSEASON, orderIndex: 1 }));
-    expect(dto.phases[0]?.competitions[0]?.slots[0]).toEqual(expect.objectContaining({ name: 'NBA Finals', seriesGames: 7, providerMappings: [expect.objectContaining({ providerValue: 'POST:5' })] }));
+    expect(dto.phases[0]?.competitions[0]?.slots[0]).toEqual(expect.objectContaining({ name: 'NBA Finals', seriesGames: 7, providerMappings: [expect.objectContaining({ providerValue: null, providerSeasonPlace: { seasonType: ProviderSeasonType.POSTSEASON, place: 5 } })] }));
   });
 });

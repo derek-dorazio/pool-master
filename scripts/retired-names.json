@@ -392,7 +392,15 @@
     "leagueYearFinish": "#2022 (20b): contestSquadFinish",
     "recordFinishes": "#2022 (20b): ChampionshipService.recordContestFinishes, the one writer",
     "recordContest": "#2022 (20b): ChampionshipService.recordContestFinishes, the one writer",
-    "correctContest": "#2022 (20b): ChampionshipService.recordContestFinishes on a COMPLETED contest"
+    "correctContest": "#2022 (20b): ChampionshipService.recordContestFinishes on a COMPLETED contest",
+    "gameSlotCodeOf": "#2442 (10h.4b): gamePlaceOf, a typed season place or vendor id",
+    "codePlaysByBracket": "#2442 (10h.4b): placePlaysByBracket",
+    "slotCodes": "#2442 (10h.4b): the feed scope's slotPlaces, typed",
+    "slotCode": "#2442 (10h.4b): a scheduled game's slotPlace, typed",
+    "CodedSlotPlay": "#2442 (10h.4b): PlacedSlotPlay, or VendorCodedSlotPlay for name placement",
+    "toNflCodedGame": "#2442 (10h.4b): toNflPlacedGame",
+    "PLAY_IN_CODE": "#2442 (10h.4b): PLAY_IN_PLACE, the PLAY_IN season type",
+    "playInGames": "#2442 (10h.4b): play-in games are read by the PLAY_IN season type the league's slot mappings name"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -785,5 +793,13 @@
   "leagueYearFinish": 0,
   "recordFinishes": 0,
   "recordContest": 0,
-  "correctContest": 0
+  "correctContest": 0,
+  "gameSlotCodeOf": 0,
+  "codePlaysByBracket": 0,
+  "slotCodes": 0,
+  "slotCode": 0,
+  "CodedSlotPlay": 0,
+  "toNflCodedGame": 0,
+  "PLAY_IN_CODE": 0,
+  "playInGames": 0
 }

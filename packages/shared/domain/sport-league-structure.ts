@@ -7,6 +7,7 @@
 import { compareByEnumOrder } from './enum-order';
 import {
   LeaguePhaseOrder,
+  ProviderSeasonTypeOrder,
   SlotKindOrder,
   SlotProviderMatchTypeOrder,
   type LeaguePhase,
@@ -17,6 +18,7 @@ import {
   type SlotPairing,
   type SlotProviderMatchType,
 } from './enums';
+import type { ProviderSeasonPlace } from './slot-matching';
 
 /** How one provider's games match a slot definition. */
 export interface SlotProviderMappingDefinition {
@@ -27,8 +29,10 @@ export interface SlotProviderMappingDefinition {
   providerLeagueCode: string;
   providerLeagueName: string;
   matchType: SlotProviderMatchType;
-  /** The adapter's code or the normalized name a game is matched on; null for CALENDAR_WEEK. */
+  /** The vendor id or the normalized name a game is matched on; null for the other match types. */
   providerValue: string | null;
+  /** A SEASON_PLACE mapping's season type and place (#2442); null for every other match type. */
+  providerSeasonPlace: ProviderSeasonPlace | null;
 }
 
 /** One slot definition: a week, a knockout round or a recurring tournament. */
@@ -93,6 +97,7 @@ export interface SportLeagueStructure {
 const byPhase = compareByEnumOrder(LeaguePhaseOrder);
 const bySlotKind = compareByEnumOrder(SlotKindOrder);
 const byMatchType = compareByEnumOrder(SlotProviderMatchTypeOrder);
+const bySeasonType = compareByEnumOrder(ProviderSeasonTypeOrder);
 
 /**
  * Slots in play order within a competition: by kind (weeks first, the final last), a week by its
@@ -123,7 +128,14 @@ export function compareSlotPlaces(left: SlotPlace, right: SlotPlace): number {
 function compareMappings(left: SlotProviderMappingDefinition, right: SlotProviderMappingDefinition): number {
   return left.providerName.localeCompare(right.providerName)
     || byMatchType(left.matchType, right.matchType)
+    || compareSeasonPlaces(left.providerSeasonPlace, right.providerSeasonPlace)
     || (left.providerValue ?? '').localeCompare(right.providerValue ?? '');
+}
+
+/** Season places in the order a season plays them, then by the vendor's place; none sorts first. */
+function compareSeasonPlaces(left: ProviderSeasonPlace | null, right: ProviderSeasonPlace | null): number {
+  if (left === null || right === null) return (left === null ? 0 : 1) - (right === null ? 0 : 1);
+  return bySeasonType(left.seasonType, right.seasonType) || (left.place ?? 0) - (right.place ?? 0);
 }
 
 /**

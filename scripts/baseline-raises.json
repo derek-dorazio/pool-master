@@ -2375,6 +2375,54 @@
       "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-mapping.ts",
       "now": 12,
       "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "gameSlotCodeOf",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "codePlaysByBracket",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "slotCodes",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "slotCode",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CodedSlotPlay",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toNflCodedGame",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PLAY_IN_CODE",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "playInGames",
+      "now": 0,
+      "reason": "retired by #2442"
     }
   ]
 }

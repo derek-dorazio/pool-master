@@ -296,6 +296,7 @@ export function mapSportLeagueStructureToDto(structure: SportLeagueStructure): S
             providerLeagueName: mapping.providerLeagueName,
             matchType: mapping.matchType,
             providerValue: mapping.providerValue,
+            providerSeasonPlace: mapping.providerSeasonPlace,
           })),
         })),
       })),
