@@ -134,6 +134,18 @@ export function sharesPlace<T>(row: T, rows: readonly T[], samePlace: (left: T, 
 }
 
 /**
+ * Each row marked `tied` when another row holds its place (#2022): the one rule a board's rows,
+ * placed elsewhere (ranked now or read back as stored), are marked by. An unplaced row is not tied.
+ */
+export function markSharedPlaces<T extends { position: number | null }>(rows: readonly T[]): Array<T & { tied: boolean }> {
+  const holders = new Map<number, number>();
+  for (const row of rows) {
+    if (row.position !== null) holders.set(row.position, (holders.get(row.position) ?? 0) + 1);
+  }
+  return rows.map((row) => ({ ...row, tied: row.position !== null && (holders.get(row.position) ?? 0) > 1 }));
+}
+
+/**
  * Ranks tallies best first by `compare` (negative when the left is ahead); tallies it calls equal
  * share the place. The input order breaks no tie, but is kept among tallies sharing one.
  */

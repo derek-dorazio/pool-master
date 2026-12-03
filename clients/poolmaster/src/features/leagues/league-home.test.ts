@@ -37,6 +37,7 @@ function entryFixture(index: number, overrides: Partial<LeaderboardEntry> = {}):
     squadId: `squad-${index}`,
     squadName: `Squad ${index}`,
     position: index,
+    tied: false,
     displayPosition: String(index),
     countingPickLimit: 4,
     scoredPickCount: 4,

@@ -6,6 +6,7 @@ import {
   cupWeightRaisesPoints,
   rankCupTallies,
   sharesPlace,
+  markSharedPlaces,
   squadContestFinishes,
 } from '@poolmaster/shared/domain';
 
@@ -100,6 +101,13 @@ describe('sharesPlace', () => {
     const rows = [{ position: 1 }, { position: 2 }, { position: 2 }];
     const samePlace = (left: { position: number }, right: { position: number }) => left.position === right.position;
     expect(rows.map((row) => sharesPlace(row, rows, samePlace))).toEqual([false, true, true]);
+  });
+});
+
+describe('markSharedPlaces', () => {
+  it('marks every row holding a place another row also holds as tied, and an unplaced row as not tied', () => {
+    const rows = [{ id: 'a', position: 1 }, { id: 'b', position: 2 }, { id: 'c', position: 2 }, { id: 'd', position: null }];
+    expect(markSharedPlaces(rows).map((row) => [row.id, row.tied])).toEqual([['a', false], ['b', true], ['c', true], ['d', false]]);
   });
 });
 

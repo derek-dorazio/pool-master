@@ -41,7 +41,7 @@ import { toGamePickPreviewResponse, toGamePicksResponse } from '../../../package
 import { mapGolfRoundScorePreviewToDto } from '../../../packages/core-api/src/mappers/golf-scores.mapper';
 import { toLeagueDto } from '../../../packages/core-api/src/mappers/leagues.mapper';
 import { toPlanFeatureGroupDtos } from '../../../packages/core-api/src/mappers/plans.mapper';
-import { toPickEmLeaderboardSnapshotResponse } from '../../../packages/core-api/src/mappers/pick-em-leaderboard.mapper';
+import { toPickEmLeaderboardResponse, toPickEmLeaderboardSnapshotResponse, type PickEmLeaderboardEntryRow } from '../../../packages/core-api/src/mappers/pick-em-leaderboard.mapper';
 import { mapRaceResultPreviewToDto } from '../../../packages/core-api/src/mappers/race-results.mapper';
 import { toSelectionGroupDto } from '../../../packages/core-api/src/mappers/selections.mapper';
 import {
@@ -163,6 +163,25 @@ describe('mapSportEventRoundMatchToDto', () => {
     expect(expectDefined(mapSportEventRoundMatchToDto(homeOnly).games[0]).sideResults.map((result) => [result.sideNumber, result.periodScores])).toEqual([
       [HOME_SIDE, [{ kind: PeriodKind.REGULAR, periodNumber: 1, score: 7 }]],
     ]);
+  });
+});
+
+describe('toPickEmLeaderboardResponse', () => {
+  function entry(entryId: string, position: number, weekPosition: number): PickEmLeaderboardEntryRow {
+    return {
+      entryId, entryName: entryId, entryNumber: 1, squadId: `squad-${entryId}`, squadName: entryId, position, displayPosition: String(position), totalPoints: 10,
+      weeks: [{ contestSeasonSlotId: 'week-1', sportEventId: 'event-1', submitted: true, points: 5, position: weekPosition, displayPosition: String(weekPosition), weeklyWinner: weekPosition === 1, correctPickCount: 5, missedPicks: [] }],
+      currentWeekPicks: [],
+    };
+  }
+
+  it('marks an entry tied when another entry shares its season place, and a week tied when another entry shares its place that week', () => {
+    const response = toPickEmLeaderboardResponse({
+      contestId: 'contest-1', currentWeekId: 'week-1', mode: 'STRAIGHT_UP', againstTheSpread: false, weeks: [],
+      entries: [entry('a', 1, 2), entry('b', 1, 2), entry('c', 3, 1)],
+    });
+
+    expect(response.entries.map((row) => [row.entryId, row.tied, row.weeks[0]?.tied])).toEqual([['a', true, true], ['b', true, true], ['c', false, false]]);
   });
 });
 

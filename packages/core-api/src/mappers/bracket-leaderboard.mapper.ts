@@ -3,6 +3,7 @@
  * with a `BracketLeaderboardModel`; the published `BracketLeaderboardResponse` is shaped here.
  */
 
+import { markSharedPlaces } from '@poolmaster/shared/domain';
 import type { BracketLeaderboardResponse } from '@poolmaster/shared/dto';
 import type { BracketChampionPick } from '../modules/contests/bracket-standings';
 
@@ -43,6 +44,6 @@ export function toBracketLeaderboardResponse(model: BracketLeaderboardModel): Br
     eventCancelled: model.eventCancelled,
     gameCount: model.gameCount,
     finalTotalPoints: model.finalTotalPoints,
-    entries: model.entries.map((entry) => ({ ...entry, champion: entry.champion ? { ...entry.champion } : null })),
+    entries: markSharedPlaces(model.entries).map((entry) => ({ ...entry, champion: entry.champion ? { ...entry.champion } : null })),
   };
 }
