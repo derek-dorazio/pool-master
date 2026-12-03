@@ -27,3 +27,10 @@ describe('invitationStateOf', () => {
     expect(invitationStateOf({ status: 'ACCEPTED', expiresAt: later }, NOW)).toBe(InvitationState.ACCEPTED);
   });
 });
+
+describe('invitationStateOf on a status it does not know', () => {
+  it('throws rather than answering a state, so a new stored status cannot read as pending', () => {
+    const unknown = { status: 'ARCHIVED' } as unknown as Parameters<typeof invitationStateOf>[0];
+    expect(() => invitationStateOf(unknown, NOW)).toThrow();
+  });
+});
