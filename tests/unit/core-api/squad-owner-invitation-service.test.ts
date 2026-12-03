@@ -26,6 +26,7 @@ import {
 } from '../../support/repo-fakes';
 import { mockFn } from '../../support/mock-fn';
 import { emailServiceInto } from '../../support/email-service';
+import { commissionerActor, rootAdminActor } from '../../support/squad-actors';
 
 const APP_BASE_URL = 'https://app.example.test';
 const NOBODY_TOLD = { tellJoined: async () => undefined };
@@ -199,7 +200,7 @@ describe('SquadOwnerInvitationService', () => {
     await expect(service.inviteOwner({
       leagueId: 'league-1',
       squadId: 'squad-1',
-      actorUserId: 'user-1',
+      actor: commissionerActor('user-1'),
       email: 'member@example.com',
     })).rejects.toMatchObject({
       code: 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT',
@@ -243,7 +244,7 @@ describe('SquadOwnerInvitationService', () => {
     const result = await service.inviteOwner({
       leagueId: 'league-1',
       squadId: 'squad-1',
-      actorUserId: 'user-1',
+      actor: commissionerActor('user-1'),
       email: 'outside@example.com',
     });
 
@@ -418,7 +419,7 @@ describe('SquadOwnerInvitationService', () => {
       appBaseUrl: APP_BASE_URL,
     }));
 
-    const result = await service.listInvitationsForViewer('league-1', 'root-admin-1', true);
+    const result = await service.listInvitationsForViewer('league-1', rootAdminActor('root-admin-1'));
 
     expect(result).toHaveLength(1);
     expect(result[0]?.status).toBe(SquadOwnerInvitationStatus.PENDING);
@@ -465,7 +466,7 @@ describe('SquadOwnerInvitationService', () => {
       appBaseUrl: APP_BASE_URL,
     }));
 
-    const result = await service.listInvitationsForViewer('league-1', 'root-admin-1', true);
+    const result = await service.listInvitationsForViewer('league-1', rootAdminActor('root-admin-1'));
 
     expect(result.map((row) => [row.id, row.team.name])).toEqual([
       ['invite-1', 'Beer Bellies'],
@@ -539,7 +540,7 @@ describe('SquadOwnerInvitationService', () => {
       leagueId: 'league-1',
       squadId: 'squad-1',
       targetUserId: 'user-1',
-      actorUserId: 'user-1',
+      actor: commissionerActor('user-1'),
       email: 'replacement@example.com',
     })).rejects.toMatchObject({
       code: 'SQUAD_OWNER_REPLACE_SELF_FORBIDDEN',
