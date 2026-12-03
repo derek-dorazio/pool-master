@@ -110,3 +110,28 @@ describe('College Football Playoff game scores', () => {
     expect(() => toCfpGameScoreUpdates([noTeam], BALLDONTLIE_PATHS.ncaaf.games)).toThrow('has no visitor_team');
   });
 });
+
+describe('College football game periods (#2476)', () => {
+  const [final, doubleOvertime, live] = gamesIn('games-periods.json');
+  const periodsOf = (game: NcaafGame) => toCfpGameScoreUpdates([game], BALLDONTLIE_PATHS.ncaaf.games)[0].periodScores;
+
+  it('gives a final game\'s four quarters and no overtime when the last period played was the fourth', () => {
+    expect(periodsOf(final)).toEqual([
+      { kind: 'REGULAR', periodNumber: 1, home: 3, away: 7 },
+      { kind: 'REGULAR', periodNumber: 2, home: 0, away: 10 },
+      { kind: 'REGULAR', periodNumber: 3, home: 6, away: 3 },
+      { kind: 'REGULAR', periodNumber: 4, home: 0, away: 7 },
+    ]);
+  });
+
+  it('gives every overtime of a game as one overtime period, the one total the feed sends for them', () => {
+    expect(periodsOf(doubleOvertime)?.slice(4)).toEqual([{ kind: 'OVERTIME', periodNumber: 1, home: 14, away: 7 }]);
+  });
+
+  it('gives a game in its third quarter only the first two, the periods before the one in play', () => {
+    expect(periodsOf(live)).toEqual([
+      { kind: 'REGULAR', periodNumber: 1, home: 7, away: 3 },
+      { kind: 'REGULAR', periodNumber: 2, home: 3, away: 7 },
+    ]);
+  });
+});

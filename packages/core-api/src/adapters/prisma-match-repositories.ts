@@ -162,14 +162,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
 
   async saveGamePeriodScores({ sportEventRoundMatchId, gameId, sides }: GamePeriodScoresWrite, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
-      const results = await sideResultsOf(tx, [{ sportEventRoundMatchId, gameId, sideNumbers: sides.map((side) => side.sideNumber) }]);
-      // A Game's periods of play are replaced together; its shoot-out stays.
-      await tx.sportEventRoundMatchGameSideResultPeriodScore.deleteMany({
-        where: { sportEventRoundMatchGameSideResultId: { in: [...(results.get(gameId)?.values() ?? [])] }, kind: { not: PeriodKind.SHOOTOUT } },
-      });
-      await tx.sportEventRoundMatchGameSideResultPeriodScore.createMany({
-        data: sides.flatMap(({ sideNumber, periodScores }) => periodScores.map((period) => ({ ...period, sportEventRoundMatchGameSideResultId: requireResult(results, gameId, sideNumber) }))),
-      });
+      await writePeriodScores(tx, [{ sportEventRoundMatchId, gameId, sides }]);
       if (jobs.length > 0) await insertBackgroundJobs(tx, jobs);
     });
   }
@@ -297,6 +290,23 @@ function requireResult(results: ReadonlyMap<string, ReadonlyMap<number, string>>
 }
 
 /**
+ * Replaces each Game's periods of play, overtime included, with the ones given (#2046, #2476),
+ * keeping its shoot-out: one read of the side results, one delete and one insert for the batch. The
+ * one path for an admin's period entry and a provider's periods alike.
+ */
+async function writePeriodScores(db: Prisma.TransactionClient, writes: readonly GamePeriodScoresWrite[]): Promise<void> {
+  if (writes.length === 0) return;
+  const results = await sideResultsOf(db, writes.map(({ sportEventRoundMatchId, gameId, sides }) => ({ sportEventRoundMatchId, gameId, sideNumbers: sides.map((side) => side.sideNumber) })));
+  await db.sportEventRoundMatchGameSideResultPeriodScore.deleteMany({
+    where: { sportEventRoundMatchGameSideResultId: { in: writes.flatMap(({ gameId }) => [...(results.get(gameId)?.values() ?? [])]) }, kind: { not: PeriodKind.SHOOTOUT } },
+  });
+  const rows = writes.flatMap(({ gameId, sides }) => sides.flatMap(({ sideNumber, periodScores }) => periodScores.map((period) => ({
+    ...period, sportEventRoundMatchGameSideResultId: requireResult(results, gameId, sideNumber),
+  }))));
+  if (rows.length > 0) await db.sportEventRoundMatchGameSideResultPeriodScore.createMany({ data: rows });
+}
+
+/**
  * Writes each side's score in each Game, where it played when given, and its shoot-out, or none:
  * one read, one update per side result and a fixed number of shoot-out writes for the batch.
  */
@@ -396,8 +406,15 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
     return rows.map(toProviderMappedGame);
   }
 
-  async applySync({ providerCode, created, mapped, moved, scores }: SportEventRoundMatchGameSync, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
-    if (created.length === 0 && mapped.length === 0 && moved.length === 0 && scores.length === 0) return;
+  async findProviderIdsOfGame(gameId: string): Promise<{ providerId: string; externalId: string }[]> {
+    return this.prisma.sportEventRoundMatchGameProviderMapping.findMany({
+      where: { sportEventRoundMatchGameId: gameId },
+      select: { providerId: true, externalId: true },
+    });
+  }
+
+  async applySync({ providerCode, created, mapped, moved, scores, periods }: SportEventRoundMatchGameSync, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
+    if (created.length === 0 && mapped.length === 0 && moved.length === 0 && scores.length === 0 && periods.length === 0) return;
     const provider = mapped.length === 0 ? null : await this.prisma.provider.findUniqueOrThrow({ where: { code: providerCode }, select: { id: true } });
     await this.prisma.$transaction(async (tx) => {
       if (created.length > 0) await tx.sportEventRoundMatchGame.createMany({ data: [...created] });
@@ -419,6 +436,8 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
       // poolmaster-allow-query-in-loop: the Games one sync scored (per-row values, one transaction)
       for (const { id, status, completedAt } of scores) await tx.sportEventRoundMatchGame.update({ where: { id }, data: { status, completedAt } });
       await writeSideScores(tx, scores.map(({ id, sportEventRoundMatchId, sides }) => ({ sportEventRoundMatchId, gameId: id, scores: sides })));
+      // Each Game's periods, with its score (#2476).
+      await writePeriodScores(tx, periods);
       if (jobs.length > 0) await backgroundJobsInsert(tx, jobs);
     });
   }

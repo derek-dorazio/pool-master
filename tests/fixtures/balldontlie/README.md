@@ -29,6 +29,13 @@ published OpenAPI document, not from recorded traffic.
   championship with neither; and three teams. Every one must fit the document
   (`ncaa-tournament-contract.test.ts`). The document marks a bracket side nullable as
   `allOf: [{ $ref }, { nullable: true }]`, which the test support reads as that `$ref` or null.
+  `ncaab/games-tournament-day-2027.json` and `ncaab/games-conference-tournament-2026.json` (and
+  `ncaaw/games-conference-tournament-2026.json`) are hand-written to the document's `/games`
+  schema, with made-up teams' half scores, for the per-period reads (#2476). The adapter joins a
+  bracket game to its `/games` row by taking `/bracket`'s `game_id` as `/games`' `id`; the
+  document names them that way but gives no example, so the fixtures share the ids by hand. A real
+  QA response must confirm the key before the first deploy that reads periods; if it is wrong, a
+  final on a slot that takes squares raises PERIOD_SCORES_DISAGREE rather than settling.
 - `ncaaw/*.json` are written to the NCAAW document's schemas the same way: the 2025 season's
   women's tournament as a round 0 First Four game, two round 1 games and the round 6
   championship, all final, and two teams. Duke's men's and women's teams share the vendor id 150

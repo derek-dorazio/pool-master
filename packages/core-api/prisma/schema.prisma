@@ -646,6 +646,7 @@ enum PrismaProviderSyncFindingKind {
   COVERED_EVENT_UNLISTED
   EVENT_NAME_MISSING
   ROSTER_TEAM_NOT_IN_SEASON
+  PERIOD_SCORES_DISAGREE
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -3681,17 +3682,21 @@ model SportEventRoundMatchGameSideResult {
 
 /// The points one side scored in one period of a Game (#2046): that period's own points, not the
 /// running total (a squares pool sums them, #2019). A shoot-out is one SHOOTOUT row, period 1, with
-/// the kicks scored; it is never part of the Game's score (IFAB Law 10).
+/// the kicks scored; it is never part of the Game's score (IFAB Law 10). The scores sync writes a
+/// Game's periods of play and overtime from the feed's period fields (#2476), only those the feed
+/// says are over, and at FINAL only when they fit the Game (its slot's period count, its score); a
+/// root admin enters them by hand only as one-off remediation of a feed failure (ADR 0013), behind
+/// a waived PERIOD_SCORES_DISAGREE finding.
 /// Definitive for: a side's points in one period of a Game.
 model SportEventRoundMatchGameSideResultPeriodScore {
   id                                   String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (SportEventRoundMatchGameSideResult). Write: ONCE.
   sportEventRoundMatchGameSideResultId String           @map("sport_event_round_match_game_side_result_id") @db.Uuid
-  /// Source: FEED (period, overtime or shoot-out) | ADMIN (test slots). Write: SYNCED.
+  /// Source: FEED (period, overtime or shoot-out) | ADMIN (test slots; one-off remediation, ADR 0013). Write: SYNCED.
   kind                                 PrismaPeriodKind
-  /// Source: FEED | ADMIN (test slots). Write: SYNCED.
+  /// Source: FEED | ADMIN (test slots; one-off remediation, ADR 0013). Write: SYNCED.
   periodNumber                         Int              @map("period_number")
-  /// Source: FEED (the period's points) | ADMIN (test slots). Write: SYNCED.
+  /// Source: FEED (the period's points) | ADMIN (test slots; one-off remediation, ADR 0013). Write: SYNCED.
   score                                Int
   createdAt                            DateTime         @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                            DateTime         @updatedAt @map("updated_at") @db.Timestamptz
@@ -4607,7 +4612,9 @@ model SportLeagueCompetitionSlot {
   /// Whether winning the slot wins a trophy.
   /// Source: MIGRATION. Write: ONCE.
   awardsTrophy             Boolean            @map("awards_trophy")
-  /// Whether a squares pool can be played on the slot's games: single games with period scores.
+  /// Whether a squares pool can be played on the slot's games: single postseason games with period
+  /// scores, as the owner's decision lists them (docs/CONTEST-TEMPLATE-GUIDELINES.md, Squares; #2476):
+  /// the NFL's playoffs, college football's playoff, bowls and title games, and the March Madness final.
   /// Database check: only on a SINGLE_GAME slot that is not a WEEK: never a series, a two-legged
   /// tie or a regular-season week (#2019).
   /// Source: MIGRATION. Write: ONCE.
