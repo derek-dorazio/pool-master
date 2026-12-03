@@ -8,13 +8,11 @@ import { DateTimeSchema } from './common.dto';
 import { UserStatusSchema } from './users.dto';
 import { registerSchema } from './schema-registry';
 
-export const CustomerLeagueOwnerDtoSchema = z.object({
+export const CustomerCommissionerDtoSchema = z.object({
   userId: z.uuid(),
-  firstName: z.string(),
-  lastName: z.string(),
   name: z.string().describe('The commissioner\'s name to show, worked out by the API.'),
-}).describe('The league\'s longest-serving active commissioner: the one who created it, unless they stepped down.');
-export type CustomerLeagueOwnerDto = z.infer<typeof CustomerLeagueOwnerDtoSchema>;
+}).describe('An active commissioner of the league. A league has no owner: every commissioner has the same powers.');
+export type CustomerCommissionerDto = z.infer<typeof CustomerCommissionerDtoSchema>;
 
 export const CustomerLeagueDtoSchema = z.object({
   id: z.uuid(),
@@ -22,7 +20,7 @@ export const CustomerLeagueDtoSchema = z.object({
   name: z.string(),
   isActive: z.boolean().describe('False for a league a root admin inactivated: read-only outside its lifecycle actions.'),
   plan: z.enum(LeaguePlan).describe('The league\'s plan: FREE, PRO, PREMIUM or PLATINUM.'),
-  owner: CustomerLeagueOwnerDtoSchema.nullable().describe('Null when the league has no active commissioner.'),
+  commissioners: z.array(CustomerCommissionerDtoSchema).describe('The league\'s active commissioners, by last then first name. Empty when it has none.'),
   memberCount: z.number().int().describe('Active members.'),
   activeContestCount: z.number().int().describe('Open and live contests. Contests still being set up are not counted.'),
   previewEndsAt: DateTimeSchema.nullable().describe('When the league\'s gifted plan (the Premium preview) ends; null once it has ended. Extend it with extendLeaguePlanRenewal.'),
@@ -62,7 +60,7 @@ export const CustomerUserListResponseSchema = z.object({
 }).describe('Every user on the platform, for the Customers › Users grid.');
 export type CustomerUserListResponse = z.infer<typeof CustomerUserListResponseSchema>;
 
-registerSchema('CustomerLeagueOwnerDto', CustomerLeagueOwnerDtoSchema);
+registerSchema('CustomerCommissionerDto', CustomerCommissionerDtoSchema);
 registerSchema('CustomerLeagueDto', CustomerLeagueDtoSchema);
 registerSchema('CustomerLeagueListResponse', CustomerLeagueListResponseSchema);
 registerSchema('CustomerUserLeagueDto', CustomerUserLeagueDtoSchema);

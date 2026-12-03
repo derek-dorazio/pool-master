@@ -37377,12 +37377,10 @@ export type MapProviderSyncFindingParticipantRequest = {
 };
 
 /**
- * The league's longest-serving active commissioner: the one who created it, unless they stepped down.
+ * An active commissioner of the league. A league has no owner: every commissioner has the same powers.
  */
-export type CustomerLeagueOwnerDto = {
+export type CustomerCommissionerDto = {
     userId: string;
-    firstName: string;
-    lastName: string;
     /**
      * The commissioner's name to show, worked out by the API.
      */
@@ -37408,17 +37406,15 @@ export type CustomerLeagueDto = {
      */
     plan: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
     /**
-     * Null when the league has no active commissioner.
+     * The league's active commissioners, by last then first name. Empty when it has none.
      */
-    owner: {
+    commissioners: Array<{
         userId: string;
-        firstName: string;
-        lastName: string;
         /**
          * The commissioner's name to show, worked out by the API.
          */
         name: string;
-    } | null;
+    }>;
     /**
      * Active members.
      */
@@ -37460,17 +37456,15 @@ export type CustomerLeagueListResponse = {
          */
         plan: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
         /**
-         * Null when the league has no active commissioner.
+         * The league's active commissioners, by last then first name. Empty when it has none.
          */
-        owner: {
+        commissioners: Array<{
             userId: string;
-            firstName: string;
-            lastName: string;
             /**
              * The commissioner's name to show, worked out by the API.
              */
             name: string;
-        } | null;
+        }>;
         /**
          * Active members.
          */

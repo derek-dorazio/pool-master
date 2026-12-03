@@ -31699,12 +31699,10 @@ export interface components {
              */
             participantId: string;
         };
-        /** @description The league's longest-serving active commissioner: the one who created it, unless they stepped down. */
-        CustomerLeagueOwnerDto: {
+        /** @description An active commissioner of the league. A league has no owner: every commissioner has the same powers. */
+        CustomerCommissionerDto: {
             /** Format: uuid */
             userId: string;
-            firstName: string;
-            lastName: string;
             /** @description The commissioner's name to show, worked out by the API. */
             name: string;
         };
@@ -31722,15 +31720,13 @@ export interface components {
              * @enum {string}
              */
             plan: "FREE" | "PRO" | "PREMIUM" | "PLATINUM";
-            /** @description Null when the league has no active commissioner. */
-            owner: {
+            /** @description The league's active commissioners, by last then first name. Empty when it has none. */
+            commissioners: {
                 /** Format: uuid */
                 userId: string;
-                firstName: string;
-                lastName: string;
                 /** @description The commissioner's name to show, worked out by the API. */
                 name: string;
-            } | null;
+            }[];
             /** @description Active members. */
             memberCount: number;
             /** @description Open and live contests. Contests still being set up are not counted. */
@@ -31762,15 +31758,13 @@ export interface components {
                  * @enum {string}
                  */
                 plan: "FREE" | "PRO" | "PREMIUM" | "PLATINUM";
-                /** @description Null when the league has no active commissioner. */
-                owner: {
+                /** @description The league's active commissioners, by last then first name. Empty when it has none. */
+                commissioners: {
                     /** Format: uuid */
                     userId: string;
-                    firstName: string;
-                    lastName: string;
                     /** @description The commissioner's name to show, worked out by the API. */
                     name: string;
-                } | null;
+                }[];
                 /** @description Active members. */
                 memberCount: number;
                 /** @description Open and live contests. Contests still being set up are not counted. */

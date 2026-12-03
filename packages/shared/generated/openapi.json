@@ -85341,18 +85341,12 @@
         "additionalProperties": false,
         "description": "Maps an UNMAPPED_PARTICIPANT finding's feed id to a participant, which resolves it."
       },
-      "CustomerLeagueOwnerDto": {
+      "CustomerCommissionerDto": {
         "type": "object",
         "properties": {
           "userId": {
             "type": "string",
             "format": "uuid"
-          },
-          "firstName": {
-            "type": "string"
-          },
-          "lastName": {
-            "type": "string"
           },
           "name": {
             "type": "string",
@@ -85361,12 +85355,10 @@
         },
         "required": [
           "userId",
-          "firstName",
-          "lastName",
           "name"
         ],
         "additionalProperties": false,
-        "description": "The league's longest-serving active commissioner: the one who created it, unless they stepped down."
+        "description": "An active commissioner of the league. A league has no owner: every commissioner has the same powers."
       },
       "CustomerLeagueDto": {
         "type": "object",
@@ -85396,35 +85388,28 @@
             ],
             "description": "The league's plan: FREE, PRO, PREMIUM or PLATINUM."
           },
-          "owner": {
-            "description": "Null when the league has no active commissioner.",
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "userId": {
-                "type": "string",
-                "format": "uuid"
+          "commissioners": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "userId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The commissioner's name to show, worked out by the API."
+                }
               },
-              "firstName": {
-                "type": "string"
-              },
-              "lastName": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string",
-                "description": "The commissioner's name to show, worked out by the API."
-              }
+              "required": [
+                "userId",
+                "name"
+              ],
+              "additionalProperties": false,
+              "description": "An active commissioner of the league. A league has no owner: every commissioner has the same powers."
             },
-            "required": [
-              "userId",
-              "firstName",
-              "lastName",
-              "name"
-            ],
-            "additionalProperties": false
+            "description": "The league's active commissioners, by last then first name. Empty when it has none."
           },
           "memberCount": {
             "type": "integer",
@@ -85458,7 +85443,7 @@
           "name",
           "isActive",
           "plan",
-          "owner",
+          "commissioners",
           "memberCount",
           "activeContestCount",
           "previewEndsAt",
@@ -85500,35 +85485,28 @@
                   ],
                   "description": "The league's plan: FREE, PRO, PREMIUM or PLATINUM."
                 },
-                "owner": {
-                  "description": "Null when the league has no active commissioner.",
-                  "type": [
-                    "object",
-                    "null"
-                  ],
-                  "properties": {
-                    "userId": {
-                      "type": "string",
-                      "format": "uuid"
+                "commissioners": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "userId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "The commissioner's name to show, worked out by the API."
+                      }
                     },
-                    "firstName": {
-                      "type": "string"
-                    },
-                    "lastName": {
-                      "type": "string"
-                    },
-                    "name": {
-                      "type": "string",
-                      "description": "The commissioner's name to show, worked out by the API."
-                    }
+                    "required": [
+                      "userId",
+                      "name"
+                    ],
+                    "additionalProperties": false,
+                    "description": "An active commissioner of the league. A league has no owner: every commissioner has the same powers."
                   },
-                  "required": [
-                    "userId",
-                    "firstName",
-                    "lastName",
-                    "name"
-                  ],
-                  "additionalProperties": false
+                  "description": "The league's active commissioners, by last then first name. Empty when it has none."
                 },
                 "memberCount": {
                   "type": "integer",
@@ -85562,7 +85540,7 @@
                 "name",
                 "isActive",
                 "plan",
-                "owner",
+                "commissioners",
                 "memberCount",
                 "activeContestCount",
                 "previewEndsAt",

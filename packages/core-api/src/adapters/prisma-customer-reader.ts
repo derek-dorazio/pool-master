@@ -17,7 +17,8 @@ export class PrismaCustomerReader implements CustomerReader {
       }),
       this.prisma.leagueMembership.findMany({
         where: { role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.ACTIVE },
-        select: { leagueId: true, userId: true, joinedAt: true, user: { select: { firstName: true, lastName: true } } },
+        select: { leagueId: true, userId: true, user: { select: { firstName: true, lastName: true } } },
+        orderBy: [{ user: { lastName: 'asc' } }, { user: { firstName: 'asc' } }, { userId: 'asc' }],
       }),
       this.prisma.leagueMembership.groupBy({
         by: ['leagueId'],

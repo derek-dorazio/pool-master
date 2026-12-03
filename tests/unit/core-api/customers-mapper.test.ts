@@ -1,6 +1,6 @@
 /**
  * The Customers mapper (#1882): a league and a user as the grids show them, dates as ISO strings
- * and an absent owner, preview end or sign-in as null, each matching its DTO.
+ * and an empty commissioner list, an absent preview end or sign-in as null, each matching its DTO.
  */
 import { expect } from '@jest/globals';
 import { CustomerLeagueDtoSchema, CustomerUserDtoSchema } from '@poolmaster/shared/dto';
@@ -13,7 +13,10 @@ const league: CustomerLeague = {
   name: 'Office Hoops',
   isActive: true,
   plan: LeaguePlan.PRO,
-  owner: { userId: '6a0f9f1e-2a7c-4c4e-9c1e-3f0a3b1d2c02', firstName: 'Ana', lastName: 'Ruiz' },
+  commissioners: [
+    { userId: '6a0f9f1e-2a7c-4c4e-9c1e-3f0a3b1d2c02', firstName: 'Ana', lastName: 'Ruiz' },
+    { userId: '6a0f9f1e-2a7c-4c4e-9c1e-3f0a3b1d2c03', firstName: '', lastName: '' },
+  ],
   memberCount: 18,
   activeContestCount: 2,
   previewEndsAt: new Date('2027-03-01T00:00:00.000Z'),
@@ -34,22 +37,25 @@ const user: CustomerUser = {
 };
 
 describe('toCustomerLeagueDto', () => {
-  it('sends the owner with the name to show, counts and preview end, with dates as ISO strings, matching the DTO', () => {
+  it('sends every commissioner by id with the name to show, a nameless one by the fallback, counts and preview end, with dates as ISO strings, matching the DTO', () => {
     const dto = toCustomerLeagueDto(league);
 
     expect(dto).toEqual({
       ...league,
-      owner: { userId: league.owner?.userId, firstName: 'Ana', lastName: 'Ruiz', name: 'Ana Ruiz' },
+      commissioners: [
+        { userId: '6a0f9f1e-2a7c-4c4e-9c1e-3f0a3b1d2c02', name: 'Ana Ruiz' },
+        { userId: '6a0f9f1e-2a7c-4c4e-9c1e-3f0a3b1d2c03', name: 'Unknown User' },
+      ],
       previewEndsAt: '2027-03-01T00:00:00.000Z',
       createdAt: '2026-09-01T00:00:00.000Z',
     });
     expect(CustomerLeagueDtoSchema.safeParse(dto).success).toBe(true);
   });
 
-  it('sends null for a league with no owner and an ended preview', () => {
-    const dto = toCustomerLeagueDto({ ...league, owner: null, previewEndsAt: null });
+  it('sends no commissioners for a league with none and null for an ended preview', () => {
+    const dto = toCustomerLeagueDto({ ...league, commissioners: [], previewEndsAt: null });
 
-    expect(dto).toMatchObject({ owner: null, previewEndsAt: null });
+    expect(dto).toMatchObject({ commissioners: [], previewEndsAt: null });
     expect(CustomerLeagueDtoSchema.safeParse(dto).success).toBe(true);
   });
 });
