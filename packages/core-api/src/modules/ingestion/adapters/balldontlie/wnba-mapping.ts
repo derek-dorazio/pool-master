@@ -28,9 +28,6 @@ export const WNBA_PLAYOFFS: PlayoffsLeague = {
     { name: 'WNBA Semifinals', seriesLength: 5, seriesCount: 2 },
     { name: 'WNBA Finals', seriesLength: 7, seriesCount: 1 },
   ],
-  // The 2026 season's playoffs are played in September and October 2026.
-  playoffYearOffset: 0,
-  // May, when the new season tips off.
 };
 
 const GAMES_PATH = '/wnba/v1/games';

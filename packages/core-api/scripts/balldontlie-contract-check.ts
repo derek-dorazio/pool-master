@@ -1,20 +1,22 @@
 /**
  * Checks BALLDONTLIE's real API against what PoolMaster's adapter was built from (#1495).
  *
- *   npm run balldontlie:contract-check -- [--tournament <id>] [--game-event <scope>] [--update-spec]
+ *   npm run balldontlie:contract-check -- [--season <id>] [--tournament <id>] [--game-league <code> [--slot-codes <codes>]] [--update-spec]
  *
  * 1. Downloads the vendor's published document for each league the adapter reads (PGA TOUR, NFL,
  *    NCAAF, NCAAB, NCAAW, NBA, EPL and FIFA) and compares it with the vendored copy the contract tests run against
  *    (tests/fixtures/balldontlie/openapi/<league>.yml). A difference fails the check;
  *    `--update-spec` writes the new copy instead, and the contract tests then say whether
  *    anything the adapter reads moved.
- * 2. With BALLDONTLIE_API_KEY set, runs the adapter itself against the live API: the health
- *    read, this season's tournaments, NFL events and College Football Playoffs, NCAA men's and women's tournaments and the NBA playoffs, Premier
- *    League matchweeks and the World Cup's knockout bracket, every NFL, college football, NBA and Division I basketball team, men's and women's, the Premier
- *    League's teams, the World Cup's nations, for `--tournament` (a finished stroke-play tournament is
- *    best) its field and its scores, and for `--game-event` (an id an event is still read by:
- *    `ncaab-2025-tournament`, `ncaaw-2025-tournament`, `nba-2025-postseason`, `nhl-2024-postseason`, `mlb-2025-postseason`, `wnba-2025-postseason`, `epl-2026-matchweek-11` or `fifa-wc-2026-knockout`, say) its teams and its game scores. Every response is parsed with
- *    the same schemas a sync uses, so a field that drifted fails here with the path that broke.
+ * 2. With BALLDONTLIE_API_KEY set, runs the adapter itself against the live API: with `--season`
+ *    (the vendor's id for a season, as a Season's provider mapping holds it: `2025`) every league's
+ *    schedule of that season, as the events sync reads it; every league's teams; for
+ *    `--tournament` (a finished stroke-play tournament is best) its field and its scores; and for
+ *    `--game-league` (a league's code, with `--season`) that season's teams and game scores as a
+ *    sync of one of its events reads them: by `--slot-codes` (comma-separated, `POST:2,POST:3`)
+ *    where its events are read by their slots' codes, otherwise by the whole Season. Every
+ *    response is parsed with the same schemas a sync uses, so a field that drifted fails here with
+ *    the path that broke. No season is worked out from today's date.
  *
  * Read-only against the vendor. It needs a network that reaches www.balldontlie.io and
  * api.balldontlie.io, which agent containers may not have.
@@ -24,7 +26,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { Sport } from '@poolmaster/shared/domain';
+import { EventGrouping, Sport, type ProviderEventScope } from '@poolmaster/shared/domain';
 import { BalldontlieAdapter } from '../src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { BalldontlieContractError } from '../src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { countLiveScoreUpdates } from '../src/modules/ingestion/core/live-score-count';
@@ -41,7 +43,9 @@ const vendoredSpec = (league: League) => resolve(import.meta.dirname, `../../../
 const { values } = parseArgs({
   options: {
     tournament: { type: 'string' },
-    'game-event': { type: 'string' },
+    season: { type: 'string' },
+    'game-league': { type: 'string' },
+    'slot-codes': { type: 'string' },
     'update-spec': { type: 'boolean', default: false },
     'requests-per-minute': { type: 'string', default: '5' },
   },
@@ -94,6 +98,16 @@ const BALLDONTLIE_CONTRACT_CHECK_LEAGUES = [
   { code: 'worldcup', sport: Sport.SOCCER, name: 'FIFA World Cup' },
 ] as const;
 
+/** The feed scope a sync of an event hands the adapter, for a league, a season and its slots' codes. */
+function feedScope(providerLeagueCode: string, providerSeasonId: string | null, codes: readonly string[]): ProviderEventScope {
+  return {
+    providerLeagueCode,
+    providerSeasonId,
+    slotCodes: codes.map((code) => ({ seasonSlotId: code, code })),
+    eventGrouping: EventGrouping.ONE_EVENT,
+  };
+}
+
 async function checkLiveApi(apiKey: string): Promise<boolean> {
   const adapter = new BalldontlieAdapter({
     connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: Number(values['requests-per-minute']) }),
@@ -101,15 +115,14 @@ async function checkLiveApi(apiKey: string): Promise<boolean> {
     // Every league the adapter reads, as the seeded Provider rows list them.
     leagues: BALLDONTLIE_CONTRACT_CHECK_LEAGUES,
   });
-  const year = new Date().getUTCFullYear();
-  const thisYear = { from: new Date(Date.UTC(year, 0, 1)), to: new Date(Date.UTC(year, 11, 31)) };
-  // One events read per league, by its code (#2005), and one participants read per sport.
+  const season = values.season;
+  // One events read per league, by its code (#2005) and the season named, and one participants read per sport.
   const sports = [...new Set(BALLDONTLIE_CONTRACT_CHECK_LEAGUES.map((league) => league.sport))];
   const checks: Array<[string, () => Promise<string>]> = [
-    ...BALLDONTLIE_CONTRACT_CHECK_LEAGUES.map((league): [string, () => Promise<string>] => [
-      `${league.name} events this year`,
-      async () => `${String((await adapter.getUpcomingEvents(league.sport, thisYear, { providerLeagueCode: league.code })).length)} events`,
-    ]),
+    ...(season === undefined ? [] : BALLDONTLIE_CONTRACT_CHECK_LEAGUES.map((league): [string, () => Promise<string>] => [
+      `${league.name} events of season ${season}`,
+      async () => `${String((await adapter.getUpcomingEvents(league.sport, undefined, { providerLeagueCode: league.code, providerSeasonId: season })).length)} events`,
+    ])),
     ...sports.map((sport): [string, () => Promise<string>] => [
       `${sport} participants`,
       async () => `${String((await adapter.getParticipants(sport)).length)} participants`,
@@ -117,18 +130,25 @@ async function checkLiveApi(apiKey: string): Promise<boolean> {
   ];
   const tournamentId = values.tournament;
   if (tournamentId) {
+    // A tournament is read by the vendor's own id, under its league (10h.3b).
+    const scope = feedScope('pga', null, []);
     checks.push(
-      [`tournament ${tournamentId} field`, async () => `${String((await adapter.getEventDetails(tournamentId, null))?.participants.length ?? 'no tournament')} golfers`],
-      [`tournament ${tournamentId} scores`, async () => `${String(countLiveScoreUpdates(await adapter.getLiveScores(tournamentId, null)))} round updates`],
+      [`tournament ${tournamentId} field`, async () => `${String((await adapter.getEventDetails(tournamentId, scope))?.participants.length ?? 'no tournament')} golfers`],
+      [`tournament ${tournamentId} scores`, async () => `${String(countLiveScoreUpdates(await adapter.getLiveScores(tournamentId, scope)))} round updates`],
     );
   }
 
-  const gameEvent = values['game-event'];
-  if (gameEvent) {
+  const gameLeague = values['game-league'];
+  if (gameLeague !== undefined && season !== undefined) {
+    // A game league's event is read by its Season and, where its slots have codes, by those (#2182).
+    const scope = feedScope(gameLeague, season, values['slot-codes']?.split(',') ?? []);
+    const name = `${gameLeague} season ${season}`;
     checks.push(
-      [`${gameEvent} teams`, async () => `${String((await adapter.getEventDetails(gameEvent, null))?.participants.length ?? 'no games')} teams`],
-      [`${gameEvent} scores`, async () => `${String(countLiveScoreUpdates(await adapter.getLiveScores(gameEvent, null)))} games`],
+      [`${name} teams`, async () => `${String((await adapter.getEventDetails(season, scope))?.participants.length ?? 'no games')} teams`],
+      [`${name} scores`, async () => `${String(countLiveScoreUpdates(await adapter.getLiveScores(season, scope)))} games`],
     );
+  } else if (gameLeague !== undefined) {
+    console.log('--game-league needs --season: skipped its checks.');
   }
 
   let passed = true;

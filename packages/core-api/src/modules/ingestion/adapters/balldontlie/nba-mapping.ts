@@ -30,9 +30,6 @@ export const NBA_PLAYOFFS: PlayoffsLeague = {
     { name: 'NBA Conference Finals', seriesLength: 7, seriesCount: 2 },
     { name: 'NBA Finals', seriesLength: 7, seriesCount: 1 },
   ],
-  // The 2025 season opens in October 2025; its playoffs run from April into June 2026.
-  playoffYearOffset: 1,
-  // September, ahead of October's opening night.
 };
 
 const GAMES_PATH = '/nba/v1/games';

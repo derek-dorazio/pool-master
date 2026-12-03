@@ -27,9 +27,6 @@ export const MLB_POSTSEASON: PlayoffsLeague = {
     { name: 'MLB League Championship Series', seriesLength: 7, seriesCount: 2 },
     { name: 'World Series', seriesLength: 7, seriesCount: 1 },
   ],
-  // The 2026 season's postseason is played in October 2026.
-  playoffYearOffset: 0,
-  // March, when spring training gives way to the new season.
 };
 
 const GAMES_PATH = '/mlb/v1/games';
