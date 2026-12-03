@@ -151,7 +151,7 @@ describe('PrismaChampionshipRepository (#863)', () => {
       finish(notCounted.id, squads.eagles.id, 2, CupWeight.NOT_COUNTED),
     ]);
 
-    await expect(repo.findSquadPlaces(league.id, squads.eagles.id).then((places) => places.sort())).resolves.toEqual([1, 2]);
+    await expect(repo.findSquadPlaces(league.id, squads.eagles.id).then((places) => places.sort((left, right) => left - right))).resolves.toEqual([1, 2]);
     await expect(repo.findSquadPlaces(league.id, randomUUID())).resolves.toEqual([]);
   });
 
