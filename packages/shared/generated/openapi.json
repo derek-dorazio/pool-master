@@ -34685,16 +34685,6 @@
               null
             ]
           },
-          "cupWeight": {
-            "type": "string",
-            "enum": [
-              "NORMAL",
-              "BONUS",
-              "DOUBLE",
-              "NOT_COUNTED"
-            ],
-            "description": "How much the contest counts toward its cup and the league championship (#841): NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Fixed once the contest is COMPLETED."
-          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -34761,7 +34751,6 @@
           "scoringBounds",
           "salaryCap",
           "openBlockedBy",
-          "cupWeight",
           "createdAt",
           "updatedAt",
           "tiebreaker"
@@ -36684,16 +36673,6 @@
                   null
                 ]
               },
-              "cupWeight": {
-                "type": "string",
-                "enum": [
-                  "NORMAL",
-                  "BONUS",
-                  "DOUBLE",
-                  "NOT_COUNTED"
-                ],
-                "description": "How much the contest counts toward its cup and the league championship (#841): NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Fixed once the contest is COMPLETED."
-              },
               "createdAt": {
                 "type": "string",
                 "format": "date-time",
@@ -36760,7 +36739,6 @@
               "scoringBounds",
               "salaryCap",
               "openBlockedBy",
-              "cupWeight",
               "createdAt",
               "updatedAt",
               "tiebreaker"
@@ -42128,26 +42106,6 @@
         ],
         "additionalProperties": false,
         "description": "One Season slot a contest covers (#2014): what a screen names it by, its status, the event that plays it and, on the one-contest read, its pick window (#2016)."
-      },
-      "SetContestCupWeightRequest": {
-        "type": "object",
-        "properties": {
-          "cupWeight": {
-            "type": "string",
-            "enum": [
-              "NORMAL",
-              "BONUS",
-              "DOUBLE",
-              "NOT_COUNTED"
-            ],
-            "description": "How much the contest counts toward its cup and the league championship: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all."
-          }
-        },
-        "required": [
-          "cupWeight"
-        ],
-        "additionalProperties": false,
-        "description": "Request payload for setting how much a contest counts toward its cup and the championship."
       },
       "ContestEntrySlotDto": {
         "type": "object",
@@ -64843,16 +64801,6 @@
               "CLUTCH_CARD"
             ]
           },
-          "cupWeight": {
-            "type": "string",
-            "enum": [
-              "NORMAL",
-              "BONUS",
-              "DOUBLE",
-              "NOT_COUNTED"
-            ],
-            "description": "How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with."
-          },
           "count": {
             "type": "string",
             "enum": [
@@ -64862,7 +64810,7 @@
               "NOT_FINAL",
               "AFTER_CROWNING"
             ],
-            "description": "COUNTED: final with places, which earned points. NOT_COUNTED: its weight is not counted. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing."
+            "description": "COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing."
           },
           "firstEventStartsAt": {
             "type": "string",
@@ -64905,7 +64853,6 @@
           "name",
           "status",
           "contestType",
-          "cupWeight",
           "count",
           "firstEventStartsAt",
           "completedAt",
@@ -65208,16 +65155,6 @@
                     "CLUTCH_CARD"
                   ]
                 },
-                "cupWeight": {
-                  "type": "string",
-                  "enum": [
-                    "NORMAL",
-                    "BONUS",
-                    "DOUBLE",
-                    "NOT_COUNTED"
-                  ],
-                  "description": "How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with."
-                },
                 "count": {
                   "type": "string",
                   "enum": [
@@ -65227,7 +65164,7 @@
                     "NOT_FINAL",
                     "AFTER_CROWNING"
                   ],
-                  "description": "COUNTED: final with places, which earned points. NOT_COUNTED: its weight is not counted. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing."
+                  "description": "COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing."
                 },
                 "firstEventStartsAt": {
                   "type": "string",
@@ -65270,7 +65207,6 @@
                 "name",
                 "status",
                 "contestType",
-                "cupWeight",
                 "count",
                 "firstEventStartsAt",
                 "completedAt",
@@ -65596,16 +65532,6 @@
                           "CLUTCH_CARD"
                         ]
                       },
-                      "cupWeight": {
-                        "type": "string",
-                        "enum": [
-                          "NORMAL",
-                          "BONUS",
-                          "DOUBLE",
-                          "NOT_COUNTED"
-                        ],
-                        "description": "How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with."
-                      },
                       "count": {
                         "type": "string",
                         "enum": [
@@ -65615,7 +65541,7 @@
                           "NOT_FINAL",
                           "AFTER_CROWNING"
                         ],
-                        "description": "COUNTED: final with places, which earned points. NOT_COUNTED: its weight is not counted. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing."
+                        "description": "COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing."
                       },
                       "firstEventStartsAt": {
                         "type": "string",
@@ -65658,7 +65584,6 @@
                       "name",
                       "status",
                       "contestType",
-                      "cupWeight",
                       "count",
                       "firstEventStartsAt",
                       "completedAt",
@@ -65991,16 +65916,6 @@
                         "CLUTCH_CARD"
                       ]
                     },
-                    "cupWeight": {
-                      "type": "string",
-                      "enum": [
-                        "NORMAL",
-                        "BONUS",
-                        "DOUBLE",
-                        "NOT_COUNTED"
-                      ],
-                      "description": "How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with."
-                    },
                     "count": {
                       "type": "string",
                       "enum": [
@@ -66010,7 +65925,7 @@
                         "NOT_FINAL",
                         "AFTER_CROWNING"
                       ],
-                      "description": "COUNTED: final with places, which earned points. NOT_COUNTED: its weight is not counted. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing."
+                      "description": "COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing."
                     },
                     "firstEventStartsAt": {
                       "type": "string",
@@ -66053,7 +65968,6 @@
                     "name",
                     "status",
                     "contestType",
-                    "cupWeight",
                     "count",
                     "firstEventStartsAt",
                     "completedAt",
@@ -66097,15 +66011,6 @@
           "name": {
             "type": "string"
           },
-          "cupWeight": {
-            "type": "string",
-            "enum": [
-              "NORMAL",
-              "BONUS",
-              "DOUBLE",
-              "NOT_COUNTED"
-            ]
-          },
           "completedAt": {
             "description": "When it went final (instant).",
             "type": [
@@ -66146,7 +66051,6 @@
         "required": [
           "contestId",
           "name",
-          "cupWeight",
           "completedAt",
           "place",
           "displayPlace",
@@ -66192,15 +66096,6 @@
                 "name": {
                   "type": "string"
                 },
-                "cupWeight": {
-                  "type": "string",
-                  "enum": [
-                    "NORMAL",
-                    "BONUS",
-                    "DOUBLE",
-                    "NOT_COUNTED"
-                  ]
-                },
                 "completedAt": {
                   "description": "When it went final (instant).",
                   "type": [
@@ -66241,7 +66136,6 @@
               "required": [
                 "contestId",
                 "name",
-                "cupWeight",
                 "completedAt",
                 "place",
                 "displayPlace",
@@ -66304,15 +66198,6 @@
                     "name": {
                       "type": "string"
                     },
-                    "cupWeight": {
-                      "type": "string",
-                      "enum": [
-                        "NORMAL",
-                        "BONUS",
-                        "DOUBLE",
-                        "NOT_COUNTED"
-                      ]
-                    },
                     "completedAt": {
                       "description": "When it went final (instant).",
                       "type": [
@@ -66353,7 +66238,6 @@
                   "required": [
                     "contestId",
                     "name",
-                    "cupWeight",
                     "completedAt",
                     "place",
                     "displayPlace",
@@ -66445,22 +66329,11 @@
           },
           "name": {
             "type": "string"
-          },
-          "cupWeight": {
-            "type": "string",
-            "enum": [
-              "NORMAL",
-              "BONUS",
-              "DOUBLE",
-              "NOT_COUNTED"
-            ],
-            "description": "The weight the projection scores it at: its own, until it settles."
           }
         },
         "required": [
           "contestId",
-          "name",
-          "cupWeight"
+          "name"
         ],
         "additionalProperties": false,
         "description": "A live contest a cup projection counts."
@@ -66483,22 +66356,11 @@
                 },
                 "name": {
                   "type": "string"
-                },
-                "cupWeight": {
-                  "type": "string",
-                  "enum": [
-                    "NORMAL",
-                    "BONUS",
-                    "DOUBLE",
-                    "NOT_COUNTED"
-                  ],
-                  "description": "The weight the projection scores it at: its own, until it settles."
                 }
               },
               "required": [
                 "contestId",
-                "name",
-                "cupWeight"
+                "name"
               ],
               "additionalProperties": false,
               "description": "A live contest a cup projection counts."
@@ -66591,22 +66453,11 @@
                     },
                     "name": {
                       "type": "string"
-                    },
-                    "cupWeight": {
-                      "type": "string",
-                      "enum": [
-                        "NORMAL",
-                        "BONUS",
-                        "DOUBLE",
-                        "NOT_COUNTED"
-                      ],
-                      "description": "The weight the projection scores it at: its own, until it settles."
                     }
                   },
                   "required": [
                     "contestId",
-                    "name",
-                    "cupWeight"
+                    "name"
                   ],
                   "additionalProperties": false,
                   "description": "A live contest a cup projection counts."
@@ -73368,7 +73219,7 @@
               "NO_RESULT",
               "NOT_IN_CHAMPIONSHIP"
             ],
-            "description": "COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes."
+            "description": "COUNTED: squads placed and earned championship points. NOT_COUNTED: its places earn nothing, as the championship profile decides (#2035); not written since cup weights went (#2023). NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes."
           },
           "winners": {
             "type": "array",
@@ -73607,7 +73458,7 @@
                     "NO_RESULT",
                     "NOT_IN_CHAMPIONSHIP"
                   ],
-                  "description": "COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes."
+                  "description": "COUNTED: squads placed and earned championship points. NOT_COUNTED: its places earn nothing, as the championship profile decides (#2035); not written since cup weights went (#2023). NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes."
                 },
                 "winners": {
                   "type": "array",
@@ -93149,106 +93000,6 @@
           },
           "422": {
             "description": "SPORT_EVENT_NOT_RELEASED or SPORT_EVENT_FIELD_NOT_LOADED — an event contests cannot be built on yet. CONTEST_FIRST_GAME_STARTED or CONTEST_SQUARES_GAME_STARTED — its cutoff has passed: the event has started, or the squares game has kicked off. CONTEST_EVENTS_LEAGUE_MISMATCH — an event from another sport league. CONTEST_EVENTS_SEASON_MISMATCH — an event of another Season than the contest's, fixed at creation. CONTEST_COVERAGE_NO_LISTED_SLOT, CONTEST_COVERAGE_SLOT_NOT_CHOSEN or CONTEST_COVERAGE_SLOT_NOT_COVERABLE — the events and starting slot do not give the template a slot to cover, as at create. CONTEST_DRAW_SINGLE_EVENT, CONTEST_BRACKET_SINGLE_EVENT or CONTEST_SQUARES_SINGLE_EVENT — a one-event contest given more. CONTEST_TIER_FIELD_OUT_OF_RANGE — the rules do not fit the new event. CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED or CONTEST_EVENT_SPREAD_MISSING — a week that cannot be picked under the pick'em rules.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/leagues/{id}/contest-management/contests/{contestId}/cup-weight": {
-      "put": {
-        "operationId": "setContestCupWeight",
-        "summary": "Set how much a contest counts toward its cup",
-        "tags": [
-          "Contest Management"
-        ],
-        "description": "Sets how much the contest counts toward its sports league cup and the league championship (#841) and returns it as getContestConfiguration does. Commissioner only. Allowed while the contest is DRAFT, OPEN or ACTIVE; once it is COMPLETED its weight is fixed, because the championship keeps the points it earned at settlement. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has CUP_SETTINGS (root admins too).",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetContestCupWeightRequest"
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "contestId",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Managed-contest detail response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ContestManagementResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "CONTEST_NOT_FOUND — no such contest in this league.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "CONTEST_FINAL — the contest is COMPLETED, so its weight is fixed.",
             "content": {
               "application/json": {
                 "schema": {

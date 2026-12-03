@@ -5,7 +5,7 @@
  * every one on a tie, and the next best value's holders.
  */
 
-import { CupWeight, RecordType, isHallOfLameRecord, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
+import { RecordType, isHallOfLameRecord, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
 import type { PerpetualTrophy } from './perpetual-trophies';
 
 /** One way a squad could hold a record: its value, and the year or contest it was set in. */
@@ -39,8 +39,7 @@ export const LAST_PLACE_MIN_SQUADS = 3;
 
 /**
  * Every record somebody holds, in `RecordType` order; the Hall of Lame's only when the league shows
- * it. A record nobody holds yet (no counted win, no championship) is left out. Finishes of contests
- * not counted are left out, as everywhere.
+ * it. A record nobody holds yet (no win, no championship) is left out. Every finish counts (#2023).
  */
 export function rankRecords(
   finishes: readonly SettledContestSquadFinish[],
@@ -48,8 +47,7 @@ export function rankRecords(
   trophies: readonly PerpetualTrophy[],
   { hallOfLame }: { hallOfLame: boolean },
 ): RankedRecord[] {
-  const counted = finishes
-    .filter((finish) => finish.weight !== CupWeight.NOT_COUNTED)
+  const counted = [...finishes]
     .sort((left, right) => left.settledAt.getTime() - right.settledAt.getTime() || left.contestId.localeCompare(right.contestId));
   const wins = counted.filter((finish) => finish.place === 1);
   const candidates: Record<RecordType, RecordCandidate[]> = {

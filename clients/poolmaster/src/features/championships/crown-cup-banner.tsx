@@ -1,4 +1,3 @@
-import { CupContestCount } from '@poolmaster/shared/domain';
 import { useState } from 'react';
 import { crownCup, type CupDto } from '@/lib/api';
 import { extractErrorMessage, throwApiError } from '@/lib/errors';
@@ -24,8 +23,8 @@ export function CrownCupBanner({ cup, leagueId }: { cup: CupDto; leagueId: strin
     onSuccess: () => setIsConfirming(false),
     invalidates: [QueryKeys.cups.all],
   });
-  // A cup ready to crown has every contest it counts final.
-  const final = cup.contests.filter((contest) => contest.count !== CupContestCount.NOT_COUNTED).length;
+  // A cup ready to crown has every contest it counts final, and every contest counts (#2023).
+  const final = cup.contests.length;
   const leaders = cupLeaders(cup);
   const winners = joinNames(leaders.map((row) => row.squadName));
   const close = () => {

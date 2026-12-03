@@ -1,6 +1,6 @@
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, ContestStatus, entrySlotIdsOf, eventOfCoveredSlot, type ContestEntry, CupWeight, LeaguePaymentKind, ContestType, ScoringDefinition, Sport, SportEventStatus, TemplateCoverageMode, SportEventParticipantStatus, type ContestScoring } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, entrySlotIdsOf, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, Sport, SportEventStatus, TemplateCoverageMode, SportEventParticipantStatus, type ContestScoring } from '@poolmaster/shared/domain';
 import type { ContestCreate } from '@poolmaster/shared/db';
 import {
   PrismaContestConfigTemplateRepository,
@@ -600,18 +600,6 @@ describe('ContestRepository', () => {
 
     await expect(repos().contests.findById(contest.id)).resolves.toEqual(expect.objectContaining({ status: ContestStatus.ACTIVE, endsAt: undefined }));
     await expect(getPrisma().backgroundJob.count()).resolves.toBe(0);
-  });
-
-  it('sets a cup weight only while the contest is in the given statuses, and says when it changed nothing', async () => {
-    const { league, event } = await createLeagueAndEvent();
-    const open = await createContest(league.id, event.id, 'Weighted', ContestStatus.OPEN);
-    const settled = await createContest(league.id, event.id, 'Settled', ContestStatus.COMPLETED);
-    const unsettled = [ContestStatus.DRAFT, ContestStatus.OPEN, ContestStatus.ACTIVE];
-
-    await expect(repos().contests.setCupWeight(open.id, CupWeight.DOUBLE, unsettled)).resolves.toBe(true);
-    await expect(repos().contests.setCupWeight(settled.id, CupWeight.NOT_COUNTED, unsettled)).resolves.toBe(false);
-    expect((await repos().contests.findById(open.id))?.cupWeight).toBe(CupWeight.DOUBLE);
-    expect((await repos().contests.findById(settled.id))?.cupWeight).toBe(CupWeight.NORMAL);
   });
 
   it('deletes a DRAFT contest whose configuration carries a scoring rule and a prize definition, with everything under it', async () => {

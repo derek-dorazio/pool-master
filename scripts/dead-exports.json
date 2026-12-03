@@ -166,7 +166,7 @@
   "own:packages/shared/dto/common.dto.ts": 1,
   "own:packages/shared/dto/config.dto.ts": 9,
   "own:packages/shared/dto/contest-management.dto.ts": 14,
-  "own:packages/shared/dto/contests.dto.ts": 28,
+  "own:packages/shared/dto/contests.dto.ts": 27,
   "own:packages/shared/dto/cups.dto.ts": 15,
   "own:packages/shared/dto/customers.dto.ts": 6,
   "own:packages/shared/dto/email-events.dto.ts": 2,

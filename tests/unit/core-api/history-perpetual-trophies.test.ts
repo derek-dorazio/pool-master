@@ -3,14 +3,13 @@
  * same slot definitions and contest type (#2010), with a plate per year's winners.
  */
 import type { SeriesContest } from '@poolmaster/shared/db';
-import { CupWeight, ContestType, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
+import { ContestType, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
 import { buildPerpetualTrophies, isWeekOfGames } from '../../../packages/core-api/src/modules/history/perpetual-trophies';
 
 function contest(id: string, championshipYear: number, overrides: Partial<SeriesContest> = {}): SeriesContest {
   return {
     id,
     contestType: ContestType.TIERED,
-    cupWeight: CupWeight.NORMAL,
     slotDefinitionIds: ['masters'],
     eventName: 'Masters Tournament',
     slotName: null,
@@ -31,7 +30,6 @@ function win(contestId: string, squadId: string, place = 1): SettledContestSquad
     place,
     tiedCount: 1,
     rankedEntryCount: 8,
-    weight: CupWeight.NORMAL,
     points: 100,
     settledAt: new Date('2025-04-14T00:00:00.000Z'),
   };
@@ -78,11 +76,11 @@ describe('perpetual trophies', () => {
     expect(trophies[0]?.plates.map((plate) => plate.winnerSquadIds)).toEqual([[], ['eagles']]);
   });
 
-  it('leaves out contests not counted, so a slot run counted only once earns no trophy', () => {
+  it('counts every final contest, so a slot run twice earns a trophy with a plate for each year', () => {
     expect(buildPerpetualTrophies([
-      contest('masters-2024', 2024, { cupWeight: CupWeight.NOT_COUNTED }),
+      contest('masters-2024', 2024),
       contest('masters-2025', 2025),
-    ], [])).toEqual([]);
+    ], []).map((trophy) => trophy.plates.length)).toEqual([2]);
   });
 
   it('gives a week of games no trophy, but a single game and a bracket one each', () => {

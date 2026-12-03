@@ -1,5 +1,4 @@
 import type { FastifyInstance } from 'fastify';
-import { PlanFeature } from '@poolmaster/shared/domain';
 // Registers the named components this module's routes $ref (#192).
 import '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
@@ -11,7 +10,6 @@ import { createContestManagementService } from './wiring';
 import { getAppPrisma } from '../../core/prisma-context';
 import { readApplicationBaseUrl, type MailModuleOptions } from '../email';
 import { createContestNotices } from '../notifications/wiring';
-import { describePlanFeatureGate, requirePlanFeatures } from '../plans/plan-feature-gate';
 import type { PlanModuleOptions } from '../plans/routes';
 import type { DomainEventsModuleOptions } from '../domain-events';
 
@@ -158,32 +156,5 @@ export function contestManagementModule(
     },
     preHandler: requireCommissioner(membershipRepo),
     handler: handlers.setContestCoverage,
-  });
-
-  fastify.put('/contests/:contestId/cup-weight', {
-    schema: {
-      tags: ['Contest Management'],
-      summary: 'Set how much a contest counts toward its cup',
-      description:
-        `Sets how much the contest counts toward its sports league cup and the league championship (#841) and returns it as getContestConfiguration does. Commissioner only. Allowed while the contest is DRAFT, OPEN or ACTIVE; once it is COMPLETED its weight is fixed, because the championship keeps the points it earned at settlement. ${describePlanFeatureGate([PlanFeature.CUP_SETTINGS])}`,
-      operationId: 'setContestCupWeight',
-      body: schemaRef('SetContestCupWeightRequest'),
-      response: {
-        200: schemaRef('ContestManagementResponse'),
-        400: schemaRef('ErrorEnvelope'),
-        401: schemaRef('ErrorEnvelope'),
-        403: schemaRef('ErrorEnvelope'),
-        404: {
-          ...schemaRef('ErrorEnvelope'),
-          description: 'CONTEST_NOT_FOUND — no such contest in this league.',
-        },
-        409: {
-          ...schemaRef('ErrorEnvelope'),
-          description: 'CONTEST_FINAL — the contest is COMPLETED, so its weight is fixed.',
-        },
-      },
-    },
-    preHandler: [requireCommissioner(membershipRepo), requirePlanFeatures(opts.planEntitlements, [PlanFeature.CUP_SETTINGS])],
-    handler: handlers.setContestCupWeight,
   });
 }

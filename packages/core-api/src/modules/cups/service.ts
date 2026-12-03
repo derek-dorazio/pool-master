@@ -21,7 +21,6 @@ import {
   CupContestCount,
   CupStatus,
   type CupTrophy,
-  CupWeight,
   cupFinishPoints,
   leaguePointsTable,
   markSharedPlaces,
@@ -107,8 +106,6 @@ export interface CupStandingView {
 /** One contest of a cup's season and sports league, and whether it counts. */
 export interface CupContestView {
   contest: CupContest;
-  /** Its weight as settled once it is final, so a weight saved while it settled changes nothing; its own weight before. */
-  weight: CupWeight;
   count: CupContestCount;
   /** The squads that won it, several on a tie; empty unless it counted. */
   winners: Squad[];
@@ -130,8 +127,6 @@ export interface CupSeasonView {
 /** One counted contest in a squad's cup breakdown. */
 export interface CupSquadContestView {
   contest: CupContest;
-  /** Its weight as settled. */
-  weight: CupWeight;
   /** The squad's best entry's finish, or null when it had no ranked entry. */
   finish: SquadContestFinish | null;
   /** Tenths of a point. */
@@ -165,7 +160,7 @@ export interface CupProjectedStandingView {
 /** A cup's standings if every live contest it counts ended now. */
 export interface CupProjectionView {
   cup: Cup;
-  /** The live contests the projection counts, each at its own weight. */
+  /** The live contests the projection counts. */
   contests: CupContest[];
   standings: CupProjectedStandingView[];
 }
@@ -186,10 +181,9 @@ export interface CupServiceDeps {
   now?: () => Date;
 }
 
-/** A final contest of a cup with its settled weight and each squad's finish in it. */
+/** A final contest of a cup with each squad's finish in it. */
 interface SettledContest {
   contest: CupContest;
-  weight: CupWeight;
   finishes: SquadContestFinish[];
   /** When its finishes were written; null when nobody placed. */
   recordedAt: Date | null;
@@ -285,16 +279,16 @@ export class CupService {
       throw new CupSquadNotFoundError(`Squad ${squadId} is not in this league.`);
     }
     const { table, counted } = await this.loadSeason(cup);
-    const contests = counted.map(({ contest, weight, finishes }) => {
+    const contests = counted.map(({ contest, finishes }) => {
       const finish = finishes.find((candidate) => candidate.squadId === squadId) ?? null;
-      return { contest, weight, finish, points: finish === null ? 0 : cupFinishPoints(table, finish, weight) };
+      return { contest, finish, points: finish === null ? 0 : cupFinishPoints(table, finish) };
     });
     return { cup, sportLeagueName: sportLeague.name, squad, points: contests.reduce((sum, row) => sum + row.points, 0), contests };
   }
 
   /**
    * An open cup's standings if every live contest it counts ended now: each live contest scores
-   * from its leaderboard's places as they stand, at its own weight, on top of the contests already
+   * from its leaderboard's places as they stand, on top of the contests already
    * counted. Nothing is stored; the page greys it as "if it ended now". A crowned cup's standings
    * are frozen, so it has no projection.
    */
@@ -305,11 +299,10 @@ export class CupService {
       throw new CupCrownedError(`Cup ${cup.id} is crowned, so its standings are final.`);
     }
     const [leagueSquads, season] = await Promise.all([this.deps.squads.findByLeague(leagueId, true), this.loadSeason(cup)]);
-    const live = season.contests.filter((contest) => contest.status === ContestStatus.ACTIVE && contest.cupWeight !== CupWeight.NOT_COUNTED);
+    const live = season.contests.filter((contest) => contest.status === ContestStatus.ACTIVE);
     const positions = await this.deps.liveContests.livePositionsOfMany(live.map((contest) => contest.id));
     const projected = live.map((contest): SettledContest => ({
       contest,
-      weight: contest.cupWeight,
       finishes: squadContestFinishes(positions.get(contest.id) ?? []),
       recordedAt: null,
     }));
@@ -345,7 +338,7 @@ export class CupService {
     }
     const leagueSquads = await this.deps.squads.findByLeague(leagueId, true);
     const season = await this.loadSeason(cup);
-    const unfinished = season.contests.filter((contest) => contest.status !== ContestStatus.COMPLETED && contest.cupWeight !== CupWeight.NOT_COUNTED);
+    const unfinished = season.contests.filter((contest) => contest.status !== ContestStatus.COMPLETED);
     if (unfinished.length > 0) {
       this.deps.logger?.warn({ action: 'cup.crown.unfinished', data: { leagueId, cupId, contestIds: unfinished.map((contest) => contest.id) } }, 'Cup crowning refused: counted contests are not final');
       throw new CupHasUnfinishedContestsError(
@@ -392,8 +385,8 @@ export class CupService {
   }
 
   /**
-   * The cup's contests and the final ones that count, each scored from its settled finishes and
-   * weight. An open cup scores on the league's table as it stands; a crowned one on the table it
+   * The cup's contests and the final ones that count, each scored from its settled finishes,
+   * x1 (#2023). An open cup scores on the league's table as it stands; a crowned one on the table it
    * was crowned on, counting only contests settled before its crowning.
    */
   private async loadSeason(cup: Cup): Promise<CupSeason> {
@@ -468,8 +461,7 @@ export class CupService {
           const row = settled.get(contest.id);
           return {
             contest,
-            weight: row?.weight ?? contest.cupWeight,
-            count: contestCount(cup, contest, row),
+            count: contestCount(cup, row),
             winners: countedIds.has(contest.id)
               ? (row?.finishes ?? []).filter((finish) => finish.place === 1).flatMap((finish) => squadById.get(finish.squadId) ?? [])
               : [],
@@ -513,13 +505,12 @@ function seasonOf(cup: Cup, leagueTable: CupPointsTable, contests: readonly CupC
       const first = finishes.at(0);
       return [contest.id, {
         contest,
-        weight: first?.weight ?? contest.cupWeight,
         finishes,
         recordedAt: first?.recordedAt ?? null,
       }];
     }));
   const counted = [...settled.values()]
-    .filter((row) => contestCount(cup, row.contest, row) === CupContestCount.COUNTED)
+    .filter((row) => contestCount(cup, row) === CupContestCount.COUNTED)
     .sort((left, right) => (left.contest.completedAt?.getTime() ?? 0) - (right.contest.completedAt?.getTime() ?? 0));
   return { table: cup.crownedPointsTable ?? leagueTable, contests: [...contests], settled, counted };
 }
@@ -570,10 +561,7 @@ function groupByContest(finishes: readonly CupContestFinish[]): Map<string, CupC
  * Whether a contest counts toward the cup. A crowned cup counts only the contests settled before
  * its crowning: any other, final later or still to play, is AFTER_CROWNING.
  */
-function contestCount(cup: Cup, contest: CupContest, settled: SettledContest | undefined): CupContestCount {
-  if ((settled?.weight ?? contest.cupWeight) === CupWeight.NOT_COUNTED) {
-    return CupContestCount.NOT_COUNTED;
-  }
+function contestCount(cup: Cup, settled: SettledContest | undefined): CupContestCount {
   if (cup.crownedAt !== null && !settledBefore(settled, cup.crownedAt)) {
     return CupContestCount.AFTER_CROWNING;
   }
@@ -593,9 +581,9 @@ function settledBefore(settled: SettledContest | undefined, moment: Date): boole
 function runningPoints(table: CupPointsTable, squads: readonly Squad[], counted: readonly SettledContest[]): Map<string, number[]> {
   return new Map(squads.map((squad) => {
     let total = 0;
-    return [squad.id, counted.map(({ weight, finishes }) => {
+    return [squad.id, counted.map(({ finishes }) => {
       const finish = finishes.find((candidate) => candidate.squadId === squad.id);
-      total += finish === undefined ? 0 : cupFinishPoints(table, finish, weight);
+      total += finish === undefined ? 0 : cupFinishPoints(table, finish);
       return total;
     })];
   }));
@@ -604,9 +592,9 @@ function runningPoints(table: CupPointsTable, squads: readonly Squad[], counted:
 /** Each squad's points, wins, podiums and counted contests over the contests given. */
 function tallyCup(table: CupPointsTable, squads: readonly Squad[], counted: readonly SettledContest[]) {
   return squads.map((squad) => {
-    const finishes = counted.flatMap(({ weight, finishes: all }) => {
+    const finishes = counted.flatMap(({ finishes: all }) => {
       const finish = all.find((candidate) => candidate.squadId === squad.id);
-      return finish === undefined ? [] : [{ finish, points: cupFinishPoints(table, finish, weight) }];
+      return finish === undefined ? [] : [{ finish, points: cupFinishPoints(table, finish) }];
     });
     return {
       squadId: squad.id,

@@ -4,7 +4,7 @@
 
 import type { PrismaClient } from '@prisma/client';
 import type { ChampionshipRepository, FinalContest, FinalContestFilter, SeriesContest } from '@poolmaster/shared/db';
-import { compareCoveredSlots, ContestStatus, CupWeight, type ContestSquadFinish, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
+import { compareCoveredSlots, ContestStatus, type ContestSquadFinish, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 
 /** A slot definition with what puts it in play order. */
@@ -18,7 +18,6 @@ const FINISH_SELECT = {
   place: true,
   tiedCount: true,
   rankedEntryCount: true,
-  weight: true,
   points: true,
   // The contest's settled time is the finish's (#2022): it is not copied onto the row.
   contest: { select: { settledAt: true } },
@@ -75,7 +74,7 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
 
   async hasCountedFinish(leagueId: string, year: number): Promise<boolean> {
     const row = await this.prisma.contestSquadFinish.findFirst({
-      where: { leagueId, championshipYear: year, weight: { not: CupWeight.NOT_COUNTED } },
+      where: { leagueId, championshipYear: year },
       select: { contestId: true },
     });
     return row !== null;
@@ -87,7 +86,6 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
       where: {
         leagueId,
         status: { in: [ContestStatus.OPEN, ContestStatus.ACTIVE] },
-        cupWeight: { not: CupWeight.NOT_COUNTED },
       },
       _count: { _all: true },
       orderBy: { championshipYear: 'asc' },
@@ -146,7 +144,6 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
       select: {
         id: true,
         contestType: true,
-        cupWeight: true,
         endsAt: true,
         sportLeagueSeason: { select: { championshipYear: true, sportLeague: { select: { name: true } } } },
         seasonSlots: {
@@ -195,7 +192,6 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
     return contests.map(({ row, event }) => ({
       id: row.id,
       contestType: row.contestType,
-      cupWeight: row.cupWeight,
       ...coveredDefinitions(event.slots.map(({ seasonSlot }) => ({ ...seasonSlot.definition, ...slotPlaceOf(seasonSlot.definition) }))),
       eventName: event.name,
       sportLeagueName: row.sportLeagueSeason.sportLeague.name,

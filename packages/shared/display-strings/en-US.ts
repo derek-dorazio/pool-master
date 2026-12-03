@@ -909,12 +909,6 @@ export const enUS = {
       BOUNCE: 'Bounced',
       COMPLAINT: 'Marked as spam',
     },
-    CupWeight: {
-      NORMAL: { name: 'Normal (x1)', short: 'x1' },
-      BONUS: { name: 'Bonus (x1.5)', short: 'x1.5' },
-      DOUBLE: { name: 'Double (x2)', short: 'x2' },
-      NOT_COUNTED: 'Not counted',
-    },
     EventEmailDelivery: {
       PER_EVENT: 'An email for each event',
       WEEKLY_DIGEST: 'Weekly digest',
@@ -1106,7 +1100,6 @@ export const enUS = {
     CONTEST_EXPANSION_CLOSED: 'This contest has stopped taking entries, so it can no longer be expanded.',
     CONTEST_EXPANSION_NOT_ABOVE_CAP: 'The contest already takes that many entries. Give a larger size.',
     CONTEST_FIELD_NOT_DECIDED: 'This contest opens once the games before its first round have decided every team in it.',
-    CONTEST_FINAL: 'This contest is final, so how much it counts is fixed.',
     CONTEST_FIRST_GAME_STARTED: 'This event has already started, so a contest can no longer be made on it.',
     CONTEST_FORMAT_MISMATCH: 'This contest is not played that way.',
     CONTEST_FORMAT_NOT_ALLOWED: 'This event does not offer that kind of contest.',
