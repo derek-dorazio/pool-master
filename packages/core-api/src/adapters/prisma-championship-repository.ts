@@ -158,8 +158,6 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
             },
           },
         },
-        // The final-score box is the last scoring moment (`periodNumber` runs to the final score).
-        squaresWinners: { orderBy: { periodNumber: 'desc' }, take: 1, select: { contestEntry: { select: { squadId: true } } } },
       },
     });
     // Each Season's previous one in its sport league: the next lower championship year.
@@ -198,7 +196,6 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
         season: { id: season.id, name: season.name, championshipYear: season.championshipYear },
         previousSeasonId: previousSeason.get(season.id) ?? null,
         completedAt: row.endsAt,
-        finalBoxSquadId: row.squaresWinners.at(0)?.contestEntry?.squadId ?? null,
       }];
     });
   }

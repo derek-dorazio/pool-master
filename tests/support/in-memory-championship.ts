@@ -110,7 +110,7 @@ export function buildTrophyContest(id: string, championshipYear: number, overrid
   return {
     id,
     templateId: 'masters-tiered',
-    templateName: 'Tiered majors pool',
+    templateName: 'Tiered',
     coverageMode: TemplateCoverageMode.ONE_SLOT,
     contestType: ContestType.TIERED,
     slotDefinitions: [{ id: 'masters', name: 'Masters', awardsTrophy: true }],
@@ -120,7 +120,6 @@ export function buildTrophyContest(id: string, championshipYear: number, overrid
     season: { id: `season-${String(championshipYear)}`, name: String(championshipYear), championshipYear },
     previousSeasonId: `season-${String(championshipYear - 1)}`,
     completedAt: new Date(`${String(championshipYear)}-04-14T00:00:00.000Z`),
-    finalBoxSquadId: null,
     ...overrides,
   };
 }

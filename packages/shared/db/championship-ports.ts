@@ -55,8 +55,6 @@ export interface TrophyContest {
   previousSeasonId: string | null;
   /** When it went final; null for a contest completed before the time was kept. */
   completedAt: Date | null;
-  /** A squares contest's winner (#2024): the squad holding the final-score box; null for any other contest or nobody holding it. */
-  finalBoxSquadId: string | null;
 }
 
 /** Each squad's finish in a settled contest (#863, #2022), written at settlement and read by league and year. */

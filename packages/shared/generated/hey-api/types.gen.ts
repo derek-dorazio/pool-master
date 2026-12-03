@@ -34989,11 +34989,11 @@ export type PerpetualTrophyDto = {
      */
     slotDefinitionIds: Array<string>;
     /**
-     * The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and the way of picking, such as "Masters Tiered".
+     * The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as "Masters Tiered: 1 golfer per tier", so two setups on one slot never share a name.
      */
     name: string;
     /**
-     * The contest setup's name, which tells two trophies of the same name apart.
+     * The contest setup's name, the end of the trophy's name.
      */
     templateName: string;
     sportLeagueName: string;
@@ -35052,11 +35052,11 @@ export type PerpetualTrophyListResponse = {
          */
         slotDefinitionIds: Array<string>;
         /**
-         * The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and the way of picking, such as "Masters Tiered".
+         * The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as "Masters Tiered: 1 golfer per tier", so two setups on one slot never share a name.
          */
         name: string;
         /**
-         * The contest setup's name, which tells two trophies of the same name apart.
+         * The contest setup's name, the end of the trophy's name.
          */
         templateName: string;
         sportLeagueName: string;

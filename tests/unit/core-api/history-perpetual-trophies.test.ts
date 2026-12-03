@@ -86,20 +86,25 @@ describe('perpetual trophies', () => {
 
   it('names a bracket by its event and a season-long pool by its sports league', () => {
     const trophies = buildPerpetualTrophies([
-      contest('bracket', 2025, { templateId: 'bracket', coverageMode: TemplateCoverageMode.ALL_LISTED, contestType: ContestType.BRACKET, slotDefinitions: [], eventName: 'NFL Playoffs', sportLeagueName: 'NFL' }),
-      contest('season', 2025, { templateId: 'season', coverageMode: TemplateCoverageMode.FROM_SLOT, contestType: ContestType.SURVIVOR, slotDefinitions: [], eventName: null, sportLeagueName: 'NFL' }),
+      contest('bracket', 2025, { templateId: 'bracket', coverageMode: TemplateCoverageMode.ALL_LISTED, contestType: ContestType.BRACKET, templateName: 'Bracket', slotDefinitions: [], eventName: 'NFL Playoffs', sportLeagueName: 'NFL' }),
+      contest('season', 2025, { templateId: 'season', coverageMode: TemplateCoverageMode.FROM_SLOT, contestType: ContestType.SURVIVOR, templateName: 'Survivor', slotDefinitions: [], eventName: null, sportLeagueName: 'NFL' }),
     ], []);
 
     expect(trophies.map((trophy) => trophy.name)).toEqual(['NFL Playoffs Bracket', 'NFL Survivor']);
   });
 
-  it('gives a squares plate the squad holding the final-score box, never a finish', () => {
-    const trophies = buildPerpetualTrophies(
-      [contest('squares', 2025, { contestType: ContestType.SQUARES, finalBoxSquadId: 'eagles' })],
-      [win('squares', 'birdies')],
-    );
+  it('gives a squares contest no trophy, as it names no winner in History', () => {
+    expect(trophyKeyOf(contest('squares', 2025, { contestType: ContestType.SQUARES }))).toBeNull();
+    expect(buildPerpetualTrophies([contest('squares', 2025, { contestType: ContestType.SQUARES })], [win('squares', 'birdies')])).toEqual([]);
+  });
 
-    expect(trophies[0]?.plates[0]?.winnerSquadIds).toEqual(['eagles']);
+  it('names two setups on the same slot by their own setup names, so they never share a name', () => {
+    const trophies = buildPerpetualTrophies([
+      contest('best-four', 2025, { templateId: 'best-four', templateName: 'Tiered: best 4 count' }),
+      contest('top-ten', 2025, { templateId: 'top-ten', templateName: 'Tiered: top 10' }),
+    ], []);
+
+    expect(trophies.map((trophy) => trophy.name)).toEqual(['Masters Tiered: best 4 count', 'Masters Tiered: top 10']);
   });
 
   it('leaves out a contest whose slot awards no trophy', () => {

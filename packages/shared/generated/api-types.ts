@@ -29772,9 +29772,9 @@ export interface components {
             templateId: string;
             /** @description For a ONE_SLOT setup, the slot definitions its contests cover (the Masters tiered and the Memorial tiered are two trophies); empty for a bracket or season-long pool, keyed by its template alone. */
             slotDefinitionIds: string[];
-            /** @description The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and the way of picking, such as "Masters Tiered". */
+            /** @description The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as "Masters Tiered: 1 golfer per tier", so two setups on one slot never share a name. */
             name: string;
-            /** @description The contest setup's name, which tells two trophies of the same name apart. */
+            /** @description The contest setup's name, the end of the trophy's name. */
             templateName: string;
             sportLeagueName: string;
             /** @enum {string} */
@@ -29817,9 +29817,9 @@ export interface components {
                 templateId: string;
                 /** @description For a ONE_SLOT setup, the slot definitions its contests cover (the Masters tiered and the Memorial tiered are two trophies); empty for a bracket or season-long pool, keyed by its template alone. */
                 slotDefinitionIds: string[];
-                /** @description The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and the way of picking, such as "Masters Tiered". */
+                /** @description The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as "Masters Tiered: 1 golfer per tier", so two setups on one slot never share a name. */
                 name: string;
-                /** @description The contest setup's name, which tells two trophies of the same name apart. */
+                /** @description The contest setup's name, the end of the trophy's name. */
                 templateName: string;
                 sportLeagueName: string;
                 /** @enum {string} */

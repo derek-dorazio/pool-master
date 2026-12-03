@@ -7,10 +7,11 @@
  * The key is typed ids, never a built string: a ONE_SLOT contest's trophy is its template and the
  * slot definitions it covers (the Masters tiered and the Memorial tiered are two trophies); an
  * ALL_LISTED or FROM_SLOT contest's is its template alone (a playoff bracket, a season-long pool).
+ * A squares contest has none: it names no winner in History (Derek 12-03, #2022).
  */
 
 import type { TrophyContest } from '@poolmaster/shared/db';
-import { ContestType, TemplateCoverageMode, formatContestTypeName, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
+import { ContestType, TemplateCoverageMode, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
 
 export interface PerpetualPlate {
   seasonId: string;
@@ -18,7 +19,10 @@ export interface PerpetualPlate {
   seasonName: string;
   /** The Season's championship year, which orders the plates. */
   year: number;
-  /** The Season before this one in its sport league's order; null for its first. */
+  /**
+   * The Season before this one in its sports league, by championship year (the model's order, never
+   * a year minus one); null for the league's first. A repeat win runs only across adjacent Seasons.
+   */
   previousSeasonId: string | null;
   /** The Season's contests on the trophy, the one completed last first. */
   contestIds: string[];
@@ -30,7 +34,10 @@ export interface PerpetualTrophy {
   templateId: string;
   /** A ONE_SLOT trophy's slot definitions, sorted by id; empty for a trophy keyed by its template alone. */
   slotDefinitionIds: string[];
-  /** What it is run on with the way of picking, built here: "Masters Tiered", "NFL Playoffs Bracket". */
+  /**
+   * What it is run on, then its setup's name, built here ("Masters Tiered: 1 golfer per tier"), so
+   * two setups on the same slot never share a name.
+   */
   name: string;
   templateName: string;
   sportLeagueName: string;
@@ -42,27 +49,25 @@ export interface PerpetualTrophy {
 /**
  * The trophy a contest is a run of, or null for none. A ONE_SLOT contest gives one only when every
  * slot it covers awards a trophy (`awardsTrophy`: a tournament or a final, never a week or an early
- * round); a bracket or a season-long pool always does.
+ * round); a bracket or a season-long pool always does. A squares contest never does.
  */
-export function trophyKeyOf(contest: Pick<TrophyContest, 'templateId' | 'coverageMode' | 'slotDefinitions'>): { templateId: string; slotDefinitionIds: string[] } | null {
+export function trophyKeyOf(contest: Pick<TrophyContest, 'templateId' | 'coverageMode' | 'slotDefinitions' | 'contestType'>): { templateId: string; slotDefinitionIds: string[] } | null {
+  if (contest.contestType === ContestType.SQUARES) return null;
   if (contest.coverageMode !== TemplateCoverageMode.ONE_SLOT) return { templateId: contest.templateId, slotDefinitionIds: [] };
   if (contest.slotDefinitions.length === 0 || !contest.slotDefinitions.every((definition) => definition.awardsTrophy)) return null;
   return { templateId: contest.templateId, slotDefinitionIds: contest.slotDefinitions.map((definition) => definition.id).sort() };
 }
 
 /**
- * The league's perpetual trophies, in sports league, name and contest type order. A trophy shows
- * from its first Season. A plate's winners are its contests' 1st place squads, or for a squares
- * contest (which writes no finishes, #2022) the squad holding the final-score box.
+ * The league's perpetual trophies, in sports league and name order. A trophy shows from its first
+ * Season. A plate's winners are its contests' 1st place squads.
  */
 export function buildPerpetualTrophies(contests: readonly TrophyContest[], finishes: readonly SettledContestSquadFinish[]): PerpetualTrophy[] {
   const winners = new Map<string, string[]>();
   for (const finish of finishes) {
     if (finish.place === 1) winners.set(finish.contestId, [...(winners.get(finish.contestId) ?? []), finish.squadId]);
   }
-  const winnersOf = (contest: TrophyContest): string[] => contest.contestType === ContestType.SQUARES
-    ? (contest.finalBoxSquadId === null ? [] : [contest.finalBoxSquadId])
-    : winners.get(contest.id) ?? [];
+  const winnersOf = (contest: TrophyContest): string[] => winners.get(contest.id) ?? [];
 
   const byTrophy = new Map<string, { key: NonNullable<ReturnType<typeof trophyKeyOf>>; runs: TrophyContest[] }>();
   for (const contest of contests) {
@@ -96,16 +101,14 @@ export function buildPerpetualTrophies(contests: readonly TrophyContest[], finis
       }
       return {
         ...key,
-        name: `${trophySubject(newest)} ${formatContestTypeName(newest.contestType)}`,
+        name: `${trophySubject(newest)} ${newest.templateName}`,
         templateName: newest.templateName,
         sportLeagueName: newest.sportLeagueName,
         contestType: newest.contestType,
         plates: [...plates.values()],
       };
     })
-    .sort((left, right) => left.sportLeagueName.localeCompare(right.sportLeagueName)
-      || left.name.localeCompare(right.name)
-      || left.templateName.localeCompare(right.templateName));
+    .sort((left, right) => left.sportLeagueName.localeCompare(right.sportLeagueName) || left.name.localeCompare(right.name));
 }
 
 /**

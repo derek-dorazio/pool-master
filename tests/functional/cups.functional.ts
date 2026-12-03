@@ -495,11 +495,11 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       where: { sportLeagueId_key: { sportLeagueId: majorsMen.id, key: `HARBOUR_${RUN_KEY}` } },
       data: { awardsTrophy: true },
     });
-    expect(shape(await perpetual())).toEqual([[`Harbour Marathon ${RUN} Tiered`, ContestType.TIERED, [[String(SEASON), [harbourContest], [true]]]]]);
+    expect(shape(await perpetual())).toEqual([[`Harbour Marathon ${RUN} ${tieredTemplate.name}`, ContestType.TIERED, [[String(SEASON), [harbourContest], [true]]]]]);
     const harbourAgain = await releaseRace('Harbour Marathon', 'HARBOUR', `${String(SEASON + 1)}-04-18T13:30:00.000Z`, SEASON + 1);
     const harbourAgainContest = await runContest(harbourAgain, `Harbour Picks again ${RUN}`, { Kiplimo: 1, Kipruto: 2, Tola: 3, Abdi: 4, Lemma: 5 });
     // The commissioner's Tola 3rd wins the second Season; the member won the first.
-    expect(shape(await perpetual())).toEqual([[`Harbour Marathon ${RUN} Tiered`, ContestType.TIERED, [
+    expect(shape(await perpetual())).toEqual([[`Harbour Marathon ${RUN} ${tieredTemplate.name}`, ContestType.TIERED, [
       [String(SEASON + 1), [harbourAgainContest], [false]],
       [String(SEASON), [harbourContest], [true]],
     ]]]);
