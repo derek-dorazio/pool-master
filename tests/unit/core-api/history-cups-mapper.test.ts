@@ -232,6 +232,7 @@ describe('history mappers', () => {
     count: ContestResultCount.COUNTED,
     winners: [eagles],
     squadFinish: { place: 2, tied: false, points: 80 },
+    squadEntered: true,
   };
 
   it('summarises a contest result with its winners and the squad\'s place, "T" on a tie', () => {
@@ -245,6 +246,7 @@ describe('history mappers', () => {
       count: ContestResultCount.COUNTED,
       winners: [{ squadId: 'squad-eagles', squadName: 'Eagles', squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }],
       squadFinish: { place: 2, tied: false, displayPlace: '2', points: 80 },
+      squadEntered: true,
     });
     expect(toContestResultSummaryDto({ ...result, squadFinish: { place: 2, tied: true, points: 60 } }).squadFinish?.displayPlace).toBe('T2');
   });

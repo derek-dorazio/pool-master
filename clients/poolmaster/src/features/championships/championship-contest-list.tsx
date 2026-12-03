@@ -1,4 +1,3 @@
-import { ContestResultCount } from '@poolmaster/shared/domain';
 import type { ContestResultSummaryDto } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { SectionEmpty, SectionRows, StatusBadge, formatCupPoints, formatPlace, useDisplayPreferences } from '@/features/shared/ui';
@@ -49,8 +48,7 @@ export function ChampionshipContestList({
             status={state.badge ? <StatusBadge tone="neutral">{state.badge}</StatusBadge> : null}
             testId={`${testIdPrefix}-${contest.contestId}`}
             to={buildLeagueContestPath(leagueCode, contest.contestId)}
-            // A contest outside the Championship earns no points, so its finish is the place alone.
-            trailing={contest.squadFinish ? describeSquadFinish(contest.squadFinish, contest.count === ContestResultCount.NOT_IN_CHAMPIONSHIP ? SquadFinishShown.PLACE : finishShown, locale) : null}
+            trailing={contest.squadFinish ? describeSquadFinish(contest.squadFinish, finishShown, locale) : null}
           />
         );
       })}

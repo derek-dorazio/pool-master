@@ -22,6 +22,7 @@ export function toContestResultSummaryDto(view: ContestResultView): ContestResul
       displayPlace: view.squadFinish.tied ? `T${view.squadFinish.place}` : String(view.squadFinish.place),
       points: view.squadFinish.points,
     },
+    squadEntered: view.squadEntered,
   };
 }
 

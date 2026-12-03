@@ -115,9 +115,9 @@ describe('describeContestResult', () => {
       .toEqual({ badge: 'No result', note: 'Every event was cancelled, so nobody placed' });
   });
 
-  it('marks a squares contest as not in the Championship while naming the teams that won a box', () => {
-    expect(describeContestResult(buildContestResult({ count: 'NOT_IN_CHAMPIONSHIP', contestType: 'SQUARES' })))
-      .toEqual({ badge: 'Not in the Championship', note: 'Won by Birdie Bandits · 12 entries' });
+  it('marks a squares contest as not in the Championship with its entry count alone, leaving its winners to its own page', () => {
+    expect(describeContestResult(buildContestResult({ count: 'NOT_IN_CHAMPIONSHIP', contestType: 'SQUARES', winners: [] })))
+      .toEqual({ badge: 'Not in the Championship', note: '12 entries' });
   });
 });
 

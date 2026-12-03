@@ -3,7 +3,7 @@
  */
 
 import type { PrismaClient } from '@prisma/client';
-import type { ChampionshipRepository, FinalContest, FinalContestFilter, SeriesContest, SquaresContestResult } from '@poolmaster/shared/db';
+import type { ChampionshipRepository, ContestEntrySquad, FinalContest, FinalContestFilter, SeriesContest } from '@poolmaster/shared/db';
 import { compareCoveredSlots, ContestStatus, CupWeight, type ContestSquadFinish, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 
@@ -122,31 +122,11 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
     }));
   }
 
-  async findSquaresResults(contestIds: readonly string[]): Promise<SquaresContestResult[]> {
-    const [winners, standings] = await Promise.all([
-      this.prisma.contestSquaresWinner.findMany({
-        where: { contestId: { in: [...contestIds] }, contestEntryId: { not: null } },
-        select: { contestId: true, contestEntry: { select: { squadId: true } } },
-      }),
-      this.prisma.contestEntryStanding.findMany({
-        where: { contestId: { in: [...contestIds] }, position: { not: null } },
-        select: { contestId: true, position: true, contestEntry: { select: { squadId: true } } },
-      }),
-    ]);
-    // Each contest's rows, grouped once.
-    const winnersByContest = new Map<string, Set<string>>();
-    for (const row of winners) {
-      if (row.contestEntry) winnersByContest.set(row.contestId, (winnersByContest.get(row.contestId) ?? new Set()).add(row.contestEntry.squadId));
-    }
-    const placesByContest = new Map<string, SquaresContestResult['entryPlaces']>();
-    for (const row of standings) {
-      if (row.position !== null) placesByContest.set(row.contestId, [...(placesByContest.get(row.contestId) ?? []), { squadId: row.contestEntry.squadId, position: row.position }]);
-    }
-    return contestIds.map((contestId) => ({
-      contestId,
-      winnerSquadIds: [...(winnersByContest.get(contestId) ?? [])],
-      entryPlaces: placesByContest.get(contestId) ?? [],
-    }));
+  async findContestEntrySquads(contestIds: readonly string[]): Promise<ContestEntrySquad[]> {
+    return this.prisma.contestEntry.findMany({
+      where: { contestId: { in: [...contestIds] } },
+      select: { contestId: true, squadId: true },
+    });
   }
 
   async findSeriesContests(leagueId: string): Promise<SeriesContest[]> {

@@ -14,15 +14,12 @@ export interface FinalContest {
 }
 
 /**
- * A final squares contest's own result (#2022): it writes no finishes, so History reads the squads
- * holding a winning box and each placed squad's best settled place from the squares result.
+ * One entry in a final contest, by its squad (#2022): which teams entered a contest, whether or not
+ * it placed them. A squares contest writes no finishes, so its entries are how History lists it.
  */
-export interface SquaresContestResult {
+export interface ContestEntrySquad {
   contestId: string;
-  /** Each squad holding a winning box, once. */
-  winnerSquadIds: string[];
-  /** Each entry's settled place, with its squad; an entry with no place is left out. */
-  entryPlaces: Array<{ squadId: string; position: number }>;
+  squadId: string;
 }
 
 /** Which final contests to read (#2021): one championship year's, or those named. */
@@ -77,8 +74,8 @@ export interface ChampionshipRepository {
   countUnfinishedContestsByYear(leagueId: string): Promise<ReadonlyMap<number, number>>;
   /** The league's completed contests of one championship year, or those named (#837, #2021). */
   findFinalContests(leagueId: string, filter: FinalContestFilter): Promise<FinalContest[]>;
-  /** The results of the squares contests named (#2022), one per contest named, in no order. */
-  findSquaresResults(contestIds: readonly string[]): Promise<SquaresContestResult[]>;
+  /** Every entry in the contests named, by its squad (#2022), one row per entry, in no order. */
+  findContestEntrySquads(contestIds: readonly string[]): Promise<ContestEntrySquad[]>;
   /** The league's completed contests of exactly one event, with the slot definitions it covers (#874, #2010). */
   findSeriesContests(leagueId: string): Promise<SeriesContest[]>;
 }

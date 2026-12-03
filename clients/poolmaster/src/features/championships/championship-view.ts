@@ -97,7 +97,8 @@ export type ContestResultState = { badge: string | null; note: string };
 
 /** A final contest's line: who won it and how many entries, or why it has no winner; and whether it counted. */
 export function describeContestResult(contest: ContestResultSummaryDto): ContestResultState {
-  const won = `Won by ${joinNames(contest.winners.map((winner) => winner.squadName))} · ${contest.rankedEntryCount} ${contest.rankedEntryCount === 1 ? 'entry' : 'entries'}`;
+  const entries = `${contest.rankedEntryCount} ${contest.rankedEntryCount === 1 ? 'entry' : 'entries'}`;
+  const won = `Won by ${joinNames(contest.winners.map((winner) => winner.squadName))} · ${entries}`;
   switch (contest.count) {
     case ContestResultCount.COUNTED:
       return { badge: null, note: won };
@@ -106,7 +107,8 @@ export function describeContestResult(contest: ContestResultSummaryDto): Contest
     case ContestResultCount.NO_RESULT:
       return { badge: enumLabel('ContestResultCount', contest.count), note: 'Every event was cancelled, so nobody placed' };
     case ContestResultCount.NOT_IN_CHAMPIONSHIP:
-      return { badge: enumLabel('ContestResultCount', contest.count), note: won };
+      // Its own page shows the winning boxes.
+      return { badge: enumLabel('ContestResultCount', contest.count), note: entries };
   }
 }
 

@@ -34,10 +34,11 @@ export const ContestResultSummaryDtoSchema = z.object({
   sportLeagueName: z.string().describe('The sports league its events are in, such as "PGA Tour".'),
   contestType: z.enum(ContestType),
   completedAt: DateTimeSchema.describe('When it went final (instant).'),
-  rankedEntryCount: z.number().int().describe('Entries ranked in it; 0 when nobody placed.'),
-  count: z.enum(ContestResultCount).describe('COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which has winners but never counts.'),
-  winners: z.array(ChampionshipSquadDtoSchema).describe('The squads that finished 1st, several on a tie, in name order; for a squares contest, the squads holding a winning box. Empty when nobody placed.'),
-  squadFinish: ContestResultSquadFinishDtoSchema.nullable().describe('The finish of `finishOf`, else of the squadId filter\'s squad; null without either, or when that squad did not place in the contest.'),
+  rankedEntryCount: z.number().int().describe('Entries ranked in it; for a squares contest, every entry in it. 0 when nobody placed.'),
+  count: z.enum(ContestResultCount).describe('COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes.'),
+  winners: z.array(ChampionshipSquadDtoSchema).describe('The squads that finished 1st, several on a tie, in name order; empty when nobody placed, and for a squares contest.'),
+  squadFinish: ContestResultSquadFinishDtoSchema.nullable().describe('The finish of `finishOf`, else of the squadId filter\'s squad; null without either, when that squad did not place in the contest, and for a squares contest.'),
+  squadEntered: z.boolean().describe('Whether the squad `squadFinish` is for had an entry in the contest, placed or not: a team\'s Past contests are the ones it entered. False without `finishOf` or the squadId filter.'),
 }).describe('One contest that went final in the year, with who won it.');
 export type ContestResultSummaryDto = z.infer<typeof ContestResultSummaryDtoSchema>;
 

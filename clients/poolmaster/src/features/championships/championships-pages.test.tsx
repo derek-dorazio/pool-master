@@ -401,21 +401,17 @@ describe('Championships › Championship', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/league/BIGDAWGS/contests/contest-1');
   });
 
-  it('narrows the contests to a matrix cell\'s when its count is tapped, with the squad\'s place and points (the place alone outside the Championship), and back to all of them', async () => {
+  it('narrows the contests to a matrix cell\'s when its count is tapped, with the squad\'s place and points, and back to all of them', async () => {
     primeViewer();
     renderChampionships('/league/BIGDAWGS/championships/2026');
     const cell = await screen.findByTestId('championship-cell-team-1-2');
     listContestResultsMock.mockResolvedValue(apiSuccess({ contests: [
       buildContestResult({ contestId: 'contest-5', name: 'US Open Tiers', squadFinish: { place: 2, tied: true, displayPlace: 'T2', points: 725 } }),
-      buildContestResult({ contestId: 'contest-6', name: 'Big Game Squares', contestType: 'SQUARES', count: 'NOT_IN_CHAMPIONSHIP', squadFinish: { place: 1, tied: true, displayPlace: 'T1', points: 0 } }),
     ] }));
 
     fireEvent.click(cell);
 
     expect(await screen.findByTestId('championship-contest-contest-5')).toHaveTextContent('T2 · 72.5 pts');
-    // A contest outside the Championship shows the place alone, with no points.
-    expect(screen.getByTestId('championship-contest-contest-6')).toHaveTextContent('T1');
-    expect(screen.getByTestId('championship-contest-contest-6')).not.toHaveTextContent('pts');
     expect(screen.getByTestId('championship-contests-heading')).toHaveTextContent('Contests Casey Crushers finished 2nd in 2026');
     expect(screen.getByTestId('championship-cell-team-1-2')).toHaveAttribute('aria-pressed', 'true');
     expect(listContestResultsMock).toHaveBeenLastCalledWith(expect.objectContaining({ query: { year: 2026, squadId: 'team-1', place: 2 } }));

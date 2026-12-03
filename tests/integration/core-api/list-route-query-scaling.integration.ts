@@ -105,7 +105,7 @@ const LAST_SEEDED_YEAR = new Date().getUTCFullYear() - 1;
  * sports league and a cup of its own. With `recurring` the year's Nth contest is on the same
  * event series every year, so each earns a perpetual trophy. Finishes are written as settlement
  * leaves them. With `squares` each contest is a squares contest, which settlement leaves with no
- * finishes: its first team holds a winning box instead.
+ * finishes, only its entries.
  */
 async function seedTrophyRoom({ years, contestsPerYear, cupPerContest = false, recurring = false, squares = false, teams = 2 }: {
   years: number;
@@ -157,14 +157,7 @@ async function seedTrophyRoom({ years, contestsPerYear, cupPerContest = false, r
         await prisma.contestEntryStanding.create({
           data: { contestId: contest.id, contestEntryId: entry.id, position: position + 1, scoredPickCount: 4, settledAt: endsAt },
         });
-        if (squares) {
-          if (position === 0) {
-            await prisma.contestSquaresWinner.create({
-              data: { contestId: contest.id, periodNumber: 1, homeScore: 7, awayScore: 3, rowIndex: 7, columnIndex: 3, contestEntryId: entry.id, settledAt: endsAt },
-            });
-          }
-          continue;
-        }
+        if (squares) continue;
         await prisma.contestSquadFinish.create({
           data: {
             leagueId: seeded.league.id, championshipYear: year, squadId: squad.id, contestId: contest.id, place: position + 1, tiedCount: 1,
@@ -345,7 +338,7 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
     });
   });
 
-  it("GET a year's final squares contests with one team's finish on each: the same statements for 2 contests as for 20", async () => {
+  it("GET a year's final squares contests marked entered for one team: the same statements for 2 contests as for 20", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/leagues/{id}/history/contests',
       seed: (contestsPerYear) => seedTrophyRoom({ years: 1, contestsPerYear, squares: true }),
@@ -354,7 +347,7 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
         commissioner,
       ),
       rowsShown: (response) => okBody(response, ContestResultListResponseSchema).contests
-        .filter((contest) => contest.winners.length === 1 && contest.squadFinish !== null).length,
+        .filter((contest) => contest.squadEntered && contest.squadFinish === null).length,
     });
   });
 
