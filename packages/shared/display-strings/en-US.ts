@@ -248,6 +248,10 @@ export const enUS = {
       ALL_LISTED: 'All of these',
       FROM_SLOT: 'From one of these on',
     },
+    BoardLayout: {
+      FIELD: 'Field',
+      MATCHUPS: 'Matchups',
+    },
     PickEmMode: {
       STRAIGHT_UP: 'Straight up',
       CONFIDENCE: 'Confidence',

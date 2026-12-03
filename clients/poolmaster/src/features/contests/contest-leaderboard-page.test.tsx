@@ -399,6 +399,7 @@ describe('ContestLeaderboardPage', () => {
       ...base,
       sport: 'BASKETBALL',
       ...sportPlay(Sport.BASKETBALL),
+      boardLayout: 'MATCHUPS',
       scoringDefinitionId: 'KNOCKOUT_ROUND_POINTS',
       upsetBonus: true,
       unplayedRoundToPar: null,

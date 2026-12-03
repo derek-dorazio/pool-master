@@ -768,6 +768,22 @@ export const ScoringDefinitionOrder = explicitOrder<ScoringDefinition>({
 });
 
 /**
+ * How a contest leaderboard lays out the shown event (#2020): FIELD ranks the event's field by
+ * its scores, as golf and races are; MATCHUPS shows each picked team's games, as an event scored
+ * by head-to-head matches is. The API sets it from the event's scoring family.
+ */
+export const BoardLayout = {
+  FIELD: 'FIELD',
+  MATCHUPS: 'MATCHUPS',
+} as const;
+export type BoardLayout = (typeof BoardLayout)[keyof typeof BoardLayout];
+/** The order the values are declared in. */
+export const BoardLayoutOrder = explicitOrder<BoardLayout>({
+  [BoardLayout.FIELD]: 0,
+  [BoardLayout.MATCHUPS]: 1,
+});
+
+/**
  * How a pick'em contest is played (#716). STRAIGHT_UP: pick the winner of every game.
  * CONFIDENCE: also rank the week's picks, giving each game a value from 1 to the number of
  * games, each used once; the most confident pick carries the highest.

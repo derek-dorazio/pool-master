@@ -18,7 +18,7 @@ import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import type { DomainEvents } from '../domain-events';
 import type { EventLifecycleService } from '../events/event-lifecycle-service';
-import type { CompetitionFieldSource, ContestRoundCoverage, ContestScoringSettings, SportEvent } from '@poolmaster/shared/domain';
+import type { BoardLayout, CompetitionFieldSource, ContestRoundCoverage, ContestScoringSettings, SportEvent } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { ParticipantScore } from '../contests/contest-leaderboard-calculator';
 import type { SportEventParticipantView } from '../events/sport-event-participant-service';
@@ -76,6 +76,13 @@ export type LiveScoreWriter = {
 }[LiveScoreCategory];
 
 export interface ScoringFamilyModule {
+  /**
+   * How a contest leaderboard lays out an event of this family (#2020): its field ranked by
+   * score, or each picked team's games. The leaderboard DTO carries it, so no client branches on
+   * the family.
+   */
+  boardLayout: BoardLayout;
+
   /**
    * Each field row's score in one contest, or null while it is unscored, under that contest's
    * scoring definition and settings (racing's points table is a contest setting; stroke play

@@ -86,6 +86,7 @@ function bracketLeaderboard(picks: ScoredContestEntryPickDto[]): ContestLeaderbo
     sport: Sport.BASKETBALL,
     participantType: 'TEAM',
     scoringFamily: 'HEAD_TO_HEAD',
+    boardLayout: 'MATCHUPS',
     scoringDefinitionId: 'KNOCKOUT_ROUND_POINTS',
     countingRule: { type: 'BEST_N', count: 4, pickCount: 6 },
     upsetBonus: false,

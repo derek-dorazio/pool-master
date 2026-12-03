@@ -63,6 +63,8 @@ const SHAPE_HASH_BY_FORMAT: Readonly<Record<number, string>> = {
   25: 'a890a99017bbbf27eb724f663a7f98378f1c49ecc83ff0f3322a73fc16043dd2',
   // #2018: golf's scoring definition GOLF_RELATIVE_TO_PAR_TOTAL is STROKES_TO_PAR_TOTAL.
   26: 'ebd00eb8916953e1d9138f8efe92e60f8b7faf33fc79d5048e4f8b72b5ddec95',
+  // #2020: a contest board names its layout (boardLayout, FIELD or MATCHUPS), read from its scoring family.
+  27: '26f90a73d786de087a2455ac8616d4d18b14b2eb8201afa592957312730b22c3',
 };
 
 const LEADERBOARD_RESPONSES = ['ContestLeaderboardResponse', 'BracketLeaderboardResponse', 'PickEmLeaderboardResponse', 'SurvivorLeaderboardResponse'];

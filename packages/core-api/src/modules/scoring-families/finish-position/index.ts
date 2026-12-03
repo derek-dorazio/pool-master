@@ -5,12 +5,13 @@
  * finishing order on a test slot, or the feed's race sessions (#2045), stored as each runner's side
  * result in the session's FIELD Game (#2008). It accepts RACE live scores.
  */
-import { ScoringDefinition, ScoringFamily } from '@poolmaster/shared/domain';
+import { BoardLayout, ScoringDefinition, ScoringFamily } from '@poolmaster/shared/domain';
 import { createRaceResultService } from '../../events/wiring';
 import type { ScoringFamilyModule } from '../scoring-family-module';
 import { isRaceResultOfficial, raceResultOf, scoreRunner } from './score-runner';
 
 export const finishPositionScoringFamily: ScoringFamilyModule = {
+  boardLayout: BoardLayout.FIELD,
   scoreField(field, _event, scoring) {
     // Finish position scores only its own definition. A contest ranked by another family's
     // definition cannot be set up (contest management refuses a definition the sport does not

@@ -93,6 +93,7 @@ function raceLeaderboard(participants: SportEventParticipantDto[]): ContestLeade
     sport: Sport.HORSE_RACING,
     participantType: 'INDIVIDUAL',
     scoringFamily: 'FINISH_POSITION',
+    boardLayout: 'FIELD',
     scoringDefinitionId: 'FINISH_POSITION_POINTS',
     countingRule: { type: 'BEST_N', count: 3, pickCount: 6 },
     upsetBonus: false,
