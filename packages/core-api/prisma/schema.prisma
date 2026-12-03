@@ -652,6 +652,7 @@ enum PrismaProviderSyncFindingKind {
   EVENT_FORMAT_NOT_SCORED
   COVERED_EVENT_UNLISTED
   EVENT_NAME_MISSING
+  ROSTER_TEAM_NOT_IN_SEASON
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -4301,10 +4302,19 @@ enum PrismaSeasonSlotStatus {
 /// the games of a window no other slot places (#2154). Mirrors the domain `SlotProviderMatchType`.
 enum PrismaSlotProviderMatchType {
   PROVIDER_CODE
+  SEASON_PLACE
   NAME_PATTERN
   DATE_WINDOW
   CALENDAR_WEEK
   REST_OF_PHASE
+}
+
+/// The part of its season a provider puts a game in (#2442): a SEASON_PLACE slot mapping's season
+/// type, with the provider's own week or round in it. Mirrors the domain `ProviderSeasonType`.
+enum PrismaProviderSeasonType {
+  REGULAR_SEASON
+  PLAY_IN
+  POSTSEASON
 }
 
 /// Whether a Season slot's date window is the schedule's published dates or a best guess while
@@ -4658,8 +4668,9 @@ model SportLeagueCompetitionSlot {
 /// How one provider's games are matched to a slot definition (#2002, plan §1): inclusion only, so
 /// a provider value no row names is never synced. Keyed by the league's own provider mapping, so
 /// the slot and the provider league are always the same sport league's. Set by migration; slice 12
-/// adds NAME_PATTERN rows from findings. Database check: `providerValue` is null exactly for
-/// CALENDAR_WEEK, DATE_WINDOW and REST_OF_PHASE.
+/// adds NAME_PATTERN rows from findings. Database checks: `providerValue` is set exactly for
+/// PROVIDER_CODE and NAME_PATTERN; `providerSeasonType` is set exactly for SEASON_PLACE, and
+/// `providerPlace` only for SEASON_PLACE.
 /// Definitive for: none, a provider mapping of SportLeagueCompetitionSlot.
 model SportLeagueCompetitionSlotProviderMapping {
   id                           String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -4671,18 +4682,31 @@ model SportLeagueCompetitionSlotProviderMapping {
   sportLeagueProviderMappingId String                      @map("sport_league_provider_mapping_id") @db.Uuid
   /// Source: MIGRATION | ADMIN (link a tournament name: NAME_PATTERN). Write: ONCE.
   matchType                    PrismaSlotProviderMatchType @map("match_type")
-  /// What the provider's game is matched on: the adapter's code (`REG:5`, `POST:3`) or a
-  /// normalized tournament name. Null for CALENDAR_WEEK, which matches by the global date rule,
-  /// and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.
+  /// What the provider's game is matched on: a vendor id (PROVIDER_CODE) or a normalized
+  /// tournament name (NAME_PATTERN). Null for SEASON_PLACE, which matches by its typed season type
+  /// and place, for CALENDAR_WEEK, which matches by the global date rule, and for DATE_WINDOW and
+  /// REST_OF_PHASE, which match by the Season slot's window.
   /// Source: MIGRATION | ADMIN (link a tournament name: NAME_PATTERN). Write: ONCE.
   providerValue                String?                     @map("provider_value") @db.VarChar(200)
+  /// A SEASON_PLACE mapping's season type (#2442): the part of its season the provider puts the
+  /// slot's games in. The season types a league's mappings name are the only ones its games are
+  /// requested for. Null for every other match type.
+  /// Source: MIGRATION. Write: ONCE.
+  providerSeasonType           PrismaProviderSeasonType?   @map("provider_season_type")
+  /// A SEASON_PLACE mapping's place (#2442): the provider's own week or round within the season
+  /// type (NFL week 5, World Cup stage 2), as the provider numbers it, never ours. Null where the
+  /// provider places the games by season type alone (a play-in), and for every other match type.
+  /// Source: MIGRATION. Write: ONCE.
+  providerPlace                Int?                        @map("provider_place")
   createdAt                    DateTime                    @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                    DateTime                    @updatedAt @map("updated_at") @db.Timestamptz
 
   slot                       SportLeagueCompetitionSlot @relation(fields: [sportLeagueId, sportLeagueCompetitionSlotId], references: [sportLeagueId, id], onDelete: Cascade, map: "competition_slot_provider_mappings_slot_fkey")
   sportLeagueProviderMapping SportLeagueProviderMapping @relation(fields: [sportLeagueId, sportLeagueProviderMappingId], references: [sportLeagueId, id], onDelete: Cascade, map: "competition_slot_provider_mappings_provider_mapping_fkey")
 
-  /// A provider value names at most one slot of the league.
+  /// A provider value names at most one slot of the league. A season type and place name at most
+  /// one too: a partial unique index in the migration (`..._season_place_key`, NULLS NOT DISTINCT,
+  /// WHERE match_type is SEASON_PLACE) holds it; Prisma cannot declare one.
   @@unique([sportLeagueProviderMappingId, matchType, providerValue], map: "competition_slot_provider_mappings_value_key")
   /// A slot has one row per provider (plan §1), one way each feed's games are matched to it, except
   /// NAME_PATTERN: "link to existing" adds a tournament's other names as more patterns (#2011). A
@@ -5315,8 +5339,18 @@ model ProviderSyncFinding {
   /// The feed's own name for that value, when it sent one. Not part of the subject.
   /// Source: FEED (the provider's name for the value). Write: ONCE.
   providerValueName     String?                           @map("provider_value_name") @db.VarChar(255)
-  /// Our own participant the finding is about: the team of a PLAYER_RATING_HISTORY_MISSING finding
-  /// (#2347). Part of the subject; null for every kind that does not declare it
+  /// The season type of the place the feed put games in, where the finding is about a place no
+  /// slot mapping names or one dated outside its Season (SLOT_VALUE_UNMAPPED, SLOT_OUTSIDE_SEASON,
+  /// #2442): typed, as SEASON_PLACE mappings hold it, never a code in `providerValue`. Part of the
+  /// subject; null for every other finding, and for a place the feed names by a vendor id.
+  /// Source: FEED (the place as sent). Write: ONCE.
+  providerSeasonType    PrismaProviderSeasonType?         @map("provider_season_type")
+  /// The vendor's own week or round within `providerSeasonType`; null where the feed places the
+  /// games by season type alone, and with no season type. Part of the subject.
+  /// Source: FEED (the place as sent). Write: ONCE.
+  providerPlace         Int?                              @map("provider_place")
+  /// Our own participant the finding is about: the team of a PLAYER_RATING_HISTORY_MISSING
+  /// (#2347) or ROSTER_TEAM_NOT_IN_SEASON (#2422) finding. Part of the subject; null for every kind that does not declare it
   /// (`providerSyncFindingSubjectColumns`).
   /// Source: FK (Participant). Write: ONCE.
   participantId         String?                           @map("participant_id") @db.Uuid
@@ -5361,7 +5395,7 @@ model ProviderSyncFinding {
 
   /// One row per kind and subject. The migration builds it NULLS NOT DISTINCT, so a subject
   /// with no event or value still has one row; Prisma cannot say so here.
-  @@unique([kind, sportLeagueId, sportEventId, providerId, providerValue, syncKind, participantId, seasonSlotId], map: "provider_sync_findings_subject_key")
+  @@unique([kind, sportLeagueId, sportEventId, providerId, providerValue, providerSeasonType, providerPlace, syncKind, participantId, seasonSlotId], map: "provider_sync_findings_subject_key")
   /// The Sports page's open counts per league, and a league's findings.
   @@index([sportLeagueId, status, severity])
   @@index([sportEventId])

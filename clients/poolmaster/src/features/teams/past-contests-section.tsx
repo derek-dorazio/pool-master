@@ -12,7 +12,8 @@ const LATEST_PAST_CONTESTS = 3;
 
 /**
  * My team's Past contests (#1763), moved from Contests › Past: the contests the viewer's team
- * finished, newest first, each with its place, opening the contest page. The latest few show;
+ * entered, newest first, each with its place where it placed (a squares contest has none), opening
+ * the contest page. The latest few show;
  * All (`?past=all`) opens the whole list here, a year at a time (`?pastYear=`, the newest by
  * default). `?focus=` tints and scrolls to the contest a final contest's breadcrumb came from.
  */
@@ -31,17 +32,17 @@ export function PastContestsSection({
   const years = yearsQuery.data ?? [];
   const year = chooseContestHistoryYear(years, showAll ? searchParams.get(PAST_CONTESTS_PARAMS.year) : null);
   // Every finished contest of the year with the team's finish on it (#1570), so a contest that
-  // did not count still shows; the ones the team was not in are left out below.
+  // did not count still shows; the ones the team did not enter are left out below.
   const resultsQuery = useChampionshipContestsQuery(leagueId, year, null, squadId);
-  // The year's results narrowed to the ones the team finished in (#1763).
-  const finished = (resultsQuery.data ?? []).filter((contest) => contest.squadFinish);
+  // The year's results narrowed to the ones the team entered (#1763, #2022).
+  const finished = (resultsQuery.data ?? []).filter((contest) => contest.squadEntered);
   // Early in a year the latest few run back into last year's, read only when this year is short.
   const previousYear = !showAll && resultsQuery.data && finished.length < LATEST_PAST_CONTESTS
     // poolmaster-allow-list-lookup: the finished-years read already on screen; a year number, not a row.
     ? years.find((candidate) => year !== null && candidate < year) ?? null
     : null;
   const previousQuery = useChampionshipContestsQuery(leagueId, previousYear, null, squadId);
-  const latest = [...finished, ...(previousQuery.data ?? []).filter((contest) => contest.squadFinish)];
+  const latest = [...finished, ...(previousQuery.data ?? []).filter((contest) => contest.squadEntered)];
   const shown = showAll ? finished : latest.slice(0, LATEST_PAST_CONTESTS);
   // All only when it would show more: a contest past the latest few, or another year.
   const hasMore = latest.length > LATEST_PAST_CONTESTS || years.length > 1;
@@ -74,7 +75,7 @@ export function PastContestsSection({
       ) : (
         <ChampionshipContestList
           contests={shown}
-          emptyBody={`Your team didn't finish a contest in ${String(year)}.`}
+          emptyBody={`Your team didn't enter a contest in ${String(year)}.`}
           finishShown={SquadFinishShown.PLACE}
           focusContestId={searchParams.get(PAST_CONTESTS_PARAMS.focus)}
           leagueCode={leagueCode}

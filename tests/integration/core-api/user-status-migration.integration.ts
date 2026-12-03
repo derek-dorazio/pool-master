@@ -19,7 +19,7 @@ afterAll(async () => {
   await teardownIntegrationTests();
 });
 
-const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271218044900_user_status/migration.sql');
+const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271218045300_user_status/migration.sql');
 
 /** The migration's statements in order. */
 function migrationStatements(): string[] {

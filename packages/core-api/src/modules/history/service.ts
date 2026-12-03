@@ -17,7 +17,7 @@ import {
   trophyForPlace,
   type Medals,
   type RecordType,
-  type ContestType,
+  ContestType,
   type SettledContestSquadFinish,
   type Squad,
 } from '@poolmaster/shared/domain';
@@ -66,7 +66,8 @@ export interface ContestResultFilter {
 
 export interface ContestResultSquadFinishView {
   place: number;
-  tiedCount: number;
+  /** Whether another squad shares the place. */
+  tied: boolean;
   /** Tenths of a point. */
   points: number;
 }
@@ -81,6 +82,8 @@ export interface ContestResultView {
   count: ContestResultCount;
   winners: Squad[];
   squadFinish: ContestResultSquadFinishView | null;
+  /** Whether `finishOf`'s squad had an entry in it, placed or not; false without `finishOf`. */
+  squadEntered: boolean;
 }
 
 export interface HistorySummaryTileView {
@@ -188,7 +191,7 @@ export interface PerpetualTrophyView extends Omit<PerpetualTrophy, 'plates'> {
 }
 
 export interface HistoryServiceDeps {
-  finishes: Pick<ChampionshipRepository, 'findByLeague' | 'findByLeagueYear' | 'findFinalContests' | 'findSeriesContests' | 'findSquadPlaces'>;
+  finishes: Pick<ChampionshipRepository, 'findByLeague' | 'findByLeagueYear' | 'findFinalContests' | 'findSeriesContests' | 'findSquadPlaces' | 'countContestEntries' | 'findEnteredContestIds'>;
   squads: Pick<SquadRepository, 'findById' | 'findByLeague'>;
   leagues: Pick<LeagueRepository, 'findById'>;
   championship: Pick<ChampionshipService, 'getAllYears' | 'getYear' | 'listYears'>;
@@ -418,8 +421,33 @@ export class HistoryService {
       ? squadRows
       : new Map(finishes.filter((finish) => finish.squadId === finishOf).map((finish) => [finish.contestId, finish]));
 
+    // Who entered each contest (#2022). A squares contest writes no finishes, so it lists with its
+    // entry count and nothing more; its own page shows the winning boxes. `finishOf`'s team lists
+    // every contest it entered, placed or not (its Past contests).
+    const squaresIds = contests.filter((contest) => contest.contestType === ContestType.SQUARES).map((contest) => contest.id);
+    const contestIds = contests.map((contest) => contest.id);
+    const [entryCounts, entered] = await Promise.all([
+      squaresIds.length === 0 ? new Map<string, number>() : this.deps.finishes.countContestEntries(squaresIds),
+      finishOf === undefined || contestIds.length === 0 ? [] : this.deps.finishes.findEnteredContestIds(finishOf, contestIds),
+    ]);
+    const enteredByFinishOf = new Set(entered);
+
     const views = contests.flatMap((contest): ContestResultView[] => {
       if (squadId !== undefined && !squadRows.has(contest.id)) return [];
+      if (contest.contestType === ContestType.SQUARES && contest.completedAt !== null) {
+        return [{
+          contestId: contest.id,
+          name: contest.name,
+          sportLeagueName: contest.sportLeagueName,
+          contestType: contest.contestType,
+          completedAt: contest.completedAt,
+          rankedEntryCount: entryCounts.get(contest.id) ?? 0,
+          count: ContestResultCount.NOT_IN_CHAMPIONSHIP,
+          winners: [],
+          squadFinish: null,
+          squadEntered: enteredByFinishOf.has(contest.id),
+        }];
+      }
       const rows = byContest.get(contest.id) ?? [];
       const completedAt = contest.completedAt ?? rows.at(0)?.settledAt;
       if (completedAt === undefined || (finishedSince !== undefined && completedAt < finishedSince)) return [];
@@ -436,7 +464,8 @@ export class HistoryService {
           .filter((row) => row.place === 1)
           .flatMap((row) => squadById.get(row.squadId) ?? [])
           .sort((left, right) => left.name.localeCompare(right.name)),
-        squadFinish: squadRow === undefined ? null : { place: squadRow.place, tiedCount: squadRow.tiedCount, points: squadRow.points },
+        squadFinish: squadRow === undefined ? null : { place: squadRow.place, tied: squadRow.tiedCount > 1, points: squadRow.points },
+        squadEntered: enteredByFinishOf.has(contest.id),
       }];
     }).sort((left, right) => right.completedAt.getTime() - left.completedAt.getTime() || left.name.localeCompare(right.name));
     this.deps.logger?.debug({ action: 'history.contests', data: { leagueId, year, squadId, place, contestCount: views.length } }, 'Listed a year\'s final contests');

@@ -32,6 +32,7 @@ export function toContestOfferingDto(offering: ContestOffering): ContestOffering
   return {
     ...offering,
     seasonSlotIds: [...offering.seasonSlotIds],
+    teams: offering.teams.map((team) => ({ ...team })),
     startsAt: offering.startsAt?.toISOString() ?? null,
     endsAt: offering.endsAt?.toISOString() ?? null,
   };

@@ -119,10 +119,16 @@ export const enUS = {
     },
     SlotProviderMatchType: {
       PROVIDER_CODE: 'Provider code',
+      SEASON_PLACE: 'Season place',
       NAME_PATTERN: 'Name pattern',
       DATE_WINDOW: 'Date window',
       CALENDAR_WEEK: 'Calendar week',
       REST_OF_PHASE: 'Rest of the phase',
+    },
+    ProviderSeasonType: {
+      REGULAR_SEASON: 'Regular season',
+      POSTSEASON: 'Postseason',
+      PLAY_IN: 'Play-in',
     },
     MatchFormat: {
       HEAD_TO_HEAD: 'Head to head',
@@ -411,6 +417,7 @@ export const enUS = {
       EVENT_FORMAT_NOT_SCORED: 'Event format not scored',
       COVERED_EVENT_UNLISTED: 'Covered event dropped by the feed',
       EVENT_NAME_MISSING: 'Event has no name to take',
+      ROSTER_TEAM_NOT_IN_SEASON: 'Roster team not in Season',
     },
     ProviderSyncFindingAction: {
       MAP_PARTICIPANT: 'Map participant',
@@ -929,6 +936,7 @@ export const enUS = {
       COUNTED: 'Counted',
       NOT_COUNTED: 'Not counted',
       NO_RESULT: 'No result',
+      NOT_IN_CHAMPIONSHIP: 'Not in the Championship',
     },
     CupStatus: {
       OPEN: 'Open',
@@ -1330,7 +1338,6 @@ export const enUS = {
     SQUAD_HISTORY_EXISTS: 'This person already has a team history in this league.',
     SQUAD_ID_REQUIRED: 'Team id is required.',
     SQUAD_INACTIVE: 'This team is inactive.',
-    SQUAD_LEAGUE_MISMATCH: 'Your membership does not match the requested league.',
     SQUAD_MANAGER_REQUIRED: 'You do not manage a team in this league.',
     SQUAD_MEMBERSHIP_CONFLICT: 'That user is already a member of this league.',
     SQUAD_MEMBERSHIP_INACTIVE: 'Your membership in this league has ended.',
@@ -1354,7 +1361,6 @@ export const enUS = {
     SQUAD_OWNER_INVITATION_SQUAD_CONFLICT: 'That user is already a member of this league.',
     SQUAD_OWNER_INVITATION_TARGET_MISSING: 'This invitation is no longer available.',
     SQUAD_OWNER_REMOVE_REQUIRES_MULTIPLE_OWNERS: 'The only active owner cannot be removed. Make the team inactive instead.',
-    SQUAD_OWNER_REPLACE_FORBIDDEN: 'Only an active co-owner can replace another owner.',
     SQUAD_OWNER_REPLACE_REQUIRES_MULTIPLE_OWNERS: 'Replacing an owner needs at least two active owners.',
     SQUAD_OWNER_REPLACE_SELF_FORBIDDEN: 'You cannot replace yourself as an owner.',
     SQUAD_OWNER_REQUIRED: 'Only an active owner can do this.',
@@ -1552,6 +1558,10 @@ export const enUS = {
     slotRange: '{{first}} to {{last}}',
     testSlotLabel: '{{name}} ({{label}})',
     offeringName: '{{slots}} {{contestType}}',
+    // What an offering covers, from its first date to its last; an event under way, and its next slot.
+    dateRange: '{{first}} to {{last}}',
+    underWay: 'Under way',
+    underWayNext: 'Under way · {{slot}} next',
     // A tier of an event's field, by its number (1 is the top tier).
     tierNumber: 'Tier {{n}}',
     earlierRounds: 'Earlier rounds',

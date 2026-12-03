@@ -89,7 +89,8 @@ no seed, so a sport seeded by odds needs only its odds before pricing.
    `scripts/check-balldontlie-league-names.mjs`, in the same PR as its `provider_league` row, or
    that scanner cannot see the league's name in the adapter. Its endpoint paths are one row of
    `BALLDONTLIE_PATHS` (`balldontlie-endpoints.ts`), under its code; no other adapter file
-   spells a path.
+   spells a path, and the adapter hands the league's reader that row, so its reader and mapping
+   never name the code.
 5. **Vocabulary.** Check `rules/domain-model-concepts.md` §2 *Vocabulary* so product terms
    keep their meaning.
 
@@ -125,8 +126,10 @@ In order:
    quarters, nine innings, eighteen holes; both null for a race). Weeks go to the longest
    season the league plays. An open phase (golf, tennis, racing) has one `TOURNAMENT` slot per recurring tournament. A
    synced league gives each slot it syncs a `SportLeagueCompetitionSlotProviderMapping` on its
-   `SportLeagueProviderMapping`: `PROVIDER_CODE` with the code its adapter reduces a game to
-   (`REG:<week>`, `POST:<the round's place in the postseason, first round 1>`),
+   `SportLeagueProviderMapping`: `SEASON_PLACE` with the season type and place its adapter
+   reduces a game to (`REGULAR_SEASON` and the week, `POSTSEASON` and the round's place in the
+   postseason, first round 1, `PLAY_IN` with no place), which also decides the season types the
+   league's games are asked for; `PROVIDER_CODE` with a vendor id;
    `NAME_PATTERN` with the normalized tournament name, or `CALENDAR_WEEK` for a daily
    league's weeks. Mappings are inclusion only: a slot with none is never synced. The same
    migration sets the league's `timeZone` (the IANA zone its calendar weeks break in) and adds

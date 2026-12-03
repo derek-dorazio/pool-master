@@ -1,6 +1,7 @@
 /** The sync finding DTO (#1999): dates as ISO strings, the changer by display name, and the actions it offers now. */
 import { expect } from '@jest/globals';
 import {
+  ProviderSeasonType,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
   ProviderSyncFindingStatus,
@@ -22,6 +23,7 @@ function finding(overrides: Partial<ProviderSyncFinding> = {}): ProviderSyncFind
     sportEvent: null,
     provider: null,
     providerValue: 'golfer-9',
+    providerSeasonPlace: null,
     providerValueName: null,
     syncKind: null,
     participant: null,
@@ -82,6 +84,14 @@ describe('toProviderSyncFindingDto', () => {
     expect(ProviderSyncFindingDtoSchema.parse(named)).toEqual(named);
     expect(named).toMatchObject({ providerValue: '33', participant: team });
     expect(unnamed.participant).toBeNull();
+  });
+  it('sends an unmapped season place finding with its typed season type and place, and no vendor value', () => {
+    const dto = toProviderSyncFindingDto(finding({
+      kind: ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED, providerValue: null, providerSeasonPlace: { seasonType: ProviderSeasonType.POSTSEASON, place: 5 },
+    }));
+
+    expect(ProviderSyncFindingDtoSchema.parse(dto)).toEqual(dto);
+    expect(dto).toMatchObject({ providerValue: null, providerSeasonPlace: { seasonType: 'POSTSEASON', place: 5 } });
   });
 });
 

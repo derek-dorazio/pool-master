@@ -11,7 +11,6 @@ import {
   formatPickEmRulesName,
   formatContestTypeName,
   formatSpread,
-  suggestContestName,
   type ContestRules,
   type SportNoun,
 } from '@poolmaster/shared/domain';
@@ -83,24 +82,6 @@ describe('formatContestRules — the other contest types', () => {
   it('says a squares contest\'s numbers are drawn when the grid fills or 5 minutes before kickoff', () => {
     expect(formatContestRules(rules({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }), 0, golfer, null, null))
       .toContain('The numbers are drawn when the grid fills or 5 minutes before kickoff');
-  });
-});
-
-describe('suggestContestName', () => {
-  it('suggests a name for each contest type from the event and the rules, falling back to the type when the rules are not its own', () => {
-    const name = (contestType: ContestType, configuration: ContestRules | null, tierCount = 0) =>
-      suggestContestName('The Masters', contestType, configuration, tierCount);
-
-    expect(name(ContestType.TIERED, tiered(1, 4), 6)).toBe('The Masters Pick 6');
-    expect(name(ContestType.TIERED, tiered(1, 4), 0)).toBe('The Masters Tiered');
-    expect(name(ContestType.BUDGET_PICK, rules({ contestType: ContestType.BUDGET_PICK, rosterSize: 6 }))).toBe('The Masters Budget Pick 6');
-    expect(name(ContestType.BUDGET_PICK, null)).toBe('The Masters Budget');
-    expect(name(ContestType.RANDOM_DRAW, null)).toBe('The Masters Sweepstake');
-    expect(name(ContestType.PICK_EM, null)).toBe('The Masters Pick’em');
-    expect(name(ContestType.BRACKET, rules({ contestType: ContestType.BRACKET }))).toBe('The Masters Bracket');
-    expect(name(ContestType.BRACKET, null)).toBe('The Masters Bracket');
-    expect(name(ContestType.SURVIVOR, null)).toBe('The Masters Survivor');
-    expect(name(ContestType.SQUARES, null)).toBe('The Masters Squares');
   });
 });
 

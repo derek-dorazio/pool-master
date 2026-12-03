@@ -15,6 +15,7 @@ import {
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
 import { golfRoundsOf } from '../../../support/live-score-rounds';
 import { BALLDONTLIE_TEST_LEAGUES } from '../../../support/balldontlie-provider-rows';
+import { mappedSeasonTypes } from '../../../support/provider-places';
 
 /**
  * The adapter against a fake BALLDONTLIE that checks every request it sends, and every reply
@@ -100,7 +101,7 @@ describe('BalldontlieAdapter (PGA TOUR)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const events = await harness.adapter.getUpcomingEvents(Sport.GOLF, undefined, { providerLeagueCode: 'pga', providerSeasonId: '2026' });
+      const events = await harness.adapter.getUpcomingEvents(Sport.GOLF, undefined, { providerLeagueCode: 'pga', seasonTypes: mappedSeasonTypes('pga'), providerSeasonId: '2026' });
 
       expect(events.map((event) => [event.externalId, event.name])).toEqual([
         ['40', 'Wyndham Championship'],
@@ -115,7 +116,7 @@ describe('BalldontlieAdapter (PGA TOUR)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      await expect(harness.adapter.getUpcomingEvents(Sport.GOLF, { from: new Date('2026-08-01T00:00:00Z'), to: new Date('2026-08-31T23:59:59Z') }, { providerLeagueCode: 'pga' })).rejects.toThrow('by Season');
+      await expect(harness.adapter.getUpcomingEvents(Sport.GOLF, { from: new Date('2026-08-01T00:00:00Z'), to: new Date('2026-08-31T23:59:59Z') }, { providerLeagueCode: 'pga', seasonTypes: mappedSeasonTypes('pga') })).rejects.toThrow('by Season');
       expect(requestLine(harness.api)).toEqual([]);
     });
 
@@ -123,7 +124,7 @@ describe('BalldontlieAdapter (PGA TOUR)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      await expect(harness.adapter.getUpcomingEvents(Sport.TENNIS, undefined, { providerLeagueCode: 'pga' })).rejects.toBeInstanceOf(ProviderLeagueUnknownError);
+      await expect(harness.adapter.getUpcomingEvents(Sport.TENNIS, undefined, { providerLeagueCode: 'pga', seasonTypes: mappedSeasonTypes('pga') })).rejects.toBeInstanceOf(ProviderLeagueUnknownError);
       expect(harness.api.requests).toEqual([]);
     });
   });

@@ -8,8 +8,8 @@
  * Season slots. The season is the year the season starts, as the vendor numbers it.
  *
  * The two brackets number their rounds differently (the men's First Four is round 1, the
- * women's round 0): each game is coded by the vendor's own round, and the league's slot provider
- * mappings map each code to its Season slot (#2442). PoolMaster's event starts at the First Four,
+ * women's round 0): each game is placed by the vendor's own postseason round, and the league's slot
+ * provider mappings map each place to its Season slot (#2442). PoolMaster's event starts at the First Four,
  * its play-in round (#2184): each First Four game is a match of round 1, its two teams in the
  * field like any other, and its winner advances into the side of its round of 64 match, which
  * stays empty until then. No team stands in for a pairing.
@@ -19,39 +19,18 @@
  * teams, which share a name, each map to their own league's participant.
  */
 
-import { ProviderEventIdKind, type Sport } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, type Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
 import { CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
-import type { NcaaBracketGame, NcaaBracketTeam, NcaaTeam } from './ncaa-tournament-contract';
+import type { NcaaBracketGame, NcaaBracketTeam, NcaaTeam, NcaaTournamentLeague } from './ncaa-tournament-contract';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
-import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 import { teamConference } from './team-conference';
 import { participantFeedId } from './participant-feed-id';
-import { ProviderSeasonType, providerSlotCode, slotPlaysOf } from './provider-slot-codes';
+import { slotPlaysOf } from './provider-slot-places';
 
 /** One of the vendor's NCAA basketball leagues: its endpoints and whether its bracket names regions. */
-export interface NcaaTournamentLeague {
-  /** Its row of the vendor's endpoint table (#2442). */
-  paths: { bracket: string; teams: string };
-  /**
-   * Whether its bracket names each game's region (`region_id`, `region_label`). The men's does;
-   * the women's document has no region, so its bracket's shape cannot be read (#1728).
-   */
-  bracketRegions: boolean;
-}
-
-export const NCAA_MEN: NcaaTournamentLeague = {
-  paths: BALLDONTLIE_PATHS.ncaab,
-  bracketRegions: true,
-};
-
-export const NCAA_WOMEN: NcaaTournamentLeague = {
-  paths: BALLDONTLIE_PATHS.ncaaw,
-  bracketRegions: false,
-};
-
 /** A field the document leaves optional but without which a row cannot be used. */
 function required<Value>(value: Value | null | undefined, path: string, row: string, field: string): Value {
   if (value === undefined || value === null) {
@@ -77,9 +56,9 @@ export function toNcaaTournamentEvent(league: NcaaTournamentLeague, sport: Sport
     sport,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
-    // A bracket game's code is the vendor's round, First Four included; an undated game has no place in time yet.
+    // A bracket game's place is the vendor's postseason round, First Four included; an undated game has no place in time yet.
     providerSlots: slotPlaysOf(games.flatMap((game) => (game.date && game.round !== undefined
-      ? [{ code: providerSlotCode(ProviderSeasonType.POSTSEASON, game.round), start: Date.parse(game.date) }]
+      ? [{ place: seasonPlace(ProviderSeasonType.POSTSEASON, game.round), start: Date.parse(game.date) }]
       : []))),
   };
 }
@@ -155,9 +134,9 @@ export function toNcaaGameScoreUpdates(league: NcaaTournamentLeague, games: read
 }
 
 /**
- * The tournament's games with both teams decided, the First Four's included, each coded by its
- * vendor round (#2442), the code its event's plays carry, so its match is in the round of the
- * Season slot the code maps to, never a round counted from the vendor's numbering. A First Four
+ * The tournament's games with both teams decided, the First Four's included, each placed by its
+ * vendor round (#2442), the place its event's plays carry, so its match is in the round of the
+ * Season slot the place maps to, never a round counted from the vendor's numbering. A First Four
  * winner's round of 64 game pairs with its match once the winner has advanced into it.
  */
 export function toNcaaScheduledGames(games: readonly NcaaBracketGame[]): ProviderScheduledGame[] {
@@ -168,7 +147,7 @@ export function toNcaaScheduledGames(games: readonly NcaaBracketGame[]): Provide
     if (!home || !away || round === undefined || game.game_id === undefined || game.game_id === null) return [];
     return [{
       games: [{ providerGameId: String(game.game_id), gameNumber: 1 }],
-      slotCode: providerSlotCode(ProviderSeasonType.POSTSEASON, round),
+      slotPlace: seasonPlace(ProviderSeasonType.POSTSEASON, round),
       homeTeamExternalId: participantFeedId(home.id),
       awayTeamExternalId: participantFeedId(away.id),
       scheduledAt: game.date ? new Date(game.date) : null,

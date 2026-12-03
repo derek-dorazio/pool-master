@@ -1,0 +1,160 @@
+/**
+ * The one reduction of a BALLDONTLIE game to the place the vendor itself puts it in (league model
+ * slice 8, #2005; #2442): its season type and the vendor's own week or round for it, typed, as
+ * the sport league's SEASON_PLACE slot provider mappings name it (postseason round 3). The place
+ * is the vendor's value as it stands, never PoolMaster's numbering: which slot it is, and whether a
+ * place is synced at all, is the mappings' to say. A place no mapping includes (a preseason week,
+ * an all-star game's week) is not synced, and the sync raises a finding for it.
+ */
+
+import { ProviderSeasonType, samePlace, seasonPlace, type ProviderPlace, type ProviderSlotPlay } from '@poolmaster/shared/domain';
+import type { z } from 'zod';
+import type { BalldontlieClient, BalldontliePage, BalldontlieQuery } from './balldontlie-client';
+
+/**
+ * How a games endpoint is asked for the games of some season types (#2442): the parameter, whether
+ * it takes a list, and how the vendor spells each season type in it. Data only, the vendor's own
+ * words; which season types are asked for is the league's slot mappings' to say.
+ */
+export type SeasonTypeRequest =
+  | { param: string; list: true; spellings: ReadonlyArray<{ seasonType: ProviderSeasonType; value: string | number }> }
+  | { param: string; list: false; spellings: ReadonlyArray<{ seasonType: ProviderSeasonType; value: string | number | boolean }> };
+
+/**
+ * One read of a season's games, with the season type it asks for where it asks for just one (a
+ * read naming several, or none, names no one season type).
+ */
+export interface SeasonTypeRead {
+  query: BalldontlieQuery;
+  seasonType: ProviderSeasonType | null;
+}
+
+/**
+ * The reads that ask an endpoint for the season types a league's slot mappings name (#2442), never
+ * a per-league request. An endpoint with no season-type filter is read once, unfiltered. One with a
+ * list parameter is read once for all of them; one taking a single value, once for each. A season
+ * type the endpoint has no spelling for is not asked for, and none mapped means no read at all.
+ */
+export function seasonTypeReads(request: SeasonTypeRequest | undefined, seasonTypes: readonly ProviderSeasonType[]): SeasonTypeRead[] {
+  if (request === undefined) return [{ query: {}, seasonType: null }];
+  const asked = (spelling: { seasonType: ProviderSeasonType }) => seasonTypes.includes(spelling.seasonType);
+  if (request.list) {
+    const spelled = request.spellings.filter(asked);
+    if (spelled.length === 0) return [];
+    const [only] = spelled;
+    return [{ query: { [request.param]: spelled.map((spelling) => spelling.value) }, seasonType: spelled.length === 1 ? only.seasonType : null }];
+  }
+  return request.spellings.filter(asked).map((spelling) => ({ query: { [request.param]: spelling.value }, seasonType: spelling.seasonType }));
+}
+
+/**
+ * One row of the games endpoint table (#2182): where a league's games are and which of a game's
+ * fields give its place. Data only, the vendor's own words: no league is a branch anywhere.
+ */
+export interface GamesEndpoint<Row> {
+  /** The league's games path, and the schema its pages are checked against. */
+  path: string;
+  schema: z.ZodType<BalldontliePage<Row>>;
+  /** The parameter naming the season, and whether the endpoint takes it as a list (`seasons[]`). */
+  season: { param: string; list: boolean };
+  /** The parameters every read of the season's games sends. */
+  query: BalldontlieQuery;
+  /** How the endpoint is asked for some season types' games; absent where it takes no such filter. */
+  seasonTypeRequest?: SeasonTypeRequest;
+  /**
+   * The field giving a game's season type and how each of its values is spelled in a code; absent
+   * for a league whose games are all regular season.
+   */
+  seasonType?: { field: keyof Row; spellings: ReadonlyArray<{ value: unknown; seasonType: ProviderSeasonType }> };
+  /** The field giving the vendor's own week or round for a game. */
+  place: keyof Row;
+  /**
+   * Where `place` holds an object rather than a number, the field of it that does (the World
+   * Cup's `stage.order`, 10h.3a); absent where `place` is the number itself.
+   */
+  placeField?: string;
+}
+
+/**
+ * A game's place (#2005, #2182, #2442), the one place it is read from a game: its season type and
+ * the vendor's week or round, as its league's games endpoint row reads them. Null for a game that
+ * names no place, or a season type the row does not spell: no slot's mapping can name it.
+ */
+export function gamePlaceOf<Row>(endpoint: GamesEndpoint<Row>, game: Row): ProviderPlace | null {
+  const field: unknown = game[endpoint.place];
+  const place = endpoint.placeField === undefined ? field : placeIn(field, endpoint.placeField);
+  if (typeof place !== 'number') return null;
+  const spelled = endpoint.seasonType;
+  const seasonType = spelled === undefined
+    ? ProviderSeasonType.REGULAR_SEASON
+    : spelled.spellings.find((spelling) => spelling.value === game[spelled.field])?.seasonType;
+  return seasonType === undefined ? null : seasonPlace(seasonType, place);
+}
+
+/** The named field of a game's place object, when the place is one. */
+function placeIn(field: unknown, name: string): unknown {
+  return typeof field === 'object' && field !== null && name in field ? (field as Record<string, unknown>)[name] : undefined;
+}
+
+/**
+ * The games of a league's season whose place is one of `places` (#2182): the season's games read
+ * through its endpoint row, each one's place read once and compared whole.
+ */
+export async function readSlotGames<Row>(
+  client: BalldontlieClient,
+  endpoint: GamesEndpoint<Row>,
+  season: number,
+  places: readonly ProviderPlace[],
+  seasonTypes: readonly ProviderSeasonType[],
+): Promise<Row[]> {
+  const games = await readSeasonGames(client, endpoint, season, seasonTypes);
+  return games.filter((game) => {
+    const place = gamePlaceOf(endpoint, game);
+    return place !== null && places.some((each) => samePlace(each, place));
+  });
+}
+
+/** A season's games of the season types its league's slot mappings name, read through its endpoint row (#2442). */
+export async function readSeasonGames<Row>(client: BalldontlieClient, endpoint: GamesEndpoint<Row>, season: number, seasonTypes: readonly ProviderSeasonType[]): Promise<Row[]> {
+  const reads = seasonTypeReads(endpoint.seasonTypeRequest, seasonTypes);
+  const pages = await Promise.all(reads.map((read) => client.getAllPages(
+    endpoint.path,
+    { [endpoint.season.param]: endpoint.season.list ? [season] : season, ...endpoint.query, ...read.query },
+    endpoint.schema,
+  )));
+  return pages.flat();
+}
+
+/** One game as the reduction reads it: its place and its start, in epoch milliseconds. */
+export interface PlacedGame {
+  place: ProviderPlace;
+  start: number;
+  /** The provider's own name for the games at its place (NFL Week 5), where the reduction names them. */
+  name?: string;
+}
+
+/** The places an event's games are in, each once with its games' earliest and latest start, earliest first. */
+export function slotPlaysOf(games: readonly PlacedGame[]): ProviderSlotPlay[] {
+  const spans: Array<{ place: ProviderPlace; first: number; last: number; name?: string }> = [];
+  for (const game of games) {
+    const span = spans.find((each) => samePlace(each.place, game.place));
+    if (span === undefined) spans.push({ place: game.place, first: game.start, last: game.start, ...(game.name !== undefined && { name: game.name }) });
+    else {
+      span.first = Math.min(span.first, game.start);
+      span.last = Math.max(span.last, game.start);
+    }
+  }
+  return spans
+    .map((span) => ({ place: span.place, startsAt: new Date(span.first), endsAt: new Date(span.last), ...(span.name !== undefined && { name: span.name }) }))
+    .sort((left, right) => left.startsAt.getTime() - right.startsAt.getTime());
+}
+
+/**
+ * The vendor's `postseason` filter, where a league's games endpoint takes one (MLB's, the NHL's):
+ * true asks for the postseason's games, false for the regular season's.
+ */
+export const POSTSEASON_FLAG_REQUEST: SeasonTypeRequest = {
+  param: 'postseason',
+  list: false,
+  spellings: [{ seasonType: ProviderSeasonType.REGULAR_SEASON, value: false }, { seasonType: ProviderSeasonType.POSTSEASON, value: true }],
+};

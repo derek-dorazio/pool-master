@@ -1,10 +1,10 @@
 import { z } from 'zod';
+import { ProviderSeasonType } from '@poolmaster/shared/domain';
 import { balldontliePaginationSchema } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import {
-  nflGameListSchema,
   nflGameSchema,
   nflPlayerListSchema,
-  NflSeasonType,
+  NFL_GAMES_ENDPOINT,
   nflStandingListSchema,
   nflStandingSchema,
   nflTeamListSchema,
@@ -29,9 +29,9 @@ const contractGaps = contractGapsAgainst(spec, new Map());
 describe('BALLDONTLIE NFL fixtures', () => {
   const fixtures: Array<[file: string, path: string, adapterSchema: z.ZodType]> = [
     ['teams.json', '/nfl/v1/teams', nflTeamListSchema],
-    ['games-2026-week-12.json', '/nfl/v1/games', nflGameListSchema],
-    ['games-2025-postseason.json', '/nfl/v1/games', nflGameListSchema],
-    ['games-2026-postseason-partial.json', '/nfl/v1/games', nflGameListSchema],
+    ['games-2026-week-12.json', '/nfl/v1/games', NFL_GAMES_ENDPOINT.schema],
+    ['games-2025-postseason.json', '/nfl/v1/games', NFL_GAMES_ENDPOINT.schema],
+    ['games-2026-postseason-partial.json', '/nfl/v1/games', NFL_GAMES_ENDPOINT.schema],
     ['standings.json', '/nfl/v1/standings', nflStandingListSchema],
     ['players-active.json', '/nfl/v1/players/active', nflPlayerListSchema],
   ];
@@ -77,9 +77,11 @@ describe('BALLDONTLIE NFL fields the adapter reads', () => {
     ]);
   });
 
-  it('asks only for the regular season and the postseason, values the games endpoint documents', () => {
-    const parameter = spec.queryParameters('/nfl/v1/games').find((each) => each.name === 'season_types[]');
+  it('asks the games endpoint\'s season_types[] parameter, by values it documents, for the regular season and the postseason alone', () => {
+    const request = NFL_GAMES_ENDPOINT.seasonTypeRequest;
+    const parameter = spec.queryParameters('/nfl/v1/games').find((each) => each.name === request?.param);
     const documented = (parameter?.schema['items'] as { enum: number[] }).enum;
-    expect(documented).toEqual(expect.arrayContaining(Object.values(NflSeasonType)));
+    expect(request?.spellings.map((spelling) => spelling.seasonType)).toEqual([ProviderSeasonType.REGULAR_SEASON, ProviderSeasonType.POSTSEASON]);
+    expect(documented).toEqual(expect.arrayContaining(request?.spellings.map((spelling) => spelling.value) ?? ['none']));
   });
 });

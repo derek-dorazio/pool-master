@@ -107,7 +107,7 @@ export class SeasonSlotGamesService {
     return choices;
   }
 
-  /** The Season's feed games with no code, one per provider game id, by start. */
+  /** The Season's feed games with no place, one per provider game id, by start. */
   private async feedGames(choices: SeasonSlotGameChoices): Promise<Array<{ gameId: string; startsAt: Date; teams: readonly string[] }>> {
     const providerSeasonId = choices.provider?.providerSeasonId ?? null;
     if (providerSeasonId === null) {
@@ -116,7 +116,7 @@ export class SeasonSlotGamesService {
     const providerEvents = await this.deps.seasonSchedule.listSeasonEvents(choices.sportLeagueId, providerSeasonId);
     const games = new Map<string, { gameId: string; startsAt: Date; teams: readonly string[] }>();
     for (const play of providerEvents.flatMap((providerEvent) => providerEvent.providerSlots)) {
-      if (play.code !== null) continue;
+      if (play.place !== null) continue;
       for (const gameId of play.gameIds ?? []) games.set(gameId, { gameId, startsAt: play.startsAt, teams: play.teams ?? [] });
     }
     return [...games.values()].sort((one, other) => one.startsAt.getTime() - other.startsAt.getTime() || one.gameId.localeCompare(other.gameId));

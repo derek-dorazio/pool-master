@@ -9,14 +9,13 @@ import type { Sport } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { BalldontlieClient } from './balldontlie-client';
-import { ncaabBracketListSchema, ncaaBracketListSchema, ncaaTeamListSchema, type NcaaBracketGame } from './ncaa-tournament-contract';
+import { ncaabBracketListSchema, ncaaBracketListSchema, ncaaTeamListSchema, type NcaaBracketGame, type NcaaTournamentLeague } from './ncaa-tournament-contract';
 import {
   toNcaaFieldParticipants,
   toNcaaGameScoreUpdates,
   toNcaaScheduledGames,
   toNcaaTeamParticipant,
   toNcaaTournamentEvent,
-  type NcaaTournamentLeague,
 } from './ncaa-tournament-mapping';
 
 export class NcaaTournamentReader {

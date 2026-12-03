@@ -10,7 +10,7 @@ import type {
 import type { SportEventTierGroup, SportEventTierService } from '../events/sport-event-tier-service';
 import type { ContestOpenedNotice } from '../notifications/contest-notices';
 import type { DomainEvents } from '../domain-events';
-import { offeringsOf, type ContestOffering } from './offerings';
+import { offeringEventsOf, offeringsOf, type ContestOffering, type OfferingEvent } from './offerings';
 import { ContestLifecycle } from '../contests/contest-lifecycle';
 import type { CupService } from '../cups/service';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
@@ -72,6 +72,7 @@ import type {
   CupWeight,
   OneEventContestType,
   CoverableSeasonSlot,
+  SportLeagueSeasonSlot,
   SquaresGameChoice,
   ContestTiebreaker,
 } from '@poolmaster/shared/domain';
@@ -140,6 +141,11 @@ export interface ContestCreateSportEventReader {
   ): Promise<ContestCreateSportEventState | null>;
   /** The states of the events found among `sportEventIds`, read together whatever their number (#1355). */
   findByIds(sportEventIds: readonly string[]): Promise<ContestCreateSportEventState[]>;
+  /**
+   * Each event's Season slots in play order, read together whatever their number (#2020). Play order
+   * matters: `slotToStartNext` breaks a tie in start time by it.
+   */
+  findSlots(sportEventIds: readonly string[]): Promise<Map<string, SportLeagueSeasonSlot[]>>;
   /** The prices of the event's active golfers, in whole dollars; unpriced golfers are left out. */
   findActiveFieldPrices(sportEventId: string): Promise<number[]>;
   /** How many games the event has to pick, cancelled games left out (#716). */
@@ -190,7 +196,7 @@ export interface ContestManagementServiceDeps {
   tiers: SportEventTierService;
   sportEventReader: ContestCreateSportEventReader;
   /** The Season slots a new contest's coverage is resolved from (#2014), and a league's offerings (#2020). */
-  seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots' | 'findEventSlotTeams'>;
   /** Makes the cup a new contest counts toward, when its league has none yet (#841). */
   cups: Pick<CupService, 'ensureCup'>;
   /** The league's plan caps (#947): how many sports leagues a year its contests may use. */
@@ -301,7 +307,7 @@ export class ContestManagementService {
   private readonly contestConfigurationRepo: ContestConfigurationRepository;
   private readonly sportEventTierService: SportEventTierService;
   private readonly sportEventReader: ContestCreateSportEventReader;
-  private readonly seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots'>;
+  private readonly seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots' | 'findEventSlotTeams'>;
   private readonly cups: Pick<CupService, 'ensureCup'>;
   private readonly planEntitlements: Pick<PlanEntitlementsService, 'forLeague'>;
   private readonly championshipYears: Pick<LeagueChampionshipYearRepository, 'isClosed' | 'findClosedYears'>;
@@ -330,17 +336,23 @@ export class ContestManagementService {
   /**
    * What a commissioner can make a contest of now (#2020): every active template, of one sport
    * league or all, with the slots of its league's current Season a contest of it would cover
-   * (`offeringsOf`). Three reads, however many templates, slots and events: the templates, their
-   * slots in the current Seasons, and those slots' events.
+   * (`offeringsOf`) and the teams seated in them, and each of their events' next slot to start
+   * (`offeringEventsOf`). Five reads, however many templates, slots and events: the templates,
+   * their slots in the current Seasons, those slots' events, the events' own slots and the slots'
+   * teams.
    */
-  async listOfferings(input: { sportLeagueId?: string }): Promise<ContestOffering[]> {
+  async listOfferings(input: { sportLeagueId?: string }): Promise<{ offerings: ContestOffering[]; events: OfferingEvent[] }> {
     const templates = await this.contestConfigTemplateRepo.list({ active: true, ...(input.sportLeagueId !== undefined && { sportLeagueId: input.sportLeagueId }) });
     const seasonSlots = await this.seasons.findCurrentSeasonSlots([...new Set(templates.flatMap((template) => template.slots.map((slot) => slot.id)))]);
     const sportEventIds = [...new Set(seasonSlots.flatMap((row) => (row.sportEventId === null ? [] : [row.sportEventId])))];
     const events = sportEventIds.length === 0 ? [] : await this.sportEventReader.findByIds(sportEventIds);
-    const offerings = offeringsOf(templates, seasonSlots, new Map(events.map((event) => [event.id, event])), this.now());
+    const eventSlots = sportEventIds.length === 0 ? new Map<string, SportLeagueSeasonSlot[]>() : await this.sportEventReader.findSlots(sportEventIds);
+    const teams = await this.seasons.findEventSlotTeams(sportEventIds);
+    const eventsById = new Map(events.map((event) => [event.id, event]));
+    const now = this.now();
+    const offerings = offeringsOf(templates, seasonSlots, eventsById, teams, now);
     this.logger.debug({ sportLeagueId: input.sportLeagueId, templateCount: templates.length, offeringCount: offerings.length }, 'contest management offerings listed');
-    return offerings;
+    return { offerings, events: offeringEventsOf(offerings, eventSlots, eventsById, now) };
   }
 
   /**

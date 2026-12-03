@@ -821,7 +821,7 @@ export const removeSquadOwner = <ThrowOnError extends boolean = false>(options: 
 /**
  * List co-owner invitations for a league
  *
- * Returns pending and historical co-owner invitations visible to the current commissioner, active squad owner, or root admin.
+ * Returns pending and historical co-owner invitations: every team's to a league commissioner or root admin, and an active squad owner their own team's. 403 `SQUAD_OWNER_REQUIRED` for a league member who owns no active squad.
  */
 export const listSquadOwnerInvitations = <ThrowOnError extends boolean = false>(options: Options<ListSquadOwnerInvitationsData, ThrowOnError>): RequestResult<ListSquadOwnerInvitationsResponses, ListSquadOwnerInvitationsErrors, ThrowOnError> => (options.client ?? client).get<ListSquadOwnerInvitationsResponses, ListSquadOwnerInvitationsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -862,7 +862,7 @@ export const replaceSquadOwner = <ThrowOnError extends boolean = false>(options:
 /**
  * Revoke a pending co-owner invitation
  *
- * Revokes a pending co-owner invitation so it can no longer be accepted. Active squad owners, league commissioners, and root admins may revoke invitations in their allowed scope.
+ * Revokes a pending co-owner invitation so it can no longer be accepted. A league commissioner or root admin may revoke any of the league's; an active squad owner only their own team's (403 `SQUAD_OWNER_SCOPE_FORBIDDEN` for another team's, 404 `SQUAD_OWNER_INVITATION_NOT_FOUND` for one not in the league).
  */
 export const revokeSquadOwnerInvitation = <ThrowOnError extends boolean = false>(options: Options<RevokeSquadOwnerInvitationData, ThrowOnError>): RequestResult<RevokeSquadOwnerInvitationResponses, RevokeSquadOwnerInvitationErrors, ThrowOnError> => (options.client ?? client).delete<RevokeSquadOwnerInvitationResponses, RevokeSquadOwnerInvitationErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1014,7 +1014,7 @@ export const getLeaguePlanUsage = <ThrowOnError extends boolean = false>(options
 /**
  * List what a contest can be made of now
  *
- * Every active template, of one sport league or all, with the Season slots of its league's current Season a contest made from it would cover now (#2020): its label, suggested name, dates, whether it can open now, and its default scoring. Create contest sends an offering's templateId, contestType, sportEventId and startingSlotId. An offering that can no longer open is left out. Commissioner only. Three reads, however many templates, slots and events.
+ * Every active template, of one sport league or all, with the Season slots of its league's current Season a contest made from it would cover now (#2020): its label, suggested name, dates, the teams seated in its slots' games, whether it can open now, and its default scoring; and each of their events once, with the name of its next slot still to start, for its card. Create contest sends an offering's templateId, contestType, sportEventId and startingSlotId, and starts from its suggested name. An offering that can no longer open is left out. Commissioner only. Five reads, however many templates, slots and events.
  */
 export const listContestOfferings = <ThrowOnError extends boolean = false>(options: Options<ListContestOfferingsData, ThrowOnError>): RequestResult<ListContestOfferingsResponses, ListContestOfferingsErrors, ThrowOnError> => (options.client ?? client).get<ListContestOfferingsResponses, ListContestOfferingsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
