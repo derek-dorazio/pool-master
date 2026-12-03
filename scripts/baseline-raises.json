@@ -1865,6 +1865,126 @@
       "key": "GolfTiebreakerSchema",
       "now": 0,
       "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ParticipantContestScoringRule",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "participantScoringRules",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "participantContestScoringRule",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "roundValues",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "UpsetBonusRule",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "UpsetBonus",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "parseContestScoringSettings",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "countCoveredRounds",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "playsOnlyKnockoutRounds",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "coveredRoundValue",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CONTEST_SCORING_ROUNDS_MISMATCH",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CONTEST_SCORING_SETTINGS_REQUIRED",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CONTEST_CONFIG_TEMPLATE_ROUND_VALUES_MISMATCH",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ROUND_VALUES_MISMATCH",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "GOLF_RELATIVE_TO_PAR_TOTAL",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "participantScoringDefinitionId",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "FINISH_POSITION_POINTS_TABLE_MAX_PLACES",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "definitionOfEvent",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "resolvePickEmScoring",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "assertScoringFitsEvent",
+      "now": 0,
+      "reason": "retired by #2018"
     }
   ]
 }

@@ -5,7 +5,7 @@
  * finishing order on a test slot, or the feed's race sessions (#2045), stored as each runner's side
  * result in the session's FIELD Game (#2008). It accepts RACE live scores.
  */
-import { ScoringFamily } from '@poolmaster/shared/domain';
+import { ScoringDefinition, ScoringFamily } from '@poolmaster/shared/domain';
 import { createRaceResultService } from '../../events/wiring';
 import type { ScoringFamilyModule } from '../scoring-family-module';
 import { isRaceResultOfficial, raceResultOf, scoreRunner } from './score-runner';
@@ -15,7 +15,7 @@ export const finishPositionScoringFamily: ScoringFamilyModule = {
     // Finish position scores only its own definition. A contest ranked by another family's
     // definition cannot be set up (contest management refuses a definition the sport does not
     // offer), and if one were read it is left unscored rather than scored under rules it lacks.
-    const settings = scoring.participantScoringDefinitionId === 'FINISH_POSITION_POINTS' ? scoring.config : null;
+    const settings = scoring.scoringDefinition === ScoringDefinition.FINISH_POSITION_POINTS ? scoring.settings : null;
     const raceOfficial = isRaceResultOfficial(field);
     return field.map((row) => ({
       sportEventParticipantId: row.entry.id,

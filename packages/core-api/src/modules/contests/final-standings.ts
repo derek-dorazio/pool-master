@@ -11,7 +11,7 @@ export interface ContestFinalStandings {
   entries: Array<{ entryId: string; entryName: string; squadId: string; squadName: string; position: number | null; displayPosition: string | null; score: number | null }>;
 }
 
-export type FinalStandingsReadDeps = Pick<ContestLeaderboardReadDeps, 'configurations' | 'scoringRules'> & {
+export type FinalStandingsReadDeps = Pick<ContestLeaderboardReadDeps, 'configurations'> & {
   standings: Pick<ContestEntryStandingRepository, 'findByContest'>;
   entries: Pick<ContestEntryRepository, 'findByContestWithSquad'>;
 };

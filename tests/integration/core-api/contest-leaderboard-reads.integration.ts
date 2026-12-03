@@ -29,7 +29,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { oneEventSlotId } from '../../support/test-slots';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate, standingSlotOfEventRow } from '../../support/contest-rows';
 import { finishSlotsAndSettle } from '../finish-slots';
-import { templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { newScoringConfigurationId, scoreContestByCorrectPick } from '../../support/scoring-configuration';
 
 // The roster contest leaderboard's reads against real Postgres (#1162): however many events the
 // contest has, its entries come from one query and its picks from one more, and only the picks
@@ -125,11 +125,10 @@ async function fourMajors(status: ContestStatus, lastSettled: boolean) {
   });
   await prisma.contestConfiguration.create({
     data: {
-      scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
+      scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }),
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
       configJson: { contestType: 'TIERED', picksPerTier: 1, countedScores: 2 },
-      participantScoringRules: { create: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 1, config: { unplayedRoundToPar: 8 } } },
     },
   });
   const settledAt = new Date();
@@ -211,11 +210,10 @@ async function golfContest(events: ReadonlyArray<{ event: { id: string } }>) {
   });
   await prisma.contestConfiguration.create({
     data: {
-      scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
+      scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }),
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
       configJson: { contestType: 'TIERED', picksPerTier: 1, countedScores: 2 },
-      participantScoringRules: { create: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 1, config: { unplayedRoundToPar: 8 } } },
     },
   });
   /** An entry named `name` that picked those field rows in each event of `picks`, submitted when it picked in any. */
@@ -662,12 +660,12 @@ describe('Contest leaderboard snapshots (#1435)', () => {
     const { live, contest, viewerId } = await liveContest();
     const service = serviceOn(getAppPrisma());
     await service.getLeaderboard(contest.id, viewerId);
-    await getPrisma().participantContestScoringRule.deleteMany({ where: { contestConfiguration: { contestId: contest.id } } });
+    await scoreContestByCorrectPick(getPrisma(), contest.id);
 
     await service.rebuildLeaderboardSnapshots({ sportEventIds: [live.event.id], contestIds: [] });
 
     expect(await snapshotRows(contest.id)).toEqual([]);
-    await expect(service.getLeaderboard(contest.id, viewerId)).rejects.toMatchObject({ code: 'CONTEST_LEADERBOARD_SCORING_RULE_MISSING' });
+    await expect(service.getLeaderboard(contest.id, viewerId)).rejects.toMatchObject({ code: 'CONTEST_LEADERBOARD_SCORING_MISMATCH' });
   });
 
   it('computes the board again on the next read once the contest changed since it was stored, such as completing', async () => {

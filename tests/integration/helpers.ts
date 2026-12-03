@@ -929,15 +929,6 @@ async function cleanupContestArtifacts(
       },
     },
   });
-  await database.participantContestScoringRule.deleteMany({
-    where: {
-      contestConfiguration: {
-        contestId: {
-          in: contestIds,
-        },
-      },
-    },
-  });
   await database.contestConfiguration.deleteMany({
     where: {
       contestId: {

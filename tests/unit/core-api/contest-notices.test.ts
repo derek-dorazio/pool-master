@@ -504,7 +504,7 @@ describe('ContestNotices', () => {
       member(league.id, 'Gone', { membership: LeagueMembershipStatus.INACTIVE });
       member(world.addLeague().id, 'Other');
       final = {
-        scoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL',
+        scoringDefinitionId: 'STROKES_TO_PAR_TOTAL',
         entries: [
           place(nora.squad, 'Green Jackets', 1, '1', -14),
           ...Array.from({ length: 10 }, (_, index) => place(dana.squad, `Dana ${String(index + 1)}`, index + 2, String(index + 2), index - 9)),

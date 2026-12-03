@@ -43,8 +43,8 @@ export const bracketPredictionEngine: PredictionEngine = {
 
   scorePicks({ games, predictions, seedOf, withdrawn, fedSeats, scoring }) {
     // A bracket scores with the knockout round values; contest setup refuses any other definition.
-    return scoring?.participantScoringDefinitionId === 'KNOCKOUT_ROUND_POINTS'
-      ? scoreBracketPicks(games, predictions, seedOf, scoring.config, withdrawn, fedSeats)
+    return scoring?.scoringDefinition === 'KNOCKOUT_ROUND_POINTS'
+      ? scoreBracketPicks(games, predictions, seedOf, scoring.settings, withdrawn, fedSeats)
       : null;
   },
 

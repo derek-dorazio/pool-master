@@ -66,7 +66,6 @@ import type {
   LeagueRepository,
   MembershipRepositories,
   MembershipTransaction,
-  ParticipantContestScoringRuleRepository,
   ParticipantProviderMappingRepository,
   ParticipantRepository,
   SportEventParticipantRepository,
@@ -500,18 +499,6 @@ export function fakeContestConfigTemplateRepo(
     list: many(),
     update: echoUpdate(),
     findSlotDefinitions: many(),
-    ...overrides,
-  };
-}
-
-export function fakeParticipantContestScoringRuleRepo(
-  overrides: Partial<ParticipantContestScoringRuleRepository> = {},
-): ParticipantContestScoringRuleRepository {
-  return {
-    findByContestConfiguration: many(),
-    findByContestConfigurations: many(),
-    create: echoCreate('participant-contest-scoring-rule'),
-    deleteByContestConfiguration: nothing(),
     ...overrides,
   };
 }

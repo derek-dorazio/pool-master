@@ -11,11 +11,10 @@ import {
   fakeContestConfigurationRepo,
   fakeContestEntryPickRepo,
   fakeContestEntryRepo,
-  fakeParticipantContestScoringRuleRepo,
 } from '../../support/repo-fakes';
 
-/** A golf contest's scoring: the to-par total, which takes no settings. */
-const GOLF_SCORING: ContestScoringSettings = { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', config: { unplayedRoundToPar: 8 } };
+/** A golf contest's scoring: the to-par total, 8 for an unplayed round. */
+const GOLF_SCORING: ContestScoringSettings = { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } };
 
 // What the live leaderboard and settlement both read: a missing configuration, a configuration
 // with its optional counts unset, an entry with no picks, and a golfer with no standing yet.
@@ -30,43 +29,34 @@ const ROSTER_CONTEST = {
 };
 
 describe('contest leaderboard reads', () => {
-  it('reads no scoring configuration for a contest that has none, without asking for its rules', async () => {
-    const scoringRules = fakeParticipantContestScoringRuleRepo();
-
+  it('reads no scoring configuration for a contest that has none', async () => {
     await expect(loadContestScoringConfiguration({
       configurations: fakeContestConfigurationRepo({ findByContest: jest.fn().mockResolvedValue(null) }),
-      scoringRules,
     }, CONTEST)).resolves.toBeNull();
-    expect(scoringRules.findByContestConfiguration).not.toHaveBeenCalled();
   });
 
   it('reads the definitions of the contest\'s covered slots as the rounds it covers', async () => {
     const configuration = await loadContestScoringConfiguration({
       configurations: fakeContestConfigurationRepo({
-        findByContest: jest.fn().mockResolvedValue({ id: 'config-1', contestId: 'contest-1' }),
+        findByContest: jest.fn().mockResolvedValue({ id: 'config-1', contestId: 'contest-1', tiebreaker: null, scoring: GOLF_SCORING }),
       }),
-      scoringRules: fakeParticipantContestScoringRuleRepo({ findByContestConfiguration: jest.fn().mockResolvedValue([]) }),
     }, { id: 'contest-1', coveredSlotDefinitionIds: ['def-round-of-64', 'def-final'] });
 
     expect(configuration?.coverage).toEqual({ slotDefinitionIds: ['def-round-of-64', 'def-final'] });
   });
 
-  it('reads unset rules as null', async () => {
+  it('reads unset rules as null and the configuration\'s own scoring as the contest\'s', async () => {
     const configuration = await loadContestScoringConfiguration({
       configurations: fakeContestConfigurationRepo({
-        findByContest: jest.fn().mockResolvedValue({ id: 'config-1', contestId: 'contest-1' }),
-      }),
-      scoringRules: fakeParticipantContestScoringRuleRepo({
-        findByContestConfiguration: jest.fn().mockResolvedValue([
-          { sortOrder: 1, active: true, scoring: { success: true, data: GOLF_SCORING } },
-        ]),
+        findByContest: jest.fn().mockResolvedValue({ id: 'config-1', contestId: 'contest-1', tiebreaker: null, scoring: GOLF_SCORING }),
       }),
     }, CONTEST);
 
     expect(configuration).toEqual({
       configJson: null,
       coverage: { slotDefinitionIds: ['def-tournament'] },
-      participantScoringRules: [{ sortOrder: 1, active: true, scoring: { success: true, data: GOLF_SCORING } }],
+      tiebreaker: null,
+      scoring: GOLF_SCORING,
     });
   });
 
@@ -167,7 +157,7 @@ describe('contest scoring of unplayed rounds', () => {
     // A par-71 course: 80 strokes would be +9 a round. The contest scores +10, its own setting.
     const parSeventyOne = golfer('sep-leader', 'COMPLETE', [[1, 'COMPLETED', 70, -1], [2, 'COMPLETED', 70, -1]]);
     const cut = golfer('sep-cut', 'ELIMINATED', [[1, 'COMPLETED', 72, 1], [2, 'COMPLETED', 74, 3]]);
-    const scoring: ContestScoringSettings = { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', config: { unplayedRoundToPar: 10 } };
+    const scoring: ContestScoringSettings = { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 10 } };
 
     const [, score] = toParticipantScores(field(parSeventyOne, cut), scoringEvent({ roundCount: 4 }), scoring, { slotDefinitionIds: ['def-tournament'] });
 
@@ -268,7 +258,7 @@ describe('contest scoring of unplayed rounds', () => {
   });
 
   it('leaves golfers unscored under scoring that is not golf\'s, rather than score them under rules they lack', () => {
-    const raceScoring: ContestScoringSettings = { participantScoringDefinitionId: 'FINISH_POSITION_POINTS', config: { pointsTable: [1], didNotFinishPoints: 0 } };
+    const raceScoring: ContestScoringSettings = { scoringDefinition: 'FINISH_POSITION_POINTS', settings: { places: [{ place: 1, points: 1 }], didNotFinishPoints: 0 } };
     const cut = golfer('sep-cut', 'ELIMINATED', [[1, 'COMPLETED', 72, 0]]);
 
     expect(toParticipantScores(field(cut), scoringEvent({ roundCount: 4 }), raceScoring, { slotDefinitionIds: ['def-tournament'] })[0])

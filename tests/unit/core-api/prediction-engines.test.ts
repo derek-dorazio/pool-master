@@ -4,7 +4,7 @@
  * (#721), whose later games offer the entry's own picked winners. Whether a guess is owed is the contest's tiebreaker, checked by the prediction service.
  */
 import { expect } from '@jest/globals';
-import { MatchSide, PickEmMode, PickOutcome, ContestType, SlotKind, UpsetBonusRule, type ContestScoringSettings } from '@poolmaster/shared/domain';
+import { MatchSide, PickEmMode, PickOutcome, ContestType, SlotKind, type ContestScoringSettings } from '@poolmaster/shared/domain';
 import { PickWindow } from '../../../packages/core-api/src/modules/contests/entry-window';
 import { bracketPredictionEngine } from '../../../packages/core-api/src/modules/selections/prediction-engines/bracket';
 import { pickEmPredictionEngine } from '../../../packages/core-api/src/modules/selections/prediction-engines/pick-em';
@@ -151,8 +151,8 @@ describe('pick\'em engine — resolvePicks, scorePicks and the tiebreaker', () =
 
 describe('bracket engine', () => {
   const KNOCKOUT: ContestScoringSettings = {
-    participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS',
-    config: { roundValues: [1, 2, 4], upsetBonus: { rule: UpsetBonusRule.NONE } },
+    scoringDefinition: 'KNOCKOUT_ROUND_POINTS',
+    settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 },
   };
   const GAME_IDS = eightTeamBracket().map((game) => game.id);
   const fullBracket = [
@@ -215,7 +215,7 @@ describe('bracket engine', () => {
       predictions: fullBracket,
       seedOf: EIGHT_SEEDS,
       withdrawn: NONE_WITHDRAWN, fedSeats: [],
-      scoring: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', config: { unplayedRoundToPar: 8 } },
+      scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
     })).toBeNull();
   });
 

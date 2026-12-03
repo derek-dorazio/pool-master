@@ -461,6 +461,19 @@ enum PrismaTemplateCoverageMode {
 /// What a contest's tiebreaker guess is of (#368, #2018): WINNING_SCORE_TO_PAR, the event winner's
 /// total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker Game. Mirrors
 /// the domain `TiebreakerKind`.
+/// How a contest scores its picks (#2018): one per scoring configuration; mirrors the domain
+/// `ScoringDefinition`. STROKES_TO_PAR_TOTAL, a golfer's total against par; FINISH_POSITION_POINTS,
+/// points by finishing place; KNOCKOUT_ROUND_POINTS, points for each knockout round a team wins (a
+/// bracket's correct picks too); CORRECT_PICK, a pick'em's or survivor's correct pick;
+/// SQUARES_PERIOD_WIN, a squares box winning a period.
+enum PrismaScoringDefinition {
+  STROKES_TO_PAR_TOTAL
+  FINISH_POSITION_POINTS
+  KNOCKOUT_ROUND_POINTS
+  CORRECT_PICK
+  SQUARES_PERIOD_WIN
+}
+
 enum PrismaTiebreakerKind {
   WINNING_SCORE_TO_PAR
   GAME_TOTAL_POINTS
@@ -2250,10 +2263,9 @@ model ContestConfiguration {
   createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
-  contest                 Contest                         @relation(fields: [contestId], references: [id])
-  template                ContestConfigTemplate           @relation(fields: [templateId], references: [id])
-  scoringConfiguration    ContestScoringConfiguration     @relation("ContestConfigurationScoring", fields: [scoringConfigurationId], references: [id], onDelete: Restrict)
-  participantScoringRules ParticipantContestScoringRule[]
+  contest              Contest                     @relation(fields: [contestId], references: [id])
+  template             ContestConfigTemplate       @relation(fields: [templateId], references: [id])
+  scoringConfiguration ContestScoringConfiguration @relation("ContestConfigurationScoring", fields: [scoringConfigurationId], references: [id], onDelete: Restrict)
 
   @@index([templateId])
   @@map("contest_configurations")
@@ -2418,15 +2430,115 @@ model EventPageOffer {
 /// never share one. Scoring settings join it in 18b.2.
 /// Definitive for: the scoring of one template or one contest.
 model ContestScoringConfiguration {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  id                String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// How the contest scores its picks. A definition with settings has its own settings row,
+  /// held to this definition by its scoped key (configuration id and definition).
+  /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
+  scoringDefinition PrismaScoringDefinition @map("scoring_definition")
+  createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime                @updatedAt @map("updated_at") @db.Timestamptz
 
-  template             ContestConfigTemplate?    @relation("ContestConfigTemplateScoring")
-  contestConfiguration ContestConfiguration?     @relation("ContestConfigurationScoring")
+  template             ContestConfigTemplate?      @relation("ContestConfigTemplateScoring")
+  contestConfiguration ContestConfiguration?       @relation("ContestConfigurationScoring")
   tiebreaker           ContestScoringTiebreaker?
+  strokesToPar         ContestScoringStrokesToPar?
+  finishPoints         ContestScoringFinishPoints?
+  gamePoints           ContestScoringGamePoints?
 
+  @@unique([id, scoringDefinition], map: "contest_scoring_configurations_id_definition_key")
   @@map("contest_scoring_configurations")
+}
+
+/// A STROKES_TO_PAR_TOTAL configuration's settings (#2018): what each round a golfer did not play
+/// (a missed cut, a withdrawal, no score once the field moved past it) adds against par.
+/// Definitive for: what an unplayed round scores in a to-par contest or template.
+model ContestScoringStrokesToPar {
+  /// Source: FK (ContestScoringConfiguration). Write: ONCE.
+  configurationId    String                  @id @map("configuration_id") @db.Uuid
+  /// Always STROKES_TO_PAR_TOTAL (database check); with the id, the scoped key to the configuration.
+  /// Source: COPY (ContestScoringConfiguration.scoringDefinition). Write: ONCE.
+  scoringDefinition  PrismaScoringDefinition @map("scoring_definition")
+  /// Strokes over par, 0 to 20 (database check); 8 is the usual rule.
+  /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
+  unplayedRoundToPar Int                     @map("unplayed_round_to_par")
+  createdAt          DateTime                @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime                @updatedAt @map("updated_at") @db.Timestamptz
+
+  configuration ContestScoringConfiguration @relation(fields: [configurationId, scoringDefinition], references: [id, scoringDefinition], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([configurationId, scoringDefinition])
+  @@map("contest_scoring_strokes_to_par")
+}
+
+/// A FINISH_POSITION_POINTS configuration's settings (#2018): what a runner that did not finish
+/// scores; the points for each place are its place rows.
+/// Definitive for: a finish-points contest's or template's "did not finish" value.
+model ContestScoringFinishPoints {
+  /// Source: FK (ContestScoringConfiguration). Write: ONCE.
+  configurationId    String                  @id @map("configuration_id") @db.Uuid
+  /// Always FINISH_POSITION_POINTS (database check); with the id, the scoped key to the configuration.
+  /// Source: COPY (ContestScoringConfiguration.scoringDefinition). Write: ONCE.
+  scoringDefinition  PrismaScoringDefinition @map("scoring_definition")
+  /// What a runner scores when it did not finish, was disqualified or did not start; at least 0.
+  /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
+  didNotFinishPoints Int                     @map("did_not_finish_points")
+  createdAt          DateTime                @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime                @updatedAt @map("updated_at") @db.Timestamptz
+
+  configuration ContestScoringConfiguration       @relation(fields: [configurationId, scoringDefinition], references: [id, scoringDefinition], onDelete: Cascade, onUpdate: Cascade)
+  places        ContestScoringFinishPlacePoints[]
+
+  @@unique([configurationId, scoringDefinition])
+  @@map("contest_scoring_finish_points")
+}
+
+/// The points one finishing place scores in a finish-points configuration (#2018). A place with no
+/// row scores 0; a better place never scores fewer points than a worse one (checked by the service).
+/// Definitive for: the points a finishing place earns in a contest or template.
+model ContestScoringFinishPlacePoints {
+  /// Source: FK (ContestScoringFinishPoints). Write: ONCE.
+  configurationId String   @map("configuration_id") @db.Uuid
+  /// The finishing place, 1 the winner; at least 1.
+  /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: ONCE.
+  place           Int
+  /// At least 0.
+  /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: ONCE.
+  points          Int
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  finishPoints ContestScoringFinishPoints @relation(fields: [configurationId], references: [configurationId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([configurationId, place])
+  @@map("contest_scoring_finish_place_points")
+}
+
+/// A KNOCKOUT_ROUND_POINTS configuration's settings (#2018): a win in the contest's round n (n
+/// counting its covered rounds in play order) scores pointsPerWin × roundMultiplier^(n−1), plus
+/// upsetBonusPerSeed for each seed of difference when a worse seed wins.
+/// Definitive for: what a knockout win scores in a contest or template.
+model ContestScoringGamePoints {
+  /// Source: FK (ContestScoringConfiguration). Write: ONCE.
+  configurationId   String                  @id @map("configuration_id") @db.Uuid
+  /// Always KNOCKOUT_ROUND_POINTS (database check); with the id, the scoped key to the configuration.
+  /// Source: COPY (ContestScoringConfiguration.scoringDefinition). Write: ONCE.
+  scoringDefinition PrismaScoringDefinition @map("scoring_definition")
+  /// What a win in the contest's first covered round scores; at least 1.
+  /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
+  pointsPerWin      Int                     @map("points_per_win")
+  /// What each later round multiplies a win by; at least 1, and 1 scores every round the same.
+  /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
+  roundMultiplier   Int                     @map("round_multiplier")
+  /// What each seed of difference adds when a worse seed wins; at least 0, and 0 is no bonus.
+  /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
+  upsetBonusPerSeed Int                     @map("upset_bonus_per_seed")
+  createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime                @updatedAt @map("updated_at") @db.Timestamptz
+
+  configuration ContestScoringConfiguration @relation(fields: [configurationId, scoringDefinition], references: [id, scoringDefinition], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([configurationId, scoringDefinition])
+  @@map("contest_scoring_game_points")
 }
 
 /// A scoring configuration's tiebreaker (#368, #2018): what an entry guesses and the range it may
@@ -2451,31 +2563,6 @@ model ContestScoringTiebreaker {
   configuration ContestScoringConfiguration @relation(fields: [configurationId], references: [id], onDelete: Cascade)
 
   @@map("contest_scoring_tiebreakers")
-}
-
-/// One scoring rule a contest's configuration applies to its picks, by a scoring definition
-/// key from code.
-/// Definitive for: a contest's participant scoring rules.
-model ParticipantContestScoringRule {
-  id                             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  /// Source: FK (ContestConfiguration). Write: ONCE.
-  contestConfigurationId         String   @map("contest_configuration_id") @db.Uuid
-  /// A scoring definition's key in code, not a foreign key.
-  /// Source: COPY (the template's scoring) | MEMBER (commissioner, while Set up). Write: ONCE.
-  participantScoringDefinitionId String   @map("participant_scoring_definition_id") @db.VarChar(100)
-  /// Source: COPY (the template's scoring) | MEMBER (commissioner, while Set up). Write: ONCE.
-  sortOrder                      Int      @map("sort_order")
-  /// Source: COPY (the template's scoring) | MEMBER (commissioner, while Set up). Write: ONCE.
-  config                         Json     @default("{}")
-  /// Source: COPY (the template's scoring) | MEMBER (commissioner, while Set up). Write: ONCE.
-  active                         Boolean  @default(true)
-  createdAt                      DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt                      DateTime @updatedAt @map("updated_at") @db.Timestamptz
-
-  contestConfiguration ContestConfiguration @relation(fields: [contestConfigurationId], references: [id])
-
-  @@unique([contestConfigurationId, sortOrder])
-  @@map("participant_contest_scoring_rules")
 }
 
 // =============================================================================

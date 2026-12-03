@@ -183,7 +183,7 @@ describe('SDK Functional: an NFL regular-season week (#715)', () => {
           contestType: ContestType.TIERED,
           picksPerTier: 1,
           countedScores: 2,
-          scoring: { participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS', config: { roundValues: [1], upsetBonus: { rule: 'NONE' } } },
+          scoring: { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 1, upsetBonusPerSeed: 0 } },
         },
       },
     }), { status: 422, code: 'CONTEST_EVENT_NOT_A_BRACKET' });

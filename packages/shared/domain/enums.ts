@@ -717,6 +717,30 @@ export const TiebreakerKindOrder = explicitOrder<TiebreakerKind>({
 });
 
 /**
+ * How a contest scores its picks (#2018), one per contest or template scoring configuration.
+ * STROKES_TO_PAR_TOTAL: a golfer's total against par. FINISH_POSITION_POINTS: points by finishing
+ * place. KNOCKOUT_ROUND_POINTS: points for each knockout round a team wins (a bracket's correct
+ * picks too). CORRECT_PICK: a pick'em's or survivor's correct pick. SQUARES_PERIOD_WIN: a squares
+ * box winning a period. Mirrors `PrismaScoringDefinition`.
+ */
+export const ScoringDefinition = {
+  STROKES_TO_PAR_TOTAL: 'STROKES_TO_PAR_TOTAL',
+  FINISH_POSITION_POINTS: 'FINISH_POSITION_POINTS',
+  KNOCKOUT_ROUND_POINTS: 'KNOCKOUT_ROUND_POINTS',
+  CORRECT_PICK: 'CORRECT_PICK',
+  SQUARES_PERIOD_WIN: 'SQUARES_PERIOD_WIN',
+} as const;
+export type ScoringDefinition = (typeof ScoringDefinition)[keyof typeof ScoringDefinition];
+/** The roster definitions first, golf's, racing's, then knockout's, then the prediction and squares contests'. */
+export const ScoringDefinitionOrder = explicitOrder<ScoringDefinition>({
+  STROKES_TO_PAR_TOTAL: 0,
+  FINISH_POSITION_POINTS: 1,
+  KNOCKOUT_ROUND_POINTS: 2,
+  CORRECT_PICK: 3,
+  SQUARES_PERIOD_WIN: 4,
+});
+
+/**
  * How a pick'em contest is played (#716). STRAIGHT_UP: pick the winner of every game.
  * CONFIDENCE: also rank the week's picks, giving each game a value from 1 to the number of
  * games, each used once; the most confident pick carries the highest.

@@ -18,7 +18,6 @@ import {
   CompetitionFieldSource,
   PlayInLinkTargetKind,
   PlayInOutcome,
-  UpsetBonusRule,
   contestEntrySlotStatus,
   contestEntrySlotTiebreaker,
   type ContestEntry,
@@ -33,7 +32,6 @@ import {
   NFL_SEEDS,
   bracketPick,
   eightTeamBracket,
-  knockoutScoringRule,
   nflPlayoff,
   withResults,
   type GameResult,
@@ -41,7 +39,7 @@ import {
 import { expectDefined } from '../../support/expect-defined';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { InMemoryGamePicks } from '../../support/in-memory-game-picks';
-import { fakeParticipantContestScoringRuleRepo } from '../../support/repo-fakes';
+import { knockoutScoring } from '../../support/scoring-fixtures';
 import { testDomainEvents } from '../../support/domain-events';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 
@@ -84,14 +82,12 @@ function setup(options: {
     contestType: ContestType.BRACKET,
     sportEventIds: [sportEvent.id],
   });
-  const configuration = world.addConfiguration(contest.id, {
+  world.addConfiguration(contest.id, {
     configJson: { contestType: ContestType.BRACKET },
     tiebreaker: { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 999 },
+    // 1, 2, 4 and 8 for a correct pick in rounds 1 to 4, and a point per seed of an upset.
+    scoring: knockoutScoring({ pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 1 }),
   });
-  const rules = [knockoutScoringRule(configuration.id, {
-    roundValues: [1, 2, 4, 8],
-    upsetBonus: { rule: UpsetBonusRule.SEED_DIFFERENCE, multiplier: 1 },
-  })];
   // The bracket's entry slot (#2016): the one row its status and tiebreaker are kept on.
   const entrySlotId = expectDefined(entrySlotOfEventInFixture(contest, sportEvent.id) ?? undefined);
   const aliceEntry: ContestEntry = {
@@ -106,7 +102,6 @@ function setup(options: {
     domainEvents: testDomainEvents(),
     contests: world.contestRepo(),
     configurations: world.configurationRepo(),
-    scoringRules: fakeParticipantContestScoringRuleRepo({ findByContestConfiguration: jest.fn().mockResolvedValue(rules) }),
     entries: world.entryRepo(),
     squadMemberships: world.squadMembershipRepo(),
     sportEvents: world.sportEventRepo(),

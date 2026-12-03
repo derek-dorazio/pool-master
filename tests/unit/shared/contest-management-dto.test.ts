@@ -7,6 +7,7 @@ import {
   CreateContestRequestSchema,
   ListContestConfigTemplatesQuerySchema,
 } from '../../../packages/shared/dto';
+import { contestScoringBounds } from '@poolmaster/shared/domain';
 
 describe('contest-management dto schemas', () => {
   it('accepts a create carrying a configuration and no template', () => {
@@ -141,6 +142,8 @@ describe('contest-management dto schemas', () => {
       isDefault: true,
       active: true,
       rulesLimits: { rosterSizeMax: 10, picksPerEntryMax: 5, maxSquaresPerEntryMax: 10, livesMax: 2, livesDefault: 1 },
+      scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
+      scoringBounds: contestScoringBounds(),
       configuration: {
         maxEntriesPerSquad: 1,
         contestType: 'TIERED',
@@ -188,6 +191,8 @@ describe('contest-management dto schemas', () => {
         rulesLimits: { rosterSizeMax: 10, picksPerEntryMax: 5, maxSquaresPerEntryMax: 10, livesMax: 2, livesDefault: 1 },
         cupWeight: 'NORMAL',
         tiebreaker: null,
+        scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
+        scoringBounds: contestScoringBounds(),
         configuration: {
           id: 'config-1',
           contestId: 'contest-1',

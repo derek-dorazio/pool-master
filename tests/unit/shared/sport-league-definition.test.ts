@@ -18,11 +18,10 @@ describe('sportLeagueDefinitionOf', () => {
     expect(definition).toEqual({ ...getSportDefinition(Sport.BASEBALL), participantType: ParticipantType.TEAM, scoringFamily: ScoringFamily.HEAD_TO_HEAD });
   });
 
-  it('takes the league\'s play as it is, so a team golf league keeps stroke-play scoring definitions', () => {
+  it('takes the league\'s play as it is, so a team golf league keeps stroke-play scoring', () => {
     const definition = sportLeagueDefinitionOf(Sport.GOLF, { participantType: ParticipantType.TEAM, scoringFamily: ScoringFamily.STROKE_PLAY });
 
-    expect([definition.participantType, definition.scoringFamily, definition.scoringDefinitions])
-      .toEqual([ParticipantType.TEAM, ScoringFamily.STROKE_PLAY, ['GOLF_RELATIVE_TO_PAR_TOTAL']]);
+    expect([definition.participantType, definition.scoringFamily]).toEqual([ParticipantType.TEAM, ScoringFamily.STROKE_PLAY]);
   });
 
   it('copies only the two play fields from a league row, never anything else on it', () => {

@@ -4,34 +4,21 @@ import {
   Sport,
 } from '@poolmaster/shared/domain';
 import { describe, expect, it } from 'vitest';
-import type { ContestConfigTemplateDto, SportEventDto } from '@/lib/api';
+import type { ContestConfigTemplateDto } from '@/lib/api';
 import {
   createContestFormSchema,
   creatableContestTypes,
   defaultPresetOf,
-  definitionOfEvent,
   formatChoicesFor,
   isCreatableContestType,
   leagueStartingFormatOf,
 } from './create-contest-helpers';
-
-/** The fields of an event the helpers read; the rest of the DTO plays no part. */
-function event(fields: Pick<SportEventDto, 'id' | 'sport'> & Partial<Pick<SportEventDto, 'scoringFamily'>>): SportEventDto {
-  return { participantType: 'INDIVIDUAL', scoringFamily: 'STROKE_PLAY', ...fields } as SportEventDto;
-}
 
 type Preset = Pick<ContestConfigTemplateDto, 'id' | 'isDefault'>;
 
 function template(fields: Pick<ContestConfigTemplateDto, 'isDefault' | 'contestType' | 'sortOrder' | 'sportLeagueId'>): ContestConfigTemplateDto {
   return fields as ContestConfigTemplateDto;
 }
-
-describe('definitionOfEvent', () => {
-  it('uses the sport\'s own definition until an event is chosen', () => {
-    expect(definitionOfEvent(Sport.GOLF, undefined, '')).toBe(getSportDefinition(Sport.GOLF));
-    expect(definitionOfEvent(Sport.GOLF, [event({ id: 'other', sport: Sport.GOLF })], 'missing')).toBe(getSportDefinition(Sport.GOLF));
-  });
-});
 
 describe('formatChoicesFor', () => {
   it('offers the sport\'s formats in its definition\'s order, each with its card\'s icon and description', () => {

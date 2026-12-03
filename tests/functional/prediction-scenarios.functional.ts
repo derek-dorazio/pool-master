@@ -222,6 +222,7 @@ describe('SDK Functional: a bracket pool and a playoff survivor pool on every pl
       const other = await buildRegisteredUser({ displayName: 'Playoff Scenario Other' });
       const invite = await generateInviteLink({ client: commissioner.client, path: { id: league.id }, body: { maxUses: 1 } });
       await acceptInvitation({ client: other.client, body: { inviteCode: expectDefined(invite.data).invitation.inviteCode } });
+      // A win scores 1 in the first round, doubling each round after.
       const roundValues = Array.from({ length: played.rounds }, (_, index) => 2 ** index);
       const contest = await createContest({
         client: commissioner.client,
@@ -235,7 +236,7 @@ describe('SDK Functional: a bracket pool and a playoff survivor pool on every pl
             ? {
               contestType,
               maxEntriesPerSquad: 1,
-              scoring: { participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS', config: { roundValues, upsetBonus: { rule: 'NONE' } } },
+              scoring: { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } },
             }
             : { contestType, maxEntriesPerSquad: 1 },
         },

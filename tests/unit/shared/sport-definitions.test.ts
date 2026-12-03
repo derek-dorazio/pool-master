@@ -1,7 +1,6 @@
 import {
   getSportDefinition,
   isPredictionContestType,
-  PARTICIPANT_SCORING_DEFINITIONS,
   ContestType,
   Sport,
   SPORT_DEFINITIONS,
@@ -35,11 +34,6 @@ describe.each(definitions.map((definition) => [definition.sport, definition] as 
     }
   });
 
-  it('ranks only by scoring definitions that are declared with a direction', () => {
-    for (const id of definition.scoringDefinitions) {
-      expect(PARTICIPANT_SCORING_DEFINITIONS[id].direction).toMatch(/^(LOWER|HIGHER)_IS_BETTER$/);
-    }
-  });
 
   it('has a name and every sport word filled in, its own or the generic one', () => {
     const { participant, event, sportLeague, round, eliminated, withdrawn, eventStart } = sportVocabulary(definition);
@@ -68,9 +62,8 @@ describe('sport registry', () => {
     expect(Object.keys(SPORT_DEFINITIONS).sort()).toEqual(Object.values(Sport).sort());
   });
 
-  it('scores horse racing by finishing place, calls a withdrawn horse Scratched, and reads the generic Eliminated, having no word of its own', () => {
+  it('calls a withdrawn horse Scratched, and reads the generic Eliminated, having no word of its own', () => {
     const horseRacing = getSportDefinition(Sport.HORSE_RACING);
-    expect(horseRacing.scoringDefinitions).toEqual(['FINISH_POSITION_POINTS']);
     expect(sportVocabulary(horseRacing).withdrawn).toBe('Scratched');
     expect(sportVocabulary(horseRacing).eliminated).toBe('Eliminated');
     expect(sportVocabulary(horseRacing).participant).toEqual({ one: 'horse', many: 'horses' });
@@ -89,11 +82,10 @@ describe('sport registry', () => {
   });
 
 
-  it('scores auto racing by finishing place in races of a series, calls a driver a driver, and names no rider or top places, and reads the generic Eliminated', () => {
+  it('names auto racing, holds its races in a series, calls a driver a driver, and names no rider or top places, and reads the generic Eliminated', () => {
     const autoRacing = getSportDefinition(Sport.AUTO_RACING);
 
     expect(autoRacing.name).toBe('Auto racing');
-    expect(autoRacing.scoringDefinitions).toEqual(['FINISH_POSITION_POINTS']);
     expect(sportVocabulary(autoRacing)).toMatchObject({
       participant: { one: 'driver', many: 'drivers' },
       event: { one: 'race', many: 'races' },
@@ -112,11 +104,10 @@ describe('sport registry', () => {
     expect(autoRacing.contestTypes).toEqual([ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW]);
   });
 
-  it('scores cycling by final overall place in races of a tour, calls a rider a rider, and names no rider column or top places, and reads the generic Eliminated', () => {
+  it('names cycling, holds its races in a tour, calls a rider a rider, and names no rider column or top places, and reads the generic Eliminated', () => {
     const cycling = getSportDefinition(Sport.CYCLING);
 
     expect(cycling.name).toBe('Cycling');
-    expect(cycling.scoringDefinitions).toEqual(['FINISH_POSITION_POINTS']);
     expect(sportVocabulary(cycling)).toMatchObject({
       participant: { one: 'rider', many: 'riders' },
       event: { one: 'race', many: 'races' },
@@ -135,11 +126,10 @@ describe('sport registry', () => {
     expect(cycling.contestTypes).toEqual([ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW]);
   });
 
-  it('scores running by finishing place in races of a series, calls a runner a runner, and names no rider column or top places, and reads the generic Eliminated', () => {
+  it('names running, holds its races in a series, calls a runner a runner, and names no rider column or top places, and reads the generic Eliminated', () => {
     const running = getSportDefinition(Sport.RUNNING);
 
     expect(running.name).toBe('Running');
-    expect(running.scoringDefinitions).toEqual(['FINISH_POSITION_POINTS']);
     expect(sportVocabulary(running)).toMatchObject({
       participant: { one: 'runner', many: 'runners' },
       event: { one: 'race', many: 'races' },
@@ -172,9 +162,8 @@ describe('sportAllowsContestType', () => {
 describe('basketball', () => {
   const basketball = getSportDefinition(Sport.BASKETBALL);
 
-  it('is a team sport played as a knockout bracket, scored by knockout round points', () => {
+  it('is a team sport played as a knockout bracket', () => {
     expect(basketball.name).toBe('Basketball');
-    expect(basketball.scoringDefinitions).toEqual(['KNOCKOUT_ROUND_POINTS']);
   });
 
 
@@ -195,9 +184,8 @@ describe('basketball', () => {
 describe('American football', () => {
   const americanFootball = getSportDefinition(Sport.FOOTBALL);
 
-  it('is a team sport played as a knockout bracket, scored by knockout round points', () => {
+  it('is a team sport played as a knockout bracket', () => {
     expect(americanFootball.name).toBe('Football');
-    expect(americanFootball.scoringDefinitions).toEqual(['KNOCKOUT_ROUND_POINTS']);
   });
 
 
@@ -217,9 +205,8 @@ describe('American football', () => {
 describe('hockey', () => {
   const hockey = getSportDefinition(Sport.HOCKEY);
 
-  it('is a team sport played as a knockout bracket, scored by knockout round points', () => {
+  it('is a team sport played as a knockout bracket', () => {
     expect(hockey.name).toBe('Hockey');
-    expect(hockey.scoringDefinitions).toEqual(['KNOCKOUT_ROUND_POINTS']);
   });
 
 
@@ -239,9 +226,8 @@ describe('hockey', () => {
 describe('baseball', () => {
   const baseball = getSportDefinition(Sport.BASEBALL);
 
-  it('is a team sport played as a knockout bracket, scored by knockout round points', () => {
+  it('is a team sport played as a knockout bracket', () => {
     expect(baseball.name).toBe('Baseball');
-    expect(baseball.scoringDefinitions).toEqual(['KNOCKOUT_ROUND_POINTS']);
   });
 
 
@@ -259,9 +245,8 @@ describe('baseball', () => {
 describe('soccer', () => {
   const soccer = getSportDefinition(Sport.SOCCER);
 
-  it('is a team sport played as a knockout bracket, scored by knockout round points', () => {
+  it('is a team sport played as a knockout bracket', () => {
     expect(soccer.name).toBe('Soccer');
-    expect(soccer.scoringDefinitions).toEqual(['KNOCKOUT_ROUND_POINTS']);
   });
 
   it('labels a shoot-out pens, and calls overtime extra time', () => {
@@ -287,9 +272,8 @@ describe('soccer', () => {
 describe('tennis', () => {
   const tennis = getSportDefinition(Sport.TENNIS);
 
-  it('is an individual sport played as a knockout draw, scored by knockout round points, with no shoot-out', () => {
+  it('is an individual sport played as a knockout draw, with no shoot-out', () => {
     expect(tennis.name).toBe('Tennis');
-    expect(tennis.scoringDefinitions).toEqual(['KNOCKOUT_ROUND_POINTS']);
     expect(sportVocabulary(tennis).shootout).toBeUndefined();
   });
 

@@ -14,6 +14,5 @@ export const cyclingSportDefinition: SportDefinition = {
   sport: Sport.CYCLING,
   name: 'Cycling',
   contestTypes: [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW],
-  scoringDefinitions: ['FINISH_POSITION_POINTS'],
   // An event run as several numbered races would read "Race 2".
 };

@@ -32,7 +32,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { linkTestSlot, setEventSlotPeriods } from '../../support/test-slots';
 import { oneEventSlotId } from '../../support/test-slots';
 import { expectDefined } from '../../support/expect-defined';
-import { templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { newScoringConfigurationId } from '../../support/scoring-configuration';
 
 // The admin round-score surface against real Postgres. A golfer's round is their side result in
 // that round's FIELD Game (#2008), and their standing carries their event totals; these cases
@@ -524,11 +524,10 @@ describe('Golf round scores — a tournament the feed calls off (18.A)', () => {
     // Its rules: the golfer's total to par, with a penalty for a round the golfer missed (#2384 settles on them).
     await prisma.contestConfiguration.create({
       data: {
-        scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
+        scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }),
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
         configJson: { contestType: 'TIERED', picksPerTier: 1, countedScores: 2 },
-        participantScoringRules: { create: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 1, config: { unplayedRoundToPar: 8 } } },
       },
     });
     // One team's entry on both golfers.

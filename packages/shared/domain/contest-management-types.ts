@@ -15,7 +15,7 @@ import type {
 import type { SportEventProviderMapping } from './providers';
 import type { AutoReleaseCheck } from './sport-league-overview';
 import type { ContestRulesWithEntryLimit, ContestRules } from './contest-rules';
-import type { ContestScoringSettings, ContestScoringSettingsParse } from './contest-scoring';
+import type { ContestScoring } from './contest-scoring';
 import type { ScoringFamily } from './sports/scoring-family';
 import type { DomainEntity } from './types';
 import type { SlotPeriods } from './slot-periods';
@@ -135,6 +135,8 @@ export interface ContestConfiguration extends DomainEntity {
   minimumEntries?: number;
   maxEntriesPerSquad?: number | null;
   totalPrizePoolAmount?: number | null;
+  /** How the contest scores (#2018), copied from its template at creation; its settings change while Set up. */
+  scoring: ContestScoring;
   /** The contest's tiebreaker (#368, #2018), copied from its template at creation; null when it has none. */
   tiebreaker: ContestTiebreaker | null;
 }
@@ -152,7 +154,8 @@ export interface ContestTiebreaker {
 
 /**
  * What a contest configuration is written from: everything but its ids and times. Its
- * tiebreaker is written once, at creation, as a copy of the template's.
+ * tiebreaker is written once, at creation, as a copy of the template's; its scoring at creation
+ * and, while Set up, replaced whole.
  */
 export type ContestConfigurationWrite = Omit<ContestConfiguration, 'id' | 'createdAt' | 'updatedAt' | 'tiebreaker'>;
 
@@ -176,6 +179,8 @@ export interface ContestConfigTemplate extends DomainEntity {
   isDefault: boolean;
   active: boolean;
   configJson: ContestRulesWithEntryLimit;
+  /** How a contest made from the template scores, which it copies (#2018). */
+  scoring: ContestScoring;
   /** The tiebreaker a contest made from the template copies (#2018); null when it has none. */
   tiebreaker: ContestTiebreaker | null;
 }
@@ -210,26 +215,5 @@ export interface ContestTemplateSlot {
   competitionOrderIndex: number;
   phase: LeaguePhase;
   matchFormat: MatchFormat;
-}
-
-/**
- * Participant scoring rule attached to a managed contest configuration, as read. Its stored
- * definition id and `config` column are read through the definition's settings schema
- * (`PARTICIPANT_SCORING_SETTINGS_SCHEMAS`), so a valid rule carries typed settings and one that
- * names a retired definition or holds refused settings says so.
- */
-export interface ParticipantContestScoringRule extends DomainEntity {
-  contestConfigurationId: string;
-  sortOrder: number;
-  scoring: ContestScoringSettingsParse;
-  active: boolean;
-}
-
-/** A participant scoring rule as written: its settings are typed by its definition. */
-export interface ParticipantContestScoringRuleCreate {
-  contestConfigurationId: string;
-  sortOrder: number;
-  scoring: ContestScoringSettings;
-  active: boolean;
 }
 

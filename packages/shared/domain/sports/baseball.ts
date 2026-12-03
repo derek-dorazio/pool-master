@@ -15,7 +15,6 @@ export const baseballSportDefinition: SportDefinition = {
   sport: Sport.BASEBALL,
   name: 'Baseball',
   contestTypes: [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW, ContestType.BRACKET, ContestType.SURVIVOR],
-  scoringDefinitions: ['KNOCKOUT_ROUND_POINTS'],
   // A four-round postseason reads Wild Card Series, Division Series, League Championship Series,
   // World Series; a shorter one keeps the names counted back from its final.
 };

@@ -1,3 +1,4 @@
+import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportEventSlots } from '../../support/sport-play';
 import { SelectionStatus, ContestType, Sport, isPredictionContestType, isRosterContestType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type {
@@ -51,6 +52,7 @@ function configuration(overrides: Partial<ContestConfiguration> = {}): ContestCo
     id: 'config-1',
     templateId: 'template-1',
     tiebreaker: null,
+    scoring: TEST_SCORING,
     contestId: 'contest-1',
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),

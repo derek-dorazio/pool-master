@@ -178,7 +178,6 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
         mode: PickEmMode.CONFIDENCE,
         againstTheSpread: false,
         maxEntriesPerSquad: 1,
-        scoring: { participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS' as const, config: { roundValues: [1, 2], upsetBonus: { rule: 'NONE' as const } } },
       },
     };
     const contest = await createContest({ client: commissioner.client, path: { id: league.id }, body: contestBody });

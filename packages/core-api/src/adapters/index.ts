@@ -27,7 +27,6 @@ export { PrismaContestLeaderboardSnapshotRepository } from './prisma-contest-lea
 export {
   PrismaContestConfigTemplateRepository,
   PrismaContestConfigurationRepository,
-  PrismaParticipantContestScoringRuleRepository,
 } from './prisma-contest-management-repositories';
 export {
   PrismaSportEventParticipantRepository,

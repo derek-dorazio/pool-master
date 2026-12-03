@@ -2,6 +2,7 @@
  * Event pages (#1007): a page's offers, each with its slot definition's first Season slot still
  * able to take the contest (#2010), and retired pages and unknown addresses.
  */
+import { TEST_SCORING } from '../../support/scoring-fixtures';
 import type { EventPageRepository } from '@poolmaster/shared/db';
 import {
 
@@ -28,6 +29,7 @@ function template(id: string, configJson: ContestConfigTemplate['configJson']): 
     sportLeagueId: 'nfl',
     coverageMode: TemplateCoverageMode.ONE_SLOT,
     tiebreaker: null,
+    scoring: TEST_SCORING,
     slots: [],
     contestType: configJson.contestType,
     templateKey: id,

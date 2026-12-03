@@ -1,17 +1,15 @@
 /**
  * Knockout round points (#699, plans/knockout-and-pickem-design.md §3.2): a team's contest score is
- * the sum, over the matches it won, of that round's value plus the upset bonus. The family's rules,
+ * the sum, over the matches it won, of that round's points plus the upset bonus. The family's rules,
  * all here:
  *
  * - Only the rounds the contest covers count (#2014): the rounds whose slot its template lists. A
- *   win in a covered round scores the value of that round's place among the covered rounds
- *   (`coveredRoundValue`), so a contest covering the round of 64 on scores a round of 64 win at
- *   `roundValues[0]` though the play-in is the event's round 1, and a play-in win scores nothing.
- *   Contest setup holds the table to one value per covered round (#2177), so a covered round with
- *   no value leaves the team unscored rather than scoring it 0. A loss in any round still puts the
- *   team out.
- * - With the SEED_DIFFERENCE bonus on, a win by the worse seed (the higher number) adds the seed
- *   difference times the multiplier. No bonus for equal seeds or when the better seed wins.
+ *   win in a covered round scores by that round's place among the covered rounds
+ *   (`coveredRoundPoints`, #2018), so a contest covering the round of 64 on scores a round of 64
+ *   win as its first round though the play-in is the event's round 1, and a play-in win scores
+ *   nothing. A loss in any round still puts the team out.
+ * - A win by the worse seed (the higher number) adds the seed difference times the contest's
+ *   upset bonus per seed, 0 when it has none. No bonus for equal seeds or when the better seed wins.
  * - An unseeded team counts as the field's worst seed: the highest seed number on the field, which
  *   is locked from release (design Q3.1).
  * - A bye counts as a win (#2170): a team placed straight into a later covered round scores the
@@ -28,16 +26,13 @@ import {
   matchParticipantIds,
   decidedResult,
   SportEventParticipantStatus,
-  UpsetBonusRule,
-  assertNever,
   coveredRoundNumbers,
-  coveredRoundValue,
+  coveredRoundPoints,
   coversMatchRound,
   playsKnockoutRounds,
   type ContestRoundCoverage,
   type KnockoutRoundPointsSettings,
   type SportEventRoundMatch,
-  type UpsetBonus,
   type SportEventParticipant,
 } from '@poolmaster/shared/domain';
 import type { SportEventParticipantView } from '../../events/sport-event-participant-service';
@@ -132,19 +127,12 @@ interface DecidedMatch {
   loser: string | null;
 }
 
-/** What one win is worth as upset bonus under the contest's rule. */
-export function upsetBonusFor(bonus: UpsetBonus, winnerSeed: number | null, loserSeed: number | null): number {
-  switch (bonus.rule) {
-    case UpsetBonusRule.NONE:
-      return 0;
-    case UpsetBonusRule.SEED_DIFFERENCE:
-      if (winnerSeed === null || loserSeed === null || winnerSeed <= loserSeed) {
-        return 0;
-      }
-      return (winnerSeed - loserSeed) * bonus.multiplier;
-    default:
-      return assertNever(bonus);
+/** What one win is worth as upset bonus: the seed difference times the bonus per seed when the worse seed wins. */
+export function upsetBonusFor(upsetBonusPerSeed: number, winnerSeed: number | null, loserSeed: number | null): number {
+  if (winnerSeed === null || loserSeed === null || winnerSeed <= loserSeed) {
+    return 0;
   }
+  return (winnerSeed - loserSeed) * upsetBonusPerSeed;
 }
 
 /**
@@ -198,22 +186,21 @@ export function scoreKnockoutField(
     const won = results.filter((result) => result.winner === row.entry.id);
     const wonCovered = won.filter((result) => coversMatchRound(coverage, result.match));
     const upsetBonusPoints = wonCovered.reduce((total, result) => total + upsetBonusFor(
-      settings.upsetBonus,
+      settings.upsetBonusPerSeed,
       seedById.get(row.entry.id) ?? null,
       seedById.get(result.loser ?? '') ?? null,
     ), 0);
     const byeRounds = (byes.get(row.entry.id)?.skippedRounds ?? []).filter((roundNumber) => isMatchRoundDecided(covered, roundNumber));
     const roundPoints = [...byeRounds, ...wonCovered.map((result) => result.match.roundNumber)]
-      .map((roundNumber) => coveredRoundValue(settings.roundValues, coveredRounds, roundNumber));
+      .map((roundNumber) => coveredRoundPoints(settings, coveredRounds, roundNumber));
     const record: KnockoutTeamRecord = {
       wins: wonCovered.length + byeRounds.length,
       upsetBonusPoints,
       isAlive: !withdrawn.has(row.entry.id) && !leftOut.has(row.entry.id) && results.length === won.length,
     };
-    const scoredRounds = roundPoints.filter((points): points is number => points !== undefined);
-    if (!anyCoveredResult || scoredRounds.length < roundPoints.length) {
+    if (!anyCoveredResult) {
       return { score: null, record };
     }
-    return { score: scoredRounds.reduce((total, points) => total + points, 0) + upsetBonusPoints, record };
+    return { score: roundPoints.reduce((total, points) => total + points, 0) + upsetBonusPoints, record };
   });
 }
