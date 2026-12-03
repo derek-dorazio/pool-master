@@ -5,7 +5,7 @@
  * (#1545). The games and teams endpoints name no paid tier in the vendor's document.
  *
  * The vendor numbers an NHL season by the year it starts ("2026 for 2026-27"), so the 2025
- * season's playoffs (`nhl-2025-postseason`) run from April into June 2026.
+ * season's playoffs run from April into June 2026.
  */
 
 import { Sport } from '@poolmaster/shared/domain';
@@ -15,20 +15,12 @@ import { type PlayoffGame, type PlayoffsLeague, type PlayoffTeam } from './serie
 import type { PlayoffsSource } from './series-playoffs-reader';
 import { teamConference } from './team-conference';
 
+// poolmaster-allow-test-export: its mapping test maps the league's games through it until the per-league files fold into the one path
 export const NHL_PLAYOFFS: PlayoffsLeague = {
   key: 'nhl',
   sport: Sport.HOCKEY,
   eventName: 'NHL Playoffs',
   // Sixteen teams, every series best of seven.
-  rounds: [
-    { name: 'NHL First Round', seriesLength: 7, seriesCount: 8 },
-    { name: 'NHL Second Round', seriesLength: 7, seriesCount: 4 },
-    { name: 'NHL Conference Finals', seriesLength: 7, seriesCount: 2 },
-    { name: 'Stanley Cup Final', seriesLength: 7, seriesCount: 1 },
-  ],
-  // The 2025 season opens in October 2025; its playoffs run from April into June 2026.
-  playoffYearOffset: 1,
-  // September, ahead of October's opening night.
 };
 
 const GAMES_PATH = '/nhl/v1/games';

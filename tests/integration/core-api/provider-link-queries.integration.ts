@@ -24,6 +24,7 @@ import { SYNCED_PROVIDER_ID, syncLeagueTo } from '../../support/league-sync';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
+import { recordStatements, statementCounts } from '../statement-log';
 
 // Sync-run history, which only the HTTP contract tests reached before (#508): which runs each
 // filter keeps and in what order; and the provider Season schedule the events sync reads.
@@ -210,5 +211,16 @@ describe('ProviderSeasonScheduleReader tour reads', () => {
       .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
     await expect(service().listSeasonEvents(unsynced.id, '2027'))
       .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_SYNCED', statusCode: 422 });
+  });
+
+  it('reads one league\'s Season in the same statements however many other leagues are synced, since it asks for its own league alone', async () => {
+    const league = await createTourLeague('pga');
+    const alone = await recordStatements(() => service().listSeasonEvents(league.id, '2027'));
+    for (let index = 0; index < 4; index += 1) await createTourLeague('pga');
+
+    const amongMany = await recordStatements(() => service().listSeasonEvents(league.id, '2027'));
+
+    expect(alone.statements.length).toBeGreaterThan(0);
+    expect(statementCounts(amongMany.statements)).toEqual(statementCounts(alone.statements));
   });
 });

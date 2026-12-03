@@ -146,7 +146,7 @@ function publish(sportEventId: string, games: GameScoreUpdate[]) {
   const { queue } = integrationBackgroundJobs();
   const domainEvents = testDomainEvents({ queue });
   return publishLiveScoreUpdate(
-    { category: 'GAME', externalEventId: `feed-${sportEventId}`, games },
+    { category: 'GAME', games },
     { sportEventId },
     {
       prisma: getAppPrisma(),

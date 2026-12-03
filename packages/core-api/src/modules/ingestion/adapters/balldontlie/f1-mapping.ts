@@ -1,7 +1,7 @@
 /**
  * Pure mappings from BALLDONTLIE's Formula 1 endpoints (`/f1/v1/...`) to the provider port's
  * shapes (#2045). No I/O: the reader fetches, these reshape. A Grand Prix weekend is one event
- * whose code is its scope id; its slot comes from the league's NAME_PATTERN mappings, as golf's
+ * whose id and code are the vendor's own event id (10h.3b, #2182); its slot comes from the league's NAME_PATTERN mappings, as golf's
  * tournaments do (#2011). The weekend lists every session it has; which of them are played as
  * Rounds is the league's session type mappings to say (`sessionRounds`), never this file's.
  */
@@ -18,22 +18,6 @@ export const F1_EVENTS_PATH = '/f1/v1/events';
 export const F1_SESSIONS_PATH = '/f1/v1/sessions';
 export const F1_SESSION_RESULTS_PATH = '/f1/v1/session_results';
 export const F1_DRIVER_STANDINGS_PATH = '/f1/v1/driver_standings';
-
-/**
- * A Grand Prix's event id: the vendor's event id under the league's scope, the way every other
- * scoped league names its events, so a bare number stays golf's tournament id.
- */
-const SCOPE_ID_PATTERN = /^f1-([1-9]\d{0,9})$/;
-
-export function f1ScopeId(eventId: number): string {
-  return `f1-${String(eventId)}`;
-}
-
-/** The vendor event id an event id names, or null when it names no Grand Prix. */
-export function parseF1Scope(eventId: string): number | null {
-  const match = SCOPE_ID_PATTERN.exec(eventId);
-  return match ? Number(match[1]) : null;
-}
 
 /**
  * Whether a weekend can be shown: it has a start, and a lifecycle the vendor can classify
@@ -53,7 +37,7 @@ export function toF1Event(event: F1Event & { start_date: string }, sessions: rea
   const startDate = new Date(event.start_date);
   const endDate = event.end_date == null ? startDate : new Date(event.end_date);
   const location = [event.location, event.country_name].filter(Boolean).join(', ');
-  const externalId = f1ScopeId(event.id);
+  const externalId = String(event.id);
   return {
     externalId,
     idKind: ProviderEventIdKind.EVENT,
