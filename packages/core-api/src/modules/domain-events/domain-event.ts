@@ -10,7 +10,7 @@
  */
 
 import type { ContestEntryStatus, ContestStatus, ProviderCode, SeasonSlotStatus, SportEvent, SportEventStatus } from '@poolmaster/shared/domain';
-import type { ProviderBracketMatch, ProviderScheduledGame } from '../ingestion/core/provider-interface';
+import type { ProviderScheduledGame } from '../ingestion/core/provider-interface';
 
 export const DomainEventType = {
   /** A sport event's status moved (`EventLifecycleService.applySportEventStatusTransition`). */
@@ -180,8 +180,6 @@ export interface SportEventFieldSynced {
   externalId: string;
   /** The provider's games of the event that came with the field, when it listed any (ADR 0011, #1728). */
   games?: readonly ProviderScheduledGame[];
-  /** A fixed-shape playoff's whole bracket, when the provider gave one. */
-  bracket?: readonly ProviderBracketMatch[];
 }
 
 export interface ParticipantProviderMapped {
