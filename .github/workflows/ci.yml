@@ -342,7 +342,7 @@ jobs:
       # sixth of the tests. `service-integration-tests` merges the six and checks the floors.
       - name: Run service integration tests with coverage
         run: >-
-          npm run test:integration -- --shard=${{ strategy.job-index + 1 }}/${{ strategy.job-total }}
+          npm run test:integration -- --shard=$(( ${{ strategy.job-index }} + 1 ))/${{ strategy.job-total }}
           --coverage --coverageDirectory=coverage/service-integration
           --coverageReporters=json --coverageReporters=text-summary
 
@@ -541,7 +541,7 @@ jobs:
         run: npx prisma migrate deploy --schema=packages/core-api/prisma/schema.prisma
 
       - name: Run service functional API tests
-        run: npm run test:service:functional-api -- --shard=${{ strategy.job-index + 1 }}/${{ strategy.job-total }}
+        run: npm run test:service:functional-api -- --shard=$(( ${{ strategy.job-index }} + 1 ))/${{ strategy.job-total }}
 
   # The required check and deploy-publish-images' dependency keep this name, as with
   # service-integration-tests above.
