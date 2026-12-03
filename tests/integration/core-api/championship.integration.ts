@@ -137,6 +137,24 @@ describe('PrismaChampionshipRepository (#863)', () => {
     await expect(repo.findByLeague(league.id)).rejects.toThrow(`Contest ${unsettled.id} has squad finishes but no settled time.`);
   });
 
+  it('reads the places of every finish a squad has in its league, counted or not, and none of another squad\'s', async () => {
+    const repo = new PrismaChampionshipRepository(getAppPrisma());
+    const { league, squads, contest } = await seedLeague();
+    const counted = await contest('Counted', { settledAt: new Date('2026-04-12T23:00:00.000Z') });
+    const notCounted = await contest('Not counted', { cupWeight: 'NOT_COUNTED', settledAt: new Date('2026-05-12T23:00:00.000Z') });
+    const finish = (contestId: string, squadId: string, place: number, weight: CupWeight) => ({
+      leagueId: league.id, championshipYear: 2026, squadId, contestId, place, tiedCount: 1, rankedEntryCount: 2, weight, points: 0,
+    });
+    await repo.insertContestFinishes([
+      finish(counted.id, squads.eagles.id, 1, CupWeight.NORMAL),
+      finish(counted.id, squads.birdies.id, 2, CupWeight.NORMAL),
+      finish(notCounted.id, squads.eagles.id, 2, CupWeight.NOT_COUNTED),
+    ]);
+
+    await expect(repo.findSquadPlaces(league.id, squads.eagles.id).then((places) => places.sort((left, right) => left - right))).resolves.toEqual([1, 2]);
+    await expect(repo.findSquadPlaces(league.id, randomUUID())).resolves.toEqual([]);
+  });
+
   it('answers whether the league has a counted finish in a year: not for a year of only NOT_COUNTED finishes, nor another league\'s (#1166)', async () => {
     const repo = new PrismaChampionshipRepository(getAppPrisma());
     const { league, squads, contest } = await seedLeague();

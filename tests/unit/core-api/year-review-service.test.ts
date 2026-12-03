@@ -61,7 +61,7 @@ function standing(position: number, points: number, finishes: number[], played: 
     points,
     finishes: [...finishes, ...Array<number>(10 - finishes.length).fill(0)],
     podiums: 0,
-    topTens: 0,
+    medals: { firsts: finishes[0] ?? 0, seconds: finishes[1] ?? 0, thirds: finishes[2] ?? 0, topTens: finishes.reduce((total, count) => total + count, 0) },
     played,
     movement: null,
   };
@@ -218,7 +218,7 @@ describe('YearReviewService', () => {
     const email = sentTo(eagles.userId);
     expect(email?.subject).toBe('Eagles\' 2025 in Office League');
     expect(email?.text).toContain('2025 Office League Cup: 2nd of 12, 612.5 points · Runner-up');
-    expect(email?.text).toContain('1sts: 4\n2nds: 2\n3rds: 1\nContests played: 18');
+    expect(email?.text).toContain('1sts: 4\n2nds: 2\n3rds: 1\nTop 10s: 7\nContests played: 18');
     expect(email?.text).toContain('2025 NFL Cup: 1st of 12, 240 points · Champion');
     // A cup the squad has a 0-point row in is no place of its.
     expect(email?.text).not.toContain('PGA Tour');
@@ -281,7 +281,7 @@ describe('YearReviewService', () => {
     const text = sentTo(cupOnly.userId)?.text ?? '';
     expect(text).toContain('2025 NFL Cup: 3rd of 4, 90 points');
     expect(text).not.toContain('Office League Cup');
-    expect(text).toContain('1sts: 0\n2nds: 0\n3rds: 0\nContests played: 0');
+    expect(text).toContain('1sts: 0\n2nds: 0\n3rds: 0\nTop 10s: 0\nContests played: 0');
   });
 
   it('reads a review sent with no sender recorded as SENT by nobody', async () => {

@@ -452,7 +452,7 @@ describe('HistoryService squad year (#872)', () => {
       points,
       finishes: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
       podiums: 1,
-      topTens: 1,
+      medals: { firsts: 1, seconds: 0, thirds: 0, topTens: 1 },
       played: 1,
       movement,
     };
@@ -553,14 +553,15 @@ describe('HistoryService squad history (#872)', () => {
       points,
       finishes,
       podiums: 0,
-      topTens: 0,
+      medals: { firsts: finishes[0] ?? 0, seconds: finishes[1] ?? 0, thirds: finishes[2] ?? 0, topTens: 0 },
       played: 1,
       movement: null,
     };
   }
 
-  function buildHistory(years: Record<number, { isOver: boolean; standings: ChampionshipStandingView[]; cups: CupView[] }>) {
+  function buildHistory(years: Record<number, { isOver: boolean; standings: ChampionshipStandingView[]; cups: CupView[] }>, finishRows: SettledContestSquadFinish[] = []) {
     const finishes = new InMemoryChampionship();
+    finishes.finishes.push(...finishRows);
     const byYear = new Map(Object.entries(years).map(([year, row]) => [Number(year), row]));
     const yearNumbers = [...byYear.keys()].sort((left, right) => right - left);
     for (const year of yearNumbers) if (byYear.get(year)?.isOver === true) finishes.closedYears.add(year);
@@ -630,15 +631,24 @@ describe('HistoryService squad history (#872)', () => {
     expect(history.trophies).toEqual([]);
   });
 
-  it('sums the squad\'s contest 1sts, 2nds and 3rds over its championship rows of every year, leaving out other squads', async () => {
-    const service = buildHistory({
-      2026: { isOver: false, standings: [standingRow(BIRDIES, 1, 900, [5, 5, 5, 0, 0, 0, 0, 0, 0, 0]), standingRow(EAGLES, 2, 600, [1, 0, 1, 1, 0, 0, 0, 0, 0, 0])], cups: [] },
-      2025: { isOver: true, standings: [standingRow(EAGLES, 1, 2000, [1, 1, 0, 0, 0, 0, 0, 0, 0, 0])], cups: [] },
+  it('counts the squad\'s 1sts, 2nds, 3rds and top tens over every contest it placed in, counted toward the championship or not, every year, leaving out other squads', async () => {
+    const row = (contestId: string, squadId: string, championshipYear: number, place: number, weight: CupWeight = CupWeight.NORMAL): SettledContestSquadFinish => ({
+      leagueId: LEAGUE, championshipYear, squadId, contestId, place, tiedCount: 1, rankedEntryCount: 20, weight, points: 0, settledAt: new Date(`${String(championshipYear)}-06-01T00:00:00.000Z`),
     });
+    const service = buildHistory({
+      2026: { isOver: false, standings: [standingRow(EAGLES, 2, 600)], cups: [] },
+      2025: { isOver: true, standings: [standingRow(EAGLES, 1, 2000)], cups: [] },
+    }, [
+      row('masters', 'eagles', 2026, 1),
+      row('just-for-fun', 'eagles', 2026, 3, CupWeight.NOT_COUNTED),
+      row('open', 'eagles', 2026, 12),
+      row('masters', 'birdies', 2026, 2),
+      row('super-bowl', 'eagles', 2025, 2),
+    ]);
 
     const history = await service.getSquadHistory(LEAGUE, 'eagles');
 
-    expect(history.medals).toEqual({ firsts: 2, seconds: 1, thirds: 1 });
+    expect(history.medals).toEqual({ firsts: 1, seconds: 1, thirds: 1, topTens: 3 });
   });
 
   it('refuses a squad of another league with SQUAD_NOT_FOUND', async () => {

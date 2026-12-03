@@ -57,6 +57,8 @@ export interface ChampionshipRepository {
   findByLeague(leagueId: string): Promise<SettledContestSquadFinish[]>;
   /** The league's finishes of one championship year; with `settledSince`, only those whose contest settled at or after it (#1782). */
   findByLeagueYear(leagueId: string, championshipYear: number, settledSince?: Date): Promise<SettledContestSquadFinish[]>;
+  /** The places of every finish the squad has in the league, counted or not (#2022: its all-time medals). */
+  findSquadPlaces(leagueId: string, squadId: string): Promise<number[]>;
   /** Whether the league has a counted finish in the year. */
   hasCountedFinish(leagueId: string, year: number): Promise<boolean>;
   /** The league's open and live contests that will count once final, by their championship year (#2021). */

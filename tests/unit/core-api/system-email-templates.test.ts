@@ -781,7 +781,7 @@ describe('the year in review', () => {
     expect(message.subject).toBe('Casey Crushers\' 2026 in Office League');
     expect(message.text).toContain('Here\'s how Casey Crushers did in Office League in 2026.');
     expect(message.text).toContain('2026 Office League Cup: 2nd of 12, 612.5 points · Runner-up');
-    expect(message.text).toContain('1sts: 4\n2nds: 2\n3rds: 1\nContests played: 18');
+    expect(message.text).toContain('1sts: 4\n2nds: 2\n3rds: 1\nTop 10s: 11\nContests played: 18');
     expect(message.text).toContain('2026 NFL Cup: 1st of 12, 240 points · Champion');
     expect(message.text).toContain('2026 PGA Tour Cup: T5 of 12, 180 points');
     expect(message.html).toContain('href="https://qa.ultimateofficepoolmanager.com/league/OFFICE24/team?year=2026"');

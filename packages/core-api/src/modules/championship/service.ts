@@ -13,6 +13,7 @@ import {
   CupWeight,
   championshipTiles,
   leaguePointsTable,
+  type Medals,
   cupFinishPoints,
   rankChampionshipTallies,
   squadContestFinishes,
@@ -44,7 +45,8 @@ export interface ChampionshipStandingView {
   /** Finishes in 1st to 10th: `finishes[0]` counts 1sts. */
   finishes: number[];
   podiums: number;
-  topTens: number;
+  /** Its medals over the year's counted finishes (`medalsOf`). */
+  medals: Medals;
   played: number;
   /** Places gained (positive) or lost since before the year's latest counted contest; null until two have counted, and once the year is over. */
   movement: number | null;
@@ -246,7 +248,7 @@ function yearView(
         points: row.points,
         finishes: row.finishes,
         podiums: row.podiums,
-        topTens: row.topTens,
+        medals: row.medals,
         played: row.played,
         movement: before === null ? null : (before.get(row.squadId) ?? row.position) - row.position,
       }];
