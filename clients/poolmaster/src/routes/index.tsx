@@ -16,7 +16,7 @@ import { CupSquadPointsPage } from '@/features/championships/cup-squad-points-pa
 import { PointsRacePage } from '@/features/championships/points-race-page';
 import { TrophyCasePage } from '@/features/championships/trophy-case-page';
 import { HowToPlayPage } from '@/features/contest-types/how-to-play-page';
-import { EventPage, MovedPage } from '@/features/event-pages/event-page';
+import { EventPage, EventPageAtSportAddress, MovedPage } from '@/features/event-pages/event-page';
 import { StartPage } from '@/features/event-pages/start-page';
 import { LeagueContestTypesPage } from '@/features/contest-types/league-contest-types-page';
 import { CreateContestPage } from '@/features/contests/create-contest/create-contest-page';
@@ -113,8 +113,13 @@ export const router = createBrowserRouter([
         element: <MovedPage />,
       },
       {
-        path: 'play/:sportUrlSegment/:urlSegment',
+        path: 'play/:sportUrlSegment/:sportLeagueUrlSegment/:urlSegment',
         element: <EventPage />,
+      },
+      {
+        // The address before the league was in it (#2466) moves to the page's own path.
+        path: 'play/:sportUrlSegment/:urlSegment',
+        element: <EventPageAtSportAddress />,
       },
       {
         path: 'start',

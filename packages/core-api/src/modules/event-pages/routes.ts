@@ -19,14 +19,26 @@ import { createEventPageService } from './wiring';
 const TAGS = ['Event pages'];
 const PUBLIC = 'Public: no session is needed, and it holds nothing about any league or user.';
 
+const SPORT_URL_SEGMENT = { type: 'string', pattern: URL_SEGMENT_PATTERN.source, description: 'The page\'s sport, by the sport\'s stored URL segment, such as football: the first segment of the page\'s web address.' } as const;
+const PAGE_URL_SEGMENT = { type: 'string', pattern: URL_SEGMENT_PATTERN.source, description: 'The page\'s stored URL segment, unique site-wide, such as championship-weekend.' } as const;
+
 const PAGE_PARAMS = {
   type: 'object',
-  required: ['sportUrlSegment', 'urlSegment'],
+  required: ['sportUrlSegment', 'sportLeagueUrlSegment', 'urlSegment'],
   properties: {
-    sportUrlSegment: { type: 'string', pattern: URL_SEGMENT_PATTERN.source, description: 'The page\'s sport, by the sport\'s stored URL segment, such as football: the first segment of the page\'s web address.' },
-    urlSegment: { type: 'string', pattern: URL_SEGMENT_PATTERN.source, description: 'The page\'s stored URL segment within its sport, such as championship-weekend.' },
+    sportUrlSegment: SPORT_URL_SEGMENT,
+    sportLeagueUrlSegment: { type: 'string', pattern: URL_SEGMENT_PATTERN.source, description: 'The page\'s sport league, by its stored URL segment, such as nfl: the second segment of the page\'s web address (#2466).' },
+    urlSegment: PAGE_URL_SEGMENT,
   },
 } as const;
+
+const SPORT_ADDRESS_PARAMS = {
+  type: 'object',
+  required: ['sportUrlSegment', 'urlSegment'],
+  properties: { sportUrlSegment: SPORT_URL_SEGMENT, urlSegment: PAGE_URL_SEGMENT },
+} as const;
+
+const PAGE_READ = 'Active or retired: a retired page has no offers and names the page its URL redirects to, if any. Each offer carries its slot definition\'s next Season slot that can still take the contest (the one under way, else the soonest upcoming), with the event that owns it, and whether Create contest would take it now (OPEN) or later (NOT_YET); an offer with no such slot is left out.';
 
 export function eventPagesModule(fastify: FastifyInstance): void {
   void fastify.register(schemaComponentsPlugin);
@@ -50,15 +62,27 @@ export function eventPagesModule(fastify: FastifyInstance): void {
     handler: handlers.listEventPages,
   });
 
-  fastify.get('/:sportUrlSegment/:urlSegment', {
+  fastify.get('/:sportUrlSegment/:sportLeagueUrlSegment/:urlSegment', {
     schema: {
       tags: TAGS,
       summary: 'Get an event page',
-      description: `One event page by its address, the sport's URL segment then the page's, active or retired: a retired page has no offers and names the page its URL redirects to, if any. Each offer carries its slot definition's next Season slot that can still take the contest (the one under way, else the soonest upcoming), with the event that owns it, and whether Create contest would take it now (OPEN) or later (NOT_YET); an offer with no such slot is left out. 404 EVENT_PAGE_NOT_FOUND when no page has that address. ${PUBLIC}`,
+      description: `One event page by its address: the sport's URL segment, the sport league's, then the page's (#2466). ${PAGE_READ} 404 EVENT_PAGE_NOT_FOUND when no page has that address, as when the address names another league than the page's. ${PUBLIC}`,
       operationId: 'getEventPage',
       params: PAGE_PARAMS,
       response: { 200: schemaRef('EventPageResponse'), 404: schemaRef('ErrorEnvelope') },
     },
     handler: handlers.getEventPage,
+  });
+
+  fastify.get('/:sportUrlSegment/:urlSegment', {
+    schema: {
+      tags: TAGS,
+      summary: 'Get an event page by its address before the league was in it',
+      description: `One event page by the address pages had before #2466, the sport's URL segment then the page's, which shared links and link previews still carry. The page's URL segment is unique site-wide, so this finds the one page; its \`path\` is the address to move to. ${PAGE_READ} 404 EVENT_PAGE_NOT_FOUND when no page has that address. ${PUBLIC}`,
+      operationId: 'getEventPageAtSportAddress',
+      params: SPORT_ADDRESS_PARAMS,
+      response: { 200: schemaRef('EventPageResponse'), 404: schemaRef('ErrorEnvelope') },
+    },
+    handler: handlers.getEventPageAtSportAddress,
   });
 }

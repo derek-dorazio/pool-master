@@ -1,4 +1,5 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { EventPageLookup } from '@poolmaster/shared/domain';
 import type { EventPageListQuery, EventPageListResponse } from '@poolmaster/shared/dto';
 import { sendError } from '../../core/error-handler';
 import { keepPublicUntil } from '../../core/public-cache';
@@ -27,7 +28,7 @@ async function current<T>(cache: ReadCache<T>, key: string, views: (value: T) =>
 
 /** The event page route handlers; each calls `EventPageService`. */
 export function createEventPageHandlers(service: EventPageService, caches: EventPageReadCaches) {
-  return { listEventPages, getEventPage };
+  return { listEventPages, getEventPage, getEventPageAtSportAddress };
 
   async function listEventPages(
     request: FastifyRequest<{ Querystring: EventPageListQuery }>,
@@ -40,13 +41,25 @@ export function createEventPageHandlers(service: EventPageService, caches: Event
     return { eventPages: pages.map(toEventPageDto) };
   }
 
-  async function getEventPage(
+  function getEventPage(
+    request: FastifyRequest<{ Params: { sportUrlSegment: string; sportLeagueUrlSegment: string; urlSegment: string } }>,
+    reply: FastifyReply,
+  ): Promise<void> {
+    return sendPage(reply, { ...request.params });
+  }
+
+  /** The address before #2466, sport then page: the page answers with its own path to move to. */
+  function getEventPageAtSportAddress(
     request: FastifyRequest<{ Params: { sportUrlSegment: string; urlSegment: string } }>,
     reply: FastifyReply,
   ): Promise<void> {
+    return sendPage(reply, { ...request.params, sportLeagueUrlSegment: null });
+  }
+
+  async function sendPage(reply: FastifyReply, lookup: EventPageLookup): Promise<void> {
     try {
-      const { sportUrlSegment, urlSegment } = request.params;
-      const page = await current(caches.pages, `${sportUrlSegment}/${urlSegment}`, (view) => [view], () => service.getPage(sportUrlSegment, urlSegment));
+      const key = [lookup.sportUrlSegment, lookup.sportLeagueUrlSegment ?? '', lookup.urlSegment].join('/');
+      const page = await current(caches.pages, key, (view) => [view], () => service.getPage(lookup));
       keepPublicUntil(reply, eventPagesChangeAt([page]));
       return reply.send({ eventPage: toEventPageDto(page) });
     } catch (error) {

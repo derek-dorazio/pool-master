@@ -16,7 +16,7 @@ import { withPrimaryOffer } from './event-page-offers';
 import { EVENT_PAGE_ACTIONS, eventPageCopy, eventPageOfferCopy, type EventPageCopy } from './event-page-copy';
 import { buildHowToPlaySportPath } from './event-page-paths';
 import type { StartRequest } from './start-path';
-import { useEventPageQuery, useEventPagesQuery } from './use-event-pages-query';
+import { useEventPageAtSportAddressQuery, useEventPageQuery, useEventPagesQuery } from './use-event-pages-query';
 
 /** The page's three steps to a running pool, as How to Play tells them. */
 const READY_STEPS: readonly { title: string; body: string }[] = [
@@ -147,10 +147,10 @@ export function MovedPage() {
  */
 export function EventPage() {
   const logger = useMemo(() => getLogger().child({ feature: 'event-page' }), []);
-  const { sportUrlSegment = '', urlSegment = '' } = useParams<'sportUrlSegment' | 'urlSegment'>();
+  const { sportUrlSegment = '', sportLeagueUrlSegment = '', urlSegment = '' } = useParams<'sportUrlSegment' | 'sportLeagueUrlSegment' | 'urlSegment'>();
   // An address no page could have is not asked for: it has moved, as a missing page has.
-  const isAddress = isUrlSegment(sportUrlSegment) && isUrlSegment(urlSegment);
-  const pageQuery = useEventPageQuery(isAddress ? sportUrlSegment : undefined, urlSegment);
+  const isAddress = isUrlSegment(sportUrlSegment) && isUrlSegment(sportLeagueUrlSegment) && isUrlSegment(urlSegment);
+  const pageQuery = useEventPageQuery(isAddress ? { sportUrlSegment, sportLeagueUrlSegment, urlSegment } : undefined);
   const isNotFound = !isAddress || hasErrorCode(pageQuery.error, 'EVENT_PAGE_NOT_FOUND');
 
   useEffect(() => {
@@ -173,4 +173,26 @@ export function EventPage() {
     return page.redirectTo ? <Navigate replace to={page.redirectTo.path} /> : <MovedPage />;
   }
   return <EventPageContent page={page} />;
+}
+
+/**
+ * An event page's address from before its sport league was in it (#2466), `/play/football/
+ * championship-weekend`: shared links and link previews still carry it, so it moves to the
+ * page's own path, active or retired. An address with no page has moved, as on the page itself.
+ */
+export function EventPageAtSportAddress() {
+  const { sportUrlSegment = '', urlSegment = '' } = useParams<'sportUrlSegment' | 'urlSegment'>();
+  const isAddress = isUrlSegment(sportUrlSegment) && isUrlSegment(urlSegment);
+  const pageQuery = useEventPageAtSportAddressQuery(isAddress ? sportUrlSegment : undefined, urlSegment);
+
+  if (!isAddress || hasErrorCode(pageQuery.error, 'EVENT_PAGE_NOT_FOUND')) {
+    return <MovedPage />;
+  }
+  if (pageQuery.isLoading) {
+    return <LoadingState body="Loading the event..." />;
+  }
+  if (pageQuery.isError || !pageQuery.data) {
+    return <ErrorState body="We couldn't load this event." onRetry={() => void pageQuery.refetch()} testId="event-page-error" />;
+  }
+  return <Navigate replace to={pageQuery.data.path} />;
 }

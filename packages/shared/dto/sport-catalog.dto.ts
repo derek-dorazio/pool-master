@@ -555,7 +555,7 @@ export const SportEventOverviewDtoSchema = z.object({
   tierOrderCoversField: z.boolean().describe('False when no value covers the whole active field, so tierOrderBasis is the first value anyone has and those without it go last.'),
   tierOrderSources: z.array(z.enum(FieldOrderBasis)).describe('The sources its sport league\'s tier profile orders a field by, in order (#2160); its pricing profile starts with the same one. Names what a field with no order lacks.'),
   fieldFeed: z.array(SportEventFieldFeedRowDtoSchema).describe('One per field row, active or withdrawn, never paged.'),
-  eventPagePath: z.string().nullable().describe('The web address of the active event page offering the event\'s series, /play/<sport URL segment>/<page URL segment>, built by the API from the stored segments; the first by display order when several do. Null when none does.'),
+  eventPagePath: z.string().nullable().describe('The web address of the active event page offering the event\'s series, /play/<sport URL segment>/<sport league URL segment>/<page URL segment>, built by the API from the stored segments; the first by display order when several do. Null when none does.'),
 }).describe('The root admin\'s Event page header and sync rows.');
 export type SportEventOverviewDto = z.infer<typeof SportEventOverviewDtoSchema>;
 

@@ -1,18 +1,40 @@
 import { useQuery } from '@tanstack/react-query';
 import type { Sport } from '@poolmaster/shared/domain';
-import { getEventPage, listEventPages, type EventPageDto } from '@/lib/api';
+import { getEventPage, getEventPageAtSportAddress, listEventPages, type EventPageDto } from '@/lib/api';
 import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 
+/** An event page's address as its web address spells it (#2466): sport, sport league, page. */
+export type EventPageSegments = Pick<EventPageDto, 'sportUrlSegment' | 'sportLeagueUrlSegment' | 'urlSegment'>;
+
 /**
- * One event page by its address (#1007), its sport's URL segment and its own as the web address
- * spells them; public: active or retired, with its offers' next slots.
+ * One event page by its address (#1007, #2466); public: active or retired, with its offers' next
+ * slots. An address naming another league than the page's finds nothing.
  */
-export function useEventPageQuery(sportUrlSegment: string | undefined, urlSegment: string | undefined) {
+export function useEventPageQuery(segments: EventPageSegments | undefined) {
   return useQuery({
-    queryKey: QueryKeys.eventPages.detail(sportUrlSegment ?? '', urlSegment ?? ''),
+    queryKey: QueryKeys.eventPages.detail(segments?.sportUrlSegment ?? '', segments?.sportLeagueUrlSegment ?? '', segments?.urlSegment ?? ''),
     queryFn: async (): Promise<EventPageDto> => {
-      const response = await getEventPage({ path: { sportUrlSegment: sportUrlSegment ?? '', urlSegment: urlSegment ?? '' } });
+      const response = await getEventPage({ path: segments ?? { sportUrlSegment: '', sportLeagueUrlSegment: '', urlSegment: '' } });
+      if (!response.data?.eventPage) {
+        throwApiError(response.error, 'Event page response is missing data.');
+      }
+      return response.data.eventPage;
+    },
+    enabled: segments !== undefined,
+    retry: false,
+  });
+}
+
+/**
+ * One event page by its sport's URL segment and its own, which is unique site-wide: what a
+ * `/start` query carries, and an address from before the league was in it (#2466).
+ */
+export function useEventPageAtSportAddressQuery(sportUrlSegment: string | undefined, urlSegment: string | undefined) {
+  return useQuery({
+    queryKey: QueryKeys.eventPages.atSportAddress(sportUrlSegment ?? '', urlSegment ?? ''),
+    queryFn: async (): Promise<EventPageDto> => {
+      const response = await getEventPageAtSportAddress({ path: { sportUrlSegment: sportUrlSegment ?? '', urlSegment: urlSegment ?? '' } });
       if (!response.data?.eventPage) {
         throwApiError(response.error, 'Event page response is missing data.');
       }

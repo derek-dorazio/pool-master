@@ -128,7 +128,8 @@ export const QueryKeys = {
   },
   /** The public event pages (#1007): one by its address, and the active ones of a sport or all. */
   eventPages: {
-    detail: (sportUrlSegment: string, urlSegment: string) => ['poolmaster', 'event-pages', sportUrlSegment, urlSegment] as const,
+    detail: (sportUrlSegment: string, sportLeagueUrlSegment: string, urlSegment: string) => ['poolmaster', 'event-pages', sportUrlSegment, sportLeagueUrlSegment, urlSegment] as const,
+    atSportAddress: (sportUrlSegment: string, urlSegment: string) => ['poolmaster', 'event-pages', 'at-sport-address', sportUrlSegment, urlSegment] as const,
     list: (sport: string | null, upcoming: boolean) => ['poolmaster', 'event-pages', 'list', sport, upcoming] as const,
   },
   leagues: {

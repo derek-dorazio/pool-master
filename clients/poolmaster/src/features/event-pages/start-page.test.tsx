@@ -23,7 +23,7 @@ const { authState, getEventPageMock, listContestsMock, listLeaguesMock, listSpor
 });
 
 bindApiMocks({
-  getEventPage: getEventPageMock,
+  getEventPageAtSportAddress: getEventPageMock,
   listContests: listContestsMock,
   listLeagues: listLeaguesMock,
   listSportLeaguesUsed: listSportLeaguesUsedMock,

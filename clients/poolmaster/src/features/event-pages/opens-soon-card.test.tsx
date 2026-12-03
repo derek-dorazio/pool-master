@@ -8,7 +8,7 @@ import { OpensSoonCard } from './opens-soon-card';
 
 const { getEventPageMock } = vi.hoisted(() => ({ getEventPageMock: vi.fn() }));
 
-bindApiMocks({ getEventPage: getEventPageMock });
+bindApiMocks({ getEventPageAtSportAddress: getEventPageMock });
 
 function renderCard(entry: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

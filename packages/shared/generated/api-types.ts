@@ -3356,7 +3356,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/event-pages/{sportUrlSegment}/{urlSegment}": {
+    "/api/v1/event-pages/{sportUrlSegment}/{sportLeagueUrlSegment}/{urlSegment}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3365,9 +3365,29 @@ export interface paths {
         };
         /**
          * Get an event page
-         * @description One event page by its address, the sport's URL segment then the page's, active or retired: a retired page has no offers and names the page its URL redirects to, if any. Each offer carries its slot definition's next Season slot that can still take the contest (the one under way, else the soonest upcoming), with the event that owns it, and whether Create contest would take it now (OPEN) or later (NOT_YET); an offer with no such slot is left out. 404 EVENT_PAGE_NOT_FOUND when no page has that address. Public: no session is needed, and it holds nothing about any league or user.
+         * @description One event page by its address: the sport's URL segment, the sport league's, then the page's (#2466). Active or retired: a retired page has no offers and names the page its URL redirects to, if any. Each offer carries its slot definition's next Season slot that can still take the contest (the one under way, else the soonest upcoming), with the event that owns it, and whether Create contest would take it now (OPEN) or later (NOT_YET); an offer with no such slot is left out. 404 EVENT_PAGE_NOT_FOUND when no page has that address, as when the address names another league than the page's. Public: no session is needed, and it holds nothing about any league or user.
          */
         get: operations["getEventPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/event-pages/{sportUrlSegment}/{urlSegment}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get an event page by its address before the league was in it
+         * @description One event page by the address pages had before #2466, the sport's URL segment then the page's, which shared links and link previews still carry. The page's URL segment is unique site-wide, so this finds the one page; its `path` is the address to move to. Active or retired: a retired page has no offers and names the page its URL redirects to, if any. Each offer carries its slot definition's next Season slot that can still take the contest (the one under way, else the soonest upcoming), with the event that owns it, and whether Create contest would take it now (OPEN) or later (NOT_YET); an offer with no such slot is left out. 404 EVENT_PAGE_NOT_FOUND when no page has that address. Public: no session is needed, and it holds nothing about any league or user.
+         */
+        get: operations["getEventPageAtSportAddress"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10665,7 +10685,7 @@ export interface components {
                  */
                 lastInFeedAt: string | null;
             }[];
-            /** @description The web address of the active event page offering the event's series, /play/<sport URL segment>/<page URL segment>, built by the API from the stored segments; the first by display order when several do. Null when none does. */
+            /** @description The web address of the active event page offering the event's series, /play/<sport URL segment>/<sport league URL segment>/<page URL segment>, built by the API from the stored segments; the first by display order when several do. Null when none does. */
             eventPagePath: string | null;
         };
         /** @description One event's overview. */
@@ -10838,7 +10858,7 @@ export interface components {
                      */
                     lastInFeedAt: string | null;
                 }[];
-                /** @description The web address of the active event page offering the event's series, /play/<sport URL segment>/<page URL segment>, built by the API from the stored segments; the first by display order when several do. Null when none does. */
+                /** @description The web address of the active event page offering the event's series, /play/<sport URL segment>/<sport league URL segment>/<page URL segment>, built by the API from the stored segments; the first by display order when several do. Null when none does. */
                 eventPagePath: string | null;
             };
         };
@@ -27374,9 +27394,11 @@ export interface components {
             sportName: string;
             /** @description The sport's stored URL segment, such as football: the first segment of the page's web address. */
             sportUrlSegment: string;
-            /** @description The page's URL segment within its sport, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year). */
+            /** @description The page's sport league's stored URL segment, such as nfl: the second segment of the page's web address (#2466). */
+            sportLeagueUrlSegment: string;
+            /** @description The page's URL segment, unique site-wide, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year). */
             urlSegment: string;
-            /** @description The page's web address, /play/<sportUrlSegment>/<urlSegment>, built by the API from the two stored segments. Link to it as given. */
+            /** @description The page's web address, /play/<sportUrlSegment>/<sportLeagueUrlSegment>/<urlSegment>, built by the API from the three stored segments. Link to it as given. */
             path: string;
             /** @description Where the page sits among its sport's pages, lower first. */
             displayOrder: number;
@@ -27393,9 +27415,11 @@ export interface components {
                 sportName: string;
                 /** @description The sport's stored URL segment, such as football: the first segment of the page's web address. */
                 sportUrlSegment: string;
-                /** @description The page's URL segment within its sport, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year). */
+                /** @description The page's sport league's stored URL segment, such as nfl: the second segment of the page's web address (#2466). */
+                sportLeagueUrlSegment: string;
+                /** @description The page's URL segment, unique site-wide, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year). */
                 urlSegment: string;
-                /** @description The page's web address, /play/<sportUrlSegment>/<urlSegment>, built by the API from the two stored segments. Link to it as given. */
+                /** @description The page's web address, /play/<sportUrlSegment>/<sportLeagueUrlSegment>/<urlSegment>, built by the API from the three stored segments. Link to it as given. */
                 path: string;
             } | null;
             /**
@@ -27740,9 +27764,11 @@ export interface components {
                 sportName: string;
                 /** @description The sport's stored URL segment, such as football: the first segment of the page's web address. */
                 sportUrlSegment: string;
-                /** @description The page's URL segment within its sport, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year). */
+                /** @description The page's sport league's stored URL segment, such as nfl: the second segment of the page's web address (#2466). */
+                sportLeagueUrlSegment: string;
+                /** @description The page's URL segment, unique site-wide, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year). */
                 urlSegment: string;
-                /** @description The page's web address, /play/<sportUrlSegment>/<urlSegment>, built by the API from the two stored segments. Link to it as given. */
+                /** @description The page's web address, /play/<sportUrlSegment>/<sportLeagueUrlSegment>/<urlSegment>, built by the API from the three stored segments. Link to it as given. */
                 path: string;
                 /** @description Where the page sits among its sport's pages, lower first. */
                 displayOrder: number;
@@ -27759,9 +27785,11 @@ export interface components {
                     sportName: string;
                     /** @description The sport's stored URL segment, such as football: the first segment of the page's web address. */
                     sportUrlSegment: string;
-                    /** @description The page's URL segment within its sport, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year). */
+                    /** @description The page's sport league's stored URL segment, such as nfl: the second segment of the page's web address (#2466). */
+                    sportLeagueUrlSegment: string;
+                    /** @description The page's URL segment, unique site-wide, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year). */
                     urlSegment: string;
-                    /** @description The page's web address, /play/<sportUrlSegment>/<urlSegment>, built by the API from the two stored segments. Link to it as given. */
+                    /** @description The page's web address, /play/<sportUrlSegment>/<sportLeagueUrlSegment>/<urlSegment>, built by the API from the three stored segments. Link to it as given. */
                     path: string;
                 } | null;
                 /**
@@ -28117,9 +28145,11 @@ export interface components {
                 sportName: string;
                 /** @description The sport's stored URL segment, such as football: the first segment of the page's web address. */
                 sportUrlSegment: string;
-                /** @description The page's URL segment within its sport, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year). */
+                /** @description The page's sport league's stored URL segment, such as nfl: the second segment of the page's web address (#2466). */
+                sportLeagueUrlSegment: string;
+                /** @description The page's URL segment, unique site-wide, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year). */
                 urlSegment: string;
-                /** @description The page's web address, /play/<sportUrlSegment>/<urlSegment>, built by the API from the two stored segments. Link to it as given. */
+                /** @description The page's web address, /play/<sportUrlSegment>/<sportLeagueUrlSegment>/<urlSegment>, built by the API from the three stored segments. Link to it as given. */
                 path: string;
                 /** @description Where the page sits among its sport's pages, lower first. */
                 displayOrder: number;
@@ -28136,9 +28166,11 @@ export interface components {
                     sportName: string;
                     /** @description The sport's stored URL segment, such as football: the first segment of the page's web address. */
                     sportUrlSegment: string;
-                    /** @description The page's URL segment within its sport, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year). */
+                    /** @description The page's sport league's stored URL segment, such as nfl: the second segment of the page's web address (#2466). */
+                    sportLeagueUrlSegment: string;
+                    /** @description The page's URL segment, unique site-wide, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year). */
                     urlSegment: string;
-                    /** @description The page's web address, /play/<sportUrlSegment>/<urlSegment>, built by the API from the two stored segments. Link to it as given. */
+                    /** @description The page's web address, /play/<sportUrlSegment>/<sportLeagueUrlSegment>/<urlSegment>, built by the API from the three stored segments. Link to it as given. */
                     path: string;
                 } | null;
                 /**
@@ -42824,7 +42856,43 @@ export interface operations {
             path: {
                 /** @description The page's sport, by the sport's stored URL segment, such as football: the first segment of the page's web address. */
                 sportUrlSegment: string;
-                /** @description The page's stored URL segment within its sport, such as championship-weekend. */
+                /** @description The page's sport league, by its stored URL segment, such as nfl: the second segment of the page's web address (#2466). */
+                sportLeagueUrlSegment: string;
+                /** @description The page's stored URL segment, unique site-wide, such as championship-weekend. */
+                urlSegment: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One event page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventPageResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getEventPageAtSportAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The page's sport, by the sport's stored URL segment, such as football: the first segment of the page's web address. */
+                sportUrlSegment: string;
+                /** @description The page's stored URL segment, unique site-wide, such as championship-weekend. */
                 urlSegment: string;
             };
             cookie?: never;

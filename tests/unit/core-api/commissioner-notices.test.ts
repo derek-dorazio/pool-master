@@ -337,16 +337,16 @@ describe('CommissionerNotices', () => {
       const masters = event({ name: 'The Masters', startDate: inDays(6) });
       event({ name: 'The Players', startDate: inDays(9.5) });
       const open = event({ name: 'The Open', status: SportEventStatus.DRAFT, startDate: inDays(9.5) });
-      eventPages.set(masters.id, { id: 'page-masters', sport: Sport.GOLF, sportUrlSegment: 'golf', urlSegment: 'the-masters', displayOrder: 1, isActive: true, redirectTo: null, sportLeagueId: 'pga', sportLeagueName: 'PGA Tour', sportLeagueCompetitionSlotId: 'majors' });
-      eventPages.set(open.id, { id: 'page-open', sport: Sport.GOLF, sportUrlSegment: 'golf', urlSegment: 'the-open', displayOrder: 2, isActive: true, redirectTo: null, sportLeagueId: 'pga', sportLeagueName: 'PGA Tour', sportLeagueCompetitionSlotId: 'majors' });
+      eventPages.set(masters.id, { id: 'page-masters', sport: Sport.GOLF, sportUrlSegment: 'golf', sportLeagueUrlSegment: 'pga', urlSegment: 'the-masters', displayOrder: 1, isActive: true, redirectTo: null, sportLeagueId: 'pga', sportLeagueName: 'PGA Tour', sportLeagueCompetitionSlotId: 'majors' });
+      eventPages.set(open.id, { id: 'page-open', sport: Sport.GOLF, sportUrlSegment: 'golf', sportLeagueUrlSegment: 'pga', urlSegment: 'the-open', displayOrder: 2, isActive: true, redirectTo: null, sportLeagueId: 'pga', sportLeagueName: 'PGA Tour', sportLeagueCompetitionSlotId: 'majors' });
 
       templates = [template({ id: 'pick-6', name: 'Tiered: Pick 6' })];
 
       await notices().queueDue(NOW);
 
-      expect(textTo('EVENT_READY_FOR_CONTESTS', casey.id, office)).toContain('See every way to play: https://app.example.test/play/golf/the-masters');
+      expect(textTo('EVENT_READY_FOR_CONTESTS', casey.id, office)).toContain('See every way to play: https://app.example.test/play/golf/pga/the-masters');
       const comingUp = sent('EVENT_COMING_UP').map(({ text }) => text);
-      expect(comingUp.filter((text) => text.includes('Tiered: Pick 6: https://app.example.test/play/golf/the-open'))).toHaveLength(1);
+      expect(comingUp.filter((text) => text.includes('Tiered: Pick 6: https://app.example.test/play/golf/pga/the-open'))).toHaveLength(1);
       expect(comingUp.filter((text) => text.includes('Tiered: Pick 6: https://app.example.test/league/OFFICE24/admin/contest-types'))).toHaveLength(1);
       expect(comingUp.some((text) => text.includes('See every way to play'))).toBe(false);
       expect(eventPageReads).toBe(1);
@@ -452,7 +452,7 @@ describe('CommissionerNotices', () => {
       const masters = event({ name: 'The Masters', startDate: mondayPlus(2) });
       const heritage = event({ name: 'RBC Heritage', startDate: mondayPlus(4) });
       world.addContest(office.id, { status: ContestStatus.DRAFT, sportEventIds: [heritage.id] });
-      eventPages.set(heritage.id, { id: 'page-heritage', sport: Sport.GOLF, sportUrlSegment: 'golf', urlSegment: 'rbc-heritage', displayOrder: 1, isActive: true, redirectTo: null, sportLeagueId: 'pga', sportLeagueName: 'PGA Tour', sportLeagueCompetitionSlotId: 'majors' });
+      eventPages.set(heritage.id, { id: 'page-heritage', sport: Sport.GOLF, sportUrlSegment: 'golf', sportLeagueUrlSegment: 'pga', urlSegment: 'rbc-heritage', displayOrder: 1, isActive: true, redirectTo: null, sportLeagueId: 'pga', sportLeagueName: 'PGA Tour', sportLeagueCompetitionSlotId: 'majors' });
       event({ name: 'Valero Texas Open', status: SportEventStatus.DRAFT, startDate: mondayPlus(9) });
       event({ name: 'Too Far Open', startDate: mondayPlus(15) });
       event({ name: 'Already Started', startDate: new Date(MONDAY.getTime() - HOUR) });
@@ -474,7 +474,7 @@ describe('CommissionerNotices', () => {
         '',
         'RBC Heritage (PGA Tour), Fri, Apr 10, 2026',
         'Contest set up',
-        'See every way to play: https://app.example.test/play/golf/rbc-heritage',
+        'See every way to play: https://app.example.test/play/golf/pga/rbc-heritage',
         '',
         'Next week:',
         '',
