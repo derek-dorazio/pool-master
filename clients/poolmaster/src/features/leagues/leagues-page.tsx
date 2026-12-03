@@ -1,6 +1,5 @@
 import { Navigate, useSearchParams } from 'react-router';
 import { useAuth } from '@/features/auth/auth-context';
-import { formatUserName } from '@/features/account/user-name';
 import { MANAGE_LANDING_PATH } from '@/features/root-admin/manage-navigation';
 import { Button, ErrorState, LoadingState, PageHeader, SectionCard, SectionEmpty } from '@/features/shared/ui';
 import {
@@ -63,7 +62,7 @@ export function WelcomePage() {
               Create league
             </Button>
           )}
-          title={`Welcome to ${PRODUCT_NAME}, ${formatUserName(auth.user?.firstName, auth.user?.lastName)}`}
+          title={auth.user ? `Welcome to ${PRODUCT_NAME}, ${auth.user.name}` : `Welcome to ${PRODUCT_NAME}`}
         />
         <SectionCard testId="authenticated-landing-empty" title="Your leagues">
           <SectionEmpty testId="authenticated-landing-empty-line">No leagues yet.</SectionEmpty>

@@ -22,6 +22,7 @@ import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import {
   assertNever,
+  formatPersonName,
   InvitationStatus,
   invitationStateOf,
   InviteType,
@@ -315,14 +316,10 @@ export class InvitationService {
     );
   }
 
+  /** The inviter by the one person-name rule; an inviter whose account is gone signs as the league's commissioner. */
   private async resolveInviterName(userId: string): Promise<string> {
     const user = await this.deps.users.findById(userId);
-    if (!user) return DEFAULT_INVITER_NAME;
-    const fullName = [user.firstName, user.lastName]
-      .map((part) => part.trim())
-      .filter(Boolean)
-      .join(' ');
-    return fullName || user.username || user.email || DEFAULT_INVITER_NAME;
+    return user ? formatPersonName(user) : DEFAULT_INVITER_NAME;
   }
 
   /** Generates a shareable invite link for the league. */
@@ -690,14 +687,7 @@ export class InvitationService {
   ): Promise<{ to: EmailRecipient; name: string } | null> {
     const user = await this.deps.users.findById(userId);
     if (!user) return null;
-    const fullName = [user.firstName, user.lastName]
-      .map((part) => part.trim())
-      .filter(Boolean)
-      .join(' ');
-    return {
-      to: emailRecipientOf(user),
-      name: fullName || user.username || user.email,
-    };
+    return { to: emailRecipientOf(user), name: formatPersonName(user) };
   }
 
   private async resolveUserTeamName(leagueId: string, userId: string): Promise<string | undefined> {

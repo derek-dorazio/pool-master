@@ -5,7 +5,6 @@ import { useForm } from 'react-hook-form';
 import { explicitOrderValues, LeaguePlanOrder } from '@poolmaster/shared/domain';
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import { extendLeaguePlanRenewal, updateLeaguePlan, type CustomerLeagueDto } from '@/lib/api';
-import { formatUserName } from '@/features/account/user-name';
 import { buildLeaguePath } from '@/features/leagues/league-routing';
 import { DateDisplay, DetailEditModal, FormField, LinkButton, Select, showToast } from '@/features/shared/ui';
 import { throwApiError } from '@/lib/errors';
@@ -92,7 +91,7 @@ export function CustomerLeagueDialog({ league, onClose }: { league: CustomerLeag
         {
           id: 'owner',
           label: 'Owner',
-          value: league.owner === null ? 'No active commissioner' : formatUserName(league.owner.firstName, league.owner.lastName),
+          value: league.owner === null ? 'No active commissioner' : league.owner.name,
           testId: `${testId}-owner`,
         },
         { id: 'members', label: 'Members', value: league.memberCount, testId: `${testId}-members` },

@@ -11,7 +11,7 @@ import { useAuth } from "@/features/auth/auth-context";
 import { getLogger } from "@/lib/logger";
 import { AccountMenu } from "@/features/account/account-menu";
 import { MY_ACCOUNT_PATH } from "@/features/account/user-routing";
-import { formatUserInitials, formatUserName } from "@/features/account/user-name";
+import { formatUserInitials } from "@/features/account/user-name";
 import { CreateLeagueModal } from "@/features/leagues/create-league-modal";
 import { buildCreateLeagueDestination } from "@/features/leagues/create-league-form";
 import { buildLeagueAdminPath } from "@/features/leagues/league-routing";
@@ -181,10 +181,7 @@ export function AppShell() {
                   initials={formatUserInitials(auth.user?.firstName, auth.user?.lastName)}
                   isRootAdmin={auth.isRootAdmin}
                   profilePath={MY_ACCOUNT_PATH}
-                  userName={formatUserName(
-                    auth.user?.firstName,
-                    auth.user?.lastName,
-                  )}
+                  userName={auth.user?.name ?? "Account"}
                   onLogout={async () => {
                     logger.info(
                       {

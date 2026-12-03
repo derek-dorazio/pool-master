@@ -6,8 +6,7 @@
  * rest of the queue.
  */
 import type { EmailMessageRepository, UserRepository } from '@poolmaster/shared/db';
-import { EmailMessageStatus, EmailTemplateKey, type EmailMessage } from '@poolmaster/shared/domain';
-import { formatUserName } from './email-content';
+import { EmailMessageStatus, EmailTemplateKey, type EmailMessage, formatPersonName } from '@poolmaster/shared/domain';
 import type { EmailSender } from './email-sender';
 import type { EmailService } from './email-service';
 
@@ -50,7 +49,7 @@ export class EmailTestService {
   async send(to: string, requestedByUserId: string): Promise<EmailMessage> {
     const requestedAt = this.now();
     const admin = await this.options.users.findById(requestedByUserId);
-    const requestedBy = admin ? formatUserName(admin) : 'A root admin';
+    const requestedBy = admin ? formatPersonName(admin) : 'A root admin';
     const message = await this.options.email.send(EmailTemplateKey.EMAIL_TEST, {
       to: { email: to },
       // Each press is its own email: the outbox records an email once per template, about and recipient.

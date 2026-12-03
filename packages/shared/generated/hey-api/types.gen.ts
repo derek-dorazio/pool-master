@@ -117,6 +117,10 @@ export type UserDto = {
      */
     status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
     /**
+     * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+     */
+    name: string;
+    /**
      * Whether the user has platform-level root-admin access.
      */
     isRootAdmin: boolean;
@@ -178,6 +182,10 @@ export type UserResponse = {
          * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
          */
         status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+        /**
+         * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+         */
+        name: string;
         /**
          * Whether the user has platform-level root-admin access.
          */
@@ -486,6 +494,10 @@ export type AuthResponse = {
          * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
          */
         status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+        /**
+         * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+         */
+        name: string;
         /**
          * Whether the user has platform-level root-admin access.
          */
@@ -2237,6 +2249,10 @@ export type SquadMembershipDto = {
          */
         status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
         /**
+         * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+         */
+        name: string;
+        /**
          * Whether the user has platform-level root-admin access.
          */
         isRootAdmin: boolean;
@@ -2319,6 +2335,10 @@ export type SquadOwnerDto = {
          * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
          */
         status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+        /**
+         * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+         */
+        name: string;
         /**
          * Whether the user has platform-level root-admin access.
          */
@@ -2437,6 +2457,10 @@ export type SquadDto = {
              * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
             status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+            /**
+             * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+             */
+            name: string;
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -2561,6 +2585,10 @@ export type SquadResponse = {
                  */
                 status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
                 /**
+                 * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+                 */
+                name: string;
+                /**
                  * Whether the user has platform-level root-admin access.
                  */
                 isRootAdmin: boolean;
@@ -2682,6 +2710,10 @@ export type SquadListResponse = {
                  */
                 status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
                 /**
+                 * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+                 */
+                name: string;
+                /**
                  * Whether the user has platform-level root-admin access.
                  */
                 isRootAdmin: boolean;
@@ -2774,6 +2806,10 @@ export type SquadMembershipResponse = {
              * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
             status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+            /**
+             * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+             */
+            name: string;
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -3226,6 +3262,10 @@ export type LeagueMembershipDto = {
          */
         status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
         /**
+         * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+         */
+        name: string;
+        /**
          * Whether the user has platform-level root-admin access.
          */
         isRootAdmin: boolean;
@@ -3666,6 +3706,10 @@ export type LeagueContextResponse = {
              */
             status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
+             * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+             */
+            name: string;
+            /**
              * Whether the user has platform-level root-admin access.
              */
             isRootAdmin: boolean;
@@ -3731,6 +3775,10 @@ export type LeagueContextResponse = {
              * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
             status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+            /**
+             * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+             */
+            name: string;
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -3960,6 +4008,10 @@ export type LeagueListResponse = {
              */
             status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
+             * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+             */
+            name: string;
+            /**
              * Whether the user has platform-level root-admin access.
              */
             isRootAdmin: boolean;
@@ -4056,6 +4108,10 @@ export type LeagueMembersResponse = {
              * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
             status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+            /**
+             * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+             */
+            name: string;
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -4156,6 +4212,10 @@ export type LeagueMembershipResponse = {
              * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
             status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+            /**
+             * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+             */
+            name: string;
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -37339,6 +37399,10 @@ export type CustomerLeagueOwnerDto = {
     userId: string;
     firstName: string;
     lastName: string;
+    /**
+     * The commissioner's name to show, worked out by the API.
+     */
+    name: string;
 };
 
 /**
@@ -37366,6 +37430,10 @@ export type CustomerLeagueDto = {
         userId: string;
         firstName: string;
         lastName: string;
+        /**
+         * The commissioner's name to show, worked out by the API.
+         */
+        name: string;
     } | null;
     /**
      * Active members.
@@ -37414,6 +37482,10 @@ export type CustomerLeagueListResponse = {
             userId: string;
             firstName: string;
             lastName: string;
+            /**
+             * The commissioner's name to show, worked out by the API.
+             */
+            name: string;
         } | null;
         /**
          * Active members.
@@ -37453,6 +37525,10 @@ export type CustomerUserDto = {
     firstName: string;
     lastName: string;
     /**
+     * The name to show for this person, worked out by the API (first and last name, else username, else email).
+     */
+    name: string;
+    /**
      * Root admin (true) or member (false). Change it with setUserRootAdmin.
      */
     isRootAdmin: boolean;
@@ -37491,6 +37567,10 @@ export type CustomerUserListResponse = {
         username: string;
         firstName: string;
         lastName: string;
+        /**
+         * The name to show for this person, worked out by the API (first and last name, else username, else email).
+         */
+        name: string;
         /**
          * Root admin (true) or member (false). Change it with setUserRootAdmin.
          */

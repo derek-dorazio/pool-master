@@ -13,6 +13,26 @@ export interface LeagueMemberWithRole {
 }
 
 /**
+ * Whether a contest email goes to this member (#2413): every commissioner, and everyone owning an
+ * entry in the contest. The one copy of that rule for every contest email.
+ */
+export function isCommissionerOrEntrant(
+  userId: string,
+  role: LeagueRole,
+  entrantIds: { has(userId: string): boolean },
+): boolean {
+  return role === LeagueRole.COMMISSIONER || entrantIds.has(userId);
+}
+
+/** The league's members a contest email goes to: its commissioners and its entrants. */
+export function commissionersAndEntrants(
+  members: readonly LeagueMemberWithRole[],
+  entrantIds: { has(userId: string): boolean },
+): LeagueMemberWithRole[] {
+  return members.filter(({ user, role }) => isCommissionerOrEntrant(user.id, role, entrantIds));
+}
+
+/**
  * The people a league email goes to: the league's active members whose accounts are active,
  * each once, commissioners included.
  */

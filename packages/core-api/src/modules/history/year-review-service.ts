@@ -11,7 +11,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { ChampionshipRepository, LeagueChampionshipYearRepository, LeagueRepository, LeagueYearReviewRepository, SquadMembershipRepository, UserRepository } from '@poolmaster/shared/db';
-import { YearReviewStatus, medalsOf, trophyForPlace, type User } from '@poolmaster/shared/domain';
+import { YearReviewStatus, medalsOf, trophyForPlace, type User, formatPersonName } from '@poolmaster/shared/domain';
 import { championshipName } from '../../mappers/championship.mapper';
 import { cupName } from '../../mappers/cups.mapper';
 import {
@@ -19,7 +19,6 @@ import {
   buildSquadYearUrl,
   formatStandingPlace,
   formatTenthsOfPoints,
-  formatUserName,
   type EmailService,
   type YearInReviewEmailData,
   type YearInReviewPlace,
@@ -142,7 +141,7 @@ export class YearReviewService {
         about: `${league.id}:${String(year)}`,
         data: {
           ...squad.data,
-          userName: formatUserName(user),
+          userName: formatPersonName(user),
           leagueName: league.name,
           squadYearUrl: buildSquadYearUrl(this.deps.appBaseUrl, league.leagueCode, year),
         },

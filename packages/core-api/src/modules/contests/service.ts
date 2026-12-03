@@ -49,6 +49,7 @@ import type {
   ContestCoveredSlot,
 } from '@poolmaster/shared/domain';
 import {
+  formatPersonName,
   contestRoundCoverage,
   isActiveAccount,
   tierSetContestTypes,
@@ -173,7 +174,6 @@ import {
   EntryReceiptKind,
   buildEmailEventHeader,
   buildEntryUrl,
-  formatUserName,
   type ContestEntryCompletedEmailData,
   type ContestEntryCompletedTierSelection,
   type EmailSendInput,
@@ -1962,7 +1962,7 @@ export class ContestService {
             about: `${entryId}:${sportEvent.id}:${entry.updatedAt.toISOString()}`,
             league: { id: contest.leagueId, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
             refs: { contestId, entryId },
-            data: { userName: formatUserName(user), ...data },
+            data: { userName: formatPersonName(user), ...data },
           },
         });
       }
