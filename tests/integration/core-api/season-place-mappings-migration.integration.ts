@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { expect } from '@jest/globals';
 import type { Prisma } from '@prisma/client';
 import { ProviderSeasonType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SlotProviderMatchType } from '@poolmaster/shared/domain';
+import { placeOfMappingRow, seasonTypesOfMappings } from '../../../packages/core-api/src/adapters/prisma-slot-provider-place';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { migrationStatements } from '../../support/put-back-sql';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
@@ -113,6 +114,27 @@ describe('Migration 044810 converts the season codes of slot mappings to typed s
     const { failure } = await migrate('20271218044810_season_place_mappings', MAPPINGS_AS_BEFORE, mappingPlaces, [`UPDATE "${MAPPINGS}" SET "provider_value" = 'POST:final' WHERE "id" = '${row.id}'`]);
 
     expect(String(failure)).toContain('A PROVIDER_CODE slot mapping still holds a season code the conversion did not read');
+  });
+});
+
+describe('A converted slot mapping row reads as the place its match type names (#2442)', () => {
+  it('reads every reference SEASON_PLACE and PROVIDER_CODE row as a place, every other row as none, and a row missing its place columns as none', async () => {
+    const rows = await mappingPlaces(getPrisma());
+    const named = new Set<string>([SlotProviderMatchType.SEASON_PLACE, SlotProviderMatchType.PROVIDER_CODE]);
+
+    expect(rows.filter((row) => (placeOfMappingRow(row) !== null) !== named.has(row.matchType))).toEqual([]);
+    expect(placeOfMappingRow({ matchType: SlotProviderMatchType.SEASON_PLACE, providerValue: null, providerSeasonType: null, providerPlace: 2 })).toBeNull();
+    expect(placeOfMappingRow({ matchType: SlotProviderMatchType.PROVIDER_CODE, providerValue: null, providerSeasonType: null, providerPlace: null })).toBeNull();
+  });
+
+  it('names each season type its SEASON_PLACE rows name once, in season order, and none for a row of another type or with no season type', () => {
+    expect(seasonTypesOfMappings([
+      { matchType: SlotProviderMatchType.SEASON_PLACE, providerSeasonType: ProviderSeasonType.POSTSEASON },
+      { matchType: SlotProviderMatchType.CALENDAR_WEEK, providerSeasonType: null },
+      { matchType: SlotProviderMatchType.SEASON_PLACE, providerSeasonType: null },
+      { matchType: SlotProviderMatchType.SEASON_PLACE, providerSeasonType: ProviderSeasonType.REGULAR_SEASON },
+      { matchType: SlotProviderMatchType.SEASON_PLACE, providerSeasonType: ProviderSeasonType.POSTSEASON },
+    ])).toEqual([ProviderSeasonType.REGULAR_SEASON, ProviderSeasonType.POSTSEASON]);
   });
 });
 
