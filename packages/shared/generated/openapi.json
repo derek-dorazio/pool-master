@@ -19420,19 +19420,52 @@
             "type": "string",
             "enum": [
               "PROVIDER_CODE",
+              "SEASON_PLACE",
               "NAME_PATTERN",
               "DATE_WINDOW",
               "CALENDAR_WEEK",
               "REST_OF_PHASE"
             ],
-            "description": "How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places."
+            "description": "How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then SEASON_PLACE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places."
           },
           "providerValue": {
-            "description": "The adapter's code (REG:5, POST:3) or the normalized tournament name a game is matched on; null for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.",
+            "description": "The vendor id (PROVIDER_CODE) or the normalized tournament name (NAME_PATTERN) a game is matched on; null for SEASON_PLACE, which matches by `providerSeasonPlace`, for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.",
             "type": [
               "string",
               "null"
             ]
+          },
+          "providerSeasonPlace": {
+            "description": "A SEASON_PLACE mapping's season type and place; null for every other match type.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "seasonType": {
+                "type": "string",
+                "enum": [
+                  "REGULAR_SEASON",
+                  "PLAY_IN",
+                  "POSTSEASON"
+                ],
+                "description": "The part of its season the provider puts the slot's games in."
+              },
+              "place": {
+                "description": "The provider's own week or round within that season type; null where it places the games by season type alone (a play-in).",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "seasonType",
+              "place"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -19442,7 +19475,8 @@
           "providerLeagueCode",
           "providerLeagueName",
           "matchType",
-          "providerValue"
+          "providerValue",
+          "providerSeasonPlace"
         ],
         "additionalProperties": false,
         "description": "How one provider's games match a slot definition. Inclusion only: a provider value no mapping names is not synced."
@@ -19584,19 +19618,52 @@
                   "type": "string",
                   "enum": [
                     "PROVIDER_CODE",
+                    "SEASON_PLACE",
                     "NAME_PATTERN",
                     "DATE_WINDOW",
                     "CALENDAR_WEEK",
                     "REST_OF_PHASE"
                   ],
-                  "description": "How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places."
+                  "description": "How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then SEASON_PLACE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places."
                 },
                 "providerValue": {
-                  "description": "The adapter's code (REG:5, POST:3) or the normalized tournament name a game is matched on; null for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.",
+                  "description": "The vendor id (PROVIDER_CODE) or the normalized tournament name (NAME_PATTERN) a game is matched on; null for SEASON_PLACE, which matches by `providerSeasonPlace`, for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.",
                   "type": [
                     "string",
                     "null"
                   ]
+                },
+                "providerSeasonPlace": {
+                  "description": "A SEASON_PLACE mapping's season type and place; null for every other match type.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "seasonType": {
+                      "type": "string",
+                      "enum": [
+                        "REGULAR_SEASON",
+                        "PLAY_IN",
+                        "POSTSEASON"
+                      ],
+                      "description": "The part of its season the provider puts the slot's games in."
+                    },
+                    "place": {
+                      "description": "The provider's own week or round within that season type; null where it places the games by season type alone (a play-in).",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "seasonType",
+                    "place"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -19606,7 +19673,8 @@
                 "providerLeagueCode",
                 "providerLeagueName",
                 "matchType",
-                "providerValue"
+                "providerValue",
+                "providerSeasonPlace"
               ],
               "additionalProperties": false,
               "description": "How one provider's games match a slot definition. Inclusion only: a provider value no mapping names is not synced."
@@ -19799,19 +19867,52 @@
                         "type": "string",
                         "enum": [
                           "PROVIDER_CODE",
+                          "SEASON_PLACE",
                           "NAME_PATTERN",
                           "DATE_WINDOW",
                           "CALENDAR_WEEK",
                           "REST_OF_PHASE"
                         ],
-                        "description": "How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places."
+                        "description": "How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then SEASON_PLACE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places."
                       },
                       "providerValue": {
-                        "description": "The adapter's code (REG:5, POST:3) or the normalized tournament name a game is matched on; null for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.",
+                        "description": "The vendor id (PROVIDER_CODE) or the normalized tournament name (NAME_PATTERN) a game is matched on; null for SEASON_PLACE, which matches by `providerSeasonPlace`, for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.",
                         "type": [
                           "string",
                           "null"
                         ]
+                      },
+                      "providerSeasonPlace": {
+                        "description": "A SEASON_PLACE mapping's season type and place; null for every other match type.",
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "seasonType": {
+                            "type": "string",
+                            "enum": [
+                              "REGULAR_SEASON",
+                              "PLAY_IN",
+                              "POSTSEASON"
+                            ],
+                            "description": "The part of its season the provider puts the slot's games in."
+                          },
+                          "place": {
+                            "description": "The provider's own week or round within that season type; null where it places the games by season type alone (a play-in).",
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "seasonType",
+                          "place"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
@@ -19821,7 +19922,8 @@
                       "providerLeagueCode",
                       "providerLeagueName",
                       "matchType",
-                      "providerValue"
+                      "providerValue",
+                      "providerSeasonPlace"
                     ],
                     "additionalProperties": false,
                     "description": "How one provider's games match a slot definition. Inclusion only: a provider value no mapping names is not synced."
@@ -20049,19 +20151,52 @@
                               "type": "string",
                               "enum": [
                                 "PROVIDER_CODE",
+                                "SEASON_PLACE",
                                 "NAME_PATTERN",
                                 "DATE_WINDOW",
                                 "CALENDAR_WEEK",
                                 "REST_OF_PHASE"
                               ],
-                              "description": "How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places."
+                              "description": "How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then SEASON_PLACE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places."
                             },
                             "providerValue": {
-                              "description": "The adapter's code (REG:5, POST:3) or the normalized tournament name a game is matched on; null for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.",
+                              "description": "The vendor id (PROVIDER_CODE) or the normalized tournament name (NAME_PATTERN) a game is matched on; null for SEASON_PLACE, which matches by `providerSeasonPlace`, for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.",
                               "type": [
                                 "string",
                                 "null"
                               ]
+                            },
+                            "providerSeasonPlace": {
+                              "description": "A SEASON_PLACE mapping's season type and place; null for every other match type.",
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "seasonType": {
+                                  "type": "string",
+                                  "enum": [
+                                    "REGULAR_SEASON",
+                                    "PLAY_IN",
+                                    "POSTSEASON"
+                                  ],
+                                  "description": "The part of its season the provider puts the slot's games in."
+                                },
+                                "place": {
+                                  "description": "The provider's own week or round within that season type; null where it places the games by season type alone (a play-in).",
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ],
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "seasonType",
+                                "place"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -20071,7 +20206,8 @@
                             "providerLeagueCode",
                             "providerLeagueName",
                             "matchType",
-                            "providerValue"
+                            "providerValue",
+                            "providerSeasonPlace"
                           ],
                           "additionalProperties": false,
                           "description": "How one provider's games match a slot definition. Inclusion only: a provider value no mapping names is not synced."
@@ -20316,19 +20452,52 @@
                                     "type": "string",
                                     "enum": [
                                       "PROVIDER_CODE",
+                                      "SEASON_PLACE",
                                       "NAME_PATTERN",
                                       "DATE_WINDOW",
                                       "CALENDAR_WEEK",
                                       "REST_OF_PHASE"
                                     ],
-                                    "description": "How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places."
+                                    "description": "How a provider's game is matched to the slot; the sync tries PROVIDER_CODE, then SEASON_PLACE, then NAME_PATTERN, then DATE_WINDOW, and REST_OF_PHASE last, for the games of its window no other slot places."
                                   },
                                   "providerValue": {
-                                    "description": "The adapter's code (REG:5, POST:3) or the normalized tournament name a game is matched on; null for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.",
+                                    "description": "The vendor id (PROVIDER_CODE) or the normalized tournament name (NAME_PATTERN) a game is matched on; null for SEASON_PLACE, which matches by `providerSeasonPlace`, for CALENDAR_WEEK, which matches by the global week rule, and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.",
                                     "type": [
                                       "string",
                                       "null"
                                     ]
+                                  },
+                                  "providerSeasonPlace": {
+                                    "description": "A SEASON_PLACE mapping's season type and place; null for every other match type.",
+                                    "type": [
+                                      "object",
+                                      "null"
+                                    ],
+                                    "properties": {
+                                      "seasonType": {
+                                        "type": "string",
+                                        "enum": [
+                                          "REGULAR_SEASON",
+                                          "PLAY_IN",
+                                          "POSTSEASON"
+                                        ],
+                                        "description": "The part of its season the provider puts the slot's games in."
+                                      },
+                                      "place": {
+                                        "description": "The provider's own week or round within that season type; null where it places the games by season type alone (a play-in).",
+                                        "type": [
+                                          "integer",
+                                          "null"
+                                        ],
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "required": [
+                                      "seasonType",
+                                      "place"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [
@@ -20338,7 +20507,8 @@
                                   "providerLeagueCode",
                                   "providerLeagueName",
                                   "matchType",
-                                  "providerValue"
+                                  "providerValue",
+                                  "providerSeasonPlace"
                                 ],
                                 "additionalProperties": false,
                                 "description": "How one provider's games match a slot definition. Inclusion only: a provider value no mapping names is not synced."
@@ -83377,6 +83547,38 @@
               "null"
             ]
           },
+          "providerSeasonPlace": {
+            "description": "The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "seasonType": {
+                "type": "string",
+                "enum": [
+                  "REGULAR_SEASON",
+                  "PLAY_IN",
+                  "POSTSEASON"
+                ],
+                "description": "The part of its season the feed put the games in."
+              },
+              "place": {
+                "description": "The feed's own week or round within that season type; null where it places the games by season type alone (a play-in).",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "seasonType",
+              "place"
+            ],
+            "additionalProperties": false
+          },
           "syncKind": {
             "description": "The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.",
             "type": [
@@ -83544,6 +83746,7 @@
           "provider",
           "providerValue",
           "providerValueName",
+          "providerSeasonPlace",
           "syncKind",
           "participant",
           "seasonSlot",
@@ -83891,6 +84094,38 @@
                     "null"
                   ]
                 },
+                "providerSeasonPlace": {
+                  "description": "The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "seasonType": {
+                      "type": "string",
+                      "enum": [
+                        "REGULAR_SEASON",
+                        "PLAY_IN",
+                        "POSTSEASON"
+                      ],
+                      "description": "The part of its season the feed put the games in."
+                    },
+                    "place": {
+                      "description": "The feed's own week or round within that season type; null where it places the games by season type alone (a play-in).",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "seasonType",
+                    "place"
+                  ],
+                  "additionalProperties": false
+                },
                 "syncKind": {
                   "description": "The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.",
                   "type": [
@@ -84058,6 +84293,7 @@
                 "provider",
                 "providerValue",
                 "providerValueName",
+                "providerSeasonPlace",
                 "syncKind",
                 "participant",
                 "seasonSlot",
@@ -84258,6 +84494,38 @@
                   "null"
                 ]
               },
+              "providerSeasonPlace": {
+                "description": "The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "seasonType": {
+                    "type": "string",
+                    "enum": [
+                      "REGULAR_SEASON",
+                      "PLAY_IN",
+                      "POSTSEASON"
+                    ],
+                    "description": "The part of its season the feed put the games in."
+                  },
+                  "place": {
+                    "description": "The feed's own week or round within that season type; null where it places the games by season type alone (a play-in).",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "seasonType",
+                  "place"
+                ],
+                "additionalProperties": false
+              },
               "syncKind": {
                 "description": "The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.",
                 "type": [
@@ -84425,6 +84693,7 @@
               "provider",
               "providerValue",
               "providerValueName",
+              "providerSeasonPlace",
               "syncKind",
               "participant",
               "seasonSlot",

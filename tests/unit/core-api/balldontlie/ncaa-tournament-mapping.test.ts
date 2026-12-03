@@ -14,6 +14,7 @@ import {
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-mapping';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
 import { ncaaFullBracket } from '../../../support/ncaa-full-bracket';
+import { post } from '../../../support/provider-places';
 
 const bracketIn = (file: string, league = 'ncaab'): NcaaBracketGame[] => ncaaBracketListSchema.parse(readBalldontlieFixture(league, file)).data;
 const bracket2025 = bracketIn('bracket-2025.json');
@@ -36,9 +37,9 @@ describe('an NCAA men\'s tournament as an event', () => {
       startDate: new Date('2026-03-17T23:40:00.000Z'),
       endDate: new Date('2026-04-07T01:20:00.000Z'),
       providerSlots: [
-        { code: 'POST:1', startsAt: new Date('2026-03-17T23:40:00.000Z'), endsAt: new Date('2026-03-17T23:40:00.000Z') },
-        { code: 'POST:2', startsAt: new Date('2026-03-19T16:15:00.000Z'), endsAt: new Date('2026-03-19T19:00:00.000Z') },
-        { code: 'POST:7', startsAt: new Date('2026-04-07T01:20:00.000Z'), endsAt: new Date('2026-04-07T01:20:00.000Z') },
+        { place: post(1), startsAt: new Date('2026-03-17T23:40:00.000Z'), endsAt: new Date('2026-03-17T23:40:00.000Z') },
+        { place: post(2), startsAt: new Date('2026-03-19T16:15:00.000Z'), endsAt: new Date('2026-03-19T19:00:00.000Z') },
+        { place: post(7), startsAt: new Date('2026-04-07T01:20:00.000Z'), endsAt: new Date('2026-04-07T01:20:00.000Z') },
       ],
     });
   });
@@ -149,9 +150,9 @@ describe('the NCAA women\'s tournament, whose bracket numbers the First Four rou
       startDate: new Date('2026-03-18T23:00:00.000Z'),
       endDate: new Date('2026-04-05T19:00:00.000Z'),
       providerSlots: [
-        { code: 'POST:0', startsAt: new Date('2026-03-18T23:00:00.000Z'), endsAt: new Date('2026-03-18T23:00:00.000Z') },
-        { code: 'POST:1', startsAt: new Date('2026-03-20T19:00:00.000Z'), endsAt: new Date('2026-03-20T21:30:00.000Z') },
-        { code: 'POST:6', startsAt: new Date('2026-04-05T19:00:00.000Z'), endsAt: new Date('2026-04-05T19:00:00.000Z') },
+        { place: post(0), startsAt: new Date('2026-03-18T23:00:00.000Z'), endsAt: new Date('2026-03-18T23:00:00.000Z') },
+        { place: post(1), startsAt: new Date('2026-03-20T19:00:00.000Z'), endsAt: new Date('2026-03-20T21:30:00.000Z') },
+        { place: post(6), startsAt: new Date('2026-04-05T19:00:00.000Z'), endsAt: new Date('2026-04-05T19:00:00.000Z') },
       ],
     });
   });
@@ -190,8 +191,8 @@ describe('an NCAA men\'s tournament\'s games from the vendor\'s bracket (#1728)'
 
   it('gives every game with both teams coded by the vendor\'s own round, the First Four\'s included and no round counted from it, a First Four side\'s game once its winner shows in it', () => {
     const games = toNcaaScheduledGames(whole);
-    expect(games.map((game) => game.slotCode)).toEqual(['POST:1', 'POST:1', ...Array.from({ length: 30 }, () => 'POST:2')]);
+    expect(games.map((game) => game.slotPlace)).toEqual([post(1), post(1), ...Array.from({ length: 30 }, () => post(2))]);
     expect(toNcaaScheduledGames(firstFourPlayed)).toHaveLength(34);
-    expect(toNcaaScheduledGames(womens2025).map((game) => game.slotCode)).toEqual(['POST:0', 'POST:1', 'POST:1', 'POST:6']);
+    expect(toNcaaScheduledGames(womens2025).map((game) => game.slotPlace)).toEqual([post(0), post(1), post(1), post(6)]);
   });
 });

@@ -8,8 +8,10 @@
  * writer counts a series' wins from the games it is handed (#1545).
  */
 
-import type { Sport } from '@poolmaster/shared/domain';
+import { ProviderSeasonType, type Sport } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
+import type { BalldontlieQuery } from './balldontlie-client';
+import { seasonTypeReads, type SeasonTypeRequest } from './provider-slot-places';
 import type { ProviderParticipant, ProviderPlayoffSeed, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import {
   toPlayoffsEvent,
@@ -26,17 +28,18 @@ import {
 /** A league's own reads, normalized. */
 export interface PlayoffsSource {
   /**
-   * A season's postseason games as the league's games endpoint returns them for its postseason
-   * query. The reader keeps only the games marked as that season's postseason, so an endpoint
-   * that ignores a filter cannot pass a regular season or another season off as the playoffs.
+   * How the league's games endpoint is asked for some season types' games (#2442); absent where it
+   * takes no such filter, and every game of the season is read.
    */
-  games(season: number): Promise<PlayoffGame[]>;
+  seasonTypeRequest?: SeasonTypeRequest;
   /**
-   * A season's play-in games, for a league whose feed sends its play-in as a season type of its
-   * own (#2369); absent where the feed sends none. The reader keeps that season's games, whatever
-   * the vendor's postseason mark on them says.
+   * A season's games as the league's games endpoint returns them for one read's season-type filter
+   * (`filter`, empty for none). The reader keeps only the games marked as that season's postseason,
+   * so an endpoint that ignores a filter cannot pass a regular season or another season off as the
+   * playoffs; a play-in's games (#2369), read by their own season type, it keeps whatever the
+   * vendor's postseason mark on them says.
    */
-  playInGames?(season: number): Promise<PlayoffGame[]>;
+  games(season: number, filter: BalldontlieQuery): Promise<PlayoffGame[]>;
   /** Every team of the league. */
   teams(): Promise<PlayoffTeam[]>;
   /**
@@ -57,8 +60,8 @@ export class PlayoffsReader {
    * One Season's playoffs as its slate, named by the Season's provider id (the events sync asks
    * for a Season by its id, #2003). A season whose postseason has no game scheduled yet lists nothing.
    */
-  async seasonEvents(providerSeasonId: string, season: number): Promise<SportEvent[]> {
-    const games = await this.postseasonGames(season);
+  async seasonEvents(providerSeasonId: string, season: number, seasonTypes: readonly ProviderSeasonType[]): Promise<SportEvent[]> {
+    const games = await this.postseasonGames(season, seasonTypes);
     return games.series.length + games.playIn.length === 0 ? [] : [toPlayoffsEvent(this.sport, providerSeasonId, games)];
   }
 
@@ -68,8 +71,8 @@ export class PlayoffsReader {
    * lists any series game, so its games place and score while it is played. Its bracket is the Season's seats, which a root admin
    * sets (#2182): the field carries no seed.
    */
-  async eventDetails(providerSeasonId: string, season: number): Promise<SportEventDetail | null> {
-    const games = await this.postseasonGames(season);
+  async eventDetails(providerSeasonId: string, season: number, seasonTypes: readonly ProviderSeasonType[]): Promise<SportEventDetail | null> {
+    const games = await this.postseasonGames(season, seasonTypes);
     if (games.series.length + games.playIn.length === 0) return null;
     return {
       ...toPlayoffsEvent(this.sport, providerSeasonId, games),
@@ -95,20 +98,26 @@ export class PlayoffsReader {
   }
 
   /** Every game of a season's postseason, with its teams, state and score. */
-  async liveScores(season: number): Promise<LiveScoreResult> {
-    const games = await this.postseasonGames(season);
+  async liveScores(season: number, seasonTypes: readonly ProviderSeasonType[]): Promise<LiveScoreResult> {
+    const games = await this.postseasonGames(season, seasonTypes);
     return { category: 'GAME', games: toPlayoffsGameScoreUpdates(games) };
   }
 
   /**
-   * The season's games the vendor marks as its postseason, whatever the query's filters did, and
-   * its play-in's games of that season where the league's feed sends them.
+   * The season's games of the season types the league's slot mappings name (#2442): those the
+   * vendor marks as its postseason, whatever the query's filters did, and its play-in's games of
+   * that season, from the read of the play-in's own season type, where the mappings name one.
+   * A series league's reader keeps only its postseason's games: its events are its playoffs, placed
+   * by their teams, so a regular-season game a REGULAR_SEASON mapping asked for is read and left out
+   * here (the league's regular season is matched by calendar week, never by this read).
    */
-  private async postseasonGames(season: number): Promise<PostseasonGames> {
-    const [games, playIn] = await Promise.all([this.source.games(season), this.source.playInGames?.(season) ?? Promise.resolve([])]);
+  private async postseasonGames(season: number, seasonTypes: readonly ProviderSeasonType[]): Promise<PostseasonGames> {
+    const reads = await Promise.all(seasonTypeReads(this.source.seasonTypeRequest, seasonTypes)
+      .map(async (read) => ({ seasonType: read.seasonType, games: await this.source.games(season, read.query) })));
+    const ofSeason = (game: PlayoffGame) => game.season === season;
     return {
-      series: games.filter((game) => game.postseason && game.season === season),
-      playIn: playIn.filter((game) => game.season === season),
+      series: reads.filter((read) => read.seasonType !== ProviderSeasonType.PLAY_IN).flatMap((read) => read.games).filter((game) => game.postseason && ofSeason(game)),
+      playIn: reads.filter((read) => read.seasonType === ProviderSeasonType.PLAY_IN).flatMap((read) => read.games).filter(ofSeason),
     };
   }
 }

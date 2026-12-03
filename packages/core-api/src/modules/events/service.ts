@@ -41,7 +41,7 @@ import {
   nextSlotToStart,
   pairingNeedsSeeds,
   matchProviderSlots,
-  codePlaysByBracket,
+  placePlaysByBracket,
   placeSlotsByName,
   providerSourceIdOf,
   type ProviderSlotPlay,
@@ -72,6 +72,9 @@ import {
   ProviderEventIdKind,
   MatchFormat,
   type CompetitionFormat,
+  samePlace,
+  SlotProviderMatchType,
+  type ProviderPlace,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
 import { describeFailedReleaseCheck, evaluateReleaseChecks, failedReleaseChecks, manualReleaseBlockers } from './release-checks';
@@ -203,13 +206,13 @@ export interface ProviderSeasonImport {
    */
   unscoredFormats: Array<{ externalId: string; name: string | null; format: CompetitionFormat; linked: boolean }>;
   /**
-   * Each code no slot mapping includes, once, with the feed's name of an event whose games carry it
-   * (null where a Season's slate carries them, which the feed names none of our events by, #2442).
+   * Each place no slot mapping includes, once, with the feed's name of an event whose games are in
+   * it (null where a Season's slate carries them, which the feed names none of our events by, #2442).
    */
-  unmatched: Array<{ code: string; eventName: string | null }>;
+  unmatched: Array<{ place: ProviderPlace; eventName: string | null }>;
   /** Each place the slot mappings placed games in, with the feed's name of the event they are in (#2012), as `unmatched`. */
   placed: Array<ProviderSlotPlay & { eventName: string | null }>;
-  /** Each game with no code no slot confirms or seats, with its event's feed name as `unmatched`: not synced (#2012, #2349). */
+  /** Each game with no place no slot confirms or seats, with its event's feed name as `unmatched`: not synced (#2012, #2349). */
   unplaced: Array<ProviderSlotPlay & { eventName: string | null }>;
   /** Each confirmed game a seated playoff slot would also take: kept where it was confirmed, and reported (#2349). */
   conflicted: Array<ProviderSlotPlay & { eventName: string | null }>;
@@ -497,7 +500,7 @@ export class SportEventService {
     /** Each edition's competition name, in step with `editions`; null where the provider's name stands. */
     const editionNames: Array<string | null> = [];
     const skipped: ProviderSeasonImport['skipped'] = [];
-    const unmatched = new Map<string, ProviderSeasonImport['unmatched'][number]>();
+    const unmatched: Array<ProviderSeasonImport['unmatched'][number]> = [];
     const eventSlots: SyncedSlotsRecord['eventSlots'][number][] = [];
     const slotDates: SyncedSlotsRecord['slotDates'][number][] = [];
     const rescheduledEventIds = new Set<string>();
@@ -527,8 +530,9 @@ export class SportEventService {
       };
       const { matched, unmatched: missed, unplaced: unplacedGames, conflicted: conflictedGames } = matchProviderSlots(providerEvent.providerSlots, slots, fieldOf);
       for (const play of missed) {
-        // A tournament name matching handled is reported by its name, not again by its code.
-        if (!unmatched.has(play.code) && !named.handledCodes.has(play.code)) unmatched.set(play.code, { code: play.code, eventName: name });
+        // A tournament name matching handled is reported by its name, not again by its vendor id.
+        const handled = play.place.matchType === SlotProviderMatchType.PROVIDER_CODE && named.handledCodes.has(play.place.code);
+        if (!handled && !unmatched.some((each) => samePlace(each.place, play.place))) unmatched.push({ place: play.place, eventName: name });
       }
       unplaced.push(...unplacedGames.map((game) => ({ ...game, eventName: name })));
       conflicted.push(...conflictedGames.map((game) => ({ ...game, eventName: name })));
@@ -656,7 +660,7 @@ export class SportEventService {
         slotsLinkedCount: eventSlots.length,
         slotDatesChangedCount: slotDates.length,
         changedAfterCompletedSlotIds: [...changedAfterCompleted.keys()],
-        unmatchedCodes: [...unmatched.keys()],
+        unmatchedPlaces: unmatched.map((each) => each.place),
         // Provider events whose games carry no place at all, which no slot mapping can place.
         noCodeCount: input.providerEvents.filter((providerEvent) => providerEvent.providerSlots.length === 0).length,
         unplacedGameCount: unplaced.length,
@@ -674,29 +678,29 @@ export class SportEventService {
     const unscoredFormats = providerEvents.flatMap(({ externalId, name, format }) => (
       format !== undefined && !scored.has(format) ? [{ externalId, name, format, linked: linkedIdsByExternalId.has(externalId) }] : []
     ));
-    return { created, skipped, unscoredFormats, unmatched: [...unmatched.values()], placed, unplaced, conflicted, slotsNeedingDates, slotsWithoutConferenceTeams, unplacedNames: named.unplaced, eventNames, slateEvents, changedAfterCompleted: [...changedAfterCompleted.values()], unnamedSlots };
+    return { created, skipped, unscoredFormats, unmatched, placed, unplaced, conflicted, slotsNeedingDates, slotsWithoutConferenceTeams, unplacedNames: named.unplaced, eventNames, slateEvents, changedAfterCompleted: [...changedAfterCompleted.values()], unnamedSlots };
   }
 
   /**
    * Codes each game the feed names no round for by the bracket (#2182): a series playoffs' game
    * takes the slot of the match its two teams hold, a first-round match by its seats and a later
-   * one by its stored sides. One read, and none when no game lacks a code.
+   * one by its stored sides. One read, and none when no game lacks a place.
    */
   private async placeByBracket<Event extends ProviderEventDetail>(
     { sportLeagueSeasonId, sportLeagueProviderMappingId, providerEvents }: { sportLeagueSeasonId: string; sportLeagueProviderMappingId: string; providerEvents: readonly Event[] },
     slots: readonly SyncSeasonSlot[],
   ): Promise<Event[]> {
-    const uncoded = providerEvents.some((providerEvent) => providerEvent.providerSlots.some((play) => play.code === null && play.teams?.length === 2));
-    const coded = slots.filter((slot) => slot.providerCode !== null);
+    const uncoded = providerEvents.some((providerEvent) => providerEvent.providerSlots.some((play) => play.place === null && play.teams?.length === 2));
+    const coded = slots.filter((slot) => slot.providerPlace !== null);
     if (!uncoded || coded.length === 0) return [...providerEvents];
     const holders = await this.deps.seats.matchHolders(sportLeagueSeasonId, coded.map((slot) => slot.seasonSlotId), sportLeagueProviderMappingId);
-    return providerEvents.map((providerEvent) => ({ ...providerEvent, providerSlots: codePlaysByBracket(providerEvent.providerSlots, holders, coded) }));
+    return providerEvents.map((providerEvent) => ({ ...providerEvent, providerSlots: placePlaysByBracket(providerEvent.providerSlots, holders, coded) }));
   }
 
   /**
-   * The name step of a Season import (#2011): each provider event of one play that no code places
-   * is placed by its normalized name (`placeSlotsByName`), the slots it places are written, and
-   * the Season's slots read again so the import matches them by code. Nothing is read or written
+   * The name step of a Season import (#2011): each provider event of one play that no mapping
+   * places, by a vendor id, is placed by its normalized name (`placeSlotsByName`), the slots it
+   * places are written, and the Season's slots read again so the import matches them by that id. Nothing is read or written
    * for a league with no NAME_PATTERN mapping.
    */
   private async placeByName(
@@ -707,16 +711,17 @@ export class SportEventService {
     const unplacedEvents = namePatterns.length === 0 ? [] : input.providerEvents.flatMap((providerEvent) => {
       const [play] = providerEvent.providerSlots;
       // Only one of our events, which the feed names, is placed by its name: a slate names none (#2442).
-      if (providerEvent.providerSlots.length !== 1 || play.code === null || providerEvent.name === null) return [];
-      const { code } = play;
+      // A name links only a vendor id (a tournament's): a season place is its mappings' alone.
+      if (providerEvent.providerSlots.length !== 1 || play.place?.matchType !== SlotProviderMatchType.PROVIDER_CODE || providerEvent.name === null) return [];
+      const { place } = play;
       return matchProviderSlots([play], seasonSlots).matched.length === 0
-        ? [{ name: providerEvent.name, play: { ...play, code } }]
+        ? [{ name: providerEvent.name, play: { ...play, place } }]
         : [];
     });
     if (unplacedEvents.length === 0) return { slots: seasonSlots, handledCodes: new Set(), unplaced: [] };
     const placements = placeSlotsByName(unplacedEvents, seasonSlots, namePatterns);
-    const links = placements.flatMap((placement) => (placement.outcome === 'LINK' ? [{ seasonSlotId: placement.seasonSlotId, code: placement.play.code }] : []));
-    const creates = placements.flatMap((placement) => (placement.outcome === 'CREATE' ? [{ slotDefinitionId: placement.slotDefinitionId, code: placement.play.code }] : []));
+    const links = placements.flatMap((placement) => (placement.outcome === 'LINK' ? [{ seasonSlotId: placement.seasonSlotId, code: placement.play.place.code }] : []));
+    const creates = placements.flatMap((placement) => (placement.outcome === 'CREATE' ? [{ slotDefinitionId: placement.slotDefinitionId, code: placement.play.place.code }] : []));
     const unplaced = new Map<string, ProviderSeasonImport['unplacedNames'][number]>();
     for (const placement of placements) {
       if ((placement.outcome === 'UNMATCHED' || placement.outcome === 'AMBIGUOUS') && !unplaced.has(placement.normalizedName)) {
@@ -744,7 +749,7 @@ export class SportEventService {
     const slots = links.length + creates.length === missing.size
       ? seasonSlots
       : await this.deps.seasons.findSyncSlots(input.sportLeagueSeasonId, input.sportLeagueProviderMappingId);
-    return { slots, handledCodes: new Set(unplacedEvents.map(({ play }) => play.code)), unplaced: [...unplaced.values()] };
+    return { slots, handledCodes: new Set(unplacedEvents.map(({ play }) => play.place.code)), unplaced: [...unplaced.values()] };
   }
 
   /**

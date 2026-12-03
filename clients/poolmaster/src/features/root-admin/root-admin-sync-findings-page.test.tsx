@@ -42,6 +42,7 @@ function finding(overrides: Partial<ProviderSyncFindingDto> = {}): ProviderSyncF
     provider: { id: 'provider-1', name: 'BALLDONTLIE' },
     providerValue: 'golfer-77',
     providerValueName: 'Ludvig Aberg',
+    providerSeasonPlace: null,
     syncKind: null,
     participant: null,
     seasonSlot: null,

@@ -17,6 +17,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
 import { testSlotId } from '../../support/test-slots';
 import { syncSlotsFor } from '../../support/sync-slots';
+import { vendor } from '../../support/provider-places';
 import { contestOnEvents } from '../../support/contest-rows';
 
 // A synced sport league's events created by the sync tick (ADR 0011, #1725, #2009) against real
@@ -48,7 +49,7 @@ async function golfLeague({ synced = true, isActive = true }: { synced?: boolean
     const seasonIds = await syncSeasonsTo(prisma, league.id, sportLeagueProviderMappingId, [2027, 2028]);
     // Each Season's tournament has its slot, mapped by the provider's id for it and listed by a template (#2005).
     for (const [index, year] of [2027, 2028].entries()) {
-      await syncSlotsFor(prisma, { sportLeagueId: league.id, sportLeagueProviderMappingId, code: tourEventId(league.name, year), seasonIds: [seasonIds[index]] });
+      await syncSlotsFor(prisma, { sportLeagueId: league.id, sportLeagueProviderMappingId, place: vendor(tourEventId(league.name, year)), seasonIds: [seasonIds[index]] });
     }
   }
   return league;
@@ -64,7 +65,7 @@ function tourEvent(tour: string, year: number, shiftDays = 0, name = `${tour} Op
   const startDate = new Date(Date.UTC(year, 5, 10, 12) + shiftDays * DAY);
   const endDate = new Date(Date.UTC(year, 5, 13, 12) + shiftDays * DAY);
   const externalId = tourEventId(tour, year);
-  return { externalId, idKind: ProviderEventIdKind.EVENT, name, venue: 'Course', startDate, endDate, rounds: 4, providerSlots: [{ code: externalId, startsAt: startDate, endsAt: endDate }] };
+  return { externalId, idKind: ProviderEventIdKind.EVENT, name, venue: 'Course', startDate, endDate, rounds: 4, providerSlots: [{ place: vendor(externalId), startsAt: startDate, endsAt: endDate }] };
 }
 
 function buildScheduler(feed: { shiftDays: number; name?: string; dropped?: boolean } = { shiftDays: 0 }) {
