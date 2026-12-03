@@ -186,7 +186,7 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
     expect(first.squad[1]).toBe(first.squad[0]);
   });
 
-  it('answers a batch of users from the request\'s memo where it can, reading only the users not yet read, the caller the auth guard read first among them', async () => {
+  it('answers a batch of users from the request\'s memo where it can, reading only the users not yet read', async () => {
     const { user: caller } = await createTestUser({ displayName: 'Memo Caller' });
     const { user: other } = await createTestUser({ displayName: 'Memo Other' });
     const users = new PrismaUserRepository(getAppPrisma());

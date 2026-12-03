@@ -38,8 +38,7 @@ export class PrismaUserRepository implements UserRepository {
 
   /**
    * The users under `ids`, each remembered for the request as `findById` remembers one (#2426): a
-   * user already read in the request, the caller whose row the auth guard read first among them,
-   * costs no second query.
+   * user already read in the request costs no second query.
    */
   async findByIds(ids: readonly string[]): Promise<User[]> {
     if (ids.length === 0) return [];
