@@ -2059,6 +2059,25 @@ export type AuthProvider = (typeof AuthProvider)[keyof typeof AuthProvider];
 /** No natural order: A to Z by its display strings. */
 export const AuthProviderOrder = alphabeticalOrder('AuthProvider');
 
+/**
+ * An account's standing (#2415). INACTIVE: the member left the site; hidden from views (access
+ * rule A9) but still signs in, to come back or delete the account. SUSPENDED: locked out by a root
+ * admin; sign-in, session refresh and every authenticated request are refused. A member moves
+ * only between ACTIVE and INACTIVE (`userStatusMoveAllowed`).
+ */
+export const UserStatus = {
+  ACTIVE: 'ACTIVE',
+  INACTIVE: 'INACTIVE',
+  SUSPENDED: 'SUSPENDED',
+} as const;
+export type UserStatus = (typeof UserStatus)[keyof typeof UserStatus];
+/** The order the values are declared in. */
+export const UserStatusOrder = explicitOrder<UserStatus>({
+  [UserStatus.ACTIVE]: 0,
+  [UserStatus.INACTIVE]: 1,
+  [UserStatus.SUSPENDED]: 2,
+});
+
 export const TimeFormat = {
   TWELVE_HOUR: '12H',
   TWENTY_FOUR_HOUR: '24H',
@@ -2264,10 +2283,10 @@ export const SquadMembershipStatusOrder = explicitOrder<SquadMembershipStatus>({
   [SquadMembershipStatus.INACTIVE]: 1,
 });
 
+/** Stored lifecycle only; whether a pending one has expired is `invitationStateOf`'s answer. */
 export const SquadOwnerInvitationStatus = {
   PENDING: 'PENDING',
   ACCEPTED: 'ACCEPTED',
-  EXPIRED: 'EXPIRED',
   REVOKED: 'REVOKED',
 } as const;
 export type SquadOwnerInvitationStatus =
@@ -2276,8 +2295,7 @@ export type SquadOwnerInvitationStatus =
 export const SquadOwnerInvitationStatusOrder = explicitOrder<SquadOwnerInvitationStatus>({
   [SquadOwnerInvitationStatus.PENDING]: 0,
   [SquadOwnerInvitationStatus.ACCEPTED]: 1,
-  [SquadOwnerInvitationStatus.EXPIRED]: 2,
-  [SquadOwnerInvitationStatus.REVOKED]: 3,
+  [SquadOwnerInvitationStatus.REVOKED]: 2,
 });
 
 // --- League Invitation ---
@@ -2290,10 +2308,10 @@ export type InviteType = (typeof InviteType)[keyof typeof InviteType];
 /** No natural order: A to Z by its display strings. */
 export const InviteTypeOrder = alphabeticalOrder('InviteType');
 
+/** Stored lifecycle only; whether a pending one has expired is `invitationStateOf`'s answer. */
 export const InvitationStatus = {
   PENDING: 'PENDING',
   ACCEPTED: 'ACCEPTED',
-  EXPIRED: 'EXPIRED',
   REVOKED: 'REVOKED',
 } as const;
 export type InvitationStatus = (typeof InvitationStatus)[keyof typeof InvitationStatus];
@@ -2301,8 +2319,26 @@ export type InvitationStatus = (typeof InvitationStatus)[keyof typeof Invitation
 export const InvitationStatusOrder = explicitOrder<InvitationStatus>({
   [InvitationStatus.PENDING]: 0,
   [InvitationStatus.ACCEPTED]: 1,
-  [InvitationStatus.EXPIRED]: 2,
-  [InvitationStatus.REVOKED]: 3,
+  [InvitationStatus.REVOKED]: 2,
+});
+
+/**
+ * Where a league or team-owner invitation stands, as the API answers it: the stored status, with a
+ * PENDING one past its expiry read as EXPIRED. Worked out only by `invitationStateOf` (#2411).
+ */
+export const InvitationState = {
+  PENDING: 'PENDING',
+  ACCEPTED: 'ACCEPTED',
+  EXPIRED: 'EXPIRED',
+  REVOKED: 'REVOKED',
+} as const;
+export type InvitationState = (typeof InvitationState)[keyof typeof InvitationState];
+/** The order the values are declared in. */
+export const InvitationStateOrder = explicitOrder<InvitationState>({
+  [InvitationState.PENDING]: 0,
+  [InvitationState.ACCEPTED]: 1,
+  [InvitationState.EXPIRED]: 2,
+  [InvitationState.REVOKED]: 3,
 });
 
 // --- Week Day ---
@@ -2845,26 +2881,6 @@ export const EmailSuppressionReasonOrder = alphabeticalOrder('EmailSuppressionRe
 // --- Cups (#841) ---
 
 /**
- * How much a contest counts toward its cup and the league championship (#841), set on the
- * contest and fixed once it is COMPLETED: x1, x1.5, x2, or not at all. Every contest starts
- * NORMAL, so a commissioner never has to touch it.
- */
-export const CupWeight = {
-  NORMAL: 'NORMAL',
-  BONUS: 'BONUS',
-  DOUBLE: 'DOUBLE',
-  NOT_COUNTED: 'NOT_COUNTED',
-} as const;
-export type CupWeight = (typeof CupWeight)[keyof typeof CupWeight];
-/** The order the values are declared in. */
-export const CupWeightOrder = explicitOrder<CupWeight>({
-  [CupWeight.NORMAL]: 0,
-  [CupWeight.BONUS]: 1,
-  [CupWeight.DOUBLE]: 2,
-  [CupWeight.NOT_COUNTED]: 3,
-});
-
-/**
  * How a league's commissioners hear about upcoming events (#851): PER_EVENT, "Coming up soon"
  * and "Ready for contests" for each event; WEEKLY_DIGEST, one Monday email listing the next two
  * weeks' events instead of both.
@@ -2895,8 +2911,8 @@ export const CupPointsScaleOrder = alphabeticalOrder('CupPointsScale');
 
 /**
  * Whether one contest of a cup's season and sports league counts toward it (#841). COUNTED: it is
- * COMPLETED with places, which earn points. NOT_COUNTED: the commissioner set its weight to not
- * counted. NO_RESULT: it is COMPLETED with nobody placed (every event cancelled). NOT_FINAL: it is
+ * COMPLETED with places, which earn points. NOT_COUNTED: never written since cup weights went
+ * (#2023); the value goes in #2036. NO_RESULT: it is COMPLETED with nobody placed (every event cancelled). NOT_FINAL: it is
  * open or live, and counts once it is COMPLETED. AFTER_CROWNING: the cup was crowned before it went
  * final, so it changes nothing. Drafts never opened are not listed at all.
  */
@@ -2919,8 +2935,8 @@ export const CupContestCountOrder = explicitOrder<CupContestCount>({
 
 /**
  * Whether a contest that went final counts toward the league championship of its year (#837).
- * COUNTED: squads placed and earned points. NOT_COUNTED: its weight is not counted; its places
- * stand but earn nothing. NO_RESULT: nobody placed (every event cancelled). NOT_IN_CHAMPIONSHIP: a
+ * COUNTED: squads placed and earned points. NOT_COUNTED: its places stand but earn nothing, which
+ * the championship profile decides (#2035); nothing writes it since cup weights went (#2023). NO_RESULT: nobody placed (every event cancelled). NOT_IN_CHAMPIONSHIP: a
  * squares contest, which has winners but never counts (#2022).
  */
 export const ContestResultCount = {

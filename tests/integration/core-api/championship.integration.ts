@@ -2,7 +2,7 @@
  * The league championship against Postgres (#863): the queries the championship reads.
  */
 import { randomUUID } from 'node:crypto';
-import { CupWeight, ContestType } from '@poolmaster/shared/domain';
+import { ContestType, Sport } from '@poolmaster/shared/domain';
 import { expectDefined } from '../../support/expect-defined';
 import { PrismaChampionshipRepository, PrismaLeagueYearReviewRepository } from '../../../packages/core-api/src/adapters';
 import {
@@ -13,9 +13,11 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
-import { fixtureTourSlotId, freshEventEdition, putEventInSlot } from '../../support/event-edition';
-import { oneEventSlotId } from '../../support/test-slots';
-import { contestOnEvents } from '../../support/contest-rows';
+import { fixtureSeasonId, freshEventEdition, keyedSlotDefinitionId, putEventInSlot } from '../../support/event-edition';
+import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
+import { sportLeagueRowDefaults } from '../../support/league-profiles';
+import { templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { sportPlay } from '../../support/sport-play';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -32,7 +34,7 @@ async function seedLeague() {
   const squad = (name: string) => prisma.squad.create({ data: { leagueId: league.id, name: `${name} ${suffix}`, createdBy: commissioner.user.id } });
   const squads = { eagles: await squad('Eagles'), birdies: await squad('Birdies') };
   /** A contest of `events` fresh editions of the fixture tour, each in a slot of `slotDefinitionId` when given. */
-  const contest = async (name: string, options: { status?: 'OPEN' | 'ACTIVE' | 'COMPLETED' | 'DRAFT'; events?: number; cupWeight?: 'NORMAL' | 'NOT_COUNTED'; endsAt?: Date; settledAt?: Date; slotDefinitionId?: string; championshipYear?: number } = {}) => {
+  const contest = async (name: string, options: { status?: 'OPEN' | 'ACTIVE' | 'COMPLETED' | 'DRAFT'; events?: number; endsAt?: Date; settledAt?: Date; slotDefinitionId?: string; championshipYear?: number } = {}) => {
     const editions = [];
     for (let index = 0; index < (options.events ?? 1); index++) {
       const edition = await freshEventEdition(prisma, { championshipYear: options.championshipYear ?? 2026 });
@@ -55,7 +57,6 @@ async function seedLeague() {
         ...(await contestOnEvents(prisma, sportEventIds)),
         name,
         status: options.status ?? 'COMPLETED',
-        cupWeight: options.cupWeight ?? 'NORMAL',
         endsAt: options.endsAt ?? null,
         settledAt: options.settledAt ?? null,
         contestType: 'TIERED',
@@ -80,7 +81,6 @@ describe('PrismaChampionshipRepository (#863)', () => {
       place,
       tiedCount: 1,
       rankedEntryCount: 2,
-      weight: CupWeight.NORMAL,
       points: place === 1 ? 1000 : 800,
     });
 
@@ -106,7 +106,7 @@ describe('PrismaChampionshipRepository (#863)', () => {
     const masters = await contest('Masters', { settledAt: new Date('2026-04-12T23:00:00.000Z') });
     const open = await contest('Open', { settledAt: new Date('2026-07-20T23:00:00.000Z') });
     const finish = (contestId: string, squadId: string, place: number) => ({
-      leagueId: league.id, championshipYear: 2026, squadId, contestId, place, tiedCount: 1, rankedEntryCount: 2, weight: CupWeight.NORMAL, points: place === 1 ? 1000 : 800,
+      leagueId: league.id, championshipYear: 2026, squadId, contestId, place, tiedCount: 1, rankedEntryCount: 2, points: place === 1 ? 1000 : 800,
     });
     await repo.insertContestFinishes([finish(masters.id, squads.eagles.id, 1), finish(masters.id, squads.birdies.id, 2), finish(open.id, squads.eagles.id, 1)]);
 
@@ -129,7 +129,7 @@ describe('PrismaChampionshipRepository (#863)', () => {
     const { league, squads, contest } = await seedLeague();
     const other = await seedLeague();
     const unsettled = await contest('Unsettled');
-    const row = { leagueId: league.id, championshipYear: 2026, squadId: squads.eagles.id, contestId: unsettled.id, place: 1, tiedCount: 1, rankedEntryCount: 2, weight: CupWeight.NORMAL, points: 1000 };
+    const row = { leagueId: league.id, championshipYear: 2026, squadId: squads.eagles.id, contestId: unsettled.id, place: 1, tiedCount: 1, rankedEntryCount: 2, points: 1000 };
 
     await expect(repo.insertContestFinishes([{ ...row, championshipYear: 2025 }])).rejects.toThrow(/contest_squad_finishes_contest_fkey/);
     await expect(repo.insertContestFinishes([{ ...row, squadId: other.squads.eagles.id }])).rejects.toThrow(/contest_squad_finishes_squad_fkey/);
@@ -137,18 +137,18 @@ describe('PrismaChampionshipRepository (#863)', () => {
     await expect(repo.findByLeague(league.id)).rejects.toThrow(`Contest ${unsettled.id} has squad finishes but no settled time.`);
   });
 
-  it('reads the places of every finish a squad has in its league, counted or not, and none of another squad\'s', async () => {
+  it('reads the places of every finish a squad has in its league, and none of another squad\'s', async () => {
     const repo = new PrismaChampionshipRepository(getAppPrisma());
     const { league, squads, contest } = await seedLeague();
-    const counted = await contest('Counted', { settledAt: new Date('2026-04-12T23:00:00.000Z') });
-    const notCounted = await contest('Not counted', { cupWeight: 'NOT_COUNTED', settledAt: new Date('2026-05-12T23:00:00.000Z') });
-    const finish = (contestId: string, squadId: string, place: number, weight: CupWeight) => ({
-      leagueId: league.id, championshipYear: 2026, squadId, contestId, place, tiedCount: 1, rankedEntryCount: 2, weight, points: 0,
+    const masters = await contest('Masters', { settledAt: new Date('2026-04-12T23:00:00.000Z') });
+    const pga = await contest('PGA', { settledAt: new Date('2026-05-12T23:00:00.000Z') });
+    const finish = (contestId: string, squadId: string, place: number) => ({
+      leagueId: league.id, championshipYear: 2026, squadId, contestId, place, tiedCount: 1, rankedEntryCount: 2, points: 0,
     });
     await repo.insertContestFinishes([
-      finish(counted.id, squads.eagles.id, 1, CupWeight.NORMAL),
-      finish(counted.id, squads.birdies.id, 2, CupWeight.NORMAL),
-      finish(notCounted.id, squads.eagles.id, 2, CupWeight.NOT_COUNTED),
+      finish(masters.id, squads.eagles.id, 1),
+      finish(masters.id, squads.birdies.id, 2),
+      finish(pga.id, squads.eagles.id, 2),
     ]);
 
     await expect(repo.findSquadPlaces(league.id, squads.eagles.id).then((places) => places.sort((left, right) => left - right))).resolves.toEqual([1, 2]);
@@ -175,18 +175,13 @@ describe('PrismaChampionshipRepository (#863)', () => {
     await expect(repo.findEnteredContestIds(squads.birdies.id, [quiet.id])).resolves.toEqual([]);
   });
 
-  it('answers whether the league has a counted finish in a year: not for a year of only NOT_COUNTED finishes, nor another league\'s (#1166)', async () => {
+  it('answers whether the league has a finish in a year: not for a year with none, nor another league\'s (#1166)', async () => {
     const repo = new PrismaChampionshipRepository(getAppPrisma());
     const { league, squads, contest } = await seedLeague();
     const other = await seedLeague();
     const counted = await contest('Counted', { championshipYear: 2025 });
-    const notCounted = await contest('Not counted', { cupWeight: 'NOT_COUNTED', championshipYear: 2024 });
-    const finish = (leagueId: string, squadId: string, contestId: string, championshipYear: number, weight: CupWeight) => ({
-      leagueId, championshipYear, squadId, contestId, place: 1, tiedCount: 1, rankedEntryCount: 2, weight, points: weight === CupWeight.NOT_COUNTED ? 0 : 1000,
-    });
     await repo.insertContestFinishes([
-      finish(league.id, squads.eagles.id, counted.id, 2025, CupWeight.NORMAL),
-      finish(league.id, squads.eagles.id, notCounted.id, 2024, CupWeight.NOT_COUNTED),
+      { leagueId: league.id, championshipYear: 2025, squadId: squads.eagles.id, contestId: counted.id, place: 1, tiedCount: 1, rankedEntryCount: 2, points: 1000 },
     ]);
 
     await expect(Promise.all([
@@ -197,16 +192,16 @@ describe('PrismaChampionshipRepository (#863)', () => {
     ])).resolves.toEqual([true, false, false, false]);
   });
 
-  it('counts the league\'s open and live contests that will count by their championship year, not drafts, finals or NOT_COUNTED ones', async () => {
+  it('counts the league\'s open and live contests by their championship year, every one counting, not drafts or finals', async () => {
     const repo = new PrismaChampionshipRepository(getAppPrisma());
     const { league, contest } = await seedLeague();
     await contest('Open', { status: 'OPEN' });
     await contest('Live', { status: 'ACTIVE' });
     await contest('Draft', { status: 'DRAFT' });
     await contest('Final', { status: 'COMPLETED' });
-    await contest('Fun', { status: 'ACTIVE', cupWeight: 'NOT_COUNTED' });
+    await contest('Fun', { status: 'ACTIVE' });
 
-    await expect(repo.countUnfinishedContestsByYear(league.id)).resolves.toEqual(new Map([[2026, 2]]));
+    await expect(repo.countUnfinishedContestsByYear(league.id)).resolves.toEqual(new Map([[2026, 3]]));
   });
 
   it('reads the completed contests of a championship year however late they went final, or those named, each with its sports league and year (#837, #2021)', async () => {
@@ -242,49 +237,61 @@ describe('PrismaChampionshipRepository (#863)', () => {
     expect(recent.map((row) => row.name)).toEqual(['Week 11']);
   });
 
-  it('reads the completed one-event contests with their series, event year and games counted: how many, over how many rounds, and how many send their winner on (#874, #1166)', async () => {
+  it('reads the completed contests made from a template as trophy runs: the template, the slot definitions they cover and whether each awards a trophy, and the Season and the one before it in its league however many years apart; not a contest with no template, nor another league\'s (#2024)', async () => {
     const prisma = getPrisma();
     const repo = new PrismaChampionshipRepository(getAppPrisma());
     const { league, contest } = await seedLeague();
-    // The Masters plays the fixture tour's slot (#2010), so its contest is keyed by that definition.
-    const definitionId = await fixtureTourSlotId(prisma);
-    const masters = await contest('Masters', { cupWeight: 'NOT_COUNTED', slotDefinitionId: definitionId });
-    const final = await contest('Final');
-    const week = await contest('Week');
-    await contest('Majors', { events: 2 });
+    const sport = await prisma.sport.findUniqueOrThrow({ where: { sport: Sport.GOLF }, select: { id: true, sport: true } });
+    const tour = await prisma.sportLeague.create({
+      data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Trophy Tour ${randomUUID()}` },
+    });
+    const major = await keyedSlotDefinitionId(prisma, tour.id, 'MAJOR', { name: 'Major' });
+    await prisma.sportLeagueCompetitionSlot.update({ where: { id: major }, data: { awardsTrophy: true } });
+    // The tour held no 2020 Season, so 2021's previous Season is 2019's.
+    const seasons = { 2019: await fixtureSeasonId(prisma, tour.id, 2019), 2021: await fixtureSeasonId(prisma, tour.id, 2021) };
+    const run = async (championshipYear: 2019 | 2021, contestType: ContestType, withTemplate = true) => {
+      const event = await prisma.sportEvent.create({
+        data: { ...(await freshEventEdition(prisma, { sportLeagueId: tour.id, championshipYear })), name: `Major ${String(championshipYear)} ${randomUUID()}`, startDate: new Date(`${String(championshipYear)}-04-09T12:00:00.000Z`) },
+      });
+      await putEventInSlot(prisma, event.id, major);
+      const row = await prisma.contest.create({
+        data: { leagueId: league.id, ...(await contestOnEvents(prisma, [event.id])), name: `Major ${String(championshipYear)}`, status: 'COMPLETED', contestType, endsAt: new Date(`${String(championshipYear)}-04-14T00:00:00.000Z`) },
+      });
+      if (withTemplate) {
+        const templateId = await contestTemplateId(prisma, row.id);
+        await prisma.contestConfiguration.create({ data: { contestId: row.id, templateId, scoringConfigurationId: await templateScoringConfigurationId(prisma, templateId) } });
+      }
+      return { ...row, event };
+    };
+    const first = await run(2019, ContestType.TIERED);
+    const second = await run(2021, ContestType.TIERED);
+    await run(2021, ContestType.TIERED, false);
     await contest('Live', { status: 'ACTIVE' });
-    const round = async (eventId: string, roundNumber: number) => prisma.sportEventRound.create({ data: { sportEventId: eventId, sportEventSlotId: await oneEventSlotId(prisma, eventId), roundNumber, scheduledDate: new Date('2026-04-09T12:00:00.000Z') } });
-    const game = (eventId: string, matchNumber: number, roundId: string, advancesToMatchId: string | null = null) => prisma.sportEventRoundMatch.create({
-      data: { sportEventId: eventId, sportEventRoundId: roundId, matchNumber, advancesToMatchId, advancesToSideNumber: advancesToMatchId === null ? null : 2 },
-    });
-    const finalEventId = expectDefined(final.sportEventIds[0]);
-    const [semis, decider] = [await round(finalEventId, 1), await round(finalEventId, 2)];
-    const last = await game(finalEventId, 3, decider.id);
-    await game(finalEventId, 1, semis.id, last.id);
-    const weekEventId = expectDefined(week.sportEventIds[0]);
-    const slate = await round(weekEventId, 1);
-    for (const matchNumber of [1, 2, 3]) await game(weekEventId, matchNumber, slate.id);
+    const template = await prisma.contestConfiguration.findUniqueOrThrow({ where: { contestId: second.id }, select: { template: { select: { id: true, name: true, coverageMode: true } } } });
 
-    const mastersEventId = expectDefined(masters.sportEventIds[0]);
+    const contests = await repo.findTrophyContests(league.id);
 
-    const contests = await repo.findSeriesContests(league.id);
-
-    const event = await prisma.sportEvent.findUniqueOrThrow({ where: { id: mastersEventId }, select: { name: true, sportLeague: { select: { name: true } } } });
-    const names = new Map([[masters.id, 'Masters'], [final.id, 'Final'], [week.id, 'Week']]);
-    expect(contests.map((row) => ({ name: names.get(row.id) ?? '', row })).sort((left, right) => left.name.localeCompare(right.name))
-      .map(({ name, row }) => [name, row.cupWeight, row.championshipYear, row.games])).toEqual([
-      ['Final', CupWeight.NORMAL, 2026, { count: 2, roundCount: 2, sendingWinnerOn: 1 }],
-      ['Masters', CupWeight.NOT_COUNTED, 2026, { count: 0, roundCount: 0, sendingWinnerOn: 0 }],
-      ['Week', CupWeight.NORMAL, 2026, { count: 3, roundCount: 1, sendingWinnerOn: 0 }],
-    ]);
-    expect(contests.find((row) => row.id === masters.id)).toMatchObject({
-      slotDefinitionIds: [definitionId],
-      eventName: event.name,
-      slotName: null,
-      sportLeagueName: event.sportLeague.name,
+    expect(contests.map((row) => row.id).sort()).toEqual([first.id, second.id].sort());
+    expect(contests.find((row) => row.id === second.id)).toEqual({
+      id: second.id,
+      templateId: template.template.id,
+      templateName: template.template.name,
+      coverageMode: template.template.coverageMode,
       contestType: ContestType.TIERED,
+      slotDefinitions: [{ id: major, name: 'Major', awardsTrophy: true }],
+      eventName: second.event.name,
+      sportLeagueId: tour.id,
+      sportLeagueName: tour.name,
+      season: { id: seasons[2021], name: '2021', championshipYear: 2021 },
+      previousSeasonId: seasons[2019],
+      completedAt: new Date('2021-04-14T00:00:00.000Z'),
     });
-    await expect(repo.findSeriesContests(randomUUID())).resolves.toEqual([]);
+    expect(contests.find((row) => row.id === first.id)).toMatchObject({ previousSeasonId: null });
+    await expect(repo.findTrophyContests(randomUUID())).resolves.toEqual([]);
+  });
+
+  it('awards no trophy for any week in the reference data: every WEEK slot definition has awardsTrophy false (#2024)', async () => {
+    await expect(getPrisma().sportLeagueCompetitionSlot.count({ where: { slotKind: 'WEEK', awardsTrophy: true } })).resolves.toBe(0);
   });
 });
 

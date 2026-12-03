@@ -35,7 +35,7 @@ async function leagueOfItsOwn() {
 /** Deletes an account that belongs to no league, as a root admin does: made inactive, then deleted. */
 async function deleteAccount(userId: string, email: string) {
   const admin = await createTestUser({ isRootAdmin: true });
-  await getPrisma().user.update({ where: { id: userId }, data: { isActive: false } });
+  await getPrisma().user.update({ where: { id: userId }, data: { status: 'INACTIVE' } });
   const deleted = await getApp().inject({ method: 'DELETE', url: `/api/v1/users/${userId}`, headers: admin.headers, payload: { email } });
   expect(deleted.statusCode).toBe(200);
 }

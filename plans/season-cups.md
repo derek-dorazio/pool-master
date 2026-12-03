@@ -1,5 +1,9 @@
 # Championships: cups, the league championship and history
 
+> **Superseded (#2024, 20d):** the cups, championship, history and perpetual trophy design is now
+> `plans/league-model-redesign.md` §9c. Section 7 (plan feature classes) is still cited by the
+> monetization and email plans and stays until those move; read the rest as history.
+
 **Tracking issues:** #841 sports league cups, #863 league championship, #837 league history,
 #872 squad page, #873 record book and Hall of Lame, #874 perpetual trophies. One plan, six tickets, each with its
 own slices (sections 8, 10, 11, 12).

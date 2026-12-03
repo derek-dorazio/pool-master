@@ -2,7 +2,7 @@
  * The league championship (#863): every counted contest of every sport, in its Season's
  * championship year (#2021). Pure, so the championship service and the pages read alike.
  */
-import { ChampionshipTile, CupWeight } from './enums';
+import { ChampionshipTile } from './enums';
 import { rankTallies, type Ranked } from './cup-points';
 import type { ContestSquadFinish } from './types';
 
@@ -48,11 +48,11 @@ export interface ChampionshipTally {
 
 /**
  * Each squad's tally from a year's finishes. Every squad in `squadIds` has one, at 0 until it
- * places; a NOT_COUNTED contest's finishes are left out.
+ * places; every finish counts (#2023).
  */
 export function tallyChampionship(
   squadIds: readonly string[],
-  finishes: readonly Pick<ContestSquadFinish, 'squadId' | 'place' | 'points' | 'weight'>[],
+  finishes: readonly Pick<ContestSquadFinish, 'squadId' | 'place' | 'points'>[],
 ): ChampionshipTally[] {
   const tallies = new Map<string, ChampionshipTally & { places: number[] }>(squadIds.map((squadId) => [squadId, {
     squadId,
@@ -65,7 +65,7 @@ export function tallyChampionship(
   }]));
   for (const finish of finishes) {
     const tally = tallies.get(finish.squadId);
-    if (!tally || finish.weight === CupWeight.NOT_COUNTED) continue;
+    if (!tally) continue;
     tally.points += finish.points;
     tally.played += 1;
     tally.places.push(finish.place);

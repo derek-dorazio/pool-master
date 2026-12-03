@@ -88,6 +88,8 @@ export const createContestFormSchema = z.object({
   sportEventId: z.string().min(1, 'Choose an event for the contest.'),
   /** The game a squares contest is played on (#711); empty for every other format. */
   sportEventRoundMatchGameId: z.string(),
+  /** The Season slot the chosen offering starts at (#2020), when its setup can start at more than one; empty for the first. */
+  startingSlotId: z.string(),
   upsetBonusPerSeed: z.string(),
 });
 

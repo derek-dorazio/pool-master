@@ -1,13 +1,15 @@
 import { useState, type ReactNode } from 'react';
-import { deleteUser, disableUser, enableUser, resetUserPassword, type CustomerUserDto } from '@/lib/api';
+import { enumLabel } from '@poolmaster/shared/display-strings';
+import { UserStatus } from '@poolmaster/shared/domain';
+import { deleteUser, resetUserPassword, setUserStatus, type CustomerUserDto } from '@/lib/api';
 import { MY_ACCOUNT_PATH } from '@/features/account/user-routing';
-import { Button, ConfirmDialog, Input, LinkButton, showToast, Text, type DetailAction } from '@/features/shared/ui';
+import { Button, ConfirmDialog, HelpTip, Input, LinkButton, Select, showToast, Text, type DetailAction } from '@/features/shared/ui';
 import { ApiError, extractErrorMessage, throwApiError } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { customerUserName } from './customer-user-facts';
 
-type ConfirmKind = 'reset-password' | 'lifecycle' | 'delete';
+type ConfirmKind = 'reset-password' | 'status' | 'delete';
 
 const TEST_ID = 'root-admin-customer-user-dialog';
 
@@ -22,10 +24,23 @@ export function deleteConfirmationMatches(typed: string, email: string): boolean
   return typed.trim().toLowerCase() === email.toLowerCase();
 }
 
+/** What setting each status does to the account, as the confirm dialog says it (#2415). */
+function statusChangeDescription(status: UserStatus): string {
+  switch (status) {
+    case UserStatus.ACTIVE:
+      return 'Restores normal sign-in and the account\'s place in its leagues.';
+    case UserStatus.INACTIVE:
+      return 'Signs the person out everywhere and hides the account from its leagues. They can sign in and come back on their own.';
+    case UserStatus.SUSPENDED:
+      return 'Signs the person out everywhere and locks them out: sign-in is refused until a root admin sets the account back.';
+  }
+}
+
 /**
- * The user dialog's Actions (#1883): Reset password, Deactivate or Reactivate, and Delete, each
- * behind its own confirm dialog. Delete is enabled only on an inactive account and asks for the
- * account's email. A root admin's own row has none of these; it links to My account instead.
+ * The user dialog's Actions (#1883): Reset password, Status, and Delete, each behind its own
+ * confirm dialog. Status picks Active, Inactive or Suspended (#2415). Delete is enabled only on an
+ * account that is not active and asks for the account's email. A root admin's own row has none of
+ * these; it links to My account instead.
  */
 export function useCustomerUserActions({
   isSelf,
@@ -40,7 +55,8 @@ export function useCustomerUserActions({
   const [typedEmail, setTypedEmail] = useState('');
   const [temporaryPassword, setTemporaryPassword] = useState<string | null>(null);
   const name = customerUserName(user);
-  const isInactive = !user.isActive;
+  const [nextStatus, setNextStatus] = useState<UserStatus>(user.status);
+  const isActive = user.status === UserStatus.ACTIVE;
   const invalidates = [QueryKeys.rootAdmin.users, QueryKeys.users.detail(user.id)];
 
   const resetPasswordMutation = useInvalidatingMutation({
@@ -58,19 +74,18 @@ export function useCustomerUserActions({
     invalidates: [],
   });
 
-  const lifecycleMutation = useInvalidatingMutation({
-    mutationFn: async () => {
+  const statusMutation = useInvalidatingMutation({
+    mutationFn: async (status: UserStatus) => {
       // The SDK resolves a refusal rather than throwing, so the response is checked: a refused
       // change (the last root admin) must keep the dialog open with its reason.
-      const response = user.isActive
-        ? await disableUser({ path: { userId: user.id } })
-        : await enableUser({ path: { userId: user.id } });
+      const response = await setUserStatus({ path: { userId: user.id }, body: { status } });
       if (!response.data?.user) {
-        throwApiError(response.error, 'Account lifecycle response is missing the updated user.');
+        throwApiError(response.error, 'Status response is missing the updated user.');
       }
+      return response.data.user.status;
     },
-    onSuccess: () => {
-      showToast({ title: isInactive ? `Reactivated ${name}` : `Deactivated ${name}`, tone: 'success' });
+    onSuccess: (status) => {
+      showToast({ title: `${name} is now ${enumLabel('UserStatus', status)}`, tone: 'success' });
       setConfirming(null);
     },
     invalidates,
@@ -95,7 +110,7 @@ export function useCustomerUserActions({
   function open(kind: ConfirmKind) {
     setTypedEmail('');
     resetPasswordMutation.reset();
-    lifecycleMutation.reset();
+    statusMutation.reset();
     deleteMutation.reset();
     setConfirming(kind);
   }
@@ -103,6 +118,12 @@ export function useCustomerUserActions({
   function close() {
     setConfirming(null);
     setTypedEmail('');
+    setNextStatus(user.status);
+  }
+
+  function pickStatus(status: UserStatus) {
+    setNextStatus(status);
+    open('status');
   }
 
   if (isSelf) {
@@ -123,8 +144,6 @@ export function useCustomerUserActions({
     };
   }
 
-  const lifecycleLabel = isInactive ? 'Reactivate' : 'Deactivate';
-
   const actions: DetailAction[] = [
     {
       id: 'reset-password',
@@ -138,31 +157,39 @@ export function useCustomerUserActions({
       testId: `${TEST_ID}-action-reset-password`,
     },
     {
-      id: 'lifecycle',
-      name: lifecycleLabel,
-      description: isInactive
-        ? 'Restores sign-in and the account\'s place in its leagues.'
-        : 'Signs the user out everywhere and blocks sign-in until the account is reactivated.',
-      control: (
-        <Button
-          data-testid={`${TEST_ID}-open-lifecycle`}
-          onClick={() => open('lifecycle')}
-          size="sm"
-          variant={isInactive ? 'primary' : 'danger'}
-        >
-          {lifecycleLabel}
-        </Button>
+      id: 'status',
+      name: (
+        <span className="inline-flex items-center gap-1">
+          Status
+          <HelpTip label="About account status" testId={`${TEST_ID}-status-help`}>
+            Inactive: the person left the site and can come back on their own. Suspended: locked out until a
+            root admin sets the account back.
+          </HelpTip>
+        </span>
       ),
-      testId: `${TEST_ID}-action-lifecycle`,
+      description: 'Active, Inactive or Suspended. Leaving Active signs the person out everywhere.',
+      control: (
+        <Select
+          aria-label="Account status"
+          data-testid={`${TEST_ID}-status-select`}
+          onChange={(event) => pickStatus(event.target.value as UserStatus)}
+          value={user.status}
+        >
+          {Object.values(UserStatus).map((status) => (
+            <option key={status} value={status}>{enumLabel('UserStatus', status)}</option>
+          ))}
+        </Select>
+      ),
+      testId: `${TEST_ID}-action-status`,
     },
     {
       id: 'delete',
       name: 'Delete',
-      description: isInactive
-        ? 'Removes the account permanently.'
-        : 'Deactivate the account first; only an inactive account can be deleted.',
+      description: isActive
+        ? 'Set the account Inactive or Suspended first; an active account cannot be deleted.'
+        : 'Removes the account permanently.',
       control: (
-        <Button data-testid={`${TEST_ID}-open-delete`} disabled={!isInactive} onClick={() => open('delete')} size="sm" variant="danger">
+        <Button data-testid={`${TEST_ID}-open-delete`} disabled={isActive} onClick={() => open('delete')} size="sm" variant="danger">
           Delete
         </Button>
       ),
@@ -188,21 +215,19 @@ export function useCustomerUserActions({
         tone="danger"
       />
       <ConfirmDialog
-        confirmLabel={lifecycleLabel}
-        confirmTestId={`${TEST_ID}-submit-lifecycle`}
-        description={isInactive
-          ? 'Reactivating restores normal sign-in and account usage immediately.'
-          : 'Deactivating signs the user out everywhere and blocks sign-in until the account is reactivated.'}
-        error={lifecycleMutation.isError ? adminError(lifecycleMutation.error, 'We could not change this account.') : null}
-        isPending={lifecycleMutation.isPending}
+        confirmLabel={`Set ${enumLabel('UserStatus', nextStatus)}`}
+        confirmTestId={`${TEST_ID}-submit-status`}
+        description={statusChangeDescription(nextStatus)}
+        error={statusMutation.isError ? adminError(statusMutation.error, 'We could not change this account.') : null}
+        isPending={statusMutation.isPending}
         onCancel={close}
-        onConfirm={() => lifecycleMutation.mutate()}
+        onConfirm={() => statusMutation.mutate(nextStatus)}
         onOpenChange={(next) => (next ? undefined : close())}
-        open={confirming === 'lifecycle'}
-        pendingLabel={isInactive ? 'Reactivating...' : 'Deactivating...'}
-        testId={`${TEST_ID}-lifecycle`}
-        title={`${lifecycleLabel} ${name}?`}
-        tone={isInactive ? 'default' : 'danger'}
+        open={confirming === 'status'}
+        pendingLabel="Saving..."
+        testId={`${TEST_ID}-status-confirm`}
+        title={`Set ${name} to ${enumLabel('UserStatus', nextStatus)}?`}
+        tone={nextStatus === UserStatus.ACTIVE ? 'default' : 'danger'}
       />
       <ConfirmDialog
         confirmLabel="Delete account"

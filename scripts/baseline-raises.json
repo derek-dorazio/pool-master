@@ -2210,6 +2210,18 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "suggestContestName",
+      "now": 0,
+      "reason": "retired by #2020 (19.3b)"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "isWeekEvent",
+      "now": 0,
+      "reason": "retired by #2020 (19.4)"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "AGAINST_THE_SPREAD_HINT",
       "now": 0,
       "reason": "retired by #2018"
@@ -2459,6 +2471,108 @@
       "key": "playInGames",
       "now": 0,
       "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "cupWeight",
+      "now": 0,
+      "reason": "retired by #2023"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CUP_WEIGHT_COPY",
+      "now": 0,
+      "reason": "retired by #2023"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CUP_WEIGHT_LABELS",
+      "now": 0,
+      "reason": "retired by #2023"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SetContestCupWeightRequest",
+      "now": 0,
+      "reason": "retired by #2023"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "setContestCupWeight",
+      "now": 0,
+      "reason": "retired by #2023"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "EditContestCupWeightPage",
+      "now": 0,
+      "reason": "retired by #2023"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "buildLeagueAdminContestCupWeightPath",
+      "now": 0,
+      "reason": "retired by #2023"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "isWeekOfGames",
+      "now": 0,
+      "reason": "retired by #2024"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PERPETUAL_TROPHY_MIN_YEARS",
+      "now": 0,
+      "reason": "retired by #2024"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "trophyId",
+      "now": 0,
+      "reason": "retired by #2024"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "perpetualTrophyName",
+      "now": 0,
+      "reason": "retired by #2024"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SeriesContest",
+      "now": 0,
+      "reason": "retired by #2024"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findSeriesContests",
+      "now": 0,
+      "reason": "retired by #2024"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "squaresScoreByPeriod",
+      "now": 0,
+      "reason": "retired by #2019"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SquaresScoreByPeriod",
+      "now": 0,
+      "reason": "retired by #2019"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SquaresPeriodScoreLine",
+      "now": 0,
+      "reason": "retired by #2019"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "regulationPeriodScores",
+      "now": 0,
+      "reason": "retired by #2019"
     }
   ]
 }

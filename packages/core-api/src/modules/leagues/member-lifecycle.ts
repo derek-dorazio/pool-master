@@ -21,7 +21,7 @@ interface InactivateLeagueMemberUnitInput {
  * Ends a user's membership of a league, and their squad membership within it.
  *
  * **It does not touch the user's account (#218).** This used to check whether the league being
- * left was the user's last one and, if so, set `user.isActive = false` and revoke every refresh
+ * left was the user's last one and, if so, set the account inactive and revoke every refresh
  * token they held. That let a *relationship* ending mutate the *object's* lifecycle, which is the
  * category error this epic exists to undo — and it made the intended recovery path impossible:
  * `login` refuses an inactive account, accepting an invitation requires a session, and only a

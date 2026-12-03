@@ -84,6 +84,11 @@ export const QueryKeys = {
     list: (filters: { sportLeagueId?: QueryKeyId; slotDefinitionIds?: readonly QueryKeyId[]; active?: boolean }) =>
       ['poolmaster', 'contest-config-templates', filters] as const,
   },
+  /** A league's offerings (#2020): what its commissioners can make a contest of now or later. */
+  contestOfferings: {
+    all: ['poolmaster', 'contest-offerings'] as const,
+    byLeague: (leagueId: QueryKeyId) => ['poolmaster', 'contest-offerings', leagueId] as const,
+  },
   contestEntries: {
     all: ['poolmaster', 'contest-entries'] as const,
     byContest: (contestId: QueryKeyId) => ['poolmaster', 'contest-entries', contestId] as const,

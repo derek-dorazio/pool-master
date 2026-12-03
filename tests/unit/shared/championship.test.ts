@@ -3,26 +3,25 @@
  */
 import {
   ChampionshipTile,
-  CupWeight,
   championshipTiles,
   medalsOf,
   rankChampionshipTallies,
   tallyChampionship,
 } from '@poolmaster/shared/domain';
 
-const finish = (squadId: string, place: number, points: number, weight: CupWeight = CupWeight.NORMAL) => ({ squadId, place, points, weight });
+const finish = (squadId: string, place: number, points: number) => ({ squadId, place, points });
 
 describe('championship rules (#863)', () => {
-  it('tallies points, the finish matrix, podiums, medals with top tens, and contests played, leaving out NOT_COUNTED finishes and giving an unplaced squad a row at 0', () => {
+  it('tallies points, the finish matrix, podiums, medals with top tens, and contests played over every finish, giving an unplaced squad a row at 0', () => {
     const tallies = tallyChampionship(['eagles', 'birdies'], [
       finish('eagles', 1, 1000),
       finish('eagles', 3, 650),
       finish('eagles', 12, 230),
-      finish('eagles', 1, 1000, CupWeight.NOT_COUNTED),
+      finish('eagles', 1, 1000),
     ]);
 
     expect(tallies).toEqual([
-      { squadId: 'eagles', points: 1880, finishes: [1, 0, 1, 0, 0, 0, 0, 0, 0, 0], podiums: 2, medals: { firsts: 1, seconds: 0, thirds: 1, topTens: 2 }, played: 3 },
+      { squadId: 'eagles', points: 2880, finishes: [2, 0, 1, 0, 0, 0, 0, 0, 0, 0], podiums: 3, medals: { firsts: 2, seconds: 0, thirds: 1, topTens: 3 }, played: 4 },
       { squadId: 'birdies', points: 0, finishes: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], podiums: 0, medals: { firsts: 0, seconds: 0, thirds: 0, topTens: 0 }, played: 0 },
     ]);
   });
@@ -68,10 +67,10 @@ describe('medalsOf (#2022)', () => {
     expect(medalsOf([])).toEqual({ firsts: 0, seconds: 0, thirds: 0, topTens: 0 });
   });
   it('gives each squad of a mixed tally medals that agree with its finish matrix: 1sts, 2nds and 3rds as its first three columns, top tens as the matrix total', () => {
-    const finish = (squadId: string, place: number, weight: CupWeight = CupWeight.NORMAL) => ({ squadId, place, points: 100, weight });
+    const finish = (squadId: string, place: number) => ({ squadId, place, points: 100 });
     const tallies = tallyChampionship(['a', 'b', 'c'], [
       finish('a', 1), finish('a', 1), finish('a', 2), finish('a', 3), finish('a', 10), finish('a', 11),
-      finish('b', 2), finish('b', 3), finish('b', 3), finish('b', 1, CupWeight.NOT_COUNTED),
+      finish('b', 2), finish('b', 3), finish('b', 3), finish('b', 1),
       finish('c', 14),
     ]);
 

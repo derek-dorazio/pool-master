@@ -3,8 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { ContestType } from '@poolmaster/shared/domain';
 import {
   deleteUser,
-  disableUser,
-  enableUser,
+  setUserStatus,
   getIngestionSchedule,
   getProviderSyncRun,
   submitEventSync,
@@ -210,7 +209,7 @@ describe('SDK Functional: Root Admin', () => {
     expect(refreshTokens.every((token) => token.revokedAt instanceof Date)).toBe(true);
   });
 
-  it('allows a root admin to reset another user password and delete an inactive account', async () => {
+  it('allows a root admin to reset another user password, suspend and restore the account, and delete it once inactive', async () => {
     const rootAdmin = await buildRegisteredUser({
       displayName: 'Root Admin Password Reset',
     });
@@ -239,30 +238,35 @@ describe('SDK Functional: Root Admin', () => {
     });
     expect(reloginResponse.data?.user.id).toBe(targetUser.userId);
 
-    const disableResponse = await disableUser({
+    // #2415 — a root admin sets another account's status: suspended refuses its sign-in, and
+    // back to Active restores it.
+    const suspendResponse = await setUserStatus({
       client: rootAdmin.client,
-      path: {
-        userId: targetUser.userId,
-      },
+      path: { userId: targetUser.userId },
+      body: { status: 'SUSPENDED' },
     });
-    // #202 step 3.4 — 200 with the user, not 204. The admin half used to return no content
-    // while the self-service half returned the account; one operation, one response shape.
-    expect(disableResponse.response?.status).toBe(200);
-    expect(disableResponse.data?.user.isActive).toBe(false);
+    expect(suspendResponse.response?.status).toBe(200);
+    expect(suspendResponse.data?.user.status).toBe('SUSPENDED');
+    const suspendedLogin = await loginUser({
+      client: getSdkClient(),
+      body: { identifier: targetUser.username, password: resetResponse.data?.temporaryPassword ?? '' },
+    });
+    expect(suspendedLogin.response?.status).toBe(403);
 
-    const enableResponse = await enableUser({
+    const activeResponse = await setUserStatus({
       client: rootAdmin.client,
-      path: {
-        userId: targetUser.userId,
-      },
+      path: { userId: targetUser.userId },
+      body: { status: 'ACTIVE' },
     });
-    expect(enableResponse.response?.status).toBe(200);
-    expect(enableResponse.data?.user.isActive).toBe(true);
+    expect(activeResponse.response?.status).toBe(200);
+    expect(activeResponse.data?.user.status).toBe('ACTIVE');
 
-    await getFunctionalPrisma().user.update({
-      where: { id: targetUser.userId },
-      data: { isActive: false },
+    const inactiveResponse = await setUserStatus({
+      client: rootAdmin.client,
+      path: { userId: targetUser.userId },
+      body: { status: 'INACTIVE' },
     });
+    expect(inactiveResponse.data?.user.status).toBe('INACTIVE');
 
     const deleteResponse = await deleteUser({
       client: rootAdmin.client,
@@ -517,7 +521,7 @@ describe('SDK Functional: Root Admin', () => {
     }
   });
 
-  it("lists templates by the slot definitions they cover, refuses a bracket on a week or ALL_LISTED across two competitions' slots, and moves a default by unsetting the old one (#2010, #2153)", async () => {
+  it("lists templates by the slot definitions they cover, with no bracket or squares on a week, refuses a bracket on a week or ALL_LISTED across two competitions' slots, and moves a default by unsetting the old one (#2010, #2153)", async () => {
     const user = await buildRegisteredUser({ displayName: 'Root Admin Template Coverage User' });
     await promoteToRootAdmin(user);
     const prisma = getFunctionalPrisma();
@@ -529,8 +533,9 @@ describe('SDK Functional: Root Admin', () => {
 
     const onWeek = await listContestConfigTemplates({ client: user.client, query: { sportLeagueId: nfl.id, slotDefinitionIds: [week.id] } });
     const keys = onWeek.data?.templates.map((template) => template.templateKey) ?? [];
-    expect(keys).toEqual(expect.arrayContaining(['nfl-pick-em-straight-up', 'nfl-survivor', 'nfl-squares']));
-    expect(keys.filter((key) => key.startsWith('nfl-bracket'))).toEqual([]);
+    expect(keys).toEqual(expect.arrayContaining(['nfl-pick-em-straight-up', 'nfl-survivor']));
+    // Squares are played on single postseason games, never on a regular-season week (#2019).
+    expect(keys.filter((key) => key.startsWith('nfl-bracket') || key === 'nfl-squares')).toEqual([]);
     expect(onWeek.data?.templates.every((template) => template.slots.some((slot) => slot.id === week.id))).toBe(true);
 
     const bracket = await templateOf('nfl-bracket-doubling');

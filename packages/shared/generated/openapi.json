@@ -183,9 +183,14 @@
             "type": "string",
             "description": "Last name shown in account and member-management surfaces."
           },
-          "isActive": {
-            "type": "boolean",
-            "description": "Whether the account is currently active for normal sign-in and product usage."
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE",
+              "SUSPENDED"
+            ],
+            "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
           },
           "isRootAdmin": {
             "type": "boolean",
@@ -237,7 +242,7 @@
           "username",
           "firstName",
           "lastName",
-          "isActive",
+          "status",
           "isRootAdmin"
         ],
         "additionalProperties": false,
@@ -269,9 +274,14 @@
                 "type": "string",
                 "description": "Last name shown in account and member-management surfaces."
               },
-              "isActive": {
-                "type": "boolean",
-                "description": "Whether the account is currently active for normal sign-in and product usage."
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "INACTIVE",
+                  "SUSPENDED"
+                ],
+                "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
               },
               "isRootAdmin": {
                 "type": "boolean",
@@ -323,7 +333,7 @@
               "username",
               "firstName",
               "lastName",
-              "isActive",
+              "status",
               "isRootAdmin"
             ],
             "additionalProperties": false,
@@ -528,6 +538,34 @@
         ],
         "additionalProperties": false,
         "description": "Root-admin role-change payload."
+      },
+      "SetUserStatusRequest": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE",
+              "SUSPENDED"
+            ],
+            "description": "The status the account should have after the change. Root admin only."
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "additionalProperties": false,
+        "description": "Root-admin status-change payload."
+      },
+      "UserStatus": {
+        "type": "string",
+        "enum": [
+          "ACTIVE",
+          "INACTIVE",
+          "SUSPENDED"
+        ],
+        "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
       },
       "RevokeUserSessionsResponse": {
         "type": "object",
@@ -783,9 +821,14 @@
                 "type": "string",
                 "description": "Last name shown in account and member-management surfaces."
               },
-              "isActive": {
-                "type": "boolean",
-                "description": "Whether the account is currently active for normal sign-in and product usage."
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "INACTIVE",
+                  "SUSPENDED"
+                ],
+                "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
               },
               "isRootAdmin": {
                 "type": "boolean",
@@ -837,7 +880,7 @@
               "username",
               "firstName",
               "lastName",
-              "isActive",
+              "status",
               "isRootAdmin"
             ],
             "additionalProperties": false,
@@ -4066,9 +4109,14 @@
                 "type": "string",
                 "description": "Last name shown in account and member-management surfaces."
               },
-              "isActive": {
-                "type": "boolean",
-                "description": "Whether the account is currently active for normal sign-in and product usage."
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "INACTIVE",
+                  "SUSPENDED"
+                ],
+                "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
               },
               "isRootAdmin": {
                 "type": "boolean",
@@ -4120,7 +4168,7 @@
               "username",
               "firstName",
               "lastName",
-              "isActive",
+              "status",
               "isRootAdmin"
             ],
             "additionalProperties": false,
@@ -4206,9 +4254,14 @@
                 "type": "string",
                 "description": "Last name shown in account and member-management surfaces."
               },
-              "isActive": {
-                "type": "boolean",
-                "description": "Whether the account is currently active for normal sign-in and product usage."
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "INACTIVE",
+                  "SUSPENDED"
+                ],
+                "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
               },
               "isRootAdmin": {
                 "type": "boolean",
@@ -4260,7 +4313,7 @@
               "username",
               "firstName",
               "lastName",
-              "isActive",
+              "status",
               "isRootAdmin"
             ],
             "additionalProperties": false,
@@ -4506,9 +4559,14 @@
                       "type": "string",
                       "description": "Last name shown in account and member-management surfaces."
                     },
-                    "isActive": {
-                      "type": "boolean",
-                      "description": "Whether the account is currently active for normal sign-in and product usage."
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ACTIVE",
+                        "INACTIVE",
+                        "SUSPENDED"
+                      ],
+                      "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                     },
                     "isRootAdmin": {
                       "type": "boolean",
@@ -4560,7 +4618,7 @@
                     "username",
                     "firstName",
                     "lastName",
-                    "isActive",
+                    "status",
                     "isRootAdmin"
                   ],
                   "additionalProperties": false,
@@ -4827,9 +4885,14 @@
                           "type": "string",
                           "description": "Last name shown in account and member-management surfaces."
                         },
-                        "isActive": {
-                          "type": "boolean",
-                          "description": "Whether the account is currently active for normal sign-in and product usage."
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "ACTIVE",
+                            "INACTIVE",
+                            "SUSPENDED"
+                          ],
+                          "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                         },
                         "isRootAdmin": {
                           "type": "boolean",
@@ -4881,7 +4944,7 @@
                         "username",
                         "firstName",
                         "lastName",
-                        "isActive",
+                        "status",
                         "isRootAdmin"
                       ],
                       "additionalProperties": false,
@@ -5157,9 +5220,14 @@
                             "type": "string",
                             "description": "Last name shown in account and member-management surfaces."
                           },
-                          "isActive": {
-                            "type": "boolean",
-                            "description": "Whether the account is currently active for normal sign-in and product usage."
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "ACTIVE",
+                              "INACTIVE",
+                              "SUSPENDED"
+                            ],
+                            "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                           },
                           "isRootAdmin": {
                             "type": "boolean",
@@ -5211,7 +5279,7 @@
                           "username",
                           "firstName",
                           "lastName",
-                          "isActive",
+                          "status",
                           "isRootAdmin"
                         ],
                         "additionalProperties": false,
@@ -5339,9 +5407,14 @@
                     "type": "string",
                     "description": "Last name shown in account and member-management surfaces."
                   },
-                  "isActive": {
-                    "type": "boolean",
-                    "description": "Whether the account is currently active for normal sign-in and product usage."
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "INACTIVE",
+                      "SUSPENDED"
+                    ],
+                    "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                   },
                   "isRootAdmin": {
                     "type": "boolean",
@@ -5393,7 +5466,7 @@
                   "username",
                   "firstName",
                   "lastName",
-                  "isActive",
+                  "status",
                   "isRootAdmin"
                 ],
                 "additionalProperties": false,
@@ -6345,9 +6418,14 @@
                 "type": "string",
                 "description": "Last name shown in account and member-management surfaces."
               },
-              "isActive": {
-                "type": "boolean",
-                "description": "Whether the account is currently active for normal sign-in and product usage."
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "INACTIVE",
+                  "SUSPENDED"
+                ],
+                "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
               },
               "isRootAdmin": {
                 "type": "boolean",
@@ -6399,7 +6477,7 @@
               "username",
               "firstName",
               "lastName",
-              "isActive",
+              "status",
               "isRootAdmin"
             ],
             "additionalProperties": false,
@@ -6446,6 +6524,16 @@
         ],
         "description": "Why an email was not sent: EMAIL_DISABLED email is switched off, TEMPLATE_DISABLED this kind of email is switched off, NOT_ALLOWED_IN_ENVIRONMENT the address may not be emailed here, SUPPRESSED the address bounced for good or marked an earlier email as spam, OPTED_OUT the recipient turned this kind of email off, NOT_IN_PLAN the league's plan does not include this email."
       },
+      "InvitationState": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "ACCEPTED",
+          "EXPIRED",
+          "REVOKED"
+        ],
+        "description": "Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock."
+      },
       "LeagueInvitationDto": {
         "type": "object",
         "properties": {
@@ -6484,7 +6572,7 @@
               "EXPIRED",
               "REVOKED"
             ],
-            "description": "Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED."
+            "description": "Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock."
           },
           "maxUses": {
             "type": "integer",
@@ -6608,7 +6696,7 @@
                   "EXPIRED",
                   "REVOKED"
                 ],
-                "description": "Current invitation lifecycle state."
+                "description": "Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock."
               },
               "league": {
                 "type": "object",
@@ -7202,9 +7290,14 @@
                     "type": "string",
                     "description": "Last name shown in account and member-management surfaces."
                   },
-                  "isActive": {
-                    "type": "boolean",
-                    "description": "Whether the account is currently active for normal sign-in and product usage."
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "INACTIVE",
+                      "SUSPENDED"
+                    ],
+                    "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                   },
                   "isRootAdmin": {
                     "type": "boolean",
@@ -7256,7 +7349,7 @@
                   "username",
                   "firstName",
                   "lastName",
-                  "isActive",
+                  "status",
                   "isRootAdmin"
                 ],
                 "additionalProperties": false,
@@ -7322,9 +7415,14 @@
                     "type": "string",
                     "description": "Last name shown in account and member-management surfaces."
                   },
-                  "isActive": {
-                    "type": "boolean",
-                    "description": "Whether the account is currently active for normal sign-in and product usage."
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "INACTIVE",
+                      "SUSPENDED"
+                    ],
+                    "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                   },
                   "isRootAdmin": {
                     "type": "boolean",
@@ -7376,7 +7474,7 @@
                   "username",
                   "firstName",
                   "lastName",
-                  "isActive",
+                  "status",
                   "isRootAdmin"
                 ],
                 "additionalProperties": false,
@@ -7753,9 +7851,14 @@
                       "type": "string",
                       "description": "Last name shown in account and member-management surfaces."
                     },
-                    "isActive": {
-                      "type": "boolean",
-                      "description": "Whether the account is currently active for normal sign-in and product usage."
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ACTIVE",
+                        "INACTIVE",
+                        "SUSPENDED"
+                      ],
+                      "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                     },
                     "isRootAdmin": {
                       "type": "boolean",
@@ -7807,7 +7910,7 @@
                     "username",
                     "firstName",
                     "lastName",
-                    "isActive",
+                    "status",
                     "isRootAdmin"
                   ],
                   "additionalProperties": false,
@@ -7912,9 +8015,14 @@
                       "type": "string",
                       "description": "Last name shown in account and member-management surfaces."
                     },
-                    "isActive": {
-                      "type": "boolean",
-                      "description": "Whether the account is currently active for normal sign-in and product usage."
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ACTIVE",
+                        "INACTIVE",
+                        "SUSPENDED"
+                      ],
+                      "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                     },
                     "isRootAdmin": {
                       "type": "boolean",
@@ -7966,7 +8074,7 @@
                     "username",
                     "firstName",
                     "lastName",
-                    "isActive",
+                    "status",
                     "isRootAdmin"
                   ],
                   "additionalProperties": false,
@@ -8067,9 +8175,14 @@
                     "type": "string",
                     "description": "Last name shown in account and member-management surfaces."
                   },
-                  "isActive": {
-                    "type": "boolean",
-                    "description": "Whether the account is currently active for normal sign-in and product usage."
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "INACTIVE",
+                      "SUSPENDED"
+                    ],
+                    "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
                   },
                   "isRootAdmin": {
                     "type": "boolean",
@@ -8121,7 +8234,7 @@
                   "username",
                   "firstName",
                   "lastName",
-                  "isActive",
+                  "status",
                   "isRootAdmin"
                 ],
                 "additionalProperties": false,
@@ -8192,7 +8305,7 @@
                     "EXPIRED",
                     "REVOKED"
                   ],
-                  "description": "Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED."
+                  "description": "Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock."
                 },
                 "maxUses": {
                   "type": "integer",
@@ -8364,7 +8477,7 @@
                   "EXPIRED",
                   "REVOKED"
                 ],
-                "description": "Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED."
+                "description": "Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock."
               },
               "maxUses": {
                 "type": "integer",
@@ -8520,7 +8633,7 @@
                     "EXPIRED",
                     "REVOKED"
                   ],
-                  "description": "Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED."
+                  "description": "Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock."
                 },
                 "maxUses": {
                   "type": "integer",
@@ -8626,7 +8739,7 @@
               "additionalProperties": false,
               "description": "Invitation record returned from commissioner invite-management APIs."
             },
-            "description": "The league's outstanding invitations, newest first: every PENDING invitation (email invites not yet accepted, join links not yet cancelled or used up), plus email invites that went EXPIRED without being accepted. An email invite past its expiresAt stays listed until it is accepted or cancelled; Resend Invite renews it."
+            "description": "The league's outstanding invitations, newest first: every invitation not yet accepted, cancelled or used up, email invite or join link. One past its expiresAt is listed with status EXPIRED until it is accepted or cancelled; Resend Invite renews an email invite."
           }
         },
         "required": [
@@ -8676,7 +8789,7 @@
                   "EXPIRED",
                   "REVOKED"
                 ],
-                "description": "Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED."
+                "description": "Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock."
               },
               "maxUses": {
                 "type": "integer",
@@ -8990,7 +9103,8 @@
               "ACCEPTED",
               "EXPIRED",
               "REVOKED"
-            ]
+            ],
+            "description": "Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock."
           },
           "invitedBy": {
             "description": "Who sent it; null once that account is deleted.",
@@ -9211,7 +9325,8 @@
                   "ACCEPTED",
                   "EXPIRED",
                   "REVOKED"
-                ]
+                ],
+                "description": "Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock."
               },
               "invitedBy": {
                 "description": "Who sent it; null once that account is deleted.",
@@ -9441,7 +9556,8 @@
                     "ACCEPTED",
                     "EXPIRED",
                     "REVOKED"
-                  ]
+                  ],
+                  "description": "Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock."
                 },
                 "invitedBy": {
                   "description": "Who sent it; null once that account is deleted.",
@@ -9654,7 +9770,8 @@
                   "ACCEPTED",
                   "EXPIRED",
                   "REVOKED"
-                ]
+                ],
+                "description": "Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock."
               },
               "league": {
                 "type": "object",
@@ -10456,6 +10573,11 @@
       "SportEventRoundMatchGameDto": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Game's own id: what a squares contest is played on, and what its board names (#2019)."
+          },
           "gameNumber": {
             "type": "integer",
             "minimum": 1,
@@ -10575,6 +10697,7 @@
           }
         },
         "required": [
+          "id",
           "gameNumber",
           "status",
           "isFinal",
@@ -11040,6 +11163,11 @@
             "items": {
               "type": "object",
               "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The Game's own id: what a squares contest is played on, and what its board names (#2019)."
+                },
                 "gameNumber": {
                   "type": "integer",
                   "minimum": 1,
@@ -11159,6 +11287,7 @@
                 }
               },
               "required": [
+                "id",
                 "gameNumber",
                 "status",
                 "isFinal",
@@ -11463,6 +11592,11 @@
                   "items": {
                     "type": "object",
                     "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The Game's own id: what a squares contest is played on, and what its board names (#2019)."
+                      },
                       "gameNumber": {
                         "type": "integer",
                         "minimum": 1,
@@ -11582,6 +11716,7 @@
                       }
                     },
                     "required": [
+                      "id",
                       "gameNumber",
                       "status",
                       "isFinal",
@@ -11893,6 +12028,11 @@
                 "items": {
                   "type": "object",
                   "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The Game's own id: what a squares contest is played on, and what its board names (#2019)."
+                    },
                     "gameNumber": {
                       "type": "integer",
                       "minimum": 1,
@@ -12012,6 +12152,7 @@
                     }
                   },
                   "required": [
+                    "id",
                     "gameNumber",
                     "status",
                     "isFinal",
@@ -12340,6 +12481,11 @@
                 "items": {
                   "type": "object",
                   "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The Game's own id: what a squares contest is played on, and what its board names (#2019)."
+                    },
                     "gameNumber": {
                       "type": "integer",
                       "minimum": 1,
@@ -12459,6 +12605,7 @@
                     }
                   },
                   "required": [
+                    "id",
                     "gameNumber",
                     "status",
                     "isFinal",
@@ -12795,6 +12942,11 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "The Game's own id: what a squares contest is played on, and what its board names (#2019)."
+                          },
                           "gameNumber": {
                             "type": "integer",
                             "minimum": 1,
@@ -12914,6 +13066,7 @@
                           }
                         },
                         "required": [
+                          "id",
                           "gameNumber",
                           "status",
                           "isFinal",
@@ -32684,6 +32837,49 @@
           }
         ]
       },
+      "ContestOfferingTeamDto": {
+        "type": "object",
+        "properties": {
+          "participantId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The team (ParticipantDto.id)."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          }
+        },
+        "required": [
+          "participantId",
+          "name"
+        ],
+        "additionalProperties": false,
+        "description": "A team seated in an offering's games."
+      },
+      "ContestOfferingEventDto": {
+        "type": "object",
+        "properties": {
+          "sportEventId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The event (SportEventDto.id) an offering is made on."
+          },
+          "nextSlotName": {
+            "description": "The name of its next slot still to start (\"Divisional round\"); null when none is ahead.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "sportEventId",
+          "nextSlotName"
+        ],
+        "additionalProperties": false,
+        "description": "An event the offerings are made on, as its card reads it."
+      },
       "ContestOfferingDto": {
         "type": "object",
         "properties": {
@@ -32991,6 +33187,30 @@
               }
             ],
             "description": "The template's scoring, which a contest made from the offering starts with (#2018)."
+          },
+          "teams": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "participantId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The team (ParticipantDto.id)."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Its name."
+                }
+              },
+              "required": [
+                "participantId",
+                "name"
+              ],
+              "additionalProperties": false,
+              "description": "A team seated in an offering's games."
+            },
+            "description": "The teams seated in its covered slots' games, each once, in play order: empty until a game has a team, and for an event of individuals such as a golf round."
           }
         },
         "required": [
@@ -33007,7 +33227,8 @@
           "endsAt",
           "opening",
           "openingReason",
-          "defaultScoring"
+          "defaultScoring",
+          "teams"
         ],
         "additionalProperties": false,
         "description": "A template plus the Season slots a contest made from it would cover now (#2020). Computed on each read, never stored."
@@ -33336,6 +33557,30 @@
                     }
                   ],
                   "description": "The template's scoring, which a contest made from the offering starts with (#2018)."
+                },
+                "teams": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "participantId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The team (ParticipantDto.id)."
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "Its name."
+                      }
+                    },
+                    "required": [
+                      "participantId",
+                      "name"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A team seated in an offering's games."
+                  },
+                  "description": "The teams seated in its covered slots' games, each once, in play order: empty until a game has a team, and for an event of individuals such as a golf round."
                 }
               },
               "required": [
@@ -33352,16 +33597,45 @@
                 "endsAt",
                 "opening",
                 "openingReason",
-                "defaultScoring"
+                "defaultScoring",
+                "teams"
               ],
               "additionalProperties": false,
               "description": "A template plus the Season slots a contest made from it would cover now (#2020). Computed on each read, never stored."
             },
             "description": "Every offering that can open now or later, soonest first, then in each league's template order."
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sportEventId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The event (SportEventDto.id) an offering is made on."
+                },
+                "nextSlotName": {
+                  "description": "The name of its next slot still to start (\"Divisional round\"); null when none is ahead.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "sportEventId",
+                "nextSlotName"
+              ],
+              "additionalProperties": false,
+              "description": "An event the offerings are made on, as its card reads it."
+            },
+            "description": "Each event the offerings are made on, once, in the offerings' order, with its next slot still to start."
           }
         },
         "required": [
-          "offerings"
+          "offerings",
+          "events"
         ],
         "additionalProperties": false,
         "description": "What a commissioner can make a contest of (#2020)."
@@ -34461,16 +34735,6 @@
               null
             ]
           },
-          "cupWeight": {
-            "type": "string",
-            "enum": [
-              "NORMAL",
-              "BONUS",
-              "DOUBLE",
-              "NOT_COUNTED"
-            ],
-            "description": "How much the contest counts toward its cup and the league championship (#841): NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Fixed once the contest is COMPLETED."
-          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -34537,7 +34801,6 @@
           "scoringBounds",
           "salaryCap",
           "openBlockedBy",
-          "cupWeight",
           "createdAt",
           "updatedAt",
           "tiebreaker"
@@ -36460,16 +36723,6 @@
                   null
                 ]
               },
-              "cupWeight": {
-                "type": "string",
-                "enum": [
-                  "NORMAL",
-                  "BONUS",
-                  "DOUBLE",
-                  "NOT_COUNTED"
-                ],
-                "description": "How much the contest counts toward its cup and the league championship (#841): NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Fixed once the contest is COMPLETED."
-              },
               "createdAt": {
                 "type": "string",
                 "format": "date-time",
@@ -36536,7 +36789,6 @@
               "scoringBounds",
               "salaryCap",
               "openBlockedBy",
-              "cupWeight",
               "createdAt",
               "updatedAt",
               "tiebreaker"
@@ -41904,26 +42156,6 @@
         ],
         "additionalProperties": false,
         "description": "One Season slot a contest covers (#2014): what a screen names it by, its status, the event that plays it and, on the one-contest read, its pick window (#2016)."
-      },
-      "SetContestCupWeightRequest": {
-        "type": "object",
-        "properties": {
-          "cupWeight": {
-            "type": "string",
-            "enum": [
-              "NORMAL",
-              "BONUS",
-              "DOUBLE",
-              "NOT_COUNTED"
-            ],
-            "description": "How much the contest counts toward its cup and the league championship: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all."
-          }
-        },
-        "required": [
-          "cupWeight"
-        ],
-        "additionalProperties": false,
-        "description": "Request payload for setting how much a contest counts toward its cup and the championship."
       },
       "ContestEntrySlotDto": {
         "type": "object",
@@ -63481,19 +63713,29 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 9007199254740991,
-            "description": "The scoring moment: 1 to the game's period count, the last being the final score, overtime included."
+            "description": "The scoring moment: 1 to the Game's period count, the last being the final score, overtime included."
+          },
+          "isFinal": {
+            "type": "boolean",
+            "description": "Whether the moment is the final score, overtime included, rather than a period's end."
           },
           "rowScore": {
-            "type": "integer",
+            "description": "Side 1's score at that moment, as the Game has it now, whose last digit picks the row; null when a correction since has taken the moment's score away.",
+            "type": [
+              "integer",
+              "null"
+            ],
             "minimum": 0,
-            "maximum": 9007199254740991,
-            "description": "Side 1's score at that moment, whose last digit picks the row."
+            "maximum": 9007199254740991
           },
           "columnScore": {
-            "type": "integer",
+            "description": "Side 2's score at that moment, as `rowScore`.",
+            "type": [
+              "integer",
+              "null"
+            ],
             "minimum": 0,
-            "maximum": 9007199254740991,
-            "description": "Side 2's score at that moment, whose last digit picks the column."
+            "maximum": 9007199254740991
           },
           "rowIndex": {
             "type": "integer",
@@ -63525,6 +63767,7 @@
         },
         "required": [
           "periodNumber",
+          "isFinal",
           "rowScore",
           "columnScore",
           "rowIndex",
@@ -63534,6 +63777,153 @@
         ],
         "additionalProperties": false,
         "description": "One scoring moment's winning box."
+      },
+      "SquaresScoreLineDto": {
+        "type": "object",
+        "properties": {
+          "periods": {
+            "type": "array",
+            "items": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "description": "The side's points in each period, first to last; null for a period not started. The last includes overtime."
+          },
+          "total": {
+            "description": "The side's score so far; null before kickoff.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "periods",
+          "total"
+        ],
+        "additionalProperties": false,
+        "description": "One side's points by period in the contest's Game."
+      },
+      "SquaresScoreLinesDto": {
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "object",
+            "properties": {
+              "periods": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "description": "The side's points in each period, first to last; null for a period not started. The last includes overtime."
+              },
+              "total": {
+                "description": "The side's score so far; null before kickoff.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "periods",
+              "total"
+            ],
+            "additionalProperties": false,
+            "description": "Side 1's line, the side down the rows."
+          },
+          "column": {
+            "type": "object",
+            "properties": {
+              "periods": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "description": "The side's points in each period, first to last; null for a period not started. The last includes overtime."
+              },
+              "total": {
+                "description": "The side's score so far; null before kickoff.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "periods",
+              "total"
+            ],
+            "additionalProperties": false,
+            "description": "Side 2's line, the side across the columns."
+          },
+          "livePeriodNumber": {
+            "description": "The period being played while the Game is live; null before kickoff and once it is over.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "row",
+          "column",
+          "livePeriodNumber"
+        ],
+        "additionalProperties": false,
+        "description": "The contest's Game's score by period."
+      },
+      "SquaresLiveBoxDto": {
+        "type": "object",
+        "properties": {
+          "periodNumber": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "The period being played."
+          },
+          "rowIndex": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9,
+            "description": "The row of side 1's score now."
+          },
+          "columnIndex": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9,
+            "description": "The column of side 2's score now."
+          }
+        },
+        "required": [
+          "periodNumber",
+          "rowIndex",
+          "columnIndex"
+        ],
+        "additionalProperties": false,
+        "description": "The box that would win the period being played if it ended now."
       },
       "SquaresEntryDto": {
         "type": "object",
@@ -63895,6 +64285,11 @@
                 "items": {
                   "type": "object",
                   "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The Game's own id: what a squares contest is played on, and what its board names (#2019)."
+                    },
                     "gameNumber": {
                       "type": "integer",
                       "minimum": 1,
@@ -64014,6 +64409,7 @@
                     }
                   },
                   "required": [
+                    "id",
                     "gameNumber",
                     "status",
                     "isFinal",
@@ -64047,7 +64443,130 @@
               "games"
             ],
             "additionalProperties": false,
-            "description": "The game the contest is played on, with its score at the end of each period and its final result."
+            "description": "The match the contest's Game is a Game of, with its sides and every Game."
+          },
+          "sportEventRoundMatchGameId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Game the contest is played on: one of `game.games`."
+          },
+          "scoreLines": {
+            "type": "object",
+            "properties": {
+              "row": {
+                "type": "object",
+                "properties": {
+                  "periods": {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "description": "The side's points in each period, first to last; null for a period not started. The last includes overtime."
+                  },
+                  "total": {
+                    "description": "The side's score so far; null before kickoff.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "periods",
+                  "total"
+                ],
+                "additionalProperties": false,
+                "description": "Side 1's line, the side down the rows."
+              },
+              "column": {
+                "type": "object",
+                "properties": {
+                  "periods": {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "description": "The side's points in each period, first to last; null for a period not started. The last includes overtime."
+                  },
+                  "total": {
+                    "description": "The side's score so far; null before kickoff.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "periods",
+                  "total"
+                ],
+                "additionalProperties": false,
+                "description": "Side 2's line, the side across the columns."
+              },
+              "livePeriodNumber": {
+                "description": "The period being played while the Game is live; null before kickoff and once it is over.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "row",
+              "column",
+              "livePeriodNumber"
+            ],
+            "additionalProperties": false,
+            "description": "The Game's score by period, computed from its period scores."
+          },
+          "liveBox": {
+            "description": "The box winning the period being played by the score now; null unless the digits are drawn and the Game is live with a score.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "periodNumber": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991,
+                "description": "The period being played."
+              },
+              "rowIndex": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9,
+                "description": "The row of side 1's score now."
+              },
+              "columnIndex": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9,
+                "description": "The column of side 2's score now."
+              }
+            },
+            "required": [
+              "periodNumber",
+              "rowIndex",
+              "columnIndex"
+            ],
+            "additionalProperties": false
           },
           "rowTeamName": {
             "description": "Side 1's team, down the side; null until it is known.",
@@ -64160,19 +64679,29 @@
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 9007199254740991,
-                  "description": "The scoring moment: 1 to the game's period count, the last being the final score, overtime included."
+                  "description": "The scoring moment: 1 to the Game's period count, the last being the final score, overtime included."
+                },
+                "isFinal": {
+                  "type": "boolean",
+                  "description": "Whether the moment is the final score, overtime included, rather than a period's end."
                 },
                 "rowScore": {
-                  "type": "integer",
+                  "description": "Side 1's score at that moment, as the Game has it now, whose last digit picks the row; null when a correction since has taken the moment's score away.",
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
                   "minimum": 0,
-                  "maximum": 9007199254740991,
-                  "description": "Side 1's score at that moment, whose last digit picks the row."
+                  "maximum": 9007199254740991
                 },
                 "columnScore": {
-                  "type": "integer",
+                  "description": "Side 2's score at that moment, as `rowScore`.",
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
                   "minimum": 0,
-                  "maximum": 9007199254740991,
-                  "description": "Side 2's score at that moment, whose last digit picks the column."
+                  "maximum": 9007199254740991
                 },
                 "rowIndex": {
                   "type": "integer",
@@ -64204,6 +64733,7 @@
               },
               "required": [
                 "periodNumber",
+                "isFinal",
                 "rowScore",
                 "columnScore",
                 "rowIndex",
@@ -64273,6 +64803,9 @@
           "maxSquaresPerEntry",
           "periods",
           "game",
+          "sportEventRoundMatchGameId",
+          "scoreLines",
+          "liveBox",
           "rowTeamName",
           "columnTeamName",
           "claimsOpen",
@@ -64619,16 +65152,6 @@
               "CLUTCH_CARD"
             ]
           },
-          "cupWeight": {
-            "type": "string",
-            "enum": [
-              "NORMAL",
-              "BONUS",
-              "DOUBLE",
-              "NOT_COUNTED"
-            ],
-            "description": "How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with."
-          },
           "count": {
             "type": "string",
             "enum": [
@@ -64638,7 +65161,7 @@
               "NOT_FINAL",
               "AFTER_CROWNING"
             ],
-            "description": "COUNTED: final with places, which earned points. NOT_COUNTED: its weight is not counted. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing."
+            "description": "COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing."
           },
           "firstEventStartsAt": {
             "type": "string",
@@ -64681,7 +65204,6 @@
           "name",
           "status",
           "contestType",
-          "cupWeight",
           "count",
           "firstEventStartsAt",
           "completedAt",
@@ -64984,16 +65506,6 @@
                     "CLUTCH_CARD"
                   ]
                 },
-                "cupWeight": {
-                  "type": "string",
-                  "enum": [
-                    "NORMAL",
-                    "BONUS",
-                    "DOUBLE",
-                    "NOT_COUNTED"
-                  ],
-                  "description": "How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with."
-                },
                 "count": {
                   "type": "string",
                   "enum": [
@@ -65003,7 +65515,7 @@
                     "NOT_FINAL",
                     "AFTER_CROWNING"
                   ],
-                  "description": "COUNTED: final with places, which earned points. NOT_COUNTED: its weight is not counted. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing."
+                  "description": "COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing."
                 },
                 "firstEventStartsAt": {
                   "type": "string",
@@ -65046,7 +65558,6 @@
                 "name",
                 "status",
                 "contestType",
-                "cupWeight",
                 "count",
                 "firstEventStartsAt",
                 "completedAt",
@@ -65372,16 +65883,6 @@
                           "CLUTCH_CARD"
                         ]
                       },
-                      "cupWeight": {
-                        "type": "string",
-                        "enum": [
-                          "NORMAL",
-                          "BONUS",
-                          "DOUBLE",
-                          "NOT_COUNTED"
-                        ],
-                        "description": "How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with."
-                      },
                       "count": {
                         "type": "string",
                         "enum": [
@@ -65391,7 +65892,7 @@
                           "NOT_FINAL",
                           "AFTER_CROWNING"
                         ],
-                        "description": "COUNTED: final with places, which earned points. NOT_COUNTED: its weight is not counted. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing."
+                        "description": "COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing."
                       },
                       "firstEventStartsAt": {
                         "type": "string",
@@ -65434,7 +65935,6 @@
                       "name",
                       "status",
                       "contestType",
-                      "cupWeight",
                       "count",
                       "firstEventStartsAt",
                       "completedAt",
@@ -65767,16 +66267,6 @@
                         "CLUTCH_CARD"
                       ]
                     },
-                    "cupWeight": {
-                      "type": "string",
-                      "enum": [
-                        "NORMAL",
-                        "BONUS",
-                        "DOUBLE",
-                        "NOT_COUNTED"
-                      ],
-                      "description": "How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with."
-                    },
                     "count": {
                       "type": "string",
                       "enum": [
@@ -65786,7 +66276,7 @@
                         "NOT_FINAL",
                         "AFTER_CROWNING"
                       ],
-                      "description": "COUNTED: final with places, which earned points. NOT_COUNTED: its weight is not counted. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing."
+                      "description": "COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing."
                     },
                     "firstEventStartsAt": {
                       "type": "string",
@@ -65829,7 +66319,6 @@
                     "name",
                     "status",
                     "contestType",
-                    "cupWeight",
                     "count",
                     "firstEventStartsAt",
                     "completedAt",
@@ -65873,15 +66362,6 @@
           "name": {
             "type": "string"
           },
-          "cupWeight": {
-            "type": "string",
-            "enum": [
-              "NORMAL",
-              "BONUS",
-              "DOUBLE",
-              "NOT_COUNTED"
-            ]
-          },
           "completedAt": {
             "description": "When it went final (instant).",
             "type": [
@@ -65922,7 +66402,6 @@
         "required": [
           "contestId",
           "name",
-          "cupWeight",
           "completedAt",
           "place",
           "displayPlace",
@@ -65968,15 +66447,6 @@
                 "name": {
                   "type": "string"
                 },
-                "cupWeight": {
-                  "type": "string",
-                  "enum": [
-                    "NORMAL",
-                    "BONUS",
-                    "DOUBLE",
-                    "NOT_COUNTED"
-                  ]
-                },
                 "completedAt": {
                   "description": "When it went final (instant).",
                   "type": [
@@ -66017,7 +66487,6 @@
               "required": [
                 "contestId",
                 "name",
-                "cupWeight",
                 "completedAt",
                 "place",
                 "displayPlace",
@@ -66080,15 +66549,6 @@
                     "name": {
                       "type": "string"
                     },
-                    "cupWeight": {
-                      "type": "string",
-                      "enum": [
-                        "NORMAL",
-                        "BONUS",
-                        "DOUBLE",
-                        "NOT_COUNTED"
-                      ]
-                    },
                     "completedAt": {
                       "description": "When it went final (instant).",
                       "type": [
@@ -66129,7 +66589,6 @@
                   "required": [
                     "contestId",
                     "name",
-                    "cupWeight",
                     "completedAt",
                     "place",
                     "displayPlace",
@@ -66221,22 +66680,11 @@
           },
           "name": {
             "type": "string"
-          },
-          "cupWeight": {
-            "type": "string",
-            "enum": [
-              "NORMAL",
-              "BONUS",
-              "DOUBLE",
-              "NOT_COUNTED"
-            ],
-            "description": "The weight the projection scores it at: its own, until it settles."
           }
         },
         "required": [
           "contestId",
-          "name",
-          "cupWeight"
+          "name"
         ],
         "additionalProperties": false,
         "description": "A live contest a cup projection counts."
@@ -66259,22 +66707,11 @@
                 },
                 "name": {
                   "type": "string"
-                },
-                "cupWeight": {
-                  "type": "string",
-                  "enum": [
-                    "NORMAL",
-                    "BONUS",
-                    "DOUBLE",
-                    "NOT_COUNTED"
-                  ],
-                  "description": "The weight the projection scores it at: its own, until it settles."
                 }
               },
               "required": [
                 "contestId",
-                "name",
-                "cupWeight"
+                "name"
               ],
               "additionalProperties": false,
               "description": "A live contest a cup projection counts."
@@ -66367,22 +66804,11 @@
                     },
                     "name": {
                       "type": "string"
-                    },
-                    "cupWeight": {
-                      "type": "string",
-                      "enum": [
-                        "NORMAL",
-                        "BONUS",
-                        "DOUBLE",
-                        "NOT_COUNTED"
-                      ],
-                      "description": "The weight the projection scores it at: its own, until it settles."
                     }
                   },
                   "required": [
                     "contestId",
-                    "name",
-                    "cupWeight"
+                    "name"
                   ],
                   "additionalProperties": false,
                   "description": "A live contest a cup projection counts."
@@ -73144,7 +73570,7 @@
               "NO_RESULT",
               "NOT_IN_CHAMPIONSHIP"
             ],
-            "description": "COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes."
+            "description": "COUNTED: squads placed and earned championship points. NOT_COUNTED: its places earn nothing, as the championship profile decides (#2035); not written since cup weights went (#2023). NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes."
           },
           "winners": {
             "type": "array",
@@ -73383,7 +73809,7 @@
                     "NO_RESULT",
                     "NOT_IN_CHAMPIONSHIP"
                   ],
-                  "description": "COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes."
+                  "description": "COUNTED: squads placed and earned championship points. NOT_COUNTED: its places earn nothing, as the championship profile decides (#2035); not written since cup weights went (#2023). NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes."
                 },
                 "winners": {
                   "type": "array",
@@ -79544,15 +79970,28 @@
       "PerpetualTrophyPlateDto": {
         "type": "object",
         "properties": {
+          "seasonId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Season the plate is for."
+          },
+          "seasonName": {
+            "type": "string",
+            "description": "The Season's name, such as \"2025-26\"."
+          },
           "year": {
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "The year of the event the contest was on: the 2026 Masters."
+            "description": "The Season's championship year, which orders the plates."
           },
-          "contestId": {
-            "type": "string",
-            "format": "uuid"
+          "contestIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The Season's contests on the trophy, usually one; the one completed last first."
           },
           "winners": {
             "type": "array",
@@ -79682,28 +80121,42 @@
               "additionalProperties": false,
               "description": "A squad named on the championship: a leader, a champion or a tile holder."
             },
-            "description": "The contest's 1st place squads, every one on a tie, in name order; empty when the contest went final with nobody placed."
+            "description": "Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed."
           }
         },
         "required": [
+          "seasonId",
+          "seasonName",
           "year",
-          "contestId",
+          "contestIds",
           "winners"
         ],
         "additionalProperties": false,
-        "description": "One plate of a perpetual trophy: a year's contest and its winners."
+        "description": "One plate of a perpetual trophy: a Season's winners."
       },
       "PerpetualTrophyDto": {
         "type": "object",
         "properties": {
-          "trophyId": {
+          "templateId": {
             "type": "string",
             "format": "uuid",
-            "description": "The trophy's id until perpetual trophies are kept by template (#2024): the first slot definition, in play order, of the slots its contests cover. Two trophies on the same slots differ by contestType."
+            "description": "The contest setup (template) the trophy's contests are made from: with `slotDefinitionIds`, the trophy's key."
+          },
+          "slotDefinitionIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a ONE_SLOT setup, the slot definitions its contests cover (the Masters tiered and the Memorial tiered are two trophies); empty for a bracket or season-long pool, keyed by its template alone."
           },
           "name": {
             "type": "string",
-            "description": "What the trophy is run on, built by the API: its first slot's proper name, such as \"Masters\", else its newest run's event name. Screens add the way of picking."
+            "description": "The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as \"Masters Tiered: 1 golfer per tier\", so two setups on one slot never share a name."
+          },
+          "templateName": {
+            "type": "string",
+            "description": "The contest setup's name, the end of the trophy's name."
           },
           "sportLeagueName": {
             "type": "string"
@@ -79719,23 +80172,35 @@
               "SURVIVOR",
               "SQUARES",
               "CLUTCH_CARD"
-            ],
-            "description": "How the contest is picked: the same slots run as two ways of picking is two trophies."
+            ]
           },
           "plates": {
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
+                "seasonId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The Season the plate is for."
+                },
+                "seasonName": {
+                  "type": "string",
+                  "description": "The Season's name, such as \"2025-26\"."
+                },
                 "year": {
                   "type": "integer",
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991,
-                  "description": "The year of the event the contest was on: the 2026 Masters."
+                  "description": "The Season's championship year, which orders the plates."
                 },
-                "contestId": {
-                  "type": "string",
-                  "format": "uuid"
+                "contestIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "description": "The Season's contests on the trophy, usually one; the one completed last first."
                 },
                 "winners": {
                   "type": "array",
@@ -79865,29 +80330,33 @@
                     "additionalProperties": false,
                     "description": "A squad named on the championship: a leader, a champion or a tile holder."
                   },
-                  "description": "The contest's 1st place squads, every one on a tie, in name order; empty when the contest went final with nobody placed."
+                  "description": "Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed."
                 }
               },
               "required": [
+                "seasonId",
+                "seasonName",
                 "year",
-                "contestId",
+                "contestIds",
                 "winners"
               ],
               "additionalProperties": false,
-              "description": "One plate of a perpetual trophy: a year's contest and its winners."
+              "description": "One plate of a perpetual trophy: a Season's winners."
             },
-            "description": "Newest year first; a year the league did not run it has no plate."
+            "description": "Newest Season first; a Season the league did not run it has no plate."
           }
         },
         "required": [
-          "trophyId",
+          "templateId",
+          "slotDefinitionIds",
           "name",
+          "templateName",
           "sportLeagueName",
           "contestType",
           "plates"
         ],
         "additionalProperties": false,
-        "description": "A perpetual trophy: a contest of one event the league has run in two or more years."
+        "description": "A perpetual trophy: a contest setup the league runs Season after Season, from its first Season."
       },
       "PerpetualTrophyListResponse": {
         "type": "object",
@@ -79897,14 +80366,26 @@
             "items": {
               "type": "object",
               "properties": {
-                "trophyId": {
+                "templateId": {
                   "type": "string",
                   "format": "uuid",
-                  "description": "The trophy's id until perpetual trophies are kept by template (#2024): the first slot definition, in play order, of the slots its contests cover. Two trophies on the same slots differ by contestType."
+                  "description": "The contest setup (template) the trophy's contests are made from: with `slotDefinitionIds`, the trophy's key."
+                },
+                "slotDefinitionIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "description": "For a ONE_SLOT setup, the slot definitions its contests cover (the Masters tiered and the Memorial tiered are two trophies); empty for a bracket or season-long pool, keyed by its template alone."
                 },
                 "name": {
                   "type": "string",
-                  "description": "What the trophy is run on, built by the API: its first slot's proper name, such as \"Masters\", else its newest run's event name. Screens add the way of picking."
+                  "description": "The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as \"Masters Tiered: 1 golfer per tier\", so two setups on one slot never share a name."
+                },
+                "templateName": {
+                  "type": "string",
+                  "description": "The contest setup's name, the end of the trophy's name."
                 },
                 "sportLeagueName": {
                   "type": "string"
@@ -79920,23 +80401,35 @@
                     "SURVIVOR",
                     "SQUARES",
                     "CLUTCH_CARD"
-                  ],
-                  "description": "How the contest is picked: the same slots run as two ways of picking is two trophies."
+                  ]
                 },
                 "plates": {
                   "type": "array",
                   "items": {
                     "type": "object",
                     "properties": {
+                      "seasonId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The Season the plate is for."
+                      },
+                      "seasonName": {
+                        "type": "string",
+                        "description": "The Season's name, such as \"2025-26\"."
+                      },
                       "year": {
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991,
-                        "description": "The year of the event the contest was on: the 2026 Masters."
+                        "description": "The Season's championship year, which orders the plates."
                       },
-                      "contestId": {
-                        "type": "string",
-                        "format": "uuid"
+                      "contestIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "description": "The Season's contests on the trophy, usually one; the one completed last first."
                       },
                       "winners": {
                         "type": "array",
@@ -80066,31 +80559,35 @@
                           "additionalProperties": false,
                           "description": "A squad named on the championship: a leader, a champion or a tile holder."
                         },
-                        "description": "The contest's 1st place squads, every one on a tie, in name order; empty when the contest went final with nobody placed."
+                        "description": "Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed."
                       }
                     },
                     "required": [
+                      "seasonId",
+                      "seasonName",
                       "year",
-                      "contestId",
+                      "contestIds",
                       "winners"
                     ],
                     "additionalProperties": false,
-                    "description": "One plate of a perpetual trophy: a year's contest and its winners."
+                    "description": "One plate of a perpetual trophy: a Season's winners."
                   },
-                  "description": "Newest year first; a year the league did not run it has no plate."
+                  "description": "Newest Season first; a Season the league did not run it has no plate."
                 }
               },
               "required": [
-                "trophyId",
+                "templateId",
+                "slotDefinitionIds",
                 "name",
+                "templateName",
                 "sportLeagueName",
                 "contestType",
                 "plates"
               ],
               "additionalProperties": false,
-              "description": "A perpetual trophy: a contest of one event the league has run in two or more years."
+              "description": "A perpetual trophy: a contest setup the league runs Season after Season, from its first Season."
             },
-            "description": "In sports league, name and contest type order."
+            "description": "In sports league, name and setup name order."
           }
         },
         "required": [
@@ -85035,9 +85532,14 @@
             "type": "boolean",
             "description": "Root admin (true) or member (false). Change it with setUserRootAdmin."
           },
-          "isActive": {
-            "type": "boolean",
-            "description": "False for a deactivated account: it is signed out and blocked until reactivated."
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE",
+              "SUSPENDED"
+            ],
+            "description": "Active, inactive (the member left; still signs in to come back) or suspended (locked out until a root admin clears it). Change it with setUserStatus."
           },
           "leagues": {
             "type": "array",
@@ -85086,7 +85588,7 @@
           "firstName",
           "lastName",
           "isRootAdmin",
-          "isActive",
+          "status",
           "leagues",
           "joinedAt",
           "lastSignInAt"
@@ -85122,9 +85624,14 @@
                   "type": "boolean",
                   "description": "Root admin (true) or member (false). Change it with setUserRootAdmin."
                 },
-                "isActive": {
-                  "type": "boolean",
-                  "description": "False for a deactivated account: it is signed out and blocked until reactivated."
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIVE",
+                    "INACTIVE",
+                    "SUSPENDED"
+                  ],
+                  "description": "Active, inactive (the member left; still signs in to come back) or suspended (locked out until a root admin clears it). Change it with setUserStatus."
                 },
                 "leagues": {
                   "type": "array",
@@ -85173,7 +85680,7 @@
                 "firstName",
                 "lastName",
                 "isRootAdmin",
-                "isActive",
+                "status",
                 "leagues",
                 "joinedAt",
                 "lastSignInAt"
@@ -87685,7 +88192,7 @@
         "tags": [
           "Users"
         ],
-        "description": "Removes the user row and the user-owned data that references it, in one transaction. Self-delete and admin-delete are ONE operation (A6). Gated: the account must already be inactive — the one place isActive is a write precondition rather than a read filter (A9) — the exact email must be confirmed, no league-scoped data may remain, and the last root admin cannot be removed.",
+        "description": "Removes the user row and the user-owned data that references it, in one transaction. Self-delete and admin-delete are ONE operation (A6). Gated: the account must not be ACTIVE — the one place the status is a write precondition rather than a read filter (A9) — the exact email must be confirmed, no league-scoped data may remain, and the last root admin cannot be removed.",
         "requestBody": {
           "required": true,
           "content": {
@@ -88455,11 +88962,11 @@
     "/api/v1/users/{userId}/disable": {
       "post": {
         "operationId": "disableUser",
-        "summary": "Disable a user",
+        "summary": "Leave the site",
         "tags": [
           "Users"
         ],
-        "description": "Sets isActive = false and revokes every live session, atomically, except, when you inactivate yourself, the cookie session you did it from (A9: an inactive account may still sign in to reactivate or delete itself). Self-inactivation and admin-disable are ONE operation (A6). Idempotent: already inactive succeeds unchanged. Rejected for the last remaining active root admin.",
+        "description": "Moves your own account from ACTIVE to INACTIVE and revokes every live session, atomically, except the cookie session you did it from (A9: an inactive account may still sign in to come back or delete itself). Your own account only: another account answers 403 USER_WRITE_FORBIDDEN, and a root admin sets it with setUserStatus. Idempotent: already inactive succeeds unchanged. A suspended account answers 403 ACCOUNT_SUSPENDED. Rejected for the last remaining active root admin.",
         "parameters": [
           {
             "schema": {
@@ -88539,11 +89046,105 @@
     "/api/v1/users/{userId}/enable": {
       "post": {
         "operationId": "enableUser",
-        "summary": "Enable a user",
+        "summary": "Come back to the site",
         "tags": [
           "Users"
         ],
-        "description": "Sets isActive = true. Self-reactivation and admin-enable are ONE operation (A6). Idempotent. Re-enabling yourself rotates a fresh session so the account is immediately usable.",
+        "description": "Moves your own account from INACTIVE to ACTIVE and rotates a fresh session so it is immediately usable. Your own account only: another account answers 403 USER_WRITE_FORBIDDEN, and a root admin sets it with setUserStatus. Idempotent. A suspended account answers 403 ACCOUNT_SUSPENDED.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^(me|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+            },
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "description": "`me` for the authenticated caller, or a user id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Single-user response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/{userId}/status": {
+      "put": {
+        "operationId": "setUserStatus",
+        "summary": "Set a user's status",
+        "tags": [
+          "Users"
+        ],
+        "description": "Root admin only (#2415): sets any account to ACTIVE, INACTIVE or SUSPENDED. Leaving ACTIVE revokes every live session of the account in the same transaction, so a suspension takes effect at once; a suspended account cannot sign in, refresh a session or make any request until a root admin sets it back. Idempotent. Rejected for the last remaining active root admin.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetUserStatusRequest"
+              }
+            }
+          }
+        },
         "parameters": [
           {
             "schema": {
@@ -89743,7 +90344,7 @@
         "tags": [
           "Leagues"
         ],
-        "description": "Lists the league's outstanding invitations, newest first: every PENDING email invite and join link, plus email invites that expired without being accepted, each email invite with where its latest email stands. Accepted and cancelled invitations are not listed. Commissioner only.",
+        "description": "Lists the league's outstanding invitations, newest first: every email invite and join link not yet accepted or cancelled, each with its status worked out by the API (EXPIRED once past its expiresAt), and each email invite with where its latest email stands. Accepted and cancelled invitations are not listed. Commissioner only.",
         "parameters": [
           {
             "schema": {
@@ -91321,7 +91922,7 @@
         "tags": [
           "Squads"
         ],
-        "description": "Returns pending and historical co-owner invitations visible to the current commissioner, active squad owner, or root admin.",
+        "description": "Returns pending and historical co-owner invitations: every team's to a league commissioner or root admin, and an active squad owner their own team's. 403 `SQUAD_OWNER_REQUIRED` for a league member who owns no active squad.",
         "parameters": [
           {
             "schema": {
@@ -91581,7 +92182,7 @@
         "tags": [
           "Squads"
         ],
-        "description": "Revokes a pending co-owner invitation so it can no longer be accepted. Active squad owners, league commissioners, and root admins may revoke invitations in their allowed scope.",
+        "description": "Revokes a pending co-owner invitation so it can no longer be accepted. A league commissioner or root admin may revoke any of the league's; an active squad owner only their own team's (403 `SQUAD_OWNER_SCOPE_FORBIDDEN` for another team's, 404 `SQUAD_OWNER_INVITATION_NOT_FOUND` for one not in the league).",
         "parameters": [
           {
             "schema": {
@@ -92367,7 +92968,7 @@
         "tags": [
           "Contest Management"
         ],
-        "description": "Every active template, of one sport league or all, with the Season slots of its league's current Season a contest made from it would cover now (#2020): its label, suggested name, dates, whether it can open now, and its default scoring. Create contest sends an offering's templateId, contestType, sportEventId and startingSlotId. An offering that can no longer open is left out. Commissioner only. Three reads, however many templates, slots and events.",
+        "description": "Every active template, of one sport league or all, with the Season slots of its league's current Season a contest made from it would cover now (#2020): its label, suggested name, dates, the teams seated in its slots' games, whether it can open now, and its default scoring; and each of their events once, with the name of its next slot still to start, for its card. Create contest sends an offering's templateId, contestType, sportEventId and startingSlotId, and starts from its suggested name. An offering that can no longer open is left out. Commissioner only. Five reads, however many templates, slots and events.",
         "parameters": [
           {
             "schema": {
@@ -92821,106 +93422,6 @@
           },
           "422": {
             "description": "SPORT_EVENT_NOT_RELEASED or SPORT_EVENT_FIELD_NOT_LOADED — an event contests cannot be built on yet. CONTEST_FIRST_GAME_STARTED or CONTEST_SQUARES_GAME_STARTED — its cutoff has passed: the event has started, or the squares game has kicked off. CONTEST_EVENTS_LEAGUE_MISMATCH — an event from another sport league. CONTEST_EVENTS_SEASON_MISMATCH — an event of another Season than the contest's, fixed at creation. CONTEST_COVERAGE_NO_LISTED_SLOT, CONTEST_COVERAGE_SLOT_NOT_CHOSEN or CONTEST_COVERAGE_SLOT_NOT_COVERABLE — the events and starting slot do not give the template a slot to cover, as at create. CONTEST_DRAW_SINGLE_EVENT, CONTEST_BRACKET_SINGLE_EVENT or CONTEST_SQUARES_SINGLE_EVENT — a one-event contest given more. CONTEST_TIER_FIELD_OUT_OF_RANGE — the rules do not fit the new event. CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED or CONTEST_EVENT_SPREAD_MISSING — a week that cannot be picked under the pick'em rules.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/leagues/{id}/contest-management/contests/{contestId}/cup-weight": {
-      "put": {
-        "operationId": "setContestCupWeight",
-        "summary": "Set how much a contest counts toward its cup",
-        "tags": [
-          "Contest Management"
-        ],
-        "description": "Sets how much the contest counts toward its sports league cup and the league championship (#841) and returns it as getContestConfiguration does. Commissioner only. Allowed while the contest is DRAFT, OPEN or ACTIVE; once it is COMPLETED its weight is fixed, because the championship keeps the points it earned at settlement. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has CUP_SETTINGS (root admins too).",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetContestCupWeightRequest"
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "contestId",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Managed-contest detail response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ContestManagementResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "CONTEST_NOT_FOUND — no such contest in this league.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "CONTEST_FINAL — the contest is COMPLETED, so its weight is fixed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -94664,7 +95165,7 @@
         "tags": [
           "History"
         ],
-        "description": "The league's perpetual trophies, worked out on read: one for each contest of one event it has run in two or more years, on the same slot definitions and the same way of picking (by template from #2024), with a plate per year naming its 1st place squads (none for a contest that went final with nobody placed). A week of games (several games, one round, none sending its winner on, such as an NFL regular-season week) earns none, and contests not counted are left out. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has TROPHY_SHELF (root admins too).",
+        "description": "The league's perpetual trophies, worked out on read and never stored: one per contest setup (template) it has run, and for a ONE_SLOT setup per set of slots its contests cover, from its first Season, with a plate per Season naming its winners (1st place squads; for squares, the squad holding the final-score box; none for a contest that went final with nobody placed). A ONE_SLOT contest on a slot that awards no trophy (a week, an early round) earns none; a bracket and a season-long pool always do. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has TROPHY_SHELF (root admins too).",
         "parameters": [
           {
             "schema": {

@@ -91,7 +91,7 @@ describe('customerLeagues', () => {
 
 describe('CustomerService', () => {
   const user: CustomerUser = {
-    id: 'user-1', email: 'ana@example.com', username: 'ana', firstName: 'Ana', lastName: 'Ruiz', isRootAdmin: false, isActive: true,
+    id: 'user-1', email: 'ana@example.com', username: 'ana', firstName: 'Ana', lastName: 'Ruiz', isRootAdmin: false, status: 'ACTIVE',
     leagues: [{ id: 'league-1', leagueCode: 'HOOPS22', name: 'Office Hoops' }], joinedAt: new Date('2026-09-02T00:00:00.000Z'), lastSignInAt: null,
   };
   const reader = (): CustomerReader => ({

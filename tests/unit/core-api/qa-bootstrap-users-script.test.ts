@@ -16,7 +16,7 @@ const bootstrapUsersScript = readFileSync(
 
 describe('pool-master-xw5.2: QA fixture user bootstrap script', () => {
   it('reactivates durable fixture users when repairing deployed browser accounts', () => {
-    expect(bootstrapUsersScript).toContain('isActive: true');
-    expect(bootstrapUsersScript).toContain('isActive=${user.isActive}');
+    expect(bootstrapUsersScript).toContain("status: 'ACTIVE'");
+    expect(bootstrapUsersScript).toContain('status=${user.status}');
   });
 });

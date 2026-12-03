@@ -13,6 +13,14 @@ enum UserAuthProvider {
   APPLE  @map("apple")
 }
 
+/// An account's standing (#2415), in this order. A member moves only between ACTIVE and
+/// INACTIVE; only a root admin sets or clears SUSPENDED.
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
 enum UserTimeFormat {
   TWELVE_HOUR      @map("12H")
   TWENTY_FOUR_HOUR @map("24H")
@@ -172,10 +180,11 @@ enum PrismaLeagueInviteType {
   LINK
 }
 
+/// Stored lifecycle only. Whether a PENDING invitation has expired is worked out from expiresAt by
+/// invitationStateOf (shared domain), never stored (#2411).
 enum PrismaLeagueInvitationStatus {
   PENDING
   ACCEPTED
-  EXPIRED
   REVOKED
 }
 
@@ -286,10 +295,11 @@ enum PrismaEmailSuppressionReason {
   COMPLAINT
 }
 
+/// Stored lifecycle only. Whether a PENDING invitation has expired is worked out from expiresAt by
+/// invitationStateOf (shared domain), never stored (#2411).
 enum PrismaSquadOwnerInvitationStatus {
   PENDING
   ACCEPTED
-  EXPIRED
   REVOKED
 }
 
@@ -498,15 +508,6 @@ enum PrismaContestType {
   SQUARES
   /// Inert until #2030: offered by no sport and not creatable (#2025 builds player field rows for it).
   CLUTCH_CARD
-}
-
-/// How much a contest counts toward its cup and the league championship (#841). Mirrors the
-/// domain `CupWeight`.
-enum PrismaCupWeight {
-  NORMAL
-  BONUS
-  DOUBLE
-  NOT_COUNTED
 }
 
 /// How a league's commissioners hear about upcoming events (#851). Mirrors the domain `EventEmailDelivery`.
@@ -744,9 +745,11 @@ model User {
   firstName    String            @map("first_name") @db.VarChar(100)
   /// Source: MEMBER (sign-up, profile) | ADMIN. Write: UPDATED.
   lastName     String            @map("last_name") @db.VarChar(100)
-  /// False once the account is disabled; disabling revokes its sessions.
-  /// Source: MEMBER (disable or enable own account) | ADMIN. Write: UPDATED.
-  isActive     Boolean           @default(true) @map("is_active")
+  /// Active, inactive (the member left; hidden from views, still signs in to come back or
+  /// delete the account) or suspended (locked out by a root admin: sign-in and refresh refused,
+  /// so out once its last access token expires). Leaving ACTIVE revokes the account's sessions (#2415).
+  /// Source: MEMBER (ACTIVE or INACTIVE, own account only) | ADMIN (any value). Write: UPDATED.
+  status       UserStatus        @default(ACTIVE)
   /// How the account signs in. Sign-up sets EMAIL; no other path sets another value today.
   /// Source: SYSTEM (sign-up). Write: ONCE.
   authProvider UserAuthProvider? @map("auth_provider")
@@ -797,7 +800,7 @@ model User {
   runtimeConfigChanges     PlatformRuntimeConfigHistory[]     @relation("PlatformRuntimeConfigChangedBy")
   ownerReplacementInvites  SquadOwnerInvitation[]             @relation("SquadOwnerReplacementFor")
 
-  @@index([isRootAdmin, isActive])
+  @@index([isRootAdmin, status])
   /// Trigram indexes serve the root admin user search, a substring match on each column (#1180).
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_email_trgm_idx")
   @@index([username(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_username_trgm_idx")
@@ -1179,11 +1182,15 @@ model LeagueInvitation {
   inviteCode  String                       @unique @map("invite_code") @db.VarChar(100)
   /// Source: MEMBER (commissioner sends emails or makes a link). Write: ONCE.
   inviteType  PrismaLeagueInviteType       @default(EMAIL) @map("invite_type")
-  /// Source: SYSTEM (acceptance, expiry) | MEMBER (commissioner revokes). Write: UPDATED.
+  /// PENDING until accepted or revoked; past expiresAt it reads as expired (invitationStateOf), which
+  /// is never written here.
+  /// Source: SYSTEM (acceptance) | MEMBER (commissioner revokes). Write: UPDATED.
   status      PrismaLeagueInvitationStatus @default(PENDING)
   /// 1 for an email invitation; a link's limit, 0 for unlimited.
   /// Source: SYSTEM (email) | MEMBER (commissioner, link). Write: ONCE.
   maxUses     Int                          @default(1) @map("max_uses")
+  /// How many joins it has let in, emailed invite or shared link alike; the only per-use record a
+  /// shared link keeps (no per-link join history: each member's own joinedAt says when they joined).
   /// Source: SYSTEM (each acceptance). Write: UPDATED.
   currentUses Int                          @default(0) @map("current_uses")
   /// Who sent it; null once that account is deleted, so the invitation outlives them.
@@ -1191,10 +1198,13 @@ model LeagueInvitation {
   invitedBy   String?                      @map("invited_by") @db.Uuid
   /// Source: SYSTEM (email) | MEMBER (commissioner, link expiry). Write: UPDATED.
   expiresAt   DateTime?                    @map("expires_at") @db.Timestamptz
-  /// Source: SYSTEM. Write: ONCE.
+  /// When a one-person emailed invite was accepted; always null on a shared link, which keeps no
+  /// acceptor (#2411).
+  /// Source: SYSTEM (acceptance of an emailed invite). Write: ONCE.
   acceptedAt  DateTime?                    @map("accepted_at") @db.Timestamptz
-  /// The last account to use it; null once that account is deleted, so a shared link stays usable.
-  /// Source: FK (User; each acceptance; cleared by SYSTEM when the account is deleted). Write: UPDATED.
+  /// Who accepted a one-person emailed invite; always null on a shared link, which keeps no acceptor
+  /// (#2411), and null once that account is deleted.
+  /// Source: FK (User; acceptance of an emailed invite; cleared by SYSTEM when the account is deleted). Write: UPDATED.
   acceptedBy  String?                      @map("accepted_by") @db.Uuid
   createdAt   DateTime                     @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime                     @updatedAt @map("updated_at") @db.Timestamptz
@@ -1328,6 +1338,8 @@ model SquadOwnerInvitation {
   email                String                           @db.VarChar(255)
   /// Source: SYSTEM. Write: ONCE.
   inviteCode           String                           @unique @map("invite_code") @db.VarChar(100)
+  /// PENDING until accepted or revoked; past expiresAt it reads as expired (invitationStateOf), which
+  /// is never written here.
   /// Source: SYSTEM (acceptance, a newer invitation replacing it) | MEMBER (revoke). Write: UPDATED.
   status               PrismaSquadOwnerInvitationStatus @default(PENDING)
   /// Who sent it; null once that account is deleted, so the invitation outlives them.
@@ -1998,7 +2010,7 @@ model ParticipantProviderMapping {
 
 /// A league's contest on one Season of one sport league: how its entries pick, what it covers, and how
 /// far it has got (Set up, Open, Live, Final on screen).
-/// Definitive for: a contest, its type, its status and its cup weight.
+/// Definitive for: a contest, its type and its status.
 model Contest {
   id                       String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (League). Write: ONCE.
@@ -2043,9 +2055,6 @@ model Contest {
   /// history count it in, never the year it happened to settle.
   /// Source: COPY (SportLeagueSeason.championshipYear). Write: ONCE.
   championshipYear         Int                 @map("championship_year")
-  /// How much it counts toward its cup and the championship (#841); fixed once COMPLETED.
-  /// Source: MEMBER (commissioner, until Final). Write: UPDATED.
-  cupWeight                PrismaCupWeight     @default(NORMAL) @map("cup_weight")
   createdAt                DateTime            @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                DateTime            @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -2175,12 +2184,9 @@ model ContestSquadFinish {
   /// Entries ranked in the contest.
   /// Source: COMPUTED (settlement, from ContestEntryStanding). Write: UPDATED.
   rankedEntryCount Int             @map("ranked_entry_count")
-  /// PENDING REFACTOR #2023: dropped with cup weights (20c).
-  /// Source: COPY (Contest.cupWeight, at settlement). Write: ONCE.
-  weight           PrismaCupWeight
-  /// Tenths of a point, from the points table and weight at settlement.
+  /// Tenths of a point, from the points table at settlement; every contest counts x1 (#2023).
   /// PENDING REFACTOR #2035: computed from the Championship's profile on read (20e).
-  /// Source: COMPUTED (settlement, from the league's points table and the weight). Write: UPDATED.
+  /// Source: COMPUTED (settlement, from the league's points table). Write: UPDATED.
   points           Int
   createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz
 
@@ -2952,8 +2958,8 @@ model ContestEntrySquare {
   @@map("contest_entry_squares")
 }
 
-/// A squares contest's digits (#711): 0 to 9 shuffled once for the rows (the away team) and once
-/// for the columns (the home team), replayable from the seed. Its existence closes claiming, as a
+/// A squares contest's digits (#711): 0 to 9 shuffled once for the rows (side 1) and once for the
+/// columns (side 2, #2019), replayable from the seed. Its existence closes claiming, as a
 /// random draw's closes entries; the unique key stops two presses drawing twice.
 /// Definitive for: a squares contest's digits.
 model ContestSquaresDraw {
@@ -2979,8 +2985,10 @@ model ContestSquaresDraw {
 }
 
 /// Each scoring moment's winning box, frozen when a squares contest settles (#711, design Q3.7),
-/// so a score correction after Final cannot move it. `periodNumber` runs 1 to the game's period
-/// count, the last being the final score, overtime included. No entry when nobody held the box.
+/// so a score correction after Final cannot move it: it raises a finding for a root admin's
+/// Re-settle (#2019). `periodNumber` runs 1 to the Game's period count, the last being the final
+/// score, overtime included, which `isFinal` names. The moment's score is the Game's, read from its
+/// period scores, never copied here. No entry when nobody held the box.
 /// Definitive for: a squares contest's settled winning box per scoring moment.
 model ContestSquaresWinner {
   id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -2988,10 +2996,9 @@ model ContestSquaresWinner {
   contestId      String   @map("contest_id") @db.Uuid
   /// Source: COMPUTED (squares settlement, from the Game's period scores and the digits). Write: SYNCED.
   periodNumber   Int      @map("period_number")
-  /// Source: COMPUTED (squares settlement, from the Game's period scores and the digits). Write: SYNCED.
-  homeScore      Int      @map("home_score")
-  /// Source: COMPUTED (squares settlement, from the Game's period scores and the digits). Write: SYNCED.
-  awayScore      Int      @map("away_score")
+  /// Whether the moment is the final score, overtime included, rather than a period's end.
+  /// Source: COMPUTED (squares settlement, from the Game's status and its slot's period count). Write: SYNCED.
+  isFinal        Boolean  @map("is_final")
   /// Source: COMPUTED (squares settlement, from the Game's period scores and the digits). Write: SYNCED.
   rowIndex       Int      @map("row_index")
   /// Source: COMPUTED (squares settlement, from the Game's period scores and the digits). Write: SYNCED.
@@ -4601,6 +4608,8 @@ model SportLeagueCompetitionSlot {
   /// Source: MIGRATION. Write: ONCE.
   awardsTrophy             Boolean            @map("awards_trophy")
   /// Whether a squares pool can be played on the slot's games: single games with period scores.
+  /// Database check: only on a SINGLE_GAME slot that is not a WEEK: never a series, a two-legged
+  /// tie or a regular-season week (#2019).
   /// Source: MIGRATION. Write: ONCE.
   squaresEligible          Boolean            @map("squares_eligible")
   /// Whether the slot's games are played at a neutral site, neither side at home (#2154): a Super

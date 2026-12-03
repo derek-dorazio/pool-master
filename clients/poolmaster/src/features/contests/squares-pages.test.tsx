@@ -278,10 +278,10 @@ describe('Squares contest leaderboard', () => {
           periodScores: [{ periodNumber: 1, homeScore: 3, awayScore: 0 }, { periodNumber: 2, homeScore: 10, awayScore: 1 }, { periodNumber: 3, homeScore: 17, awayScore: 7 }],
         }),
         winners: [
-          { periodNumber: 1, columnScore: 3, rowScore: 0, rowIndex: 0, columnIndex: 0, contestEntryId: 'entry-1', entryName: 'Morgan’s Madness' },
-          { periodNumber: 2, columnScore: 10, rowScore: 1, rowIndex: 1, columnIndex: 1, contestEntryId: 'entry-2', entryName: 'Derek’s Great Golf Guys' },
-          { periodNumber: 3, columnScore: 17, rowScore: 7, rowIndex: 7, columnIndex: 9, contestEntryId: null, entryName: null },
-          { periodNumber: 4, columnScore: 23, rowScore: 10, rowIndex: 0, columnIndex: 0, contestEntryId: 'entry-1', entryName: 'Morgan’s Madness' },
+          { periodNumber: 1, isFinal: false, columnScore: 3, rowScore: 0, rowIndex: 0, columnIndex: 0, contestEntryId: 'entry-1', entryName: 'Morgan’s Madness' },
+          { periodNumber: 2, isFinal: false, columnScore: 10, rowScore: 1, rowIndex: 1, columnIndex: 1, contestEntryId: 'entry-2', entryName: 'Derek’s Great Golf Guys' },
+          { periodNumber: 3, isFinal: false, columnScore: 17, rowScore: 7, rowIndex: 7, columnIndex: 7, contestEntryId: null, entryName: null },
+          { periodNumber: 4, isFinal: true, columnScore: 23, rowScore: 10, rowIndex: 0, columnIndex: 0, contestEntryId: 'entry-1', entryName: 'Morgan’s Madness' },
         ],
       }),
     });
@@ -302,11 +302,47 @@ describe('Squares contest leaderboard', () => {
     expect(box(0, 0)).toHaveAttribute('data-winner', 'true');
     expect(box(0, 0)).toHaveTextContent('MMQ1/F');
     expect(boxControl(0, 0)).toHaveAccessibleName(/won Q1, Final/);
-    expect(box(7, 9)).toHaveAttribute('data-winner', 'true');
-    expect(box(7, 9)).toHaveTextContent('Q3');
+    expect(box(7, 7)).toHaveAttribute('data-winner', 'true');
+    expect(box(7, 7)).toHaveTextContent('Q3');
     expect(box(5, 5)).not.toHaveAttribute('data-winner');
     expect(screen.queryByTestId('squares-standings-table')).not.toBeInTheDocument();
     expect(screen.getByTestId('contest-leaderboard-settled-note')).toBeInTheDocument();
+  });
+
+  it('opens on the Winners tab once the board\'s own Game of a series is decided, while the series is still being played', async () => {
+    const series = squaresGameFixture({ status: 'IN_PROGRESS' });
+    const gameThree = { ...series.games[0], id: 'game-1-g3', gameNumber: 3, status: 'COMPLETED' as const, isFinal: true };
+    primeMocks({
+      contest: squaresContestFixture({ status: 'ACTIVE' }),
+      board: squaresBoardFixture({
+        contestStatus: 'ACTIVE',
+        claimsOpen: false,
+        drawOpen: false,
+        digits: DRAWN_DIGITS,
+        game: { ...series, games: [series.games[0], gameThree] },
+        sportEventRoundMatchGameId: 'game-1-g3',
+      }),
+    });
+    renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
+
+    expect(await screen.findByTestId('squares-winners')).toBeInTheDocument();
+    expect(screen.queryByTestId('squares-score-table')).not.toBeInTheDocument();
+  });
+
+  it('shows a dash for the score of a won moment the Game no longer shows, and the box\'s numbers from the draw', async () => {
+    primeMocks({
+      contest: squaresContestFixture({ status: 'COMPLETED' }),
+      board: squaresBoardFixture({
+        contestStatus: 'COMPLETED',
+        claimsOpen: false,
+        drawOpen: false,
+        digits: DRAWN_DIGITS,
+        winners: [{ periodNumber: 1, isFinal: false, columnScore: null, rowScore: null, rowIndex: 1, columnIndex: 1, contestEntryId: 'entry-2', entryName: 'Derek’s Great Golf Guys' }],
+      }),
+    });
+    renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
+
+    expect(within(await screen.findByTestId('squares-winners')).getByTestId('squares-winner-1')).toHaveTextContent(/^Q1–Chiefs 1 · Eagles 0Derek’s Great Golf Guys$/);
   });
 
   it('opens on the Score tab while the game is played, with each quarter\'s points and the live one tinted, and marks the box winning now and its row and column', async () => {
@@ -323,13 +359,16 @@ describe('Squares contest leaderboard', () => {
           awayScore: 17,
           periodScores: [{ periodNumber: 1, homeScore: 3, awayScore: 7 }, { periodNumber: 2, homeScore: 10, awayScore: 14 }],
         }),
+        // As the API reads them from the Game: Chiefs 17, Eagles 10 in Q3.
+        scoreLines: { row: { periods: [7, 7, 3, null], total: 17 }, column: { periods: [3, 7, 0, null], total: 10 }, livePeriodNumber: 3 },
+        liveBox: { periodNumber: 3, rowIndex: 7, columnIndex: 1 },
         boxes: [
           { rowIndex: 7, columnIndex: 1, contestEntryId: 'entry-2', entryName: 'Derek’s Great Golf Guys' },
           { rowIndex: 7, columnIndex: 0, contestEntryId: 'entry-1', entryName: 'Morgan’s Madness' },
         ],
         winners: [
-          { periodNumber: 1, columnScore: 3, rowScore: 7, rowIndex: 7, columnIndex: 0, contestEntryId: 'entry-1', entryName: 'Morgan’s Madness' },
-          { periodNumber: 2, columnScore: 10, rowScore: 14, rowIndex: 4, columnIndex: 1, contestEntryId: null, entryName: null },
+          { periodNumber: 1, isFinal: false, columnScore: 3, rowScore: 7, rowIndex: 7, columnIndex: 0, contestEntryId: 'entry-1', entryName: 'Morgan’s Madness' },
+          { periodNumber: 2, isFinal: false, columnScore: 10, rowScore: 14, rowIndex: 4, columnIndex: 1, contestEntryId: null, entryName: null },
         ],
       }),
     });

@@ -113,9 +113,9 @@ export type UserDto = {
      */
     lastName: string;
     /**
-     * Whether the account is currently active for normal sign-in and product usage.
+     * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
      */
-    isActive: boolean;
+    status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
     /**
      * Whether the user has platform-level root-admin access.
      */
@@ -175,9 +175,9 @@ export type UserResponse = {
          */
         lastName: string;
         /**
-         * Whether the account is currently active for normal sign-in and product usage.
+         * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
          */
-        isActive: boolean;
+        status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
         /**
          * Whether the user has platform-level root-admin access.
          */
@@ -306,6 +306,21 @@ export type SetUserRootAdminRequest = {
      */
     isRootAdmin: boolean;
 };
+
+/**
+ * Root-admin status-change payload.
+ */
+export type SetUserStatusRequest = {
+    /**
+     * The status the account should have after the change. Root admin only.
+     */
+    status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+};
+
+/**
+ * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
+ */
+export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
 
 /**
  * Session-revocation response.
@@ -468,9 +483,9 @@ export type AuthResponse = {
          */
         lastName: string;
         /**
-         * Whether the account is currently active for normal sign-in and product usage.
+         * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
          */
-        isActive: boolean;
+        status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
         /**
          * Whether the user has platform-level root-admin access.
          */
@@ -2218,9 +2233,9 @@ export type SquadMembershipDto = {
          */
         lastName: string;
         /**
-         * Whether the account is currently active for normal sign-in and product usage.
+         * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
          */
-        isActive: boolean;
+        status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
         /**
          * Whether the user has platform-level root-admin access.
          */
@@ -2301,9 +2316,9 @@ export type SquadOwnerDto = {
          */
         lastName: string;
         /**
-         * Whether the account is currently active for normal sign-in and product usage.
+         * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
          */
-        isActive: boolean;
+        status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
         /**
          * Whether the user has platform-level root-admin access.
          */
@@ -2419,9 +2434,9 @@ export type SquadDto = {
              */
             lastName: string;
             /**
-             * Whether the account is currently active for normal sign-in and product usage.
+             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
-            isActive: boolean;
+            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -2542,9 +2557,9 @@ export type SquadResponse = {
                  */
                 lastName: string;
                 /**
-                 * Whether the account is currently active for normal sign-in and product usage.
+                 * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
                  */
-                isActive: boolean;
+                status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
                 /**
                  * Whether the user has platform-level root-admin access.
                  */
@@ -2663,9 +2678,9 @@ export type SquadListResponse = {
                  */
                 lastName: string;
                 /**
-                 * Whether the account is currently active for normal sign-in and product usage.
+                 * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
                  */
-                isActive: boolean;
+                status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
                 /**
                  * Whether the user has platform-level root-admin access.
                  */
@@ -2756,9 +2771,9 @@ export type SquadMembershipResponse = {
              */
             lastName: string;
             /**
-             * Whether the account is currently active for normal sign-in and product usage.
+             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
-            isActive: boolean;
+            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -3207,9 +3222,9 @@ export type LeagueMembershipDto = {
          */
         lastName: string;
         /**
-         * Whether the account is currently active for normal sign-in and product usage.
+         * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
          */
-        isActive: boolean;
+        status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
         /**
          * Whether the user has platform-level root-admin access.
          */
@@ -3252,6 +3267,11 @@ export type EmailMessageStatus = 'QUEUED' | 'SENDING' | 'SENT' | 'DELIVERED' | '
 export type EmailSkipReason = 'EMAIL_DISABLED' | 'TEMPLATE_DISABLED' | 'NOT_ALLOWED_IN_ENVIRONMENT' | 'SUPPRESSED' | 'OPTED_OUT' | 'NOT_IN_PLAN';
 
 /**
+ * Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
+ */
+export type InvitationState = 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
+
+/**
  * Invitation record returned from commissioner invite-management APIs.
  */
 export type LeagueInvitationDto = {
@@ -3276,7 +3296,7 @@ export type LeagueInvitationDto = {
      */
     inviteType: 'EMAIL' | 'LINK';
     /**
-     * Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED.
+     * Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
      */
     status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
     /**
@@ -3334,7 +3354,7 @@ export type InvitationPreviewResponse = {
          */
         inviteCode: string;
         /**
-         * Current invitation lifecycle state.
+         * Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
          */
         status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
         /**
@@ -3642,9 +3662,9 @@ export type LeagueContextResponse = {
              */
             lastName: string;
             /**
-             * Whether the account is currently active for normal sign-in and product usage.
+             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
-            isActive: boolean;
+            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -3708,9 +3728,9 @@ export type LeagueContextResponse = {
              */
             lastName: string;
             /**
-             * Whether the account is currently active for normal sign-in and product usage.
+             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
-            isActive: boolean;
+            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -3936,9 +3956,9 @@ export type LeagueListResponse = {
              */
             lastName: string;
             /**
-             * Whether the account is currently active for normal sign-in and product usage.
+             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
-            isActive: boolean;
+            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -4033,9 +4053,9 @@ export type LeagueMembersResponse = {
              */
             lastName: string;
             /**
-             * Whether the account is currently active for normal sign-in and product usage.
+             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
-            isActive: boolean;
+            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -4133,9 +4153,9 @@ export type LeagueMembershipResponse = {
              */
             lastName: string;
             /**
-             * Whether the account is currently active for normal sign-in and product usage.
+             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
              */
-            isActive: boolean;
+            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
             /**
              * Whether the user has platform-level root-admin access.
              */
@@ -4197,7 +4217,7 @@ export type SendLeagueInvitationsResponse = {
          */
         inviteType: 'EMAIL' | 'LINK';
         /**
-         * Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED.
+         * Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
          */
         status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
         /**
@@ -4280,7 +4300,7 @@ export type GenerateInviteLinkResponse = {
          */
         inviteType: 'EMAIL' | 'LINK';
         /**
-         * Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED.
+         * Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
          */
         status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
         /**
@@ -4331,7 +4351,7 @@ export type GenerateInviteLinkResponse = {
  */
 export type ListLeagueInvitationsResponse = {
     /**
-     * The league's outstanding invitations, newest first: every PENDING invitation (email invites not yet accepted, join links not yet cancelled or used up), plus email invites that went EXPIRED without being accepted. An email invite past its expiresAt stays listed until it is accepted or cancelled; Resend Invite renews it.
+     * The league's outstanding invitations, newest first: every invitation not yet accepted, cancelled or used up, email invite or join link. One past its expiresAt is listed with status EXPIRED until it is accepted or cancelled; Resend Invite renews an email invite.
      */
     invitations: Array<{
         /**
@@ -4355,7 +4375,7 @@ export type ListLeagueInvitationsResponse = {
          */
         inviteType: 'EMAIL' | 'LINK';
         /**
-         * Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED.
+         * Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
          */
         status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
         /**
@@ -4430,7 +4450,7 @@ export type ResendLeagueInvitationResponse = {
          */
         inviteType: 'EMAIL' | 'LINK';
         /**
-         * Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED.
+         * Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
          */
         status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
         /**
@@ -4580,6 +4600,9 @@ export type TeamOwnerInvitationDto = {
     squadId: string;
     email: string;
     inviteCode: string;
+    /**
+     * Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
+     */
     status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
     /**
      * Who sent it; null once that account is deleted.
@@ -4623,6 +4646,9 @@ export type TeamOwnerInvitationResponse = {
         squadId: string;
         email: string;
         inviteCode: string;
+        /**
+         * Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
+         */
         status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
         /**
          * Who sent it; null once that account is deleted.
@@ -4664,6 +4690,9 @@ export type TeamOwnerInvitationListResponse = {
         squadId: string;
         email: string;
         inviteCode: string;
+        /**
+         * Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
+         */
         status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
         /**
          * Who sent it; null once that account is deleted.
@@ -4701,6 +4730,9 @@ export type TeamOwnerInvitationListResponse = {
 export type TeamOwnerInvitationPreviewResponse = {
     invitation: {
         inviteCode: string;
+        /**
+         * Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
+         */
         status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
         league: {
             id: string;
@@ -5018,6 +5050,10 @@ export type GameSideResultDto = {
  */
 export type SportEventRoundMatchGameDto = {
     /**
+     * The Game's own id: what a squares contest is played on, and what its board names (#2019).
+     */
+    id: string;
+    /**
      * 1 for a single game; a best-of series numbers its games in the order they are played.
      */
     gameNumber: number;
@@ -5299,6 +5335,10 @@ export type SportEventRoundMatchDto = {
      */
     games: Array<{
         /**
+         * The Game's own id: what a squares contest is played on, and what its board names (#2019).
+         */
+        id: string;
+        /**
          * 1 for a single game; a best-of series numbers its games in the order they are played.
          */
         gameNumber: number;
@@ -5489,6 +5529,10 @@ export type SportEventBracketResponse = {
          * The match's games in game-number order: a single game has its game 1 from the moment the match is loaded.
          */
         games: Array<{
+            /**
+             * The Game's own id: what a squares contest is played on, and what its board names (#2019).
+             */
+            id: string;
             /**
              * 1 for a single game; a best-of series numbers its games in the order they are played.
              */
@@ -5681,6 +5725,10 @@ export type SportEventRoundMatchResponse = {
          * The match's games in game-number order: a single game has its game 1 from the moment the match is loaded.
          */
         games: Array<{
+            /**
+             * The Game's own id: what a squares contest is played on, and what its board names (#2019).
+             */
+            id: string;
             /**
              * 1 for a single game; a best-of series numbers its games in the order they are played.
              */
@@ -5885,6 +5933,10 @@ export type SquaresGameChoiceDto = {
          * The match's games in game-number order: a single game has its game 1 from the moment the match is loaded.
          */
         games: Array<{
+            /**
+             * The Game's own id: what a squares contest is played on, and what its board names (#2019).
+             */
+            id: string;
             /**
              * 1 for a single game; a best-of series numbers its games in the order they are played.
              */
@@ -6093,6 +6145,10 @@ export type SquaresGameChoicesResponse = {
              * The match's games in game-number order: a single game has its game 1 from the moment the match is loaded.
              */
             games: Array<{
+                /**
+                 * The Game's own id: what a squares contest is played on, and what its board names (#2019).
+                 */
+                id: string;
                 /**
                  * 1 for a single game; a best-of series numbers its games in the order they are played.
                  */
@@ -14849,6 +14905,34 @@ export type ContestConfigurationRequest = {
 };
 
 /**
+ * A team seated in an offering's games.
+ */
+export type ContestOfferingTeamDto = {
+    /**
+     * The team (ParticipantDto.id).
+     */
+    participantId: string;
+    /**
+     * Its name.
+     */
+    name: string;
+};
+
+/**
+ * An event the offerings are made on, as its card reads it.
+ */
+export type ContestOfferingEventDto = {
+    /**
+     * The event (SportEventDto.id) an offering is made on.
+     */
+    sportEventId: string;
+    /**
+     * The name of its next slot still to start ("Divisional round"); null when none is ahead.
+     */
+    nextSlotName: string | null;
+};
+
+/**
  * A template plus the Season slots a contest made from it would cover now (#2020). Computed on each read, never stored.
  */
 export type ContestOfferingDto = {
@@ -14979,6 +15063,19 @@ export type ContestOfferingDto = {
     } | {
         scoringDefinition: 'SQUARES_PERIOD_WIN';
     };
+    /**
+     * The teams seated in its covered slots' games, each once, in play order: empty until a game has a team, and for an event of individuals such as a golf round.
+     */
+    teams: Array<{
+        /**
+         * The team (ParticipantDto.id).
+         */
+        participantId: string;
+        /**
+         * Its name.
+         */
+        name: string;
+    }>;
 };
 
 /**
@@ -15126,6 +15223,32 @@ export type ContestOfferingListResponse = {
         } | {
             scoringDefinition: 'SQUARES_PERIOD_WIN';
         };
+        /**
+         * The teams seated in its covered slots' games, each once, in play order: empty until a game has a team, and for an event of individuals such as a golf round.
+         */
+        teams: Array<{
+            /**
+             * The team (ParticipantDto.id).
+             */
+            participantId: string;
+            /**
+             * Its name.
+             */
+            name: string;
+        }>;
+    }>;
+    /**
+     * Each event the offerings are made on, once, in the offerings' order, with its next slot still to start.
+     */
+    events: Array<{
+        /**
+         * The event (SportEventDto.id) an offering is made on.
+         */
+        sportEventId: string;
+        /**
+         * The name of its next slot still to start ("Divisional round"); null when none is ahead.
+         */
+        nextSlotName: string | null;
     }>;
 };
 
@@ -15648,10 +15771,6 @@ export type ContestManagementDetailDto = {
      * Why "Open to league" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest's cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide. Null when Open would succeed, and for a contest that is no longer a draft.
      */
     openBlockedBy: 'EVENT_STARTED' | 'FIELD_NOT_DECIDED' | null;
-    /**
-     * How much the contest counts toward its cup and the league championship (#841): NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Fixed once the contest is COMPLETED.
-     */
-    cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
     /**
      * When the contest was created.
      */
@@ -16550,10 +16669,6 @@ export type ContestManagementResponse = {
          * Why "Open to league" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest's cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide. Null when Open would succeed, and for a contest that is no longer a draft.
          */
         openBlockedBy: 'EVENT_STARTED' | 'FIELD_NOT_DECIDED' | null;
-        /**
-         * How much the contest counts toward its cup and the league championship (#841): NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Fixed once the contest is COMPLETED.
-         */
-        cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
         /**
          * When the contest was created.
          */
@@ -18803,16 +18918,6 @@ export type ContestCoveredSlotDto = {
      * Whether the slot's picks are shown to the whole league (#2016): from its close once the contest is live, at once after a draw, and on a final contest. Present on the one-contest read only.
      */
     isRevealed?: boolean;
-};
-
-/**
- * Request payload for setting how much a contest counts toward its cup and the championship.
- */
-export type SetContestCupWeightRequest = {
-    /**
-     * How much the contest counts toward its cup and the league championship: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all.
-     */
-    cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
 };
 
 /**
@@ -29237,17 +29342,21 @@ export type SquaresDigitsDto = {
  */
 export type SquaresWinnerDto = {
     /**
-     * The scoring moment: 1 to the game's period count, the last being the final score, overtime included.
+     * The scoring moment: 1 to the Game's period count, the last being the final score, overtime included.
      */
     periodNumber: number;
     /**
-     * Side 1's score at that moment, whose last digit picks the row.
+     * Whether the moment is the final score, overtime included, rather than a period's end.
      */
-    rowScore: number;
+    isFinal: boolean;
     /**
-     * Side 2's score at that moment, whose last digit picks the column.
+     * Side 1's score at that moment, as the Game has it now, whose last digit picks the row; null when a correction since has taken the moment's score away.
      */
-    columnScore: number;
+    rowScore: number | null;
+    /**
+     * Side 2's score at that moment, as `rowScore`.
+     */
+    columnScore: number | null;
     /**
      * The winning box's row: where side 1's last digit is.
      */
@@ -29264,6 +29373,74 @@ export type SquaresWinnerDto = {
      * That entry's name; null with no entry.
      */
     entryName: string | null;
+};
+
+/**
+ * One side's points by period in the contest's Game.
+ */
+export type SquaresScoreLineDto = {
+    /**
+     * The side's points in each period, first to last; null for a period not started. The last includes overtime.
+     */
+    periods: Array<number | null>;
+    /**
+     * The side's score so far; null before kickoff.
+     */
+    total: number | null;
+};
+
+/**
+ * The contest's Game's score by period.
+ */
+export type SquaresScoreLinesDto = {
+    /**
+     * Side 1's line, the side down the rows.
+     */
+    row: {
+        /**
+         * The side's points in each period, first to last; null for a period not started. The last includes overtime.
+         */
+        periods: Array<number | null>;
+        /**
+         * The side's score so far; null before kickoff.
+         */
+        total: number | null;
+    };
+    /**
+     * Side 2's line, the side across the columns.
+     */
+    column: {
+        /**
+         * The side's points in each period, first to last; null for a period not started. The last includes overtime.
+         */
+        periods: Array<number | null>;
+        /**
+         * The side's score so far; null before kickoff.
+         */
+        total: number | null;
+    };
+    /**
+     * The period being played while the Game is live; null before kickoff and once it is over.
+     */
+    livePeriodNumber: number | null;
+};
+
+/**
+ * The box that would win the period being played if it ended now.
+ */
+export type SquaresLiveBoxDto = {
+    /**
+     * The period being played.
+     */
+    periodNumber: number;
+    /**
+     * The row of side 1's score now.
+     */
+    rowIndex: number;
+    /**
+     * The column of side 2's score now.
+     */
+    columnIndex: number;
 };
 
 /**
@@ -29314,7 +29491,7 @@ export type SquaresBoardResponse = {
         count: number;
     };
     /**
-     * The game the contest is played on, with its score at the end of each period and its final result.
+     * The match the contest's Game is a Game of, with its sides and every Game.
      */
     game: {
         id: string;
@@ -29444,6 +29621,10 @@ export type SquaresBoardResponse = {
          */
         games: Array<{
             /**
+             * The Game's own id: what a squares contest is played on, and what its board names (#2019).
+             */
+            id: string;
+            /**
              * 1 for a single game; a best-of series numbers its games in the order they are played.
              */
             gameNumber: number;
@@ -29499,6 +29680,62 @@ export type SquaresBoardResponse = {
             }>;
         }>;
     };
+    /**
+     * The Game the contest is played on: one of `game.games`.
+     */
+    sportEventRoundMatchGameId: string;
+    /**
+     * The Game's score by period, computed from its period scores.
+     */
+    scoreLines: {
+        /**
+         * Side 1's line, the side down the rows.
+         */
+        row: {
+            /**
+             * The side's points in each period, first to last; null for a period not started. The last includes overtime.
+             */
+            periods: Array<number | null>;
+            /**
+             * The side's score so far; null before kickoff.
+             */
+            total: number | null;
+        };
+        /**
+         * Side 2's line, the side across the columns.
+         */
+        column: {
+            /**
+             * The side's points in each period, first to last; null for a period not started. The last includes overtime.
+             */
+            periods: Array<number | null>;
+            /**
+             * The side's score so far; null before kickoff.
+             */
+            total: number | null;
+        };
+        /**
+         * The period being played while the Game is live; null before kickoff and once it is over.
+         */
+        livePeriodNumber: number | null;
+    };
+    /**
+     * The box winning the period being played by the score now; null unless the digits are drawn and the Game is live with a score.
+     */
+    liveBox: {
+        /**
+         * The period being played.
+         */
+        periodNumber: number;
+        /**
+         * The row of side 1's score now.
+         */
+        rowIndex: number;
+        /**
+         * The column of side 2's score now.
+         */
+        columnIndex: number;
+    } | null;
     /**
      * Side 1's team, down the side; null until it is known.
      */
@@ -29580,17 +29817,21 @@ export type SquaresBoardResponse = {
      */
     winners: Array<{
         /**
-         * The scoring moment: 1 to the game's period count, the last being the final score, overtime included.
+         * The scoring moment: 1 to the Game's period count, the last being the final score, overtime included.
          */
         periodNumber: number;
         /**
-         * Side 1's score at that moment, whose last digit picks the row.
+         * Whether the moment is the final score, overtime included, rather than a period's end.
          */
-        rowScore: number;
+        isFinal: boolean;
         /**
-         * Side 2's score at that moment, whose last digit picks the column.
+         * Side 1's score at that moment, as the Game has it now, whose last digit picks the row; null when a correction since has taken the moment's score away.
          */
-        columnScore: number;
+        rowScore: number | null;
+        /**
+         * Side 2's score at that moment, as `rowScore`.
+         */
+        columnScore: number | null;
         /**
          * The winning box's row: where side 1's last digit is.
          */
@@ -29756,11 +29997,7 @@ export type CupContestRowDto = {
     status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
     contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
     /**
-     * How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
-     */
-    cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
-    /**
-     * COUNTED: final with places, which earned points. NOT_COUNTED: its weight is not counted. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
+     * COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
      */
     count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT' | 'NOT_FINAL' | 'AFTER_CROWNING';
     /**
@@ -29874,11 +30111,7 @@ export type CupDto = {
         status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
         contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
         /**
-         * How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
-         */
-        cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
-        /**
-         * COUNTED: final with places, which earned points. NOT_COUNTED: its weight is not counted. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
+         * COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
          */
         count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT' | 'NOT_FINAL' | 'AFTER_CROWNING';
         /**
@@ -29997,11 +30230,7 @@ export type CupListResponse = {
             status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
             contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
             /**
-             * How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
-             */
-            cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
-            /**
-             * COUNTED: final with places, which earned points. NOT_COUNTED: its weight is not counted. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
+             * COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
              */
             count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT' | 'NOT_FINAL' | 'AFTER_CROWNING';
             /**
@@ -30121,11 +30350,7 @@ export type CupResponse = {
             status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
             contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
             /**
-             * How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
-             */
-            cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
-            /**
-             * COUNTED: final with places, which earned points. NOT_COUNTED: its weight is not counted. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
+             * COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
              */
             count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT' | 'NOT_FINAL' | 'AFTER_CROWNING';
             /**
@@ -30153,7 +30378,6 @@ export type CupResponse = {
 export type CupSquadContestDto = {
     contestId: string;
     name: string;
-    cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
     /**
      * When it went final (instant).
      */
@@ -30197,7 +30421,6 @@ export type CupSquadPointsDto = {
     contests: Array<{
         contestId: string;
         name: string;
-        cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
         /**
          * When it went final (instant).
          */
@@ -30246,7 +30469,6 @@ export type CupSquadPointsResponse = {
         contests: Array<{
             contestId: string;
             name: string;
-            cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
             /**
              * When it went final (instant).
              */
@@ -30308,10 +30530,6 @@ export type CupProjectedStandingDto = {
 export type CupLiveContestDto = {
     contestId: string;
     name: string;
-    /**
-     * The weight the projection scores it at: its own, until it settles.
-     */
-    cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
 };
 
 /**
@@ -30325,10 +30543,6 @@ export type CupProjectionDto = {
     contests: Array<{
         contestId: string;
         name: string;
-        /**
-         * The weight the projection scores it at: its own, until it settles.
-         */
-        cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
     }>;
     /**
      * Best first, one row per squad the standings show.
@@ -30377,10 +30591,6 @@ export type CupProjectionResponse = {
         contests: Array<{
             contestId: string;
             name: string;
-            /**
-             * The weight the projection scores it at: its own, until it settles.
-             */
-            cupWeight: 'NORMAL' | 'BONUS' | 'DOUBLE' | 'NOT_COUNTED';
         }>;
         /**
          * Best first, one row per squad the standings show.
@@ -33116,7 +33326,7 @@ export type ContestResultSummaryDto = {
      */
     rankedEntryCount: number;
     /**
-     * COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes.
+     * COUNTED: squads placed and earned championship points. NOT_COUNTED: its places earn nothing, as the championship profile decides (#2035); not written since cup weights went (#2023). NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes.
      */
     count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT' | 'NOT_IN_CHAMPIONSHIP';
     /**
@@ -33184,7 +33394,7 @@ export type ContestResultListResponse = {
          */
         rankedEntryCount: number;
         /**
-         * COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes.
+         * COUNTED: squads placed and earned championship points. NOT_COUNTED: its places earn nothing, as the championship profile decides (#2035); not written since cup weights went (#2023). NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes.
          */
         count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT' | 'NOT_IN_CHAMPIONSHIP';
         /**
@@ -34923,16 +35133,27 @@ export type RecordListResponse = {
 };
 
 /**
- * One plate of a perpetual trophy: a year's contest and its winners.
+ * One plate of a perpetual trophy: a Season's winners.
  */
 export type PerpetualTrophyPlateDto = {
     /**
-     * The year of the event the contest was on: the 2026 Masters.
+     * The Season the plate is for.
+     */
+    seasonId: string;
+    /**
+     * The Season's name, such as "2025-26".
+     */
+    seasonName: string;
+    /**
+     * The Season's championship year, which orders the plates.
      */
     year: number;
-    contestId: string;
     /**
-     * The contest's 1st place squads, every one on a tie, in name order; empty when the contest went final with nobody placed.
+     * The Season's contests on the trophy, usually one; the one completed last first.
+     */
+    contestIds: Array<string>;
+    /**
+     * Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed.
      */
     winners: Array<{
         squadId: string;
@@ -34948,33 +35169,49 @@ export type PerpetualTrophyPlateDto = {
 };
 
 /**
- * A perpetual trophy: a contest of one event the league has run in two or more years.
+ * A perpetual trophy: a contest setup the league runs Season after Season, from its first Season.
  */
 export type PerpetualTrophyDto = {
     /**
-     * The trophy's id until perpetual trophies are kept by template (#2024): the first slot definition, in play order, of the slots its contests cover. Two trophies on the same slots differ by contestType.
+     * The contest setup (template) the trophy's contests are made from: with `slotDefinitionIds`, the trophy's key.
      */
-    trophyId: string;
+    templateId: string;
     /**
-     * What the trophy is run on, built by the API: its first slot's proper name, such as "Masters", else its newest run's event name. Screens add the way of picking.
+     * For a ONE_SLOT setup, the slot definitions its contests cover (the Masters tiered and the Memorial tiered are two trophies); empty for a bracket or season-long pool, keyed by its template alone.
+     */
+    slotDefinitionIds: Array<string>;
+    /**
+     * The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as "Masters Tiered: 1 golfer per tier", so two setups on one slot never share a name.
      */
     name: string;
-    sportLeagueName: string;
     /**
-     * How the contest is picked: the same slots run as two ways of picking is two trophies.
+     * The contest setup's name, the end of the trophy's name.
      */
+    templateName: string;
+    sportLeagueName: string;
     contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
     /**
-     * Newest year first; a year the league did not run it has no plate.
+     * Newest Season first; a Season the league did not run it has no plate.
      */
     plates: Array<{
         /**
-         * The year of the event the contest was on: the 2026 Masters.
+         * The Season the plate is for.
+         */
+        seasonId: string;
+        /**
+         * The Season's name, such as "2025-26".
+         */
+        seasonName: string;
+        /**
+         * The Season's championship year, which orders the plates.
          */
         year: number;
-        contestId: string;
         /**
-         * The contest's 1st place squads, every one on a tie, in name order; empty when the contest went final with nobody placed.
+         * The Season's contests on the trophy, usually one; the one completed last first.
+         */
+        contestIds: Array<string>;
+        /**
+         * Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed.
          */
         winners: Array<{
             squadId: string;
@@ -34995,33 +35232,49 @@ export type PerpetualTrophyDto = {
  */
 export type PerpetualTrophyListResponse = {
     /**
-     * In sports league, name and contest type order.
+     * In sports league, name and setup name order.
      */
     trophies: Array<{
         /**
-         * The trophy's id until perpetual trophies are kept by template (#2024): the first slot definition, in play order, of the slots its contests cover. Two trophies on the same slots differ by contestType.
+         * The contest setup (template) the trophy's contests are made from: with `slotDefinitionIds`, the trophy's key.
          */
-        trophyId: string;
+        templateId: string;
         /**
-         * What the trophy is run on, built by the API: its first slot's proper name, such as "Masters", else its newest run's event name. Screens add the way of picking.
+         * For a ONE_SLOT setup, the slot definitions its contests cover (the Masters tiered and the Memorial tiered are two trophies); empty for a bracket or season-long pool, keyed by its template alone.
+         */
+        slotDefinitionIds: Array<string>;
+        /**
+         * The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as "Masters Tiered: 1 golfer per tier", so two setups on one slot never share a name.
          */
         name: string;
-        sportLeagueName: string;
         /**
-         * How the contest is picked: the same slots run as two ways of picking is two trophies.
+         * The contest setup's name, the end of the trophy's name.
          */
+        templateName: string;
+        sportLeagueName: string;
         contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
         /**
-         * Newest year first; a year the league did not run it has no plate.
+         * Newest Season first; a Season the league did not run it has no plate.
          */
         plates: Array<{
             /**
-             * The year of the event the contest was on: the 2026 Masters.
+             * The Season the plate is for.
+             */
+            seasonId: string;
+            /**
+             * The Season's name, such as "2025-26".
+             */
+            seasonName: string;
+            /**
+             * The Season's championship year, which orders the plates.
              */
             year: number;
-            contestId: string;
             /**
-             * The contest's 1st place squads, every one on a tie, in name order; empty when the contest went final with nobody placed.
+             * The Season's contests on the trophy, usually one; the one completed last first.
+             */
+            contestIds: Array<string>;
+            /**
+             * Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed.
              */
             winners: Array<{
                 squadId: string;
@@ -37188,9 +37441,9 @@ export type CustomerUserDto = {
      */
     isRootAdmin: boolean;
     /**
-     * False for a deactivated account: it is signed out and blocked until reactivated.
+     * Active, inactive (the member left; still signs in to come back) or suspended (locked out until a root admin clears it). Change it with setUserStatus.
      */
-    isActive: boolean;
+    status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
     /**
      * The leagues the user is an active member of, by name. Its length is the user's league count.
      */
@@ -37227,9 +37480,9 @@ export type CustomerUserListResponse = {
          */
         isRootAdmin: boolean;
         /**
-         * False for a deactivated account: it is signed out and blocked until reactivated.
+         * Active, inactive (the member left; still signs in to come back) or suspended (locked out until a root admin clears it). Change it with setUserStatus.
          */
-        isActive: boolean;
+        status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
         /**
          * The leagues the user is an active member of, by name. Its length is the user's league count.
          */
@@ -38863,6 +39116,52 @@ export type EnableUserResponses = {
 };
 
 export type EnableUserResponse = EnableUserResponses[keyof EnableUserResponses];
+
+export type SetUserStatusData = {
+    body: SetUserStatusRequest;
+    path: {
+        /**
+         * `me` for the authenticated caller, or a user id.
+         */
+        userId: string;
+    };
+    query?: never;
+    url: '/api/v1/users/{userId}/status';
+};
+
+export type SetUserStatusErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+};
+
+export type SetUserStatusError = SetUserStatusErrors[keyof SetUserStatusErrors];
+
+export type SetUserStatusResponses = {
+    /**
+     * Single-user response.
+     */
+    200: UserResponse;
+};
+
+export type SetUserStatusResponse = SetUserStatusResponses[keyof SetUserStatusResponses];
 
 export type RevokeUserSessionsData = {
     body?: never;
@@ -41014,50 +41313,6 @@ export type SetContestCoverageResponses = {
 };
 
 export type SetContestCoverageResponse = SetContestCoverageResponses[keyof SetContestCoverageResponses];
-
-export type SetContestCupWeightData = {
-    body: SetContestCupWeightRequest;
-    path: {
-        id: string;
-        contestId: string;
-    };
-    query?: never;
-    url: '/api/v1/leagues/{id}/contest-management/contests/{contestId}/cup-weight';
-};
-
-export type SetContestCupWeightErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    400: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-    /**
-     * CONTEST_NOT_FOUND — no such contest in this league.
-     */
-    404: ErrorEnvelope;
-    /**
-     * CONTEST_FINAL — the contest is COMPLETED, so its weight is fixed.
-     */
-    409: ErrorEnvelope;
-};
-
-export type SetContestCupWeightError = SetContestCupWeightErrors[keyof SetContestCupWeightErrors];
-
-export type SetContestCupWeightResponses = {
-    /**
-     * Managed-contest detail response.
-     */
-    200: ContestManagementResponse;
-};
-
-export type SetContestCupWeightResponse = SetContestCupWeightResponses[keyof SetContestCupWeightResponses];
 
 export type DeleteContestData = {
     body?: never;

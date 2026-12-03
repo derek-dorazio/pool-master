@@ -541,6 +541,11 @@ export const enUS = {
       google: 'Google',
       apple: 'Apple',
     },
+    UserStatus: {
+      ACTIVE: 'Active',
+      INACTIVE: 'Inactive',
+      SUSPENDED: 'Suspended',
+    },
     TimeFormat: {
       '12H': '12-hour',
       '24H': '24-hour',
@@ -680,7 +685,6 @@ export const enUS = {
     SquadOwnerInvitationStatus: {
       PENDING: 'Pending',
       ACCEPTED: 'Accepted',
-      EXPIRED: 'Expired',
       REVOKED: 'Revoked',
     },
     InviteType: {
@@ -688,6 +692,11 @@ export const enUS = {
       LINK: 'Link',
     },
     InvitationStatus: {
+      PENDING: 'Pending',
+      ACCEPTED: 'Accepted',
+      REVOKED: 'Revoked',
+    },
+    InvitationState: {
       PENDING: 'Pending',
       ACCEPTED: 'Accepted',
       EXPIRED: 'Expired',
@@ -904,12 +913,6 @@ export const enUS = {
       BOUNCE: 'Bounced',
       COMPLAINT: 'Marked as spam',
     },
-    CupWeight: {
-      NORMAL: { name: 'Normal (x1)', short: 'x1' },
-      BONUS: { name: 'Bonus (x1.5)', short: 'x1.5' },
-      DOUBLE: { name: 'Double (x2)', short: 'x2' },
-      NOT_COUNTED: 'Not counted',
-    },
     EventEmailDelivery: {
       PER_EVENT: 'An email for each event',
       WEEKLY_DIGEST: 'Weekly digest',
@@ -1024,6 +1027,7 @@ export const enUS = {
     ACCOUNT_INACTIVE: 'This account is inactive.',
     ACCOUNT_LAST_ROOT_ADMIN: 'Cannot remove the last remaining root admin.',
     ACCOUNT_PASSWORD_UNAVAILABLE: 'Password change is unavailable for this account.',
+    ACCOUNT_SUSPENDED: 'This account is suspended.',
     ACCOUNT_USERNAME_TAKEN: 'Username is already in use.',
     ACTIVITY_RATE_LIMITED: 'Too many requests. Wait a minute and try again.',
     ACTIVITY_WINDOW_INVALID: 'Choose a valid date range.',
@@ -1100,7 +1104,6 @@ export const enUS = {
     CONTEST_EXPANSION_CLOSED: 'This contest has stopped taking entries, so it can no longer be expanded.',
     CONTEST_EXPANSION_NOT_ABOVE_CAP: 'The contest already takes that many entries. Give a larger size.',
     CONTEST_FIELD_NOT_DECIDED: 'This contest opens once the games before its first round have decided every team in it.',
-    CONTEST_FINAL: 'This contest is final, so how much it counts is fixed.',
     CONTEST_FIRST_GAME_STARTED: 'This event has already started, so a contest can no longer be made on it.',
     CONTEST_FORMAT_MISMATCH: 'This contest is not played that way.',
     CONTEST_FORMAT_NOT_ALLOWED: 'This event does not offer that kind of contest.',
@@ -1332,7 +1335,6 @@ export const enUS = {
     SQUAD_HISTORY_EXISTS: 'This person already has a team history in this league.',
     SQUAD_ID_REQUIRED: 'Team id is required.',
     SQUAD_INACTIVE: 'This team is inactive.',
-    SQUAD_LEAGUE_MISMATCH: 'Your membership does not match the requested league.',
     SQUAD_MANAGER_REQUIRED: 'You do not manage a team in this league.',
     SQUAD_MEMBERSHIP_CONFLICT: 'That user is already a member of this league.',
     SQUAD_MEMBERSHIP_INACTIVE: 'Your membership in this league has ended.',
@@ -1356,7 +1358,6 @@ export const enUS = {
     SQUAD_OWNER_INVITATION_SQUAD_CONFLICT: 'That user is already a member of this league.',
     SQUAD_OWNER_INVITATION_TARGET_MISSING: 'This invitation is no longer available.',
     SQUAD_OWNER_REMOVE_REQUIRES_MULTIPLE_OWNERS: 'The only active owner cannot be removed. Make the team inactive instead.',
-    SQUAD_OWNER_REPLACE_FORBIDDEN: 'Only an active co-owner can replace another owner.',
     SQUAD_OWNER_REPLACE_REQUIRES_MULTIPLE_OWNERS: 'Replacing an owner needs at least two active owners.',
     SQUAD_OWNER_REPLACE_SELF_FORBIDDEN: 'You cannot replace yourself as an owner.',
     SQUAD_OWNER_REQUIRED: 'Only an active owner can do this.',
@@ -1554,6 +1555,10 @@ export const enUS = {
     slotRange: '{{first}} to {{last}}',
     testSlotLabel: '{{name}} ({{label}})',
     offeringName: '{{slots}} {{contestType}}',
+    // What an offering covers, from its first date to its last; an event under way, and its next slot.
+    dateRange: '{{first}} to {{last}}',
+    underWay: 'Under way',
+    underWayNext: 'Under way · {{slot}} next',
     // A tier of an event's field, by its number (1 is the top tier).
     tierNumber: 'Tier {{n}}',
     earlierRounds: 'Earlier rounds',

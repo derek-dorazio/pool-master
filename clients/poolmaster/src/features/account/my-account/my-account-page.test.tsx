@@ -51,7 +51,7 @@ describe('My account page', () => {
   });
 
   it('marks an inactive account Inactive in the header and says the leagues cannot see it until it is reactivated', async () => {
-    primeMyAccount({ isActive: false });
+    primeMyAccount({ status: 'INACTIVE' });
 
     renderMyAccount();
 

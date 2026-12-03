@@ -195,7 +195,7 @@ describe('League/squad membership invariant', () => {
     // The account is untouched by league/squad management (#218). `login` refuses an inactive
     // account and accepting an invitation needs a session, so deactivating here would make the
     // documented recovery path impossible.
-    expect(user.isActive).toBe(true);
+    expect(user.status).toBe('ACTIVE');
 
     // Refresh tokens are not asserted here: this harness mints access tokens directly rather
     // than going through `login`, so there are none to revoke. The FAPI suite exercises the real
@@ -293,7 +293,7 @@ describe('Removing a member from a league', () => {
       where: { leagueId: removalLeagueId, userId: member.user.id },
     })).status).toBe('INACTIVE');
     // This was their only league, and the account is still theirs to use.
-    expect((await prisma.user.findUniqueOrThrow({ where: { id: member.user.id } })).isActive).toBe(true);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: member.user.id } })).status).toBe('ACTIVE');
     await expect(findInvariantViolations(removalLeagueId)).resolves.toEqual([]);
   });
 });

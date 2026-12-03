@@ -1,15 +1,9 @@
-import { ContestStatus, CupContestCount, CupStatus, type CupWeight, cupWeightRaisesPoints } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { ContestStatus, CupContestCount, CupStatus } from '@poolmaster/shared/domain';
 import type { CupContestRowDto, CupDto, CupProjectedStandingDto, CupProjectionDto, CupStandingRowDto } from '@/lib/api';
 import { formatCupPoints, formatPlace } from '@/features/shared/ui';
 
 /** How many squads the race chart draws. */
 export const RACE_CHART_SQUADS = 5;
-
-/** A cup weight as a contest row shows it: nothing for an ordinary contest, the multiplier ("x1.5") for a heavier one. */
-export function cupWeightMark(weight: CupWeight): string | null {
-  return cupWeightRaisesPoints(weight) ? enumLabel('CupWeight', weight, { form: 'short' }) : null;
-}
 
 export type Movement = { label: string; description: string; direction: 'up' | 'down' | 'none' };
 
@@ -63,7 +57,7 @@ export function describeCupContest(contest: CupContestRowDto): CupContestState {
     case CupContestCount.COUNTED:
       return { label: 'Final', tone: 'final', note: `Won by ${joinNames(contest.winners.map((winner) => winner.squadName))}` };
     case CupContestCount.NOT_COUNTED:
-      return { label: 'Not counted', tone: 'neutral', note: 'The commissioner set it not to count' };
+      return { label: 'Not counted', tone: 'neutral', note: 'It does not count toward the cup' };
     case CupContestCount.NO_RESULT:
       return { label: 'No result', tone: 'neutral', note: 'Every event was cancelled, so nobody placed' };
     case CupContestCount.NOT_FINAL:

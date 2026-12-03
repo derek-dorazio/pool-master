@@ -172,6 +172,7 @@ export type {
   SportLeagueSeasonRepository,
   SeasonSlotWithEvent,
   CoverableSeasonSlotRow,
+  SeasonSlotTeam,
   CurrentSeasonSlot,
   SyncedSlotsRecord,
   SeasonSlotGameChoices,
@@ -229,7 +230,7 @@ export type {
   CupKey,
   CupRepository,
 } from './cup-ports';
-export type { ChampionshipRepository, ChampionshipYearState, ClosedChampionshipYear, FinalContest, FinalContestFilter, LeagueChampionshipYearKey, LeagueChampionshipYearRepository, LeagueYearReviewRepository, SeriesContest } from './championship-ports';
+export type { ChampionshipRepository, ChampionshipYearState, ClosedChampionshipYear, FinalContest, FinalContestFilter, LeagueChampionshipYearKey, LeagueChampionshipYearRepository, LeagueYearReviewRepository, TrophyContest, TrophySlotDefinition } from './championship-ports';
 export type { EventPageRepository } from './event-page-ports';
 export type {
   ContestExpansionRepository,
@@ -264,4 +265,4 @@ export type {
   RatingWindowSide,
   RatingWrite,
 } from './player-rating-ports';
-export type { ContestResettleRepository, ResettleCandidate } from './contest-resettle-ports';
+export type { ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter } from './contest-resettle-ports';

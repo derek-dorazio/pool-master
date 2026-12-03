@@ -149,6 +149,11 @@ async function mapGameOne(sportEventId: string, roundNumber: number, matchNumber
   await prisma.sportEventRoundMatchGameProviderMapping.create({ data: { sportEventRoundMatchGameId: game.id, providerId: provider.id, externalId: providerGameId } });
 }
 
+/** The id of a match's Game 1, the Game a squares contest on that match is played on here. */
+async function gameOneId(sportEventRoundMatchId: string): Promise<string> {
+  return (await squaresGameCreate(getPrisma(), sportEventRoundMatchId)).create.sportEventRoundMatchGameId;
+}
+
 /** Takes every provider id off the event's Games, as before any sync mapped them. */
 function unmapGames(sportEventId: string) {
   return getPrisma().sportEventRoundMatchGameProviderMapping.deleteMany({ where: { game: { sportEventId } } });
@@ -277,7 +282,7 @@ describe('game scores from a provider', () => {
     const jobs = await getPrisma().backgroundJob.findMany({ where: { type: { in: [BackgroundJobType.CONTEST_STARTED_EMAILS, BackgroundJobType.SETTLE_GAME_CONTESTS] } }, select: { type: true, payload: true } });
     expect(jobs).toEqual(expect.arrayContaining([
       { type: BackgroundJobType.CONTEST_STARTED_EMAILS, payload: expect.objectContaining({ contestId, sportEventId: event.id }) },
-      { type: BackgroundJobType.SETTLE_GAME_CONTESTS, payload: expect.objectContaining({ sportEventId: event.id, sportEventRoundMatchId: expectDefined(game, 'g1').id }) },
+      { type: BackgroundJobType.SETTLE_GAME_CONTESTS, payload: expect.objectContaining({ sportEventId: event.id, sportEventRoundMatchGameId: await gameOneId(expectDefined(game, 'g1').id) }) },
     ]));
     expect(jobs).toHaveLength(2);
   });

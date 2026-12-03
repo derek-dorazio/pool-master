@@ -50,6 +50,7 @@ import type {
 } from '@poolmaster/shared/domain';
 import {
   contestRoundCoverage,
+  isActiveAccount,
   TIER_SET_CONTEST_TYPES,
   ContestFormat,
   contestFormatForContestType,
@@ -1886,7 +1887,7 @@ export class ContestService {
       .filter((membership) => ownedSquadIds.has(membership.squadId))
       .map((membership) => membership.userId))];
     const userById = new Map((await this.deps.users.findByIds(ownerIds))
-      .filter((user) => user.isActive)
+      .filter(isActiveAccount)
       .map((user) => [user.id, user]));
     const picksByEntryId = new Map<string, ContestEntryPickWithParticipant[]>();
     for (const pick of input.picks) {

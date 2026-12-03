@@ -20,7 +20,7 @@ export function toUserDto(user: User): UserDto {
     username: user.username,
     firstName: user.firstName,
     lastName: user.lastName,
-    isActive: user.isActive,
+    status: user.status,
     // Optional on the domain type because a row may not carry it; the DTO states it either
     // way, because "we do not know whether you are an admin" is not a thing a client can act on.
     isRootAdmin: user.isRootAdmin === true,

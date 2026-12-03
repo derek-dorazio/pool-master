@@ -103,6 +103,7 @@ export type SharedEnums = {
   LeagueMembershipStatus: Enums.LeagueMembershipStatus;
   LeagueIconKey: Enums.LeagueIconKey;
   AuthProvider: Enums.AuthProvider;
+  UserStatus: Enums.UserStatus;
   TimeFormat: Enums.TimeFormat;
   ColorScheme: Enums.ColorScheme;
   ValuationSource: Enums.ValuationSource;
@@ -114,6 +115,7 @@ export type SharedEnums = {
   SquadOwnerInvitationStatus: Enums.SquadOwnerInvitationStatus;
   InviteType: Enums.InviteType;
   InvitationStatus: Enums.InvitationStatus;
+  InvitationState: Enums.InvitationState;
   WeekDay: Enums.WeekDay;
   TierAssignmentMode: Enums.TierAssignmentMode;
   AdminRole: Enums.AdminRole;
@@ -137,7 +139,6 @@ export type SharedEnums = {
   BackgroundJobStatus: Enums.BackgroundJobStatus;
   EmailSkipReason: Enums.EmailSkipReason;
   EmailSuppressionReason: Enums.EmailSuppressionReason;
-  CupWeight: Enums.CupWeight;
   EventEmailDelivery: Enums.EventEmailDelivery;
   CupPointsScale: Enums.CupPointsScale;
   CupContestCount: Enums.CupContestCount;

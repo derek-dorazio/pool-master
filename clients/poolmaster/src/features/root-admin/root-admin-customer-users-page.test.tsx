@@ -16,8 +16,7 @@ const mocks = vi.hoisted(() => ({
   getUser: vi.fn(),
   refreshToken: vi.fn(),
   resetUserPassword: vi.fn(),
-  disableUser: vi.fn(),
-  enableUser: vi.fn(),
+  setUserStatus: vi.fn(),
   deleteUser: vi.fn(),
   updateUserProfile: vi.fn(),
   setUserRootAdmin: vi.fn(),
@@ -35,7 +34,7 @@ function customer(overrides: Partial<CustomerUserDto> = {}): CustomerUserDto {
     firstName: 'Target',
     lastName: 'User',
     isRootAdmin: false,
-    isActive: true,
+    status: 'ACTIVE',
     leagues: [
       { id: 'league-a', leagueCode: 'AARD1', name: 'Aardvark League' },
       { id: 'league-b', leagueCode: 'OFFICE1', name: 'Office Pool' },
@@ -52,7 +51,7 @@ const SIGNED_IN_ADMIN: UserDto = {
   username: 'admin',
   firstName: 'Root',
   lastName: 'Admin',
-  isActive: true,
+  status: 'ACTIVE',
   isRootAdmin: true,
   authProvider: 'email',
   timezone: 'America/New_York',
@@ -98,7 +97,7 @@ describe('RootAdminCustomerUsersPage', () => {
   });
 
   it('lists every user with name, email, role, status, league count and joined date, under the Customers tabs with Users lit', async () => {
-    seed([customer(), customer({ id: 'user-3', email: 'gone@example.com', firstName: 'Gone', lastName: 'Away', isActive: false, isRootAdmin: true, leagues: [] })]);
+    seed([customer(), customer({ id: 'user-3', email: 'gone@example.com', firstName: 'Gone', lastName: 'Away', status: 'INACTIVE', isRootAdmin: true, leagues: [] })]);
     renderPage();
 
     const target = within(await screen.findByTestId('root-admin-customer-user-user-2'));
@@ -114,7 +113,7 @@ describe('RootAdminCustomerUsersPage', () => {
   });
 
   it('filters the loaded users by status in the grid, without asking the server again', async () => {
-    seed([customer(), customer({ id: 'user-3', email: 'gone@example.com', isActive: false })]);
+    seed([customer(), customer({ id: 'user-3', email: 'gone@example.com', status: 'INACTIVE' })]);
     renderPage();
     await screen.findByTestId('root-admin-customer-user-user-2');
 
@@ -140,7 +139,7 @@ describe('RootAdminCustomerUsersPage', () => {
     expect(details.getByTestId(`${DIALOG}-last-sign-in`)).not.toHaveTextContent('Not recorded yet');
     const actions = within(screen.getByTestId(`${DIALOG}-actions`));
     expect(actions.getByTestId(`${DIALOG}-open-reset-password`)).toBeEnabled();
-    expect(actions.getByTestId(`${DIALOG}-open-lifecycle`)).toHaveTextContent('Deactivate');
+    expect(actions.getByTestId(`${DIALOG}-status-select`)).toHaveValue('ACTIVE');
     expect(dialog.getByRole('button', { name: 'Close' })).toBeInTheDocument();
     expect(dialog.getByTestId(`${DIALOG}-edit`)).toBeInTheDocument();
     expect(screen.getByTestId('location')).toHaveTextContent('/manage/customers/users?user=user-2');
@@ -167,13 +166,13 @@ describe('RootAdminCustomerUsersPage', () => {
     expect(screen.getByTestId(`${DIALOG}-leagues`)).toHaveTextContent('None');
   });
 
-  it('keeps Delete disabled on an active account, saying to deactivate first', async () => {
+  it('keeps Delete disabled on an active account, saying to set it Inactive or Suspended first', async () => {
     seed();
     renderPage();
 
     await openUser();
     expect(screen.getByTestId(`${DIALOG}-open-delete`)).toBeDisabled();
-    expect(screen.getByTestId(`${DIALOG}-action-delete`)).toHaveTextContent('Deactivate the account first');
+    expect(screen.getByTestId(`${DIALOG}-action-delete`)).toHaveTextContent('Set the account Inactive or Suspended first');
   });
 
   it('resets a password only after its confirm, then shows the temporary password in the dialog', async () => {
@@ -205,64 +204,122 @@ describe('RootAdminCustomerUsersPage', () => {
     expect(screen.getByTestId(`${DIALOG}-reset-password`)).toBeInTheDocument();
   });
 
-  it('cancels a confirm without calling the server', async () => {
+  it('offers Active, Inactive and Suspended as the status choices, with an explainer of how Inactive and Suspended differ', async () => {
     seed();
     renderPage();
 
     await openUser();
-    fireEvent.click(screen.getByTestId(`${DIALOG}-open-lifecycle`));
-    const confirm = within(await screen.findByTestId(`${DIALOG}-lifecycle`));
+    const select = screen.getByTestId(`${DIALOG}-status-select`);
+    expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual(['Active', 'Inactive', 'Suspended']);
+    expect(screen.getByTestId(`${DIALOG}-status-help`)).toBeInTheDocument();
+  });
+
+  it('cancels a status change without calling the server, leaving the status as it was', async () => {
+    seed();
+    renderPage();
+
+    await openUser();
+    fireEvent.change(screen.getByTestId(`${DIALOG}-status-select`), { target: { value: 'SUSPENDED' } });
+    const confirm = within(await screen.findByTestId(`${DIALOG}-status-confirm`));
     fireEvent.click(confirm.getByRole('button', { name: 'Cancel' }));
 
-    await waitFor(() => expect(screen.queryByTestId(`${DIALOG}-lifecycle`)).not.toBeInTheDocument());
-    expect(mocks.disableUser).not.toHaveBeenCalled();
-    expect(screen.getByTestId(DIALOG)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId(`${DIALOG}-status-confirm`)).not.toBeInTheDocument());
+    expect(mocks.setUserStatus).not.toHaveBeenCalled();
+    expect(screen.getByTestId(`${DIALOG}-status-select`)).toHaveValue('ACTIVE');
   });
 
-  it('deactivates an active account after its confirm and reloads the users', async () => {
+  it('suspends an account after its confirm, saying the person is locked out, and reloads the users', async () => {
     seed();
-    mocks.disableUser.mockResolvedValue({ data: { user: { ...SIGNED_IN_ADMIN, id: 'user-2', isActive: false } } });
+    mocks.setUserStatus.mockResolvedValue({ data: { user: { ...SIGNED_IN_ADMIN, id: 'user-2', status: 'SUSPENDED' } } });
     renderPage();
 
     await openUser();
-    fireEvent.click(screen.getByTestId(`${DIALOG}-open-lifecycle`));
-    expect(await screen.findByText('Deactivate Target User?')).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId(`${DIALOG}-submit-lifecycle`));
+    fireEvent.change(screen.getByTestId(`${DIALOG}-status-select`), { target: { value: 'SUSPENDED' } });
+    expect(await screen.findByText('Set Target User to Suspended?')).toBeInTheDocument();
+    expect(screen.getByTestId(`${DIALOG}-status-confirm`)).toHaveTextContent('locks them out');
+    fireEvent.click(screen.getByTestId(`${DIALOG}-submit-status`));
 
-    await waitFor(() => expect(mocks.disableUser).toHaveBeenCalledWith(expect.objectContaining({ path: { userId: 'user-2' } })));
+    await waitFor(() => expect(mocks.setUserStatus).toHaveBeenCalledWith(expect.objectContaining({
+      path: { userId: 'user-2' },
+      body: { status: 'SUSPENDED' },
+    })));
     await waitFor(() => expect(mocks.listCustomerUsers).toHaveBeenCalledTimes(2));
-    expect(mocks.enableUser).not.toHaveBeenCalled();
   });
 
-  it('keeps the deactivate confirm open with the reason when it is refused, as for the last root admin', async () => {
+  it('keeps the status confirm open with the reason when the change is refused, as for the last root admin', async () => {
     seed();
-    mocks.disableUser.mockResolvedValue({ error: { error: { code: 'ACCOUNT_LAST_ROOT_ADMIN', message: 'The last root admin cannot be deactivated.' } } });
+    mocks.setUserStatus.mockResolvedValue({ error: { error: { code: 'ACCOUNT_LAST_ROOT_ADMIN', message: 'The last root admin cannot be deactivated.' } } });
     renderPage();
 
     await openUser();
-    fireEvent.click(screen.getByTestId(`${DIALOG}-open-lifecycle`));
-    fireEvent.click(await screen.findByTestId(`${DIALOG}-submit-lifecycle`));
+    fireEvent.change(screen.getByTestId(`${DIALOG}-status-select`), { target: { value: 'INACTIVE' } });
+    fireEvent.click(await screen.findByTestId(`${DIALOG}-submit-status`));
 
     expect(await screen.findByText('ACCOUNT_LAST_ROOT_ADMIN: Cannot remove the last remaining root admin.')).toBeInTheDocument();
-    expect(screen.getByTestId(`${DIALOG}-lifecycle`)).toBeInTheDocument();
+    expect(screen.getByTestId(`${DIALOG}-status-confirm`)).toBeInTheDocument();
   });
 
-  it('reactivates an inactive account after its confirm', async () => {
-    seed([customer({ isActive: false })]);
-    mocks.enableUser.mockResolvedValue({ data: { user: { ...SIGNED_IN_ADMIN, id: 'user-2' } } });
+  it('says setting Inactive signs the person out but lets them come back, and Escape closes that confirm unsent', async () => {
+    seed();
     renderPage();
 
     await openUser();
-    expect(screen.getByTestId(`${DIALOG}-open-lifecycle`)).toHaveTextContent('Reactivate');
-    fireEvent.click(screen.getByTestId(`${DIALOG}-open-lifecycle`));
-    fireEvent.click(await screen.findByTestId(`${DIALOG}-submit-lifecycle`));
+    fireEvent.change(screen.getByTestId(`${DIALOG}-status-select`), { target: { value: 'INACTIVE' } });
+    const confirm = await screen.findByTestId(`${DIALOG}-status-confirm`);
+    expect(confirm).toHaveTextContent('They can sign in and come back on their own.');
+    fireEvent.keyDown(confirm, { key: 'Escape' });
 
-    await waitFor(() => expect(mocks.enableUser).toHaveBeenCalledWith(expect.objectContaining({ path: { userId: 'user-2' } })));
-    expect(mocks.disableUser).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByTestId(`${DIALOG}-status-confirm`)).not.toBeInTheDocument());
+    expect(mocks.setUserStatus).not.toHaveBeenCalled();
+  });
+
+  it('keeps the status confirm open with a plain reason, no code, when the response carries neither the user nor an API error', async () => {
+    seed();
+    mocks.setUserStatus.mockResolvedValue({ data: {} });
+    renderPage();
+
+    await openUser();
+    fireEvent.change(screen.getByTestId(`${DIALOG}-status-select`), { target: { value: 'SUSPENDED' } });
+    fireEvent.click(await screen.findByTestId(`${DIALOG}-submit-status`));
+
+    expect(await within(screen.getByTestId(`${DIALOG}-status-confirm`)).findByText('Status response is missing the updated user.')).toBeInTheDocument();
+  });
+
+  it('closes the reset-password and delete confirms on Escape without calling the server', async () => {
+    seed([customer({ status: 'INACTIVE' })]);
+    renderPage();
+
+    await openUser();
+    fireEvent.click(screen.getByTestId(`${DIALOG}-open-reset-password`));
+    fireEvent.keyDown(await screen.findByTestId(`${DIALOG}-reset-password`), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId(`${DIALOG}-reset-password`)).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByTestId(`${DIALOG}-open-delete`));
+    fireEvent.keyDown(await screen.findByTestId(`${DIALOG}-delete`), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId(`${DIALOG}-delete`)).not.toBeInTheDocument());
+
+    expect(mocks.resetUserPassword).not.toHaveBeenCalled();
+    expect(mocks.deleteUser).not.toHaveBeenCalled();
+  });
+
+  it('sets a suspended account back to Active after its confirm', async () => {
+    seed([customer({ status: 'SUSPENDED' })]);
+    mocks.setUserStatus.mockResolvedValue({ data: { user: { ...SIGNED_IN_ADMIN, id: 'user-2', status: 'ACTIVE' } } });
+    renderPage();
+
+    await openUser();
+    expect(screen.getByTestId(`${DIALOG}-status`)).toHaveTextContent('Suspended');
+    fireEvent.change(screen.getByTestId(`${DIALOG}-status-select`), { target: { value: 'ACTIVE' } });
+    fireEvent.click(await screen.findByTestId(`${DIALOG}-submit-status`));
+
+    await waitFor(() => expect(mocks.setUserStatus).toHaveBeenCalledWith(expect.objectContaining({
+      path: { userId: 'user-2' },
+      body: { status: 'ACTIVE' },
+    })));
   });
 
   it('deletes an inactive account only once its email is typed, ignoring case and spaces, then closes the dialog', async () => {
-    seed([customer({ isActive: false })]);
+    seed([customer({ status: 'INACTIVE' })]);
     mocks.deleteUser.mockResolvedValue({ data: { success: true } });
     renderPage();
 
@@ -285,7 +342,7 @@ describe('RootAdminCustomerUsersPage', () => {
   });
 
   it('keeps the delete confirm open with the reason when the delete is refused', async () => {
-    seed([customer({ isActive: false })]);
+    seed([customer({ status: 'INACTIVE' })]);
     mocks.deleteUser.mockResolvedValue({ error: { error: { code: 'ACCOUNT_DELETE_DEPENDENCIES_EXIST', message: 'This account still owns a league.' } } });
     renderPage();
 

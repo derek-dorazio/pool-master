@@ -8,7 +8,7 @@ import {
   EmailMessageStatus,
   EmailSkipReason,
   EventEmailDelivery,
-  InvitationStatus,
+  InvitationState,
   InviteType,
   LeagueIconKey,
   LeagueMembershipStatus,
@@ -243,6 +243,13 @@ export const EmailSkipReasonSchema = z.enum(EmailSkipReason).describe(
   + 'this kind of email off, NOT_IN_PLAN the league\'s plan does not include this email.',
 );
 
+/** Where an invitation stands, league or team-owner alike, as the API works it out (#2411). */
+export const InvitationStateSchema = z.enum(InvitationState).describe(
+  'Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was '
+  + 'used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is '
+  + 'never stored; show this value rather than comparing expiresAt with the clock.',
+);
+
 export const LeagueInvitationDtoSchema = z.object({
   id: z.string().describe('Invitation record identifier.'),
   leagueId: z.string().describe('League that owns the invitation.'),
@@ -251,14 +258,7 @@ export const LeagueInvitationDtoSchema = z.object({
   inviteType: z
     .enum([InviteType.EMAIL, InviteType.LINK])
     .describe('Invitation delivery mode, such as EMAIL or LINK.'),
-  status: z
-    .enum([
-      InvitationStatus.PENDING,
-      InvitationStatus.ACCEPTED,
-      InvitationStatus.EXPIRED,
-      InvitationStatus.REVOKED,
-    ])
-    .describe('Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED.'),
+  status: InvitationStateSchema,
   maxUses: z.number().int().describe('Maximum accepted joins allowed for the invitation.'),
   currentUses: z.number().int().describe('How many times the invitation has already been accepted.'),
   invitedBy: z.string().nullable().describe('User ID of the commissioner or actor that issued the invite; null once that account is deleted.'),
@@ -279,14 +279,7 @@ export type LeagueInvitationDto = z.infer<typeof LeagueInvitationDtoSchema>;
 export const InvitationPreviewResponseSchema = z.object({
   invitation: z.object({
     inviteCode: z.string().describe('Invitation code currently being previewed.'),
-    status: z
-      .enum([
-        InvitationStatus.PENDING,
-        InvitationStatus.ACCEPTED,
-        InvitationStatus.EXPIRED,
-        InvitationStatus.REVOKED,
-      ])
-      .describe('Current invitation lifecycle state.'),
+    status: InvitationStateSchema,
     league: z.object({
       id: z.string().describe('League ID associated with the invitation.'),
       leagueCode: z.string().describe('Bookmarkable short code for the invited league.'),
@@ -382,7 +375,7 @@ export type GenerateInviteLinkResponse = z.infer<typeof GenerateInviteLinkRespon
 
 export const ListLeagueInvitationsResponseSchema = z.object({
   invitations: z.array(LeagueInvitationDtoSchema).describe(
-    'The league\'s outstanding invitations, newest first: every PENDING invitation (email invites not yet accepted, join links not yet cancelled or used up), plus email invites that went EXPIRED without being accepted. An email invite past its expiresAt stays listed until it is accepted or cancelled; Resend Invite renews it.',
+    'The league\'s outstanding invitations, newest first: every invitation not yet accepted, cancelled or used up, email invite or join link. One past its expiresAt is listed with status EXPIRED until it is accepted or cancelled; Resend Invite renews an email invite.',
   ),
 }).describe('Commissioner list of a league\'s pending invitations.');
 export type ListLeagueInvitationsResponse = z.infer<typeof ListLeagueInvitationsResponseSchema>;
@@ -423,6 +416,7 @@ registerSchema('LeagueDto', LeagueDtoSchema);
 registerSchema('LeagueMembershipDto', LeagueMembershipDtoSchema);
 registerSchema('EmailMessageStatus', EmailMessageStatusSchema);
 registerSchema('EmailSkipReason', EmailSkipReasonSchema);
+registerSchema('InvitationState', InvitationStateSchema);
 registerSchema('LeagueInvitationDto', LeagueInvitationDtoSchema);
 registerSchema('InvitationPreviewResponse', InvitationPreviewResponseSchema);
 registerSchema('LeagueResponse', LeagueResponseSchema);

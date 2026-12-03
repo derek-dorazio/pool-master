@@ -41,12 +41,22 @@ export function CreateContestPage() {
   const {
     eventsQuery,
     form,
+    offeringsQuery,
     selectableEvents,
     selectedEvent,
     templatesQuery,
     values,
   } = draft;
   const { sportEventId } = values;
+
+  useEffect(() => {
+    if (offeringsQuery.isError) {
+      logger.warn(
+        { action: 'contestCreate.offerings.failed', data: { leagueCode }, err: offeringsQuery.error },
+        'Contest create page failed to load offerings',
+      );
+    }
+  }, [leagueCode, logger, offeringsQuery.error, offeringsQuery.isError]);
 
   useEffect(() => {
     if (eventsQuery.isError) {
@@ -70,7 +80,8 @@ export function CreateContestPage() {
         throw new Error('Choose a setup to start from.');
       }
       const template = draft.templatesQuery.data?.find((candidate) => candidate.id === submitted.selectedTemplateId);
-      if (template === undefined) {
+      const offering = draft.selectedOffering;
+      if (template === undefined || offering === null) {
         throw new Error('Choose a setup to start from.');
       }
       const parsed = parseContestRules(
@@ -95,6 +106,8 @@ export function CreateContestPage() {
         contestType: submitted.contestType,
         ...(submitted.contestType === ContestType.SQUARES ? { sportEventRoundMatchGameId: submitted.sportEventRoundMatchGameId } : {}),
         templateId: submitted.selectedTemplateId,
+        // The offering's own start (#2020): the slots the API offered are the ones it covers.
+        startingSlotId: offering.startingSlotId,
         // A definition that takes settings sends them; one that takes none leaves the template's
         // to apply.
         configuration: scoring.scoring ? { ...parsed.configuration, scoring: scoring.scoring } : parsed.configuration,
@@ -187,6 +200,7 @@ export function CreateContestPage() {
       isPending={createMutation.isPending}
       // The event's presets are still loading: a contest sent now would skip its default preset.
       isSubmitDisabled={!selectedEvent
+        || draft.selectedOffering === null
         || templatesQuery.isPending
         || draft.isSquaresGameMissing
         || draft.rulesError !== null
@@ -209,9 +223,15 @@ export function CreateContestPage() {
     >
       <CreateContestEventSection
         contestEvents={draft.contestEvents}
-        eventsQuery={eventsQuery}
+        eventFormats={draft.eventFormats}
+        eventsQuery={{
+          isError: eventsQuery.isError || offeringsQuery.isError,
+          isLoading: eventsQuery.isLoading || offeringsQuery.isLoading,
+          refetch: () => Promise.all([eventsQuery.refetch(), offeringsQuery.refetch()]),
+        }}
         leagueCode={league.leagueCode}
         lockedEventIds={draft.lockedEventIds}
+        nextSlotNames={draft.nextSlotNames}
         onChooseEvent={(eventId) => {
           const event = selectableEvents.find((candidate) => candidate.id === eventId);
           if (event) {
@@ -235,6 +255,9 @@ export function CreateContestPage() {
         isBudgetUnavailable={draft.isBudgetUnavailable}
         onSelectFormat={draft.selectFormat}
         onSelectPreset={draft.selectPreset}
+        onSelectStartingSlot={draft.selectStartingSlot}
+        selectedOffering={draft.selectedOffering}
+        templateOfferings={draft.templateOfferings}
         presets={draft.presets}
         selectedTemplateId={values.selectedTemplateId}
         contestType={values.contestType}

@@ -18,7 +18,6 @@ import {
   SQUARES_POSITIONS,
   boxesByPlace,
   squaresBoxKey,
-  squaresLiveBox,
   squaresMomentTag,
   winningPeriodsByPlace,
 } from './squares-board';
@@ -29,7 +28,7 @@ export type SquaresBoxAction = 'claim' | 'clear' | null;
 /** What the grid draws from the board read. */
 export type SquaresGridBoard = Pick<
   SquaresBoardResponse,
-  'rowTeamName' | 'boxes' | 'digits' | 'entries' | 'game' | 'columnTeamName' | 'periods' | 'winners'
+  'rowTeamName' | 'boxes' | 'digits' | 'entries' | 'liveBox' | 'columnTeamName' | 'periods' | 'winners'
 >;
 
 /**
@@ -61,7 +60,7 @@ export function SquaresGrid({
 }) {
   const boxes = boxesByPlace(board.boxes);
   const winningPeriods = winningPeriodsByPlace(board.winners);
-  const live = squaresLiveBox(board);
+  const live = board.liveBox;
   // From every entry of the contest, not only those holding a box, so a code never changes as others claim.
   const initials = formatEntryInitials(board.entries.map((entry) => ({ id: entry.contestEntryId, name: entry.entryName })));
   const homeTeam = board.columnTeamName ?? 'Home team';

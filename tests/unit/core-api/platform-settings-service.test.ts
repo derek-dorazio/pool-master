@@ -21,7 +21,7 @@ const ADMIN: User = {
   username: 'admin',
   firstName: 'Ada',
   lastName: 'Admin',
-  isActive: true,
+  status: 'ACTIVE',
   createdAt: new Date('2026-01-01T00:00:00.000Z'),
   updatedAt: new Date('2026-01-01T00:00:00.000Z'),
 };

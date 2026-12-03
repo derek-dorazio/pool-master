@@ -145,7 +145,7 @@ describe('EntryReceipts', () => {
       world.addSquadMember(squad.id, user.id);
       return user;
     });
-    const closed = world.addUser({ firstName: 'Cal', lastName: 'Closed', isActive: false });
+    const closed = world.addUser({ firstName: 'Cal', lastName: 'Closed', status: 'INACTIVE' });
     world.addMember(league.id, closed.id);
     world.addSquadMember(squad.id, closed.id);
     const created = await world.entryRepo().create({ contestId: contest.id, squadId: squad.id, entryNumber: 1, name: 'Entry 1', contestSeasonSlotIds: world.entrySlotIdsOfContest(contest.id) }, { entriesPerContest: () => null });

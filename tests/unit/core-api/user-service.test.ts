@@ -41,7 +41,7 @@ function buildUser(overrides: Partial<User> = {}): User {
     username: 'userone',
     firstName: 'Derek',
     lastName: 'Dorazio',
-    isActive: true,
+    status: 'ACTIVE',
     isRootAdmin: false,
     createdAt: new Date('2026-04-13T00:00:00.000Z'),
     updatedAt: new Date('2026-04-13T00:00:00.000Z'),
@@ -56,6 +56,8 @@ const stranger = { userId: 'other-1', isRootAdmin: false };
 
 function createPrismaMock(passwordHash: string | null = null) {
   const tx = {
+    // The member's row lock (#1264), taken before a status write and a session revoke.
+    $queryRaw: jest.fn().mockResolvedValue([]),
     user: { update: jest.fn().mockResolvedValue(undefined) },
     refreshToken: { updateMany: jest.fn().mockResolvedValue({ count: 2 }) },
     passwordResetToken: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
@@ -138,10 +140,10 @@ describe('A6 — every User write is by the subject, or by a root admin', () => 
       .rejects.toMatchObject({ code: 'USER_NOT_FOUND', statusCode: 404 });
   });
 
-  it('writes an INACTIVE account, because isActive is a read filter, not a write lock (A9)', async () => {
+  it('writes an INACTIVE account, because INACTIVE is a read filter, not a write lock (A9)', async () => {
     // The old account path rejected this with 409 ACCOUNT_INACTIVE_READ_ONLY, which made the
     // obvious recovery — fix your details, then reactivate — impossible.
-    const { users, service } = serviceFor(buildUser({ isActive: false }));
+    const { users, service } = serviceFor(buildUser({ status: 'INACTIVE' }));
 
     await expect(service.updateProfile(self, 'user-1', {
       firstName: 'Derek',
@@ -331,7 +333,8 @@ describe('passwords', () => {
 // both writes went through the one transaction client (rules/testing-rules.md §1A).
 describe('writes that must land together go through one transaction', () => {
   it.each([
-    ['disable', (service: UserService) => service.disableUser(rootAdmin, 'user-1'), buildUser()],
+    ['leave', (service: UserService) => service.disableUser(self, 'user-1'), buildUser()],
+    ['suspension', (service: UserService) => service.setStatus(rootAdmin, 'user-1', 'SUSPENDED'), buildUser()],
     ['password reset', (service: UserService) => service.resetPassword(rootAdmin, 'user-1'), buildUser()],
     ['root-admin demotion', (service: UserService) => service.setRootAdmin(rootAdmin, 'user-1', false), buildUser({ isRootAdmin: true })],
   ] as const)('writes the %s change and the session revoke in the same transaction', async (_name, operation, user) => {
@@ -345,38 +348,98 @@ describe('writes that must land together go through one transaction', () => {
   });
 });
 
-describe('disable and enable — one operation, either caller', () => {
-  it('returns an already-inactive user as they are when asked to disable them', async () => {
-    const { service } = serviceFor(buildUser({ isActive: false }));
+describe('leaving and coming back — the member\'s own account only', () => {
+  it('returns an already-inactive user as they are when they leave again', async () => {
+    const { service } = serviceFor(buildUser({ status: 'INACTIVE' }));
 
-    await expect(service.disableUser(rootAdmin, 'user-1')).resolves.toMatchObject({
-      isActive: false,
+    await expect(service.disableUser(self, 'user-1')).resolves.toMatchObject({
+      status: 'INACTIVE',
     });
   });
 
-  it('refuses to disable the last remaining root admin, whoever asks', async () => {
-    for (const actor of [self, rootAdmin]) {
-      const { service } = serviceFor(
-        buildUser({ isRootAdmin: true }),
-        { countActiveRootAdmins: jest.fn().mockResolvedValue(1) },
-      );
+  it('refuses the last remaining root admin leaving the site with 409 ACCOUNT_LAST_ROOT_ADMIN', async () => {
+    const { service } = serviceFor(
+      buildUser({ id: 'admin-1', isRootAdmin: true }),
+      { countActiveRootAdmins: jest.fn().mockResolvedValue(1) },
+    );
 
-      await expect(service.disableUser(actor, 'user-1'))
-        .rejects.toMatchObject({ code: 'ACCOUNT_LAST_ROOT_ADMIN', statusCode: 409 });
-    }
+    await expect(service.disableUser(rootAdmin, 'admin-1'))
+      .rejects.toMatchObject({ code: 'ACCOUNT_LAST_ROOT_ADMIN', statusCode: 409 });
   });
 
-  it('enables an inactive user and is a no-op for an active one', async () => {
-    const inactive = serviceFor(buildUser({ isActive: false }));
+  it('brings an inactive user back to ACTIVE and is a no-op for an active one', async () => {
+    const inactive = serviceFor(buildUser({ status: 'INACTIVE' }));
     await expect(inactive.service.enableUser(self, 'user-1'))
-      .resolves.toMatchObject({ isActive: true });
-    expect(inactive.users.update).toHaveBeenCalledWith('user-1', { isActive: true });
+      .resolves.toMatchObject({ status: 'ACTIVE' });
+    expect(inactive.users.update).toHaveBeenCalledWith('user-1', { status: 'ACTIVE' });
 
     const active = serviceFor(buildUser());
     await expect(active.service.enableUser(self, 'user-1')).resolves.toMatchObject({
-      isActive: true,
+      status: 'ACTIVE',
     });
     expect(active.users.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses a root admin leaving or bringing back someone else\'s account with 403 USER_WRITE_FORBIDDEN: they set it with setStatus', async () => {
+    const { service, users } = serviceFor(buildUser());
+
+    await expect(service.disableUser(rootAdmin, 'user-1')).rejects.toMatchObject({ code: 'USER_WRITE_FORBIDDEN', statusCode: 403 });
+    await expect(service.enableUser(rootAdmin, 'user-1')).rejects.toMatchObject({ code: 'USER_WRITE_FORBIDDEN', statusCode: 403 });
+    expect(users.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses a suspended member clearing their own suspension with 403 ACCOUNT_SUSPENDED, writing nothing', async () => {
+    const { service, users, tx } = serviceFor(buildUser({ status: 'SUSPENDED' }));
+
+    await expect(service.enableUser(self, 'user-1')).rejects.toMatchObject({ code: 'ACCOUNT_SUSPENDED', statusCode: 403 });
+    await expect(service.disableUser(self, 'user-1')).rejects.toMatchObject({ code: 'ACCOUNT_SUSPENDED', statusCode: 403 });
+    expect(users.update).not.toHaveBeenCalled();
+    expect(tx.user.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('setting a status — root admin only', () => {
+  it('suspends an account and revokes every one of its sessions in the same transaction', async () => {
+    const { service, tx } = serviceFor(buildUser());
+
+    await service.setStatus(rootAdmin, 'user-1', 'SUSPENDED');
+
+    expect(tx.user.update).toHaveBeenCalledWith({ where: { id: 'user-1' }, data: { status: 'SUSPENDED' } });
+    expect(tx.refreshToken.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ userId: 'user-1' }) }));
+  });
+
+  it('sets a suspended account back to ACTIVE without touching sessions', async () => {
+    const { service, users, tx } = serviceFor(buildUser({ status: 'SUSPENDED' }));
+
+    await expect(service.setStatus(rootAdmin, 'user-1', 'ACTIVE')).resolves.toMatchObject({ status: 'ACTIVE' });
+    expect(users.update).toHaveBeenCalledWith('user-1', { status: 'ACTIVE' });
+    expect(tx.refreshToken.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('refuses a member setting any status, their own included, with 403 ROOT_ADMIN_ACCESS_REQUIRED', async () => {
+    const { service, users, tx } = serviceFor(buildUser());
+
+    await expect(service.setStatus(self, 'user-1', 'INACTIVE')).rejects.toMatchObject({ code: 'ROOT_ADMIN_ACCESS_REQUIRED', statusCode: 403 });
+    expect(users.update).not.toHaveBeenCalled();
+    expect(tx.user.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses suspending the last remaining active root admin with 409 ACCOUNT_LAST_ROOT_ADMIN', async () => {
+    const { service, tx } = serviceFor(
+      buildUser({ isRootAdmin: true }),
+      { countActiveRootAdmins: jest.fn().mockResolvedValue(1) },
+    );
+
+    await expect(service.setStatus(rootAdmin, 'user-1', 'SUSPENDED')).rejects.toMatchObject({ code: 'ACCOUNT_LAST_ROOT_ADMIN', statusCode: 409 });
+    expect(tx.user.update).not.toHaveBeenCalled();
+  });
+
+  it('is a no-op when the account already has the status', async () => {
+    const { service, users, tx } = serviceFor(buildUser({ status: 'SUSPENDED' }));
+
+    await expect(service.setStatus(rootAdmin, 'user-1', 'SUSPENDED')).resolves.toMatchObject({ status: 'SUSPENDED' });
+    expect(users.update).not.toHaveBeenCalled();
+    expect(tx.user.update).not.toHaveBeenCalled();
   });
 });
 
@@ -390,9 +453,9 @@ describe('revoke sessions — one operation, either caller', () => {
 });
 
 describe('permanent delete — one operation, either caller', () => {
-  const inactive = () => buildUser({ isActive: false });
+  const inactive = () => buildUser({ status: 'INACTIVE' });
 
-  it('rejects an ACTIVE account — the one place isActive gates a write (A9)', async () => {
+  it('rejects an ACTIVE account — the one place the status gates a write (A9)', async () => {
     const { service } = serviceFor(buildUser());
 
     await expect(service.deleteUser(rootAdmin, 'user-1', 'user@example.com'))
@@ -419,7 +482,7 @@ describe('permanent delete — one operation, either caller', () => {
     // existed can still reach delete, and this must not be the path that empties the
     // root-admin set.
     const { service } = serviceFor(
-      buildUser({ isActive: false, isRootAdmin: true }),
+      buildUser({ status: 'INACTIVE', isRootAdmin: true }),
       { countActiveRootAdmins: jest.fn().mockResolvedValue(0) },
     );
 

@@ -8,7 +8,6 @@ import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import {
-  PrismaContestConfigTemplateRepository,
   PrismaContestConfigurationRepository,
   PrismaContestEntrySlotStandingRepository,
   PrismaContestEntryRoundMatchPredictionRepository,
@@ -27,6 +26,7 @@ import {
   PrismaUserRepository,
 } from '../../adapters';
 import { createContestService } from '../contests/wiring';
+import { createContestOfferingsReader } from '../contest-management/wiring';
 import { createEventPageService } from '../event-pages/wiring';
 import type { EmailService } from '../email';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
@@ -122,7 +122,7 @@ export function createCommissionerNotices(prisma: PrismaClient, options: {
     contests: new PrismaContestRepository(prisma),
     configurations: new PrismaContestConfigurationRepository(prisma),
     matches: new PrismaSportEventRoundMatchRepository(prisma),
-    templates: new PrismaContestConfigTemplateRepository(prisma),
+    offerings: createContestOfferingsReader(prisma),
     leagues: new PrismaLeagueRepository(prisma),
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     memberships: new PrismaLeagueMembershipRepository(prisma),

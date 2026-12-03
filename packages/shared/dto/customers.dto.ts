@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { LeaguePlan } from '@poolmaster/shared/domain';
 import { DateTimeSchema } from './common.dto';
+import { UserStatusSchema } from './users.dto';
 import { registerSchema } from './schema-registry';
 
 export const CustomerLeagueOwnerDtoSchema = z.object({
@@ -47,7 +48,7 @@ export const CustomerUserDtoSchema = z.object({
   firstName: z.string(),
   lastName: z.string(),
   isRootAdmin: z.boolean().describe('Root admin (true) or member (false). Change it with setUserRootAdmin.'),
-  isActive: z.boolean().describe('False for a deactivated account: it is signed out and blocked until reactivated.'),
+  status: UserStatusSchema.describe('Active, inactive (the member left; still signs in to come back) or suspended (locked out until a root admin clears it). Change it with setUserStatus.'),
   leagues: z.array(CustomerUserLeagueDtoSchema).describe('The leagues the user is an active member of, by name. Its length is the user\'s league count.'),
   joinedAt: DateTimeSchema.describe('When the account was created.'),
   lastSignInAt: DateTimeSchema.nullable().describe('When the user last signed in, signed up or was given a session. Null if they have not since sign-ins were first recorded.'),

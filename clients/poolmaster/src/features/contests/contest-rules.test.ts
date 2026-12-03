@@ -10,7 +10,6 @@ import {
   ContestType,
   Sport,
   sportVocabulary,
-  suggestContestName,
 } from '@poolmaster/shared/domain';
 import { describe, expect, it } from 'vitest';
 import { RULES_LIMITS, tieredChoices } from '@/test/rules-bounds';
@@ -163,10 +162,6 @@ describe('pick\'em rules', () => {
       .toBe('Pick the team that covers the spread in every game, then rank each week’s picks by confidence. A game that lands exactly on the spread scores nothing.');
   });
 
-  it('suggests a pick\'em name from the event', () => {
-    expect(suggestContestName('NFL Week 1', ContestType.PICK_EM, null, 0)).toBe('NFL Week 1 Pick’em');
-  });
-
   it('turns the mode field into pick\'em rules with no roster size or scores that count', () => {
     expect(parseContestRules({ ...DEFAULT_CONTEST_RULES, pickEmMode: PickEmMode.CONFIDENCE }, ContestType.PICK_EM, NO_TIERS, TEAM))
       .toEqual({ configuration: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, maxEntriesPerSquad: 1 }, error: null });
@@ -193,7 +188,6 @@ describe('survivor rules', () => {
     expect(describeSurvivorRules(null)).toBe(
       'Pick one team to win each week. A loss, a tie or a week not submitted by its first kickoff puts the entry out; the last entries standing win.',
     );
-    expect(suggestContestName('NFL Week 1', ContestType.SURVIVOR, null, 0)).toBe('NFL Week 1 Survivor');
   });
 
   it('mentions the second life only in a two-life survivor contest, where a loss costs a life and a second puts the entry out', () => {
@@ -228,9 +222,8 @@ describe('survivor rules', () => {
 describe('squares rules', () => {
   const TEAM = sportVocabulary(Sport.FOOTBALL).participant;
 
-  it('names squares and its suggested name, and reads its rules as boxes on a grid won by last digits', () => {
+  it('names squares, and reads its rules as boxes on a grid won by last digits', () => {
     expect(formatContestTypeName(ContestType.SQUARES)).toBe('Squares');
-    expect(suggestContestName('Super Bowl LXI', ContestType.SQUARES, null, 0)).toBe('Super Bowl LXI Squares');
     expect(formatContestRules({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, 0, TEAM, null, null)).toBe(
       'Claim up to 10 boxes on a 10x10 grid. The numbers are drawn when the grid fills or 5 minutes before kickoff, and the box matching the last digit of each team\'s score wins each quarter and the final score.',
     );
@@ -255,12 +248,6 @@ describe('bracket rules', () => {
       .toBe('Fill in the whole bracket before the first game: pick the winner of every game, all the way to the final.');
   });
 
-  it('suggests a bracket name from the event', () => {
-    expect(suggestContestName('March Madness', ContestType.BRACKET, null, 4)).toBe('March Madness Bracket');
-    expect(suggestContestName('March Madness', ContestType.BRACKET, { contestType: ContestType.BRACKET }, 4))
-      .toBe('March Madness Bracket');
-  });
-
   it('turns the bracket fields into bracket rules carrying only the entry limit', () => {
     expect(parseContestRules({ ...DEFAULT_CONTEST_RULES, maxEntriesPerTeam: '3' }, ContestType.BRACKET, NO_TIERS, TEAM))
       .toEqual({ configuration: { contestType: ContestType.BRACKET, maxEntriesPerSquad: 3 }, error: null });
@@ -276,17 +263,6 @@ describe('bracket rules', () => {
 });
 
 describe('Create contest wording', () => {
-  it('suggests a name from the event and the golfers picked, or the format before the event has tiers', () => {
-    expect(suggestContestName('The Masters', ContestType.TIERED, { contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 8 }, 6)).toBe('The Masters Pick 12');
-    expect(suggestContestName('The Masters', ContestType.TIERED, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }, 0)).toBe('The Masters Tiered');
-    expect(suggestContestName('The Masters', ContestType.TIERED, null, 6)).toBe('The Masters Tiered');
-  });
-
-  it('suggests a budget name from the event and the roster size', () => {
-    expect(suggestContestName('The Masters', ContestType.BUDGET_PICK, { contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 }, 0)).toBe('The Masters Budget Pick 6');
-    expect(suggestContestName('The Masters', ContestType.BUDGET_PICK, null, 0)).toBe('The Masters Budget');
-  });
-
   it('says entries per member as a phrase a member reads', () => {
     expect(formatEntriesPerTeamSentence(1)).toBe('1 entry per member');
     expect(formatEntriesPerTeamSentence(3)).toBe('3 entries per member');
