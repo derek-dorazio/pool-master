@@ -48,13 +48,15 @@ class HomeAwayResults {
 }
 
 /** The job a decided game's write carries to settle its squares contests, as the handler map builds it. */
+/** The job settling the squares contests on a match's Game 1, the Game a single game's result decides (#2019). */
 function settleGameJob(sportEventId: string, sportEventRoundMatchId: string): BackgroundJobRequest {
+  const sportEventRoundMatchGameId = `${sportEventRoundMatchId}-g1`;
   return {
     type: BackgroundJobType.SETTLE_GAME_CONTESTS,
-    payload: { sportEventId, sportEventRoundMatchId, completedAt: AS_OF.toISOString() },
+    payload: { sportEventId, sportEventRoundMatchGameId, completedAt: AS_OF.toISOString() },
     sportEventId,
     runAt: undefined,
-    dedupeKey: `SETTLE_GAME_CONTESTS:${sportEventRoundMatchId}`,
+    dedupeKey: `SETTLE_GAME_CONTESTS:${sportEventRoundMatchGameId}`,
     start: TEST_JOB_START,
   };
 }
@@ -199,6 +201,7 @@ describe('MatchResultService.recordResult', () => {
     const service = new HomeAwayResults({
       domainEvents: testDomainEvents(), contestActivation: NO_CONTEST_ACTIVATION, sportEvents: store.sportEventRepo(), matches: store.matchRepo(), now: () => AS_OF,
       settledSlots: new SettledSlotCorrections({
+        contests: { findSquaresOnGames: () => Promise.resolve([]) },
         slots: { findBySportEvent: () => Promise.resolve([{ seasonSlotId: first.slot.seasonSlotId, seasonCompetitionId: 'competition-1', sportLeagueId: event.sportLeagueId, status: SeasonSlotStatus.COMPLETED, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED] }]) },
         findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } },
       }),
@@ -229,6 +232,7 @@ describe('MatchResultService.recordResult', () => {
     const service = new HomeAwayResults({
       domainEvents: testDomainEvents(), contestActivation: NO_CONTEST_ACTIVATION, sportEvents: store.sportEventRepo(), matches: store.matchRepo(), now: () => AS_OF,
       settledSlots: new SettledSlotCorrections({
+        contests: { findSquaresOnGames: () => Promise.resolve([]) },
         slots: { findBySportEvent: () => Promise.resolve([{ seasonSlotId: first.slot.seasonSlotId, seasonCompetitionId: 'competition-1', sportLeagueId: event.sportLeagueId, status: slotStatus, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED] }]) },
         findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } },
       }),
@@ -314,7 +318,7 @@ describe('MatchResultService.recordResult', () => {
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
 
     expect(settlement.decided(event.id, 'match-1')).toHaveLength(1);
-    expect(applyResult).toHaveBeenCalledWith(expect.objectContaining({ jobs: [settleGameJob(event.id, 'match-1'), eventRebuildJob(event.id), slotTiebreakersRefreshJob(event.id), remindersRecheckJob(event.id), slotStatusRefreshJob(event.id), finalChampionRefreshJob(event.id)] }));
+    expect(applyResult).toHaveBeenCalledWith(expect.objectContaining({ jobs: [eventRebuildJob(event.id), slotTiebreakersRefreshJob(event.id), remindersRecheckJob(event.id), settleGameJob(event.id, 'match-1'), slotStatusRefreshJob(event.id), finalChampionRefreshJob(event.id)] }));
     expect(settlement.queued).toHaveBeenCalledTimes(1);
     expect(applyResult.mock.invocationCallOrder[0]).toBeLessThan(expectDefined(settlement.queued.mock.invocationCallOrder[0]));
   });
@@ -480,6 +484,45 @@ describe('MatchResultService side outcomes (#2046)', () => {
 
     expect(outcomesAt(store, { roundNumber: 1, matchNumber: 1 })).toEqual([MatchSideOutcome.LOST, MatchSideOutcome.WON]);
     expect(expectDefined(store.matchRows.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 }))).games).toEqual(before);
+  });
+});
+
+describe('MatchResultService on a series, whose Games no squares contest is played on (#2019)', () => {
+  const settleJobsOf = (applyResult: { mock: { calls: unknown[][] } }) => applyResult.mock.calls
+    .flatMap((call) => (call[0] as { jobs: BackgroundJobRequest[] }).jobs)
+    .filter((job) => job.type === BackgroundJobType.SETTLE_GAME_CONTESTS);
+
+  it('writes no squares settling job for a series result, and checks a correction to it against its slot alone, naming no Game', async () => {
+    const { store, event } = await setup();
+    for (const match of store.matchRows) match.slot = { ...match.slot, seriesGames: 7 };
+    const matches = store.matchRepo();
+    const applyResult = jest.spyOn(matches, 'applyResult');
+    const checked: unknown[][] = [];
+    const service = new HomeAwayResults({
+      domainEvents: testDomainEvents(), contestActivation: NO_CONTEST_ACTIVATION, sportEvents: store.sportEventRepo(), matches, now: () => AS_OF,
+      settledSlots: { raiseIfSettled: (...args) => { checked.push(args); return Promise.resolve(); } },
+    });
+    const first = expectDefined(store.matchRows.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 })), 'match 1');
+
+    await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSide: MatchSide.HOME, homeScore: 4, awayScore: 2 });
+    await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSide: MatchSide.HOME, homeScore: 4, awayScore: 3 });
+
+    expect(settleJobsOf(applyResult)).toEqual([]);
+    expect(checked).toEqual([[event.id, [first.slot.seasonSlotId], []]]);
+  });
+
+  it('cancels a series match with no Game of its own to settle, so no squares settling job is written', async () => {
+    const { store, event } = await week();
+    for (const match of store.matchRows) match.slot = { ...match.slot, seriesGames: 7 };
+    const matches = store.matchRepo();
+    const applyResult = jest.spyOn(matches, 'applyResult');
+    const service = new HomeAwayResults({ domainEvents: testDomainEvents(), contestActivation: NO_CONTEST_ACTIVATION, sportEvents: store.sportEventRepo(), matches, now: () => AS_OF });
+
+    const games = await service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 1 });
+
+    expect(games.find((game) => game.matchNumber === 1)?.status).toBe(MatchStatus.CANCELLED);
+    expect(applyResult).toHaveBeenCalledWith(expect.objectContaining({ result: expect.objectContaining({ gameOne: null }) }));
+    expect(settleJobsOf(applyResult)).toEqual([]);
   });
 });
 
@@ -685,7 +728,7 @@ describe('MatchResultService.cancelMatch', () => {
     await service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 1 });
 
     expect(settlement.decided(event.id, 'game-1')).toHaveLength(1);
-    expect(applyResult).toHaveBeenCalledWith(expect.objectContaining({ result: expect.objectContaining({ status: MatchStatus.CANCELLED }), jobs: [settleGameJob(event.id, 'game-1'), eventRebuildJob(event.id), slotTiebreakersRefreshJob(event.id), remindersRecheckJob(event.id), slotStatusRefreshJob(event.id), finalChampionRefreshJob(event.id)] }));
+    expect(applyResult).toHaveBeenCalledWith(expect.objectContaining({ result: expect.objectContaining({ status: MatchStatus.CANCELLED }), jobs: [eventRebuildJob(event.id), slotTiebreakersRefreshJob(event.id), remindersRecheckJob(event.id), settleGameJob(event.id, 'game-1'), slotStatusRefreshJob(event.id), finalChampionRefreshJob(event.id)] }));
     expect(settlement.queued).toHaveBeenCalledTimes(1);
   });
 
@@ -769,7 +812,7 @@ describe('MatchResultService period scores', () => {
     // Decided twice: by its result, then by the quarter entered after it.
     expect(settlement.decided(event.id, 'game-1')).toHaveLength(2);
     // Each side's own points per quarter: the third's are its running score less the first's.
-    expect(saveGamePeriodScores).toHaveBeenLastCalledWith(gamePeriods([[1, 7, 0], [3, 10, 3]]), [settleGameJob(event.id, 'game-1'), eventRebuildJob(event.id), slotTiebreakersRefreshJob(event.id), remindersRecheckJob(event.id)]);
+    expect(saveGamePeriodScores).toHaveBeenLastCalledWith(gamePeriods([[1, 7, 0], [3, 10, 3]]), [eventRebuildJob(event.id), slotTiebreakersRefreshJob(event.id), remindersRecheckJob(event.id), settleGameJob(event.id, 'game-1')]);
     expect(settlement.queued).toHaveBeenCalledTimes(1);
   });
 
@@ -1062,7 +1105,7 @@ describe('MatchResultService — leaderboard rebuild (#1466)', () => {
 
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
 
-    expect(store.backgroundJobs).toEqual([settleGameJob(event.id, 'match-1'), eventRebuildJob(event.id), slotTiebreakersRefreshJob(event.id), remindersRecheckJob(event.id), slotStatusRefreshJob(event.id), finalChampionRefreshJob(event.id)]);
+    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), slotTiebreakersRefreshJob(event.id), remindersRecheckJob(event.id), settleGameJob(event.id, 'match-1'), slotStatusRefreshJob(event.id), finalChampionRefreshJob(event.id)]);
     expect(domainEvents.changedSportEventIds).toEqual([event.id]);
   });
 
@@ -1075,9 +1118,9 @@ describe('MatchResultService — leaderboard rebuild (#1466)', () => {
     await weekly.service.cancelMatch(games.event.id, { roundNumber: 1, matchNumber: 1 });
 
     // The result and the cancellation decide their games, so each also settles the game's squares contests.
-    expect(context.store.backgroundJobs).toEqual([settleGameJob(context.event.id, 'match-1'), eventRebuildJob(context.event.id), slotTiebreakersRefreshJob(context.event.id), remindersRecheckJob(context.event.id), slotStatusRefreshJob(context.event.id), finalChampionRefreshJob(context.event.id)]);
+    expect(context.store.backgroundJobs).toEqual([eventRebuildJob(context.event.id), slotTiebreakersRefreshJob(context.event.id), remindersRecheckJob(context.event.id), settleGameJob(context.event.id, 'match-1'), slotStatusRefreshJob(context.event.id), finalChampionRefreshJob(context.event.id)]);
     expect(domainEvents.changedSportEventIds).toEqual([context.event.id]);
-    expect(games.store.backgroundJobs).toEqual([settleGameJob(games.event.id, 'game-1'), eventRebuildJob(games.event.id), slotTiebreakersRefreshJob(games.event.id), remindersRecheckJob(games.event.id), slotStatusRefreshJob(games.event.id), finalChampionRefreshJob(games.event.id)]);
+    expect(games.store.backgroundJobs).toEqual([eventRebuildJob(games.event.id), slotTiebreakersRefreshJob(games.event.id), remindersRecheckJob(games.event.id), settleGameJob(games.event.id, 'game-1'), slotStatusRefreshJob(games.event.id), finalChampionRefreshJob(games.event.id)]);
     expect(weekly.domainEvents.changedSportEventIds).toEqual([games.event.id]);
   });
 

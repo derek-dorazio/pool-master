@@ -278,10 +278,9 @@ export interface ParticipantProviderMapping extends DomainEntity {
 // --- Contest ---
 
 /** Core contest record representing a pool or competition within a league. */
-/** The Game a squares contest is played on (#2050), with its match. */
+/** The Game a squares contest is played on (#2050): every squares read starts from its id (#2019). */
 export interface ContestSquaresGame {
   sportEventRoundMatchGameId: string;
-  sportEventRoundMatchId: string;
 }
 
 export interface Contest extends DomainEntity {

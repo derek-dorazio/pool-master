@@ -65,7 +65,7 @@ are covered by the `sports/` row, not one row each.
 | The entry slot a covered slot is picked on: its own for a week of pick'em or survivor, the contest's one otherwise (18.A0) | `contest-events.ts` | `entrySlotOfCoveredSlot`, `entryOnlySlotOf`, `entrySlotScope` |
 | The current covered slot | `current-covered-slot.ts` | `currentCoveredSlot` |
 | Contests on one event (root admin) | `sport-event-contests.ts` | |
-| Squares grid, scoring moments and winners | `squares.ts` | `squaresWinners` |
+| Squares grid, scoring moments, winners and score lines | `squares.ts` | `squaresScoringMoments`, `squaresWinners`, `squaresScoreLines` |
 | Cup and championship points: a finish's points on a points profile, a profile's preview, and whether custom points are a points table | `cup-points.ts` | `pointsOf`, `pointsProfilePreview`, `customPointsProblem`, `rankCupTallies`; the profile in force is `ChampionshipService.scoringOf` (#2035) |
 | Whether a place is shared (`tied`), on a ranked tally or on any board's rows | `cup-points.ts` | `markSharedPlaces`, over every placed row (`rankTallies` marks through it); screens and emails read `tied`, never a "T" in the display position (#2022) |
 | The league championship tally | `championship.ts` | `tallyChampionship` |

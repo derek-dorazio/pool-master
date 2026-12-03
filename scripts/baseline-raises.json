@@ -2552,6 +2552,30 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "squaresScoreByPeriod",
+      "now": 0,
+      "reason": "retired by #2019"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SquaresScoreByPeriod",
+      "now": 0,
+      "reason": "retired by #2019"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SquaresPeriodScoreLine",
+      "now": 0,
+      "reason": "retired by #2019"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "regulationPeriodScores",
+      "now": 0,
+      "reason": "retired by #2019"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "CupPointsScale",
       "now": 0,
       "reason": "retired by #2035"

@@ -1396,20 +1396,27 @@ placed in, which opens that year on the page.
 
 ### Squares — `selections`
 
-A squares contest (#711, `plans/super-bowl-squares.md`) is a 10x10 grid on one Game of one event
-(`ContestSquaresGame.sportEventRoundMatchGameId`, #2050).
+A squares contest (#711) is a 10x10 grid on one Game of one event
+(`ContestSquaresGame.sportEventRoundMatchGameId`, #2050), read by that id, never by its place in
+its match (#2019). Only a single-game postseason slot takes squares: a database check holds
+`squaresEligible` to `SINGLE_GAME` slots that are not a regular-season `WEEK`.
 Entries claim boxes up to the contest's `maxSquaresPerEntry` while it is `OPEN`, its digits are
 not drawn and its game has not kicked off (its time, else the event's start, or the game moved on:
 under way, cancelled, or a quarter's score entered). The commissioner then draws the digits 0 to 9
-once along each side, by one seed kept with them: rows are the away team's last digit, columns the
-home team's. The draw submits every entry holding a box; an entry with none stays a draft and
+once along each side, by one seed kept with them: rows are side 1's last digit, columns side 2's. The draw submits every entry holding a box; an entry with none stays a draft and
 does not count. It can run from release until the first quarter's score is in, so it does not
 wait for kickoff, and there is no redraw. Each scoring moment, the end of each period but the last
-as the admin enters it and the final score with overtime, wins the box under both scores' last
-digits, or nobody's. The contest goes live at its game's kickoff (`GAME_START` cutoff in
-`contests/entry-window.ts`) and settles with its game, when its result and every earlier
-quarter's score are in (whichever is entered last), or it is cancelled, not with its event: the winners are frozen (`ContestSquaresWinner`) and each entry
-holding a box gets its quarters won as its total, ties sharing a place. A cancelled game, or one
+(the Game's side results' running period scores) and the Game's final score with overtime, wins
+the box under both sides' last digits, or nobody's. The contest goes live at its Game's kickoff
+(`GAME_START` cutoff in `contests/entry-window.ts`) and settles when its Game is decided
+(`MATCH_GAME_DECIDED`, raised by `MatchResultService` for an admin's result and the provider's
+score sync alike), once every earlier period's score is in (whichever is entered last), or the Game is
+cancelled, not with its match or event: the winners are frozen (`ContestSquaresWinner`, each
+moment's box and entry and whether it is the final, never the score) and each entry holding a box
+gets its moments won as its total, ties sharing a place. A score corrected after settlement raises
+`RESULT_CHANGED_AFTER_SETTLEMENT` for the Game's slot, whatever the slot's status (a Saturday Wild Card
+game settles while its round plays on to Monday), and the slot's Re-settle then reaches that
+settled squares contest. A cancelled game, or one
 played to a result with no digits drawn, ends the contest `COMPLETED` with no winners. The rules
 are in `@poolmaster/shared/domain/squares.ts` and `selections/squares-service.ts`. The selection
 room, the game-pick routes and the roster leaderboard answer 409 `CONTEST_FORMAT_MISMATCH` for a
@@ -1418,7 +1425,7 @@ squares contest.
 | Operation | Role | Notes |
 |---|---|---|
 | List the squares Games | `authenticated` | `listEventSquaresGames`, `GET /api/v1/events/:eventId/squares-games` (#2050): the Games of the event a squares contest can be played on, each with its match, Game number and kickoff, and the default one (`defaultSportEventRoundMatchGameId`, null when there is none). A Game is offered when its slot takes squares (`squaresEligible` on the slot definition; a two-legged tie's slot does not), and it is not under way, cancelled or scored and its kickoff is ahead (or not set). The final's slot comes first, then by kickoff, round, match and Game number; the first is the default. Create contest's game picker lists these and create checks the chosen Game against them, so the web app works none of it out. 422 `SPORT_EVENT_NOT_BRACKET` for an event that plays no matches |
-| Read the board | `member` | `getSquaresBoard`, `GET /api/v1/selections/:contestId/squares`: the game with its period scores and teams, the box limit and period layout (its sport league's, else its sport's: quarters or halves), every claimed box with its entry's name, whether claiming and the draw are open, the digits once drawn, each scored moment's winner (live until settled, then the frozen ones), and each entry's box count, periods won and, once settled, its place. A draft answers 404 `CONTEST_NOT_FOUND` to anyone but the league's commissioners and root admins |
+| Read the board | `member` | `getSquaresBoard`, `GET /api/v1/selections/:contestId/squares`: the match and the Game's id, the Game's score by period as score lines (`scoreLines`, each side's points per period and total, and the period being played) and the box winning that period now (`liveBox`), the teams, the box limit and period layout (its sport league's, else its sport's: quarters or halves), every claimed box with its entry's name, whether claiming and the draw are open, the digits once drawn, each scored moment's winner (live until settled, then the frozen ones), and each entry's box count, periods won and, once settled, its place. A draft answers 404 `CONTEST_NOT_FOUND` to anyone but the league's commissioners and root admins |
 | Claim a box | squad member, `commissioner` | `claimSquaresBox`, `PUT …/squares/:rowIndex/:columnIndex` with `contestEntryId`: the caller's own squad's entry, or any entry for a commissioner or root admin (403 `ENTRY_ACCESS_DENIED` otherwise). 409 `SQUARES_BOX_TAKEN` for a held box, 409 `SQUARES_BOX_LIMIT_REACHED` past the limit, 409 `SQUARES_CLAIMING_CLOSED` once claiming has closed. Claims and the draw take the contest row lock, so a claim lands before the digits or is refused. The claim that fills the grid's last box draws the numbers as it lands, as the automatic draw below (#1760), and answers the drawn board |
 | Clear a box | squad member, `commissioner` | `clearSquaresBox`, `DELETE` on the same path: the holder's squad, or a commissioner for any box (403 `ENTRY_ACCESS_DENIED`). 404 `SQUARES_BOX_NOT_CLAIMED` for an empty box; 409 `SQUARES_CLAIMING_CLOSED` as for a claim |
 | Draw the numbers | `commissioner` | `drawSquaresNumbers`, `POST …/squares/draw`. 409 `SQUARES_ALREADY_DRAWN` for a second draw; 409 `SQUARES_DRAW_CLOSED` unless the contest is `OPEN` or `ACTIVE` and the game is neither over, cancelled nor has its first quarter's score. The commissioner's draw is for drawing early: the numbers are otherwise drawn automatically (#1760, Derek 2026-11-17) at the first of two moments, the claim that fills the grid or five minutes before the game's kickoff (its own time, else its event's start). The kickoff draw is `SquaresAutoDrawScheduler`, a sweep every minute under its own job lock, which reads the game's time as it stands, so a moved kickoff moves the draw. A draw that fails after the claim that filled the grid leaves the claim standing and is logged; the sweep also reads full undrawn grids, so the next minute draws it. Both go through the same draw as the button, recorded with no `drawnByUserId`; a draw that loses the race to another answers that draw and sends nothing, so the receipts go out once per board |

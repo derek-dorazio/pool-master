@@ -5787,6 +5787,10 @@ export type GameSideResultDto = {
  */
 export type SportEventRoundMatchGameDto = {
     /**
+     * The Game's own id: what a squares contest is played on, and what its board names (#2019).
+     */
+    id: string;
+    /**
      * 1 for a single game; a best-of series numbers its games in the order they are played.
      */
     gameNumber: number;
@@ -6068,6 +6072,10 @@ export type SportEventRoundMatchDto = {
      */
     games: Array<{
         /**
+         * The Game's own id: what a squares contest is played on, and what its board names (#2019).
+         */
+        id: string;
+        /**
          * 1 for a single game; a best-of series numbers its games in the order they are played.
          */
         gameNumber: number;
@@ -6258,6 +6266,10 @@ export type SportEventBracketResponse = {
          * The match's games in game-number order: a single game has its game 1 from the moment the match is loaded.
          */
         games: Array<{
+            /**
+             * The Game's own id: what a squares contest is played on, and what its board names (#2019).
+             */
+            id: string;
             /**
              * 1 for a single game; a best-of series numbers its games in the order they are played.
              */
@@ -6450,6 +6462,10 @@ export type SportEventRoundMatchResponse = {
          * The match's games in game-number order: a single game has its game 1 from the moment the match is loaded.
          */
         games: Array<{
+            /**
+             * The Game's own id: what a squares contest is played on, and what its board names (#2019).
+             */
+            id: string;
             /**
              * 1 for a single game; a best-of series numbers its games in the order they are played.
              */
@@ -6654,6 +6670,10 @@ export type SquaresGameChoiceDto = {
          * The match's games in game-number order: a single game has its game 1 from the moment the match is loaded.
          */
         games: Array<{
+            /**
+             * The Game's own id: what a squares contest is played on, and what its board names (#2019).
+             */
+            id: string;
             /**
              * 1 for a single game; a best-of series numbers its games in the order they are played.
              */
@@ -6862,6 +6882,10 @@ export type SquaresGameChoicesResponse = {
              * The match's games in game-number order: a single game has its game 1 from the moment the match is loaded.
              */
             games: Array<{
+                /**
+                 * The Game's own id: what a squares contest is played on, and what its board names (#2019).
+                 */
+                id: string;
                 /**
                  * 1 for a single game; a best-of series numbers its games in the order they are played.
                  */
@@ -30055,17 +30079,21 @@ export type SquaresDigitsDto = {
  */
 export type SquaresWinnerDto = {
     /**
-     * The scoring moment: 1 to the game's period count, the last being the final score, overtime included.
+     * The scoring moment: 1 to the Game's period count, the last being the final score, overtime included.
      */
     periodNumber: number;
     /**
-     * Side 1's score at that moment, whose last digit picks the row.
+     * Whether the moment is the final score, overtime included, rather than a period's end.
      */
-    rowScore: number;
+    isFinal: boolean;
     /**
-     * Side 2's score at that moment, whose last digit picks the column.
+     * Side 1's score at that moment, as the Game has it now, whose last digit picks the row; null when a correction since has taken the moment's score away.
      */
-    columnScore: number;
+    rowScore: number | null;
+    /**
+     * Side 2's score at that moment, as `rowScore`.
+     */
+    columnScore: number | null;
     /**
      * The winning box's row: where side 1's last digit is.
      */
@@ -30082,6 +30110,74 @@ export type SquaresWinnerDto = {
      * That entry's name; null with no entry.
      */
     entryName: string | null;
+};
+
+/**
+ * One side's points by period in the contest's Game.
+ */
+export type SquaresScoreLineDto = {
+    /**
+     * The side's points in each period, first to last; null for a period not started. The last includes overtime.
+     */
+    periods: Array<number | null>;
+    /**
+     * The side's score so far; null before kickoff.
+     */
+    total: number | null;
+};
+
+/**
+ * The contest's Game's score by period.
+ */
+export type SquaresScoreLinesDto = {
+    /**
+     * Side 1's line, the side down the rows.
+     */
+    row: {
+        /**
+         * The side's points in each period, first to last; null for a period not started. The last includes overtime.
+         */
+        periods: Array<number | null>;
+        /**
+         * The side's score so far; null before kickoff.
+         */
+        total: number | null;
+    };
+    /**
+     * Side 2's line, the side across the columns.
+     */
+    column: {
+        /**
+         * The side's points in each period, first to last; null for a period not started. The last includes overtime.
+         */
+        periods: Array<number | null>;
+        /**
+         * The side's score so far; null before kickoff.
+         */
+        total: number | null;
+    };
+    /**
+     * The period being played while the Game is live; null before kickoff and once it is over.
+     */
+    livePeriodNumber: number | null;
+};
+
+/**
+ * The box that would win the period being played if it ended now.
+ */
+export type SquaresLiveBoxDto = {
+    /**
+     * The period being played.
+     */
+    periodNumber: number;
+    /**
+     * The row of side 1's score now.
+     */
+    rowIndex: number;
+    /**
+     * The column of side 2's score now.
+     */
+    columnIndex: number;
 };
 
 /**
@@ -30132,7 +30228,7 @@ export type SquaresBoardResponse = {
         count: number;
     };
     /**
-     * The game the contest is played on, with its score at the end of each period and its final result.
+     * The match the contest's Game is a Game of, with its sides and every Game.
      */
     game: {
         id: string;
@@ -30262,6 +30358,10 @@ export type SquaresBoardResponse = {
          */
         games: Array<{
             /**
+             * The Game's own id: what a squares contest is played on, and what its board names (#2019).
+             */
+            id: string;
+            /**
              * 1 for a single game; a best-of series numbers its games in the order they are played.
              */
             gameNumber: number;
@@ -30317,6 +30417,62 @@ export type SquaresBoardResponse = {
             }>;
         }>;
     };
+    /**
+     * The Game the contest is played on: one of `game.games`.
+     */
+    sportEventRoundMatchGameId: string;
+    /**
+     * The Game's score by period, computed from its period scores.
+     */
+    scoreLines: {
+        /**
+         * Side 1's line, the side down the rows.
+         */
+        row: {
+            /**
+             * The side's points in each period, first to last; null for a period not started. The last includes overtime.
+             */
+            periods: Array<number | null>;
+            /**
+             * The side's score so far; null before kickoff.
+             */
+            total: number | null;
+        };
+        /**
+         * Side 2's line, the side across the columns.
+         */
+        column: {
+            /**
+             * The side's points in each period, first to last; null for a period not started. The last includes overtime.
+             */
+            periods: Array<number | null>;
+            /**
+             * The side's score so far; null before kickoff.
+             */
+            total: number | null;
+        };
+        /**
+         * The period being played while the Game is live; null before kickoff and once it is over.
+         */
+        livePeriodNumber: number | null;
+    };
+    /**
+     * The box winning the period being played by the score now; null unless the digits are drawn and the Game is live with a score.
+     */
+    liveBox: {
+        /**
+         * The period being played.
+         */
+        periodNumber: number;
+        /**
+         * The row of side 1's score now.
+         */
+        rowIndex: number;
+        /**
+         * The column of side 2's score now.
+         */
+        columnIndex: number;
+    } | null;
     /**
      * Side 1's team, down the side; null until it is known.
      */
@@ -30398,17 +30554,21 @@ export type SquaresBoardResponse = {
      */
     winners: Array<{
         /**
-         * The scoring moment: 1 to the game's period count, the last being the final score, overtime included.
+         * The scoring moment: 1 to the Game's period count, the last being the final score, overtime included.
          */
         periodNumber: number;
         /**
-         * Side 1's score at that moment, whose last digit picks the row.
+         * Whether the moment is the final score, overtime included, rather than a period's end.
          */
-        rowScore: number;
+        isFinal: boolean;
         /**
-         * Side 2's score at that moment, whose last digit picks the column.
+         * Side 1's score at that moment, as the Game has it now, whose last digit picks the row; null when a correction since has taken the moment's score away.
          */
-        columnScore: number;
+        rowScore: number | null;
+        /**
+         * Side 2's score at that moment, as `rowScore`.
+         */
+        columnScore: number | null;
         /**
          * The winning box's row: where side 1's last digit is.
          */

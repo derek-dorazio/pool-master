@@ -67,7 +67,7 @@ describe('the seeded phase and slot definitions', () => {
     ]);
     const [regular, postseason] = [phases[1].competitions[0], phases[2].competitions[0]];
     expect(regular.slots[13]).toEqual(expect.objectContaining({
-      key: 'WEEK_14', slotKind: SlotKind.WEEK, weekNumber: 14, name: null, squaresEligible: true,
+      key: 'WEEK_14', slotKind: SlotKind.WEEK, weekNumber: 14, name: null, squaresEligible: false,
       providerMappings: [expect.objectContaining({ providerName: 'BALLDONTLIE', providerLeagueCode: 'nfl', matchType: SlotProviderMatchType.SEASON_PLACE, providerValue: null, providerSeasonPlace: { seasonType: ProviderSeasonType.REGULAR_SEASON, place: 14 } })],
     }));
     expect(postseason.slots.map((slot) => [slot.slotKind, slot.name, slot.pairing, slot.providerMappings[0]?.providerSeasonPlace])).toEqual([

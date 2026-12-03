@@ -53,6 +53,13 @@ export function squaresBoardFixture(overrides: Partial<SquaresBoardResponse> = {
     maxSquaresPerEntry: 2,
     periods: { unit: 'QUARTER', count: 4 },
     game: squaresGameFixture(),
+    sportEventRoundMatchGameId: 'game-1-g1',
+    scoreLines: {
+      row: { periods: [null, null, null, null], total: null },
+      column: { periods: [null, null, null, null], total: null },
+      livePeriodNumber: null,
+    },
+    liveBox: null,
     columnTeamName: 'Eagles',
     rowTeamName: 'Chiefs',
     claimsOpen: true,

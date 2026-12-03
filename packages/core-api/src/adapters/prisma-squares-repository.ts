@@ -152,8 +152,7 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
     return rows.map((row) => ({
       contestId: row.contestId,
       periodNumber: row.periodNumber,
-      homeScore: row.homeScore,
-      awayScore: row.awayScore,
+      isFinal: row.isFinal,
       rowIndex: row.rowIndex,
       columnIndex: row.columnIndex,
       contestEntryId: row.contestEntryId,
@@ -168,8 +167,7 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
         data: winners.map((winner) => ({
           contestId,
           periodNumber: winner.periodNumber,
-          homeScore: winner.homeScore,
-          awayScore: winner.awayScore,
+          isFinal: winner.isFinal,
           rowIndex: winner.rowIndex,
           columnIndex: winner.columnIndex,
           contestEntryId: winner.contestEntryId,

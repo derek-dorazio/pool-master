@@ -14,7 +14,7 @@ type ResultsEvent = Extract<DomainEvent, { type: typeof DomainEventType.SPORT_EV
 const isResultsEvent = (event: DomainEvent): event is ResultsEvent =>
   event.type === DomainEventType.SPORT_EVENT_RESULTS_CHANGED || event.type === DomainEventType.GAME_DECIDED;
 
-export class RecordingDomainEvents implements Pick<DomainEvents, 'collect'> {
+export class RecordingDomainEvents implements Pick<DomainEvents, 'collect' | 'collectAll'> {
   readonly collected: DomainEvent[] = [];
   readonly committed: DomainEvent[] = [];
   private readonly events: DomainEvents;
@@ -27,6 +27,12 @@ export class RecordingDomainEvents implements Pick<DomainEvents, 'collect'> {
     this.collected.push(event);
     const written = await this.events.collect(event);
     return { jobs: written.jobs, queued: () => { this.committed.push(event); written.queued(); } };
+  }
+
+  async collectAll(events: readonly DomainEvent[]): Promise<JobsForWrite> {
+    this.collected.push(...events);
+    const written = await this.events.collectAll(events);
+    return { jobs: written.jobs, queued: () => { this.committed.push(...events); written.queued(); } };
   }
 
   /** The events whose results a write changed, one entry per committed write that told so. */

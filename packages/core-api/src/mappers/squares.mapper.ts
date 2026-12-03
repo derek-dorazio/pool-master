@@ -12,7 +12,10 @@ export function toSquaresBoardResponse(board: SquaresBoard): SquaresBoardRespons
     contestStatus: board.contest.status,
     maxSquaresPerEntry: board.maxSquaresPerEntry,
     periods: { unit: board.periods.unit, count: board.periods.count },
-    game: mapSportEventRoundMatchToDto(board.game),
+    game: mapSportEventRoundMatchToDto(board.match),
+    sportEventRoundMatchGameId: board.game.id,
+    scoreLines: board.scoreLines,
+    liveBox: board.liveBox,
     rowTeamName: board.rowTeamName,
     columnTeamName: board.columnTeamName,
     claimsOpen: board.claimsOpen,
@@ -23,8 +26,7 @@ export function toSquaresBoardResponse(board: SquaresBoard): SquaresBoardRespons
       columnDigits: [...board.digits.columnDigits],
       drawnAt: board.digits.drawnAt.toISOString(),
     },
-    // The winners move to sides with #2019: rows are side 1's digits (the away team's), columns side 2's.
-    winners: board.winners.map(({ homeScore, awayScore, ...winner }) => ({ ...winner, rowScore: awayScore, columnScore: homeScore })),
+    winners: board.winners,
     entries: board.entries,
   };
 }

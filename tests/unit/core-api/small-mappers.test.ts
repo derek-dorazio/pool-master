@@ -192,7 +192,10 @@ describe('toSquaresBoardResponse', () => {
     contest: { id: 'c1', status: ContestStatus.OPEN },
     maxSquaresPerEntry: 10,
     periods: { unit: PeriodUnit.QUARTER, count: 4 },
-    game: match(),
+    match: match(),
+    game: match().games[0],
+    scoreLines: { row: { periods: [null, null, null, null], total: null }, column: { periods: [null, null, null, null], total: null }, livePeriodNumber: null },
+    liveBox: null,
     rowTeamName: null,
     columnTeamName: 'Home',
     claimsOpen: true,
@@ -218,11 +221,12 @@ describe('toSquaresBoardResponse', () => {
     expect(dto.digits?.rowDigits).not.toBe(rowDigits);
   });
 
-  it('sends each winner\'s scores as the row side\'s (the away team\'s) and the column side\'s (the home team\'s)', () => {
-    const winner = { periodNumber: 2, homeScore: 14, awayScore: 7, rowIndex: 7, columnIndex: 4, contestEntryId: 'e1', entryName: 'Pat' };
+  it('sends each winner with its moment, side 1\'s score as the row\'s and side 2\'s as the column\'s, and the board\'s Game by id', () => {
+    const winner = { periodNumber: 2, isFinal: false, rowScore: 7, columnScore: 14, rowIndex: 7, columnIndex: 4, contestEntryId: 'e1', entryName: 'Pat' };
     const dto = toSquaresBoardResponse({ ...board(null), winners: [winner] });
 
-    expect(dto.winners).toEqual([{ periodNumber: 2, rowScore: 7, columnScore: 14, rowIndex: 7, columnIndex: 4, contestEntryId: 'e1', entryName: 'Pat' }]);
+    expect(dto.winners).toEqual([winner]);
+    expect(dto.sportEventRoundMatchGameId).toBe(match().games[0]?.id);
   });
 });
 

@@ -8485,6 +8485,11 @@ export interface components {
         };
         /** @description One game of a match (#2007): a single game is its match's game 1, a best-of series one game per game played. */
         SportEventRoundMatchGameDto: {
+            /**
+             * Format: uuid
+             * @description The Game's own id: what a squares contest is played on, and what its board names (#2019).
+             */
+            id: string;
             /** @description 1 for a single game; a best-of series numbers its games in the order they are played. */
             gameNumber: number;
             /**
@@ -8695,6 +8700,11 @@ export interface components {
             }[];
             /** @description The match's games in game-number order: a single game has its game 1 from the moment the match is loaded. */
             games: {
+                /**
+                 * Format: uuid
+                 * @description The Game's own id: what a squares contest is played on, and what its board names (#2019).
+                 */
+                id: string;
                 /** @description 1 for a single game; a best-of series numbers its games in the order they are played. */
                 gameNumber: number;
                 /**
@@ -8842,6 +8852,11 @@ export interface components {
                 }[];
                 /** @description The match's games in game-number order: a single game has its game 1 from the moment the match is loaded. */
                 games: {
+                    /**
+                     * Format: uuid
+                     * @description The Game's own id: what a squares contest is played on, and what its board names (#2019).
+                     */
+                    id: string;
                     /** @description 1 for a single game; a best-of series numbers its games in the order they are played. */
                     gameNumber: number;
                     /**
@@ -8990,6 +9005,11 @@ export interface components {
                 }[];
                 /** @description The match's games in game-number order: a single game has its game 1 from the moment the match is loaded. */
                 games: {
+                    /**
+                     * Format: uuid
+                     * @description The Game's own id: what a squares contest is played on, and what its board names (#2019).
+                     */
+                    id: string;
                     /** @description 1 for a single game; a best-of series numbers its games in the order they are played. */
                     gameNumber: number;
                     /**
@@ -9150,6 +9170,11 @@ export interface components {
                 }[];
                 /** @description The match's games in game-number order: a single game has its game 1 from the moment the match is loaded. */
                 games: {
+                    /**
+                     * Format: uuid
+                     * @description The Game's own id: what a squares contest is played on, and what its board names (#2019).
+                     */
+                    id: string;
                     /** @description 1 for a single game; a best-of series numbers its games in the order they are played. */
                     gameNumber: number;
                     /**
@@ -9312,6 +9337,11 @@ export interface components {
                     }[];
                     /** @description The match's games in game-number order: a single game has its game 1 from the moment the match is loaded. */
                     games: {
+                        /**
+                         * Format: uuid
+                         * @description The Game's own id: what a squares contest is played on, and what its board names (#2019).
+                         */
+                        id: string;
                         /** @description 1 for a single game; a best-of series numbers its games in the order they are played. */
                         gameNumber: number;
                         /**
@@ -26436,12 +26466,14 @@ export interface components {
         };
         /** @description One scoring moment's winning box. */
         SquaresWinnerDto: {
-            /** @description The scoring moment: 1 to the game's period count, the last being the final score, overtime included. */
+            /** @description The scoring moment: 1 to the Game's period count, the last being the final score, overtime included. */
             periodNumber: number;
-            /** @description Side 1's score at that moment, whose last digit picks the row. */
-            rowScore: number;
-            /** @description Side 2's score at that moment, whose last digit picks the column. */
-            columnScore: number;
+            /** @description Whether the moment is the final score, overtime included, rather than a period's end. */
+            isFinal: boolean;
+            /** @description Side 1's score at that moment, as the Game has it now, whose last digit picks the row; null when a correction since has taken the moment's score away. */
+            rowScore: number | null;
+            /** @description Side 2's score at that moment, as `rowScore`. */
+            columnScore: number | null;
             /** @description The winning box's row: where side 1's last digit is. */
             rowIndex: number;
             /** @description The winning box's column: where side 2's last digit is. */
@@ -26453,6 +26485,41 @@ export interface components {
             contestEntryId: string | null;
             /** @description That entry's name; null with no entry. */
             entryName: string | null;
+        };
+        /** @description One side's points by period in the contest's Game. */
+        SquaresScoreLineDto: {
+            /** @description The side's points in each period, first to last; null for a period not started. The last includes overtime. */
+            periods: (number | null)[];
+            /** @description The side's score so far; null before kickoff. */
+            total: number | null;
+        };
+        /** @description The contest's Game's score by period. */
+        SquaresScoreLinesDto: {
+            /** @description Side 1's line, the side down the rows. */
+            row: {
+                /** @description The side's points in each period, first to last; null for a period not started. The last includes overtime. */
+                periods: (number | null)[];
+                /** @description The side's score so far; null before kickoff. */
+                total: number | null;
+            };
+            /** @description Side 2's line, the side across the columns. */
+            column: {
+                /** @description The side's points in each period, first to last; null for a period not started. The last includes overtime. */
+                periods: (number | null)[];
+                /** @description The side's score so far; null before kickoff. */
+                total: number | null;
+            };
+            /** @description The period being played while the Game is live; null before kickoff and once it is over. */
+            livePeriodNumber: number | null;
+        };
+        /** @description The box that would win the period being played if it ended now. */
+        SquaresLiveBoxDto: {
+            /** @description The period being played. */
+            periodNumber: number;
+            /** @description The row of side 1's score now. */
+            rowIndex: number;
+            /** @description The column of side 2's score now. */
+            columnIndex: number;
         };
         /** @description One entry of the contest with its boxes and wins. */
         SquaresEntryDto: {
@@ -26489,7 +26556,7 @@ export interface components {
                 /** @description How many periods a game has, overtime aside: 4 quarters, 2 halves, 9 innings, 18 holes. The last period's score is the final score. */
                 count: number;
             };
-            /** @description The game the contest is played on, with its score at the end of each period and its final result. */
+            /** @description The match the contest's Game is a Game of, with its sides and every Game. */
             game: {
                 /** Format: uuid */
                 id: string;
@@ -26592,6 +26659,11 @@ export interface components {
                 }[];
                 /** @description The match's games in game-number order: a single game has its game 1 from the moment the match is loaded. */
                 games: {
+                    /**
+                     * Format: uuid
+                     * @description The Game's own id: what a squares contest is played on, and what its board names (#2019).
+                     */
+                    id: string;
                     /** @description 1 for a single game; a best-of series numbers its games in the order they are played. */
                     gameNumber: number;
                     /**
@@ -26634,6 +26706,39 @@ export interface components {
                     }[];
                 }[];
             };
+            /**
+             * Format: uuid
+             * @description The Game the contest is played on: one of `game.games`.
+             */
+            sportEventRoundMatchGameId: string;
+            /** @description The Game's score by period, computed from its period scores. */
+            scoreLines: {
+                /** @description Side 1's line, the side down the rows. */
+                row: {
+                    /** @description The side's points in each period, first to last; null for a period not started. The last includes overtime. */
+                    periods: (number | null)[];
+                    /** @description The side's score so far; null before kickoff. */
+                    total: number | null;
+                };
+                /** @description Side 2's line, the side across the columns. */
+                column: {
+                    /** @description The side's points in each period, first to last; null for a period not started. The last includes overtime. */
+                    periods: (number | null)[];
+                    /** @description The side's score so far; null before kickoff. */
+                    total: number | null;
+                };
+                /** @description The period being played while the Game is live; null before kickoff and once it is over. */
+                livePeriodNumber: number | null;
+            };
+            /** @description The box winning the period being played by the score now; null unless the digits are drawn and the Game is live with a score. */
+            liveBox: {
+                /** @description The period being played. */
+                periodNumber: number;
+                /** @description The row of side 1's score now. */
+                rowIndex: number;
+                /** @description The column of side 2's score now. */
+                columnIndex: number;
+            } | null;
             /** @description Side 1's team, down the side; null until it is known. */
             rowTeamName: string | null;
             /** @description Side 2's team, across the top; null until it is known. */
@@ -26670,12 +26775,14 @@ export interface components {
             } | null;
             /** @description Each scoring moment's winning box so far, by period: empty until the digits are drawn. Frozen once the contest is Final. */
             winners: {
-                /** @description The scoring moment: 1 to the game's period count, the last being the final score, overtime included. */
+                /** @description The scoring moment: 1 to the Game's period count, the last being the final score, overtime included. */
                 periodNumber: number;
-                /** @description Side 1's score at that moment, whose last digit picks the row. */
-                rowScore: number;
-                /** @description Side 2's score at that moment, whose last digit picks the column. */
-                columnScore: number;
+                /** @description Whether the moment is the final score, overtime included, rather than a period's end. */
+                isFinal: boolean;
+                /** @description Side 1's score at that moment, as the Game has it now, whose last digit picks the row; null when a correction since has taken the moment's score away. */
+                rowScore: number | null;
+                /** @description Side 2's score at that moment, as `rowScore`. */
+                columnScore: number | null;
                 /** @description The winning box's row: where side 1's last digit is. */
                 rowIndex: number;
                 /** @description The winning box's column: where side 2's last digit is. */

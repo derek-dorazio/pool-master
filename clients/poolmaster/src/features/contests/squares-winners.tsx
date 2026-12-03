@@ -2,16 +2,19 @@ import { Check } from 'lucide-react';
 import { Icon, SimpleTable, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, Text } from '@/features/shared/ui';
 import { EntryDetailsPeek } from './entry-details-peek';
 import { MineMarker } from './mine-marker';
+import type { SquaresBoardResponse } from '@/lib/api';
 import type { SquaresMomentRow } from './squares-board';
 
 /**
  * A squares board's winners (#711, a table since #1758), one row per scoring moment: its tag (Q1,
  * Q2, Q3, Final), the score that won it, the winning box's numbers, and the entry holding that
- * box with its team's (i), marked as the viewer's with Yours and a tick.
+ * box with its team's (i), marked as the viewer's with Yours and a tick. A score the Game no longer
+ * shows (a result cleared after the box won) is a dash; the box's numbers are its drawn digits.
  */
 export function SquaresWinners({
   rowTeamName,
   columnTeamName,
+  digits,
   leagueCode,
   leagueId,
   moments,
@@ -20,6 +23,7 @@ export function SquaresWinners({
 }: {
   rowTeamName: string;
   columnTeamName: string;
+  digits: SquaresBoardResponse['digits'];
   leagueCode: string;
   leagueId: string;
   moments: readonly SquaresMomentRow[];
@@ -47,8 +51,8 @@ export function SquaresWinners({
               <TableHeaderCell scope="row"><Text variant="strong" weight="semibold">{tag}</Text></TableHeaderCell>
               {winner ? (
                 <>
-                  <TableCell>{`${rowTeamName} ${winner.rowScore}, ${columnTeamName} ${winner.columnScore}`}</TableCell>
-                  <TableCell>{`${rowTeamName} ${winner.rowScore % 10} · ${columnTeamName} ${winner.columnScore % 10}`}</TableCell>
+                  <TableCell>{winner.rowScore === null || winner.columnScore === null ? '–' : `${rowTeamName} ${winner.rowScore}, ${columnTeamName} ${winner.columnScore}`}</TableCell>
+                  <TableCell>{digits ? `${rowTeamName} ${digits.rowDigits[winner.rowIndex]} · ${columnTeamName} ${digits.columnDigits[winner.columnIndex]}` : '–'}</TableCell>
                   <TableCell>
                     <span className="flex flex-wrap items-center gap-1">
                       <Text variant="strong" weight="semibold">{winner.entryName ?? 'No winner'}</Text>
