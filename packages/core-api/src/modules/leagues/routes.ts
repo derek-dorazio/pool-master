@@ -21,6 +21,7 @@ import {
   PrismaSportLeagueRepository,
   PrismaSquadRepository,
   PrismaUserRepository,
+  PrismaLeagueJoinTransaction,
 } from '../../adapters';
 import { LeagueService } from './service';
 import { InvitationService } from './invitation-service';
@@ -58,14 +59,14 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
   const squadRepo = new PrismaSquadRepository(prisma);
   const squadMembershipRepo = new PrismaSquadMembershipRepository(prisma);
   const userRepo = new PrismaUserRepository(prisma);
+  const joins = new PrismaLeagueJoinTransaction(prisma);
   const email = opts.email;
   const appBaseUrl = readApplicationBaseUrl(process.env);
 
   const leagueService = new LeagueService({
     leagues: leagueRepo,
     memberships: membershipRepo,
-    squads: squadRepo,
-    squadMemberships: squadMembershipRepo,
+    joins,
     users: userRepo,
     prisma,
     logger: fastify.log,
@@ -74,8 +75,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
     invitations: invitationRepo,
     memberships: membershipRepo,
     leagues: leagueRepo,
-    squads: squadRepo,
-    squadMemberships: squadMembershipRepo,
+    joins,
     users: userRepo,
     contests: new PrismaContestRepository(prisma),
     memberJoined: opts.memberJoined,

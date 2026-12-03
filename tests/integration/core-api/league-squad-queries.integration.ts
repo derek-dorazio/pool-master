@@ -16,6 +16,7 @@ import {
   PrismaSquadOwnerInvitationRepository,
   PrismaSquadRepository,
   PrismaUserRepository,
+  PrismaLeagueJoinTransaction,
 } from '../../../packages/core-api/src/adapters';
 import { LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
 import {
@@ -61,6 +62,7 @@ function leagueService() {
   return new LeagueService({
     leagues: new PrismaLeagueRepository(getAppPrisma()),
     memberships: new PrismaLeagueMembershipRepository(getAppPrisma()),
+    joins: new PrismaLeagueJoinTransaction(getAppPrisma()),
     users: new PrismaUserRepository(getAppPrisma()),
     prisma: getAppPrisma(),
   });

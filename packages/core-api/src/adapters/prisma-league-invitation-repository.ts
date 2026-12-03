@@ -2,7 +2,7 @@
  * Prisma adapter for LeagueInvitationRepository port.
  */
 
-import type { LeagueInvitation as PrismaLeagueInvitation, Prisma, PrismaClient } from '@prisma/client';
+import { Prisma, type LeagueInvitation as PrismaLeagueInvitation, type PrismaClient } from '@prisma/client';
 import type { LeagueInvitationRepository } from '@poolmaster/shared/db';
 import type { LeagueInvitation } from '@poolmaster/shared/domain';
 import { InvitationStatus as SharedInvitationStatus, InviteType as SharedInviteType } from '@poolmaster/shared/domain';
@@ -82,6 +82,39 @@ export class PrismaLeagueInvitationRepository implements LeagueInvitationReposit
     return mapToInvitation(row);
   }
 
+  async recordUse(invitation: LeagueInvitation, use: { acceptedBy: string; acceptedAt: Date }): Promise<LeagueInvitation | null> {
+    // Counted against the row as last seen, in one statement that also marks the last use: a
+    // second taker whose count is stale waits on the first's row, finds no match, reads it again
+    // and tries once more, so a used-up invitation refuses it and an open one counts it too.
+    // The loop ends: each pass that finds no match follows another taker's committed use, so the
+    // count only rises, and a limited link runs out of uses (an unlimited one matches once the
+    // takers ahead of this one have committed).
+    let seen: Pick<LeagueInvitation, 'status' | 'maxUses' | 'currentUses'> = invitation;
+    for (;;) {
+      if (seen.status !== SharedInvitationStatus.PENDING) return null;
+      const limited = seen.maxUses > 0;
+      if (limited && seen.currentUses >= seen.maxUses) return null;
+      const currentUses = seen.currentUses + 1;
+      try {
+        // poolmaster-allow-query-in-loop: one row, tried again only after another taker's use committed
+        return mapToInvitation(await this.prisma.leagueInvitation.update({
+          where: { id: invitation.id, status: SharedInvitationStatus.PENDING, maxUses: seen.maxUses, currentUses: seen.currentUses },
+          data: {
+            currentUses,
+            acceptedAt: use.acceptedAt,
+            acceptedBy: use.acceptedBy,
+            ...(limited && currentUses >= seen.maxUses ? { status: SharedInvitationStatus.ACCEPTED } : {}),
+          },
+        }));
+      } catch (error) {
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025')) throw error;
+      }
+      // poolmaster-allow-query-in-loop: the same row read again after another taker's use committed
+      const current = await this.prisma.leagueInvitation.findUnique({ where: { id: invitation.id } });
+      if (!current) return null;
+      seen = current;
+    }
+  }
 }
 
 function mapToInvitation(row: PrismaLeagueInvitation): LeagueInvitation {

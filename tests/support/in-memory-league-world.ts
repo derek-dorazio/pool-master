@@ -16,7 +16,8 @@
  *   - `users.findActiveByLeague` → users with an ACTIVE membership, as the port documents
  *   - `leagueInvitations.findByEmail` / `ownerInvitations.findPendingByLeagueAndEmail` → PENDING
  *
- * `transaction` stands in for `PrismaMembershipTransaction`: it hands the work views of these
+ * `transaction` stands in for `PrismaMembershipTransaction`, and `joins` for
+ * `PrismaLeagueJoinTransaction`: it hands the work views of these
  * repositories and, if the work throws, restores every table to what it held when the work
  * began. A test makes a later write throw and asserts that the earlier ones did not stick.
  * While a transaction is open, a write through the world's own repositories rather than the
@@ -32,6 +33,7 @@ import type {
   LeagueSearchFilters,
   EmailMessageRepository,
   InvitationEmailTransaction,
+  LeagueJoinTransaction,
   MembershipTransaction,
   SquadMembershipRepository,
   SquadOwnerInvitationRepository,
@@ -128,6 +130,8 @@ export interface InMemoryLeagueWorld {
   ownerInvitations: SquadOwnerInvitationRepository;
   /** One all-or-nothing unit over the tables above: a throw inside `run` rolls every table back. */
   transaction: MembershipTransaction;
+  /** `PrismaLeagueJoinTransaction` over the tables above: a throw inside `run` rolls every table back. */
+  joins: LeagueJoinTransaction;
   /**
    * `PrismaInvitationEmailTransaction` over these invitations and `emails`: a throw inside `run`
    * rolls the invitations back. The outbox is not rolled back, so a test fails its write.
@@ -391,6 +395,15 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     create: async (row) => leagueInvitations.insert(row),
     createMany: async (rows) => rows.map(({ id, ...row }) => leagueInvitations.insert(row, id)),
     update: async (id, updates) => leagueInvitations.patch(id, updates),
+    recordUse: async (seen, use) => {
+      const invitation = leagueInvitations.get(seen.id);
+      if (!invitation || invitation.status !== InvitationStatus.PENDING) return null;
+      const limited = invitation.maxUses > 0;
+      if (limited && invitation.currentUses >= invitation.maxUses) return null;
+      const currentUses = invitation.currentUses + 1;
+      const lastUse = limited && currentUses >= invitation.maxUses;
+      return leagueInvitations.patch(invitation.id, { ...use, currentUses, ...(lastUse ? { status: InvitationStatus.ACCEPTED } : {}) });
+    },
   };
 
   const ownerInvitationRepo: SquadOwnerInvitationRepository = {
@@ -479,6 +492,28 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     },
   };
 
+  const joins: LeagueJoinTransaction = {
+    run: async (work) => {
+      const restores = [users, leagues, memberships, squads, squadMemberships, leagueInvitations, ownerInvitations]
+        .map((table) => table.snapshot());
+      transactionState.open += 1;
+      try {
+        return await work({
+          leagues: transactionView(leagueRepo),
+          leagueMemberships: transactionView(membershipRepo),
+          squads: transactionView(squadRepo),
+          squadMemberships: transactionView(squadMembershipRepo),
+          leagueInvitations: transactionView(leagueInvitationRepo),
+        });
+      } catch (error) {
+        for (const restore of restores) restore();
+        throw error;
+      } finally {
+        transactionState.open -= 1;
+      }
+    },
+  };
+
   function invitationEmails(emails: Pick<EmailMessageRepository, 'recordMany'>): InvitationEmailTransaction {
     return {
       run: async (work) => {
@@ -508,6 +543,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     leagueInvitations: leagueInvitationRepo,
     ownerInvitations: ownerInvitationRepo,
     transaction,
+    joins,
     invitationEmails,
     planChanges,
     planRenewalChanges,

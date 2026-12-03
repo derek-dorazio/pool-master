@@ -7,6 +7,7 @@ import {
   PrismaLeagueRepository,
   PrismaMembershipTransaction,
   PrismaUserRepository,
+  PrismaLeagueJoinTransaction,
 } from '../../../packages/core-api/src/adapters';
 import { InvitationService } from '../../../packages/core-api/src/modules/leagues/invitation-service';
 import { LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
@@ -221,6 +222,7 @@ describe('league membership cache: a check that decides a write reads fresh', ()
       invitations: new PrismaLeagueInvitationRepository(getAppPrisma()),
       memberships: a.memberships,
       leagues: new PrismaLeagueRepository(getAppPrisma()),
+      joins: new PrismaLeagueJoinTransaction(getAppPrisma(), a.cache),
       users: new PrismaUserRepository(getAppPrisma()),
       contests: new PrismaContestRepository(getAppPrisma()),
       memberJoined: { tellJoined: async () => undefined },
@@ -259,6 +261,7 @@ describe('league membership cache: deleting a league', () => {
     const service = new LeagueService({
       leagues: new PrismaLeagueRepository(getAppPrisma()),
       memberships,
+      joins: new PrismaLeagueJoinTransaction(getAppPrisma()),
       users: new PrismaUserRepository(getAppPrisma()),
       prisma: getAppPrisma(),
     });

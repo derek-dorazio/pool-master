@@ -11,6 +11,7 @@ import {
   PrismaLeagueMembershipRepository,
   PrismaLeagueRepository,
   PrismaUserRepository,
+  PrismaLeagueJoinTransaction,
 } from '../../../packages/core-api/src/adapters';
 import { InvitationService } from '../../../packages/core-api/src/modules/leagues/invitation-service';
 import { emailServiceInto } from '../../support/email-service';
@@ -55,6 +56,7 @@ function invitationService(invitationEmails: InvitationEmailTransaction): Invita
     invitations: new PrismaLeagueInvitationRepository(prisma),
     memberships: new PrismaLeagueMembershipRepository(prisma),
     leagues: new PrismaLeagueRepository(prisma),
+    joins: new PrismaLeagueJoinTransaction(prisma),
     users: new PrismaUserRepository(prisma),
     contests: { findOpenByLeague: async () => [] },
     memberJoined: { tellJoined: async () => undefined },

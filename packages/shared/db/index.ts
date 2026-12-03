@@ -59,6 +59,8 @@ export type {
   LeaguePlanChange,
   MembershipRepositories,
   MembershipTransaction,
+  LeagueJoinRepositories,
+  LeagueJoinTransaction,
   ParticipantProviderMappingRepository,
   ProviderMappingScope,
   ParticipantFeedId,
