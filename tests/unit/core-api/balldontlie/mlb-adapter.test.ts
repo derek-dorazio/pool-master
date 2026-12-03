@@ -72,7 +72,7 @@ describe('BalldontlieAdapter (MLB)', () => {
 
       const events = await harness.adapter.getUpcomingEvents(Sport.BASEBALL, undefined, { providerLeagueCode: 'mlb', providerSeasonId: '2025' });
 
-      expect(events.map((event) => [event.externalId, event.name])).toEqual([['2025', 'MLB Postseason']]);
+      expect(events.map((event) => [event.externalId, event.name])).toEqual([['2025', undefined]]);
       expect(requestLine(harness.api)).toEqual(['/mlb/v1/games?seasons[]=2025&postseason=true&per_page=100']);
     });
 

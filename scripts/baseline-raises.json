@@ -2102,6 +2102,54 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "NFL_PLAYOFFS_NAME",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "slateName",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PlayoffsLeague",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "NBA_PLAYOFFS",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "WNBA_PLAYOFFS",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "NHL_PLAYOFFS",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "MLB_POSTSEASON",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "eventRoundOf",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "FINISHED_SLOT_STATUSES",
       "now": 0,
       "reason": "retired by #2158"

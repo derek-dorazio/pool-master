@@ -1,5 +1,5 @@
 import { BackgroundJobType, ContestEntryStatus, ContestStatus, isDeclaredSportEventTransition, ProviderCode, SeasonCompetitionStatus, SeasonSlotStatus, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
+import { BACKGROUND_JOB_PAYLOADS, BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import {
   DOMAIN_EVENT_HANDLERS,
   DomainEventType,
@@ -270,6 +270,17 @@ describe('SPORT_EVENT_FIELD_SYNCED handlers', () => {
       externalId: 'week-2',
       games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], roundNumber: 1, homeTeamExternalId: 'bears', awayTeamExternalId: 'lions', scheduledAt: null }],
     });
+  });
+
+  it('keeps each game\'s slot code through the job\'s payload as the runner reads it, so a coded game is still placed by its code when the job runs', async () => {
+    const synced: SportEventFieldSynced = {
+      ...fieldSynced(SportEventStatus.DRAFT),
+      games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], slotCode: 'REG:2', homeTeamExternalId: 'bears', awayTeamExternalId: 'lions', scheduledAt: KICKOFF }],
+    };
+
+    const [job] = await follow.jobs(synced, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
+
+    expect(BACKGROUND_JOB_PAYLOADS[BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS].parse(job.payload)).toMatchObject({ games: [{ slotCode: 'REG:2' }] });
   });
 
   it('follows a sync of every event still to be played, and of no finished or cancelled one', () => {

@@ -10,7 +10,7 @@
  * league and kind of participant, so a bare number never collides with a golfer's.
  */
 
-import { ProviderEventIdKind, Sport } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, type Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderPlayoffSeed, ProviderRosterPlayer, ProviderScheduledGame, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -24,9 +24,6 @@ import { gameSlotCodeOf, slotPlaysOf } from './provider-slot-codes';
 
 /** Teams each conference sends to the postseason, seeded 1 to 7; the 1 seed's bye skips the Wild Card. */
 const NFL_PLAYOFF_SEEDS = 7;
-
-/** The provider's name for the postseason's games, which names its event where its competition has no name of its own. */
-const NFL_PLAYOFFS_NAME = 'NFL Playoffs';
 
 /** The conferences in the field's order, the AFC first. */
 const NFL_CONFERENCES = ['AFC', 'NFC'] as const;
@@ -42,15 +39,15 @@ function required<Value>(value: Value | undefined, gameId: number | undefined, f
 }
 
 /**
- * One event of games, which must be at least one, by the id and name it is given:
- * the season's under the provider's season id, or an event
- * read by its slots' codes (#2182), which keeps the id it was asked by.
+ * One slate of games, which must be at least one, by the id it is given: the season's under the
+ * provider's season id, or an event read by its slots' codes (#2182), which keeps the id it was
+ * asked by. A slate names none of our events (#2442): its competitions and its weeks do.
  */
 function toNflGamesEvent(
+  sport: Sport,
   externalId: string,
-  name: string,
   games: readonly NflGame[],
-  shape: { placeName?: (game: NflGame) => string } = {},
+  shape: { placeName?: (game: NflGame) => string | undefined } = {},
 ): SportEvent {
   const times = games.map((game) => Date.parse(required(game.date, game.id, 'date')));
   return {
@@ -58,13 +55,13 @@ function toNflGamesEvent(
     // A slot game league's events are read by the Season's slot codes (#2338): the id names its slate.
     idKind: ProviderEventIdKind.SEASON_SLATE,
     providerId: BALLDONTLIE_PROVIDER_ID,
-    sport: Sport.FOOTBALL,
-    name,
+    sport,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
     providerSlots: slotPlaysOf(games.flatMap((game, index) => {
       const code = gameSlotCodeOf(NFL_GAMES_ENDPOINT, game);
-      return code === null ? [] : [{ code, start: times[index], ...(shape.placeName !== undefined && { name: shape.placeName(game) }) }];
+      const name = shape.placeName?.(game);
+      return code === null ? [] : [{ code, start: times[index], ...(name !== undefined && { name }) }];
     })),
   };
 }
@@ -72,29 +69,28 @@ function toNflGamesEvent(
 /**
  * A season's one event (#2182) under the provider's own season id: every game, regular season and
  * postseason, coded by its slot. A regular-season game is named for its week, so the import makes
- * an event per week slot under the week's name; a postseason game is named for the playoffs, and
- * the import makes one postseason event over its competition's slots under that name (or the
- * competition's own, where it has one). A season
+ * an event per week slot under the week's name; a postseason game carries no name, and the import
+ * makes one postseason event over its competition's slots under the competition's own (#2442). A season
  * with no game yet is no event. A game the vendor sends without saying whether it is a postseason
  * game cannot be placed, and is refused.
  */
-export function toNflSportEvents(season: number, games: readonly NflGame[]): SportEvent[] {
+export function toNflSportEvents(sport: Sport, season: number, games: readonly NflGame[]): SportEvent[] {
   if (games.length === 0) return [];
   // A game with no postseason flag has no code, so it would drop out unseen: it is refused here.
   for (const game of games) required(game.postseason, game.id, 'postseason');
-  return [toNflGamesEvent(String(season), `NFL ${String(season)} Season`, games, {
-    placeName: (game) => (game.postseason === true ? NFL_PLAYOFFS_NAME : `NFL Week ${String(required(game.week, game.id, 'week'))}`),
+  return [toNflGamesEvent(sport, String(season), games, {
+    placeName: (game) => (game.postseason === true ? undefined : `NFL Week ${String(required(game.week, game.id, 'week'))}`),
   })];
 }
 
-export function toNflTeamParticipant(team: NflTeam, path: string): ProviderParticipant {
+export function toNflTeamParticipant(sport: Sport, team: NflTeam, path: string): ProviderParticipant {
   if (team.id === undefined || !team.full_name) {
     throw new BalldontlieContractError(path, [`a team has no ${team.id === undefined ? 'id' : 'full_name'}`]);
   }
   return {
     externalId: participantFeedId(team.id),
     providerId: BALLDONTLIE_PROVIDER_ID,
-    sport: Sport.FOOTBALL,
+    sport,
     name: team.full_name,
     ...(team.abbreviation ? { abbreviation: team.abbreviation } : {}),
     ...teamConference(team.conference, team.division),
@@ -122,11 +118,11 @@ export function toNflRosterPlayer(player: NflPlayer, path: string): ProviderRost
 }
 
 /** The teams playing a scope's games, each once, in the order they first appear. */
-export function toNflFieldParticipants(games: readonly NflGame[]): ProviderParticipant[] {
+export function toNflFieldParticipants(sport: Sport, games: readonly NflGame[]): ProviderParticipant[] {
   const teams = new Map<string, ProviderParticipant>();
   for (const game of games) {
     for (const team of [required(game.home_team, game.id, 'home_team'), required(game.visitor_team, game.id, 'visitor_team')]) {
-      const participant = toNflTeamParticipant(team, GAMES_PATH);
+      const participant = toNflTeamParticipant(sport, team, GAMES_PATH);
       teams.set(participant.externalId, participant);
     }
   }
@@ -134,11 +130,18 @@ export function toNflFieldParticipants(games: readonly NflGame[]): ProviderParti
 }
 
 /**
- * A week's games as scheduled, each in the week's one round, for a synced league's event to take
- * its matches from (#1728). Whether a game is at a neutral site is its slot's (#2154), not the feed's.
+ * A week's games as scheduled, each coded by its slot (#2442), for a synced league's event to take
+ * its matches from (#1728): its match is in the round of the Season slot the code maps to. Whether
+ * a game is at a neutral site is its slot's (#2154), not the feed's.
  */
 export function toNflScheduledGames(games: readonly NflGame[]): ProviderScheduledGame[] {
-  return games.map((game) => ({ ...toNflScheduledGame(game), roundNumber: 1 }));
+  return games.map(toNflCodedGame);
+}
+
+/** A game as scheduled, coded by its slot where the feed places it (#2341). */
+function toNflCodedGame(game: NflGame): ProviderScheduledGame {
+  const slotCode = gameSlotCodeOf(NFL_GAMES_ENDPOINT, game);
+  return { ...toNflScheduledGame(game), ...(slotCode !== null && { slotCode }) };
 }
 
 /** A game as scheduled, naming no round: its caller says where it is played. */
@@ -155,10 +158,10 @@ function toNflScheduledGame(game: NflGame): ProviderScheduledGame {
  * A week event read by its slots' codes (#2182): its games, read by `NFL_GAMES_ENDPOINT`'s row,
  * with their teams as its field, under the id it was asked by. The row's mapper, beside its row.
  */
-export function toNflSlotDetail(eventId: string, games: readonly NflGame[]): SportEventDetail {
+export function toNflSlotDetail(sport: Sport, eventId: string, games: readonly NflGame[]): SportEventDetail {
   return {
-    ...toNflGamesEvent(eventId, eventId, games),
-    participants: toNflFieldParticipants(games),
+    ...toNflGamesEvent(sport, eventId, games),
+    participants: toNflFieldParticipants(sport, games),
     games: toNflScheduledGames(games),
   };
 }
@@ -167,9 +170,9 @@ export function toNflSlotDetail(eventId: string, games: readonly NflGame[]): Spo
  * A postseason event read by its slots' codes (#2182): its games in their rounds, its field (the
  * standings' seeds, or until they seed anyone the given teams); its rounds are its slots.
  */
-export function toNflPostseasonDetail(eventId: string, games: readonly NflGame[], participants: ProviderParticipant[]): SportEventDetail {
+export function toNflPostseasonDetail(sport: Sport, eventId: string, games: readonly NflGame[], participants: ProviderParticipant[]): SportEventDetail {
   return {
-    ...toNflGamesEvent(eventId, eventId, games),
+    ...toNflGamesEvent(sport, eventId, games),
     participants,
     games: toNflPostseasonGames(games, new Set(participants.map((team) => team.externalId))),
   };
@@ -187,8 +190,8 @@ const STANDINGS_PATH = '/nfl/v1/standings';
  * first and best seed first. The field carries no seed: a team's seed is its Season seat's, which a
  * root admin loads (`toNflPlayoffSeeds`) or keys in (#2182, 10h.2c.4).
  */
-export function toNflPlayoffField(standings: readonly NflStanding[]): ProviderParticipant[] {
-  return seededStandings(standings).map(({ participant }) => participant);
+export function toNflPlayoffField(sport: Sport, standings: readonly NflStanding[]): ProviderParticipant[] {
+  return seededStandings(sport, standings).map(({ participant }) => participant);
 }
 
 /**
@@ -196,17 +199,17 @@ export function toNflPlayoffField(standings: readonly NflStanding[]): ProviderPa
  * to 7, by the team's feed id, read only when a root admin loads a Season's seeds. A team the
  * standings seed below 7 is left out.
  */
-export function toNflPlayoffSeeds(standings: readonly NflStanding[]): ProviderPlayoffSeed[] {
-  return seededStandings(standings).map(({ participant, seed }) => ({ externalId: participant.externalId, seed, groupValue: null }));
+export function toNflPlayoffSeeds(sport: Sport, standings: readonly NflStanding[]): ProviderPlayoffSeed[] {
+  return seededStandings(sport, standings).map(({ participant, seed }) => ({ externalId: participant.externalId, seed, groupValue: null }));
 }
 
 /** The standings' seeded teams, AFC first and best seed first. */
-function seededStandings(standings: readonly NflStanding[]): Array<{ participant: ProviderParticipant; seed: number }> {
+function seededStandings(sport: Sport, standings: readonly NflStanding[]): Array<{ participant: ProviderParticipant; seed: number }> {
   return standings
     .flatMap((standing) => {
       const seed = standing.playoff_seed;
       if (seed === undefined || seed < 1 || seed > NFL_PLAYOFF_SEEDS || standing.team === undefined) return [];
-      return [{ participant: toNflTeamParticipant(standing.team, STANDINGS_PATH), seed }];
+      return [{ participant: toNflTeamParticipant(sport, standing.team, STANDINGS_PATH), seed }];
     })
     .sort((left, right) => conferenceOrder(left.participant) - conferenceOrder(right.participant) || left.seed - right.seed);
 }
@@ -228,10 +231,7 @@ function toNflPostseasonGames(games: readonly NflGame[], fieldTeamIds: ReadonlyS
     const away = game.visitor_team?.id;
     return home !== undefined && away !== undefined && fieldTeamIds.has(participantFeedId(home)) && fieldTeamIds.has(participantFeedId(away));
   });
-  return decided.map((game) => {
-    const slotCode = gameSlotCodeOf(NFL_GAMES_ENDPOINT, game);
-    return { ...toNflScheduledGame(game), ...(slotCode !== null && { slotCode }) };
-  });
+  return decided.map(toNflCodedGame);
 }
 
 /** Each game's teams, state and score, for the GAME live-score category. */

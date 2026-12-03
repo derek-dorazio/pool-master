@@ -1,4 +1,4 @@
-import type { ChampionshipCalendarInput, CupWeight, LeagueYearFinish, LeagueYearReview, ContestType } from '../domain';
+import type { ChampionshipCalendarInput, ContestSquadFinish, CupWeight, LeagueYearReview, ContestType, SettledContestSquadFinish } from '../domain';
 
 /** A contest that went final, as a year's contest list names it (#837). */
 export interface FinalContest {
@@ -44,20 +44,19 @@ export interface SeriesContest {
   games: { count: number; roundCount: number; sendingWinnerOn: number };
 }
 
-/** The league championship's finishes, written at settlement and read by year (#863). */
+/** Each squad's finish in a settled contest (#863, #2022), written at settlement and read by league and year. */
 export interface ChampionshipRepository {
-  /** Writes a settled contest's finishes; one already written for its contest and squad is kept. Answers how many it wrote. */
-  recordFinishes(finishes: readonly LeagueYearFinish[]): Promise<number>;
+  /** Writes a contest's finishes as it first settles; one already written for its contest and squad is kept. Answers how many it wrote. */
+  insertContestFinishes(finishes: readonly ContestSquadFinish[]): Promise<number>;
   /**
    * Replaces a re-settled contest's finishes with these (18.B), all or none: its squads placed
-   * again, one no longer placed gone. Each keeps the time the contest first settled. Answers how
-   * many it wrote; `settledAt` dates them when the contest had none.
+   * again, one no longer placed gone. Answers how many it wrote.
    */
-  replaceContestFinishes(contestId: string, finishes: readonly Omit<LeagueYearFinish, 'settledAt'>[], settledAt: Date): Promise<number>;
-  /** Every finish of the league, of every year. */
-  findByLeague(leagueId: string): Promise<LeagueYearFinish[]>;
-  /** The league's finishes of one year; with `settledSince`, only those settled at or after it (#1782). */
-  findByLeagueYear(leagueId: string, year: number, settledSince?: Date): Promise<LeagueYearFinish[]>;
+  replaceContestFinishes(contestId: string, finishes: readonly ContestSquadFinish[]): Promise<number>;
+  /** Every finish of the league, of every year, in the order their contests settled. */
+  findByLeague(leagueId: string): Promise<SettledContestSquadFinish[]>;
+  /** The league's finishes of one championship year; with `settledSince`, only those whose contest settled at or after it (#1782). */
+  findByLeagueYear(leagueId: string, championshipYear: number, settledSince?: Date): Promise<SettledContestSquadFinish[]>;
   /** Whether the league has a counted finish in the year. */
   hasCountedFinish(leagueId: string, year: number): Promise<boolean>;
   /** The league's open and live contests that will count once final, by their championship year (#2021). */

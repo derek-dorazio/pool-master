@@ -66,9 +66,10 @@ describe.each(leagues)('BALLDONTLIE NCAA %s tournament', (_name, league, prefix,
     ]);
   });
 
-  it('numbers the First Four and the championship as the league\'s bracket endpoint documents them', () => {
+  it('numbers the First Four and the championship as the rounds the league\'s slot provider mappings code (POST:1 to POST:7 men\'s, POST:0 to POST:6 women\'s)', () => {
     const round = spec.queryParameters(`/${league.key}/v1/bracket`).find((each) => each.name === 'round_id');
-    expect(round?.schema).toMatchObject({ minimum: league.firstFourRound, maximum: league.championshipRound });
+    // The vendor's own numbering, which the reference data's slot provider mappings code (#2442).
+    expect(round?.schema).toMatchObject(league === NCAA_MEN ? { minimum: 1, maximum: 7 } : { minimum: 0, maximum: 6 });
   });
 
   it('asks for a season\'s bracket with the one query parameter the endpoint documents for it', () => {

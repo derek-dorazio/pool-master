@@ -390,7 +390,7 @@ export class ProviderSyncFindingService {
    * no event when `sportEventId` is null, or about an event of `sportLeagueSeasonId` when given
    * (#2431), in one statement. Returns how many did.
    */
-  async resolveOfSource(providerSourceId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportEventId?: null; sportLeagueSeasonId?: string; providerValues?: readonly string[]; exceptProviderValues?: readonly string[] }): Promise<number> {
+  async resolveOfSource(providerSourceId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportEventId?: null; sportLeagueSeasonId?: string; providerValues?: readonly string[]; exceptProviderValues?: readonly string[]; exceptSeasonSlotIds?: readonly string[] }): Promise<number> {
     const provider = this.providerOfSourceId(providerSourceId);
     if (provider === undefined) return 0;
     return this.deps.repository.resolveOpen({
@@ -401,6 +401,7 @@ export class ProviderSyncFindingService {
       providerId: provider.id,
       ...(input.providerValues !== undefined && { providerValues: input.providerValues }),
       ...(input.exceptProviderValues !== undefined && { exceptProviderValues: input.exceptProviderValues }),
+      ...(input.exceptSeasonSlotIds !== undefined && { exceptSeasonSlotIds: input.exceptSeasonSlotIds }),
     }, this.now());
   }
 

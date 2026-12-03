@@ -342,6 +342,7 @@ export class LeagueEventsSync {
       seasonSlotId,
     })));
     await this.checkRoundsListed(sportLeagueId, providerId, providerEvents, imported.skipped);
+    await this.checkEventsNamed(sportLeagueId, providerId, season, imported.unnamedSlots);
     // Only a feed that names formats has them judged (#2430); any other league reads nothing more.
     await this.checkFormatsScored(sportLeagueId, providerId, imported.unscoredFormats);
     await this.checkSlotDates(sportLeagueId, providerId, season, imported.slotsNeedingDates);
@@ -388,6 +389,34 @@ export class LeagueEventsSync {
   }
 
   /**
+   * One WARNING EVENT_NAME_MISSING per Season slot a slate's games reached whose event the model
+   * cannot name (#2442): its competition has no name and the feed names none of its games' places,
+   * so no event was made. Each of the Season's resolves once its slot is named or no longer reached.
+   */
+  private async checkEventsNamed(
+    sportLeagueId: string,
+    providerId: string,
+    season: { providerSeasonId: string },
+    unnamed: ProviderSeasonImport['unnamedSlots'],
+  ): Promise<void> {
+    if (unnamed.length > 0) await this.options.findings.raiseOfSource(providerId, unnamed.map(({ seasonSlotId, externalId }) => ({
+      kind: ProviderSyncFindingKind.EVENT_NAME_MISSING,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId,
+      sportEventId: null,
+      providerValue: externalId,
+      providerValueName: null,
+      seasonSlotId,
+    })));
+    await this.options.findings.resolveOfSource(providerId, {
+      kind: ProviderSyncFindingKind.EVENT_NAME_MISSING,
+      sportLeagueId,
+      providerValues: [season.providerSeasonId],
+      exceptSeasonSlotIds: unnamed.map(({ seasonSlotId }) => seasonSlotId),
+    });
+  }
+
+  /**
    * One EVENT_FORMAT_NOT_SCORED per provider event of a format its provider does not score
    * (#2430): INFO for one the import left alone, ERROR for one already made whose feed now names
    * such a format, since it may be released with contests on it.
@@ -404,7 +433,7 @@ export class LeagueEventsSync {
       sportLeagueId,
       sportEventId: null,
       providerValue: row.externalId,
-      providerValueName: `${row.name}: ${enumLabel('CompetitionFormat', row.format)}`,
+      providerValueName: row.name === null ? enumLabel('CompetitionFormat', row.format) : `${row.name}: ${enumLabel('CompetitionFormat', row.format)}`,
     })));
     await this.options.findings.resolveOfSource(providerId, {
       kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED,
@@ -477,7 +506,7 @@ export class LeagueEventsSync {
     season: { startsAt: Date; endsAt: Date },
     placed: ProviderSeasonImport['placed'],
   ): Promise<void> {
-    const outside = new Map<string | null, string>();
+    const outside = new Map<string | null, string | null>();
     for (const play of playsOutsideSeason(placed, season)) {
       if (!outside.has(play.code)) outside.set(play.code, play.eventName);
     }
@@ -513,7 +542,8 @@ export class LeagueEventsSync {
       sportLeagueId,
       sportEventId: null,
       providerValue: season.providerSeasonId,
-      providerValueName: [...new Set(inSeason.map((game) => game.eventName))].join(', '),
+      // A slate's games carry no event name (#2442): the finding then names none.
+      providerValueName: [...new Set(inSeason.flatMap((game) => (game.eventName === null ? [] : [game.eventName])))].join(', ') || null,
     }]);
   }
 

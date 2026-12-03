@@ -1,3 +1,4 @@
+import { ownEventName } from '../../support/provider-own-event';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect } from '@jest/globals';
 import { NO_CONTEST_ACTIVATION, testDomainEvents } from '../../support/domain-events';
@@ -155,7 +156,7 @@ async function linkProviderGolfEvents(from: Date, to: Date): Promise<number> {
     await linkedProviderEvent(getPrisma(), {
       providerId: event.providerId,
       externalId: event.externalId,
-      name: event.name,
+      name: ownEventName(event),
       startDate: event.startDate,
     });
   }
@@ -615,7 +616,7 @@ describe('mock contest feed provider event-first verification', () => {
     const persistedEvent = await linkedProviderEvent(prisma, {
       providerId: expectDefined(detail).providerId,
       externalId: expectDefined(detail).externalId,
-      name: expectDefined(detail).name,
+      name: ownEventName(expectDefined(detail)),
       startDate: expectDefined(detail).startDate,
     });
 

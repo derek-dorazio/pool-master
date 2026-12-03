@@ -8,6 +8,7 @@
  * writer counts a series' wins from the games it is handed (#1545).
  */
 
+import type { Sport } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderPlayoffSeed, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import {
@@ -19,13 +20,11 @@ import {
   toPlayInGames,
   type PlayoffGame,
   type PostseasonGames,
-  type PlayoffsLeague,
   type PlayoffTeam,
 } from './series-playoffs';
 
 /** A league's own reads, normalized. */
 export interface PlayoffsSource {
-  league: PlayoffsLeague;
   /**
    * A season's postseason games as the league's games endpoint returns them for its postseason
    * query. The reader keeps only the games marked as that season's postseason, so an endpoint
@@ -51,7 +50,8 @@ export interface PlayoffsSource {
 
 /** A league's playoffs as one event a season. */
 export class PlayoffsReader {
-  constructor(private readonly source: PlayoffsSource) {}
+  /** `sport` is the league's Provider league row's (#2442). */
+  constructor(private readonly source: PlayoffsSource, private readonly sport: Sport) {}
 
   /**
    * One Season's playoffs as its slate, named by the Season's provider id (the events sync asks
@@ -59,7 +59,7 @@ export class PlayoffsReader {
    */
   async seasonEvents(providerSeasonId: string, season: number): Promise<SportEvent[]> {
     const games = await this.postseasonGames(season);
-    return games.series.length + games.playIn.length === 0 ? [] : [toPlayoffsEvent(this.source.league, providerSeasonId, games)];
+    return games.series.length + games.playIn.length === 0 ? [] : [toPlayoffsEvent(this.sport, providerSeasonId, games)];
   }
 
   /**
@@ -71,10 +71,9 @@ export class PlayoffsReader {
   async eventDetails(providerSeasonId: string, season: number): Promise<SportEventDetail | null> {
     const games = await this.postseasonGames(season);
     if (games.series.length + games.playIn.length === 0) return null;
-    const { league } = this.source;
     return {
-      ...toPlayoffsEvent(league, providerSeasonId, games),
-      participants: toPlayoffsFieldParticipants(league, [...games.playIn, ...games.series]),
+      ...toPlayoffsEvent(this.sport, providerSeasonId, games),
+      participants: toPlayoffsFieldParticipants(this.sport, [...games.playIn, ...games.series]),
       games: [...toPlayInGames(games.playIn), ...toPlayoffSeriesGames(games.series)],
     };
   }
@@ -92,7 +91,7 @@ export class PlayoffsReader {
 
   /** Every team of the league. */
   async teams(): Promise<ProviderParticipant[]> {
-    return (await this.source.teams()).map((team) => toPlayoffsTeamParticipant(this.source.league, team));
+    return (await this.source.teams()).map((team) => toPlayoffsTeamParticipant(this.sport, team));
   }
 
   /** Every game of a season's postseason, with its teams, state and score. */

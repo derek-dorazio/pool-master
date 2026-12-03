@@ -32,7 +32,7 @@ const resultFor = (results: PgaTournamentResult[], playerId: number) =>
 
 describe('BALLDONTLIE PGA tournament to sport event', () => {
   it('maps a final tournament with its course, place, dates and rounds', () => {
-    expect(toSportEvent(wyndham)).toEqual({
+    expect(toSportEvent(wyndham, Sport.GOLF)).toEqual({
       externalId: '40',
       idKind: ProviderEventIdKind.EVENT,
       providerId: 'balldontlie',
@@ -52,7 +52,7 @@ describe('BALLDONTLIE PGA tournament to sport event', () => {
 
   it('leaves the round count, end date, venue and place unset when the vendor has none yet', () => {
     const bare: PgaTournament = { ...tournament(42), rounds: [], end_date: null, course_name: null, city: null, state: null, country: null };
-    const event = toSportEvent(bare);
+    const event = toSportEvent(bare, Sport.GOLF);
     expect(event.rounds).toBeUndefined();
     expect(event.endDate).toBeUndefined();
     expect(event.venue).toBeUndefined();
@@ -63,7 +63,7 @@ describe('BALLDONTLIE PGA tournament to sport event', () => {
     const unknown = tournament(43);
     expect(isClassifiedTournament(unknown)).toBe(false);
     expect(isClassifiedTournament(bmw)).toBe(true);
-    expect(() => toSportEvent(unknown)).toThrow(BalldontlieContractError);
+    expect(() => toSportEvent(unknown, Sport.GOLF)).toThrow(BalldontlieContractError);
   });
 
   it('accepts only individual stroke play for scoring and names the format it refused', () => {
@@ -73,8 +73,8 @@ describe('BALLDONTLIE PGA tournament to sport event', () => {
   });
 
   it('names each tournament\'s format as the feed states it, so a team stroke play tournament reads as team stroke play and no stated format as another format', () => {
-    const formatOf = (format_type: PgaTournament['format_type']) => toSportEvent({ ...bmw, format_type }).format;
-    expect(toSportEvent(tournament(44)).format).toBe(CompetitionFormat.TEAM_SCORE);
+    const formatOf = (format_type: PgaTournament['format_type']) => toSportEvent({ ...bmw, format_type }, Sport.GOLF).format;
+    expect(toSportEvent(tournament(44), Sport.GOLF).format).toBe(CompetitionFormat.TEAM_SCORE);
     expect(formatOf('STROKE_PLAY')).toBe(CompetitionFormat.INDIVIDUAL_SCORE);
     expect(formatOf('MATCH_PLAY')).toBe(CompetitionFormat.INDIVIDUAL_MATCH);
     expect(formatOf('TEAM_STROKE')).toBe(CompetitionFormat.TEAM_SCORE);
@@ -89,7 +89,7 @@ describe('BALLDONTLIE PGA field to participants', () => {
 
   it('makes one active golfer per PLAYER competitor, keyed by the vendor player id, with the world ranking given', () => {
     const rankings = new Map<number, number | null>([[185, 1], [75, 9], [10, null]]);
-    const participants = toFieldParticipants(competitors, rankings);
+    const participants = toFieldParticipants(competitors, rankings, Sport.GOLF);
 
     expect(participants.map((participant) => [participant.externalId, participant.ranking])).toEqual([
       ['10', undefined],
@@ -112,21 +112,21 @@ describe('BALLDONTLIE PGA field to participants', () => {
 
   it('leaves pairings, teams and cup teams out of a field and out of the ranking lookup', () => {
     const pairing = pgaTournamentCompetitorListSchema.parse(readBalldontlieFixture('pga', 'doc-example-tournament-competitors.json')).data;
-    expect(toFieldParticipants(pairing, new Map())).toEqual([]);
+    expect(toFieldParticipants(pairing, new Map(), Sport.GOLF)).toEqual([]);
     expect(fieldPlayerIds(pairing)).toEqual([]);
     expect(fieldPlayerIds(competitors)).toEqual([10, 75, 185, 3]);
   });
 
   it('refuses a PLAYER competitor that carries no player', () => {
     const broken = [{ ...competitors[0], player: null }];
-    expect(() => toFieldParticipants(broken, new Map())).toThrow('competitor 5101 is a PLAYER with no player');
+    expect(() => toFieldParticipants(broken, new Map(), Sport.GOLF)).toThrow('competitor 5101 is a PLAYER with no player');
     expect(() => fieldPlayerIds(broken)).toThrow(BalldontlieContractError);
   });
 
   it('leaves names and nationality unset where the vendor has none', () => {
     const [first] = competitors;
     const anonymous = [{ ...first, player: { ...expectDefined(first.player), first_name: null, last_name: null, country_code: null } }];
-    const [participant] = toFieldParticipants(anonymous, new Map());
+    const [participant] = toFieldParticipants(anonymous, new Map(), Sport.GOLF);
     expect(participant.firstName).toBeUndefined();
     expect(participant.lastName).toBeUndefined();
     expect(participant.nationality).toBeUndefined();
@@ -134,12 +134,12 @@ describe('BALLDONTLIE PGA field to participants', () => {
 
   it('maps a tour golfer with whether they are active and their world ranking', () => {
     const player = { id: 901, first_name: 'Retired', last_name: 'Golfer', display_name: 'Retired Golfer', country: null, country_code: null, owgr: null, active: false };
-    expect(toTourParticipant(player)).toMatchObject({ externalId: '901', name: 'Retired Golfer', status: 'WITHDRAWN', ranking: undefined, metadata: {} });
-    expect(toTourParticipant({ ...player, owgr: 12, active: true })).toMatchObject({ status: 'ACTIVE', ranking: 12 });
+    expect(toTourParticipant(player, Sport.GOLF)).toMatchObject({ externalId: '901', name: 'Retired Golfer', status: 'WITHDRAWN', ranking: undefined, metadata: {} });
+    expect(toTourParticipant({ ...player, owgr: 12, active: true }, Sport.GOLF)).toMatchObject({ status: 'ACTIVE', ranking: 12 });
   });
 
   it('maps a tour golfer the vendor sends with only an id and a name as active, unranked and unnamed beyond that, since the list is read with active=true', () => {
-    expect(toTourParticipant({ id: 902, display_name: 'Bare Golfer' })).toMatchObject({
+    expect(toTourParticipant({ id: 902, display_name: 'Bare Golfer' }, Sport.GOLF)).toMatchObject({
       externalId: '902', name: 'Bare Golfer', status: 'ACTIVE', ranking: undefined, firstName: undefined, lastName: undefined, nationality: undefined,
     });
   });

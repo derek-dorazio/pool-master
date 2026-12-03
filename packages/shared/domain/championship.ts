@@ -4,7 +4,7 @@
  */
 import { ChampionshipTile, CupWeight } from './enums';
 import { rankTallies, type Ranked } from './cup-points';
-import type { LeagueYearFinish } from './types';
+import type { ContestSquadFinish } from './types';
 
 /** The finish matrix's columns: 1st to 10th. */
 export const CHAMPIONSHIP_MATRIX_PLACES = 10;
@@ -30,7 +30,7 @@ export interface ChampionshipTally {
  */
 export function tallyChampionship(
   squadIds: readonly string[],
-  finishes: readonly Pick<LeagueYearFinish, 'squadId' | 'place' | 'points' | 'weight'>[],
+  finishes: readonly Pick<ContestSquadFinish, 'squadId' | 'place' | 'points' | 'weight'>[],
 ): ChampionshipTally[] {
   const tallies = new Map<string, ChampionshipTally>(squadIds.map((squadId) => [squadId, {
     squadId,
