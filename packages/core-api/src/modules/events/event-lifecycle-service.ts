@@ -50,12 +50,12 @@ export interface FinishedSportEventSettlement {
   /** The contests a finished slot settles (18.A): every one covering it still to complete, squares aside. */
   contestIdsToSettleOnSlot(seasonSlotId: string): Promise<string[]>;
   /**
-   * Settles the squares contests on one game once it has a result or is cancelled (#711); answers
-   * how many it completed.
+   * Settles the squares contests on one Game once it has a result or is cancelled (#711, #2019);
+   * answers how many it completed.
    */
   settleFinishedGame(
     sportEventId: string,
-    sportEventRoundMatchId: string,
+    sportEventRoundMatchGameId: string,
     input?: { completedAt?: Date },
   ): Promise<number>;
 }
@@ -261,12 +261,12 @@ export class EventLifecycleService {
   }
 
   /**
-   * The SETTLE_GAME_CONTESTS job: settles the squares contests on one game as the game stands
+   * The SETTLE_GAME_CONTESTS job: settles the squares contests on one Game as the Game stands
    * when the job runs. A contest already COMPLETED is not settled again, so a retry after a
    * failure part way settles only the rest.
    */
   async settleFinishedGameContests(payload: SettleGameContestsJobPayload): Promise<BackgroundJobOutcome> {
-    const completed = await this.settlement.contestSettlement.settleFinishedGame(payload.sportEventId, payload.sportEventRoundMatchId, {
+    const completed = await this.settlement.contestSettlement.settleFinishedGame(payload.sportEventId, payload.sportEventRoundMatchGameId, {
       completedAt: new Date(payload.completedAt),
     });
     return { changedCount: completed };

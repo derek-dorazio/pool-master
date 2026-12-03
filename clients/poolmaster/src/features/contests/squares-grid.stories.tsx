@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { SquaresBoxDto, SquaresWinnerDto } from '@/lib/api';
 import { SquaresGrid, type SquaresGridBoard } from './squares-grid';
-import { DRAWN_DIGITS, squaresGameFixture } from './test/squares-fixtures';
+import { DRAWN_DIGITS } from './test/squares-fixtures';
 
 const NAMES = ['Sharks 1', 'Big Hitters', 'Bay Hawks', 'Mile High', 'Lakers 2', 'Mom'];
 
@@ -19,7 +19,7 @@ const winner = (periodNumber: number, homeScore: number, awayScore: number): Squ
   const rowIndex = DRAWN_DIGITS.rowDigits.indexOf(awayScore % 10);
   const columnIndex = DRAWN_DIGITS.columnDigits.indexOf(homeScore % 10);
   const box = BOXES.find((each) => each.rowIndex === rowIndex && each.columnIndex === columnIndex);
-  return { periodNumber, rowScore: awayScore, columnScore: homeScore, rowIndex, columnIndex, contestEntryId: box?.contestEntryId ?? null, entryName: box?.entryName ?? null };
+  return { periodNumber, isFinal: periodNumber === 4, rowScore: awayScore, columnScore: homeScore, rowIndex, columnIndex, contestEntryId: box?.contestEntryId ?? null, entryName: box?.entryName ?? null };
 };
 
 const BEFORE_DRAW: SquaresGridBoard = {
@@ -28,7 +28,7 @@ const BEFORE_DRAW: SquaresGridBoard = {
   boxes: BOXES,
   digits: null,
   entries: NAMES.map((entryName, index) => ({ contestEntryId: `e${index}`, entryName, squadId: `s${index}`, boxCount: 0, periodsWon: 0, displayPosition: null })),
-  game: squaresGameFixture(),
+  liveBox: null,
   periods: { unit: 'QUARTER', count: 4 },
   winners: [],
 };
@@ -64,12 +64,8 @@ export const Live: Story = {
     board: {
       ...BEFORE_DRAW,
       digits: DRAWN_DIGITS,
-      game: squaresGameFixture({
-        status: 'IN_PROGRESS',
-        homeScore: 10,
-        awayScore: 17,
-        periodScores: [{ periodNumber: 1, homeScore: 3, awayScore: 7 }, { periodNumber: 2, homeScore: 10, awayScore: 14 }],
-      }),
+      // Chiefs 17, Eagles 10 in Q3: the row of 7 and the column of 0.
+      liveBox: { periodNumber: 3, rowIndex: 7, columnIndex: 1 },
       winners: [winner(1, 3, 7), winner(2, 10, 14)],
     },
   },
@@ -82,16 +78,6 @@ export const Final: Story = {
     board: {
       ...BEFORE_DRAW,
       digits: DRAWN_DIGITS,
-      game: squaresGameFixture({
-        status: 'COMPLETED',
-        homeScore: 23,
-        awayScore: 17,
-        periodScores: [
-          { periodNumber: 1, homeScore: 3, awayScore: 7 },
-          { periodNumber: 2, homeScore: 10, awayScore: 14 },
-          { periodNumber: 3, homeScore: 17, awayScore: 14 },
-        ],
-      }),
       winners: [winner(1, 3, 7), winner(2, 10, 14), winner(3, 17, 14), winner(4, 23, 17)],
     },
   },

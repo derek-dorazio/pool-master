@@ -121,7 +121,7 @@ function setup(options: { scoring?: ContestScoring; contestStatus?: ContestStatu
     now: () => now,
   });
   const contestService = new ContestService(deps);
-  const settlement = new ContestSettlementService({ domainEvents: testDomainEvents(), ...deps, contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } });
+  const settlement = new ContestSettlementService({ domainEvents: testDomainEvents(), ...deps, matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } });
 
   return {
     entrySlotId,
@@ -276,7 +276,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     context.completeEvent();
     let failNext = true;
     const settlement = new ContestSettlementService({
-      domainEvents: testDomainEvents(), ...context.deps, contests: context.world.contestRepo(), sportEvents: context.world.sportEventRepo(), squares: fakeSquaresRepo(),
+      domainEvents: testDomainEvents(), ...context.deps, matches: context.games.matchRepo(), contests: context.world.contestRepo(), sportEvents: context.world.sportEventRepo(), squares: fakeSquaresRepo(),
       championship: {
         recordContestFinishes: async () => {
           if (!failNext) return 0;
@@ -336,6 +336,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
           reads.push(...sportEventIds.map((sportEventId) => `matches:${sportEventId}`));
           return matches.findBySportEvents(sportEventIds);
         },
+        findByGameId: async (gameId) => matches.findByGameId(gameId),
       },
       eventParticipants: {
         listEventParticipants: async (sportEventId) => {

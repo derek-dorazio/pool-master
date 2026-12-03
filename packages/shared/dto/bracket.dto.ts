@@ -43,6 +43,7 @@ export const GameSideResultDtoSchema = z.object({
 export type GameSideResultDto = z.infer<typeof GameSideResultDtoSchema>;
 
 export const SportEventRoundMatchGameDtoSchema = z.object({
+  id: z.uuid().describe('The Game\'s own id: what a squares contest is played on, and what its board names (#2019).'),
   gameNumber: z.number().int().min(1).describe('1 for a single game; a best-of series numbers its games in the order they are played.'),
   status: MatchStatusDtoSchema,
   isFinal: z.boolean().describe('True once the game is decided (COMPLETED). The server\'s own fact, so a client never re-derives it from the status.'),
