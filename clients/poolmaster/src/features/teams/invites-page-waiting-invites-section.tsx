@@ -56,14 +56,15 @@ export function InvitesPageWaitingInvitesSection({
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .map((invitation) => {
         const isEmail = invitation.inviteType === InviteType.EMAIL;
-        const inviter = membersByUserId.get(invitation.invitedBy);
+        // The sender is null once their account is deleted, and missing from the members once they left.
+        const inviter = invitation.invitedBy ? membersByUserId.get(invitation.invitedBy) : undefined;
         return {
           invitation,
           isEmail,
           isExpired: isExpiredInvitation(invitation),
           label: isEmail ? invitation.email ?? '' : 'Join link',
           link: buildInviteUrl(invitation.inviteCode),
-          sentBy: inviter ? formatUserName(inviter.user.firstName, inviter.user.lastName) : 'A former commissioner',
+          sentBy: inviter ? formatUserName(inviter.user.firstName, inviter.user.lastName) : 'A former member',
         };
       }),
     [invitations, membersByUserId],

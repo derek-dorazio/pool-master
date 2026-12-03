@@ -120,6 +120,17 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
     expect(await rowActionsOffered('link-1')).toEqual(['copy', 'cancel']);
   });
 
+  it('names the sender of an invite whose sender deleted their account, or left the league, as a former member', async () => {
+    listLeagueInvitationsMock.mockResolvedValue({
+      data: { invitations: [emailInvite({ invitedBy: null }), joinLink({ invitedBy: 'user-who-left' })] },
+    });
+
+    renderInvitations();
+
+    expect(await screen.findByTestId('league-invitation-email-1')).toHaveTextContent('A former member');
+    expect(screen.getByTestId('league-invitation-link-1')).toHaveTextContent('A former member');
+  });
+
   it('says where each email invite\'s email stands, warns when it could not be sent, and says nothing on a join link', async () => {
     listLeagueInvitationsMock.mockResolvedValue({
       data: {
