@@ -56,6 +56,8 @@ const stranger = { userId: 'other-1', isRootAdmin: false };
 
 function createPrismaMock(passwordHash: string | null = null) {
   const tx = {
+    // The member's row lock (#1264), taken before a status write and a session revoke.
+    $queryRaw: jest.fn().mockResolvedValue([]),
     user: { update: jest.fn().mockResolvedValue(undefined) },
     refreshToken: { updateMany: jest.fn().mockResolvedValue({ count: 2 }) },
     passwordResetToken: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
