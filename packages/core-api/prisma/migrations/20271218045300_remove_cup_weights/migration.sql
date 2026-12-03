@@ -4,6 +4,8 @@
 -- A finish settled at another weight is scored again at x1 on its league's points table, the way
 -- settlement scores one (`cupFinishPoints`): tied entries split the points of the places they
 -- cover, in tenths, rounded. A NORMAL finish already is.
+-- The rescore reads the league's scale as it is today; a NORMAL finish keeps the points of the
+-- scale it was settled on, so the two can differ where a commissioner changed the scale since.
 UPDATE "contest_squad_finishes" AS f
 SET "points" = scored."points"
 FROM (
