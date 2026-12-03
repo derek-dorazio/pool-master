@@ -20,6 +20,8 @@ export function toLeagueDto(
   entitlements: PlanEntitlements,
   /** Required: a response that left them out used to send zeros the client then cached (#1208). */
   counts: LeagueActivityCounts,
+  /** When its gifted plan ends while it runs, else null: `leagueGiftEndsAt`'s answer (#2417). */
+  giftEndsAt: Date | null,
 ): LeagueDto {
   return {
     id: league.id,
@@ -39,6 +41,7 @@ export function toLeagueDto(
     hallOfLameVisible: league.hallOfLameVisible,
     planEntitlements: toPlanEntitlementsDto(entitlements),
     planRenewsAt: league.planRenewsAt.toISOString(),
+    giftEndsAt: giftEndsAt?.toISOString() ?? null,
     mutedSportLeagueIds: league.mutedSportLeagueIds,
     eventEmailDelivery: league.eventEmailDelivery,
   };

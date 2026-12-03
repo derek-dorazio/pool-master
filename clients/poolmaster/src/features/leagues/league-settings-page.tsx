@@ -311,9 +311,9 @@ export function LeagueSettingsPage() {
             />
             <SectionRow
               layout="setting"
-              name="Premium preview period ends"
+              name="Preview period ends"
               testId="league-settings-plan-renews"
-              value={formatDateDisplay(league.planRenewsAt, displayPreferences)}
+              value={league.giftEndsAt ? formatDateDisplay(league.giftEndsAt, displayPreferences) : 'No preview running'}
             />
             {Object.values(PlanCap).map((cap) => (
               <SectionRow

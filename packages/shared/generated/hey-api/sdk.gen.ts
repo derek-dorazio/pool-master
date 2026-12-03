@@ -476,7 +476,7 @@ export const extendRunningPlanRenewals = <ThrowOnError extends boolean = false>(
 /**
  * Extend the league's gifted plan
  *
- * Root admin only (#986). Moves the league's renewal date out to `months` from now, logged with who made it, from which date and to which; a date already later is kept and nothing is logged. The plan itself does not change. Returns the league with its new `planRenewsAt`. 404 LEAGUE_NOT_FOUND for a missing league.
+ * Root admin only (#986). Moves the league's renewal date out to `months` from now, logged with who made it, from which date and to which; a date already later is kept and nothing is logged. A league below the gifted plan (`previewPlan` on listLeaguePlans) moves up to it, logged as a GIFT_RESTORED plan change (#2417); one at or above it keeps its plan. Returns the league with its new `planRenewsAt` and `giftEndsAt`. 404 LEAGUE_NOT_FOUND for a missing league.
  */
 export const extendLeaguePlanRenewal = <ThrowOnError extends boolean = false>(options: Options<ExtendLeaguePlanRenewalData, ThrowOnError>): RequestResult<ExtendLeaguePlanRenewalResponses, ExtendLeaguePlanRenewalErrors, ThrowOnError> => (options.client ?? client).post<ExtendLeaguePlanRenewalResponses, ExtendLeaguePlanRenewalErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

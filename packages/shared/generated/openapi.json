@@ -6353,7 +6353,15 @@
           "planRenewsAt": {
             "type": "string",
             "format": "date-time",
-            "description": "When the league's gifted plan ends: six months after signup, unless a root admin extended it."
+            "description": "The league's plan renewal date: six months after signup, unless a root admin extended it. Whether a gift still runs is giftEndsAt, not this date."
+          },
+          "giftEndsAt": {
+            "description": "When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs, whatever planRenewsAt says.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           },
           "mutedSportLeagueIds": {
             "type": "array",
@@ -6388,6 +6396,7 @@
           "hallOfLameVisible",
           "planEntitlements",
           "planRenewsAt",
+          "giftEndsAt",
           "mutedSportLeagueIds",
           "eventEmailDelivery"
         ],
@@ -6983,7 +6992,15 @@
               "planRenewsAt": {
                 "type": "string",
                 "format": "date-time",
-                "description": "When the league's gifted plan ends: six months after signup, unless a root admin extended it."
+                "description": "The league's plan renewal date: six months after signup, unless a root admin extended it. Whether a gift still runs is giftEndsAt, not this date."
+              },
+              "giftEndsAt": {
+                "description": "When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs, whatever planRenewsAt says.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
               },
               "mutedSportLeagueIds": {
                 "type": "array",
@@ -7018,6 +7035,7 @@
               "hallOfLameVisible",
               "planEntitlements",
               "planRenewsAt",
+              "giftEndsAt",
               "mutedSportLeagueIds",
               "eventEmailDelivery"
             ],
@@ -7226,7 +7244,15 @@
               "planRenewsAt": {
                 "type": "string",
                 "format": "date-time",
-                "description": "When the league's gifted plan ends: six months after signup, unless a root admin extended it."
+                "description": "The league's plan renewal date: six months after signup, unless a root admin extended it. Whether a gift still runs is giftEndsAt, not this date."
+              },
+              "giftEndsAt": {
+                "description": "When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs, whatever planRenewsAt says.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
               },
               "mutedSportLeagueIds": {
                 "type": "array",
@@ -7261,6 +7287,7 @@
               "hallOfLameVisible",
               "planEntitlements",
               "planRenewsAt",
+              "giftEndsAt",
               "mutedSportLeagueIds",
               "eventEmailDelivery"
             ],
@@ -7798,7 +7825,15 @@
                 "planRenewsAt": {
                   "type": "string",
                   "format": "date-time",
-                  "description": "When the league's gifted plan ends: six months after signup, unless a root admin extended it."
+                  "description": "The league's plan renewal date: six months after signup, unless a root admin extended it. Whether a gift still runs is giftEndsAt, not this date."
+                },
+                "giftEndsAt": {
+                  "description": "When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs, whatever planRenewsAt says.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
                 },
                 "mutedSportLeagueIds": {
                   "type": "array",
@@ -7833,6 +7868,7 @@
                 "hallOfLameVisible",
                 "planEntitlements",
                 "planRenewsAt",
+                "giftEndsAt",
                 "mutedSportLeagueIds",
                 "eventEmailDelivery"
               ],
@@ -85424,7 +85460,7 @@
             "description": "Open and live contests. Contests still being set up are not counted."
           },
           "previewEndsAt": {
-            "description": "When the league's gifted plan (the Premium preview) ends; null once it has ended. Extend it with extendLeaguePlanRenewal.",
+            "description": "When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs. Extend it with extendLeaguePlanRenewal.",
             "type": [
               "string",
               "null"
@@ -85521,7 +85557,7 @@
                   "description": "Open and live contests. Contests still being set up are not counted."
                 },
                 "previewEndsAt": {
-                  "description": "When the league's gifted plan (the Premium preview) ends; null once it has ended. Extend it with extendLeaguePlanRenewal.",
+                  "description": "When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs. Extend it with extendLeaguePlanRenewal.",
                   "type": [
                     "string",
                     "null"
@@ -90097,7 +90133,7 @@
         "tags": [
           "Leagues"
         ],
-        "description": "Root admin only (#986). Moves the league's renewal date out to `months` from now, logged with who made it, from which date and to which; a date already later is kept and nothing is logged. The plan itself does not change. Returns the league with its new `planRenewsAt`. 404 LEAGUE_NOT_FOUND for a missing league.",
+        "description": "Root admin only (#986). Moves the league's renewal date out to `months` from now, logged with who made it, from which date and to which; a date already later is kept and nothing is logged. A league below the gifted plan (`previewPlan` on listLeaguePlans) moves up to it, logged as a GIFT_RESTORED plan change (#2417); one at or above it keeps its plan. Returns the league with its new `planRenewsAt` and `giftEndsAt`. 404 LEAGUE_NOT_FOUND for a missing league.",
         "requestBody": {
           "required": true,
           "content": {

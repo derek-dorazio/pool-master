@@ -56,6 +56,7 @@ import {
   EventEmailDelivery,
   LeaguePlan,
   LeaguePlanChangeReason,
+  planOnGiftExtended,
   InvitationStatus,
   LeagueIconKey,
   LeagueMembershipStatus,
@@ -262,9 +263,10 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
         return league;
       }
       planRenewalChanges.push({ leagueId, fromRenewsAt: league.planRenewsAt, toRenewsAt: change.renewsAt, changedById: change.changedById });
-      if (change.restorePlan !== undefined && league.plan === change.restorePlan.fromPlan) {
-        planChanges.push({ leagueId, ...change.restorePlan, changeReason: LeaguePlanChangeReason.GIFT_RESTORED, changedById: change.changedById });
-        return leagues.patch(leagueId, { planRenewsAt: change.renewsAt, plan: change.restorePlan.toPlan });
+      const restored = planOnGiftExtended(league.plan, change.giftPlan);
+      if (restored !== null) {
+        planChanges.push({ leagueId, fromPlan: league.plan, toPlan: restored, changeReason: LeaguePlanChangeReason.GIFT_RESTORED, changedById: change.changedById });
+        return leagues.patch(leagueId, { planRenewsAt: change.renewsAt, plan: restored });
       }
       return leagues.patch(leagueId, { planRenewsAt: change.renewsAt });
     },
@@ -275,13 +277,6 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
         leagues.patch(league.id, { planRenewsAt: change.renewsAt });
       }
       return running.length;
-    },
-    findLastPlanChange: async (leagueId) => {
-      for (let index = planChanges.length - 1; index >= 0; index -= 1) {
-        const { fromPlan, toPlan, changeReason, leagueId: changedLeagueId } = planChanges[index];
-        if (changedLeagueId === leagueId) return { fromPlan, toPlan, changeReason };
-      }
-      return null;
     },
     findPlansEndingBetween: async (after, through) => leagues
       .where((row) => row.isActive && row.plan !== LeaguePlan.FREE && row.planRenewsAt > after && row.planRenewsAt <= through)

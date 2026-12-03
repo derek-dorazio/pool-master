@@ -1,4 +1,4 @@
-import { LEAGUE_PLANS, type LeaguePlan } from './enums';
+import { LEAGUE_PLANS, LeaguePlanOrder, type LeaguePlan } from './enums';
 
 /**
  * League plans (#943): what a plan allows is PLAN_CONFIG, and what one league may do is core-api's
@@ -33,4 +33,21 @@ export function findFallingPlanLimit(limits: PlanCapLimits): LeaguePlan | null {
  */
 export function isOverSportLeagueCap(used: readonly string[], cap: number | null, sportLeagueId: string): boolean {
   return cap !== null && !used.includes(sportLeagueId) && used.length >= cap;
+}
+
+/**
+ * When a league's gift ends, while it runs (#2417): its renewal date is still ahead **and** it is
+ * on the gift plan. A league on any other plan has no gift running, whatever its date says. Null
+ * when none runs. The one rule Customers, the league read and the Plan page answer from.
+ */
+export function giftEndsAt(league: { plan: LeaguePlan; planRenewsAt: Date }, giftPlan: LeaguePlan, now: Date): Date | null {
+  return league.plan === giftPlan && league.planRenewsAt > now ? league.planRenewsAt : null;
+}
+
+/**
+ * The plan a league moves to when a root admin extends its gift (#2417): the gift plan, unless
+ * the league is already on it or above, when it keeps its own. Null when the plan stays.
+ */
+export function planOnGiftExtended(plan: LeaguePlan, giftPlan: LeaguePlan): LeaguePlan | null {
+  return LeaguePlanOrder.orderIndex[plan] < LeaguePlanOrder.orderIndex[giftPlan] ? giftPlan : null;
 }

@@ -902,13 +902,13 @@ function primeLockedPlanList() {
   listLeaguePlansMock.mockResolvedValue(lockedPlanList());
 }
 
-function primePlanList() {
+function primePlanList(overrides: Parameters<typeof buildPlanListResponse>[1] = {}) {
   listLeaguePlansMock.mockResolvedValue(apiSuccess(buildPlanListResponse([
     FREE_PLAN,
     PRO_PLAN,
     buildPlanEntitlements({ plan: 'PREMIUM', caps: { ENTRIES_PER_CONTEST: 100, SPORTS_LEAGUES_PER_YEAR: 10 }, commissionerSelectable: true }),
     buildPlanEntitlements(),
-  ])));
+  ], overrides)));
 }
 
 describe('League plan', () => {
@@ -933,8 +933,8 @@ describe('League plan', () => {
     expect(screen.getByTestId('league-settings-plan-cap-ENTRIES_PER_CONTEST')).toHaveTextContent('Unlimited');
   });
 
-  it('shows on League settings when the league\'s Premium preview period ends, and offers a commissioner no way to extend it', async () => {
-    primeMocks({ league: { planRenewsAt: '2027-04-24T12:00:00.000Z' } });
+  it('shows on League settings when the league\'s preview period ends, and offers a commissioner no way to extend it', async () => {
+    primeMocks({ league: { planRenewsAt: '2027-04-24T12:00:00.000Z', giftEndsAt: '2027-04-24T12:00:00.000Z' } });
 
     renderCommissionerTools();
 
@@ -943,25 +943,27 @@ describe('League plan', () => {
     expect(screen.queryByTestId('league-settings-plan-extend')).not.toBeInTheDocument();
   });
 
-  it('lets a root admin extend the league\'s Premium preview period by the chosen months, showing the new date', async () => {
+  it('lets a root admin extend the league\'s preview period by the chosen months, naming the gifted plan the API gives and showing the new date', async () => {
     primeMocks({ isRootAdmin: true, leagueRole: 'MEMBER' });
-    const extended = buildLeague({ planRenewsAt: '2027-10-24T12:00:00.000Z' });
+    primePlanList({ previewPlan: 'PRO' });
+    const extended = buildLeague({ planRenewsAt: '2027-10-24T12:00:00.000Z', giftEndsAt: '2027-10-24T12:00:00.000Z' });
     extendLeaguePlanRenewalMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(extended)));
     const { queryClient } = renderCommissionerTools();
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
 
-    fireEvent.change(await screen.findByTestId('league-settings-plan-extend-months'), { target: { value: '12' } });
+    expect(await screen.findByText('Extend the Pro preview period to')).toBeInTheDocument();
+    fireEvent.change(screen.getByTestId('league-settings-plan-extend-months'), { target: { value: '12' } });
     fireEvent.click(screen.getByTestId('league-settings-plan-extend-submit'));
 
     expect(await screen.findByTestId('league-settings-plan-extend-result'))
-      .toHaveTextContent(`The Premium preview period now ends on ${new Date('2027-10-24T12:00:00.000Z').toLocaleDateString()}.`);
+      .toHaveTextContent(`The Pro preview period now ends on ${new Date('2027-10-24T12:00:00.000Z').toLocaleDateString()}.`);
     expect(extendLeaguePlanRenewalMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' }, body: { months: 12 } }));
     expect(screen.getByTestId('league-settings-plan-renews')).toHaveTextContent(new Date('2027-10-24T12:00:00.000Z').toLocaleDateString());
     expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey: QueryKeys.rootAdmin.manageLeagues }));
   });
 
   it('shows the reason when extending the gift fails, keeping the date', async () => {
-    primeMocks({ isRootAdmin: true, league: { planRenewsAt: '2027-04-24T12:00:00.000Z' } });
+    primeMocks({ isRootAdmin: true, league: { planRenewsAt: '2027-04-24T12:00:00.000Z', giftEndsAt: '2027-04-24T12:00:00.000Z' } });
     extendLeaguePlanRenewalMock.mockResolvedValue({ error: { error: { code: 'LEAGUE_NOT_FOUND', message: 'League not found' } } });
 
     renderCommissionerTools();
@@ -972,9 +974,9 @@ describe('League plan', () => {
     expect(screen.getByTestId('league-settings-plan-renews')).toHaveTextContent(new Date('2027-04-24T12:00:00.000Z').toLocaleDateString());
   });
 
-  it('shows a commissioner Platinum as coming soon with no way to move there, and says until when Premium is gifted for its preview period', async () => {
-    primeMocks({ league: { planEntitlements: FREE_PLAN, planRenewsAt: '2027-04-24T12:00:00.000Z' } });
-    primePlanList();
+  it('shows a commissioner Platinum as coming soon with no way to move there, and says until when the plan the API names is gifted for its preview period', async () => {
+    primeMocks({ league: { planEntitlements: FREE_PLAN, planRenewsAt: '2027-04-24T12:00:00.000Z', giftEndsAt: '2027-04-24T12:00:00.000Z' } });
+    primePlanList({ previewPlan: 'PRO' });
     primeUsage({ openContests: [] });
 
     renderCommissionerTools('/league/BIGDAWGS/admin/plan');
@@ -983,18 +985,18 @@ describe('League plan', () => {
     expect(screen.queryByTestId('league-plan-card-PLATINUM-move')).not.toBeInTheDocument();
     expect(screen.getByTestId('league-plan-card-PREMIUM-move')).toBeEnabled();
     expect(screen.getByTestId('league-plan-renews'))
-      .toHaveTextContent(`Premium gifted for your preview period, until ${new Date('2027-04-24T12:00:00.000Z').toLocaleDateString()}.`);
+      .toHaveTextContent(`Pro gifted for your preview period, until ${new Date('2027-04-24T12:00:00.000Z').toLocaleDateString()}.`);
   });
 
-  it('says the Premium preview period ended, not that it is gifted, once its date has passed', async () => {
-    primeMocks({ league: { planEntitlements: FREE_PLAN, planRenewsAt: '2026-04-24T12:00:00.000Z' } });
+  it('says the preview period has ended, not that it is gifted, when the API answers no gift running, though the renewal date is ahead', async () => {
+    primeMocks({ league: { planEntitlements: FREE_PLAN, planRenewsAt: '2027-04-24T12:00:00.000Z', giftEndsAt: null } });
     primePlanList();
     primeUsage({ openContests: [] });
 
     renderCommissionerTools('/league/BIGDAWGS/admin/plan');
 
     expect(await screen.findByTestId('league-plan-renews'))
-      .toHaveTextContent(`Your Premium preview period ended on ${new Date('2026-04-24T12:00:00.000Z').toLocaleDateString()}.`);
+      .toHaveTextContent('Your Premium preview period has ended.');
   });
 
   it('lets a root admin move a league to Platinum, which commissioners see as coming soon', async () => {
