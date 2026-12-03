@@ -97,7 +97,7 @@ export function ChampionshipPage() {
         help={league ? (
           <>
             Points table: {describePointsTable({ scale: league.cupPointsScale, customPoints: league.cupCustomPoints })}.
-            Each contest&apos;s weight multiplies it, and a contest keeps the points it earned when it went final.
+            Every contest counts the same, and keeps the points it earned when it went final.
           </>
         ) : undefined}
         padded

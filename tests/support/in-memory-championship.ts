@@ -4,7 +4,7 @@
  * contests and the one-event ones with their series (#874), held in plain fields so a service test can settle contests and read a year back.
  */
 import type { ChampionshipRepository, ClosedChampionshipYear, FinalContest, FinalContestFilter, SeriesContest } from '@poolmaster/shared/db';
-import { CupWeight, type ContestSquadFinish, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
+import type { ContestSquadFinish, SettledContestSquadFinish } from '@poolmaster/shared/domain';
 
 export class InMemoryChampionship implements ChampionshipRepository {
   readonly finishes: SettledContestSquadFinish[] = [];
@@ -59,7 +59,7 @@ export class InMemoryChampionship implements ChampionshipRepository {
   }
 
   async hasCountedFinish(leagueId: string, year: number): Promise<boolean> {
-    return this.finishes.some((finish) => finish.leagueId === leagueId && finish.championshipYear === year && finish.weight !== CupWeight.NOT_COUNTED);
+    return this.finishes.some((finish) => finish.leagueId === leagueId && finish.championshipYear === year);
   }
 
   /** The closed years, as the closed-years port answers: a test's fake holds one league's. */

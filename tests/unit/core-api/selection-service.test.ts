@@ -1,6 +1,6 @@
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportEventSlots } from '../../support/sport-play';
-import { ContestEntryStatus, ContestStatus, CupWeight, ContestType, Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType, Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type {
   Contest,
   ContestConfiguration,
@@ -104,7 +104,6 @@ function contest(overrides: Partial<Contest> = {}): Contest {
     name: 'Masters Pool',
     sportLeagueSeasonId: 'season-2026',
     championshipYear: 2026,
-    cupWeight: CupWeight.NORMAL,
     status: ContestStatus.OPEN,
     contestType: ContestType.TIERED,
     ...TIMESTAMPS,

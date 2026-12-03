@@ -836,15 +836,15 @@ describe('Championships › Points race', () => {
     expect(screen.queryByTestId('cup-race-chart')).not.toBeInTheDocument();
   });
 
-  it('lists every contest with its weight and state, each opening its contest page', async () => {
+  it('lists every contest with its state and no weight mark, each opening its contest page', async () => {
     primeViewer();
 
     renderChampionships('/league/BIGDAWGS/championships/2026/race/sport-league-pga');
 
-    const bonus = await screen.findByTestId('cup-contest-contest-2');
-    expect(bonus).toHaveTextContent('Won by Birdie Bandits');
-    expect(bonus).toHaveTextContent('x1.5');
-    expect(bonus).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-2');
+    const final = await screen.findByTestId('cup-contest-contest-2');
+    expect(final).toHaveTextContent('Won by Birdie Bandits');
+    expect(final).not.toHaveTextContent('x1.5');
+    expect(final).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-2');
     expect(screen.getByTestId('cup-contest-contest-3')).toHaveTextContent('Not counted');
     expect(screen.getByTestId('cup-contest-contest-4')).toHaveTextContent('Live');
     expect(screen.getByTestId('cup-contest-contest-4')).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-4');
@@ -916,7 +916,7 @@ describe('Championships › Points race', () => {
 });
 
 describe('Championships › a squad\'s cup points', () => {
-  it('shows the squad\'s total and each counted contest with its place, weight and points, opening its contest page, from one read of the cup by season and sports league', async () => {
+  it('shows the squad\'s total and each counted contest with its place and points, opening its contest page, from one read of the cup by season and sports league', async () => {
     primeViewer();
     getCupSquadPointsMock.mockResolvedValue(apiSuccess({
       squadPoints: {
@@ -926,9 +926,9 @@ describe('Championships › a squad\'s cup points', () => {
         squadName: 'Casey Crushers',
         points: 1650,
         contests: [
-          { contestId: 'contest-1', name: 'Masters Tiers', cupWeight: 'NORMAL', completedAt: '2026-04-13T22:00:00.000Z', place: 1, displayPlace: '1', rankedEntryCount: 12, points: 1000 },
-          { contestId: 'contest-2', name: 'PGA Championship Budget', cupWeight: 'BONUS', completedAt: '2026-05-17T22:00:00.000Z', place: 4, displayPlace: 'T4', rankedEntryCount: 12, points: 650 },
-          { contestId: 'contest-5', name: 'Skipped Open', cupWeight: 'NORMAL', completedAt: '2026-06-01T22:00:00.000Z', place: null, displayPlace: null, rankedEntryCount: 9, points: 0 },
+          { contestId: 'contest-1', name: 'Masters Tiers', completedAt: '2026-04-13T22:00:00.000Z', place: 1, displayPlace: '1', rankedEntryCount: 12, points: 1000 },
+          { contestId: 'contest-2', name: 'PGA Championship Budget', completedAt: '2026-05-17T22:00:00.000Z', place: 4, displayPlace: 'T4', rankedEntryCount: 12, points: 650 },
+          { contestId: 'contest-5', name: 'Skipped Open', completedAt: '2026-06-01T22:00:00.000Z', place: null, displayPlace: null, rankedEntryCount: 9, points: 0 },
         ],
       },
     }));
@@ -941,7 +941,8 @@ describe('Championships › a squad\'s cup points', () => {
       query: { seasonYear: 2026, sportLeagueId: 'sport-league-pga' },
     }));
     expect(listCupsMock).not.toHaveBeenCalled();
-    expect(screen.getByTestId('cup-squad-contest-contest-2')).toHaveTextContent('T4 of 12 · x1.5');
+    expect(screen.getByTestId('cup-squad-contest-contest-2')).toHaveTextContent('T4 of 12');
+    expect(screen.getByTestId('cup-squad-contest-contest-2')).not.toHaveTextContent('x1.5');
     expect(screen.getByTestId('cup-squad-contest-contest-2')).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-2');
     expect(screen.getByTestId('cup-squad-contest-contest-5')).toHaveTextContent('No entry');
     // Each is the shared contest row: when it finished, and the squad's points on the right.

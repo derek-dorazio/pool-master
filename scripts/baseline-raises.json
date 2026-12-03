@@ -2465,6 +2465,48 @@
       "key": "playInGames",
       "now": 0,
       "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "cupWeight",
+      "now": 0,
+      "reason": "retired by #2023"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CUP_WEIGHT_COPY",
+      "now": 0,
+      "reason": "retired by #2023"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CUP_WEIGHT_LABELS",
+      "now": 0,
+      "reason": "retired by #2023"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SetContestCupWeightRequest",
+      "now": 0,
+      "reason": "retired by #2023"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "setContestCupWeight",
+      "now": 0,
+      "reason": "retired by #2023"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "EditContestCupWeightPage",
+      "now": 0,
+      "reason": "retired by #2023"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "buildLeagueAdminContestCupWeightPath",
+      "now": 0,
+      "reason": "retired by #2023"
     }
   ]
 }

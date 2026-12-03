@@ -150,11 +150,6 @@ export function buildLeagueAdminContestEditPath(leagueCode: string, contestId: s
   return `/league/${leagueCode}/admin/contests/${contestId}/edit`;
 }
 
-/** How much one contest counts toward its cup and the league championship (#841). */
-export function buildLeagueAdminContestCupWeightPath(leagueCode: string, contestId: string) {
-  return `/league/${leagueCode}/admin/contests/${contestId}/cup-weight`;
-}
-
 export function buildLeagueAdminTeamsPath(leagueCode: string) {
   return `/league/${leagueCode}/admin/teams`;
 }

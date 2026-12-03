@@ -1,4 +1,4 @@
-import { CupPointsScale, CupWeight, cupPlacePoints, type CupPointsTable } from '@poolmaster/shared/domain';
+import { CupPointsScale, cupPlacePoints, type CupPointsTable } from '@poolmaster/shared/domain';
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import type { LeagueDto } from '@/lib/api';
 import { formatNumberList, formatOrdinal } from '@/features/shared/ui';
@@ -34,17 +34,6 @@ export const CUP_POINTS_SCALES = [
   CupPointsScale.FIELD_BEATEN,
   CupPointsScale.CUSTOM,
 ] as const;
-
-/** Each cup weight as the contest settings explain it; its name is `enumLabel('CupWeight', …)`. Page sentences (#1962). */
-export const CUP_WEIGHT_COPY: Record<CupWeight, { description: string }> = {
-  [CupWeight.NORMAL]: { description: 'Earns the points table as it stands.' },
-  [CupWeight.BONUS]: { description: 'Earns half as much again, for a bigger event.' },
-  [CupWeight.DOUBLE]: { description: 'Earns twice the points, for a major.' },
-  [CupWeight.NOT_COUNTED]: { description: 'Earns nothing toward the cup or the championship.' },
-};
-
-/** The weights in the order the contest settings offer them. */
-export const CUP_WEIGHTS = [CupWeight.NORMAL, CupWeight.BONUS, CupWeight.DOUBLE, CupWeight.NOT_COUNTED] as const;
 
 /** A league's points table in one line, as its settings row shows it. */
 export function describePointsTable(table: CupPointsTable): string {

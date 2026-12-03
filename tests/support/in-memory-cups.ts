@@ -96,14 +96,14 @@ export class InMemoryCups implements CupRepository {
       .map(({ leagueId: _leagueId, seasonYear: season, sportLeagueId, ...contest }) => ({ seasonYear: season, sportLeagueId, contest }));
   }
 
-  /** Writes a contest's finishes as settlement does: from its ranked entries, at its weight now. */
+  /** Writes a contest's finishes as settlement does: from its ranked entries. */
   settle(contestId: string, recordedAt: Date): void {
     const contest = this.contests.find((candidate) => candidate.id === contestId);
     if (contest === undefined) {
       throw new Error(`No contest ${contestId}`);
     }
     const entries = this.rankedEntries.filter((entry) => entry.contestId === contestId);
-    this.finishes.push(...squadContestFinishes(entries).map((finish) => ({ ...finish, contestId, weight: contest.cupWeight, recordedAt })));
+    this.finishes.push(...squadContestFinishes(entries).map((finish) => ({ ...finish, contestId, recordedAt })));
   }
 
   async findFinishes(contestIds: readonly string[]): Promise<CupContestFinish[]> {

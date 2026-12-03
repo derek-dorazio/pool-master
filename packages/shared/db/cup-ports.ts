@@ -3,7 +3,6 @@ import type {
   Cup,
   CupPointsTable,
   CupStanding,
-  CupWeight,
   ContestType,
   SquadContestFinish,
 } from '../domain';
@@ -17,7 +16,6 @@ export interface CupContest {
   name: string;
   status: ContestStatus;
   contestType: ContestType;
-  cupWeight: CupWeight;
   /** When its first event starts. */
   firstEventStartsAt: Date;
   /** When it went COMPLETED; null before. */
@@ -33,12 +31,10 @@ export interface LeagueCupContest {
 
 /**
  * One squad's finish in a settled contest as the cup scores it: the championship's row for it
- * (#863), written once at settlement, so the cup and the championship read the same weight.
+ * (#863), written once at settlement, so the cup and the championship read the same finish.
  */
 export interface CupContestFinish extends SquadContestFinish {
   contestId: string;
-  /** The contest's weight when it was settled. */
-  weight: CupWeight;
   /** When settlement wrote it: a crowned cup counts only finishes written before its crowning. */
   recordedAt: Date;
 }

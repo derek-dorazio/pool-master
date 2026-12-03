@@ -500,15 +500,6 @@ enum PrismaContestType {
   CLUTCH_CARD
 }
 
-/// How much a contest counts toward its cup and the league championship (#841). Mirrors the
-/// domain `CupWeight`.
-enum PrismaCupWeight {
-  NORMAL
-  BONUS
-  DOUBLE
-  NOT_COUNTED
-}
-
 /// How a league's commissioners hear about upcoming events (#851). Mirrors the domain `EventEmailDelivery`.
 enum PrismaEventEmailDelivery {
   PER_EVENT
@@ -1998,7 +1989,7 @@ model ParticipantProviderMapping {
 
 /// A league's contest on one Season of one sport league: how its entries pick, what it covers, and how
 /// far it has got (Set up, Open, Live, Final on screen).
-/// Definitive for: a contest, its type, its status and its cup weight.
+/// Definitive for: a contest, its type and its status.
 model Contest {
   id                       String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (League). Write: ONCE.
@@ -2043,9 +2034,6 @@ model Contest {
   /// history count it in, never the year it happened to settle.
   /// Source: COPY (SportLeagueSeason.championshipYear). Write: ONCE.
   championshipYear         Int                 @map("championship_year")
-  /// How much it counts toward its cup and the championship (#841); fixed once COMPLETED.
-  /// Source: MEMBER (commissioner, until Final). Write: UPDATED.
-  cupWeight                PrismaCupWeight     @default(NORMAL) @map("cup_weight")
   createdAt                DateTime            @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                DateTime            @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -2175,12 +2163,9 @@ model ContestSquadFinish {
   /// Entries ranked in the contest.
   /// Source: COMPUTED (settlement, from ContestEntryStanding). Write: UPDATED.
   rankedEntryCount Int             @map("ranked_entry_count")
-  /// PENDING REFACTOR #2023: dropped with cup weights (20c).
-  /// Source: COPY (Contest.cupWeight, at settlement). Write: ONCE.
-  weight           PrismaCupWeight
-  /// Tenths of a point, from the points table and weight at settlement.
+  /// Tenths of a point, from the points table at settlement; every contest counts x1 (#2023).
   /// PENDING REFACTOR #2035: computed from the Championship's profile on read (20e).
-  /// Source: COMPUTED (settlement, from the league's points table and the weight). Write: UPDATED.
+  /// Source: COMPUTED (settlement, from the league's points table). Write: UPDATED.
   points           Int
   createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz
 

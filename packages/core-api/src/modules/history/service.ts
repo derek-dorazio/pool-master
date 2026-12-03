@@ -10,7 +10,6 @@ import {
   CupContestCount,
   CupStatus,
   CupTrophy,
-  CupWeight,
   SummaryTile,
   TrophyKind,
   medalsOf,
@@ -405,7 +404,7 @@ export class HistoryService {
     }
     // A squad's list is its counted finishes, as the matrix counts them.
     const squadRows = new Map(finishes
-      .filter((finish) => finish.squadId === squadId && finish.weight !== CupWeight.NOT_COUNTED && (place === undefined || finish.place === place))
+      .filter((finish) => finish.squadId === squadId && (place === undefined || finish.place === place))
       .map((finish) => [finish.contestId, finish]));
     const [contests, squads] = await Promise.all([
       this.deps.finishes.findFinalContests(leagueId, { championshipYear: year, ...(finishedSince === undefined ? {} : { finishedSince }) }),
@@ -474,9 +473,7 @@ export class HistoryService {
 }
 
 function resultCount(rows: readonly SettledContestSquadFinish[]): ContestResultCount {
-  const first = rows.at(0);
-  if (first === undefined) return ContestResultCount.NO_RESULT;
-  return first.weight === CupWeight.NOT_COUNTED ? ContestResultCount.NOT_COUNTED : ContestResultCount.COUNTED;
+  return rows.length === 0 ? ContestResultCount.NO_RESULT : ContestResultCount.COUNTED;
 }
 
 function byName(squads: readonly Squad[]): Squad[] {

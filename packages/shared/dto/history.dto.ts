@@ -35,7 +35,7 @@ export const ContestResultSummaryDtoSchema = z.object({
   contestType: z.enum(ContestType),
   completedAt: DateTimeSchema.describe('When it went final (instant).'),
   rankedEntryCount: z.number().int().describe('Entries ranked in it; for a squares contest, every entry in it. 0 when nobody placed.'),
-  count: z.enum(ContestResultCount).describe('COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes.'),
+  count: z.enum(ContestResultCount).describe('COUNTED: squads placed and earned championship points. NOT_COUNTED: its places earn nothing, as the championship profile decides (#2035); not written since cup weights went (#2023). NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes.'),
   winners: z.array(ChampionshipSquadDtoSchema).describe('The squads that finished 1st, several on a tie, in name order; empty when nobody placed, and for a squares contest.'),
   squadFinish: ContestResultSquadFinishDtoSchema.nullable().describe('The finish of `finishOf`, else of the squadId filter\'s squad; null without either, when that squad did not place in the contest, and for a squares contest.'),
   squadEntered: z.boolean().describe('Whether the squad `squadFinish` is for had an entry in the contest, placed or not: a team\'s Past contests are the ones it entered. False without `finishOf` or the squadId filter.'),

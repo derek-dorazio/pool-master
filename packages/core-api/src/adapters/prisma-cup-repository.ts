@@ -39,7 +39,6 @@ const CUP_CONTEST_SELECT = {
   name: true,
   status: true,
   contestType: true,
-  cupWeight: true,
   endsAt: true,
   sportLeagueSeason: { select: { championshipYear: true, sportLeagueId: true } },
   // The first covered slot's event: when the contest starts in its cup's list.
@@ -65,7 +64,6 @@ function toCupContests(rows: readonly CupContestRow[]): LeagueCupContest[] {
           name: row.name,
           status: row.status,
           contestType: row.contestType,
-          cupWeight: row.cupWeight,
           firstEventStartsAt: firstEvent.startDate,
           completedAt: row.status === ContestStatus.COMPLETED ? row.endsAt : null,
         },
@@ -163,7 +161,7 @@ export class PrismaCupRepository implements CupRepository {
     }
     const rows = await this.prisma.contestSquadFinish.findMany({
       where: { contestId: { in: [...contestIds] } },
-      select: { contestId: true, squadId: true, place: true, tiedCount: true, rankedEntryCount: true, weight: true, createdAt: true },
+      select: { contestId: true, squadId: true, place: true, tiedCount: true, rankedEntryCount: true, createdAt: true },
     });
     return rows.map(({ createdAt, ...row }) => ({ ...row, recordedAt: createdAt }));
   }

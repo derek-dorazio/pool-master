@@ -6,7 +6,7 @@
  * Points are carried in tenths of a point: two squads tied for 2nd on the STANDARD table each
  * earn (80 + 65) / 2 = 72.5, stored as 725, summed exactly and shown to one decimal.
  */
-import { CupPointsScale, CupTrophy, CupWeight } from './enums';
+import { CupPointsScale, CupTrophy } from './enums';
 import { assertNever } from './assert-never';
 
 /** STANDARD points for 1st to 20th: 100 ... 27 to 10th, then 25 down by 2 to 7 for 11th to 20th. */
@@ -15,18 +15,8 @@ const STANDARD_POINTS = [100, 80, 65, 55, 48, 42, 37, 33, 30, 27, 25, 23, 21, 19
 const STANDARD_POINTS_AFTER = 5;
 const TOP_TEN_POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1] as const;
 
-/** Each weight as a multiple of tenths: x1 is 10, x1.5 is 15. */
-const WEIGHT_TENTHS: Record<CupWeight, number> = {
-  [CupWeight.NORMAL]: 10,
-  [CupWeight.BONUS]: 15,
-  [CupWeight.DOUBLE]: 20,
-  [CupWeight.NOT_COUNTED]: 0,
-};
-
-/** Whether a weight earns more than the points table as it stands: BONUS and DOUBLE, not NORMAL. */
-export function cupWeightRaisesPoints(weight: CupWeight): boolean {
-  return WEIGHT_TENTHS[weight] > WEIGHT_TENTHS[CupWeight.NORMAL];
-}
+/** Tenths in a point. */
+const TENTHS = 10;
 
 /** A league's points table: its scale, and for CUSTOM the commissioner's points for 1st, 2nd ... */
 export interface CupPointsTable {
@@ -39,7 +29,7 @@ export function leaguePointsTable(league: { cupPointsScale: CupPointsScale; cupC
   return { scale: league.cupPointsScale, customPoints: league.cupCustomPoints };
 }
 
-/** Whole points one place earns on a table, untied and unweighted; `rankedEntryCount` serves FIELD_BEATEN. */
+/** Whole points one place earns on a table, untied; `rankedEntryCount` serves FIELD_BEATEN. */
 export function cupPlacePoints(table: CupPointsTable, place: number, rankedEntryCount: number): number {
   switch (table.scale) {
     case CupPointsScale.STANDARD:
@@ -68,18 +58,17 @@ export interface SquadContestFinish {
 
 /**
  * The points a finish earns, in tenths: tied entries split the points of the places they cover
- * (two tied for 2nd share 2nd and 3rd), then the contest's weight applies. Rounded to the tenth.
+ * (two tied for 2nd share 2nd and 3rd). Every contest counts x1 (#2023). Rounded to the tenth.
  */
 export function cupFinishPoints(
   table: CupPointsTable,
   finish: Pick<SquadContestFinish, 'place' | 'tiedCount' | 'rankedEntryCount'>,
-  weight: CupWeight,
 ): number {
   let covered = 0;
   for (let place = finish.place; place < finish.place + finish.tiedCount; place++) {
     covered += cupPlacePoints(table, place, finish.rankedEntryCount);
   }
-  return Math.round((covered * WEIGHT_TENTHS[weight]) / finish.tiedCount);
+  return Math.round((covered * TENTHS) / finish.tiedCount);
 }
 
 /** One ranked entry of a settled contest. */

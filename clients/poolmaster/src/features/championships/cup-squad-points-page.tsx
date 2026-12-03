@@ -15,7 +15,6 @@ import { hasPlanFeature } from '@/features/plans/plan-features';
 import { PlanLockedNotice } from '@/features/plans/plan-locked-notice';
 import { hasErrorCode } from '@/lib/errors';
 import { ContestRow } from '@/features/contests/contest-row';
-import { cupWeightMark } from './cup-view';
 import { useChampionshipsRoute } from './use-championships-route';
 import { useCupSquadPointsQuery } from './use-cups-query';
 
@@ -62,23 +61,20 @@ export function CupSquadPointsPage() {
       >
         {squadPoints.contests.length ? (
           <SectionRows>
-            {squadPoints.contests.map((contest) => {
-              const weight = cupWeightMark(contest.cupWeight);
-              return (
-                <ContestRow
-                  completedAt={contest.completedAt}
-                  key={contest.contestId}
-                  name={contest.name}
-                  note={contest.displayPlace
-                    ? `${contest.displayPlace} of ${contest.rankedEntryCount}${weight ? ` · ${weight}` : ''}`
-                    : 'No entry'}
-                  startsAt={null}
-                  testId={`cup-squad-contest-${contest.contestId}`}
-                  to={buildLeagueContestPath(leagueCode, contest.contestId)}
-                  trailing={`${formatCupPoints(contest.points, locale)} pts`}
-                />
-              );
-            })}
+            {squadPoints.contests.map((contest) => (
+              <ContestRow
+                completedAt={contest.completedAt}
+                key={contest.contestId}
+                name={contest.name}
+                note={contest.displayPlace
+                  ? `${contest.displayPlace} of ${contest.rankedEntryCount}`
+                  : 'No entry'}
+                startsAt={null}
+                testId={`cup-squad-contest-${contest.contestId}`}
+                to={buildLeagueContestPath(leagueCode, contest.contestId)}
+                trailing={`${formatCupPoints(contest.points, locale)} pts`}
+              />
+            ))}
           </SectionRows>
         ) : (
           <SectionEmpty>No contest in this cup has counted yet.</SectionEmpty>

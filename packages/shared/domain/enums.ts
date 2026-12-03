@@ -2845,26 +2845,6 @@ export const EmailSuppressionReasonOrder = alphabeticalOrder('EmailSuppressionRe
 // --- Cups (#841) ---
 
 /**
- * How much a contest counts toward its cup and the league championship (#841), set on the
- * contest and fixed once it is COMPLETED: x1, x1.5, x2, or not at all. Every contest starts
- * NORMAL, so a commissioner never has to touch it.
- */
-export const CupWeight = {
-  NORMAL: 'NORMAL',
-  BONUS: 'BONUS',
-  DOUBLE: 'DOUBLE',
-  NOT_COUNTED: 'NOT_COUNTED',
-} as const;
-export type CupWeight = (typeof CupWeight)[keyof typeof CupWeight];
-/** The order the values are declared in. */
-export const CupWeightOrder = explicitOrder<CupWeight>({
-  [CupWeight.NORMAL]: 0,
-  [CupWeight.BONUS]: 1,
-  [CupWeight.DOUBLE]: 2,
-  [CupWeight.NOT_COUNTED]: 3,
-});
-
-/**
  * How a league's commissioners hear about upcoming events (#851): PER_EVENT, "Coming up soon"
  * and "Ready for contests" for each event; WEEKLY_DIGEST, one Monday email listing the next two
  * weeks' events instead of both.
@@ -2895,8 +2875,8 @@ export const CupPointsScaleOrder = alphabeticalOrder('CupPointsScale');
 
 /**
  * Whether one contest of a cup's season and sports league counts toward it (#841). COUNTED: it is
- * COMPLETED with places, which earn points. NOT_COUNTED: the commissioner set its weight to not
- * counted. NO_RESULT: it is COMPLETED with nobody placed (every event cancelled). NOT_FINAL: it is
+ * COMPLETED with places, which earn points. NOT_COUNTED: never written since cup weights went
+ * (#2023); the value goes in #2036. NO_RESULT: it is COMPLETED with nobody placed (every event cancelled). NOT_FINAL: it is
  * open or live, and counts once it is COMPLETED. AFTER_CROWNING: the cup was crowned before it went
  * final, so it changes nothing. Drafts never opened are not listed at all.
  */
@@ -2919,8 +2899,8 @@ export const CupContestCountOrder = explicitOrder<CupContestCount>({
 
 /**
  * Whether a contest that went final counts toward the league championship of its year (#837).
- * COUNTED: squads placed and earned points. NOT_COUNTED: its weight is not counted; its places
- * stand but earn nothing. NO_RESULT: nobody placed (every event cancelled). NOT_IN_CHAMPIONSHIP: a
+ * COUNTED: squads placed and earned points. NOT_COUNTED: its places stand but earn nothing, which
+ * the championship profile decides (#2035); nothing writes it since cup weights went (#2023). NO_RESULT: nobody placed (every event cancelled). NOT_IN_CHAMPIONSHIP: a
  * squares contest, which has winners but never counts (#2022).
  */
 export const ContestResultCount = {
