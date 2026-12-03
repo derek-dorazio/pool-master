@@ -339,8 +339,9 @@ interface GamePeriodsPlan {
  * A Game whose PERIOD_SCORES_DISAGREE finding a root admin waived keeps its periods as the admin
  * entered them, live or final (the one-off remediation ADR 0013 allows), until the finding is
  * reopened or resolved. Each is on the match's sides through the same team mapping as its score.
- * A Game whose periods are unchanged is not written; neither is a game the feed sends no periods
- * for, one whose teams are not the match's, one of a slot kept by no period, or a decided Game the
+ * A final the feed sends no periods for, on a slot that takes squares, counts as having none, so it
+ * does not fit and is raised. A Game whose periods are unchanged is not written; neither is any
+ * other game the feed sends no periods for, one whose teams are not the match's, one of a slot kept by no period, or a decided Game the
  * feed still calls in play. The event's waived findings are read once, for the games with periods.
  */
 async function gamePeriods(
@@ -352,11 +353,13 @@ async function gamePeriods(
 ): Promise<GamePeriodsPlan> {
   const candidates = placed.flatMap((each) => {
     const { feed, match, stored } = each;
-    const sides = feed.periodScores === undefined || match.slot.periods === null ? null : feedSidesOf(feed, match, sidesOf, teamsOf);
-    if (feed.periodScores === undefined || sides === null) return [];
     const final = feed.state === ProviderGameState.FINAL;
+    // A final the feed sends no periods for, on a slot that takes squares, has none: it fails to fit and is raised.
+    const periods = feed.periodScores ?? (final && match.slot.squaresEligible ? [] : undefined);
+    const sides = periods === undefined || match.slot.periods === null ? null : feedSidesOf(feed, match, sidesOf, teamsOf);
+    if (periods === undefined || sides === null) return [];
     if (!final && (feed.state !== ProviderGameState.IN_PROGRESS || stored?.status === MatchStatus.COMPLETED)) return [];
-    return [{ placed: each, sides, periods: feed.periodScores, final, fits: final && periodsFit(feed, feed.periodScores, match) }];
+    return [{ placed: each, sides, periods, final, fits: final && periodsFit(feed, periods, match) }];
   });
   const waived = candidates.length === 0
     ? new Set<string>()

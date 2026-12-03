@@ -8,6 +8,8 @@ ALTER TYPE "PrismaProviderSyncFindingKind" ADD VALUE 'PERIOD_SCORES_DISAGREE';
 -- Never a series league, soccer, hockey or a regular-season game. Every other slot's flag goes
 -- false, so the flag and the decision agree. Each league is the one its BALLDONTLIE provider league
 -- code maps; each slot is picked by its phase and its key.
+-- This statement only clears flags and never sets one: a slot made eligible later is a data row
+-- written with its flag, not a change to this statement.
 UPDATE "sport_league_competition_slots" s
 SET "squares_eligible" = false, "updated_at" = CURRENT_TIMESTAMP
 FROM "sport_league_competitions" c

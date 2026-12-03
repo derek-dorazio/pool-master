@@ -866,10 +866,21 @@ describe('writeGameScores: a game\'s periods from the feed (#2476)', () => {
     expect(periodsOf(late.applySync)).toEqual([]);
   });
 
-  it('writes nothing of a game whose feed sends no periods, or of a slot kept by no period', async () => {
-    const none = writer(quartered());
-    await writeGameScores(none.deps, EVENT, [game('g1', 'KC', 'BUF', 24, 20)]);
+  it('clears the periods of a final game the feed sends none for on a slot that takes squares, and raises a finding, so a squares contest on it waits rather than settling on nothing', async () => {
+    const [m1, ...rest] = holding(QUARTER_POINTS.slice(0, 3));
+    const { deps, applySync } = writer([{ ...m1, slot: { ...m1.slot, squaresEligible: true } }, ...rest]);
+
+    const result = await writeGameScores(deps, EVENT, [game('g1', 'KC', 'BUF', 24, 20)]);
+
+    expect(periodsOf(applySync)).toEqual([['m1-g1', [[HOME_SIDE, []], [AWAY_SIDE, []]]]]);
+    expect(result.gameFindings).toEqual([{ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, providerValue: 'g1' }]);
+  });
+
+  it('writes nothing, and raises nothing, of a game whose feed sends no periods on a slot that takes no squares, or of a slot kept by no period', async () => {
+    const none = writer(quartered().map((match) => ({ ...match, slot: { ...match.slot, squaresEligible: false } })));
+    const result = await writeGameScores(none.deps, EVENT, [game('g1', 'KC', 'BUF', 24, 20)]);
     expect(periodsOf(none.applySync)).toEqual([]);
+    expect(result.gameFindings).toEqual([]);
 
     const unperiodized = writer(bracket());
     await writeGameScores(unperiodized.deps, EVENT, [final(QUARTER_POINTS)]);

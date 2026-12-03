@@ -518,7 +518,8 @@ describe('game scores from a provider', () => {
   });
 
   it('moves a re-issued game id to the Game its teams and game number place it at, scores that Game, and raises a GAME_ID_REISSUED finding', async () => {
-    const { event, externalId, teamId, matches } = await linkedBracket();
+    // A league of its own, so its test slot keeps no periods: a seeded slot that takes squares would hold a final with none (#2476).
+    const { event, externalId, teamId, matches } = await linkedBracket(Sport.BASKETBALL, `Reissue League ${randomUUID().slice(0, 8)}`);
 
     await publish(externalId, [
       { providerGameId: 'g1-reissued', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), state: ProviderGameState.FINAL, homeScore: 70, awayScore: 67 },
@@ -681,7 +682,8 @@ describe('game scores from a provider', () => {
   });
 
   it('reads the event\'s matches, sides and team mappings once for a batch of finals, and pays only the result path for each', async () => {
-    const { event, externalId, teamId } = await linkedBracket();
+    // A league of its own, so its test slot keeps no periods: a seeded slot that takes squares would hold a final with none (#2476).
+    const { event, externalId, teamId } = await linkedBracket(Sport.BASKETBALL, `Batch League ${randomUUID().slice(0, 8)}`);
 
     const { statements } = await recordStatements(() => publish(externalId, [
       { providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), state: ProviderGameState.FINAL, homeScore: 70, awayScore: 67 },
@@ -744,11 +746,12 @@ describe('period scores from the feed (#2476)', () => {
    * A bracket whose slots play four quarters (#2047), as a football or women's basketball game does:
    * a synced event's, whose results come only from the feed.
    */
-  function quartersBracket() {
+  /** A two-round bracket played in quarters; its slots take squares only when asked. */
+  function quartersBracket(squaresEligible = false) {
     const quarters = { unit: PeriodUnit.QUARTER, count: 4 };
     return linkedBracket(Sport.BASKETBALL, `Quarters League ${randomUUID().slice(0, 8)}`, [
-      { slotKind: 'SEMIFINAL', periods: quarters },
-      { slotKind: 'FINAL', periods: quarters },
+      { slotKind: 'SEMIFINAL', periods: quarters, squaresEligible },
+      { slotKind: 'FINAL', periods: quarters, squaresEligible },
     ], true, true);
   }
 
@@ -863,6 +866,20 @@ describe('period scores from the feed (#2476)', () => {
     expect(await periodsOfGameOne(event.id)).toEqual(STORED_QUARTERS);
     await expect(disagreeFindings(event.id)).resolves.toEqual([{ providerValue: 'g1', status: ProviderSyncFindingStatus.RESOLVED }]);
     await expect(squaresOutcome(contestId)).resolves.toEqual({ status: ContestStatus.COMPLETED, winners: QUARTER_WINNERS });
+  });
+
+  it('clears the quarters a live game showed when its final comes with no quarters at all on a slot that takes squares, raising PERIOD_SCORES_DISAGREE and keeping its squares contest waiting', async () => {
+    const { event, externalId, teamId, matches } = await quartersBracket(true);
+    const contestId = await drawnSquaresOnGameOne(event.id, matches);
+    const game = { providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston') };
+    await publish(externalId, [{ ...game, state: ProviderGameState.IN_PROGRESS, homeScore: 24, awayScore: 17, periodScores: quartersOf(QUARTERS.slice(0, 3)) }]);
+
+    await publish(externalId, [{ ...game, state: ProviderGameState.FINAL, homeScore: 30, awayScore: 27 }]);
+    await drainBackgroundJobs();
+
+    expect(await periodsOfGameOne(event.id)).toEqual([]);
+    await expect(disagreeFindings(event.id)).resolves.toEqual([{ providerValue: 'g1', status: ProviderSyncFindingStatus.OPEN }]);
+    await expect(squaresOutcome(contestId)).resolves.toEqual({ status: ContestStatus.ACTIVE, winners: [] });
   });
 
   it('counts a final with more periods of play than its slot\'s four quarters as not fitting, though they add up', async () => {
