@@ -12,11 +12,12 @@ export class PrismaContestExpansionRepository implements ContestExpansionReposit
   constructor(private readonly prisma: PrismaClient) {}
 
   async findState(contestId: string): Promise<ContestExpansionState> {
-    const [expansion, entryCount] = await Promise.all([
+    const [expansion, entryCount, paid] = await Promise.all([
       this.prisma.contestExpansion.aggregate({ where: { contestId }, _max: { entriesPerContest: true } }),
       this.prisma.contestEntry.count({ where: { contestId } }),
+      this.prisma.leaguePayment.aggregate({ where: { expansion: { contestId } }, _sum: { amountCents: true } }),
     ]);
-    return { expandedTo: expansion._max.entriesPerContest, entryCount };
+    return { expandedTo: expansion._max.entriesPerContest, entryCount, paidCents: paid._sum.amountCents ?? 0 };
   }
 
   async findHighestBands(contestIds: readonly string[]): Promise<Map<string, number>> {
