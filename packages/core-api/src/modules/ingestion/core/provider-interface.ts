@@ -10,7 +10,7 @@
  * result with Zod and persists it through the event's scoring family.
  */
 
-import type { CompetitionFormat, ProviderCode, ProviderEventIdKind, ProviderEventScope, ProviderPlace, ProviderSeasonType, SportEventParticipantStatus, ProviderSlotPlay, ProviderSession, Sport, SportStat } from '@poolmaster/shared/domain';
+import type { CompetitionFormat, ProviderCode, ProviderDateSpan, ProviderEventIdKind, ProviderEventScope, ProviderPlace, ProviderSeasonType, SportEventParticipantStatus, ProviderSlotPlay, ProviderSession, Sport, SportStat } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import { JobErrorType } from '@poolmaster/shared/domain';
 
@@ -160,6 +160,12 @@ export interface ProviderEventListOptions {
    * mappings name none (one placed by name or by window), whose reads take no season type.
    */
   seasonTypes: readonly ProviderSeasonType[];
+  /**
+   * The span of the Season's date windows the league's slot mappings place games by (#2155): a
+   * provider whose feed names no place for those games reads them in this span alone. Null for a
+   * Season with none, or none set yet.
+   */
+  dateWindow: ProviderDateSpan | null;
 }
 
 /**
