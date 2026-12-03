@@ -11,7 +11,7 @@
  * that is never replayed by cancelling it, as with loaded data.
  */
 
-import type { DateRange, ProviderParticipant, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { ProviderParticipant, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { BalldontlieClient } from './balldontlie-client';
 import {
   EPL_MATCHES_PATH,
@@ -24,24 +24,12 @@ import {
 } from './epl-mapping';
 import { soccerMatchListSchema, soccerTeamListSchema, type SoccerMatch } from './soccer-contract';
 
-/** A range spanning more seasons than this reads none. */
-const MAX_SEASONS_READ = 3;
-
 export class EplReader {
   constructor(private readonly client: BalldontlieClient) {}
 
-  /**
-   * One season's event, when `season` names it (the events sync asks for a Season by its id,
-   * #2003); otherwise the seasons' events with a match inside `dateRange`. A season runs from August into
-   * the next May, so a range reads the seasons starting the year before it to the year it ends.
-   * With neither, or a range too wide to walk, it reads none.
-   */
-  async upcomingEvents(dateRange?: DateRange, season?: number): Promise<SportEvent[]> {
-    const events: SportEvent[] = [];
-    for (const each of season === undefined ? this.seasonsFor(dateRange) : [season]) {
-      events.push(...toEplSeasonEvents(each, await this.matchesOf(each)));
-    }
-    return events.filter((event) => season !== undefined || !dateRange || (event.startDate <= dateRange.to && (event.endDate ?? event.startDate) >= dateRange.from));
+  /** One Season's slate, the season the events sync asks for by its Season's id (#2003). */
+  async seasonEvents(season: number): Promise<SportEvent[]> {
+    return toEplSeasonEvents(season, await this.matchesOf(season));
   }
 
   /**
@@ -64,12 +52,5 @@ export class EplReader {
 
   private matchesOf(season: number): Promise<SoccerMatch[]> {
     return this.client.getAllPages(EPL_MATCHES_PATH, { season }, soccerMatchListSchema);
-  }
-
-  private seasonsFor(dateRange?: DateRange): number[] {
-    if (!dateRange) return [];
-    const first = dateRange.from.getUTCFullYear() - 1;
-    const count = dateRange.to.getUTCFullYear() - first + 1;
-    return count <= MAX_SEASONS_READ ? Array.from({ length: count }, (_, index) => first + index) : [];
   }
 }

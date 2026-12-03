@@ -86,6 +86,7 @@ export const BASELINES = [
   { file: 'scripts/text-style-baseline.json', read: countsPerFile },
   { file: 'scripts/titled-tile-baseline.json', read: countsPerFile },
   { file: 'scripts/card-corner-baseline.json', read: countsPerFile },
+  { file: 'scripts/balldontlie-league-name-baseline.json', read: countsPerFile },
   { file: 'scripts/duplicate-baseline.json', read: countsPerPair },
   { file: 'eslint-rules/query-states-baseline.mjs', read: listedFiles },
   { file: 'eslint-rules/button-style-baseline.json', read: countsPerFile },

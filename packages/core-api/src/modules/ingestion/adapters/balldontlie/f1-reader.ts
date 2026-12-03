@@ -8,7 +8,7 @@
  */
 
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
-import type { DateRange, ProviderParticipant, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { ProviderParticipant, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { BalldontlieClient } from './balldontlie-client';
 import {
   f1DriverListSchema,
@@ -24,7 +24,6 @@ import {
   F1_EVENTS_PATH,
   F1_SESSIONS_PATH,
   F1_SESSION_RESULTS_PATH,
-  f1ScopeId,
   isSchedulableF1Event,
   toF1Driver,
   toF1Event,
@@ -38,12 +37,10 @@ export class F1Reader {
 
   /**
    * One season's Grand Prix weekends, the season the events sync asks for by its Season's id
-   * (#2003): a Formula 1 season is its calendar year. None when no season is named: a season is
-   * never guessed from a date range. Each weekend carries every session the vendor lists for it,
-   * read in one paged request.
+   * (#2003): a Formula 1 season is its calendar year. Each weekend carries every session the
+   * vendor lists for it, read in one paged request.
    */
-  async upcomingEvents(_dateRange?: DateRange, season?: number): Promise<SportEvent[]> {
-    if (season === undefined) return [];
+  async seasonEvents(season: number): Promise<SportEvent[]> {
     const events = (await this.client.getAllPages(F1_EVENTS_PATH, { season }, f1EventListSchema)).filter(isSchedulableF1Event);
     const sessions = await this.sessionsOf(events.map((event) => event.id));
     return events.map((event) => toF1Event(event, sessions.filter((session) => session.event.id === event.id)));
@@ -76,7 +73,7 @@ export class F1Reader {
     const results = sessions.length === 0
       ? []
       : await this.client.getAllPages(F1_SESSION_RESULTS_PATH, { 'session_ids[]': sessions.map((session) => session.id) }, f1SessionResultListSchema);
-    return { category: 'RACE', externalEventId: f1ScopeId(eventId), sessions: toRaceSessionUpdates(sessions, results) };
+    return { category: 'RACE', externalEventId: String(eventId), sessions: toRaceSessionUpdates(sessions, results) };
   }
 
   private async sessionsOf(eventIds: readonly number[]): Promise<F1Session[]> {

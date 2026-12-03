@@ -108,13 +108,9 @@ export type RaceSessionUpdate = z.infer<typeof RaceSessionUpdateSchema>;
 // ============================================================================
 
 /**
- * Every LiveScoreResult arm carries `externalEventId` so `publishLiveScoreUpdate`
- * can scope persistence to the originating SportEvent. Without this scope,
- * resolving `participantId` to a `SportEventParticipant` row would pick the
- * most recent row across *all* events the participant has played in,
- * silently cross-contaminating scores between concurrent events. It
- * resolves external → internal via SportEvent.[providerId,
- * externalId] before filtering SEP rows.
+ * A field event's arm (GOLF, RACE) carries the provider's id for the event it was read by: the
+ * event's own id there (#2338). A GAME arm carries none (10h.3b, #2182): a game league's event is
+ * read by its Season and slots, and its games reach their event through their own provider ids.
  */
 const sportEventScope = {
   externalEventId: z.string().min(1).describe(
@@ -132,7 +128,6 @@ export const LiveScoreResultSchema = z.discriminatedUnion('category', [
   }),
   z.object({
     category: z.literal('GAME'),
-    ...sportEventScope,
     games: z.array(GameScoreUpdateSchema),
   }),
   z.object({

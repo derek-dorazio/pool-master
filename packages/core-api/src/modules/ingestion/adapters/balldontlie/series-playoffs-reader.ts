@@ -9,11 +9,9 @@
  */
 
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
-import type { DateRange, ProviderParticipant, ProviderPlayoffSeed, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { ProviderParticipant, ProviderPlayoffSeed, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import {
-  playoffsScopeId,
   toPlayoffsEvent,
-  toPlayoffsEvents,
   toPlayoffsFieldParticipants,
   toPlayoffsGameScoreUpdates,
   toPlayoffSeriesGames,
@@ -51,28 +49,17 @@ export interface PlayoffsSource {
   seeds?(season: number): Promise<ReadonlyMap<string, number>>;
 }
 
-/** A range spanning more seasons than this reads none. */
-const MAX_SEASONS_READ = 3;
-
 /** A league's playoffs as one event a season. */
 export class PlayoffsReader {
   constructor(private readonly source: PlayoffsSource) {}
 
   /**
-   * One season's playoffs, when `season` names it (the events sync asks for a Season by its id,
-   * #2003); otherwise the playoffs whose first game starts inside `dateRange`: the seasons whose
-   * playoffs fall in one of its years. With neither, or a range too wide to walk, it reads none. A
-   * season whose postseason has no game scheduled yet lists nothing.
+   * One Season's playoffs as its slate, named by the Season's provider id (the events sync asks
+   * for a Season by its id, #2003). A season whose postseason has no game scheduled yet lists nothing.
    */
-  async upcomingEvents(dateRange?: DateRange, season?: number): Promise<SportEvent[]> {
-    const games: { series: PlayoffGame[]; playIn: PlayoffGame[] } = { series: [], playIn: [] };
-    for (const each of season === undefined ? this.seasonsFor(dateRange) : [season]) {
-      const read = await this.postseasonGames(each);
-      games.series.push(...read.series);
-      games.playIn.push(...read.playIn);
-    }
-    return toPlayoffsEvents(this.source.league, games)
-      .filter((event) => season !== undefined || !dateRange || (event.startDate >= dateRange.from && event.startDate <= dateRange.to));
+  async seasonEvents(providerSeasonId: string, season: number): Promise<SportEvent[]> {
+    const games = await this.postseasonGames(season);
+    return games.series.length + games.playIn.length === 0 ? [] : [toPlayoffsEvent(this.source.league, providerSeasonId, games)];
   }
 
   /**
@@ -81,12 +68,12 @@ export class PlayoffsReader {
    * lists any series game, so its games place and score while it is played. Its bracket is the Season's seats, which a root admin
    * sets (#2182): the field carries no seed.
    */
-  async eventDetails(season: number): Promise<SportEventDetail | null> {
+  async eventDetails(providerSeasonId: string, season: number): Promise<SportEventDetail | null> {
     const games = await this.postseasonGames(season);
     if (games.series.length + games.playIn.length === 0) return null;
     const { league } = this.source;
     return {
-      ...toPlayoffsEvent(league, season, games),
+      ...toPlayoffsEvent(league, providerSeasonId, games),
       participants: toPlayoffsFieldParticipants(league, [...games.playIn, ...games.series]),
       games: [...toPlayInGames(games.playIn), ...toPlayoffSeriesGames(games.series)],
     };
@@ -111,7 +98,7 @@ export class PlayoffsReader {
   /** Every game of a season's postseason, with its teams, state and score. */
   async liveScores(season: number): Promise<LiveScoreResult> {
     const games = await this.postseasonGames(season);
-    return { category: 'GAME', externalEventId: playoffsScopeId(this.source.league, season), games: toPlayoffsGameScoreUpdates(games) };
+    return { category: 'GAME', games: toPlayoffsGameScoreUpdates(games) };
   }
 
   /**
@@ -125,13 +112,4 @@ export class PlayoffsReader {
       playIn: playIn.filter((game) => game.season === season),
     };
   }
-
-  private seasonsFor(dateRange?: DateRange): number[] {
-    if (!dateRange) return [];
-    const { playoffYearOffset } = this.source.league;
-    const first = dateRange.from.getUTCFullYear() - playoffYearOffset;
-    const count = dateRange.to.getUTCFullYear() - playoffYearOffset - first + 1;
-    return count <= MAX_SEASONS_READ ? Array.from({ length: count }, (_, index) => first + index) : [];
-  }
 }
-
