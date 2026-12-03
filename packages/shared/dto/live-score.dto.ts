@@ -13,7 +13,7 @@
  */
 
 import { z } from 'zod';
-import { GameSideStatus, ProviderGameState } from '@poolmaster/shared/domain';
+import { GameSideStatus, PeriodKind, ProviderGameState } from '@poolmaster/shared/domain';
 
 // ============================================================================
 // Per-category update schemas
@@ -59,6 +59,19 @@ export const GolfRoundUpdateSchema = z.object({
 export type GolfRoundUpdate = z.infer<typeof GolfRoundUpdateSchema>;
 
 /**
+ * One period of a game as the feed reports it (#2476): a period of play, or an overtime numbered
+ * from 1, with the points each team the provider lists scored in it. A shoot-out is not a period
+ * here: it has its own fields.
+ */
+export const GamePeriodScoreUpdateSchema = z.object({
+  kind: z.enum([PeriodKind.REGULAR, PeriodKind.OVERTIME]),
+  periodNumber: z.number().int().min(1).describe('The period\'s number within its kind: the first quarter is REGULAR 1, the first overtime OVERTIME 1.'),
+  home: z.number().int().min(0).describe('The points the team the provider lists at home scored in the period.'),
+  away: z.number().int().min(0).describe('The points the team the provider lists away scored in the period.'),
+}).describe('One period of a game with both teams\' points in it.');
+export type GamePeriodScoreUpdate = z.infer<typeof GamePeriodScoreUpdateSchema>;
+
+/**
  * GAME — one head-to-head game as the provider reports it (#1496). Each side is the provider's
  * team id, resolved to the match's side through the team's provider mapping, so a provider that
  * lists the teams the other way round from the match still scores the right side.
@@ -78,6 +91,9 @@ export const GameScoreUpdateSchema = z.object({
     .describe('The home team\'s shoot-out score, for a game level after extra time and settled by a shoot-out (#1532); left out or null otherwise.'),
   awayShootoutScore: z.number().int().min(0).nullable().optional()
     .describe('The away team\'s shoot-out score, beside `homeShootoutScore`.'),
+  periodScores: z.array(GamePeriodScoreUpdateSchema).optional().describe(
+    'Each period the feed says is over, with both teams\' points in it (#2476), and the one in play only once the game is FINAL; left out where the feed sends no period scores. A FINAL game\'s periods are checked against its slot\'s period count and its total before they are written.',
+  ),
 }).describe('Head-to-head game update emitted by game adapters.');
 export type GameScoreUpdate = z.infer<typeof GameScoreUpdateSchema>;
 

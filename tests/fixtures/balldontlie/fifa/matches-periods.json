@@ -1,0 +1,181 @@
+{
+  "data": [
+    {
+      "id": 2601,
+      "match_number": 1,
+      "datetime": "2026-06-11T19:00:00.000Z",
+      "status": "completed",
+      "status_state": "final",
+      "clock_display": null,
+      "clock_seconds": null,
+      "season": {
+        "id": 3,
+        "year": 2026
+      },
+      "stage": {
+        "id": 11,
+        "name": "Group Stage",
+        "order": 1
+      },
+      "group": {
+        "id": 21,
+        "name": "A"
+      },
+      "stadium": null,
+      "home_team": {
+        "id": 15,
+        "name": "Mexico",
+        "abbreviation": "MEX",
+        "country_code": "MX",
+        "confederation": "CONCACAF"
+      },
+      "away_team": {
+        "id": 16,
+        "name": "Switzerland",
+        "abbreviation": "SUI",
+        "country_code": "CH",
+        "confederation": "UEFA"
+      },
+      "home_team_source": null,
+      "away_team_source": null,
+      "home_score": 2,
+      "away_score": 0,
+      "home_score_penalties": null,
+      "away_score_penalties": null,
+      "first_half_home_score": 1,
+      "first_half_away_score": 0,
+      "second_half_home_score": 1,
+      "second_half_away_score": 0,
+      "extra_time_home_score": null,
+      "extra_time_away_score": null,
+      "has_extra_time": false,
+      "has_penalty_shootout": false,
+      "round_number": null,
+      "round_name": null,
+      "home_formation": null,
+      "away_formation": null,
+      "referee": null,
+      "home_manager": null,
+      "away_manager": null
+    },
+    {
+      "id": 2690,
+      "match_number": 90,
+      "datetime": "2026-06-11T19:00:00.000Z",
+      "status": "completed",
+      "status_state": "final",
+      "clock_display": null,
+      "clock_seconds": null,
+      "season": {
+        "id": 3,
+        "year": 2026
+      },
+      "stage": {
+        "id": 11,
+        "name": "Group Stage",
+        "order": 1
+      },
+      "group": {
+        "id": 21,
+        "name": "A"
+      },
+      "stadium": null,
+      "home_team": {
+        "id": 15,
+        "name": "Mexico",
+        "abbreviation": "MEX",
+        "country_code": "MX",
+        "confederation": "CONCACAF"
+      },
+      "away_team": {
+        "id": 16,
+        "name": "Switzerland",
+        "abbreviation": "SUI",
+        "country_code": "CH",
+        "confederation": "UEFA"
+      },
+      "home_team_source": null,
+      "away_team_source": null,
+      "home_score": 2,
+      "away_score": 1,
+      "home_score_penalties": null,
+      "away_score_penalties": null,
+      "first_half_home_score": 1,
+      "first_half_away_score": 0,
+      "second_half_home_score": 0,
+      "second_half_away_score": 1,
+      "extra_time_home_score": 1,
+      "extra_time_away_score": 0,
+      "has_extra_time": true,
+      "has_penalty_shootout": false,
+      "round_number": null,
+      "round_name": null,
+      "home_formation": null,
+      "away_formation": null,
+      "referee": null,
+      "home_manager": null,
+      "away_manager": null
+    },
+    {
+      "id": 2602,
+      "match_number": 2,
+      "datetime": "2026-06-11T19:00:00.000Z",
+      "status": "in_progress",
+      "status_state": "in_progress",
+      "clock_display": null,
+      "clock_seconds": null,
+      "season": {
+        "id": 3,
+        "year": 2026
+      },
+      "stage": {
+        "id": 11,
+        "name": "Group Stage",
+        "order": 1
+      },
+      "group": {
+        "id": 21,
+        "name": "A"
+      },
+      "stadium": null,
+      "home_team": {
+        "id": 15,
+        "name": "Mexico",
+        "abbreviation": "MEX",
+        "country_code": "MX",
+        "confederation": "CONCACAF"
+      },
+      "away_team": {
+        "id": 16,
+        "name": "Switzerland",
+        "abbreviation": "SUI",
+        "country_code": "CH",
+        "confederation": "UEFA"
+      },
+      "home_team_source": null,
+      "away_team_source": null,
+      "home_score": 1,
+      "away_score": 0,
+      "home_score_penalties": null,
+      "away_score_penalties": null,
+      "first_half_home_score": 1,
+      "first_half_away_score": 0,
+      "second_half_home_score": 0,
+      "second_half_away_score": 0,
+      "extra_time_home_score": null,
+      "extra_time_away_score": null,
+      "has_extra_time": false,
+      "has_penalty_shootout": false,
+      "round_number": null,
+      "round_name": null,
+      "home_formation": null,
+      "away_formation": null,
+      "referee": null,
+      "home_manager": null,
+      "away_manager": null
+    }
+  ],
+  "meta": {
+    "per_page": 100
+  }
+}

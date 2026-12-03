@@ -278,9 +278,9 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
         };
       },
       // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
-      ncaab: (sport) => seasonSlateReader(new NcaaTournamentReader(this.client, NCAA_MEN, sport)),
+      ncaab: (sport) => seasonSlateReader(new NcaaTournamentReader(this.client, NCAA_MEN, sport, now)),
       // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
-      ncaaw: (sport) => seasonSlateReader(new NcaaTournamentReader(this.client, NCAA_WOMEN, sport)),
+      ncaaw: (sport) => seasonSlateReader(new NcaaTournamentReader(this.client, NCAA_WOMEN, sport, now)),
       // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
       nba: (sport, paths) => seasonSlateReader(new PlayoffsReader(nbaPlayoffsSource(this.client, paths), sport)),
       // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code

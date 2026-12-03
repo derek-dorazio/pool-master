@@ -16,9 +16,9 @@ export const BALLDONTLIE_PATHS = {
   // poolmaster-allow-league-name: the vendor's college football endpoints, under the provider league code
   ncaaf: { games: '/ncaaf/v1/games', teams: '/ncaaf/v1/teams', stats: '/ncaaf/v1/player_stats' },
   // poolmaster-allow-league-name: the vendor's men's college basketball endpoints, under the provider league code
-  ncaab: { bracket: '/ncaab/v1/bracket', teams: '/ncaab/v1/teams', stats: '/ncaab/v1/player_stats' },
+  ncaab: { bracket: '/ncaab/v1/bracket', teams: '/ncaab/v1/teams', games: '/ncaab/v1/games', stats: '/ncaab/v1/player_stats' },
   // poolmaster-allow-league-name: the vendor's women's college basketball endpoints, under the provider league code
-  ncaaw: { bracket: '/ncaaw/v1/bracket', teams: '/ncaaw/v1/teams', stats: '/ncaaw/v1/player_stats' },
+  ncaaw: { bracket: '/ncaaw/v1/bracket', teams: '/ncaaw/v1/teams', games: '/ncaaw/v1/games', stats: '/ncaaw/v1/player_stats' },
   // poolmaster-allow-league-name: the vendor's NBA endpoints, under the provider league code
   nba: { games: '/nba/v1/games', teams: '/nba/v1/teams', stats: '/nba/v1/stats' },
   // poolmaster-allow-league-name: the vendor's WNBA endpoints, under the provider league code

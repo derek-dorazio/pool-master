@@ -71,6 +71,18 @@ export const nflGameSchema = z.object({
   status_state: competitionStatusStateSchema,
   home_team_score: z.number().int().optional(),
   visitor_team_score: z.number().int().optional(),
+  // Each quarter's and the overtime's points (#2476). The document names no period in play, so a
+  // quarter is read only once the game is final; read as nullable, as the fantasy game document has them.
+  home_team_q1: z.number().int().nullable().optional(),
+  home_team_q2: z.number().int().nullable().optional(),
+  home_team_q3: z.number().int().nullable().optional(),
+  home_team_q4: z.number().int().nullable().optional(),
+  home_team_ot: z.number().int().nullable().optional(),
+  visitor_team_q1: z.number().int().nullable().optional(),
+  visitor_team_q2: z.number().int().nullable().optional(),
+  visitor_team_q3: z.number().int().nullable().optional(),
+  visitor_team_q4: z.number().int().nullable().optional(),
+  visitor_team_ot: z.number().int().nullable().optional(),
 });
 export type NflGame = z.infer<typeof nflGameSchema>;
 

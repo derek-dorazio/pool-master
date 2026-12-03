@@ -2,10 +2,11 @@ import { ProviderEventIdKind } from '@poolmaster/shared/domain';
 import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
-import { ncaabBracketListSchema, ncaaBracketListSchema, ncaaTeamListSchema, NCAA_MEN, NCAA_WOMEN, type NcaaBracketGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-contract';
+import { ncaabBracketListSchema, ncaabGameListSchema, ncaaBracketListSchema, ncaaTeamListSchema, ncaawGameListSchema, NCAA_MEN, NCAA_WOMEN, type NcaaBracketGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-contract';
 import {
   toNcaaFieldParticipants,
   toNcaaGameScoreUpdates,
+  toNcaaListedGameScoreUpdates,
   toNcaaScheduledGames,
   toNcaaTeamParticipant,
   toNcaaTournamentEvent,
@@ -192,5 +193,50 @@ describe('an NCAA men\'s tournament\'s games from the vendor\'s bracket (#1728)'
     expect(games.map((game) => game.slotPlace)).toEqual([post(1), post(1), ...Array.from({ length: 30 }, () => post(2))]);
     expect(toNcaaScheduledGames(firstFourPlayed)).toHaveLength(34);
     expect(toNcaaScheduledGames(womens2025).map((game) => game.slotPlace)).toEqual([post(0), post(1), post(1), post(6)]);
+  });
+});
+
+describe('NCAA basketball games list periods (#2476)', () => {
+  const mens = ncaabGameListSchema.parse(readBalldontlieFixture('ncaab', 'games-tournament-day-2027.json')).data;
+  const womens = ncaawGameListSchema.parse(readBalldontlieFixture('ncaaw', 'games-conference-tournament-2026.json')).data;
+
+  it('gives a men\'s final game its two halves, and each of two overtimes as its own overtime period, in the order played', () => {
+    const doubleOvertime = toNcaaListedGameScoreUpdates(NCAA_MEN, mens).find((game) => game.providerGameId === '7001001');
+    expect(doubleOvertime?.periodScores).toEqual([
+      { kind: 'REGULAR', periodNumber: 1, home: 35, away: 37 },
+      { kind: 'REGULAR', periodNumber: 2, home: 36, away: 34 },
+      { kind: 'OVERTIME', periodNumber: 1, home: 9, away: 9 },
+      { kind: 'OVERTIME', periodNumber: 2, home: 8, away: 5 },
+    ]);
+  });
+
+  it('gives a men\'s game in its second half only the first, though the feed sends the second half\'s points so far', () => {
+    expect(toNcaaListedGameScoreUpdates(NCAA_MEN, mens).find((game) => game.providerGameId === '401900102')?.periodScores)
+      .toEqual([{ kind: 'REGULAR', periodNumber: 1, home: 33, away: 36 }]);
+  });
+
+  it('gives a women\'s final game its four quarters and its one overtime from the per-overtime list', () => {
+    const [overtime] = toNcaaListedGameScoreUpdates(NCAA_WOMEN, womens);
+    expect(overtime.periodScores?.map((period) => [period.kind, period.periodNumber, period.home, period.away])).toEqual([
+      ['REGULAR', 1, 18, 17], ['REGULAR', 2, 16, 18], ['REGULAR', 3, 17, 16], ['REGULAR', 4, 15, 15], ['OVERTIME', 1, 12, 4],
+    ]);
+  });
+
+  it('gives a women\'s game its overtime total as overtime 1 where the feed lists no overtime one by one', () => {
+    const [game] = womens;
+    const [update] = toNcaaListedGameScoreUpdates(NCAA_WOMEN, [{ ...game, periods: { ...game.periods, overtime: [{ home: 12, away: 4 }] } }]);
+    expect(update.periodScores?.at(-1)).toEqual({ kind: 'OVERTIME', periodNumber: 1, home: 12, away: 4 });
+    expect(ncaawGameListSchema.parse({ data: [{ status_state: 'final', home_score_ot: 6, away_score_ot: 2, home_ot_scores: null, away_ot_scores: null }] }).data[0].periods.overtime)
+      .toEqual([{ home: 6, away: 2 }]);
+  });
+
+  it('gives a women\'s game in its third quarter only the first two', () => {
+    expect(toNcaaListedGameScoreUpdates(NCAA_WOMEN, womens)[1].periodScores?.map((period) => period.periodNumber)).toEqual([1, 2]);
+  });
+
+  it('leaves out a games list row whose state the vendor cannot classify, and names a row missing its id', () => {
+    const [game] = mens;
+    expect(toNcaaListedGameScoreUpdates(NCAA_MEN, [{ ...game, status_state: CompetitionStatusState.UNKNOWN }])).toEqual([]);
+    expect(() => toNcaaListedGameScoreUpdates(NCAA_MEN, [{ ...game, id: undefined }])).toThrow(BalldontlieContractError);
   });
 });

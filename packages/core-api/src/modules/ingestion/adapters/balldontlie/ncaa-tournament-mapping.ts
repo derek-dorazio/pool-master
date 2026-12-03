@@ -24,7 +24,8 @@ import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
 import { CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
-import type { NcaaBracketGame, NcaaBracketTeam, NcaaTeam, NcaaTournamentLeague } from './ncaa-tournament-contract';
+import type { NcaaBracketGame, NcaaBracketTeam, NcaaGame, NcaaTeam, NcaaTournamentLeague } from './ncaa-tournament-contract';
+import { feedPeriodScores } from './period-scores';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { teamConference } from './team-conference';
 import { participantFeedId } from './participant-feed-id';
@@ -111,24 +112,56 @@ export function toNcaaFieldParticipants(league: NcaaTournamentLeague, sport: Spo
 /**
  * Each bracket game's teams, state and score, for the GAME live-score category: every game, the
  * First Four's included, whose two teams are decided. A game whose state the vendor calls
- * `unknown` is left out.
+ * `unknown` is left out. A bracket game the games list also holds (by the `game_id` both name it
+ * by) is taken from that row instead, with the periods it says are over (#2476): the bracket names
+ * no period scores.
  */
-export function toNcaaGameScoreUpdates(league: NcaaTournamentLeague, games: readonly NcaaBracketGame[]): GameScoreUpdate[] {
+export function toNcaaGameScoreUpdates(league: NcaaTournamentLeague, games: readonly NcaaBracketGame[], listed: readonly NcaaGame[] = []): GameScoreUpdate[] {
   const path = league.paths.bracket;
+  const listedById = new Map(listed.flatMap((game) => (game.id === undefined ? [] : [[game.id, game] as const])));
   return games.flatMap((game) => {
     const home = decidedTeam(game.home_team);
     const away = decidedTeam(game.away_team);
     if (game.status_state === CompetitionStatusState.UNKNOWN || !home || !away) return [];
     required(game.round, path, gameName(game), 'round');
+    const gameId = required(game.game_id, path, 'a bracket game with both teams', 'game_id');
+    const row = listedById.get(gameId);
+    if (row !== undefined) return toNcaaListedGameScoreUpdates(league, [row]);
     const state = GAME_STATE_BY_STATUS[game.status_state];
     const started = hasStarted(state);
     return [{
-      providerGameId: String(required(game.game_id, path, 'a bracket game with both teams', 'game_id')),
+      providerGameId: String(gameId),
       homeTeamExternalId: participantFeedId(home.id),
       awayTeamExternalId: participantFeedId(away.id),
       state,
       homeScore: started ? home.score ?? null : null,
       awayScore: started ? away.score ?? null : null,
+    }];
+  });
+}
+
+const listedGameName = (game: NcaaGame) => `game ${game.id === undefined ? '(no id)' : String(game.id)}`;
+
+/**
+ * Each games list row's teams, state, score and the periods it says are over (#2476), for the GAME
+ * live-score category. A game whose state the vendor calls `unknown` is left out.
+ */
+export function toNcaaListedGameScoreUpdates(league: NcaaTournamentLeague, games: readonly NcaaGame[]): GameScoreUpdate[] {
+  const path = league.paths.games;
+  return games.flatMap((game) => {
+    if (game.status_state === CompetitionStatusState.UNKNOWN) return [];
+    const name = listedGameName(game);
+    const state = GAME_STATE_BY_STATUS[game.status_state];
+    const started = hasStarted(state);
+    return [{
+      providerGameId: String(required(game.id, path, name, 'id')),
+      homeTeamExternalId: participantFeedId(required(required(game.home_team, path, name, 'home_team').id, path, name, 'home_team.id')),
+      awayTeamExternalId: participantFeedId(required(required(game.visitor_team, path, name, 'visitor_team').id, path, name, 'visitor_team.id')),
+      ...(game.date ? { scheduledAt: new Date(game.date).toISOString() } : {}),
+      state,
+      homeScore: started ? game.home_score ?? null : null,
+      awayScore: started ? game.away_score ?? null : null,
+      ...feedPeriodScores({ state, currentPeriod: game.period, ...game.periods }),
     }];
   });
 }
