@@ -132,6 +132,22 @@ describe('knockout round points', () => {
     expect([1, 6].map((round) => knockoutRoundPoints(flat, round))).toEqual([10, 10]);
   });
 
+  it('keeps the largest bracket total the bounds allow within a stored score\'s int4: an eight-round, 256-team bracket at every maximum, each pick won by the worst seed', () => {
+    const rounds = 8;
+    const fieldSize = 2 ** rounds;
+    const largest = {
+      pointsPerWin: CONTEST_SCORING_BOUNDS.pointsPerWin.max,
+      roundMultiplier: CONTEST_SCORING_BOUNDS.roundMultiplier.max,
+      upsetBonusPerSeed: CONTEST_SCORING_BOUNDS.upsetBonusPerSeed.max,
+    };
+    // Round n has fieldSize / 2^n games; each correct pick scores its round's points plus the
+    // largest upset bonus a field of this size allows (the last seed beating the first).
+    const total = Array.from({ length: rounds }, (_, index) => index + 1).reduce((sum, round) => sum
+      + (fieldSize / 2 ** round) * (knockoutRoundPoints(largest, round) + largest.upsetBonusPerSeed * (fieldSize - 1)), 0);
+
+    expect(total).toBeLessThan(2 ** 31 - 1);
+  });
+
   it.each([
     ['no points for a win', { pointsPerWin: 0, roundMultiplier: 2, upsetBonusPerSeed: 0 }],
     ['a multiplier that shrinks the points', { pointsPerWin: 1, roundMultiplier: 0, upsetBonusPerSeed: 0 }],

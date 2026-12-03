@@ -115,7 +115,8 @@ export const CONTEST_SCORING_BOUNDS = {
   placePoints: { min: 0, max: 1000 },
   didNotFinishPoints: { min: 0, max: 1000 },
   pointsPerWin: { min: 1, max: 1000 },
-  roundMultiplier: { min: 1, max: 10 },
+  // 4 covers every real rule, and keeps the largest bracket total within a stored score's int4.
+  roundMultiplier: { min: 1, max: 4 },
   upsetBonusPerSeed: { min: 0, max: 100 },
 } as const satisfies Record<string, { min: number; max: number }>;
 

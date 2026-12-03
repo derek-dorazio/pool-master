@@ -155,7 +155,7 @@ BEGIN
         SELECT owner, 'round values ' || coalesce(config->>'roundValues', 'missing') || ' are not a series a first value and a whole-number ratio give'
         FROM "scoring_sources" s
         WHERE scoring_definition = 'KNOCKOUT_ROUND_POINTS'
-          AND (points_per_win IS NULL OR points_per_win < 1 OR round_multiplier IS NULL OR round_multiplier < 1
+          AND (points_per_win IS NULL OR points_per_win < 1 OR points_per_win > 1000 OR round_multiplier IS NULL OR round_multiplier < 1 OR round_multiplier > 4
             OR EXISTS (
                 SELECT 1 FROM jsonb_array_elements_text(s.config->'roundValues') WITH ORDINALITY v(value, n)
                 WHERE v.value::numeric <> s.points_per_win * power(s.round_multiplier::numeric, (v.n - 1)::numeric)))

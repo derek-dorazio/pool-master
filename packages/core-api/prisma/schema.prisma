@@ -458,9 +458,6 @@ enum PrismaTemplateCoverageMode {
   FROM_SLOT
 }
 
-/// What a contest's tiebreaker guess is of (#368, #2018): WINNING_SCORE_TO_PAR, the event winner's
-/// total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker Game. Mirrors
-/// the domain `TiebreakerKind`.
 /// How a contest scores its picks (#2018): one per scoring configuration; mirrors the domain
 /// `ScoringDefinition`. STROKES_TO_PAR_TOTAL, a golfer's total against par; FINISH_POSITION_POINTS,
 /// points by finishing place; KNOCKOUT_ROUND_POINTS, points for each knockout round a team wins (a
@@ -474,6 +471,9 @@ enum PrismaScoringDefinition {
   SQUARES_PERIOD_WIN
 }
 
+/// What a contest's tiebreaker guess is of (#368, #2018): WINNING_SCORE_TO_PAR, the event winner's
+/// total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker Game. Mirrors
+/// the domain `TiebreakerKind`.
 enum PrismaTiebreakerKind {
   WINNING_SCORE_TO_PAR
   GAME_TOTAL_POINTS
