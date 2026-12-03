@@ -66,6 +66,7 @@ export function seasonChampionOf(finalSlots: readonly FinalSlot[]): SeasonChampi
   if (finalSlots.length === 0) return { kind: 'NONE' };
   const [only] = finalSlots;
   if (finalSlots.length > 1 || only.matches.length !== 1) return { kind: 'UNDETERMINED', seasonSlotIds: finalSlots.map((slot) => slot.seasonSlotId) };
+  // poolmaster-allow-position: the FINAL's one Match, its count checked just above
   const winners = only.matches[0].sides.filter((side) => side.outcome === MatchSideOutcome.WON);
   const participantId = winners.length === 1 ? winners[0].participantId : null;
   return participantId === null

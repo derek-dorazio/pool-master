@@ -47,7 +47,6 @@ export class SeasonCompetitionStatusService {
         : await this.deps.statuses.findCompetitionIdsOfSeason(payload.sportLeagueSeasonId);
     let changedCount = 0;
     for (const id of ids) {
-      // poolmaster-allow-query-in-loop: a Season's competitions (a handful), each a guarded write of its own
       changedCount += (await this.refreshCompetition(id)).changedCount;
     }
     return { changedCount };
@@ -132,7 +131,6 @@ export class SeasonCompetitionStatusService {
   /** A competition whose champion is now decided, or that is not complete, leaves no FINAL of it undetermined. */
   private async resolveUndetermined(state: SeasonCompetitionStatusState): Promise<void> {
     for (const slot of state.finalSlots) {
-      // poolmaster-allow-query-in-loop: a competition's FINAL slots, one in all but a data error
       await this.deps.findings.resolveOfSeasonSlot({ kind: ProviderSyncFindingKind.CHAMPION_UNDETERMINED, seasonSlotId: slot.seasonSlotId });
     }
   }
