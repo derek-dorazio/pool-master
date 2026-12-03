@@ -27,7 +27,7 @@ import {
   type LeaderboardPickRow,
   type LeaderboardView,
 } from './contest-leaderboard';
-import { ContestStatus, eventSportDefinition, ScoringFamily, ContestType, SportEventStatus, sportVocabulary } from '@poolmaster/shared/domain';
+import { ContestStatus, BoardLayout, eventSportDefinition, ContestType, SportEventStatus, sportVocabulary } from '@poolmaster/shared/domain';
 import { BracketLeaderboard } from './bracket-leaderboard';
 import { PickEmLeaderboard } from './pick-em-leaderboard';
 import { SquaresLeaderboard } from './squares-pages';
@@ -365,8 +365,7 @@ export function ContestLeaderboardPage() {
   const statsRows = useOpenEntryRows(myEntryIds);
   // #1748 — a team-picks board describes each team's games, read from the shown event's bracket.
   const shownEventId = leaderboardQuery.data?.sportEventId ?? '';
-  const isTeamPicks = leaderboardQuery.data !== undefined
-    && eventSportDefinition(leaderboardQuery.data).scoringFamily === ScoringFamily.HEAD_TO_HEAD;
+  const isTeamPicks = leaderboardQuery.data?.boardLayout === BoardLayout.MATCHUPS;
   const gamesQuery = useLeaderboardEventGames(shownEventId, contestQuery.data?.status, isTeamPicks);
   const rounds = useEventRoundNames(shownEventId);
   const roundName = rounds.nameOfRound;

@@ -14,11 +14,6 @@ import type { F1DriverWithTeam, F1Event, F1Session, F1SessionResult } from './f1
 import { participantFeedId } from './participant-feed-id';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 
-export const F1_EVENTS_PATH = '/f1/v1/events';
-export const F1_SESSIONS_PATH = '/f1/v1/sessions';
-export const F1_SESSION_RESULTS_PATH = '/f1/v1/session_results';
-export const F1_DRIVER_STANDINGS_PATH = '/f1/v1/driver_standings';
-
 /**
  * Whether a weekend can be shown: it has a start, and a lifecycle the vendor can classify
  * (`unknown` "cannot be safely classified").

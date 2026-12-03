@@ -11,14 +11,13 @@ import type { ProviderParticipant, SportEvent, SportEventDetail } from '../../co
 import type { BalldontlieClient } from './balldontlie-client';
 import { ncaafGameListSchema, ncaafTeamListSchema, type NcaafGame } from './ncaaf-contract';
 import {
-  NCAAF_GAMES_PATH,
-  NCAAF_TEAMS_PATH,
   teamsOfGames,
   toCfpGameScoreUpdates,
   toNcaafScheduledGames,
   toNcaafSeasonEvent,
   toNcaafTeamParticipant,
 } from './ncaaf-mapping';
+import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -54,8 +53,8 @@ export class NcaafReader {
 
   /** Every college football team the vendor lists. */
   async teams(): Promise<ProviderParticipant[]> {
-    const page = await this.client.get(NCAAF_TEAMS_PATH, {}, ncaafTeamListSchema);
-    return page.data.map((team) => toNcaafTeamParticipant(this.sport, team, NCAAF_TEAMS_PATH));
+    const page = await this.client.get(BALLDONTLIE_PATHS.ncaaf.teams, {}, ncaafTeamListSchema);
+    return page.data.map((team) => toNcaafTeamParticipant(this.sport, team, BALLDONTLIE_PATHS.ncaaf.teams));
   }
 
   /**
@@ -65,12 +64,12 @@ export class NcaafReader {
   async liveScores(): Promise<LiveScoreResult> {
     const now = this.now();
     const dates = [now - MS_PER_DAY, now, now + MS_PER_DAY].map((moment) => calendarDate(new Date(moment)));
-    const games = await this.client.getAllPages(NCAAF_GAMES_PATH, { 'dates[]': dates }, ncaafGameListSchema);
+    const games = await this.client.getAllPages(BALLDONTLIE_PATHS.ncaaf.games, { 'dates[]': dates }, ncaafGameListSchema);
     return { category: 'GAME', games: toCfpGameScoreUpdates(games) };
   }
 
   /** The season's games, numbered by the year the season starts, as the vendor numbers them. */
   private gamesOf(season: number): Promise<NcaafGame[]> {
-    return this.client.getAllPages(NCAAF_GAMES_PATH, { 'seasons[]': [season] }, ncaafGameListSchema);
+    return this.client.getAllPages(BALLDONTLIE_PATHS.ncaaf.games, { 'seasons[]': [season] }, ncaafGameListSchema);
   }
 }

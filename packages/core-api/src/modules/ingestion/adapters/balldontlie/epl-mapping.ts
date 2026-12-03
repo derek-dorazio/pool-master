@@ -22,9 +22,7 @@ import { EPL_MATCHES_ENDPOINT, type SoccerMatch, type SoccerTeam } from './socce
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { participantFeedId } from './participant-feed-id';
 import { gameSlotCodeOf, slotPlaysOf } from './provider-slot-codes';
-
-export const EPL_MATCHES_PATH = EPL_MATCHES_ENDPOINT.path;
-export const EPL_TEAMS_PATH = '/epl/v2/teams';
+import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 
 /** A field the document leaves optional but without which a row cannot be used. */
 function required<Value>(value: Value | null | undefined, path: string, row: string, field: string): Value {
@@ -42,7 +40,7 @@ const matchName = (match: SoccerMatch) => `match ${match.id === undefined ? '(no
  * of our events (#2442): its matchweeks do.
  */
 export function toEplGamesEvent(sport: Sport, externalId: string, matches: readonly SoccerMatch[], placeName?: (match: SoccerMatch) => string): SportEvent {
-  const times = matches.map((match) => Date.parse(required(match.date, EPL_MATCHES_PATH, matchName(match), 'date')));
+  const times = matches.map((match) => Date.parse(required(match.date, BALLDONTLIE_PATHS.epl.games, matchName(match), 'date')));
   return {
     externalId,
     // A slot game league's events are read by the Season's slot codes (#2338): the id names its slate.
@@ -69,12 +67,12 @@ export function toEplSeasonEvents(sport: Sport, season: number, matches: readonl
 }
 
 export function toEplTeamParticipant(sport: Sport, team: SoccerTeam): ProviderParticipant {
-  const id = required(team.id, EPL_TEAMS_PATH, 'a team', 'id');
+  const id = required(team.id, BALLDONTLIE_PATHS.epl.teams, 'a team', 'id');
   return {
     externalId: participantFeedId(id),
     providerId: BALLDONTLIE_PROVIDER_ID,
     sport,
-    name: required(team.name, EPL_TEAMS_PATH, `team ${String(id)}`, 'name'),
+    name: required(team.name, BALLDONTLIE_PATHS.epl.teams, `team ${String(id)}`, 'name'),
     ...(team.abbreviation ? { abbreviation: team.abbreviation } : {}),
     metadata: {},
   };
@@ -89,9 +87,9 @@ export function toEplFieldParticipants(sport: Sport, matches: readonly SoccerMat
   const field = new Map<string, ProviderParticipant>();
   for (const match of matches) {
     for (const [side, teamId] of [['home_team_id', match.home_team_id], ['away_team_id', match.away_team_id]] as const) {
-      const id = required(teamId, EPL_MATCHES_PATH, matchName(match), side);
+      const id = required(teamId, BALLDONTLIE_PATHS.epl.games, matchName(match), side);
       const team = teamsById.get(id);
-      if (!team) throw new BalldontlieContractError(EPL_TEAMS_PATH, [`the season's teams do not list team ${String(id)} of ${matchName(match)}`]);
+      if (!team) throw new BalldontlieContractError(BALLDONTLIE_PATHS.epl.teams, [`the season's teams do not list team ${String(id)} of ${matchName(match)}`]);
       const participant = toEplTeamParticipant(sport, team);
       field.set(participant.externalId, participant);
     }
@@ -112,11 +110,11 @@ function slotCodeOf(match: SoccerMatch): { slotCode?: string } {
  */
 export function toEplScheduledGames(matches: readonly SoccerMatch[]): ProviderScheduledGame[] {
   return matches.map((match) => ({
-    games: [{ providerGameId: String(required(match.id, EPL_MATCHES_PATH, 'a match', 'id')), gameNumber: 1 }],
+    games: [{ providerGameId: String(required(match.id, BALLDONTLIE_PATHS.epl.games, 'a match', 'id')), gameNumber: 1 }],
     ...slotCodeOf(match),
-    homeTeamExternalId: participantFeedId(required(match.home_team_id, EPL_MATCHES_PATH, matchName(match), 'home_team_id')),
-    awayTeamExternalId: participantFeedId(required(match.away_team_id, EPL_MATCHES_PATH, matchName(match), 'away_team_id')),
-    scheduledAt: new Date(required(match.date, EPL_MATCHES_PATH, matchName(match), 'date')),
+    homeTeamExternalId: participantFeedId(required(match.home_team_id, BALLDONTLIE_PATHS.epl.games, matchName(match), 'home_team_id')),
+    awayTeamExternalId: participantFeedId(required(match.away_team_id, BALLDONTLIE_PATHS.epl.games, matchName(match), 'away_team_id')),
+    scheduledAt: new Date(required(match.date, BALLDONTLIE_PATHS.epl.games, matchName(match), 'date')),
   }));
 }
 
@@ -131,9 +129,9 @@ export function toEplGameScoreUpdates(matches: readonly SoccerMatch[]): GameScor
     // A final with no score is passed on as one, and skipped there.
     const started = hasStarted(state);
     return [{
-      providerGameId: String(required(match.id, EPL_MATCHES_PATH, 'a match', 'id')),
-      homeTeamExternalId: participantFeedId(required(match.home_team_id, EPL_MATCHES_PATH, matchName(match), 'home_team_id')),
-      awayTeamExternalId: participantFeedId(required(match.away_team_id, EPL_MATCHES_PATH, matchName(match), 'away_team_id')),
+      providerGameId: String(required(match.id, BALLDONTLIE_PATHS.epl.games, 'a match', 'id')),
+      homeTeamExternalId: participantFeedId(required(match.home_team_id, BALLDONTLIE_PATHS.epl.games, matchName(match), 'home_team_id')),
+      awayTeamExternalId: participantFeedId(required(match.away_team_id, BALLDONTLIE_PATHS.epl.games, matchName(match), 'away_team_id')),
       state,
       homeScore: started ? match.home_score ?? null : null,
       awayScore: started ? match.away_score ?? null : null,

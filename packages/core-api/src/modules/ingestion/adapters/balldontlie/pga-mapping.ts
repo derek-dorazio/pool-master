@@ -21,9 +21,9 @@ import {
   type PgaTournamentCompetitor,
   type PgaTournamentResult,
 } from './pga-contract';
+import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 
 export const BALLDONTLIE_PROVIDER_ID = 'balldontlie';
-
 
 /** Whether the feed calls the tournament final: every round is in, and its slot completes (#2013). */
 export function isTournamentFinal(tournament: PgaTournament): boolean {
@@ -52,7 +52,7 @@ function toUtcDate(date: string): Date {
 export function toSportEvent(tournament: PgaTournament, sport: Sport): SportEvent {
   if (tournament.status_state === PgaStatusState.UNKNOWN) {
     throw new BalldontlieContractError(
-      `/pga/v2/tournaments ${String(tournament.id)}`,
+      `${BALLDONTLIE_PATHS.pga.tournaments} ${String(tournament.id)}`,
       ['status_state is "unknown", which the vendor documents as not safely classifiable'],
     );
   }
@@ -155,7 +155,7 @@ export function toFieldParticipants(
   return competitors
     .filter((competitor) => competitor.type === PgaCompetitorType.PLAYER)
     .map((competitor) => {
-      const player = requirePlayer('/pga/v2/tournament_competitors', competitor.player, competitor.id);
+      const player = requirePlayer(BALLDONTLIE_PATHS.pga.competitors, competitor.player, competitor.id);
       // The competitor list states no status, so the row keeps the one it has (#2356).
       return toGolfer(player, sport, {
         ranking: owgrByPlayerId.get(player.id) ?? undefined,
@@ -168,7 +168,7 @@ export function toFieldParticipants(
 export function fieldPlayerIds(competitors: readonly PgaTournamentCompetitor[]): number[] {
   return competitors
     .filter((competitor) => competitor.type === PgaCompetitorType.PLAYER)
-    .map((competitor) => requirePlayer('/pga/v2/tournament_competitors', competitor.player, competitor.id).id);
+    .map((competitor) => requirePlayer(BALLDONTLIE_PATHS.pga.competitors, competitor.player, competitor.id).id);
 }
 
 /**
@@ -278,7 +278,7 @@ export function toGolfRoundUpdates(
   tournament: PgaTournament,
   results: readonly PgaTournamentResult[],
 ): GolfRoundUpdate[] {
-  const path = `/pga/v2/tournament_results ${String(tournament.id)}`;
+  const path = `${BALLDONTLIE_PATHS.pga.results} ${String(tournament.id)}`;
   const tournamentFinal = isTournamentFinal(tournament);
   return results.flatMap((result) => {
     if (result.competitor.type !== PgaCompetitorType.PLAYER) {

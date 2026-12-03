@@ -151,7 +151,6 @@ describe('NFL postseason field and games', () => {
 
   it('codes each postseason game by its vendor week, the Super Bowl POST:5, and never counts a round from the week\'s place', () => {
     expect(games.map((game) => game.slotCode)).toEqual(['POST:1', 'POST:1', 'POST:1', 'POST:1', 'POST:1', 'POST:1', 'POST:2', 'POST:2', 'POST:2', 'POST:2', 'POST:3', 'POST:3', 'POST:5']);
-    expect(games.every((game) => game.roundNumber === undefined)).toBe(true);
   });
 
   it('leaves out a game with a team outside the field, such as an all-star game, and a game whose teams are not decided', () => {

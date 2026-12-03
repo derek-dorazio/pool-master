@@ -823,7 +823,7 @@ describe('A root admin confirms a Season slot\'s games through the API, and the 
   ]);
   const put = (seasonSlotId: string | undefined, gameIds: readonly string[], viewer: TestUserResult) =>
     getApp().inject({ method: 'PUT', url: `/api/v1/events/season-slots/${seasonSlotId ?? ''}/games`, headers: viewer.headers, payload: { gameIds } });
-  const game = (id: string, home: string, away: string) => ({ games: [{ providerGameId: id, gameNumber: 1 }], roundNumber: 1, homeTeamExternalId: home, awayTeamExternalId: away, scheduledAt: new Date('2027-12-04T21:00:00Z') });
+  const game = (id: string, home: string, away: string) => ({ games: [{ providerGameId: id, gameNumber: 1 }], homeTeamExternalId: home, awayTeamExternalId: away, scheduledAt: new Date('2027-12-04T21:00:00Z') });
   const team = (externalId: string) => ({ externalId, providerId: SYNCED_PROVIDER_ID, sport: Sport.FOOTBALL, name: `Team ${externalId}`, status: SportEventParticipantStatus.ACTIVE, metadata: {} });
 
   it('lists the Season\'s feed games with no code, proposing those in the slot\'s window, confirms the one listed, and the events sync then the field sync hand the slot\'s event exactly that game', async () => {

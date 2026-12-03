@@ -26,14 +26,15 @@ import { BalldontlieContractError } from './balldontlie-client';
 import { CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
 import type { NcaaBracketGame, NcaaBracketTeam, NcaaTeam } from './ncaa-tournament-contract';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
+import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 import { teamConference } from './team-conference';
 import { participantFeedId } from './participant-feed-id';
 import { ProviderSeasonType, providerSlotCode, slotPlaysOf } from './provider-slot-codes';
 
-/** One of the vendor's NCAA basketball leagues and how its bracket numbers its rounds. */
+/** One of the vendor's NCAA basketball leagues: its endpoints and whether its bracket names regions. */
 export interface NcaaTournamentLeague {
-  /** The vendor's path segment (`/ncaab/v1/...`). */
-  key: 'ncaab' | 'ncaaw';
+  /** Its row of the vendor's endpoint table (#2442). */
+  paths: { bracket: string; teams: string };
   /**
    * Whether its bracket names each game's region (`region_id`, `region_label`). The men's does;
    * the women's document has no region, so its bracket's shape cannot be read (#1728).
@@ -42,17 +43,14 @@ export interface NcaaTournamentLeague {
 }
 
 export const NCAA_MEN: NcaaTournamentLeague = {
-  key: 'ncaab',
+  paths: BALLDONTLIE_PATHS.ncaab,
   bracketRegions: true,
 };
 
 export const NCAA_WOMEN: NcaaTournamentLeague = {
-  key: 'ncaaw',
+  paths: BALLDONTLIE_PATHS.ncaaw,
   bracketRegions: false,
 };
-
-export const bracketPathOf = (league: NcaaTournamentLeague) => `/${league.key}/v1/bracket`;
-export const teamsPathOf = (league: NcaaTournamentLeague) => `/${league.key}/v1/teams`;
 
 /** A field the document leaves optional but without which a row cannot be used. */
 function required<Value>(value: Value | null | undefined, path: string, row: string, field: string): Value {
@@ -70,7 +68,7 @@ const gameName = (game: NcaaBracketGame) => `bracket game ${game.game_id === und
 export function toNcaaTournamentEvent(league: NcaaTournamentLeague, sport: Sport, providerSeasonId: string, games: readonly NcaaBracketGame[]): SportEvent {
   const times = games.flatMap((game) => (game.date ? [Date.parse(game.date)] : []));
   if (times.length === 0) {
-    throw new BalldontlieContractError(bracketPathOf(league), [`the ${providerSeasonId} bracket has no game with a date`]);
+    throw new BalldontlieContractError(league.paths.bracket, [`the ${providerSeasonId} bracket has no game with a date`]);
   }
   return {
     externalId: providerSeasonId,
@@ -87,7 +85,7 @@ export function toNcaaTournamentEvent(league: NcaaTournamentLeague, sport: Sport
 }
 
 export function toNcaaTeamParticipant(league: NcaaTournamentLeague, sport: Sport, team: NcaaTeam): ProviderParticipant {
-  const path = teamsPathOf(league);
+  const path = league.paths.teams;
   const id = required(team.id, path, 'a team', 'id');
   return {
     externalId: participantFeedId(id),
@@ -122,7 +120,7 @@ export function toNcaaFieldParticipants(league: NcaaTournamentLeague, sport: Spo
         externalId,
         providerId: BALLDONTLIE_PROVIDER_ID,
         sport,
-        name: team.full_name ?? required(team.name, bracketPathOf(league), `a team of ${gameName(game)}`, 'name'),
+        name: team.full_name ?? required(team.name, league.paths.bracket, `a team of ${gameName(game)}`, 'name'),
         ...(Number.isInteger(seed) && { seed }),
         metadata: {},
       });
@@ -137,7 +135,7 @@ export function toNcaaFieldParticipants(league: NcaaTournamentLeague, sport: Spo
  * `unknown` is left out.
  */
 export function toNcaaGameScoreUpdates(league: NcaaTournamentLeague, games: readonly NcaaBracketGame[]): GameScoreUpdate[] {
-  const path = bracketPathOf(league);
+  const path = league.paths.bracket;
   return games.flatMap((game) => {
     const home = decidedTeam(game.home_team);
     const away = decidedTeam(game.away_team);

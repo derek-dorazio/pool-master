@@ -15,8 +15,6 @@ import type { Sport } from '@poolmaster/shared/domain';
 import type { ProviderParticipant, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { BalldontlieClient } from './balldontlie-client';
 import {
-  EPL_MATCHES_PATH,
-  EPL_TEAMS_PATH,
   toEplFieldParticipants,
   toEplGamesEvent,
   toEplSeasonEvents,
@@ -24,6 +22,7 @@ import {
   toEplTeamParticipant,
 } from './epl-mapping';
 import { soccerMatchListSchema, soccerTeamListSchema, type SoccerMatch } from './soccer-contract';
+import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 
 export class EplReader {
   /** `sport` is the league's Provider league row's (#2442). */
@@ -39,7 +38,7 @@ export class EplReader {
    * season's teams list. The event keeps the id it was asked by.
    */
   async slotDetails(eventId: string, season: number, matches: readonly SoccerMatch[]): Promise<SportEventDetail> {
-    const teams = await this.client.get(EPL_TEAMS_PATH, { season }, soccerTeamListSchema);
+    const teams = await this.client.get(BALLDONTLIE_PATHS.epl.teams, { season }, soccerTeamListSchema);
     return { ...toEplGamesEvent(this.sport, eventId, matches), participants: toEplFieldParticipants(this.sport, matches, teams.data), games: toEplScheduledGames(matches) };
   }
 
@@ -48,11 +47,11 @@ export class EplReader {
    * so nothing here works out a season from today's date (#2025).
    */
   async teams(): Promise<ProviderParticipant[]> {
-    const page = await this.client.get(EPL_TEAMS_PATH, {}, soccerTeamListSchema);
+    const page = await this.client.get(BALLDONTLIE_PATHS.epl.teams, {}, soccerTeamListSchema);
     return page.data.map((team) => toEplTeamParticipant(this.sport, team));
   }
 
   private matchesOf(season: number): Promise<SoccerMatch[]> {
-    return this.client.getAllPages(EPL_MATCHES_PATH, { season }, soccerMatchListSchema);
+    return this.client.getAllPages(BALLDONTLIE_PATHS.epl.games, { season }, soccerMatchListSchema);
   }
 }

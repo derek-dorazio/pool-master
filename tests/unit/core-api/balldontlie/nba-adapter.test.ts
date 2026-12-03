@@ -170,13 +170,13 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
       expect(detail?.participants).toHaveLength(4);
     });
 
-    it('gives a playoffs under way each series as a game with no round, Game 1\'s home team at home, with no bracket and no standings read', async () => {
+    it('gives a playoffs under way each series as a game naming no place (its match is the stored one its teams hold), Game 1\'s home team at home, with no bracket and no standings read', async () => {
       const harness = setup();
       restore = harness.restore;
 
       const detail = await harness.adapter.getEventDetails('2025', feedScope('nba', '2025'));
 
-      expect(detail?.games?.map((game) => [game.roundNumber, game.homeTeamExternalId, game.awayTeamExternalId])).toEqual([
+      expect(detail?.games?.map((game) => [game.slotCode, game.homeTeamExternalId, game.awayTeamExternalId])).toEqual([
         [undefined, '20', '6'],
         [undefined, '8', '10'],
       ]);

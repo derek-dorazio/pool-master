@@ -11,8 +11,6 @@ import type { ProviderParticipant, SportEvent, SportEventDetail } from '../../co
 import type { BalldontlieClient } from './balldontlie-client';
 import { ncaabBracketListSchema, ncaaBracketListSchema, ncaaTeamListSchema, type NcaaBracketGame } from './ncaa-tournament-contract';
 import {
-  bracketPathOf,
-  teamsPathOf,
   toNcaaFieldParticipants,
   toNcaaGameScoreUpdates,
   toNcaaScheduledGames,
@@ -52,7 +50,7 @@ export class NcaaTournamentReader {
 
   /** Every Division I team in the league. */
   async teams(): Promise<ProviderParticipant[]> {
-    const page = await this.client.get(teamsPathOf(this.league), {}, ncaaTeamListSchema);
+    const page = await this.client.get(this.league.paths.teams, {}, ncaaTeamListSchema);
     return page.data.map((team) => toNcaaTeamParticipant(this.league, this.sport, team));
   }
 
@@ -64,6 +62,6 @@ export class NcaaTournamentReader {
 
   private bracketOf(season: number): Promise<NcaaBracketGame[]> {
     // The men's bracket names each game's region; the women's document has none to read.
-    return this.client.getAllPages(bracketPathOf(this.league), { season }, this.league.bracketRegions ? ncaabBracketListSchema : ncaaBracketListSchema);
+    return this.client.getAllPages(this.league.paths.bracket, { season }, this.league.bracketRegions ? ncaabBracketListSchema : ncaaBracketListSchema);
   }
 }

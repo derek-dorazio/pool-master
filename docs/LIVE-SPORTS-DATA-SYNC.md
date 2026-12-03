@@ -293,7 +293,9 @@ schedule (`GET`/`PUT /api/v1/events/season-slots/{seasonSlotId}/games`), choosin
 Season's feed games with no code, read from the provider at that moment; the slot's window only
 proposes games (`proposed`). Until then a game is unplaced, under the Season's `GAMES_UNPLACED`
 finding. The next events sync (or Sync now) places exactly the confirmed games, which give the slot
-its dates and confirm its tentative window, and never moves one: a confirmed game whose teams a
+its dates and confirm its tentative window, and never moves one. The event's game sync puts each in
+the round of the slot it is confirmed on (#2442); the feed's game carries no round of its own, and a
+game confirmed nowhere is not loaded: a confirmed game whose teams a
 playoff slot's window then seats stays where it was confirmed and raises a
 `GAME_PLACEMENT_CONFLICT` WARNING naming the game, for the root admin to move it by hand. A
 confirmed game whose teams are not both in the slot's conference is unplaced. A slot's games are

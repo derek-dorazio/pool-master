@@ -85,7 +85,9 @@ no seed, so a sport seeded by odds needs only its odds before pricing.
 4. **Results source.** A new provider follows `rules/architecture-rules.md` §3 *Provider and
    Adapter Registry Discipline*. A new BALLDONTLIE league's code also goes into `LEAGUE_CODES` in
    `scripts/check-balldontlie-league-names.mjs`, in the same PR as its `provider_league` row, or
-   that scanner cannot see the league's name in the adapter.
+   that scanner cannot see the league's name in the adapter. Its endpoint paths are one row of
+   `BALLDONTLIE_PATHS` (`balldontlie-endpoints.ts`), under its code; no other adapter file
+   spells a path.
 5. **Vocabulary.** Check `rules/domain-model-concepts.md` §2 *Vocabulary* so product terms
    keep their meaning.
 

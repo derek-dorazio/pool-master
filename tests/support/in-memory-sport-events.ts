@@ -184,6 +184,8 @@ export class InMemorySportEvents {
   neutralSiteSlots = new Set<string>();
   /** Each event's feed scope, as a test sets it: its Season's provider id and each slot's code (#2341). */
   feedScopes = new Map<string, ProviderEventScope>();
+  /** The games confirmed on each event's slots (#2349), by event id: `findPlacedGames`. */
+  placedGames = new Map<string, Array<{ seasonSlotId: string; providerGameId: string }>>();
   /**
    * Each Season's events open or live contests cover, by its id, as a test sets them (#2431):
    * contest coverage is Postgres's, tested in the repository test.
@@ -696,6 +698,7 @@ export class InMemorySportEvents {
       },
       // No event here is read by its slots' codes: the feed scope is the repository's, tested on Postgres.
       findFeedScope: async (sportEventId) => this.feedScopes.get(sportEventId) ?? null,
+      findPlacedGames: async (sportEventId) => this.placedGames.get(sportEventId) ?? [],
       findCoveredAtProvider: async ({ sportLeagueSeasonId }) => this.coveredAtProvider.get(sportLeagueSeasonId) ?? [],
       findFieldFeedIds: async (providerId, sportLeagueId, ids) => {
         const provider = TEST_PROVIDER_ROWS[requireProviderCodeOfSourceId(providerId)].id;
