@@ -89,7 +89,8 @@ no seed, so a sport seeded by odds needs only its odds before pricing.
    `scripts/check-balldontlie-league-names.mjs`, in the same PR as its `provider_league` row, or
    that scanner cannot see the league's name in the adapter. Its endpoint paths are one row of
    `BALLDONTLIE_PATHS` (`balldontlie-endpoints.ts`), under its code; no other adapter file
-   spells a path.
+   spells a path, and the adapter hands the league's reader that row, so its reader and mapping
+   never name the code.
 5. **Vocabulary.** Check `rules/domain-model-concepts.md` §2 *Vocabulary* so product terms
    keep their meaning.
 

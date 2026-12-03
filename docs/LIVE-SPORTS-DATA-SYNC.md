@@ -916,8 +916,11 @@ A new league usually touches only these:
    own event id (`EVENT`), never an id built from the league's code; a raw participant id, events stamped with the league's `providerLeagueCode`, states through `competition-status.ts`.
 4. **Reader**: reads through `BalldontlieClient` only (its call policy's pacing and retries, payload capture). A series
    league supplies a `PlayoffsSource` instead.
-5. **Adapter routing**: the league's reader in the `leagues` map, keyed by its code; no branch.
-   `check-balldontlie-league-names.mjs` fails a new league or sport name in an adapter file.
+5. **Adapter routing**: the league's reader in the adapter's `readers` record, keyed by its code;
+   no branch. The adapter hands each reader its own row of `BALLDONTLIE_PATHS`, so a reader or
+   mapping declares only the endpoints it reads and never names a league code.
+   `check-balldontlie-league-names.mjs` fails any league or sport name in an adapter file outside
+   the contracts and the endpoint table; it has no baseline.
 6. **Migration**: the `provider_league` row (code, sport, webhook event set, `quiet_after_minutes`,
    `typical_game_minutes`) and the sport league's mapping to it; `round_series_lengths` for a
    series league.

@@ -16,22 +16,18 @@
  *   `seriesLength`, or a constant whose name holds `ROUNDS` (an enum member read through its enum,
  *   `ProviderWebhookEventSet.GOLF_ROUNDS`, is not one).
  *
- * Each file's count is compared with `scripts/balldontlie-league-name-baseline.json`, the per-league
- * files still waiting to fold into the one path. It fails both ways, like the text-style check: a
- * file over its baseline has a new league name, and one under it has been cleaned up, so its entry
- * comes down in the same PR (`--update` only lowers entries and drops those that reach 0).
+ * There is no baseline: the per-league files folded into the one path (10h.4c.2, #2442), each reader
+ * handed its league's row of the endpoint table, so any count in any file fails.
  *
  * A line that legitimately names one, such as a row of the one table keyed by the provider's league
  * code that holds the vendor's endpoint paths, takes `// poolmaster-allow-league-name: <reason>` on
  * the line itself or the line before. Comment lines are exempt.
  */
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { compareWithBaseline, ratchetBaseline } from './check-text-styles.mjs';
 
-export const BASELINE_FILE = 'scripts/balldontlie-league-name-baseline.json';
 const ADAPTER_DIR = 'packages/core-api/src/modules/ingestion/adapters/balldontlie';
 
 /**
@@ -77,23 +73,11 @@ function main() {
     const count = countLeagueNames(readFileSync(join(repoRoot, path), 'utf8'));
     if (count > 0) counts[path] = count;
   }
-  const baseline = JSON.parse(readFileSync(join(repoRoot, BASELINE_FILE), 'utf8'));
-  const update = process.argv.includes('--update');
-  if (update) {
-    const lowered = ratchetBaseline(counts, baseline);
-    writeFileSync(join(repoRoot, BASELINE_FILE), `${JSON.stringify(lowered, null, 2)}\n`);
-    console.log(`Lowered ${BASELINE_FILE}: ${Object.keys(lowered).length} files.`);
+  for (const [path, count] of Object.entries(counts)) {
+    console.error(`${path} names a league or sport, or holds a round count, ${count} time(s). Read it from the model (rules/workflow-rules.md §1 *One global solution, never one sport's*): a reader is handed its league's row of the endpoint table; a vendor endpoint path in the one table keyed by league code takes "// poolmaster-allow-league-name: <reason>".`);
   }
-  const { over, under } = compareWithBaseline(counts, update ? ratchetBaseline(counts, baseline) : baseline);
-  for (const { path, count, allowed } of over) {
-    console.error(`${path} names a league or sport, or holds a round count, ${count} time(s) (baseline ${allowed}). Read it from the model (rules/workflow-rules.md §1 *One global solution, never one sport's*); a vendor endpoint path in the one table keyed by league code takes "// poolmaster-allow-league-name: <reason>".`);
-  }
-  for (const { path, count, allowed } of under) {
-    console.error(`${path} now names a league or sport ${count} time(s) (baseline ${allowed}). Lower its entry: run node scripts/check-balldontlie-league-names.mjs --update.`);
-  }
-  if (over.length > 0 || under.length > 0) process.exit(1);
-  const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
-  console.log(`BALLDONTLIE league names match the baseline: ${total} in ${Object.keys(counts).length} files.`);
+  if (Object.keys(counts).length > 0) process.exit(1);
+  console.log('No BALLDONTLIE adapter file names a league or sport, or holds a round count.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

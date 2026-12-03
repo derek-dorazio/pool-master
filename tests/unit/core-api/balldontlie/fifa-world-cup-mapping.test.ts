@@ -17,6 +17,7 @@ import {
 import { gamePlaceOf } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/provider-slot-places';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
 import { post } from '../../../support/provider-places';
+import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 
 const matchesIn = (file: string): FifaMatch[] => fifaMatchListSchema.parse(readBalldontlieFixture('fifa', file)).data;
 const edition2022 = matchesIn('matches-2022.json');
@@ -141,12 +142,12 @@ describe('a World Cup edition\'s group standings as seeds (10h.3a)', () => {
     expect(toWorldCupPlayoffSeeds([
       { team: { id: 15 }, group: { name: 'A' }, position: 1 },
       { team: { id: 16 }, group: { name: 'A' }, position: 3 },
-    ])).toEqual([{ externalId: '15', seed: 1, groupValue: 'A' }, { externalId: '16', seed: 3, groupValue: 'A' }]);
+    ], BALLDONTLIE_PATHS.worldcup.standings)).toEqual([{ externalId: '15', seed: 1, groupValue: 'A' }, { externalId: '16', seed: 3, groupValue: 'A' }]);
   });
 
   it('refuses a standing with no team, no position or no group name', () => {
-    expect(() => toWorldCupPlayoffSeeds([{ group: { name: 'A' }, position: 1 }])).toThrow('a standing has no team id');
-    expect(() => toWorldCupPlayoffSeeds([{ team: { id: 15 }, group: { name: 'A' } }])).toThrow('team 15\'s standing has no position');
-    expect(() => toWorldCupPlayoffSeeds([{ team: { id: 15 }, group: {}, position: 1 }])).toThrow('team 15\'s standing has no group name');
+    expect(() => toWorldCupPlayoffSeeds([{ group: { name: 'A' }, position: 1 }], BALLDONTLIE_PATHS.worldcup.standings)).toThrow('a standing has no team id');
+    expect(() => toWorldCupPlayoffSeeds([{ team: { id: 15 }, group: { name: 'A' } }], BALLDONTLIE_PATHS.worldcup.standings)).toThrow('team 15\'s standing has no position');
+    expect(() => toWorldCupPlayoffSeeds([{ team: { id: 15 }, group: {}, position: 1 }], BALLDONTLIE_PATHS.worldcup.standings)).toThrow('team 15\'s standing has no group name');
   });
 });

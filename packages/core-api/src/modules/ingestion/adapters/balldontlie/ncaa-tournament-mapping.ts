@@ -24,34 +24,13 @@ import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
 import { CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
-import type { NcaaBracketGame, NcaaBracketTeam, NcaaTeam } from './ncaa-tournament-contract';
+import type { NcaaBracketGame, NcaaBracketTeam, NcaaTeam, NcaaTournamentLeague } from './ncaa-tournament-contract';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
-import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 import { teamConference } from './team-conference';
 import { participantFeedId } from './participant-feed-id';
 import { slotPlaysOf } from './provider-slot-places';
 
 /** One of the vendor's NCAA basketball leagues: its endpoints and whether its bracket names regions. */
-export interface NcaaTournamentLeague {
-  /** Its row of the vendor's endpoint table (#2442). */
-  paths: { bracket: string; teams: string };
-  /**
-   * Whether its bracket names each game's region (`region_id`, `region_label`). The men's does;
-   * the women's document has no region, so its bracket's shape cannot be read (#1728).
-   */
-  bracketRegions: boolean;
-}
-
-export const NCAA_MEN: NcaaTournamentLeague = {
-  paths: BALLDONTLIE_PATHS.ncaab,
-  bracketRegions: true,
-};
-
-export const NCAA_WOMEN: NcaaTournamentLeague = {
-  paths: BALLDONTLIE_PATHS.ncaaw,
-  bracketRegions: false,
-};
-
 /** A field the document leaves optional but without which a row cannot be used. */
 function required<Value>(value: Value | null | undefined, path: string, row: string, field: string): Value {
   if (value === undefined || value === null) {
