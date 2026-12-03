@@ -18,11 +18,17 @@ import {
   toNcaaTournamentEvent,
 } from './ncaa-tournament-mapping';
 
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/** A `format: date` query value: the UTC calendar date. */
+const calendarDate = (moment: Date) => moment.toISOString().slice(0, 10);
+
 export class NcaaTournamentReader {
   constructor(
     private readonly client: BalldontlieClient,
     private readonly league: NcaaTournamentLeague,
     private readonly sport: Sport,
+    private readonly now: () => number,
   ) {}
 
   /**
@@ -53,10 +59,19 @@ export class NcaaTournamentReader {
     return page.data.map((team) => toNcaaTeamParticipant(this.league, this.sport, team));
   }
 
-  /** Every bracket game with its teams decided, with its state and score. */
+  /**
+   * Every bracket game with its teams decided, with its state and score; those of yesterday, today
+   * and tomorrow (UTC), the ones that can be live now, from the games list, which also says which
+   * of their periods are over (#2476).
+   */
   async liveScores(season: number): Promise<LiveScoreResult> {
-    const games = await this.bracketOf(season);
-    return { category: 'GAME', games: toNcaaGameScoreUpdates(this.league, games) };
+    const now = this.now();
+    const dates = [now - MS_PER_DAY, now, now + MS_PER_DAY].map((moment) => calendarDate(new Date(moment)));
+    const [games, listed] = await Promise.all([
+      this.bracketOf(season),
+      this.client.getAllPages(this.league.paths.games, { 'dates[]': dates }, this.league.gameListSchema),
+    ]);
+    return { category: 'GAME', games: toNcaaGameScoreUpdates(this.league, games, listed) };
   }
 
   private bracketOf(season: number): Promise<NcaaBracketGame[]> {

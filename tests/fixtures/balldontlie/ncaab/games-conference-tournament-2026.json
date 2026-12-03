@@ -1,0 +1,109 @@
+{
+  "data": [
+    {
+      "id": 9001101,
+      "date": "2026-03-12T16:00:00.000Z",
+      "season": 2025,
+      "postseason": false,
+      "status": "Final",
+      "status_state": "final",
+      "period": 2,
+      "period_detail": "Final",
+      "home_team": {
+        "id": 3101,
+        "conference_id": 4,
+        "name": "Huskies",
+        "full_name": "UConn Huskies",
+        "college": "UConn",
+        "abbreviation": "CONN"
+      },
+      "visitor_team": {
+        "id": 3102,
+        "conference_id": 4,
+        "name": "Blue Demons",
+        "full_name": "DePaul Blue Demons",
+        "college": "DePaul",
+        "abbreviation": "DEP"
+      },
+      "home_score": 81,
+      "away_score": 62,
+      "home_score_h1": 40,
+      "away_score_h1": 30,
+      "home_score_h2": 41,
+      "away_score_h2": 32,
+      "home_ot_scores": null,
+      "away_ot_scores": null
+    },
+    {
+      "id": 9001102,
+      "date": "2026-03-13T23:30:00.000Z",
+      "season": 2025,
+      "postseason": false,
+      "status": "2nd Half",
+      "status_state": "in_progress",
+      "period": 2,
+      "period_detail": "12:04 - 2nd",
+      "home_team": {
+        "id": 3103,
+        "conference_id": 4,
+        "name": "Red Storm",
+        "full_name": "St. John's Red Storm",
+        "college": "St. John's",
+        "abbreviation": "SJU"
+      },
+      "visitor_team": {
+        "id": 3104,
+        "conference_id": 4,
+        "name": "Bluejays",
+        "full_name": "Creighton Bluejays",
+        "college": "Creighton",
+        "abbreviation": "CREI"
+      },
+      "home_score": 44,
+      "away_score": 41,
+      "home_score_h1": 35,
+      "away_score_h1": 33,
+      "home_score_h2": 9,
+      "away_score_h2": 8,
+      "home_ot_scores": null,
+      "away_ot_scores": null
+    },
+    {
+      "id": 9001103,
+      "date": "2026-03-14T23:30:00.000Z",
+      "season": 2025,
+      "postseason": false,
+      "status": "3/14 - 6:30 PM EDT",
+      "status_state": "scheduled",
+      "period": 0,
+      "period_detail": null,
+      "home_team": {
+        "id": 3101,
+        "conference_id": 4,
+        "name": "Huskies",
+        "full_name": "UConn Huskies",
+        "college": "UConn",
+        "abbreviation": "CONN"
+      },
+      "visitor_team": {
+        "id": 3103,
+        "conference_id": 4,
+        "name": "Red Storm",
+        "full_name": "St. John's Red Storm",
+        "college": "St. John's",
+        "abbreviation": "SJU"
+      },
+      "home_score": 0,
+      "away_score": 0,
+      "home_score_h1": null,
+      "away_score_h1": null,
+      "home_score_h2": null,
+      "away_score_h2": null,
+      "home_ot_scores": null,
+      "away_ot_scores": null
+    }
+  ],
+  "meta": {
+    "per_page": 100
+  }
+}

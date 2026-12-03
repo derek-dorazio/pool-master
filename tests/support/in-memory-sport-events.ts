@@ -1158,6 +1158,10 @@ export class InMemorySportEvents {
       externalId: this.gameMappings.find((mapping) => mapping.sportEventRoundMatchGameId === game.id && mapping.providerCode === providerCode)?.externalId ?? null,
     });
     return {
+      // In memory a Provider is named by its code alone, which stands for its id.
+      findProviderIdsOfGame: async (gameId) => this.gameMappings
+        .filter((mapping) => mapping.sportEventRoundMatchGameId === gameId)
+        .map((mapping) => ({ providerId: mapping.providerCode, externalId: mapping.externalId })),
       findBySportEvent: async (sportEventId, providerCode) => this.gameRows
         .filter((game) => game.sportEventId === sportEventId)
         .sort((left, right) => left.sportEventRoundMatchId.localeCompare(right.sportEventRoundMatchId) || left.gameNumber - right.gameNumber)

@@ -1665,6 +1665,16 @@ export const ProviderSyncFindingKind = {
    * team list, or no longer lists a player on it.
    */
   ROSTER_TEAM_NOT_IN_SEASON: 'ROSTER_TEAM_NOT_IN_SEASON',
+  /**
+   * A final game whose periods the feed sends do not fit it (#2476): their count of periods of play
+   * is not its slot's, or its periods do not add up to its final score. The game's score is
+   * written; its periods are not, and any written while it was played are cleared, so a squares
+   * contest on it waits rather than settling on a wrong box. WARNING, one per game. Raised by the
+   * scores sync. Subject: league, event, Provider and the provider's game id. A later sync whose
+   * periods fit writes them and resolves it. A root admin who enters the periods by hand (the
+   * one-off remediation ADR 0013 allows) waives it, and the waived finding keeps their entry.
+   */
+  PERIOD_SCORES_DISAGREE: 'PERIOD_SCORES_DISAGREE',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');

@@ -192,7 +192,7 @@ export class ProviderGameSlateService {
       }
     }
     if (mapped.length === 0) return;
-    await this.deps.games.applySync({ providerCode, created, mapped, moved: [], scores: [] });
+    await this.deps.games.applySync({ providerCode, created, mapped, moved: [], scores: [], periods: [] });
     this.deps.logger?.info({ sportEventId: event.id, providerId: input.providerId, mapped: mapped.length, created: created.length }, 'Mapped a synced event\'s provider games to its Games');
   }
 

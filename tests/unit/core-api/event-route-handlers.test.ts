@@ -136,6 +136,7 @@ function fakes() {
     matchResults: {
       recordResult: fn([]), recordPeriodScore: fn([]), cancelMatch: fn([]),
     },
+    periodEntries: { record: fn([]) },
     bracket: {
       listBracket: fn([]),
       loadBracket: fn([]),
@@ -495,13 +496,14 @@ describe('bracket', () => {
 
     for (const [handler, request] of [
       [handlers.recordEventMatchResult, stubRequest({ params: matchParams, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: 70, awayScore: 65 }) })],
-      [handlers.recordEventMatchPeriodScore, stubRequest({ params: periodParams, body: periodBody({ homeScore: 7, awayScore: 3 }) })],
+      [handlers.recordEventMatchPeriodScore, stubRequest({ params: periodParams, body: periodBody({ homeScore: 7, awayScore: 3 }), authUser: admin })],
       [handlers.cancelEventMatch, stubRequest({ params: matchParams })],
     ] as const) {
       expect((await callHandler(handler, request)).body).toEqual({ matches: [] });
     }
-    // The request's sides reach the service as they are.
-    expect(services.matchResults.recordPeriodScore).toHaveBeenCalledWith(EVENT_ID, place, 2, homeAwayPeriod({ homeScore: 7, awayScore: 3 }));
+    // The request's sides reach the period entry as they are, in the root admin's name: on a synced
+    // event it is the one-off remediation that holds the Game's periods from the feed (#2476).
+    expect(services.periodEntries.record).toHaveBeenCalledWith(EVENT_ID, place, 2, homeAwayPeriod({ homeScore: 7, awayScore: 3 }), admin.userId);
     expect(services.matchResults.recordResult).toHaveBeenCalledWith(EVENT_ID, place, resultBody({ winnerSide: MatchSide.HOME, homeScore: 70, awayScore: 65 }));
     expect(services.matchResults.cancelMatch).toHaveBeenCalledWith(EVENT_ID, place);
   });
@@ -523,7 +525,7 @@ describe('admin result writes on a test event only (#2074)', () => {
   const matchParams = { eventId: EVENT_ID, roundNumber: 2, matchNumber: 4 };
   const roundParams = { eventId: EVENT_ID, roundNumber: 2 };
 
-  it('refuses every kept result write on an event covering no test slot before it writes anything, and checks the event before each', async () => {
+  it('refuses every kept result write but a period score (#2476) on an event covering no test slot before it writes anything, and checks the event before each', async () => {
     const { services, handlers } = fakes();
     const notTest = new SportEventError('covers no test slot', 'SPORT_EVENT_NOT_TEST_DATA', 409);
     services.sportEvents.requireTestEvent.mockRejectedValue(notTest);
@@ -532,7 +534,6 @@ describe('admin result writes on a test event only (#2074)', () => {
       [handlers.loadEventBracket, stubRequest({ params, body: { matches: [] } })],
       [handlers.updateEventBracketMatch, stubRequest({ params: matchParams, body: { isNeutralSite: true } })],
       [handlers.recordEventMatchResult, stubRequest({ params: matchParams, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: 70, awayScore: 65 }) })],
-      [handlers.recordEventMatchPeriodScore, stubRequest({ params: { ...matchParams, periodNumber: 2 }, body: periodBody({ homeScore: 7, awayScore: 3 }) })],
       [handlers.cancelEventMatch, stubRequest({ params: matchParams })],
       [handlers.setEventRoundMatchups, stubRequest({ params: roundParams, body: { matches: [] } })],
       [handlers.applyGolfRoundScores, stubRequest({ params: roundParams, body: { rows: [] } })],

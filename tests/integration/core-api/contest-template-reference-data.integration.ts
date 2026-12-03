@@ -581,16 +581,19 @@ describe('Seeded soccer competitions and their knockout templates', () => {
     await expect(knockoutDefinitions('NWSL')).resolves.toEqual([[null, 'QUARTERFINAL', 'FIXED'], [null, 'SEMIFINAL', 'FIXED'], ['NWSL Championship', 'FINAL', 'FIXED']]);
   });
 
-  it('takes no squares on the Champions League\'s two-legged ties or MLS\'s play-in and best-of-three series, and squares on every other soccer knockout slot (#2050), none on a week (#2019)', async () => {
-    const closed = await getPrisma().sportLeagueCompetitionSlot.findMany({
-      where: { sportLeague: { sport: { sport: Sport.SOCCER } }, squaresEligible: false, slotKind: { not: SlotKind.WEEK } },
+  it('offers squares only on the slots the owner\'s decision lists: the NFL\'s playoffs, college football\'s playoff, bowls and title games, and the March Madness finals; never a series league, soccer, hockey or a regular-season game (#2476)', async () => {
+    const open = await getPrisma().sportLeagueCompetitionSlot.findMany({
+      where: { squaresEligible: true },
       select: { key: true, sportLeague: { select: { name: true } } },
       orderBy: [{ sportLeague: { name: 'asc' } }, { key: 'asc' }],
     });
 
-    expect(closed.map((slot) => [slot.sportLeague.name, slot.key])).toEqual([
-      ['MLS', 'PLAY_IN'], ['MLS', 'ROUND_OF_16'],
-      ['UEFA Champions League', 'PLAY_IN'], ['UEFA Champions League', 'QUARTERFINAL'], ['UEFA Champions League', 'ROUND_OF_16'], ['UEFA Champions League', 'SEMIFINAL'],
+    expect(open.map((slot) => [slot.sportLeague.name, slot.key])).toEqual([
+      ['NCAA Men\'s Basketball', 'FINAL'],
+      ['NCAA Men\'s Football', 'BOWLS'], ['NCAA Men\'s Football', 'CONFERENCE_CHAMPIONSHIPS'], ['NCAA Men\'s Football', 'FINAL'],
+      ['NCAA Men\'s Football', 'QUARTERFINAL'], ['NCAA Men\'s Football', 'ROUND_OF_16'], ['NCAA Men\'s Football', 'SEMIFINAL'],
+      ['NCAA Women\'s Basketball', 'FINAL'],
+      ['NFL', 'FINAL'], ['NFL', 'QUARTERFINAL'], ['NFL', 'ROUND_OF_16'], ['NFL', 'SEMIFINAL'],
     ]);
   });
 
