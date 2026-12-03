@@ -114,6 +114,11 @@ describe('describeContestResult', () => {
     expect(describeContestResult(buildContestResult({ count: 'NO_RESULT', winners: [], rankedEntryCount: 0 })))
       .toEqual({ badge: 'No result', note: 'Every event was cancelled, so nobody placed' });
   });
+
+  it('marks a squares contest as not in the Championship with its entry count alone, leaving its winners to its own page', () => {
+    expect(describeContestResult(buildContestResult({ count: 'NOT_IN_CHAMPIONSHIP', contestType: 'SQUARES', winners: [] })))
+      .toEqual({ badge: 'Not in the Championship', note: '12 entries' });
+  });
 });
 
 describe('All years lines', () => {

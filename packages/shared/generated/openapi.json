@@ -73255,16 +73255,17 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "Entries ranked in it; 0 when nobody placed."
+            "description": "Entries ranked in it; for a squares contest, every entry in it. 0 when nobody placed."
           },
           "count": {
             "type": "string",
             "enum": [
               "COUNTED",
               "NOT_COUNTED",
-              "NO_RESULT"
+              "NO_RESULT",
+              "NOT_IN_CHAMPIONSHIP"
             ],
-            "description": "COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled."
+            "description": "COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes."
           },
           "winners": {
             "type": "array",
@@ -73394,10 +73395,10 @@
               "additionalProperties": false,
               "description": "A squad named on the championship: a leader, a champion or a tile holder."
             },
-            "description": "The squads that finished 1st, several on a tie, in name order; empty when nobody placed."
+            "description": "The squads that finished 1st, several on a tie, in name order; empty when nobody placed, and for a squares contest."
           },
           "squadFinish": {
-            "description": "The finish of `finishOf`, else of the squadId filter's squad; null without either, or when that squad did not place in the contest.",
+            "description": "The finish of `finishOf`, else of the squadId filter's squad; null without either, when that squad did not place in the contest, and for a squares contest.",
             "type": [
               "object",
               "null"
@@ -73431,6 +73432,10 @@
               "points"
             ],
             "additionalProperties": false
+          },
+          "squadEntered": {
+            "type": "boolean",
+            "description": "Whether the squad `squadFinish` is for had an entry in the contest, placed or not: a team's Past contests are the ones it entered. False without `finishOf` or the squadId filter."
           }
         },
         "required": [
@@ -73442,7 +73447,8 @@
           "rankedEntryCount",
           "count",
           "winners",
-          "squadFinish"
+          "squadFinish",
+          "squadEntered"
         ],
         "additionalProperties": false,
         "description": "One contest that went final in the year, with who won it."
@@ -73488,16 +73494,17 @@
                   "type": "integer",
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991,
-                  "description": "Entries ranked in it; 0 when nobody placed."
+                  "description": "Entries ranked in it; for a squares contest, every entry in it. 0 when nobody placed."
                 },
                 "count": {
                   "type": "string",
                   "enum": [
                     "COUNTED",
                     "NOT_COUNTED",
-                    "NO_RESULT"
+                    "NO_RESULT",
+                    "NOT_IN_CHAMPIONSHIP"
                   ],
-                  "description": "COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled."
+                  "description": "COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes."
                 },
                 "winners": {
                   "type": "array",
@@ -73627,10 +73634,10 @@
                     "additionalProperties": false,
                     "description": "A squad named on the championship: a leader, a champion or a tile holder."
                   },
-                  "description": "The squads that finished 1st, several on a tie, in name order; empty when nobody placed."
+                  "description": "The squads that finished 1st, several on a tie, in name order; empty when nobody placed, and for a squares contest."
                 },
                 "squadFinish": {
-                  "description": "The finish of `finishOf`, else of the squadId filter's squad; null without either, or when that squad did not place in the contest.",
+                  "description": "The finish of `finishOf`, else of the squadId filter's squad; null without either, when that squad did not place in the contest, and for a squares contest.",
                   "type": [
                     "object",
                     "null"
@@ -73664,6 +73671,10 @@
                     "points"
                   ],
                   "additionalProperties": false
+                },
+                "squadEntered": {
+                  "type": "boolean",
+                  "description": "Whether the squad `squadFinish` is for had an entry in the contest, placed or not: a team's Past contests are the ones it entered. False without `finishOf` or the squadId filter."
                 }
               },
               "required": [
@@ -73675,7 +73686,8 @@
                 "rankedEntryCount",
                 "count",
                 "winners",
-                "squadFinish"
+                "squadFinish",
+                "squadEntered"
               ],
               "additionalProperties": false,
               "description": "One contest that went final in the year, with who won it."
