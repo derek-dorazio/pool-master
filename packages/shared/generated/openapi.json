@@ -15104,10 +15104,60 @@
               "description": "A real-world league, tour or conference within a sport — the PGA Tour, the NBA. Never the product's League."
             },
             "description": "Matching sport leagues, by name."
+          },
+          "sports": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sport": {
+                  "type": "string",
+                  "enum": [
+                    "GOLF",
+                    "HORSE_RACING",
+                    "AUTO_RACING",
+                    "CYCLING",
+                    "RUNNING",
+                    "BASKETBALL",
+                    "FOOTBALL",
+                    "HOCKEY",
+                    "BASEBALL",
+                    "SOCCER",
+                    "TENNIS"
+                  ],
+                  "description": "The sport."
+                },
+                "contestTypes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "TIERED",
+                      "BUDGET_PICK",
+                      "RANDOM_DRAW",
+                      "PICK_EM",
+                      "BRACKET",
+                      "SURVIVOR",
+                      "SQUARES",
+                      "CLUTCH_CARD"
+                    ]
+                  },
+                  "description": "The contest types its listed active sport leagues offer, in the order screens list them: the leagues in their display order, each league's types in its own template order, each type once. Empty when none of them offers one, or every one is switched off."
+                }
+              },
+              "required": [
+                "sport",
+                "contestTypes"
+              ],
+              "additionalProperties": false,
+              "description": "What a contest in a sport can be (#2020): computed by the API from its sport leagues' active templates, never by a screen."
+            },
+            "description": "Each sport among the matching sport leagues, in the sports' display order, with the contest types its active ones offer (#2020)."
           }
         },
         "required": [
-          "sportLeagues"
+          "sportLeagues",
+          "sports"
         ],
         "additionalProperties": false,
         "description": "Sport leagues matching the filters."

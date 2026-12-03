@@ -1,4 +1,4 @@
-import { Sport, type ContestType } from '../enums';
+import { Sport } from '../enums';
 import { americanFootballSportDefinition } from './american-football';
 import { autoRacingSportDefinition } from './auto-racing';
 import { baseballSportDefinition } from './baseball';
@@ -37,9 +37,4 @@ export const SUPPORTED_SPORTS: readonly Sport[] = Object.values(Sport);
 /** A sport's definition; the one lookup, exhaustive over `Sport`. */
 export function getSportDefinition(sport: Sport): SportDefinition {
   return SPORT_DEFINITIONS[sport];
-}
-
-/** Whether a commissioner may run a contest of this contest type in the definition's sport. */
-export function sportAllowsContestType(definition: SportDefinition, contestType: ContestType): boolean {
-  return definition.contestTypes.includes(contestType);
 }

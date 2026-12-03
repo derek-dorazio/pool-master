@@ -1,9 +1,9 @@
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportLeagueSeasonRepository } from '@poolmaster/shared/db';
-import { FieldOrderBasis, ProviderCode, Sport } from '@poolmaster/shared/domain';
+import { ContestType, FieldOrderBasis, ProviderCode, Sport } from '@poolmaster/shared/domain';
 import type { Participant, SportLeague, SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
-import { SportLeagueService, type SportDataProviderLookup } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
+import { SportLeagueService, sportContestTypesOf, type SportDataProviderLookup, type SportLeagueSummary } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import {
   fakeParticipantRepo,
   fakeSportEventRepo,
@@ -465,5 +465,49 @@ describe('SportLeagueService — removing a test slot (#2075)', () => {
 
     await expect(service.deleteTestSlot('sl-pga', 'slot-1')).rejects.toMatchObject({ code: 'EVENT_HAS_CONTESTS', statusCode: 409 });
     expect(deps.sportEvents.deleteTestSlot).not.toHaveBeenCalled();
+  });
+});
+
+describe('sportContestTypesOf', () => {
+  function summary(overrides: Partial<SportLeagueSummary>): SportLeagueSummary {
+    return {
+      ...sportLeague(),
+      sport: Sport.FOOTBALL,
+      sportUrlSegment: 'football',
+      sportDisplayOrder: 1,
+      participantCount: 0,
+      sportEventCount: 0,
+      contestTypes: [],
+      ...overrides,
+    };
+  }
+
+  it('gives each sport its active leagues\' contest types, the leagues in display order then by name, each type once', () => {
+    const offers = sportContestTypesOf([
+      summary({ id: 'xfl', name: 'XFL', displayOrder: null, contestTypes: [ContestType.PICK_EM, ContestType.SURVIVOR] }),
+      summary({ id: 'cfp', name: 'NCAA Men\'s Football', displayOrder: 20, contestTypes: [ContestType.BRACKET, ContestType.TIERED] }),
+      summary({ id: 'nfl', name: 'NFL', displayOrder: 10, contestTypes: [ContestType.TIERED, ContestType.SQUARES] }),
+      summary({ id: 'arena', name: 'Arena League', displayOrder: null, contestTypes: [ContestType.RANDOM_DRAW] }),
+    ]);
+
+    expect(offers).toEqual([{
+      sport: Sport.FOOTBALL,
+      contestTypes: [ContestType.TIERED, ContestType.SQUARES, ContestType.BRACKET, ContestType.RANDOM_DRAW, ContestType.PICK_EM, ContestType.SURVIVOR],
+    }]);
+  });
+
+  it('lists the sports in their display order, and leaves a switched-off league\'s types out, a sport whose every league is off offering none', () => {
+    const offers = sportContestTypesOf([
+      summary({ id: 'pga', sport: Sport.GOLF, sportDisplayOrder: 5, name: 'PGA TOUR', contestTypes: [ContestType.TIERED] }),
+      summary({ id: 'nfl', name: 'NFL', contestTypes: [ContestType.TIERED, ContestType.PICK_EM] }),
+      summary({ id: 'xfl', name: 'XFL', isActive: false, contestTypes: [ContestType.SQUARES] }),
+      summary({ id: 'uci', sport: Sport.CYCLING, sportDisplayOrder: 9, name: 'UCI WorldTour', isActive: false, contestTypes: [ContestType.TIERED] }),
+    ]);
+
+    expect(offers).toEqual([
+      { sport: Sport.FOOTBALL, contestTypes: [ContestType.TIERED, ContestType.PICK_EM] },
+      { sport: Sport.GOLF, contestTypes: [ContestType.TIERED] },
+      { sport: Sport.CYCLING, contestTypes: [] },
+    ]);
   });
 });

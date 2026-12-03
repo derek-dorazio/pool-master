@@ -238,6 +238,7 @@ export function CreateContestPage() {
         presets={draft.presets}
         selectedTemplateId={values.selectedTemplateId}
         contestType={values.contestType}
+        offeredContestTypes={draft.offeredContestTypes}
         sportDefinition={draft.sportDefinition}
       />
       <CreateContestRulesSection

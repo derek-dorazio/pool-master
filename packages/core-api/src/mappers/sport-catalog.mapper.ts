@@ -30,6 +30,7 @@ import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
 import type {
   SportDto,
   SportLeagueDto,
+  SportLeagueListResponse,
   SportLeagueIssueDto,
   SportLeagueEventOverviewDto,
   SportEventOverviewDto,
@@ -44,7 +45,7 @@ import type {
   SportLeagueStructureResponse,
   SportLeagueSyncDto,
 } from '@poolmaster/shared/dto/sport-catalog.dto';
-import type { SportLeagueSummary } from '../modules/sport-catalog/sport-league-service';
+import type { SportContestTypes, SportLeagueSummary } from '../modules/sport-catalog/sport-league-service';
 
 export function mapSportToDto(sport: SportConfig): SportDto {
   return {
@@ -55,6 +56,11 @@ export function mapSportToDto(sport: SportConfig): SportDto {
     createdAt: sport.createdAt.toISOString(),
     updatedAt: sport.updatedAt.toISOString(),
   };
+}
+
+/** A sport's offered contest types (#2020), as the sport-league list answers them. */
+export function mapSportContestTypesToDto(offer: SportContestTypes): SportLeagueListResponse['sports'][number] {
+  return { sport: offer.sport, contestTypes: [...offer.contestTypes] };
 }
 
 export function mapSportLeagueToDto(sportLeague: SportLeagueSummary): SportLeagueDto {

@@ -7342,6 +7342,19 @@ export type SportLeagueListResponse = {
          */
         updatedAt: string;
     }>;
+    /**
+     * Each sport among the matching sport leagues, in the sports' display order, with the contest types its active ones offer (#2020).
+     */
+    sports: Array<{
+        /**
+         * The sport.
+         */
+        sport: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
+        /**
+         * The contest types its listed active sport leagues offer, in the order screens list them: the leagues in their display order, each league's types in its own template order, each type once. Empty when none of them offers one, or every one is switched off.
+         */
+        contestTypes: Array<'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD'>;
+    }>;
 };
 
 /**
