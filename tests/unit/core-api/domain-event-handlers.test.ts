@@ -254,11 +254,10 @@ describe('SPORT_EVENT_FIELD_SYNCED handlers', () => {
     }]);
   });
 
-  it('carries a playoff\'s whole bracket with the job, and a game or match with no kickoff yet as null', async () => {
+  it('carries the synced games with the job, a game with no kickoff yet as null', async () => {
     const synced: SportEventFieldSynced = {
       ...fieldSynced(SportEventStatus.DRAFT),
       games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], roundNumber: 1, homeTeamExternalId: 'bears', awayTeamExternalId: 'lions', scheduledAt: null }],
-      bracket: [{ matchNumber: 1, roundNumber: 1, homeTeamExternalId: 'bears', awayTeamExternalId: null, scheduledAt: KICKOFF, advancesTo: null }],
     };
 
     const [job] = await follow.jobs(synced, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
@@ -268,7 +267,6 @@ describe('SPORT_EVENT_FIELD_SYNCED handlers', () => {
       providerId: 'balldontlie',
       externalId: 'week-2',
       games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], roundNumber: 1, homeTeamExternalId: 'bears', awayTeamExternalId: 'lions', scheduledAt: null }],
-      bracket: [{ matchNumber: 1, roundNumber: 1, homeTeamExternalId: 'bears', awayTeamExternalId: null, scheduledAt: KICKOFF.toISOString(), advancesTo: null }],
     });
   });
 

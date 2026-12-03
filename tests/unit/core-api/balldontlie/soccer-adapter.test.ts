@@ -238,7 +238,6 @@ describe('BalldontlieAdapter (soccer: the FIFA World Cup)', () => {
     expect(detail?.participants.map((team) => team.name)).toEqual(['Argentina', 'France', 'Morocco', 'Spain']);
     expect(detail?.games).toHaveLength(16);
     expect(detail?.games?.[0]).toMatchObject({ slotCode: 'POST:2' });
-    expect(detail?.bracket).toBeUndefined();
     expect(worldCupRequests(harness.api)).toEqual(['/fifa/worldcup/v1/matches?seasons[]=2026&per_page=100', '/fifa/worldcup/v1/teams?seasons[]=2026']);
   });
 

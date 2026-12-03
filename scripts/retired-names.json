@@ -337,7 +337,9 @@
     "scopedReader": "#2182 (10h.3b): every event read names its league through its feed scope; no id is parsed",
     "ScopeReader": "#2182 (10h.3b): every event read names its league through its feed scope; no id is parsed",
     "toPlayoffsEvents": "#2182 (10h.3b): one Season's slate is read at a time, never a date range's seasons",
-    "NCAA_TOURNAMENT_LEAGUES": "#2182 (10h.3b): no list of leagues to match an id against"
+    "NCAA_TOURNAMENT_LEAGUES": "#2182 (10h.3b): no list of leagues to match an id against",
+    "ProviderBracketMatch": "#2442 (10h.4c.1): a postseason's bracket is its Season seats', never the feed's",
+    "ProviderBracketMatchSchema": "#2442 (10h.4c.1): the field follow-up job carries no feed bracket"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -443,8 +445,8 @@
   "homeSpread": 0,
   "predictedHome": 0,
   "predictedAway": 0,
-  "MatchSide": 25,
-  "sideNumberOfMatchSide": 11,
+  "MatchSide": 21,
+  "sideNumberOfMatchSide": 10,
   "matchSideOfSideNumber": 0,
   "teamOnMatchSide": 0,
   "SportEventParticipantRound": 0,
@@ -675,5 +677,7 @@
   "scopedReader": 0,
   "ScopeReader": 0,
   "toPlayoffsEvents": 0,
-  "NCAA_TOURNAMENT_LEAGUES": 0
+  "NCAA_TOURNAMENT_LEAGUES": 0,
+  "ProviderBracketMatch": 0,
+  "ProviderBracketMatchSchema": 0
 }
