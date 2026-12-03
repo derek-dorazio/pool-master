@@ -12,13 +12,13 @@ import { expectDefined } from '../../support/expect-defined';
  * Runs against the in-memory league world and asserts the stored teams and ownerships.
  */
 
-function provision(world: InMemoryLeagueWorld, leagueId: string, userId: string) {
+async function provision(world: InMemoryLeagueWorld, leagueId: string, userId: string) {
   return ensureDefaultSquadForLeagueMember({
     leagueId,
     userId,
     squadRepo: world.squads,
     squadMembershipRepo: world.squadMemberships,
-    users: world.users,
+    owner: await world.users.findById(userId),
   });
 }
 

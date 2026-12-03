@@ -1,5 +1,5 @@
-import type { SquadMembershipRepository, SquadRepository, UserRepository } from '@poolmaster/shared/db';
-import type { Squad } from '@poolmaster/shared/domain';
+import type { SquadMembershipRepository, SquadRepository } from '@poolmaster/shared/db';
+import type { Squad, User } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import { SquadMembershipStatus, TeamIconKey } from '@poolmaster/shared/domain';
 import { resolveAvailableDefaultSquadName } from './squad-name';
@@ -10,7 +10,12 @@ interface EnsureDefaultSquadForLeagueMemberInput {
   userId: string;
   squadRepo: SquadRepository;
   squadMembershipRepo: SquadMembershipRepository;
-  users: UserRepository;
+  /**
+   * The member, read by the caller before its transaction (#2405): a read inside one is never
+   * remembered for the request, so the caller's own read of them is shared instead. Null when
+   * the account is gone.
+   */
+  owner: Pick<User, 'firstName' | 'lastName'> | null;
   logger?: FastifyBaseLogger;
 }
 
@@ -45,7 +50,7 @@ export async function ensureDefaultSquadForLeagueMember(
     return existingSquad;
   }
 
-  const user = await input.users.findById(input.userId);
+  const user = input.owner;
 
   if (!user?.firstName || !user.lastName) {
     input.logger?.warn({

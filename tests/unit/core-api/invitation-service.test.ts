@@ -28,6 +28,7 @@ import {
   fakeSquadRepo,
   fakeUserRepo,
   passThroughInvitationEmails,
+  withPassThroughJoins,
 } from '../../support/repo-fakes';
 import { mockFn } from '../../support/mock-fn';
 import type { MailDeliveryProvider } from '../../../packages/core-api/src/modules/email/mail-delivery';
@@ -48,7 +49,10 @@ const NOBODY_TOLD = { tellJoined: async () => undefined };
 function createMockInvitationRepo(
   overrides: Partial<LeagueInvitationRepository> = {},
 ): LeagueInvitationRepository {
+  const { findByCode } = overrides;
   return fakeLeagueInvitationRepo({
+    // The invitation a test looks up by code is the one its use is counted on.
+    findById: mockFn<LeagueInvitationRepository['findById']>(async (id) => (findByCode ? findByCode(id) : null)),
     create: mockFn<LeagueInvitationRepository['create']>(async (input) => ({
       ...input,
       id: 'new-invite-id',
@@ -165,14 +169,14 @@ describe('InvitationService', () => {
   describe('sendEmailInvitations', () => {
     it('creates the invitations for every email in one write, after one read of the pending ones', async () => {
       const invitationRepo = createMockInvitationRepo();
-      const service = new InvitationService({
+      const service = new InvitationService(withPassThroughJoins({
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
         memberJoined: NOBODY_TOLD,
-      });
+      }));
       const result = await service.sendEmailInvitations({
         leagueId: 'league-1',
         emails: ['alice@example.com', 'bob@example.com'],
@@ -193,7 +197,7 @@ describe('InvitationService', () => {
         send: mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail-1' })),
       };
       const outbox = inMemoryEmailMessages();
-      const service = new InvitationService({
+      const service = new InvitationService(withPassThroughJoins({
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo({
@@ -210,7 +214,7 @@ describe('InvitationService', () => {
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
         memberJoined: NOBODY_TOLD,
-      });
+      }));
 
       const result = await service.sendEmailInvitations({
         leagueId: 'league-1',
@@ -247,7 +251,7 @@ describe('InvitationService', () => {
         send: jest.fn().mockRejectedValue(new Error('SES rejected request')),
       };
       const outbox = inMemoryEmailMessages();
-      const service = new InvitationService({
+      const service = new InvitationService(withPassThroughJoins({
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -258,7 +262,7 @@ describe('InvitationService', () => {
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
         memberJoined: NOBODY_TOLD,
-      });
+      }));
 
       const result = await service.sendEmailInvitations({
         leagueId: 'league-1',
@@ -283,7 +287,7 @@ describe('InvitationService', () => {
       const transactionOutbox = inMemoryEmailMessages();
       const transaction = passThroughInvitationEmails(invitationRepo, transactionOutbox);
       const run = jest.spyOn(transaction, 'run');
-      const service = new InvitationService({
+      const service = new InvitationService(withPassThroughJoins({
         invitations: createMockInvitationRepo(),
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -293,7 +297,7 @@ describe('InvitationService', () => {
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
         memberJoined: NOBODY_TOLD,
-      });
+      }));
 
       const result = await service.sendEmailInvitations({
         leagueId: 'league-1',
@@ -311,14 +315,14 @@ describe('InvitationService', () => {
 
     it('refuses to invite into a league that does not exist, creating nothing, since its name and code are the email\'s sender', async () => {
       const invitationRepo = createMockInvitationRepo();
-      const service = new InvitationService({
+      const service = new InvitationService(withPassThroughJoins({
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo({ findById: jest.fn().mockResolvedValue(null) }),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
         memberJoined: NOBODY_TOLD,
-      });
+      }));
 
       await expect(service.sendEmailInvitations({
         leagueId: 'missing-league',
@@ -333,14 +337,14 @@ describe('InvitationService', () => {
         findPendingByEmails: jest.fn().mockImplementation(async (_leagueId: string, emails: readonly string[]) =>
           emails.filter((email) => email === 'existing@example.com').map((email) => buildInvitation({ email }))),
       });
-      const service = new InvitationService({
+      const service = new InvitationService(withPassThroughJoins({
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
         memberJoined: NOBODY_TOLD,
-      });
+      }));
       const result = await service.sendEmailInvitations({
         leagueId: 'league-1',
         emails: ['existing@example.com', 'new@example.com'],
@@ -352,14 +356,14 @@ describe('InvitationService', () => {
 
     it('normalises email addresses to lowercase', async () => {
       const invitationRepo = createMockInvitationRepo();
-      const service = new InvitationService({
+      const service = new InvitationService(withPassThroughJoins({
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
         memberJoined: NOBODY_TOLD,
-      });
+      }));
       await service.sendEmailInvitations({
         leagueId: 'league-1',
         emails: ['ALICE@Example.COM'],
@@ -372,14 +376,14 @@ describe('InvitationService', () => {
   describe('generateInviteLink', () => {
     it('creates a LINK-type invitation', async () => {
       const invitationRepo = createMockInvitationRepo();
-      const service = new InvitationService({
+      const service = new InvitationService(withPassThroughJoins({
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
         memberJoined: NOBODY_TOLD,
-      });
+      }));
       await service.generateInviteLink({
         leagueId: 'league-1',
         invitedBy: 'owner-1',
@@ -391,14 +395,14 @@ describe('InvitationService', () => {
 
     it('sets unlimited uses when maxUses is not provided', async () => {
       const invitationRepo = createMockInvitationRepo();
-      const service = new InvitationService({
+      const service = new InvitationService(withPassThroughJoins({
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
         memberJoined: NOBODY_TOLD,
-      });
+      }));
       await service.generateInviteLink({
         leagueId: 'league-1',
         invitedBy: 'owner-1',
@@ -412,7 +416,7 @@ describe('InvitationService', () => {
       const pendingEmail = buildInvitation({ status: InvitationStatus.PENDING });
       const pendingLink = buildInvitation({ inviteType: InviteType.LINK, email: undefined, maxUses: 0 });
       const expiredEmail = buildInvitation({ status: InvitationStatus.EXPIRED });
-      const service = new InvitationService({
+      const service = new InvitationService(withPassThroughJoins({
         invitations: createMockInvitationRepo({
           findOutstandingByLeague: jest.fn().mockResolvedValue([pendingEmail, pendingLink, expiredEmail]),
         }),
@@ -421,7 +425,7 @@ describe('InvitationService', () => {
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
         memberJoined: NOBODY_TOLD,
-      });
+      }));
 
       const listed = await service.listOutstandingInvitations('league-1');
 
@@ -442,20 +446,22 @@ describe('InvitationService', () => {
         findById: jest.fn().mockResolvedValue(invitation),
       });
       const service = new InvitationService({
-        invitations: invitationRepo,
-        memberships: createMockMembershipRepo(),
-        leagues: createMockLeagueRepo({
-          findById: jest.fn().mockResolvedValue(buildLeague({
-            id: 'league-1',
-            name: 'Mathworks',
-            leagueCode: 'MATHWORKS',
-          })),
+        ...withPassThroughJoins({
+          invitations: invitationRepo,
+          memberships: createMockMembershipRepo(),
+          leagues: createMockLeagueRepo({
+            findById: jest.fn().mockResolvedValue(buildLeague({
+              id: 'league-1',
+              name: 'Mathworks',
+              leagueCode: 'MATHWORKS',
+            })),
+          }),
+          users: createProvisioningUsers(),
+          contests: NO_CONTESTS,
+          memberJoined: NOBODY_TOLD,
+          appBaseUrl: 'https://app.example.com',
         }),
-        users: createProvisioningUsers(),
-        contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
         ...(mailDelivery ? withEmail(mailDelivery, invitationRepo) : { email: undefined }),
-        appBaseUrl: 'https://app.example.com',
       });
       return { invitationRepo, service };
     }
@@ -553,14 +559,14 @@ describe('InvitationService', () => {
       const invitationRepo = createMockInvitationRepo({
         findByCode: jest.fn().mockResolvedValue(invitation),
       });
-      const service = new InvitationService({
+      const service = new InvitationService(withPassThroughJoins({
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
         memberJoined: NOBODY_TOLD,
-      });
+      }));
       await service.revokeInviteLink('league-1', 'abc123');
       expect(invitationRepo.update).toHaveBeenCalledWith(invitation.id, {
         status: InvitationStatus.REVOKED,
@@ -574,14 +580,14 @@ describe('InvitationService', () => {
         const invitationRepo = createMockInvitationRepo({
           findByCode: jest.fn().mockResolvedValue(invitation),
         });
-        const service = new InvitationService({
+        const service = new InvitationService(withPassThroughJoins({
           invitations: invitationRepo,
           memberships: createMockMembershipRepo(),
           leagues: createMockLeagueRepo(),
           users: fakeUserRepo(),
           contests: NO_CONTESTS,
         memberJoined: NOBODY_TOLD,
-        });
+        }));
         await expect(service.revokeInviteLink('league-1', 'abc123')).rejects.toMatchObject({
           code: 'LEAGUE_INVITATION_NOT_CANCELLABLE',
         });
@@ -590,14 +596,14 @@ describe('InvitationService', () => {
     );
 
     it('throws InvitationNotFoundError for unknown code', async () => {
-      const service = new InvitationService({
+      const service = new InvitationService(withPassThroughJoins({
         invitations: createMockInvitationRepo(),
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
         memberJoined: NOBODY_TOLD,
-      });
+      }));
       await expect(service.revokeInviteLink('league-1', 'nope')).rejects.toThrow(
         InvitationNotFoundError,
       );
@@ -608,14 +614,14 @@ describe('InvitationService', () => {
       const invitationRepo = createMockInvitationRepo({
         findByCode: jest.fn().mockResolvedValue(invitation),
       });
-      const service = new InvitationService({
+      const service = new InvitationService(withPassThroughJoins({
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
         memberJoined: NOBODY_TOLD,
-      });
+      }));
       await expect(service.revokeInviteLink('league-1', 'abc123')).rejects.toThrow(
         InvitationNotFoundError,
       );
@@ -636,7 +642,7 @@ describe('InvitationService', () => {
       const membershipRepo = createMockMembershipRepo();
       const squadRepo = createMockSquadRepo();
       const squadMembershipRepo = createMockSquadMembershipRepo();
-      const service = new InvitationService({
+      const service = new InvitationService(withPassThroughJoins({
         invitations: invitationRepo,
         memberships: membershipRepo,
         leagues: createMockLeagueRepo(),
@@ -646,7 +652,7 @@ describe('InvitationService', () => {
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
         memberJoined: NOBODY_TOLD,
-      });
+      }));
       await service.acceptInvitation('valid-code', 'new-user');
       expect(membershipRepo.create).toHaveBeenCalledTimes(1);
       expect(squadRepo.create).toHaveBeenCalledTimes(1);
@@ -671,7 +677,7 @@ describe('InvitationService', () => {
         providerName: 'smtp' as const,
         send: mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail-1' })),
       };
-      const service = new InvitationService({
+      const service = new InvitationService(withPassThroughJoins({
         invitations: invitationRepo,
         memberships: membershipRepo,
         leagues: createMockLeagueRepo({
@@ -689,7 +695,7 @@ describe('InvitationService', () => {
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
         memberJoined: NOBODY_TOLD,
-      });
+      }));
 
       await service.acceptInvitation('valid-code', 'new-user');
 
@@ -729,7 +735,7 @@ describe('InvitationService', () => {
         providerName: 'smtp' as const,
         send: jest.fn(),
       };
-      const service = new InvitationService({
+      const service = new InvitationService(withPassThroughJoins({
         invitations: createMockInvitationRepo({ findByCode: jest.fn().mockResolvedValue(invitation) }),
         memberships: membershipRepo,
         leagues: createMockLeagueRepo(),
@@ -738,7 +744,7 @@ describe('InvitationService', () => {
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
         memberJoined: NOBODY_TOLD,
-      });
+      }));
 
       await expect(service.acceptInvitation('valid-code', 'existing-user')).rejects.toThrow(
         InvitationInvalidError,
@@ -760,7 +766,7 @@ describe('InvitationService', () => {
         providerName: 'smtp' as const,
         send: jest.fn().mockRejectedValue(new Error('SES rejected request')),
       };
-      const service = new InvitationService({
+      const service = new InvitationService(withPassThroughJoins({
         invitations: createMockInvitationRepo({ findByCode: jest.fn().mockResolvedValue(invitation) }),
         memberships: membershipRepo,
         leagues: createMockLeagueRepo(),
@@ -772,7 +778,7 @@ describe('InvitationService', () => {
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
         memberJoined: NOBODY_TOLD,
-      });
+      }));
 
       await expect(service.acceptInvitation('valid-code', 'new-user')).resolves.toEqual(
         expect.objectContaining({ id: 'new-membership-id' }),
@@ -826,7 +832,7 @@ describe('InvitationService', () => {
           updatedAt: new Date('2026-01-01'),
         }),
       });
-      const service = new InvitationService({
+      const service = new InvitationService(withPassThroughJoins({
         invitations: invitationRepo,
         memberships: membershipRepo,
         leagues: createMockLeagueRepo(),
@@ -836,7 +842,7 @@ describe('InvitationService', () => {
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
         memberJoined: NOBODY_TOLD,
-      });
+      }));
 
       await service.acceptInvitation('valid-code', 'returning-user');
 
@@ -857,14 +863,14 @@ describe('InvitationService', () => {
     });
 
     it('throws InvitationNotFoundError for unknown code', async () => {
-      const service = new InvitationService({
+      const service = new InvitationService(withPassThroughJoins({
         invitations: createMockInvitationRepo(),
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
         memberJoined: NOBODY_TOLD,
-      });
+      }));
       await expect(service.acceptInvitation('unknown', 'user-1')).rejects.toThrow(
         InvitationNotFoundError,
       );
@@ -875,14 +881,14 @@ describe('InvitationService', () => {
       const invitationRepo = createMockInvitationRepo({
         findByCode: jest.fn().mockResolvedValue(invitation),
       });
-      const service = new InvitationService({
+      const service = new InvitationService(withPassThroughJoins({
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
         memberJoined: NOBODY_TOLD,
-      });
+      }));
       await expect(service.acceptInvitation('code', 'user-1')).rejects.toThrow(
         InvitationInvalidError,
       );
@@ -896,14 +902,14 @@ describe('InvitationService', () => {
       const invitationRepo = createMockInvitationRepo({
         findByCode: jest.fn().mockResolvedValue(invitation),
       });
-      const service = new InvitationService({
+      const service = new InvitationService(withPassThroughJoins({
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
         memberJoined: NOBODY_TOLD,
-      });
+      }));
       await expect(service.acceptInvitation('code', 'user-1')).rejects.toThrow(
         InvitationInvalidError,
       );
@@ -920,7 +926,7 @@ describe('InvitationService', () => {
       const membershipRepo = createMockMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(buildMembership()),
       });
-      const service = new InvitationService({
+      const service = new InvitationService(withPassThroughJoins({
         invitations: invitationRepo,
         memberships: membershipRepo,
         leagues: createMockLeagueRepo(),
@@ -930,7 +936,7 @@ describe('InvitationService', () => {
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
         memberJoined: NOBODY_TOLD,
-      });
+      }));
       await expect(service.acceptInvitation('code', 'user-1')).rejects.toThrow(
         InvitationInvalidError,
       );
@@ -946,14 +952,14 @@ describe('InvitationService', () => {
       const invitationRepo = createMockInvitationRepo({
         findByCode: jest.fn().mockResolvedValue(invitation),
       });
-      const service = new InvitationService({
+      const service = new InvitationService(withPassThroughJoins({
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
         memberJoined: NOBODY_TOLD,
-      });
+      }));
       await expect(service.acceptInvitation('code', 'user-1')).rejects.toThrow(
         InvitationInvalidError,
       );
@@ -974,7 +980,7 @@ describe('InvitationService', () => {
         findByLeagueAndUser: jest.fn().mockResolvedValue(null),
         findByLeague: jest.fn().mockResolvedValue([]),
       });
-      const service = new InvitationService({
+      const service = new InvitationService(withPassThroughJoins({
         invitations: invitationRepo,
         memberships: membershipRepo,
         leagues: createMockLeagueRepo(),
@@ -984,7 +990,7 @@ describe('InvitationService', () => {
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
         memberJoined: NOBODY_TOLD,
-      });
+      }));
 
       await service.acceptInvitation('code', 'user-1');
 

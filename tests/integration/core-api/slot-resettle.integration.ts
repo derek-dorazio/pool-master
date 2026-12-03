@@ -86,16 +86,19 @@ describe('a root admin re-settles a completed slot whose result changed (18.B)',
     const contest = await prisma.contest.findUniqueOrThrow({ where: { id: corrected.contest.id }, select: { settledAt: true, resettledAt: true } });
     expect(contest.settledAt).toEqual(settledAt);
     expect(expectDefined(contest.resettledAt ?? undefined).getTime()).toBeGreaterThanOrEqual(askedAt.getTime());
-    // The Re-settle's record is its jobs: the root admin who asked, and each job's outcome.
-    await expect(prisma.backgroundJob.findMany({
+    // The Re-settle's record is its jobs: the root admin who asked, and each job's outcome. The
+    // slot job queues its two follow-up jobs together, so they can share a creation time and their
+    // order is not asserted.
+    const jobs = await prisma.backgroundJob.findMany({
       where: { type: { in: [BackgroundJobType.RESETTLE_SLOT_CONTESTS, BackgroundJobType.RESETTLE_CONTEST, BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS] } },
       select: { type: true, status: true, startedByUserId: true },
-      orderBy: { createdAt: 'asc' },
-    })).resolves.toEqual([
+    });
+    expect(jobs).toHaveLength(3);
+    expect(jobs).toEqual(expect.arrayContaining([
       { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: BackgroundJobStatus.SUCCEEDED, startedByUserId: corrected.admin.user.id },
       { type: BackgroundJobType.RESETTLE_CONTEST, status: BackgroundJobStatus.SUCCEEDED, startedByUserId: null },
       { type: BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS, status: BackgroundJobStatus.SUCCEEDED, startedByUserId: null },
-    ]);
+    ]));
     await expect(prisma.emailMessage.findMany({
       where: { templateKey: EmailTemplateKey.CONTEST_RESULTS_CORRECTED, contestId: corrected.contest.id },
       select: { recipientUserId: true },

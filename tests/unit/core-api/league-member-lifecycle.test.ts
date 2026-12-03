@@ -2,7 +2,6 @@ import type {
   LeagueMembershipRepository,
   SquadMembershipRepository,
   SquadRepository,
-  UserRepository,
 } from '@poolmaster/shared/db';
 import type { FastifyBaseLogger } from 'fastify';
 import {
@@ -19,7 +18,6 @@ import {
   fakeLeagueMembershipRepo,
   fakeSquadMembershipRepo,
   fakeSquadRepo,
-  fakeUserRepo,
 } from '../../support/repo-fakes';
 
 function createMembershipRepo(
@@ -44,10 +42,8 @@ function createSquadMembershipRepo(
   });
 }
 
-function createUsers(): UserRepository {
-  return fakeUserRepo({
-    findById: jest.fn().mockResolvedValue(buildUser({ id: 'user-1', firstName: 'Casey', lastName: 'Jones' })),
-  });
+function createOwner() {
+  return buildUser({ id: 'user-1', firstName: 'Casey', lastName: 'Jones' });
 }
 
 describe('league member lifecycle helpers', () => {
@@ -77,7 +73,7 @@ describe('league member lifecycle helpers', () => {
       userId: 'user-1',
       squadRepo,
       squadMembershipRepo,
-      users: createUsers(),
+      owner: createOwner(),
     });
 
     expect(squadRepo.create).toHaveBeenCalledWith(expect.objectContaining({
@@ -133,7 +129,7 @@ describe('league member lifecycle helpers', () => {
       userId: 'user-1',
       squadRepo,
       squadMembershipRepo,
-      users: createUsers(),
+      owner: createOwner(),
     });
 
     expect(squadRepo.update).toHaveBeenCalledWith('squad-1', { isActive: true });

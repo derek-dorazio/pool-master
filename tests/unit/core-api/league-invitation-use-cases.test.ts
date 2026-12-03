@@ -84,8 +84,7 @@ function setup(options: {
     invitations: world.leagueInvitations,
     memberships: world.memberships,
     leagues: world.leagues,
-    squads: world.squads,
-    squadMemberships: world.squadMemberships,
+    joins: world.joins,
     users: world.users,
     contests: {
       findOpenByLeague: async (leagueId: string) => {
