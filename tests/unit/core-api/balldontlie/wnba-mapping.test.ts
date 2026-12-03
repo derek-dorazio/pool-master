@@ -28,21 +28,14 @@ const playoffFinal = rowAt(partial, 1);
 const aces = rowAt(wnbaTeamListSchema.parse(readBalldontlieFixture('wnba', 'teams.json')).data, 2);
 
 describe('WNBA playoffs league', () => {
-  it('is basketball\'s WNBA playoffs, played in the season\'s own year, ending in best-of-seven Finals', () => {
+  it('is basketball\'s WNBA playoffs, read from the vendor\'s WNBA endpoints', () => {
     expect(WNBA_PLAYOFFS).toMatchObject({ key: 'wnba', sport: Sport.BASKETBALL });
-    expect(WNBA_PLAYOFFS.rounds.at(-1)).toMatchObject({ name: 'WNBA Finals', seriesLength: 7 });
   });
 
-  it('names its three rounds with each one\'s series length and count, which a real postseason\'s series fill exactly', () => {
-    const games = season2025.map(toWnbaPlayoffGame).filter((game) => game.postseason);
-    const series = toPlayoffSeriesGames(games);
+  it('groups a real postseason\'s games into its 7 series, one per pair of teams, with no round counted from them', () => {
+    const series = toPlayoffSeriesGames(season2025.map(toWnbaPlayoffGame).filter((game) => game.postseason));
 
-    expect(WNBA_PLAYOFFS.rounds.map((round) => [round.name, round.seriesLength, round.seriesCount])).toEqual([
-      ['WNBA First Round', 3, 4],
-      ['WNBA Semifinals', 5, 2],
-      ['WNBA Finals', 7, 1],
-    ]);
-    expect(series).toHaveLength(WNBA_PLAYOFFS.rounds.reduce((total, round) => total + round.seriesCount, 0));
+    expect(series).toHaveLength(7);
   });
 });
 

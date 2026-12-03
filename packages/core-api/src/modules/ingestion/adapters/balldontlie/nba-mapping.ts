@@ -20,17 +20,11 @@ import { type PlayoffGame, type PlayoffsLeague, type PlayoffTeam } from './serie
 import type { PlayoffsSource } from './series-playoffs-reader';
 import { teamConference } from './team-conference';
 
-// poolmaster-allow-test-export: its mapping test reads the league's rounds until the per-league files fold into the one path (#2182)
+// poolmaster-allow-test-export: its mapping test maps the league's games through it until the per-league files fold into the one path
 export const NBA_PLAYOFFS: PlayoffsLeague = {
   key: 'nba',
   sport: Sport.BASKETBALL,
   eventName: 'NBA Playoffs',
-  rounds: [
-    { name: 'NBA First Round', seriesLength: 7, seriesCount: 8 },
-    { name: 'NBA Conference Semifinals', seriesLength: 7, seriesCount: 4 },
-    { name: 'NBA Conference Finals', seriesLength: 7, seriesCount: 2 },
-    { name: 'NBA Finals', seriesLength: 7, seriesCount: 1 },
-  ],
 };
 
 const GAMES_PATH = '/nba/v1/games';

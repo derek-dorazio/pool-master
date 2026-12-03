@@ -15,18 +15,12 @@ import { type PlayoffGame, type PlayoffsLeague, type PlayoffTeam } from './serie
 import type { PlayoffsSource } from './series-playoffs-reader';
 import { teamConference } from './team-conference';
 
-// poolmaster-allow-test-export: its mapping test reads the league's rounds until the per-league files fold into the one path (#2182)
+// poolmaster-allow-test-export: its mapping test maps the league's games through it until the per-league files fold into the one path
 export const NHL_PLAYOFFS: PlayoffsLeague = {
   key: 'nhl',
   sport: Sport.HOCKEY,
   eventName: 'NHL Playoffs',
   // Sixteen teams, every series best of seven.
-  rounds: [
-    { name: 'NHL First Round', seriesLength: 7, seriesCount: 8 },
-    { name: 'NHL Second Round', seriesLength: 7, seriesCount: 4 },
-    { name: 'NHL Conference Finals', seriesLength: 7, seriesCount: 2 },
-    { name: 'Stanley Cup Final', seriesLength: 7, seriesCount: 1 },
-  ],
 };
 
 const GAMES_PATH = '/nhl/v1/games';

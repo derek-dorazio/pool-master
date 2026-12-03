@@ -19,16 +19,11 @@ import { type PlayoffGame, type PlayoffsLeague, type PlayoffTeam } from './serie
 import type { PlayoffsSource } from './series-playoffs-reader';
 import { teamConference } from './team-conference';
 
-// poolmaster-allow-test-export: its mapping test reads the league's rounds until the per-league files fold into the one path (#2182)
+// poolmaster-allow-test-export: its mapping test maps the league's games through it until the per-league files fold into the one path
 export const WNBA_PLAYOFFS: PlayoffsLeague = {
   key: 'wnba',
   sport: Sport.BASKETBALL,
   eventName: 'WNBA Playoffs',
-  rounds: [
-    { name: 'WNBA First Round', seriesLength: 3, seriesCount: 4 },
-    { name: 'WNBA Semifinals', seriesLength: 5, seriesCount: 2 },
-    { name: 'WNBA Finals', seriesLength: 7, seriesCount: 1 },
-  ],
 };
 
 const GAMES_PATH = '/wnba/v1/games';

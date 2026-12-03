@@ -32,11 +32,6 @@ export interface PlayoffsLeague {
   sport: Sport;
   /** The event's name: "NBA Playoffs". */
   eventName: string;
-  /**
-   * Each round, first to final (#1497): its event name, how many games each of its series is played
-   * over, and how many series it has. The playoffs end when a side wins the final's one series.
-   */
-  rounds: ReadonlyArray<{ name: string; seriesLength: number; seriesCount: number }>;
 }
 
 /** A team as a league's normalizer reads it. */

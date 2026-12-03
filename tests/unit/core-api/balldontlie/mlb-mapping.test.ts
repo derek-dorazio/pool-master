@@ -28,22 +28,14 @@ const partialScheduled = rowAt(partial, 2);
 const dodgers = rowAt(mlbTeamListSchema.parse(readBalldontlieFixture('mlb', 'teams.json')).data, 10);
 
 describe('MLB postseason league', () => {
-  it('is baseball\'s postseason, played in the season\'s own year, ending in a best-of-seven World Series', () => {
+  it('is baseball\'s postseason, read from the vendor\'s MLB endpoints', () => {
     expect(MLB_POSTSEASON).toMatchObject({ key: 'mlb', sport: Sport.BASEBALL });
-    expect(MLB_POSTSEASON.rounds.at(-1)).toMatchObject({ name: 'World Series', seriesLength: 7 });
   });
 
-  it('names its four rounds with each one\'s series length and count, which a real postseason\'s series fill exactly', () => {
-    const games = postseason2025.map(toMlbPlayoffGame);
-    const series = toPlayoffSeriesGames(games);
+  it('groups a real postseason\'s games into its 11 series, one per pair of teams, with no round counted from them', () => {
+    const series = toPlayoffSeriesGames(postseason2025.map(toMlbPlayoffGame));
 
-    expect(MLB_POSTSEASON.rounds.map((round) => [round.name, round.seriesLength, round.seriesCount])).toEqual([
-      ['MLB Wild Card Series', 3, 4],
-      ['MLB Division Series', 5, 4],
-      ['MLB League Championship Series', 7, 2],
-      ['World Series', 7, 1],
-    ]);
-    expect(series).toHaveLength(MLB_POSTSEASON.rounds.reduce((total, round) => total + round.seriesCount, 0));
+    expect(series).toHaveLength(11);
   });
 });
 

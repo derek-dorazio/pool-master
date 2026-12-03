@@ -28,21 +28,14 @@ const partialScheduled = rowAt(partial, 2);
 const florida = rowAt(nhlTeamListSchema.parse(readBalldontlieFixture('nhl', 'teams.json')).data, 6);
 
 describe('NHL playoffs league', () => {
-  it('is hockey\'s best-of-seven playoffs, played the year after the season it is numbered by', () => {
+  it('is hockey\'s playoffs, read from the vendor\'s NHL endpoints', () => {
     expect(NHL_PLAYOFFS).toMatchObject({ key: 'nhl', sport: Sport.HOCKEY });
-    expect(NHL_PLAYOFFS.rounds.every((round) => round.seriesLength === 7)).toBe(true);
   });
 
-  it('names its four rounds with the series each holds, which a real postseason\'s series fill exactly', () => {
+  it('groups a real postseason\'s games into its 15 series, one per pair of teams, with no round counted from them', () => {
     const series = toPlayoffSeriesGames(postseason2024.map(toNhlPlayoffGame));
 
-    expect(NHL_PLAYOFFS.rounds.map((round) => [round.name, round.seriesCount])).toEqual([
-      ['NHL First Round', 8],
-      ['NHL Second Round', 4],
-      ['NHL Conference Finals', 2],
-      ['Stanley Cup Final', 1],
-    ]);
-    expect(series).toHaveLength(NHL_PLAYOFFS.rounds.reduce((total, round) => total + round.seriesCount, 0));
+    expect(series).toHaveLength(15);
   });
 });
 
