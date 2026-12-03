@@ -98,8 +98,10 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   // template starts on that league's soonest event.
   const requestedSportLeagueId = searchParams.get('sportLeague');
   // An event page's start (#1008) also names the edition, `?event=<id>`: chosen once, with the
-  // template.
+  // template. A commissioner email about one slot set (#2020) also names the slot the setup starts
+  // at, `?slot=<id>`, so the Super Bowl starts on the Super Bowl rather than the playoffs' first round.
   const requestedEventId = searchParams.get('event');
+  const requestedStartingSlotId = searchParams.get('slot');
   const requestedEventChosen = useRef(false);
 
   const eventsQuery = useQuery(sportEventsQueryOptions(sport, auth.isAuthenticated));
@@ -340,6 +342,9 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
       if (current !== requestedEvent) {
         chooseEvent(requestedEvent);
       }
+      if (requestedStartingSlotId !== null) {
+        setFormValues({ startingSlotId: requestedStartingSlotId });
+      }
       return;
     }
     if (current && (!pendingEvents.length || pendingEvents.includes(current))) {
@@ -350,7 +355,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     if (soonest) {
       chooseEvent(soonest);
     }
-  }, [chooseEvent, requestedEventId, requestedEvents, selectableEvents, sportEventId]);
+  }, [chooseEvent, requestedEventId, requestedEvents, requestedStartingSlotId, selectableEvents, setFormValues, sportEventId]);
 
   // A newly chosen sport, sport league or event's slot definitions start on their default preset;
   // while they stay, Custom stays Custom. A sport league starts on the format its defaults sort first

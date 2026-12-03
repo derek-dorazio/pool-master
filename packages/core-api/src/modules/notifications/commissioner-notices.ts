@@ -4,27 +4,31 @@
  * within 7 days, and "Your contest isn't open yet" (C4) when a contest is still a draft 48 hours
  * before its picks close.
  *
- * C1 and C2 go to every active commissioner of every active league, for the events of every
- * sport league the league hasn't muted (#851); each league sends its own, so a commissioner of
- * two leagues gets one from each. C2 skips a league that already has a contest on the event. A sport league whose events
- * are weeks (each NFL week is its own event) is told only of its season's first week, not every
- * week. C4 goes to the contest's league's commissioners.
+ * C1 and C2 are about a set of Season slots (#2020): the slots the default setups' offerings cover
+ * (`ContestOfferingsReader`, the read Create contest offers from), so the Super Bowl is told of on
+ * its own, apart from the rest of the playoffs. One email per league per slot set lists every
+ * default setup covering exactly that set; C2 lists those that can open now. They go to every
+ * active commissioner of every active league, for the slot sets of every sport league the league
+ * hasn't muted (#851); each league sends its own, so a commissioner of two leagues gets one from
+ * each. C2 skips a league that already has a contest on that slot set. A set of week slots is told
+ * of only when it holds its competition's first week (`firstWeekSlotIds`), not every week. C4 goes
+ * to the contest's league's commissioners.
  *
  * A league whose commissioners chose the weekly digest (#851) gets neither C1 nor C2. Instead its
  * commissioners get one email on Monday, every league's at the same hour in US Eastern time
  * (EMAIL_CONFIG.weeklyDigestHour, 3am by default, so it is waiting in the morning), listing the
- * events of the next two weeks the league would have heard about, by week, with whether the league
- * has a contest on each. A week with nothing coming up sends nothing.
+ * slot sets of the next two weeks the league would have heard about, by week, with whether the
+ * league has a contest on each. A week with nothing coming up sends nothing.
  *
  * Its sweep (`DueNotificationsScheduler`) calls `queueDue` every five minutes. Each email
- * is queued once: its outbox idempotency key is the event and league (C1, C2), the contest (C4)
+ * is queued once: its outbox idempotency key is the slot set and league (C1, C2), the contest (C4)
  * or the Monday and the league (the digest) and the person, and a league or contest already told is skipped before any work. So if a
  * send fails partway through a league's commissioners, the rest of that league is not told.
  */
 
+import { createHash } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
-  ContestConfigTemplateRepository,
   ContestConfigurationRepository,
   ContestEntryStandingRepository,
   ContestRepository,
@@ -36,22 +40,27 @@ import type {
 import {
   type Contest,
   type ContestConfigTemplate,
+  ContestOpening,
+  ContestOpeningReason,
   ContestStatus,
   DigestEventState,
   countParticipants,
   EventEmailDelivery,
   type EventPage,
   eventSportDefinition,
+  firstWeekSlotIds,
   formatContestTypeName,
-  isWeekEvent,
   type League,
   type SportEvent,
   type SportEventRoundMatch,
+  SlotKind,
   SportEventStatus,
   sportVocabulary,
   type User,
 } from '@poolmaster/shared/domain';
 import type { EventPageService } from '../event-pages/service';
+import type { ContestOffering } from '../contest-management/offerings';
+import type { ContestOfferingsRead, ContestOfferingsReader } from '../contest-management/offerings-reader';
 import {
   emailRecipientOf,
   buildContestAdminUrl,
@@ -92,7 +101,7 @@ const DIGEST_WEEK_MS = 7 * DAY_MS;
 /** The digest's hour (EMAIL_CONFIG.weeklyDigestHour) is in this zone, so it follows daylight saving. */
 const DIGEST_TIME_ZONE = 'America/New_York';
 
-/** The events C1 and C2 are about: not yet started, and not called off or on hold. */
+/** The events a draft contest's C4 is about: not yet started, and not called off or on hold. */
 const UPCOMING_STATUSES: readonly SportEventStatus[] = [SportEventStatus.DRAFT, SportEventStatus.SCHEDULED];
 
 export interface CommissionerNoticeDeps extends LeagueMemberDeps {
@@ -102,13 +111,13 @@ export interface CommissionerNoticeDeps extends LeagueMemberDeps {
   contests: Pick<ContestRepository, 'findBySportEvent' | 'findBySportEvents' | 'findDraftsStartingBy'>;
   /** A draft contest's rules, for when its picks close. */
   configurations: Pick<ContestConfigurationRepository, 'findByContests'>;
-  /** The default contest setups offered on an event. */
-  templates: Pick<ContestConfigTemplateRepository, 'list'>;
+  /** The leagues' offerings, which C1, C2 and the digest are about: the read Create contest offers from. */
+  offerings: Pick<ContestOfferingsReader, 'read'>;
   leagues: Pick<LeagueRepository, 'findByIds' | 'findActive'>;
-  /** C1, C2 and the digest name each event's sport league. */
-  sportLeagues: Pick<SportLeagueRepository, 'findById' | 'findByIds'>;
+  /** C1, C2 and the digest name each slot set's sport league. */
+  sportLeagues: Pick<SportLeagueRepository, 'findByIds'>;
   readConfig: () => Pick<EmailConfig, 'weeklyDigestHour'>;
-  /** The event page offering each event, which C1, C2 and the digest link to. */
+  /** The event page offering each slot set's event, which C1, C2 and the digest link to. */
   eventPages: Pick<EventPageService, 'pagesByEvent'>;
   /** Last year's contests' winners. */
   standings: Pick<ContestEntryStandingRepository, 'findWinnersByContests'>;
@@ -117,25 +126,101 @@ export interface CommissionerNoticeDeps extends LeagueMemberDeps {
   logger?: FastifyBaseLogger;
 }
 
-/** By event, the leagues with one of `contests` on it. */
-function leagueIdsByEvent(contests: readonly Contest[]): Map<string, Set<string>> {
-  const byEvent = new Map<string, Set<string>>();
-  for (const contest of contests) {
-    for (const sportEventId of contest.sportEventIds) byEvent.set(sportEventId, (byEvent.get(sportEventId) ?? new Set<string>()).add(contest.leagueId));
-  }
-  return byEvent;
+/**
+ * The default offerings covering one set of Season slots (#2020): what one C1, C2 or digest line is
+ * about.
+ */
+interface SlotSet {
+  /** The outbox subject: the set's Season slot ids, sorted then hashed so a run of weeks fits. */
+  key: string;
+  sportLeagueId: string;
+  /** The event a contest on the set is made on. */
+  sportEventId: string;
+  /** What the slots are called together, as the offerings name them: "Super Bowl". */
+  label: string;
+  startsAt: Date;
+  /** The default setups covering exactly these slots, each with its offering, in the order the contest types page shows them. */
+  setups: SlotSetSetup[];
 }
 
-/** Which event email is due: C1 while the event is more than 7 days out, then C2 once released. */
+/** A default setup and its offering on a slot set. */
+interface SlotSetSetup {
+  template: ContestConfigTemplate;
+  offering: ContestOffering;
+}
+
+/** A slot set an email is about, with its event and its sport league's name. */
+interface SlotSetAbout {
+  set: SlotSet;
+  sportEvent: SportEvent;
+  sportLeagueName: string;
+}
+
+/**
+ * A slot set's notice subject: the same for any order of the same slots, never parsed. Hashed, as
+ * a season-long set of weeks names more ids than the outbox's subject holds.
+ */
+function slotSetKey(seasonSlotIds: readonly string[]): string {
+  return createHash('sha256').update([...seasonSlotIds].sort().join(',')).digest('hex');
+}
+
+/**
+ * The slot sets the default setups' offerings cover, each once, in the offerings' order (soonest
+ * first). A set with no dates yet is left out, and so is a set of week slots that does not hold
+ * its competition's first week.
+ */
+function slotSetsOf(read: ContestOfferingsRead): SlotSet[] {
+  const defaults = new Map(read.templates.filter((template) => template.isDefault).map((template) => [template.id, template]));
+  const firstWeeks = firstWeekSlotIds(read.seasonSlots.map((row) => ({ ...row.slot, seasonCompetitionId: row.seasonCompetitionId })));
+  const kinds = new Map(read.seasonSlots.map((row) => [row.slot.id, row.slot.slotKind]));
+  const sets = new Map<string, SlotSet>();
+  for (const offering of read.offerings) {
+    const template = defaults.get(offering.templateId);
+    if (template === undefined || offering.startsAt === null) continue;
+    const weeksOnly = offering.seasonSlotIds.every((id) => kinds.get(id) === SlotKind.WEEK);
+    if (weeksOnly && !offering.seasonSlotIds.some((id) => firstWeeks.has(id))) continue;
+    const key = slotSetKey(offering.seasonSlotIds);
+    const set = sets.get(key);
+    if (set) {
+      set.setups.push({ template, offering });
+    } else {
+      sets.set(key, {
+        key,
+        sportLeagueId: offering.sportLeagueId,
+        sportEventId: offering.sportEventId,
+        label: offering.label,
+        startsAt: offering.startsAt,
+        setups: [{ template, offering }],
+      });
+    }
+  }
+  for (const set of sets.values()) set.setups.sort((left, right) => left.template.sortOrder - right.template.sortOrder);
+  return [...sets.values()];
+}
+
+/** By slot set, the leagues with one of `contests` covering exactly it. */
+function leagueIdsBySlotSet(contests: readonly Contest[]): Map<string, Set<string>> {
+  const bySet = new Map<string, Set<string>>();
+  for (const contest of contests) {
+    const key = slotSetKey(contest.coveredSeasonSlotIds);
+    bySet.set(key, (bySet.get(key) ?? new Set<string>()).add(contest.leagueId));
+  }
+  return bySet;
+}
+
+/** Which slot set email is due: C1 while the set is more than 7 days out, then C2 once a setup can open. */
 type EventNoticeKey = 'EVENT_COMING_UP' | 'EVENT_READY_FOR_CONTESTS';
 
-/** The event email due for `sportEvent` now, or null. */
-function dueEventNotice(sportEvent: SportEvent, now: Date): EventNoticeKey | null {
-  if (!UPCOMING_STATUSES.includes(sportEvent.status)) return null;
-  const startsIn = sportEvent.startDate.getTime() - now.getTime();
+/** The slot set email due for `set` now, or null. */
+function dueSlotSetNotice(set: SlotSet, now: Date): EventNoticeKey | null {
+  const startsIn = set.startsAt.getTime() - now.getTime();
   if (startsIn <= 0 || startsIn > COMING_UP_MS) return null;
   if (startsIn > READY_MS) return 'EVENT_COMING_UP';
-  return sportEvent.status === SportEventStatus.SCHEDULED ? 'EVENT_READY_FOR_CONTESTS' : null;
+  return set.setups.some(isOpen) ? 'EVENT_READY_FOR_CONTESTS' : null;
+}
+
+function isOpen({ offering }: SlotSetSetup): boolean {
+  return offering.opening === ContestOpening.OPEN;
 }
 
 /** Monday's date in US Eastern time, as YYYY-MM-DD, once its digest hour has come; otherwise null. */
@@ -180,97 +265,102 @@ export class CommissionerNotices implements DueNotifications {
 
   async queueDue(now: Date): Promise<void> {
     const commissioners = new LeagueCommissioners(this.deps);
-    const firstWeeks = new Map<string, Promise<string | undefined>>();
-    // Read once a run, and only when an email is due.
+    // Read once a run, and only when needed.
     let pages: Promise<Map<string, EventPage>> | undefined;
     const eventPages = (): Promise<Map<string, EventPage>> => (pages ??= this.deps.eventPages.pagesByEvent());
-    await this.queueEventNotices(now, commissioners, firstWeeks, eventPages);
-    await this.queueWeeklyDigests(now, commissioners, firstWeeks, eventPages);
+    let sets: Promise<SlotSet[]> | undefined;
+    const slotSets = (): Promise<SlotSet[]> => (sets ??= this.deps.offerings.read({ now }).then(slotSetsOf));
+    await this.queueEventNotices(now, commissioners, slotSets, eventPages);
+    await this.queueWeeklyDigests(now, commissioners, slotSets, eventPages);
     await this.queueContestsNotOpen(now, commissioners);
   }
 
-  /** C1 and C2, for every event starting within 10 days. */
+  /** C1 and C2, for every slot set starting within 10 days. */
   private async queueEventNotices(
     now: Date,
     commissioners: LeagueCommissioners,
-    firstWeeks: Map<string, Promise<string | undefined>>,
+    slotSets: () => Promise<SlotSet[]>,
     eventPages: () => Promise<Map<string, EventPage>>,
   ): Promise<void> {
-    const sportEvents = await this.deps.sportEvents.findAll({
-      startsFrom: now,
-      startsBefore: new Date(now.getTime() + COMING_UP_MS),
-    });
-    const due = sportEvents.flatMap((sportEvent) => {
-      const templateKey = dueEventNotice(sportEvent, now);
-      return templateKey === null ? [] : [{ sportEvent, templateKey }];
+    const due = (await slotSets()).flatMap((set) => {
+      const templateKey = dueSlotSetNotice(set, now);
+      return templateKey === null ? [] : [{ set, templateKey }];
     });
     if (due.length === 0) return;
-    // The leagues told of each due event, and the leagues with a contest on each event ready for
-    // contests, are read once for the run, not once per event (#1255).
-    const readyIds = due.filter(({ templateKey }) => templateKey === 'EVENT_READY_FOR_CONTESTS').map(({ sportEvent }) => sportEvent.id);
+    // The leagues told of each due set, and the leagues with a contest on each set ready for
+    // contests, are read once for the run, not once per set (#1255).
+    const ready = due.filter(({ templateKey }) => templateKey === 'EVENT_READY_FOR_CONTESTS').map(({ set }) => set);
     const [toldComingUp, toldReady] = await Promise.all([
-      this.deps.email.leaguesRecordedAbout('EVENT_COMING_UP', due.filter(({ templateKey }) => templateKey === 'EVENT_COMING_UP').map(({ sportEvent }) => sportEvent.id)),
-      this.deps.email.leaguesRecordedAbout('EVENT_READY_FOR_CONTESTS', readyIds),
+      this.deps.email.leaguesRecordedAbout('EVENT_COMING_UP', due.filter(({ templateKey }) => templateKey === 'EVENT_COMING_UP').map(({ set }) => set.key)),
+      this.deps.email.leaguesRecordedAbout('EVENT_READY_FOR_CONTESTS', ready.map((set) => set.key)),
     ]);
     const leagues = (await this.deps.leagues.findActive())
       .filter((league) => league.eventEmailDelivery === EventEmailDelivery.PER_EVENT);
     if (leagues.length === 0) return;
-    // Read at the first ready event a league is still to be told of, for every ready event.
+    // Read at the first ready set a league is still to be told of, for every ready set.
     let leagueIdsWithContest: Promise<Map<string, Set<string>>> | undefined;
-    const sends: Array<{ sportEvent: SportEvent; templateKey: EventNoticeKey; untold: League[] }> = [];
-    for (const { sportEvent, templateKey } of due) {
+    const sends: Array<{ set: SlotSet; templateKey: EventNoticeKey; untold: League[] }> = [];
+    for (const { set, templateKey } of due) {
       try {
-        if (!await this.isToldOf(sportEvent, firstWeeks)) continue;
-        const told = (templateKey === 'EVENT_COMING_UP' ? toldComingUp : toldReady).get(sportEvent.id) ?? new Set<string>();
-        let untold = leagues.filter((league) => !told.has(league.id) && !league.mutedSportLeagueIds.includes(sportEvent.sportLeagueId));
+        const told = (templateKey === 'EVENT_COMING_UP' ? toldComingUp : toldReady).get(set.key) ?? new Set<string>();
+        let untold = leagues.filter((league) => !told.has(league.id) && !league.mutedSportLeagueIds.includes(set.sportLeagueId));
         if (templateKey === 'EVENT_READY_FOR_CONTESTS' && untold.length > 0) {
-          leagueIdsWithContest ??= this.deps.contests.findBySportEvents(readyIds).then(leagueIdsByEvent);
-          const withContest = (await leagueIdsWithContest).get(sportEvent.id);
+          leagueIdsWithContest ??= this.deps.contests.findBySportEvents([...new Set(ready.map((readySet) => readySet.sportEventId))]).then(leagueIdsBySlotSet);
+          const withContest = (await leagueIdsWithContest).get(set.key);
           untold = untold.filter((league) => !withContest?.has(league.id));
         }
-        if (untold.length > 0) sends.push({ sportEvent, templateKey, untold });
+        if (untold.length > 0) sends.push({ set, templateKey, untold });
       } catch (error) {
-        this.failedEventNotices(sportEvent, templateKey, error);
+        this.failedEventNotices(set, templateKey, error);
       }
     }
     if (sends.length === 0) return;
-    // The commissioners of every league still to be told of any event are read once for the run,
-    // and not at all once every league has been told (#1255).
+    // The commissioners of every league still to be told of any set, and the sets' events and
+    // sport leagues, are read once for the run, and not at all once every league has been told (#1255).
     await commissioners.load(sends.flatMap(({ untold }) => untold.map((league) => league.id)));
-    for (const { sportEvent, templateKey, untold } of sends) {
+    const { sportEvents, sportLeagueNames } = await this.eventsOf(sends.map(({ set }) => set));
+    for (const { set, templateKey, untold } of sends) {
       try {
+        const sportEvent = sportEvents.get(set.sportEventId);
+        if (sportEvent === undefined) continue;
+        const about = { set, sportEvent, sportLeagueName: sportLeagueNames.get(set.sportLeagueId) ?? '' };
         if (templateKey === 'EVENT_COMING_UP') {
-          await this.sendComingUp(sportEvent, untold, commissioners, await eventPages());
+          await this.sendComingUp(about, untold, commissioners, await eventPages());
         } else {
-          await this.sendReadyForContests(sportEvent, untold, commissioners, await eventPages());
+          await this.sendReadyForContests(about, untold, commissioners, await eventPages());
         }
       } catch (error) {
-        this.failedEventNotices(sportEvent, templateKey, error);
+        this.failedEventNotices(set, templateKey, error);
       }
     }
   }
 
-  private failedEventNotices(sportEvent: SportEvent, templateKey: EventNoticeKey, error: unknown): void {
-    this.deps.logger?.error({
-      action: 'email.commissionerEventNotices.failed',
-      data: { sportEventId: sportEvent.id, templateKey, error: errorMessage(error) },
-    }, 'Failed to queue commissioner emails for an event');
+  /** The events the slot sets are on and their sport leagues' names, one read of each. */
+  private async eventsOf(sets: readonly SlotSet[]): Promise<{ sportEvents: Map<string, SportEvent>; sportLeagueNames: Map<string, string> }> {
+    const sportEventIds = [...new Set(sets.map((set) => set.sportEventId))];
+    const sportLeagueIds = [...new Set(sets.map((set) => set.sportLeagueId))];
+    const [sportEvents, sportLeagues] = await Promise.all([
+      sportEventIds.length === 0 ? [] : this.deps.sportEvents.findByIds(sportEventIds),
+      sportLeagueIds.length === 0 ? [] : this.deps.sportLeagues.findByIds(sportLeagueIds),
+    ]);
+    return {
+      sportEvents: new Map(sportEvents.map((sportEvent) => [sportEvent.id, sportEvent])),
+      sportLeagueNames: new Map(sportLeagues.map((sportLeague) => [sportLeague.id, sportLeague.name])),
+    };
   }
 
-  /** False for a later week of a season whose events are weeks: only its first week is told of. */
-  private async isToldOf(sportEvent: SportEvent, firstWeeks: Map<string, Promise<string | undefined>>): Promise<boolean> {
-    if (!isWeekEvent(sportEvent)) return true;
-    const season = sportEvent.sportLeagueSeasonId;
-    const firstWeek = firstWeeks.get(season) ?? this.firstWeekOf(sportEvent);
-    firstWeeks.set(season, firstWeek);
-    return await firstWeek === sportEvent.id;
+  private failedEventNotices(set: SlotSet, templateKey: EventNoticeKey, error: unknown): void {
+    this.deps.logger?.error({
+      action: 'email.commissionerEventNotices.failed',
+      data: { slotSet: set.key, sportEventId: set.sportEventId, templateKey, error: errorMessage(error) },
+    }, 'Failed to queue commissioner emails for a slot set');
   }
 
   /** The digest, for each league that chose it and hasn't had this week's, once Monday's digest hour has come. */
   private async queueWeeklyDigests(
     now: Date,
     commissioners: LeagueCommissioners,
-    firstWeeks: Map<string, Promise<string | undefined>>,
+    slotSets: () => Promise<SlotSet[]>,
     eventPages: () => Promise<Map<string, EventPage>>,
   ): Promise<void> {
     const monday = digestMondayOf(now, this.deps.readConfig().weeklyDigestHour);
@@ -280,18 +370,13 @@ export class CommissionerNotices implements DueNotifications {
       .filter((league) => league.eventEmailDelivery === EventEmailDelivery.WEEKLY_DIGEST && !told.has(league.id));
     if (due.length === 0) return;
 
-    const upcoming: SportEvent[] = [];
-    for (const sportEvent of await this.deps.sportEvents.findAll({ startsFrom: now, startsBefore: new Date(now.getTime() + DIGEST_WINDOW_MS) })) {
-      if (sportEvent.startDate > now && UPCOMING_STATUSES.includes(sportEvent.status) && await this.isToldOf(sportEvent, firstWeeks)) {
-        upcoming.push(sportEvent);
-      }
-    }
-    upcoming.sort((left, right) => left.startDate.getTime() - right.startDate.getTime());
-    // Every upcoming event's contests in one read, not one per event (#1255).
-    const contestLeagues = leagueIdsByEvent(upcoming.length === 0 ? [] : await this.deps.contests.findBySportEvents(upcoming.map((sportEvent) => sportEvent.id)));
-    const sportLeagueIds = [...new Set(upcoming.map((sportEvent) => sportEvent.sportLeagueId))];
-    const sportLeagueNames = new Map((sportLeagueIds.length === 0 ? [] : await this.deps.sportLeagues.findByIds(sportLeagueIds))
-      .map((sportLeague) => [sportLeague.id, sportLeague.name]));
+    const windowEnd = now.getTime() + DIGEST_WINDOW_MS;
+    const upcoming = (await slotSets())
+      .filter((set) => set.startsAt > now && set.startsAt.getTime() < windowEnd)
+      .sort((left, right) => left.startsAt.getTime() - right.startsAt.getTime());
+    // Every upcoming set's contests in one read, not one per set (#1255).
+    const contestLeagues = leagueIdsBySlotSet(upcoming.length === 0 ? [] : await this.deps.contests.findBySportEvents([...new Set(upcoming.map((set) => set.sportEventId))]));
+    const { sportEvents, sportLeagueNames } = await this.eventsOf(upcoming);
 
     const pages = await eventPages();
     const nextWeekFrom = now.getTime() + DIGEST_WEEK_MS;
@@ -299,19 +384,26 @@ export class CommissionerNotices implements DueNotifications {
     for (const league of due) {
       try {
         const listed = upcoming
-          .filter((sportEvent) => !league.mutedSportLeagueIds.includes(sportEvent.sportLeagueId))
-          .map((sportEvent): WeeklyDigestEvent => {
+          .filter((set) => !league.mutedSportLeagueIds.includes(set.sportLeagueId))
+          .flatMap((set): WeeklyDigestEvent[] => {
+            const sportEvent = sportEvents.get(set.sportEventId);
+            if (sportEvent === undefined) return [];
             const base = {
-              eventName: sportEvent.name,
-              sportLeagueName: sportLeagueNames.get(sportEvent.sportLeagueId) ?? '',
-              startsAt: sportEvent.startDate,
+              eventName: set.label,
+              sportLeagueName: sportLeagueNames.get(set.sportLeagueId) ?? '',
+              startsAt: set.startsAt,
               imageUrl: buildEmailSportImageUrl(this.deps.appBaseUrl, sportEvent.sportUrlSegment),
               eventPageUrl: this.eventPageUrl(pages, sportEvent),
             };
-            if (contestLeagues.get(sportEvent.id)?.has(league.id)) return { ...base, state: DigestEventState.CONTEST_SET_UP };
-            return sportEvent.status === SportEventStatus.SCHEDULED
-              ? { ...base, state: DigestEventState.READY, createContestUrl: buildCreateContestUrl(this.deps.appBaseUrl, league.leagueCode, { sportEventId: sportEvent.id }) }
-              : { ...base, state: DigestEventState.NOT_READY };
+            if (contestLeagues.get(set.key)?.has(league.id)) return [{ ...base, state: DigestEventState.CONTEST_SET_UP }];
+            const open = set.setups.find(isOpen)?.offering;
+            return [open === undefined
+              ? { ...base, state: DigestEventState.NOT_READY }
+              : {
+                ...base,
+                state: DigestEventState.READY,
+                createContestUrl: buildCreateContestUrl(this.deps.appBaseUrl, league.leagueCode, { sportEventId: set.sportEventId, startingSlotId: open.startingSlotId }),
+              }];
           });
         if (listed.length === 0) continue;
         const thisWeek = listed.filter((listedEvent) => listedEvent.startsAt.getTime() < nextWeekFrom);
@@ -335,46 +427,35 @@ export class CommissionerNotices implements DueNotifications {
     }
   }
 
-  /** The id of the first week of `sportEvent`'s season in its sport league. */
-  private async firstWeekOf(sportEvent: SportEvent): Promise<string | undefined> {
-    const season = await this.deps.sportEvents.findAll({ sportLeagueId: sportEvent.sportLeagueId, sportLeagueSeasonId: sportEvent.sportLeagueSeasonId });
-    return season
-      .filter((week) => week.status !== SportEventStatus.CANCELLED
-        && isWeekEvent(week))
-      .reduce<SportEvent | undefined>((first, week) => (first === undefined || week.startDate < first.startDate ? week : first), undefined)
-      ?.id;
-  }
-
-  /** C1: the event, the ways to play it, and each league's contests on last year's edition with their winners. */
+  /** C1: the slot set, the default setups covering it, and each league's contests on last year's edition with their winners. */
   private async sendComingUp(
-    sportEvent: SportEvent,
+    { set, sportEvent, sportLeagueName }: SlotSetAbout,
     leagues: League[],
     commissioners: LeagueCommissioners,
     pages: Map<string, EventPage>,
   ): Promise<void> {
-    const [event, defaults, lastYear] = await Promise.all([
-      this.eventHeader(sportEvent),
-      this.defaultSetupsOn(sportEvent),
-      this.lastYearWinners(sportEvent, new Set(leagues.map((league) => league.id))),
-    ]);
+    const lastYear = await this.lastYearWinners(sportEvent, new Set(leagues.map((league) => league.id)));
+    const event = this.slotSetHeader(set, sportEvent, sportLeagueName);
     const eventPageUrl = this.eventPageUrl(pages, sportEvent);
+    // Released once one of its setups waits for nothing but its field, or can open now.
+    const released = set.setups.some(({ offering }) => offering.openingReason !== ContestOpeningReason.EVENT_NOT_RELEASED);
     for (const league of leagues) {
       const contestsUrl = buildLeagueAdminContestsUrl(this.deps.appBaseUrl, league.leagueCode);
-      // The event may not be released yet, so a tile explains the way to play rather than starting
+      // The set may not be released yet, so a tile explains the way to play rather than starting
       // one: on the event's page when it has one, else on the league's contest types page.
       const howItWorksUrl = eventPageUrl ?? buildLeagueContestTypesUrl(this.deps.appBaseUrl, league.leagueCode);
-      const setups = defaults.map((template) => this.setupTile(template, howItWorksUrl));
+      const setups = set.setups.map(({ template }) => this.setupTile(template, howItWorksUrl));
       for (const user of await commissioners.of(league.id)) {
         await this.deps.email.send('EVENT_COMING_UP', {
           to: emailRecipientOf(user),
-          about: `${sportEvent.id}:${league.id}`,
-          noticeAbout: sportEvent.id,
+          about: `${set.key}:${league.id}`,
+          noticeAbout: set.key,
           league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
           data: {
             userName: formatUserName(user),
             leagueName: league.name,
             event,
-            released: sportEvent.status !== SportEventStatus.DRAFT,
+            released,
             setups,
             lastYear: lastYear.get(league.id) ?? [],
             contestsUrl,
@@ -384,20 +465,9 @@ export class CommissionerNotices implements DueNotifications {
     }
   }
 
-  /** The top of an email about `sportEvent`: its sport's picture, sport league, name and start. */
-  private async eventHeader(sportEvent: SportEvent): Promise<EmailEventHeader> {
-    const sportLeagueName = (await this.deps.sportLeagues.findById(sportEvent.sportLeagueId))?.name ?? '';
-    return buildEmailEventHeader(this.deps.appBaseUrl, sportEvent, sportLeagueName);
-  }
-
-  /** The default contest setups offered on `sportEvent`, in the order the contest types page shows them. */
-  private async defaultSetupsOn(sportEvent: SportEvent): Promise<ContestConfigTemplate[]> {
-    // Offered on the event: its league's, covering one of its slot definitions (#2010).
-    const slotDefinitionIds = sportEvent.slotDefinitions.map((definition) => definition.id);
-    if (slotDefinitionIds.length === 0) return [];
-    return (await this.deps.templates.list({ sportLeagueId: sportEvent.sportLeagueId, slotDefinitionIds, active: true }))
-      .filter((template) => template.isDefault)
-      .sort((left, right) => left.sortOrder - right.sortOrder);
+  /** The top of an email about a slot set: its sport's picture, sport league, the slots' name and start. */
+  private slotSetHeader(set: SlotSet, sportEvent: SportEvent, sportLeagueName: string): EmailEventHeader {
+    return buildEmailEventHeader(this.deps.appBaseUrl, { name: set.label, startDate: set.startsAt, sportUrlSegment: sportEvent.sportUrlSegment }, sportLeagueName);
   }
 
   private eventPageUrl(pages: Map<string, EventPage>, sportEvent: SportEvent): string | null {
@@ -442,33 +512,34 @@ export class CommissionerNotices implements DueNotifications {
     return byLeague;
   }
 
-  /** C2: the event, its field, the default contest setups offered on it and last year's winners. */
+  /** C2: the slot set, its event's field, the default setups that can open on it and last year's winners. */
   private async sendReadyForContests(
-    sportEvent: SportEvent,
+    { set, sportEvent, sportLeagueName }: SlotSetAbout,
     leagues: League[],
     commissioners: LeagueCommissioners,
     pages: Map<string, EventPage>,
   ): Promise<void> {
-    const [fieldSizes, event, defaults, lastYear] = await Promise.all([
+    const [fieldSizes, lastYear] = await Promise.all([
       this.deps.sportEvents.countParticipants([sportEvent.id]),
-      this.eventHeader(sportEvent),
-      this.defaultSetupsOn(sportEvent),
       this.lastYearWinners(sportEvent, new Set(leagues.map((league) => league.id))),
     ]);
+    const event = this.slotSetHeader(set, sportEvent, sportLeagueName);
     const eventPageUrl = this.eventPageUrl(pages, sportEvent);
     const fieldSize = fieldSizes.get(sportEvent.id) ?? 0;
     const field = fieldSize > 0 ? countParticipants(fieldSize, sportVocabulary(eventSportDefinition(sportEvent)).participant) : null;
+    const open = set.setups.filter(isOpen);
     for (const league of leagues) {
-      const setups = defaults.map((template) => this.setupTile(
+      // Each tile opens Create contest on its setup, at the slot its offering starts at.
+      const setups = open.map(({ template, offering }) => this.setupTile(
         template,
-        buildCreateContestUrl(this.deps.appBaseUrl, league.leagueCode, { templateId: template.id, sportEventId: sportEvent.id }),
+        buildCreateContestUrl(this.deps.appBaseUrl, league.leagueCode, { templateId: template.id, sportEventId: offering.sportEventId, startingSlotId: offering.startingSlotId }),
       ));
       const contestTypesUrl = buildLeagueContestTypesUrl(this.deps.appBaseUrl, league.leagueCode);
       for (const user of await commissioners.of(league.id)) {
         await this.deps.email.send('EVENT_READY_FOR_CONTESTS', {
           to: emailRecipientOf(user),
-          about: `${sportEvent.id}:${league.id}`,
-          noticeAbout: sportEvent.id,
+          about: `${set.key}:${league.id}`,
+          noticeAbout: set.key,
           league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
           data: {
             userName: formatUserName(user),
