@@ -194,7 +194,12 @@ function slotSetsOf(read: ContestOfferingsRead): SlotSet[] {
       });
     }
   }
-  for (const set of sets.values()) set.setups.sort((left, right) => left.template.sortOrder - right.template.sortOrder);
+  // The contest types page's order, as the template list gives it: sort order, then name, then key.
+  for (const set of sets.values()) {
+    set.setups.sort((left, right) => left.template.sortOrder - right.template.sortOrder
+      || left.template.name.localeCompare(right.template.name)
+      || left.template.templateKey.localeCompare(right.template.templateKey));
+  }
   return [...sets.values()];
 }
 

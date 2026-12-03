@@ -570,6 +570,21 @@ describe('CommissionerNotices', () => {
       expect(outbox.rows.filter((row) => row.leagueId === later.id)).toEqual([]);
     });
 
+    it('lists setups of equal sort order by name, as the contest types page does', async () => {
+      const office = world.addLeague({ name: 'Office League' });
+      person(office.id, 'Casey');
+      playoffs([
+        { id: 'squares', name: 'Squares: 10 x 10', contestType: ContestType.SQUARES, sortOrder: 1 },
+        { id: 'bracket', name: 'Bracket: Pick every game', contestType: ContestType.BRACKET, sortOrder: 1 },
+      ]);
+
+      await notices().queueDue(NOW);
+
+      const superBowlText = sent('EVENT_READY_FOR_CONTESTS').find(({ text }) => text.includes('Super Bowl is ready'))?.text ?? '';
+      expect(superBowlText.indexOf('Bracket: Pick every game:')).toBeLessThan(superBowlText.indexOf('Squares: 10 x 10:'));
+      expect(superBowlText.indexOf('Bracket: Pick every game:')).toBeGreaterThan(-1);
+    });
+
     it('tells of nothing a setup that is not a default covers', async () => {
       const office = world.addLeague({ name: 'Office League' });
       person(office.id, 'Casey');

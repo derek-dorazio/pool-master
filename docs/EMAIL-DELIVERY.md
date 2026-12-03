@@ -698,7 +698,10 @@ holds its competition's first week (`firstWeekSlotIds`, on the slot's kind), so 
 hears of its season's first week only. The idempotency key (slot set, league, person; for C4,
 contest, person) sends each once, and a league or contest already told is skipped before its
 email is built. The slot set's part is its Season slot ids sorted and hashed (a season of weeks
-names more ids than the outbox subject holds), so two orders of one set are one key.
+names more ids than the outbox subject holds), so two orders of one set are one key. A set whose slots change after it was told of (a slot added to the Season, or one cancelled
+inside a set that covers several) is a different set with a different key, so the league is told
+of it again: intended, not a lost idempotency key. So is the one repeat a set due on the day this
+keying shipped (#2020) could get, as its earlier email was keyed by event.
 
 The same settings choose the delivery (`eventEmailDelivery`): `PER_EVENT`, C1 and C2 as above
 (the default), or `WEEKLY_DIGEST`, which gets neither. A digest league's commissioners get
