@@ -115,4 +115,13 @@ describe('championship profiles (#2035)', () => {
     await expect(repo.findAll()).resolves.toEqual([ALL_CONTESTS_PROFILE, CUP_CONTESTS_PROFILE]);
     expect(CUP_CONTESTS_PROFILE.counting).toBe(ChampionshipCounting.CUP_CONTESTS);
   });
+
+  it('reads profiles by id, each once, and asks nothing for no ids', async () => {
+    const championship = new PrismaChampionshipProfileRepository(getAppPrisma());
+    const points = new PrismaPointsProfileRepository(getAppPrisma());
+
+    await expect(championship.findByIds([CUP_CONTESTS_PROFILE.id, CUP_CONTESTS_PROFILE.id])).resolves.toEqual([CUP_CONTESTS_PROFILE]);
+    await expect(championship.findByIds([])).resolves.toEqual([]);
+    await expect(points.findByIds([])).resolves.toEqual([]);
+  });
 });
