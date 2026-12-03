@@ -19,7 +19,6 @@ export const tennisSportDefinition: SportDefinition = {
   sport: Sport.TENNIS,
   name: 'Tennis',
   contestTypes: [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW, ContestType.BRACKET, ContestType.SURVIVOR],
-  scoringDefinitions: ['KNOCKOUT_ROUND_POINTS'],
   // A tennis match always has a winner: no level score to settle.
   // A Slam's seven rounds read First round to Fourth round, then Quarterfinals, Semifinals,
   // Final; a 64 draw's six the same, with no Fourth round.

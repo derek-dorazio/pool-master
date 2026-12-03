@@ -46,8 +46,7 @@ async function seedContest(leagueId: string, status: ContestStatus, sportEventId
       configuration: {
         create: {
           templateId,
-          scoringConfigurationId: await newScoringConfigurationId(prisma),
-          participantScoringRules: { create: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 1, config: { unplayedRoundToPar: 8 } } },
+          scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }),
         },
       },
     },
@@ -84,8 +83,7 @@ describe('abandoned draft contest retention (#1195)', () => {
     expect(await remainingContestIds()).toEqual([]);
     await expect(prisma.contestSeasonSlot.count({ where: { contestId: draft.id } })).resolves.toBe(0);
     await expect(prisma.contestConfiguration.count({ where: { contestId: draft.id } })).resolves.toBe(0);
-    const { id: contestConfigurationId, scoringConfigurationId } = expectDefined(draft.configuration, 'the draft configuration');
-    await expect(prisma.participantContestScoringRule.count({ where: { contestConfigurationId } })).resolves.toBe(0);
+    const { scoringConfigurationId } = expectDefined(draft.configuration, 'the draft configuration');
     // Its scoring configuration goes with it, so no settings are left pointing at nothing (#2018).
     await expect(prisma.contestScoringConfiguration.count({ where: { id: scoringConfigurationId } })).resolves.toBe(0);
     await expect(prisma.sportEvent.count({ where: { id: event.id } })).resolves.toBe(1);

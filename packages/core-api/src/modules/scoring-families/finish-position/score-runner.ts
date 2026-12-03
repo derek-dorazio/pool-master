@@ -1,9 +1,9 @@
 /**
  * Finish position (#622): a runner's contest score is the points its finishing place earns from
- * the contest's points table. The family's rules, all here:
+ * the contest's place points. The family's rules, all here:
  *
- * - An official FINISHED result scores `pointsTable[finishPosition - 1]`, and 0 for a place beyond
- *   the table. Runners in a dead heat share a place, so each scores that place's full points.
+ * - An official FINISHED result scores its place's points (`places`), and 0 for a place beyond
+ *   them. Runners in a dead heat share a place, so each scores that place's full points.
  * - An official DID_NOT_FINISH, DISQUALIFIED or DID_NOT_START result scores the contest's
  *   `didNotFinishPoints`.
  * - A runner withdrawn from the field (a scratched horse) with no result scores
@@ -31,9 +31,9 @@ export function isRaceResultOfficial(field: readonly SportEventParticipantView[]
   return field.some((row) => isRaceOfficial(raceResultOf(row)));
 }
 
-/** The points a finishing place earns: the table's value at that place, 0 beyond the table. */
+/** The points a finishing place earns: its place row's points, 0 for a place with no row. */
 export function pointsForPlace(settings: FinishPositionPointsSettings, finishPosition: number): number {
-  return settings.pointsTable[finishPosition - 1] ?? 0;
+  return settings.places.find((row) => row.place === finishPosition)?.points ?? 0;
 }
 
 /** One runner's points in a contest under its settings, or null while unscored. */

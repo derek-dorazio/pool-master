@@ -1,11 +1,13 @@
 import { z } from 'zod';
 import { ContestTiebreakerDtoSchema } from './contest-tiebreaker.dto';
+import { ContestScoringBoundsDtoSchema, ContestScoringDtoSchema } from './contest-scoring.dto';
 import { registerSchema } from './schema-registry';
 import { TieredRosterChoiceDtoSchema } from './events.dto';
 import {
   BracketContestRulesSchema,
   BudgetContestRulesSchema,
   ContestOpeningReason,
+  ContestRulesRequestSchema,
   ContestRulesWithEntryLimitSchema,
   ContestStatus,
   ContestFormat,
@@ -72,7 +74,7 @@ export type GolfCategoryDefinitionDto = z.infer<typeof GolfCategoryDefinitionSch
  * presets (#93): one shape per contest type, whose `contestType` must match the contest's. A
  * budget contest's salary cap is not part of it: the contest takes its event's.
  */
-export const ContestConfigurationRequestSchema = ContestRulesWithEntryLimitSchema.describe('Contest rules and entries-per-team limit, one shape per contest type. `contestType` must match the contest\'s.');
+export const ContestConfigurationRequestSchema = ContestRulesRequestSchema.describe('Contest rules and entries-per-team limit, one shape per contest type. `contestType` must match the contest\'s.');
 export type ContestConfigurationRequest = z.infer<
   typeof ContestConfigurationRequestSchema
 >;
@@ -103,18 +105,6 @@ export const CONTEST_RULES_CONTEST_TYPE_MISMATCH = 'CONTEST_RULES_CONTEST_TYPE_M
 
 /** Error code for a scoring definition the event's sport does not offer (#622). */
 export const CONTEST_SCORING_DEFINITION_NOT_ALLOWED = 'CONTEST_SCORING_DEFINITION_NOT_ALLOWED';
-
-/**
- * Error code for a contest whose scoring definition needs settings nobody sent (#622): a
- * finish-position contest's points table, with no template preset and none in the request.
- */
-export const CONTEST_SCORING_SETTINGS_REQUIRED = 'CONTEST_SCORING_SETTINGS_REQUIRED';
-
-/**
- * Error code for a knockout round-points table whose length differs from the event's round count
- * (#699): one value per round, so no late round scores 0 by omission.
- */
-export const CONTEST_SCORING_ROUNDS_MISMATCH = 'CONTEST_SCORING_ROUNDS_MISMATCH';
 
 /** Error code for a contest type the event's sport does not offer (#602). */
 export const CONTEST_TYPE_NOT_ALLOWED = 'CONTEST_TYPE_NOT_ALLOWED';
@@ -270,8 +260,10 @@ export const ContestConfigTemplateDtoSchema = z.object({
   sortOrder: z.number().int().describe('Display order for template selection.'),
   isDefault: z.boolean().describe('Whether the template should be preselected in the create flow.'),
   active: z.boolean().describe('Whether the template is currently selectable.'),
-  configuration: ContestConfigurationRequestSchema.describe('Seeded configuration payload copied into a contest instance when the template is chosen.'),
+  configuration: ContestRulesWithEntryLimitSchema.describe('The rules and entries-per-team limit a contest made from the template copies.'),
   rulesLimits: ContestRulesLimitsDtoSchema.describe('The bounds and defaults of the rules a contest from the template may set (#2107).'),
+  scoring: ContestScoringDtoSchema.describe('How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition.'),
+  scoringBounds: ContestScoringBoundsDtoSchema.describe('The bounds of each scoring setting a contest from the template may set (#2018).'),
   tiebreaker: ContestTiebreakerDtoSchema.nullable().describe('The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.'),
 }).describe('Seeded commissioner-facing contest configuration template.');
 export type ContestConfigTemplateDto = z.infer<typeof ContestConfigTemplateDtoSchema>;
@@ -362,6 +354,8 @@ export const ContestManagementDetailDtoSchema = z.object({
   ]),
   configuration: ContestConfigurationDtoSchema.describe('Current commissioner-managed contest configuration.'),
   rulesLimits: ContestRulesLimitsDtoSchema.describe('The bounds and defaults of the rules the commissioner may set on the contest (#2107).'),
+  scoring: ContestScoringDtoSchema.describe('How the contest scores (#2018), copied from its template; its settings change with the rules while it is a draft.'),
+  scoringBounds: ContestScoringBoundsDtoSchema.describe('The bounds of each scoring setting the commissioner may set on the contest (#2018).'),
   salaryCap: z.number().int().nullable().describe("A budget contest's salary cap in whole dollars: the pricing of the first slot it covers holding a set (#2050), read there and never copied into the rules. Null for any other contest type, and for a budget contest whose slot is not priced yet."),
   openBlockedBy: z.enum([ContestOpeningReason.EVENT_STARTED, ContestOpeningReason.FIELD_NOT_DECIDED]).nullable().describe('Why "Open to league" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest\'s cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide. Null when Open would succeed, and for a contest that is no longer a draft.'),
   cupWeight: z.enum(CupWeight).describe('How much the contest counts toward its cup and the league championship (#841): NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Fixed once the contest is COMPLETED.'),

@@ -33,6 +33,7 @@ import {
   MatchSide,
   PickOutcome,
   ContestType,
+  ScoringDefinition,
   Sport,
   isAtPlace,
   matchPlaceOf,
@@ -260,7 +261,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
       configuration: {
         contestType: ContestType.BRACKET,
         maxEntriesPerSquad: 1,
-        scoring: { participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS' as const, config: { roundValues: [1, 2, 4, 8], upsetBonus: { rule: 'NONE' as const } } },
+        scoring: { scoringDefinition: 'KNOCKOUT_ROUND_POINTS' as const, settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } },
       },
       ...overrides,
     });
@@ -488,7 +489,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
         configuration: {
           contestType: ContestType.BRACKET,
           maxEntriesPerSquad: 1,
-          scoring: { participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS', config: { roundValues: [1, 2, 4], upsetBonus: { rule: 'NONE' } } },
+          scoring: { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } },
         },
       },
     });
@@ -576,7 +577,10 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     // Like every seeded bracket template, it takes a guess at the tiebreaker game's total points.
     const template = await db.contestConfigTemplate.create({
       data: {
-        scoringConfigurationId: await scoringConfigurationIdWithTiebreaker(db, { kind: 'GAME_TOTAL_POINTS', min: 0, max: 999 }),
+        scoringConfigurationId: await scoringConfigurationIdWithTiebreaker(db, { kind: 'GAME_TOTAL_POINTS', min: 0, max: 999 }, {
+          scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS,
+          settings: { pointsPerWin: 1, roundMultiplier: 4, upsetBonusPerSeed: 0 },
+        }),
         sportLeagueId,
         contestType: ContestType.BRACKET,
         templateKey: `play-in-bracket-${RUN}`,
@@ -587,7 +591,6 @@ describe('SDK Functional: a bracket pool (#721)', () => {
         configJson: {
           contestType: ContestType.BRACKET,
           maxEntriesPerSquad: 1,
-          scoring: { participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS', config: { roundValues: [1, 4], upsetBonus: { rule: 'NONE' } } },
         },
       },
     });

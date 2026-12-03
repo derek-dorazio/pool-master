@@ -14,9 +14,9 @@
  *   play-in, which a bracket template leaves out, takes no pick.
  * - **Scoring** reuses the knockout round points (`KnockoutRoundPointsSettings`): a pick in round N
  *   is correct when its team won its round-N game, wherever the reseeding placed that game, and earns
- *   the value of round N's place among the bracket's rounds (`coveredRoundValue`: `roundValues[0]`
- *   for its first round, whatever its number in the event) plus the upset bonus of the game it won. A pick whose team is out is
- *   busted. Max possible points (design Q3.10) adds the round value of every pick still pending; it
+ *   the points of round N's place among the bracket's rounds (`coveredRoundPoints`: its first round
+ *   scores `pointsPerWin`, whatever its number in the event) plus the upset bonus of the game it won. A pick whose team is out is
+ *   busted. Max possible points (design Q3.10) adds the round points of every pick still pending; it
  *   is an upper bound, since two teams still in can meet before the round the entry picked them to win.
  * - **A team withdrawn after the draw** (#704) and replaced in its first-round place is no longer
  *   in its game, but a pick of it made before stands, and loses in the first round: busted from
@@ -36,7 +36,7 @@ import {
   PlayInOutcome,
   playInSeatsFeeding,
   finalRoundsOfMatches,
-  coveredRoundValue,
+  coveredRoundPoints,
   coversMatchRound,
   playsKnockoutRounds,
   type ContestRoundCoverage,
@@ -457,13 +457,13 @@ export function scoreBracketPicks(
   for (const pick of picks) {
     const roundNumber = roundByMatchId.get(pick.sportEventRoundMatchId);
     if (roundNumber === undefined) continue;
-    const roundValue = coveredRoundValue(settings.roundValues, rounds, roundNumber) ?? 0;
+    const roundValue = coveredRoundPoints(settings, rounds, roundNumber);
     const team = pickedTeamOf(holderOf(pick), bracket, fedSeats);
     const beaten = team === null ? undefined : wins.get(team);
     const lostRound = team === null ? undefined : lostIn.get(team);
     if (team !== null && beaten?.has(roundNumber)) {
       const earned = roundValue + upsetBonusFor(
-        settings.upsetBonus,
+        settings.upsetBonusPerSeed,
         seedOf.get(team) ?? null,
         seedOf.get(beaten.get(roundNumber) ?? '') ?? null,
       );

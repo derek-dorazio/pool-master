@@ -82,7 +82,7 @@ export function CreateContestPage() {
       if (parsed.error !== null) {
         throw new Error(parsed.error);
       }
-      const scoring = scoringSettingsUiFor(submitted.contestType, submitted.scoringDefinitionId).parse(submitted);
+      const scoring = scoringSettingsUiFor(submitted.scoringDefinition).parse(submitted);
       if (scoring.error !== null) {
         throw new Error(scoring.error);
       }
@@ -96,7 +96,7 @@ export function CreateContestPage() {
         ...(submitted.contestType === ContestType.SQUARES ? { sportEventRoundMatchGameId: submitted.sportEventRoundMatchGameId } : {}),
         templateId: submitted.selectedTemplateId,
         // A definition that takes settings sends them; one that takes none leaves the template's
-        // preset or the sport's default to apply.
+        // to apply.
         configuration: scoring.scoring ? { ...parsed.configuration, scoring: scoring.scoring } : parsed.configuration,
       };
       const response = await createContest({ path: { id: league.id }, body });
@@ -245,6 +245,7 @@ export function CreateContestPage() {
         rulesError={draft.rulesError}
         salaryCap={draft.salaryCap}
         ScoringFields={draft.scoringSettingsUi.Fields}
+        scoringBounds={draft.scoringBounds}
         scoringError={draft.parsedScoring.error}
         scoresPicks={draft.scoresPicks}
         sportDefinition={draft.sportDefinition}

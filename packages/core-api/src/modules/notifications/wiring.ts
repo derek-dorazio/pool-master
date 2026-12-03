@@ -18,7 +18,6 @@ import {
   PrismaContestRepository,
   PrismaLeagueMembershipRepository,
   PrismaLeagueRepository,
-  PrismaParticipantContestScoringRuleRepository,
   PrismaSportEventRoundMatchRepository,
   PrismaSportEventRepository,
   PrismaSportLeagueRepository,
@@ -104,7 +103,6 @@ export function createContestEmailJobs(prisma: PrismaClient, options: {
     sportEvents: new PrismaSportEventRepository(prisma),
     finalStandings: {
       configurations: new PrismaContestConfigurationRepository(prisma),
-      scoringRules: new PrismaParticipantContestScoringRuleRepository(prisma),
       standings: new PrismaContestEntryStandingRepository(prisma),
       entries: new PrismaContestEntryRepository(prisma),
     },
