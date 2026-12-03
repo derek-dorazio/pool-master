@@ -59,7 +59,7 @@ are covered by the `sports/` row, not one row each.
 | Contest rules in words (app and email alike) | `contest-rules-text.ts` | `formatContestRules` |
 | Contest scoring settings, score order and ranking | `contest-scoring.ts` | `knockoutRoundPoints`, `isParticipantScoring`, `contestScoringBounds`, `compareScores`, `rankSortedScores` |
 | Which contest formats fit a league and an event | `contest-validity.ts` | `isContestFormatValidForEvent`, `contestFormatForContestType` |
-| A template's coverage and the slots a contest covers | `template-coverage.ts` | `resolveCoveredSeasonSlots`, `templateCoverageProblem`, `isWeekEvent` |
+| A template's coverage and the slots a contest covers | `template-coverage.ts` | `resolveCoveredSeasonSlots`, `templateCoverageProblem`, `firstWeekSlotIds` |
 | A contest's events and an entry's status per slot | `contest-events.ts` | `contestEntrySlotStatus`, `hasSubmittedAnySlot` |
 | The entry slot a covered slot is picked on: its own for a week of pick'em or survivor, the contest's one otherwise (18.A0) | `contest-events.ts` | `entrySlotOfCoveredSlot`, `entryOnlySlotOf`, `entrySlotScope` |
 | The current covered slot | `current-covered-slot.ts` | `currentCoveredSlot` |

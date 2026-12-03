@@ -2216,6 +2216,12 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "isWeekEvent",
+      "now": 0,
+      "reason": "retired by #2020 (19.4)"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "AGAINST_THE_SPREAD_HINT",
       "now": 0,
       "reason": "retired by #2018"
