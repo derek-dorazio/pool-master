@@ -387,7 +387,12 @@
     "NCAAF_GAMES_PATH": "#2442 (10h.4a.2): BALLDONTLIE_PATHS, the one endpoint table keyed by the provider league code",
     "NCAAF_TEAMS_PATH": "#2442 (10h.4a.2): BALLDONTLIE_PATHS, the one endpoint table keyed by the provider league code",
     "bracketPathOf": "#2442 (10h.4a.2): BALLDONTLIE_PATHS, the one endpoint table keyed by the provider league code",
-    "teamsPathOf": "#2442 (10h.4a.2): BALLDONTLIE_PATHS, the one endpoint table keyed by the provider league code"
+    "teamsPathOf": "#2442 (10h.4a.2): BALLDONTLIE_PATHS, the one endpoint table keyed by the provider league code",
+    "LeagueYearFinish": "#2022 (20b): ContestSquadFinish, a squad's finish in one settled contest",
+    "leagueYearFinish": "#2022 (20b): contestSquadFinish",
+    "recordFinishes": "#2022 (20b): ChampionshipService.recordContestFinishes, the one writer",
+    "recordContest": "#2022 (20b): ChampionshipService.recordContestFinishes, the one writer",
+    "correctContest": "#2022 (20b): ChampionshipService.recordContestFinishes on a COMPLETED contest"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -775,5 +780,10 @@
   "NCAAF_GAMES_PATH": 0,
   "NCAAF_TEAMS_PATH": 0,
   "bracketPathOf": 0,
-  "teamsPathOf": 0
+  "teamsPathOf": 0,
+  "LeagueYearFinish": 0,
+  "leagueYearFinish": 0,
+  "recordFinishes": 0,
+  "recordContest": 0,
+  "correctContest": 0
 }

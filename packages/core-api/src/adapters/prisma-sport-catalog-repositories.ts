@@ -406,7 +406,8 @@ export class PrismaSportEventRepository implements SportEventRepository {
     const code = providerCodeOfSourceId(providerId);
     if (code === undefined) return [];
     const rows = await this.prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.findMany({
-      where: { seasonSlot: { eventSlot: { sportEventId } }, sportLeagueProviderMapping: { providerLeague: { provider: { code } } } },
+      // Only the games confirmed through the league mapping the event itself is linked by, never another mapping of the provider.
+      where: { seasonSlot: { eventSlot: { sportEventId } }, sportLeagueProviderMapping: { eventMappings: { some: { sportEventId, provider: { code } } } } },
       select: { sportLeagueSeasonCompetitionSlotId: true, externalId: true },
       orderBy: { externalId: 'asc' },
     });

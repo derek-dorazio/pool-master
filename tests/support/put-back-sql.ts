@@ -184,3 +184,29 @@ export const ROSTER_ROWS_AS_BEFORE_SEASON_TEAM: readonly string[] = [
   'ALTER TABLE "sport_league_season_participant_teams" DROP COLUMN "season_team_id"',
   'ALTER TABLE "sport_league_season_participant_teams" ADD COLUMN "team_participant_id" UUID',
 ];
+
+/**
+ * The finishes as they were before 20b (#2022, migration 044700) made them a contest's squad
+ * finishes: the league's year finishes, with their own `year` and settled time, keyed to the
+ * contest by its id alone. A migration written before that puts this first, inside its rolled-back
+ * transaction; rows already there take the moment of the put-back as their settled time. The
+ * squad key is its plain id again, as #2335's league-scoped key came with it.
+ */
+export const FINISHES_AS_BEFORE_CONTEST_SQUAD_FINISHES: readonly string[] = [
+  'ALTER TABLE "contest_squad_finishes" DROP CONSTRAINT "contest_squad_finishes_contest_fkey"',
+  'DROP INDEX "contests_id_league_id_championship_year_key"',
+  'ALTER TABLE "contest_squad_finishes" DROP CONSTRAINT "contest_squad_finishes_squad_fkey"',
+  'DROP INDEX "contest_squad_finishes_squad_id_league_id_idx"',
+  'DROP INDEX "squads_id_league_id_key"',
+  'CREATE INDEX "league_year_finishes_squad_id_idx" ON "contest_squad_finishes"("squad_id")',
+  'ALTER TABLE "contest_squad_finishes" RENAME CONSTRAINT "contest_squad_finishes_pkey" TO "league_year_finishes_pkey"',
+  'ALTER INDEX "contest_squad_finishes_contest_id_squad_id_key" RENAME TO "league_year_finishes_contest_id_squad_id_key"',
+  'ALTER INDEX "contest_squad_finishes_league_id_championship_year_idx" RENAME TO "league_year_finishes_league_id_year_idx"',
+  'ALTER TABLE "contest_squad_finishes" RENAME CONSTRAINT "contest_squad_finishes_league_id_fkey" TO "league_year_finishes_league_id_fkey"',
+  'ALTER TABLE "contest_squad_finishes" RENAME COLUMN "championship_year" TO "year"',
+  'ALTER TABLE "contest_squad_finishes" ADD COLUMN "settled_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP',
+  'ALTER TABLE "contest_squad_finishes" ALTER COLUMN "settled_at" DROP DEFAULT',
+  'ALTER TABLE "contest_squad_finishes" RENAME TO "league_year_finishes"',
+  'ALTER TABLE "league_year_finishes" ADD CONSTRAINT "league_year_finishes_contest_id_fkey" FOREIGN KEY ("contest_id") REFERENCES "contests"("id") ON DELETE CASCADE ON UPDATE CASCADE',
+  'ALTER TABLE "league_year_finishes" ADD CONSTRAINT "league_year_finishes_squad_id_fkey" FOREIGN KEY ("squad_id") REFERENCES "squads"("id") ON DELETE CASCADE ON UPDATE CASCADE',
+];

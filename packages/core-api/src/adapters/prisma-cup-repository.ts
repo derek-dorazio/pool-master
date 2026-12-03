@@ -161,7 +161,7 @@ export class PrismaCupRepository implements CupRepository {
     if (contestIds.length === 0) {
       return [];
     }
-    const rows = await this.prisma.leagueYearFinish.findMany({
+    const rows = await this.prisma.contestSquadFinish.findMany({
       where: { contestId: { in: [...contestIds] } },
       select: { contestId: true, squadId: true, place: true, tiedCount: true, rankedEntryCount: true, weight: true, createdAt: true },
     });

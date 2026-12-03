@@ -293,8 +293,8 @@ export interface SportEventRepository {
    */
   findFeedScope(sportEventId: string, providerId: string): Promise<ProviderEventScope | null>;
   /**
-   * The games a root admin confirmed on the event's Season slots at the provider (#2349), each with
-   * its slot, in one read: a game the feed names no place for is in its slot's round (#2442). Empty
+   * The games a root admin confirmed on the event's Season slots through the league mapping the
+   * event is linked to at the provider (#2349), each with its slot, in one read: a game the feed names no place for is in its slot's round (#2442). Empty
    * for an event the provider does not sync, or one with no confirmed game.
    */
   findPlacedGames(sportEventId: string, providerId: string): Promise<ReadonlyArray<{ seasonSlotId: string; providerGameId: string }>>;

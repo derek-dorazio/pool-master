@@ -2279,6 +2279,102 @@
       "key": "teamsPathOf",
       "now": 0,
       "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter.ts",
+      "now": 6,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/epl-mapping.ts",
+      "now": 12,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/epl-reader.ts",
+      "now": 3,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/f1-reader.ts",
+      "now": 7,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/fifa-world-cup-mapping.ts",
+      "now": 8,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/fifa-world-cup-reader.ts",
+      "now": 6,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/mlb-mapping.ts",
+      "now": 11,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/nba-mapping.ts",
+      "now": 11,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-mapping.ts",
+      "now": 2,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaaf-mapping.ts",
+      "now": 15,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaaf-reader.ts",
+      "now": 4,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/nfl-mapping.ts",
+      "now": 3,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/nfl-reader.ts",
+      "now": 7,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/nhl-mapping.ts",
+      "now": 11,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/pga-mapping.ts",
+      "now": 4,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/balldontlie-league-name-baseline.json",
+      "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-mapping.ts",
+      "now": 12,
+      "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
     }
   ]
 }

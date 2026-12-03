@@ -147,6 +147,7 @@ async function seedTrophyRoom({ years, contestsPerYear, cupPerContest = false, r
           status: ContestStatus.COMPLETED,
           contestType: ContestType.TIERED,
           endsAt,
+          settledAt: endsAt,
         },
       });
       for (const [position, squad] of seeded.squads.entries()) {
@@ -154,10 +155,10 @@ async function seedTrophyRoom({ years, contestsPerYear, cupPerContest = false, r
         await prisma.contestEntryStanding.create({
           data: { contestId: contest.id, contestEntryId: entry.id, position: position + 1, scoredPickCount: 4, settledAt: endsAt },
         });
-        await prisma.leagueYearFinish.create({
+        await prisma.contestSquadFinish.create({
           data: {
-            leagueId: seeded.league.id, year, squadId: squad.id, contestId: contest.id, place: position + 1, tiedCount: 1,
-            rankedEntryCount: seeded.squads.length, weight: CupWeight.NORMAL, points: Math.max(1000 - position * 50, 0), settledAt: endsAt,
+            leagueId: seeded.league.id, championshipYear: year, squadId: squad.id, contestId: contest.id, place: position + 1, tiedCount: 1,
+            rankedEntryCount: seeded.squads.length, weight: CupWeight.NORMAL, points: Math.max(1000 - position * 50, 0),
           },
         });
       }

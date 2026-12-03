@@ -187,6 +187,17 @@ describe('pool-master-eux.6: schedule-driven Golf contest settlement', () => {
     expect(statuses.find((contest) => contest.id === directContest.id)?.endsAt)
       .toEqual(new Date('2026-05-31T22:00:00.000Z'));
     await expect(prisma.contestEntryStanding.count({ where: { contestId: noRuleContest.id } })).resolves.toBe(0);
+    // Each squad's finish in the contest, written by the championship's one writer under the
+    // contest's league and year; when it settled is the contest's own settled time (#2022).
+    await expect(prisma.contestSquadFinish.findMany({
+      where: { contestId: { in: [directContest.id, invalidContest.id, noRuleContest.id] } },
+      orderBy: { place: 'asc' },
+      select: { contestId: true, squadId: true, leagueId: true, championshipYear: true, place: true, tiedCount: true, rankedEntryCount: true },
+    })).resolves.toEqual([
+      { contestId: directContest.id, squadId: squadOne.id, leagueId: league.id, championshipYear: directContest.championshipYear, place: 1, tiedCount: 1, rankedEntryCount: 2 },
+      { contestId: directContest.id, squadId: squadTwo.id, leagueId: league.id, championshipYear: directContest.championshipYear, place: 2, tiedCount: 1, rankedEntryCount: 2 },
+    ]);
+    await expect(prisma.contest.findUniqueOrThrow({ where: { id: directContest.id }, select: { settledAt: true } })).resolves.toEqual({ settledAt: EVENT_END });
     await runner.drain();
     expect(told).toEqual([{
       contestId: directContest.id,

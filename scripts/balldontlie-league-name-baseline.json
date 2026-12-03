@@ -1,1 +1,18 @@
-{}
+{
+  "packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter.ts": 6,
+  "packages/core-api/src/modules/ingestion/adapters/balldontlie/epl-mapping.ts": 12,
+  "packages/core-api/src/modules/ingestion/adapters/balldontlie/epl-reader.ts": 3,
+  "packages/core-api/src/modules/ingestion/adapters/balldontlie/f1-reader.ts": 7,
+  "packages/core-api/src/modules/ingestion/adapters/balldontlie/fifa-world-cup-mapping.ts": 8,
+  "packages/core-api/src/modules/ingestion/adapters/balldontlie/fifa-world-cup-reader.ts": 6,
+  "packages/core-api/src/modules/ingestion/adapters/balldontlie/mlb-mapping.ts": 11,
+  "packages/core-api/src/modules/ingestion/adapters/balldontlie/nba-mapping.ts": 11,
+  "packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-mapping.ts": 2,
+  "packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaaf-mapping.ts": 15,
+  "packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaaf-reader.ts": 4,
+  "packages/core-api/src/modules/ingestion/adapters/balldontlie/nfl-mapping.ts": 3,
+  "packages/core-api/src/modules/ingestion/adapters/balldontlie/nfl-reader.ts": 7,
+  "packages/core-api/src/modules/ingestion/adapters/balldontlie/nhl-mapping.ts": 11,
+  "packages/core-api/src/modules/ingestion/adapters/balldontlie/pga-mapping.ts": 4,
+  "packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-mapping.ts": 12
+}

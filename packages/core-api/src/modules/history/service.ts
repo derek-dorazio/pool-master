@@ -16,7 +16,7 @@ import {
   trophyForPlace,
   type RecordType,
   type ContestType,
-  type LeagueYearFinish,
+  type SettledContestSquadFinish,
   type Squad,
 } from '@poolmaster/shared/domain';
 
@@ -397,7 +397,7 @@ export class HistoryService {
     // A contest settles once it is final, so a finish settled before `finishedSince` belongs to a
     // contest that went final before it too.
     const finishes = await this.deps.finishes.findByLeagueYear(leagueId, year, finishedSince);
-    const byContest = new Map<string, LeagueYearFinish[]>();
+    const byContest = new Map<string, SettledContestSquadFinish[]>();
     for (const finish of finishes) {
       byContest.set(finish.contestId, [...(byContest.get(finish.contestId) ?? []), finish]);
     }
@@ -445,7 +445,7 @@ export class HistoryService {
   }
 }
 
-function resultCount(rows: readonly LeagueYearFinish[]): ContestResultCount {
+function resultCount(rows: readonly SettledContestSquadFinish[]): ContestResultCount {
   const first = rows.at(0);
   if (first === undefined) return ContestResultCount.NO_RESULT;
   return first.weight === CupWeight.NOT_COUNTED ? ContestResultCount.NOT_COUNTED : ContestResultCount.COUNTED;

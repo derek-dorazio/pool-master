@@ -96,7 +96,7 @@ import { F1Reader } from './f1-reader';
 import { BOX_SCORE_ENDPOINTS } from './box-score-contract';
 import { BoxScoreReader } from './box-score-reader';
 import { vendorEventIdOf } from './vendor-event-id';
-import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
+import { BALLDONTLIE_PATHS, isBalldontlieLeagueCode, type BalldontlieLeagueCode } from './balldontlie-endpoints';
 
 export interface BalldontlieAdapterOptions {
   /** The BALLDONTLIE Provider row's base URL and rate, read for each request (#1997). */
@@ -239,7 +239,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
     // Each of the vendor's league codes with the reader for its endpoints: the vendor's own words,
     // as its endpoint paths are. Which leagues are read, their sport and their name are the
     // Provider's league rows (#1997): each reader is handed its row's sport (#2442).
-    const readers: Readonly<Record<string, (sport: Sport) => LeagueReader>> = {
+    const readers: Readonly<Record<BalldontlieLeagueCode, (sport: Sport) => LeagueReader>> = {
       pga: (sport) => ({
         events: (_providerSeasonId, season) => this.pgaTournaments(season, sport),
         participants: () => this.pgaPlayers(sport),
@@ -315,7 +315,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
     };
     const leagues: EnabledLeague[] = [];
     for (const league of options.leagues) {
-      const reader = Object.hasOwn(readers, league.code) ? readers[league.code] : undefined;
+      const reader = isBalldontlieLeagueCode(league.code) ? readers[league.code] : undefined;
       if (reader === undefined) {
         options.logger?.error(
           { action: 'balldontlie.league.noReader', providerLeagueCode: league.code, sport: league.sport },

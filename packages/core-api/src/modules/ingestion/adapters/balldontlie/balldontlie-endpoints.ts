@@ -1,3 +1,6 @@
+/** One league's row: each of its endpoints the adapter reads, by what it serves. */
+type BalldontliePaths = Readonly<Record<string, string>>;
+
 /**
  * The vendor's endpoint paths, one table keyed by the provider league code (#2442): the vendor's
  * own words for where each league's data is, as the Provider's league rows name the league. Every
@@ -30,4 +33,16 @@ export const BALLDONTLIE_PATHS = {
   worldcup: { games: '/fifa/worldcup/v1/matches', teams: '/fifa/worldcup/v1/teams', standings: '/fifa/worldcup/v1/group_standings', stats: '/fifa/worldcup/v1/player_match_stats' },
   // poolmaster-allow-league-name: the vendor's Formula 1 endpoints, under the provider league code
   f1: { events: '/f1/v1/events', sessions: '/f1/v1/sessions', sessionResults: '/f1/v1/session_results', driverStandings: '/f1/v1/driver_standings', drivers: '/f1/v1/drivers' },
-} as const;
+} as const satisfies Readonly<Record<string, BalldontliePaths>>;
+
+/**
+ * The vendor's league codes the adapter reads, as the Provider's league rows name them: the table's
+ * keys. The adapter's readers are keyed by exactly these, so a code with paths and no reader, or a
+ * reader with no paths, fails to compile (#2442).
+ */
+export type BalldontlieLeagueCode = keyof typeof BALLDONTLIE_PATHS;
+
+/** Whether a Provider league row's code is one the adapter reads. */
+export function isBalldontlieLeagueCode(code: string): code is BalldontlieLeagueCode {
+  return Object.hasOwn(BALLDONTLIE_PATHS, code);
+}

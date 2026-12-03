@@ -20,6 +20,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { linkTestSlot, testSlotIdIn } from '../../support/test-slots';
 import { anySeasonId } from '../../support/contest-rows';
 import { StatementVerb, recordStatements, statementsOn } from '../statement-log';
+import { FINISHES_AS_BEFORE_CONTEST_SQUAD_FINISHES } from '../../support/put-back-sql';
 
 beforeAll(async () => {
   await setupIntegrationTests();
@@ -40,8 +41,13 @@ function migrationStatements(): string[] {
     .filter((statement) => statement.length > 0);
 }
 
-/** The tables as they were before the migration: no contest year, the review's `year`, no closed years. */
+/**
+ * The tables as they were before the migration: no contest year, the review's `year`, no closed
+ * years, and the finishes still the league's year finishes (20b, #2022, renamed them and keyed them
+ * to the contest's year).
+ */
 const PUT_BACK = [
+  ...FINISHES_AS_BEFORE_CONTEST_SQUAD_FINISHES,
   'DROP TABLE "league_championship_years"',
   'DROP INDEX "league_year_reviews_league_id_championship_year_key"',
   'ALTER TABLE "league_year_reviews" RENAME COLUMN "championship_year" TO "year"',
@@ -72,17 +78,17 @@ describe('a contest\'s championship year (#2021)', () => {
   it('copies each contest\'s Season year onto it, and moves a finish settled in the next calendar year back into the contest\'s championship year', async () => {
     const { league, squad, contest } = await completedContest(2025);
     const prisma = getPrisma();
-    // Settled with the Super Bowl in February 2026, so the old write put it in 2026.
-    const settledAt = new Date('2026-02-09T04:30:00.000Z');
-    await prisma.leagueYearFinish.create({
-      data: { leagueId: league.id, year: 2026, squadId: squad.id, contestId: contest.id, place: 1, tiedCount: 1, rankedEntryCount: 4, weight: 'NORMAL', points: 1000, settledAt },
-    });
 
     const after = await prisma.$transaction(async (tx) => {
       for (const statement of PUT_BACK) {
         // poolmaster-allow-query-in-loop: the statements putting the old tables back, in order
         await tx.$executeRawUnsafe(statement);
       }
+      // Settled with the Super Bowl in February 2026, so the old write put it in 2026.
+      await tx.$executeRawUnsafe(
+        'INSERT INTO "league_year_finishes" ("league_id", "year", "squad_id", "contest_id", "place", "tied_count", "ranked_entry_count", "weight", "points", "settled_at") VALUES ($1::uuid, 2026, $2::uuid, $3::uuid, 1, 1, 4, \'NORMAL\', 1000, \'2026-02-09T04:30:00.000Z\')',
+        league.id, squad.id, contest.id,
+      );
       for (const statement of migrationStatements()) {
         // poolmaster-allow-query-in-loop: the migration's own statements, in order
         await tx.$executeRawUnsafe(statement);

@@ -8,6 +8,8 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { ChampionshipRepository, LeagueChampionshipYearRepository, LeagueRepository, SquadRepository } from '@poolmaster/shared/db';
 import {
   type ChampionshipTile,
+  ContestStatus,
+  ContestType,
   CupWeight,
   championshipTiles,
   leaguePointsTable,
@@ -16,7 +18,7 @@ import {
   squadContestFinishes,
   tallyChampionship,
   type Contest,
-  type LeagueYearFinish,
+  type SettledContestSquadFinish,
   type RankedContestEntry,
   type Squad,
 } from '@poolmaster/shared/domain';
@@ -93,28 +95,25 @@ export class ChampionshipService {
   constructor(private readonly deps: ChampionshipServiceDeps) {}
 
   /**
-   * Writes a contest's finishes as it goes final: each squad once, from its best entry's frozen
-   * place, scored on the league's points table and the contest's weight. Settlement calls it after
-   * freezing the places, with the entries it placed, and before completing the contest, so a
-   * failure leaves the contest to be settled again. A second call for the contest writes nothing.
-   * Answers how many it wrote.
+   * The one writer of a contest's squad finishes (#2022): each squad once, from its best entry's
+   * frozen place, scored on the league's points table and the contest's weight. Settlement calls
+   * it after freezing the places, with the entries it placed, and before completing the contest,
+   * so a failure leaves the contest to be settled again; a second first settle writes nothing.
+   * A contest already COMPLETED is a Re-settle (18.B): its finishes are replaced as its places now
+   * stand. A squares contest has no finishing order and writes none. Answers how many it wrote.
    */
-  async recordContest(contest: Pick<Contest, 'id' | 'leagueId' | 'cupWeight' | 'championshipYear'>, settledAt: Date, ranked: readonly RankedContestEntry[]): Promise<number> {
+  async recordContestFinishes(contest: Pick<Contest, 'id' | 'leagueId' | 'cupWeight' | 'championshipYear' | 'status' | 'contestType'>, ranked: readonly RankedContestEntry[]): Promise<number> {
+    if (contest.contestType === ContestType.SQUARES) return 0;
+    const resettle = contest.status === ContestStatus.COMPLETED;
     const league = await this.deps.leagues.findById(contest.leagueId);
     if (league === null) {
-      this.deps.logger?.warn({ action: 'championship.record.leagueMissing', data: { contestId: contest.id, leagueId: contest.leagueId } }, 'Championship finishes not written: the contest\'s league is gone');
-      return 0;
-    }
-    const finishes = squadContestFinishes(ranked);
-    if (finishes.length === 0) {
-      this.deps.logger?.debug({ action: 'championship.record.noResult', data: { contestId: contest.id } }, 'Championship finishes not written: nobody placed');
+      this.deps.logger?.warn({ action: 'championship.record.leagueMissing', data: { contestId: contest.id, leagueId: contest.leagueId } }, 'Contest squad finishes not written: the contest\'s league is gone');
       return 0;
     }
     // The contest's own championship year (#2021), never the year it happened to settle in.
-    const year = contest.championshipYear;
-    const written = await this.deps.finishes.recordFinishes(finishes.map((finish) => ({
+    const finishes = squadContestFinishes(ranked).map((finish) => ({
       leagueId: contest.leagueId,
-      year,
+      championshipYear: contest.championshipYear,
       squadId: finish.squadId,
       contestId: contest.id,
       place: finish.place,
@@ -122,35 +121,14 @@ export class ChampionshipService {
       rankedEntryCount: finish.rankedEntryCount,
       weight: contest.cupWeight,
       points: cupFinishPoints(leaguePointsTable(league), finish, contest.cupWeight),
-      settledAt,
-    })));
-    this.deps.logger?.info({ action: 'championship.record', data: { contestId: contest.id, leagueId: contest.leagueId, year, written } }, 'Wrote a settled contest\'s championship finishes');
-    return written;
-  }
-
-  /**
-   * Writes a re-settled contest's finishes again (18.B): the contest went final before, so its
-   * finishes are replaced from its places as now frozen, each keeping the time it first settled
-   * (`settledAt` when it placed nobody then). Answers how many it wrote.
-   */
-  async correctContest(contest: Pick<Contest, 'id' | 'leagueId' | 'cupWeight' | 'championshipYear'>, settledAt: Date, ranked: readonly RankedContestEntry[]): Promise<number> {
-    const league = await this.deps.leagues.findById(contest.leagueId);
-    if (league === null) {
-      this.deps.logger?.warn({ action: 'championship.correct.leagueMissing', data: { contestId: contest.id, leagueId: contest.leagueId } }, 'Championship finishes not corrected: the contest\'s league is gone');
-      return 0;
-    }
-    const written = await this.deps.finishes.replaceContestFinishes(contest.id, squadContestFinishes(ranked).map((finish) => ({
-      leagueId: contest.leagueId,
-      year: contest.championshipYear,
-      squadId: finish.squadId,
-      contestId: contest.id,
-      place: finish.place,
-      tiedCount: finish.tiedCount,
-      rankedEntryCount: finish.rankedEntryCount,
-      weight: contest.cupWeight,
-      points: cupFinishPoints(leaguePointsTable(league), finish, contest.cupWeight),
-    })), settledAt);
-    this.deps.logger?.info({ action: 'championship.correct', data: { contestId: contest.id, leagueId: contest.leagueId, year: contest.championshipYear, written } }, 'Rewrote a re-settled contest\'s championship finishes');
+    }));
+    const written = resettle
+      ? await this.deps.finishes.replaceContestFinishes(contest.id, finishes)
+      : await this.deps.finishes.insertContestFinishes(finishes);
+    this.deps.logger?.info(
+      { action: 'championship.record', data: { contestId: contest.id, leagueId: contest.leagueId, championshipYear: contest.championshipYear, resettle, written } },
+      resettle ? 'Rewrote a re-settled contest\'s squad finishes' : 'Wrote a settled contest\'s squad finishes',
+    );
     return written;
   }
 
@@ -180,14 +158,14 @@ export class ChampionshipService {
       this.deps.finishes.countUnfinishedContestsByYear(leagueId),
       this.closedYearsOf(leagueId),
     ]);
-    const byYear = new Map<number, LeagueYearFinish[]>();
+    const byYear = new Map<number, SettledContestSquadFinish[]>();
     for (const finish of finishes) {
-      const rows = byYear.get(finish.year);
-      if (rows === undefined) byYear.set(finish.year, [finish]);
+      const rows = byYear.get(finish.championshipYear);
+      if (rows === undefined) byYear.set(finish.championshipYear, [finish]);
       else rows.push(finish);
     }
     const years = [...new Set([
-      ...finishes.filter((finish) => finish.weight !== CupWeight.NOT_COUNTED).map((finish) => finish.year),
+      ...finishes.filter((finish) => finish.weight !== CupWeight.NOT_COUNTED).map((finish) => finish.championshipYear),
       ...alsoYears,
     ])].sort((left, right) => right - left);
     this.deps.logger?.debug({ action: 'championship.allYears', data: { leagueId, yearCount: years.length, finishCount: finishes.length } }, 'Read every championship year');
@@ -216,10 +194,10 @@ export class ChampionshipService {
       this.closedYearsOf(leagueId),
     ]);
     const squadById = new Map(leagueSquads.map((squad) => [squad.id, squad]));
-    const byYear = new Map<number, LeagueYearFinish[]>();
+    const byYear = new Map<number, SettledContestSquadFinish[]>();
     for (const finish of finishes) {
       if (finish.weight === CupWeight.NOT_COUNTED) continue;
-      byYear.set(finish.year, [...(byYear.get(finish.year) ?? []), finish]);
+      byYear.set(finish.championshipYear, [...(byYear.get(finish.championshipYear) ?? []), finish]);
     }
     const years = [...byYear].sort(([left], [right]) => right - left).map(([year, rows]) => {
       const squadIds = [...new Set(rows.map((row) => row.squadId))]
@@ -237,7 +215,7 @@ export class ChampionshipService {
 /** A championship year from its finishes (in the order they were settled) and the league's squads. */
 function yearView(
   year: { leagueId: string; year: number; cupName: string; isOver: boolean; unfinished: number },
-  finishes: readonly LeagueYearFinish[],
+  finishes: readonly SettledContestSquadFinish[],
   leagueSquads: readonly Squad[],
 ): ChampionshipYearView {
   const counted = finishes.filter((finish) => finish.weight !== CupWeight.NOT_COUNTED);
@@ -283,8 +261,8 @@ function yearView(
 }
 
 /** Each squad's place before the year's latest counted contest went final; null until two have counted. */
-function positionsBeforeLatest(squadIds: readonly string[], counted: readonly LeagueYearFinish[]): Map<string, number> | null {
-  const latest = counted.reduce<LeagueYearFinish | null>((best, finish) => (
+function positionsBeforeLatest(squadIds: readonly string[], counted: readonly SettledContestSquadFinish[]): Map<string, number> | null {
+  const latest = counted.reduce<SettledContestSquadFinish | null>((best, finish) => (
     best === null || finish.settledAt.getTime() > best.settledAt.getTime()
       || (finish.settledAt.getTime() === best.settledAt.getTime() && finish.contestId > best.contestId)
       ? finish
