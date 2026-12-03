@@ -155,8 +155,8 @@ describe('every seeded postseason reads as a bracket (#2182)', () => {
       where: { slots: { some: { bracketSeats: { some: {} } } } },
       select: { code: true, sportLeagueId: true, slots: { select: { id: true, slotKind: true, pairing: true, bracketSeats: { select: { id: true, seedGroupId: true, seed: true, matchNumber: true, startingSideNumber: true } } } } },
     });
-    // The six of 034500, and the NCAA men's and women's tournaments (042600).
-    expect(competitions).toHaveLength(8);
+    // The six of 034500, the NCAA men's and women's tournaments (042600) and the World Cup (043800).
+    expect(competitions).toHaveLength(9);
     for (const competition of competitions) {
       const slots = competition.slots.map((each) => ({ slotId: each.id, slotKind: each.slotKind, pairing: each.pairing }));
       const seats = competition.slots.flatMap((each) => each.bracketSeats.map(({ id, ...seat }) => ({ ...seat, seatId: id, slotId: each.id, participantId: null, teamSetAt: null })));
