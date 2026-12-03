@@ -146,7 +146,7 @@ describe('SDK Functional: Account Lifecycle', () => {
     expect(response.response?.status).toBe(400);
   });
 
-  it('inactivates an account, still signs it in as inactive, and permanently deletes it with exact email confirmation', async () => {
+  it('inactivates an account, still signs it in as inactive, and permanently deletes it with exact email confirmation, after which its old access token is refused', async () => {
     const user = await buildRegisteredUser({
       displayName: 'Account Lifecycle User',
     });
@@ -213,9 +213,10 @@ describe('SDK Functional: Account Lifecycle', () => {
       path: { userId: 'me' },
     });
 
-  expectFunctionalError(meAfterDelete, {
-      status: 404,
-      code: 'USER_NOT_FOUND',
+    // The deleted account's still-unexpired access token names no user now, so it is refused.
+    expectFunctionalError(meAfterDelete, {
+      status: 401,
+      code: 'AUTH_ACCESS_TOKEN_INVALID',
     });
 
     const loginAfterDelete = await loginUser({
