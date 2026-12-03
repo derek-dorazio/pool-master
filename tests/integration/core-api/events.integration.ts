@@ -21,6 +21,7 @@ import { linkTestSlot } from '../../support/test-slots';
 import { createMatchRow } from '../../support/match-rows';
 import { expectSameStatementCount } from '../query-scaling';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
+import { recordStatements, statementCounts } from '../statement-log';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -272,7 +273,7 @@ describe('events routes', () => {
       tiers: [{ tierKey: 'A', tierNumber: 1 }],
     };
 
-    it('releases a tiered draft for a root admin, then locks its tiers', async () => {
+    it('releases a tiered draft for a root admin, clearing its held automatic check in the one write that releases it, then locks its tiers', async () => {
       const admin = await createTestUser({ displayName: 'Release Route Admin', isRootAdmin: true });
       const eventId = await seedDraftGolfEvent({ tiered: true });
 
@@ -304,15 +305,26 @@ describe('events routes', () => {
       expect(SportEventParticipantListResponseSchema.safeParse(pricesRes.json()).success).toBe(true);
       expect(pricesRes.json()).toMatchObject({ participants: [{ valuation: { price: 12000, priceAssignedSource: 'AUTO_RANKING' } }] });
 
-      const releaseRes = await getApp().inject({
+      // The sweep held it earlier; the root admin's release replaces that judgement.
+      await getPrisma().sportEvent.update({
+        where: { id: eventId },
+        data: { autoReleaseCheckedAt: new Date(), autoReleaseOutcome: 'HELD', autoReleaseFailedChecks: ['PRICES_ASSIGNED'] },
+      });
+      const { result: releaseRes, statements } = await recordStatements(() => getApp().inject({
         method: 'POST',
         url: `/api/v1/events/${eventId}/release`,
         headers: withoutJsonBodyHeaders(admin.headers),
-      });
+      }));
       expect(releaseRes.statusCode).toBe(200);
       expect(releaseRes.json()).toMatchObject({
         event: { id: eventId, status: 'SCHEDULED', readinessStatus: 'CONTEST_ELIGIBLE' },
       });
+      // The status, the release time and the cleared check are one statement.
+      expect(statementCounts(statements)).toEqual(expect.arrayContaining([['UPDATE sport_events', 1]]));
+      await expect(getPrisma().sportEvent.findUniqueOrThrow({
+        where: { id: eventId },
+        select: { autoReleaseCheckedAt: true, autoReleaseOutcome: true, autoReleaseFailedChecks: true },
+      })).resolves.toEqual({ autoReleaseCheckedAt: null, autoReleaseOutcome: null, autoReleaseFailedChecks: [] });
 
       const lockedTierRes = await getApp().inject({
         method: 'PUT',
