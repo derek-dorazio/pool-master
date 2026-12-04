@@ -33,8 +33,8 @@ describe('boxScoreWrites', () => {
         place: { roundNumber: 4, matchNumber: 1, gameNumber: 1 },
         sportEventRoundMatchGameId: 'game-sb',
         body: { lines: [
-          { participantId: 'p-maye', teamParticipantId: 't-patriots', stats: [{ stat: 'PASSING_YARDS', value: 295 }, { stat: 'PASSING_TOUCHDOWNS', value: 2 }] },
-          { participantId: 'p-darnold', teamParticipantId: 't-seahawks', stats: [{ stat: 'RUSHING_YARDS', value: -2 }] },
+          { participantId: 'p-maye', teamId: 't-patriots', stats: [{ stat: 'PASSING_YARDS', value: 295 }, { stat: 'PASSING_TOUCHDOWNS', value: 2 }] },
+          { participantId: 'p-darnold', teamId: 't-seahawks', stats: [{ stat: 'RUSHING_YARDS', value: -2 }] },
         ] },
       }],
     });

@@ -85,6 +85,26 @@ March Madness region) where the seed is not its place in the field. A play-in's 
 field entry in the place it won, with that place's seed (#2184). The run refuses a bracket the bracket endpoint would refuse, before any
 write.
 
+**Box scores.** A team sport's test seed may add `BOX_SCORES` to its `contents` (test data only,
+so with `RESULTS`; #2031). Its league then lists `rosterPlayers`, the individual players its box
+scores name: each with a `key`, `name`, `countryCode`, `feedIds` as above, and `team`, the key of the
+league's team (one of its `players`) they played for in the file's games. An event's `boxScores`
+give each decided Game's lines by `roundNumber`, `matchNumber` and `gameNumber`: one line per
+player with a stat, naming the roster player's key and each stat by its `SportStat` code
+(`{ "PASSING_YARDS": 295 }`; below zero where a stat can be, such as rushing yards). The run makes
+each roster player an individual participant of the league, found or bound by feed id as above, so
+the roster sync puts the player on the current Season's roster. Once a Game's result is in, its
+box score goes in through the test box score route (`PUT /api/v1/events/{eventId}/games/{gameId}/box-score`),
+after the results, and on each later run for the Games decided since. A file is refused before any
+write for a line naming no roster player or an unknown stat, a box score for a match the event
+lacks or one with no result, and a line whose player's team plays neither side of a match whose
+sides the file names; a side an earlier round fills is checked against the site's Game, and one
+bad line there writes no box score at all. The report then lists each roster player who cannot be
+picked in the event, since pick lists follow the current roster as in production: one with no
+roster row in the event's Season, or one the roster has on another team. An event with no player
+rows at all (the league has no active Clutch Card template, or the roster sync has not filled its
+Season) is one line in the report.
+
 **Released as it loads.** Each league's first new test event is released; the ones after it
 are set up whole and left drafts (*A few "Test-" events at a time* below). When no active
 player has a tier yet, the event's tiers are assigned by the field's ranking; when none has a
@@ -104,7 +124,7 @@ release as the official result; *Seeded 2026 races* below). Any sport may also h
 
 **The file says what it is.** Each file starts with an envelope: `schemaVersion`, a `scope`
 (sport from the sport registry, season, sport leagues, and `contents` from `SCHEDULE`,
-`PLAYERS`, `FIELDS`, `BRACKET`, `RESULTS`), `testData: true` and its `provenance`. A
+`PLAYERS`, `FIELDS`, `BRACKET`, `RESULTS`, `BOX_SCORES`), `testData: true` and its `provenance`. A
 test seed's `contents` hold at least `SCHEDULE`, `PLAYERS`, `FIELDS` and `RESULTS`; a test slate's
 just `PLAYERS` and `FIELDS`. A run refuses the whole file before writing if anything strays
 outside the scope: an event outside the season, a league the scope does not name, or a file
@@ -296,6 +316,12 @@ create with its reseed rule. Because its envelope says `testData`:
   better seed left hosts), and Super Bowl LX, which the Seattle Seahawks win 29-13 over the New
   England Patriots. The Super Bowl also carries its score at the end of each of the first three
   quarters (Seahawks 3-0, 9-0, 12-0), entered before its result, for squares pools (#711).
+- **Box scores** (#2031) for both conference championships and Super Bowl LX: every passer,
+  rusher and receiver's passing, rushing and receiving yards and touchdowns and receptions, from
+  ESPN's box scores cross-checked against nflverse, entered as each Game's result goes in, so a
+  Clutch Card on the event has something to score. Its 14 teams and 36 box score players carry
+  their BALLDONTLIE ids, so they load as the participants the feed syncs and the roster sync
+  places the players on the current Season's roster.
 
 To test a contest end to end, create and open it and submit entries before the first kickoff;
 a run after the Super Bowl enters the rest and completes the event, which settles the contest.

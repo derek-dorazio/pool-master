@@ -29123,7 +29123,7 @@ export type GameBoxScoreRequest = {
         /**
          * The team the player played for in this Game: one of its two sides. A player with stat rows in the Game already keeps their side.
          */
-        teamParticipantId: string;
+        teamId: string;
         /**
          * Every stat of the line; a player's stored stats in the Game become exactly these. A stat named twice is taken at its last value.
          */
@@ -29133,7 +29133,7 @@ export type GameBoxScoreRequest = {
              */
             stat: 'PASSING_TOUCHDOWNS' | 'RUSHING_TOUCHDOWNS' | 'RECEIVING_TOUCHDOWNS' | 'RECEPTIONS' | 'PASSING_YARDS' | 'RUSHING_YARDS' | 'RECEIVING_YARDS' | 'POINTS' | 'REBOUNDS' | 'ASSISTS' | 'GOALS' | 'SHOTS_ON_GOAL' | 'SHOTS_ON_TARGET' | 'TOTAL_BASES' | 'RUNS' | 'RUNS_BATTED_IN' | 'WALKS' | 'STOLEN_BASES';
             /**
-             * The player's total of the stat in the Game, stored exactly as sent.
+             * The player's total of the stat in the Game, stored exactly as sent; below zero where the stat can be, as rushing yards are for a run that lost ground.
              */
             value: number;
         }>;

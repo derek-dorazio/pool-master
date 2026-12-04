@@ -347,7 +347,7 @@ export function createSportEventServices(
 }
 
 /** A test event's box scores (#2031): the feed's one box score writer, over the same repository. */
-export function createTestBoxScoreService(
+function createTestBoxScoreService(
   prisma: PrismaClient,
   domainEvents: Pick<DomainEvents, 'collect'>,
   findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfSource'>,

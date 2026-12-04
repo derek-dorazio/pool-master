@@ -64121,7 +64121,7 @@
                   "format": "uuid",
                   "description": "The player, one of the league's participants."
                 },
-                "teamParticipantId": {
+                "teamId": {
                   "type": "string",
                   "format": "uuid",
                   "description": "The team the player played for in this Game: one of its two sides. A player with stat rows in the Game already keeps their side."
@@ -64158,9 +64158,9 @@
                       },
                       "value": {
                         "type": "integer",
-                        "minimum": 0,
+                        "minimum": -9007199254740991,
                         "maximum": 9007199254740991,
-                        "description": "The player's total of the stat in the Game, stored exactly as sent."
+                        "description": "The player's total of the stat in the Game, stored exactly as sent; below zero where the stat can be, as rushing yards are for a run that lost ground."
                       }
                     },
                     "required": [
@@ -64175,7 +64175,7 @@
               },
               "required": [
                 "participantId",
-                "teamParticipantId",
+                "teamId",
                 "stats"
               ],
               "additionalProperties": false,

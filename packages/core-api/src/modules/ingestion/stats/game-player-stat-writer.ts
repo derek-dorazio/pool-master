@@ -64,13 +64,13 @@ export interface GamePlayerStatWriteCounts {
 
 /**
  * A line whose player is known as one of our participants: the feed's line once its feed id is
- * mapped, or a root admin's line on a test Game (#2031). `teamParticipantId` is the team the line
+ * mapped, or a root admin's line on a test Game (#2031). `teamId` is the team the line
  * names, when it names one the league has; `source` is what the caller reports a refusal by.
  */
 export interface ResolvedStatLine<Source> {
   game: StatGame;
   participantId: string;
-  teamParticipantId: string | undefined;
+  teamId: string | undefined;
   stats: ReadonlyArray<{ stat: GamePlayerStatRow['stat']; value: number }>;
   source: Source;
 }
@@ -95,10 +95,10 @@ function placeStatLine(
   /** The side the player's stored rows in this Game are on, if they have any. */
   keptSideId: string | undefined,
 ): GamePlayerStatRow[] | undefined {
-  const { game, participantId, teamParticipantId } = line;
+  const { game, participantId, teamId } = line;
   const sideId = game.sides.find((each) => each.participantId === participantId)?.sportEventRoundMatchSideId
     ?? keptSideId
-    ?? (teamParticipantId === undefined ? undefined : game.sides.find((each) => each.participantId === teamParticipantId)?.sportEventRoundMatchSideId);
+    ?? (teamId === undefined ? undefined : game.sides.find((each) => each.participantId === teamId)?.sportEventRoundMatchSideId);
   if (sideId === undefined) return undefined;
   // A line naming one stat twice is taken at its last word.
   const values = new Map(line.stats.map((each) => [each.stat, each.value]));
@@ -160,17 +160,17 @@ export class GamePlayerStatWriter {
         unmapped.set(line.playerExternalId, { externalId: line.playerExternalId, name: line.playerName });
         continue;
       }
-      const teamParticipantId = line.teamExternalId === null ? undefined : teams.get(line.teamExternalId);
-      resolved.push({ game, participantId: player.participantId, teamParticipantId, stats: line.stats, source: line });
+      const teamId = line.teamExternalId === null ? undefined : teams.get(line.teamExternalId);
+      resolved.push({ game, participantId: player.participantId, teamId, stats: line.stats, source: line });
     }
     const written = await this.writeResolved(input.sportLeagueId, input.games, resolved);
 
     const notInGame = new Map<string, Omit<ProviderSyncFindingRaise, 'providerId'>>();
     const notInGameTeamUnmapped = new Set<string>();
-    for (const { game, teamParticipantId, source: line } of written.notInGame) {
+    for (const { game, teamId, source: line } of written.notInGame) {
       const key = `${game.sportEventId}|${line.playerExternalId}`;
-      notInGame.set(key, notInGameFinding(input.sportLeagueId, game, line, teamParticipantId ?? null));
-      if (line.teamExternalId !== null && teamParticipantId === undefined) notInGameTeamUnmapped.add(key);
+      notInGame.set(key, notInGameFinding(input.sportLeagueId, game, line, teamId ?? null));
+      if (line.teamExternalId !== null && teamId === undefined) notInGameTeamUnmapped.add(key);
       else notInGameTeamUnmapped.delete(key);
     }
 

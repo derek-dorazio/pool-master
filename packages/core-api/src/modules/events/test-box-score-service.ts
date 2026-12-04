@@ -11,7 +11,7 @@ import type { GamePlayerStatRepository } from '@poolmaster/shared/db';
 import type { ApiErrorCode, GameBoxScoreRequest, GameBoxScoreResponse } from '@poolmaster/shared/dto';
 import type { GamePlayerStatWriter } from '../ingestion/stats/game-player-stat-writer';
 
-export class TestBoxScoreError extends Error {
+class TestBoxScoreError extends Error {
   constructor(
     message: string,
     readonly code: ApiErrorCode,
@@ -22,7 +22,7 @@ export class TestBoxScoreError extends Error {
   }
 }
 
-export interface TestBoxScoreServiceDeps {
+interface TestBoxScoreServiceDeps {
   stats: Pick<GamePlayerStatRepository, 'findStatGames' | 'findLeagueParticipantIds'>;
   writer: Pick<GamePlayerStatWriter, 'writeTestGame'>;
 }
@@ -41,25 +41,25 @@ export class TestBoxScoreService {
     const { sportLeagueId, sportEventId, sportEventRoundMatchGameId, body } = input;
     const [games, inLeague] = await Promise.all([
       this.deps.stats.findStatGames({ sportLeagueId, providerCode: null, sportEventRoundMatchGameIds: [sportEventRoundMatchGameId] }),
-      this.deps.stats.findLeagueParticipantIds({ sportLeagueId, participantIds: body.lines.flatMap((line) => [line.participantId, line.teamParticipantId]) }),
+      this.deps.stats.findLeagueParticipantIds({ sportLeagueId, participantIds: body.lines.flatMap((line) => [line.participantId, line.teamId]) }),
     ]);
     const game = games.find((each) => each.sportEventId === sportEventId);
     if (game === undefined) {
       throw new TestBoxScoreError(`Game ${sportEventRoundMatchGameId} is not in event ${sportEventId}.`, 'BOX_SCORE_GAME_NOT_FOUND', 404);
     }
-    const outsider = body.lines.find((line) => !inLeague.has(line.participantId) || !inLeague.has(line.teamParticipantId));
+    const outsider = body.lines.find((line) => !inLeague.has(line.participantId) || !inLeague.has(line.teamId));
     if (outsider !== undefined) {
-      throw new TestBoxScoreError(`Participant ${outsider.participantId} or team ${outsider.teamParticipantId} is not in the event's league.`, 'BOX_SCORE_PLAYER_NOT_IN_LEAGUE', 422);
+      throw new TestBoxScoreError(`Participant ${outsider.participantId} or team ${outsider.teamId} is not in the event's league.`, 'BOX_SCORE_PLAYER_NOT_IN_LEAGUE', 422);
     }
     const sides = new Set(game.sides.map((side) => side.participantId));
-    const offSide = body.lines.find((line) => !sides.has(line.teamParticipantId) && !sides.has(line.participantId));
+    const offSide = body.lines.find((line) => !sides.has(line.teamId) && !sides.has(line.participantId));
     if (offSide !== undefined) {
-      throw new TestBoxScoreError(`Team ${offSide.teamParticipantId} is not a side of Game ${sportEventRoundMatchGameId}.`, 'BOX_SCORE_TEAM_NOT_IN_GAME', 422);
+      throw new TestBoxScoreError(`Team ${offSide.teamId} is not a side of Game ${sportEventRoundMatchGameId}.`, 'BOX_SCORE_TEAM_NOT_IN_GAME', 422);
     }
     const written = await this.deps.writer.writeTestGame({
       sportLeagueId,
       game,
-      lines: body.lines.map((line) => ({ game, participantId: line.participantId, teamParticipantId: line.teamParticipantId, stats: line.stats, source: line })),
+      lines: body.lines.map((line) => ({ game, participantId: line.participantId, teamId: line.teamId, stats: line.stats, source: line })),
     });
     return { changed: written.changedGameIds.length > 0, rowsWritten: written.rowsWritten };
   }

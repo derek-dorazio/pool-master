@@ -338,16 +338,16 @@ export function boxScoreWrites(
     for (const line of box.lines) {
       const team = teamOf.get(line.player);
       const participantId = participantIds.get(line.player) ?? null;
-      const teamParticipantId = team === undefined ? null : participantIds.get(team) ?? null;
-      if (participantId === null || teamParticipantId === null) {
+      const teamId = team === undefined ? null : participantIds.get(team) ?? null;
+      if (participantId === null || teamId === null) {
         problems.push(`${where}: ${line.player} or their team has no participant on the site`);
         continue;
       }
-      if (!game.sideParticipantIds.includes(teamParticipantId)) {
+      if (!game.sideParticipantIds.includes(teamId)) {
         problems.push(`${where}: ${line.player}'s team ${String(team)} plays neither side of the Game`);
         continue;
       }
-      lines.push({ participantId, teamParticipantId, stats: Object.entries(line.stats).map(([stat, value]) => ({ stat: stat as keyof typeof line.stats, value })) });
+      lines.push({ participantId, teamId, stats: Object.entries(line.stats).map(([stat, value]) => ({ stat: stat as keyof typeof line.stats, value })) });
     }
     writes.push({ place: { roundNumber: box.roundNumber, matchNumber: box.matchNumber, gameNumber: box.gameNumber }, sportEventRoundMatchGameId: game.sportEventRoundMatchGameId, body: { lines } });
   }
