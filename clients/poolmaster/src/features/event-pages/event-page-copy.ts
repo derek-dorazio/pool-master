@@ -59,6 +59,12 @@ export const EVENT_PAGE_COPY: Readonly<Record<string, Readonly<Record<string, Re
             facts: ['You choose the game', 'No football knowledge needed'],
             opensWhen: 'when the games are scheduled',
           },
+          'nfl-clutch-card-final-four': {
+            contestTypeName: 'Clutch Card',
+            line: 'Pick one star from each tier among the last four teams. Each star scores from their real box score, through the Super Bowl.',
+            facts: ['Players, not teams', 'Your best stars count'],
+            opensWhen: 'when the four teams are set',
+          },
         },
       },
     },

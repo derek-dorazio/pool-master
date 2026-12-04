@@ -29,7 +29,7 @@ describe('Event page link previews', () => {
       sportAddressPath: '/play/football/championship-weekend',
       imageFile: 'football-nfl-championship-weekend.jpg',
       eyebrow: 'NFL conference championships',
-      contestTypes: ['Bracket', 'Squares'],
+      contestTypes: ['Bracket', 'Squares', 'Clutch Card'],
     });
   });
 
