@@ -156,6 +156,26 @@ export class SlotStatusService {
   }
 
   /**
+   * Cancels a Season slot as unplayed (#2030, 26.4c): a rating window's ended calendar week whose
+   * read found no game, such as a week after the regular season ends, so the window names the next
+   * week. CANCELLED says "not played: set from the feed". Only a real SCHEDULED slot that no event
+   * plays and no contest covers moves: whether a covered slot was played is a root admin's call
+   * (SLOT_HAS_NO_GAMES). Its competition follows. CANCELLED is final, so a game the feed later lists
+   * in the week is not placed there; the week has ended, so that is a correction for a root admin.
+   * Answers whether it moved.
+   */
+  async cancelUnplayedWeek(seasonSlotId: string): Promise<boolean> {
+    const slot = await this.deps.slots.findUnplayedCandidate(seasonSlotId);
+    if (slot === null) return false;
+    const followUps = await this.deps.domainEvents.collect({ type: DomainEventType.SEASON_SLOT_FOUND_UNPLAYED, ...slot });
+    const moved = await this.deps.slots.cancelUnplayed(seasonSlotId, followUps.jobs);
+    if (!moved) return false;
+    followUps.queued();
+    this.deps.logger?.info({ action: 'events.slotStatus.cancelledUnplayed', data: slot }, 'Cancelled a Season slot whose feed lists no game in it');
+    return true;
+  }
+
+  /**
    * Moves the event to the status its slots give it, as its slots' refresh job does. A draft stays
    * a draft (only release moves it), and an event whose automatic lifecycle is switched off keeps
    * its status until a root admin sets one of its slots by hand.

@@ -12,8 +12,9 @@ import { ProviderSeasonType, type ProviderDateSpan, type Sport } from '@poolmast
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { BalldontlieQuery } from './balldontlie-client';
 import { CompetitionStatusState } from './competition-status';
+import { participantFeedId } from './participant-feed-id';
 import { dateSpanQuery, seasonTypeReads, startsInSpan, type DateSpanRequest, type SeasonTypeRequest } from './provider-slot-places';
-import type { ProviderGameStart, ProviderParticipant, ProviderPlayoffSeed, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { ProviderParticipant, ProviderRegularSeasonGame, ProviderPlayoffSeed, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import {
   toPlayoffsEvent,
   toPlayoffsFieldParticipants,
@@ -105,17 +106,22 @@ export class PlayoffsReader {
   }
 
   /**
-   * A season's regular-season games starting in a span (#2142, 26.4), each with its start and
-   * whether it is completed: asked for by the regular season's season type where the endpoint takes
-   * one, and kept only where the vendor marks it no postseason game of that season.
+   * A season's regular-season games starting in a span (#2142, 26.4), each with its id, start,
+   * teams and whether it is completed: asked for by the regular season's season type where the
+   * endpoint takes one, and kept only where the vendor marks it no postseason game of that season.
    */
-  async regularSeasonGames(season: number, span: ProviderDateSpan): Promise<ProviderGameStart[]> {
+  async regularSeasonGames(season: number, span: ProviderDateSpan): Promise<ProviderRegularSeasonGame[]> {
     const days = dateSpanQuery(this.source.dateRequest, span);
     const reads = seasonTypeReads(this.source.seasonTypeRequest, [ProviderSeasonType.REGULAR_SEASON]);
     const games = (await Promise.all(reads.map((read) => this.source.games(season, { ...read.query, ...days })))).flat();
     return games
       .filter((game) => !game.postseason && game.season === season && startsInSpan(game.start, span))
-      .map((game) => ({ startsAt: new Date(game.start), completed: game.state === CompetitionStatusState.FINAL }));
+      .map((game) => ({
+        providerGameId: String(game.id),
+        startsAt: new Date(game.start),
+        completed: game.state === CompetitionStatusState.FINAL,
+        teams: [participantFeedId(game.home.id), participantFeedId(game.away.id)] as const,
+      }));
   }
 
   /** Every team of the league. */

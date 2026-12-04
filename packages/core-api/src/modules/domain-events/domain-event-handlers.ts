@@ -43,7 +43,7 @@ import { resolveMappedParticipantFindingsHandler } from '../ingestion/findings/m
 import { refreshDecidedGameSlotTiebreakersHandler, refreshSlotTiebreakersHandler } from '../events/slot-tiebreaker-job';
 import { recheckRemindersOnGameDecidedHandler, recheckRemindersOnGamesChangedHandler } from '../notifications/recheck-reminders-job';
 import { voidUnplayedGamePicksHandler } from '../selections/void-game-picks-job';
-import { refreshFinalChampionHandler, refreshSeasonCompetitionStatusHandler, refreshSeasonPhaseStatusHandler } from '../events/season-competition-status-job-requests';
+import { refreshFinalChampionHandler, refreshSeasonCompetitionStatusHandler, refreshSeasonPhaseStatusHandler, refreshUnplayedSlotCompetitionHandler } from '../events/season-competition-status-job-requests';
 import { catchUpEventStatusHandler, refreshEventStatusHandler, refreshSlotStatusHandler, releasedEventStatusHandler } from '../events/status-refresh-job-requests';
 import { closeCrownedCupYearHandler, closeLeagueChampionshipYearHandler, closeSeasonChampionshipYearsHandler } from '../championship/year-close-job-requests';
 import { crownContestCupsHandler, crownSlotCupsHandler, flagCrownedCupCorrectionHandler } from '../cups/cup-crowning-job-requests';
@@ -98,6 +98,8 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.SEASON_PHASE_STATUS_CHANGED]: [closeSeasonChampionshipYearsHandler],
   // A slot moved later reopens the live contests whose cutoff moved back past now (#2015).
   [DomainEventType.SEASON_SLOTS_RESCHEDULED]: [reopenRescheduledSlotContestsHandler],
+  // An eventless, uncovered week the feed lists no game in is cancelled (26.4c): its competition follows.
+  [DomainEventType.SEASON_SLOT_FOUND_UNPLAYED]: [refreshUnplayedSlotCompetitionHandler],
   [DomainEventType.SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON]: [catchUpEventStatusHandler],
   // A Game's new box score rescores its players' composites (#2027).
   [DomainEventType.GAME_PLAYER_STATS_CHANGED]: [scoreChangedGamePlayersHandler],

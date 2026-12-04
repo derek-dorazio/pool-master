@@ -451,6 +451,12 @@ export class SportEventService {
     /** The league's selected provider mapping, whose slot provider mappings name the codes. */
     sportLeagueProviderMappingId: string;
     providerEvents: ReadonlyArray<ProviderEventDetail & { externalId: string }>;
+    /**
+     * The Season slots a player rating window names (#2030, slice 26.4: `windowSlotsNeeded`): each
+     * gets an unreleased event once its games are placed in it, though no template lists it and its
+     * games have started, so its Games can count in the window. Empty or absent for none.
+     */
+    ratingSlotIds?: ReadonlySet<string>;
   }): Promise<ProviderSeasonImport> {
     const { sportLeague } = await this.resolveSportLeague(input.sportLeagueId);
     const now = this.now();
@@ -467,6 +473,7 @@ export class SportEventService {
       namesFormats ? this.deps.seasons.findScoredFormats(input.sportLeagueProviderMappingId) : [],
     ]);
     const playedSessionTypes = new Set(sessionTypes);
+    const ratingSlotIds = input.ratingSlotIds ?? new Set<string>();
     const scored = new Set<CompetitionFormat>(scoredFormats);
     const named = await this.placeByName(input, seasonSlots, namePatterns);
     const slots = named.slots;
@@ -539,7 +546,7 @@ export class SportEventService {
       conflicted.push(...conflictedGames.map((game) => ({ ...game, eventName: name })));
       for (const { slot, play, fromGames } of matched) {
         placed.push({ ...play, eventName: name });
-        const playName = syncedEventName(slot, play);
+        const playName = syncedEventName(slot, play, sportLeague.name);
         if (slot.sportEventId !== null && playName !== null) slotEventNames.set(slot.sportEventId, playName);
         // A window holding no game of the event's own teams is no evidence of its dates (#2012).
         if (!fromGames) continue;
@@ -572,7 +579,7 @@ export class SportEventService {
           return [];
         }
         const inGroup = matched.filter(({ slot }) => eventGroupOf(slot) === groupId);
-        return [{ plays: freeInGroup, reason: unplayableReason(providerEvent, inGroup, freeInGroup.map(({ slot }) => slot), now) }];
+        return [{ plays: freeInGroup, reason: unplayableReason(providerEvent, inGroup, freeInGroup.map(({ slot }) => slot), now, ratingSlotIds) }];
       });
       // An event that lists sessions plays those of its league's types as Rounds: with none scheduled, it has nothing to play yet.
       const rounds = providerEvent.sessions === undefined ? undefined : sessionRounds(providerEvent.sessions, playedSessionTypes);
@@ -604,7 +611,7 @@ export class SportEventService {
         const unplayed = oneEventSlotsBeside(plays.map(({ slot }) => slot), slots, taken);
         for (const slot of unplayed) taken.add(slot.seasonSlotId);
         // The model names its event where it can (#2154, #2182); else the feed's own name for one of our events.
-        const competitionName = plays.map(({ slot, play }) => syncedEventName(slot, play)).find((each) => each !== null) ?? null;
+        const competitionName = plays.map(({ slot, play }) => syncedEventName(slot, play, sportLeague.name)).find((each) => each !== null) ?? null;
         const editionName = competitionName ?? name;
         // A slate names none of our events (#2442): with no competition or play name, the model has none to give it.
         if (editionName === null) {
@@ -1372,8 +1379,12 @@ function providerEdition(
  * name for the games there (NFL Playoffs); null where the provider event's name stands. The one
  * rule, for a new event and an existing one alike.
  */
-function syncedEventName(slot: SyncSeasonSlot, play: Pick<ProviderSlotPlay, 'name'>): string | null {
-  return slot.eventGrouping === EventGrouping.EVENT_PER_SLOT ? play.name ?? null : slot.competitionName ?? play.name ?? null;
+function syncedEventName(slot: SyncSeasonSlot, play: Pick<ProviderSlotPlay, 'name'>, sportLeagueName: string): string | null {
+  if (slot.eventGrouping !== EventGrouping.EVENT_PER_SLOT) return slot.competitionName ?? play.name ?? null;
+  // A calendar week the feed names no week for (#2142) is named in the shape the NFL's weeks take
+  // from its feed ("NFL Week 12", the BALLDONTLIE NFL mapping's `placeName`): "NBA Week 3". Its
+  // number is the slot definition's, which `calendarWeekOf` carries on the week.
+  return play.name ?? (slot.calendarWeek === null ? null : `${sportLeagueName} Week ${String(slot.calendarWeek.weekNumber)}`);
 }
 
 /**
@@ -1399,7 +1410,8 @@ function eventGroupsOf(matched: ReadonlyArray<{ slot: SyncSeasonSlot }>): string
 /**
  * Why a provider event not yet linked makes no event (#1821, #2005), or null when it makes one:
  * its start has passed; its games matched no slot; no template lists a slot they matched; or every
- * listed slot they matched already has an event. An event starts at its slots' first game, so
+ * listed slot they matched already has an event. Slots a rating window names (`ratingSlotIds`)
+ * are made whatever their start and template, when the games matched no other slot (#2030). An event starts at its slots' first game, so
  * once its games match a slot its start is theirs, not the provider event's: a slate whose games
  * are placed by date window starts long before its first windowed game (#2012).
  */
@@ -1408,14 +1420,19 @@ function unplayableReason(
   matched: ReadonlyArray<{ slot: SyncSeasonSlot; play: Pick<ProviderSlotPlay, 'startsAt'> }>,
   free: readonly SyncSeasonSlot[],
   now: Date,
+  ratingSlotIds: ReadonlySet<string>,
 ): ProviderSeasonImport['skipped'][number]['reason'] | null {
   const startDate = matched.length === 0
     ? providerEvent.startDate
     : new Date(Math.min(...matched.map(({ play }) => play.startsAt.getTime())));
-  if (providerEventStarted({ startDate }, now)) return 'ALREADY_STARTED';
+  // A slot a rating window names is made for its Games, which have been played (#2030, 26.4): only
+  // that waives the start and the template, and nothing else does.
+  const forRating = matched.length > 0 && matched.every(({ slot }) => ratingSlotIds.has(slot.seasonSlotId));
+  if (!forRating && providerEventStarted({ startDate }, now)) return 'ALREADY_STARTED';
   if (matched.length === 0) return 'NO_SLOT';
-  if (!matched.some(({ slot }) => slot.coveredByTemplate)) return 'NO_TEMPLATE';
-  if (!free.some((slot) => slot.coveredByTemplate)) return 'SLOT_TAKEN';
+  const listed = (slot: SyncSeasonSlot) => slot.coveredByTemplate || forRating;
+  if (!matched.some(({ slot }) => listed(slot))) return 'NO_TEMPLATE';
+  if (!free.some(listed)) return 'SLOT_TAKEN';
   return null;
 }
 

@@ -53,7 +53,7 @@ describe('the sync\'s slot read of calendar weeks', () => {
     expect(weeks(before.result).length).toBe(26);
     expect(weeks(before.result).every((slot) => slot.calendarWeek === null)).toBe(true);
     const week = (key: string) => after.result.find((slot) => slot.key === key)?.calendarWeek;
-    expect(week('WEEK_1')).toEqual({ startsAt: new Date('2026-10-19T04:00:00Z'), endsAt: new Date('2026-10-26T04:00:00Z') });
+    expect(week('WEEK_1')).toEqual({ weekNumber: 1, startsAt: new Date('2026-10-19T04:00:00Z'), endsAt: new Date('2026-10-26T04:00:00Z') });
     expect(week('WEEK_26')).toEqual(calendarWeek(opener, 'America/New_York', 26));
     expect(after.result.filter((slot) => slot.seasonCompetitionId !== nba.regularId).every((slot) => slot.calendarWeek === null)).toBe(true);
     expect(after.statements.length).toBe(before.statements.length);
