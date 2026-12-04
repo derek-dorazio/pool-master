@@ -1527,7 +1527,7 @@ describe('SelectionService.sendDrawReceipts — the lifecycle sweep sends a draw
 });
 describe('SelectionService Clutch Card rooms (#2030): one player per tier of the player set', () => {
   // The event's player rows stand in for its field: a Clutch Card picks from them alone.
-  const CLUTCH = { contest: { contestType: ContestType.CLUTCH_CARD }, configuration: { configJson: { contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 1 } }, field: [], playerField: FIELD } as const;
+  const CLUTCH: SetupOptions = { contest: { contestType: ContestType.CLUTCH_CARD }, configuration: { configJson: { contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 1 } }, field: [], playerField: FIELD };
 
   it('reads the room from the event\'s player rows and the first covered slot\'s player set, a pick per tier, so its roster is the set\'s tier count', async () => {
     const { service, deps } = setup(CLUTCH);
