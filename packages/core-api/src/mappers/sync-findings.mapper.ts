@@ -18,7 +18,7 @@ export function toProviderSyncFindingDto(finding: ProviderSyncFinding): Provider
     syncKind: finding.syncKind,
     participant: finding.participant === null ? null : { id: finding.participant.id, name: finding.participant.name },
     seasonSlot: finding.seasonSlot === null ? null : { id: finding.seasonSlot.id, name: finding.seasonSlot.name, slotKind: finding.seasonSlot.slotKind, weekNumber: finding.seasonSlot.weekNumber },
-    cup: finding.cup === null ? null : { id: finding.cup.id, leagueName: finding.cup.leagueName, seasonYear: finding.cup.seasonYear, nameKind: finding.cup.nameKind, properName: finding.cup.properName },
+    cup: finding.cup === null ? null : { id: finding.cup.id, leagueName: finding.cup.leagueName, championshipYear: finding.cup.championshipYear, nameKind: finding.cup.nameKind, properName: finding.cup.properName },
     waiveNote: finding.waiveNote,
     firstSeenAt: finding.firstSeenAt.toISOString(),
     lastSeenAt: finding.lastSeenAt.toISOString(),

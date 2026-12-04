@@ -17,7 +17,7 @@ export function createCupHandlers(service: CupService) {
     request: FastifyRequest<{ Params: { id: string }; Querystring: ListCupsQuery }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const cups = await service.listSeasonCups(request.params.id, request.query.seasonYear);
+    const cups = await service.listSeasonCups(request.params.id, request.query.championshipYear);
     return reply.send({ cups: cups.map(toCupDto) });
   }
 
@@ -25,7 +25,7 @@ export function createCupHandlers(service: CupService) {
     request: FastifyRequest<{ Params: { id: string } }>,
     reply: FastifyReply,
   ): Promise<void> {
-    return reply.send({ seasonYears: await service.listSeasonYears(request.params.id) });
+    return reply.send({ championshipYears: await service.listChampionshipYears(request.params.id) });
   }
 
   async function getCup(

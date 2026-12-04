@@ -389,7 +389,7 @@ export interface CupDefinition {
 export interface Cup {
   id: string;
   leagueId: string;
-  seasonYear: number;
+  championshipYear: number;
   sportLeagueId: string;
   /** Which of the sport league's cups it is. */
   cupDefinitionId: string;

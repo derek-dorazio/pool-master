@@ -49,6 +49,7 @@ const PROGRESS_LINE = {
   EVENTS: 'word.contestProgressEvents',
   GAMES: 'word.contestProgressGames',
   WEEKS: 'word.contestProgressWeeks',
+  ROUNDS: 'word.contestProgressRounds',
 } as const satisfies Record<ContestProgressDto['unit'], string>;
 
 /**

@@ -15,7 +15,7 @@ const NOW = new Date('2026-12-01T12:00:00.000Z');
 
 function cup(id: string, status: CupStatus = CupStatus.OPEN): Cup {
   return {
-    id, leagueId: `league-${id}`, seasonYear: 2026, sportLeagueId: 'pga', cupDefinitionId: 'pga-season', status,
+    id, leagueId: `league-${id}`, championshipYear: 2026, sportLeagueId: 'pga', cupDefinitionId: 'pga-season', status,
     crownedAt: status === CupStatus.CROWNED ? NOW : null, crownedPointsProfileId: null, createdAt: NOW,
   };
 }
