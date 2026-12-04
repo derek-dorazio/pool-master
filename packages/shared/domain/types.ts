@@ -12,6 +12,8 @@ import type {
   UserStatus,
   ContestEntryStatus,
   ContestStatus,
+  CupCoverage,
+  CupName,
   CupStatus,
   CupTrophy,
   EmailMessageStatus,
@@ -362,8 +364,26 @@ export interface ContestCoveredSlot {
 }
 
 /**
- * One sports league's season-long points race in a league (#841): the 2026 PGA Tour Cup. Made
- * with the league's first contest of the season and sports league, never deleted; while OPEN its
+ * A cup a sport league's Seasons can have (#2036): the PGA TOUR's Season Cup or Majors Cup, with
+ * what it covers and which contest types it counts. Seeded by migration.
+ */
+export interface CupDefinition {
+  id: string;
+  sportLeagueId: string;
+  key: string;
+  coverage: CupCoverage;
+  nameKind: CupName;
+  /** The proper part of a NAMED cup's name ("US Open"); null for every other kind. */
+  properName: string | null;
+  /** The slot definitions a LISTED_SLOTS cup covers; empty for ALL_SLOTS. */
+  slotDefinitionIds: string[];
+  /** The contest types it counts: at least one. */
+  contestTypes: ContestType[];
+}
+
+/**
+ * One of a sport league Season's cups in a league (#841, #2036): the 2026 PGA TOUR Season Cup.
+ * Made with the league's first contest its definition counts, never deleted; while OPEN its
  * standings are worked out from its contests' frozen places.
  */
 export interface Cup {
@@ -371,8 +391,10 @@ export interface Cup {
   leagueId: string;
   seasonYear: number;
   sportLeagueId: string;
+  /** Which of the sport league's cups it is. */
+  cupDefinitionId: string;
   status: CupStatus;
-  /** When the commissioner crowned it; null while OPEN. */
+  /** When it crowned, on its own once its season was over (#2036); null while OPEN. */
   crownedAt: Date | null;
   /** The league's points profile at crowning, which a crowned cup keeps scoring on (#2035); null while OPEN. */
   crownedPointsProfileId: string | null;

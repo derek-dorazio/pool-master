@@ -42,7 +42,7 @@ describe('Seeded event pages', () => {
   it('seeds Championship Weekend with NFL Squares alone, primary, shown with the conference championships slot, since a bracket is picked from the first round', async () => {
     const pages = new PrismaEventPageRepository(getAppPrisma());
 
-    const page = await pages.findByUrlSegments('football', 'championship-weekend');
+    const page = await pages.findByUrlSegments({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' });
     const offers = await pages.findOffers([page?.id ?? '']);
     const definition = await getPrisma().sportLeagueCompetitionSlot.findUnique({ where: { id: page?.sportLeagueCompetitionSlotId ?? '' } });
 
@@ -97,13 +97,18 @@ describe('PrismaEventPageRepository page reads', () => {
       data: { urlSegment: `retired-${randomUUID()}`, displayOrder: 999, isActive: false, redirectToPageId: target.id, ...(await shownSlot()) },
     });
     try {
-      await expect(pages.findByUrlSegments('football', retired.urlSegment)).resolves.toMatchObject({
+      await expect(pages.findByUrlSegments({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: retired.urlSegment })).resolves.toMatchObject({
         isActive: false,
-        redirectTo: { sport: Sport.FOOTBALL, sportUrlSegment: 'football', urlSegment: target.urlSegment },
+        redirectTo: { sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: target.urlSegment },
       });
-      await expect(pages.findByUrlSegments('football', `missing-${randomUUID()}`)).resolves.toBeNull();
+      await expect(pages.findByUrlSegments({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: `missing-${randomUUID()}` })).resolves.toBeNull();
       // A page's sport is its sport league's: the NFL's page is at no other sport's address.
-      await expect(pages.findByUrlSegments('golf', retired.urlSegment)).resolves.toBeNull();
+      await expect(pages.findByUrlSegments({ sportUrlSegment: 'golf', sportLeagueUrlSegment: 'nfl', urlSegment: retired.urlSegment })).resolves.toBeNull();
+      // Nor at another league's (#2466).
+      await expect(pages.findByUrlSegments({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'ncaaf', urlSegment: retired.urlSegment })).resolves.toBeNull();
+      // The address from before the league was in it finds the page by its unique segment.
+      await expect(pages.findByUrlSegments({ sportUrlSegment: 'football', sportLeagueUrlSegment: null, urlSegment: retired.urlSegment }))
+        .resolves.toMatchObject({ id: retired.id, sportLeagueUrlSegment: 'nfl' });
     } finally {
       await prisma.eventPage.delete({ where: { id: retired.id } });
       await prisma.eventPage.delete({ where: { id: target.id } });

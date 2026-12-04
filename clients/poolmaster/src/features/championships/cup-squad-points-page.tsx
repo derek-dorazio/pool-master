@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useParams } from 'react-router';
 import { PlanFeature } from '@poolmaster/shared/domain';
 import { buildLeagueContestPath, buildLeaguePointsRacePath } from '@/features/leagues/league-routing';
@@ -23,11 +24,11 @@ import { useCupSquadPointsQuery } from './use-cups-query';
  * On a plan without cups, the locked note instead (#948).
  */
 export function CupSquadPointsPage() {
-  const { sportLeagueId = '', squadId = '' } = useParams<{ sportLeagueId: string; squadId: string }>();
+  const { cupId = '', squadId = '' } = useParams<{ cupId: string; squadId: string }>();
   const { league, leagueCode, leagueId, viewer, year } = useChampionshipsRoute();
   const { locale } = useDisplayPreferences();
   const isInPlan = hasPlanFeature(league, PlanFeature.CUP_STANDINGS);
-  const pointsQuery = useCupSquadPointsQuery(isInPlan ? leagueId : '', year, sportLeagueId, squadId);
+  const pointsQuery = useCupSquadPointsQuery(isInPlan ? leagueId : '', cupId, squadId);
 
   if (!isInPlan) {
     return <PlanLockedNotice feature={PlanFeature.CUP_STANDINGS} isCommissioner={viewer.isCommissioner} leagueCode={leagueCode} />;
@@ -41,7 +42,7 @@ export function CupSquadPointsPage() {
   if (!pointsQuery.data) {
     return (
       <SectionCard testId="cup-squad-points-no-cup" title="Cup not found">
-        <SectionEmpty>{`This league has no cup for that sports league in ${year}.`}</SectionEmpty>
+        <SectionEmpty>{displayString('word.noSuchCup', { year })}</SectionEmpty>
       </SectionCard>
     );
   }
@@ -51,7 +52,7 @@ export function CupSquadPointsPage() {
     <div className="space-y-4" data-testid="cup-squad-points">
       <Breadcrumbs
         items={[
-          { href: buildLeaguePointsRacePath(leagueCode, year, sportLeagueId), label: squadPoints.cupName },
+          { href: buildLeaguePointsRacePath(leagueCode, year, cupId), label: squadPoints.cupName },
           { label: squadPoints.squadName },
         ]}
       />

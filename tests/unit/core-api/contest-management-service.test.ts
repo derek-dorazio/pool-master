@@ -59,7 +59,6 @@ import type {
   ContestConfigTemplateRepository,
   ContestConfigurationRepository,
   ContestRepository,
-  CupKey,
   SportLeagueSeasonRepository,
 } from '@poolmaster/shared/db';
 import {
@@ -136,11 +135,11 @@ function createContestRepo(): ContestRepository {
   });
 }
 
-/** The cups contest creation asks for (#841): each key handed to `ensureCup` lands in `asked`. */
-function createCupKeeper(asked: CupKey[] = []): Pick<CupService, 'ensureCup'> {
+/** The cups contest creation asks for (#2036): each contest handed to `ensureCups` lands in `asked`. */
+function createCupKeeper(asked: string[] = []): Pick<CupService, 'ensureCups'> {
   return {
-    ensureCup: async (key) => {
-      asked.push(key);
+    ensureCups: async (contestId) => {
+      asked.push(contestId);
     },
   };
 }
@@ -429,7 +428,7 @@ describe('ContestManagementService', () => {
     const contestCoreRepo = createContestRepo();
     const contestConfigTemplateRepo = createContestConfigTemplateRepo();
     const contestConfigurationRepo = createContestConfigurationRepo();
-    const cupsAsked: CupKey[] = [];
+    const cupsAsked: string[] = [];
 
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
@@ -471,8 +470,8 @@ describe('ContestManagementService', () => {
       championshipYear: 2026,
     }, PLATINUM_SEASON_LIMIT);
     expect(result).toBe('contest-1');
-    // Its season is its event's year, and its league gets that season's PGA Tour cup (#841).
-    expect(cupsAsked).toEqual([{ leagueId: 'league-1', seasonYear: 2026, sportLeagueId: PGA_TOUR_LEAGUE_ID }]);
+    // The cups that count the new contest are made for it, once it is written (#2036).
+    expect(cupsAsked).toEqual(['contest-1']);
     expect(contestConfigurationRepo.create).toHaveBeenCalledWith(
       expect.objectContaining({
         templateId: templateIdFor('TIERED'),
@@ -2387,7 +2386,7 @@ describe('ContestManagementService — a contest of several events', () => {
     clutchCardOffering?: ClutchCardOfferingReader;
   } = {}) {
     const contestRepo = createContestRepo();
-    const cupsAsked: CupKey[] = [];
+    const cupsAsked: string[] = [];
     if (options.contest) {
       const contest = {
         id: 'contest-1',
@@ -3345,7 +3344,7 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
   function serviceForFullFreeLeague(championshipYears = noClosedYears) {
     const contests = createContestRepo();
     const configurations = createContestConfigurationRepo();
-    const cupsAsked: CupKey[] = [];
+    const cupsAsked: string[] = [];
     contests.create = jest.fn().mockResolvedValue({ status: 'sportsLeagueLimitReached', sportLeaguesPerYear: 5, sportLeagueCount: 5 });
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),

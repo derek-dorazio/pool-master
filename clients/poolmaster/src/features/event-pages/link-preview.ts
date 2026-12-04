@@ -1,4 +1,4 @@
-import { buildEventPagePath, PRODUCT_NAME } from '@poolmaster/shared/domain';
+import { buildEventPagePath, PRODUCT_NAME, type EventPageAddress } from '@poolmaster/shared/domain';
 import { EVENT_PAGE_COPY, type EventPageCopy } from './event-page-copy';
 
 /** Where the preview images sit in `public/`, and so in each release. */
@@ -6,8 +6,13 @@ export const LINK_PREVIEW_IMAGE_DIR = 'og';
 
 /** What a chat app or social site draws when an event page's link is pasted (#1010). */
 export interface LinkPreview {
-  /** The page's path, `/play/football/championship-weekend`. */
+  /** The page's path, `/play/football/nfl/championship-weekend`. */
   path: string;
+  /**
+   * The page's address from before its league was in it (#2466), `/play/football/championship-weekend`.
+   * Links already shared carry it, so its shell is written too, naming the page's own path.
+   */
+  sportAddressPath: string;
   title: string;
   description: string;
   /** The image's file name in `public/og/`. */
@@ -19,17 +24,18 @@ export interface LinkPreview {
 }
 
 /**
- * `football-championship-weekend.jpg`: one 1200 by 630 JPEG per event page, kept small
+ * `football-nfl-championship-weekend.jpg`: one 1200 by 630 JPEG per event page, kept small
  * because WhatsApp drops a preview image over about 300 KB.
  */
 export function linkPreviewImageFile(path: string): string {
   return `${path.replace(/^\/play\//, '').replaceAll('/', '-')}.jpg`;
 }
 
-function linkPreview(sportUrlSegment: string, urlSegment: string, copy: EventPageCopy): LinkPreview {
-  const path = buildEventPagePath({ sportUrlSegment, urlSegment });
+function linkPreview(address: Pick<EventPageAddress, 'sportUrlSegment' | 'sportLeagueUrlSegment' | 'urlSegment'>, copy: EventPageCopy): LinkPreview {
+  const path = buildEventPagePath(address);
   return {
     path,
+    sportAddressPath: `/play/${address.sportUrlSegment}/${address.urlSegment}`,
     title: copy.name,
     description: copy.hook,
     imageFile: linkPreviewImageFile(path),
@@ -43,8 +49,9 @@ function linkPreview(sportUrlSegment: string, urlSegment: string, copy: EventPag
  * its link still opens, with no card.
  */
 export function eventPageLinkPreviews(): LinkPreview[] {
-  return Object.entries(EVENT_PAGE_COPY).flatMap(([sportUrlSegment, pages]) =>
-    Object.entries(pages).map(([urlSegment, copy]) => linkPreview(sportUrlSegment, urlSegment, copy)));
+  return Object.entries(EVENT_PAGE_COPY).flatMap(([sportUrlSegment, leagues]) =>
+    Object.entries(leagues).flatMap(([sportLeagueUrlSegment, pages]) =>
+      Object.entries(pages).map(([urlSegment, copy]) => linkPreview({ sportUrlSegment, sportLeagueUrlSegment, urlSegment }, copy))));
 }
 
 function escapeHtml(text: string): string {

@@ -8,10 +8,10 @@ import { ContestOpeningReason, EventPageOfferState, ContestType, Sport, type Eve
 import { toEventPageDto } from '../../../packages/core-api/src/mappers/event-pages.mapper';
 
 const STAMP = new Date('2026-10-01T00:00:00.000Z');
-const CURRENT: EventPage = { id: 'page-cw', sport: Sport.FOOTBALL, sportUrlSegment: 'football', urlSegment: 'championship-weekend', displayOrder: 20, isActive: true, redirectTo: null, sportLeagueId: 'cw', sportLeagueName: 'Championship Weekend', sportLeagueCompetitionSlotId: 'conference-championships' };
+const CURRENT: EventPage = { id: 'page-cw', sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend', displayOrder: 20, isActive: true, redirectTo: null, sportLeagueId: 'cw', sportLeagueName: 'Championship Weekend', sportLeagueCompetitionSlotId: 'conference-championships' };
 const RETIRED: EventPage = {
-  id: 'page-old', sport: Sport.FOOTBALL, sportUrlSegment: 'football', urlSegment: 'conference-weekend', displayOrder: 30, isActive: false,
-  redirectTo: { sport: Sport.FOOTBALL, sportUrlSegment: 'football', urlSegment: 'championship-weekend' },
+  id: 'page-old', sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'conference-weekend', displayOrder: 30, isActive: false,
+  redirectTo: { sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' },
   sportLeagueId: 'cw', sportLeagueName: 'Championship Weekend', sportLeagueCompetitionSlotId: 'conference-championships',
 };
 const OFFER: EventPageOffer = {
@@ -53,12 +53,12 @@ describe('toEventPageDto (#2042)', () => {
     });
 
     expect([dto.sportName, dto.sportUrlSegment, dto.urlSegment, dto.path, dto.redirectTo, dto.sportLeagueName, dto.sportLeagueCompetitionSlotId, dto.offers.map((offer) => [offer.nextSlot.seasonSlotId, offer.nextSlot.endDate, offer.waitingFor])])
-      .toEqual(['Football', 'football', 'championship-weekend', '/play/football/championship-weekend', null, 'Championship Weekend', 'conference-championships', [['cw-slot-2027', '2026-10-02T00:00:00.000Z', null], ['cw-slot-2028', null, 'FIELD_NOT_LOADED']]]);
+      .toEqual(['Football', 'football', 'championship-weekend', '/play/football/nfl/championship-weekend', null, 'Championship Weekend', 'conference-championships', [['cw-slot-2027', '2026-10-02T00:00:00.000Z', null], ['cw-slot-2028', null, 'FIELD_NOT_LOADED']]]);
   });
 
   it('answers a retired page with the address of the page it sends readers on to, its sport\'s name and path included', () => {
     const dto = toEventPageDto({ page: RETIRED, offers: [] });
 
-    expect(dto.redirectTo).toEqual({ sport: Sport.FOOTBALL, sportName: 'Football', sportUrlSegment: 'football', urlSegment: 'championship-weekend', path: '/play/football/championship-weekend' });
+    expect(dto.redirectTo).toEqual({ sport: Sport.FOOTBALL, sportName: 'Football', sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend', path: '/play/football/nfl/championship-weekend' });
   });
 });

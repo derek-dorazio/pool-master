@@ -61,7 +61,7 @@ redraws every page into `public/og/`. Commit only the pages whose copy changed, 
 each: the text must fit the card, the fonts must be the real ones, and the file must stay under
 about 300 KB for WhatsApp.
 
-Only event pages (`/play/<sport URL segment>/<page URL segment>`) have link previews. The deploy writes each page's
+Only event pages (`/play/<sport URL segment>/<sport league URL segment>/<page URL segment>`) have link previews. The deploy writes each page's
 shell with its Open Graph tags, and the CloudFront function in
 `infrastructure/terraform/cloudfront-functions/spa-rewrite.js` serves that shell to link-preview
 crawlers only. A preview for any other address, or a change to the crawler list, is a change to
@@ -74,7 +74,7 @@ or the GitHub tools' workflow trigger with `ci.yml`); the run takes about 30 min
 
 ```bash
 curl -sI https://qa.ultimateofficepoolmanager.com/email/sports/<sport-url-segment>.jpg | head -1
-curl -s -A "facebookexternalhit/1.1" https://qa.ultimateofficepoolmanager.com/play/<sport-url-segment>/<url-segment> | grep og:image
+curl -s -A "facebookexternalhit/1.1" https://qa.ultimateofficepoolmanager.com/play/<sport-url-segment>/<league-url-segment>/<url-segment> | grep og:image
 ```
 
 This container cannot reach QA, so ask the user to open the picture, or paste the page's link in

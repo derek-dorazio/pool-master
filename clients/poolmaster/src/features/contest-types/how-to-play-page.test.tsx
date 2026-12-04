@@ -136,7 +136,7 @@ describe('How to Play', () => {
     listEventPagesMock.mockResolvedValue({ data: { eventPages: [championshipWeekendFixture()] } });
     renderPage('/how-to-play?sport=football');
 
-    expect(await screen.findByTestId('how-to-play-coming-up-championship-weekend')).toHaveAttribute('href', '/play/football/championship-weekend');
+    expect(await screen.findByTestId('how-to-play-coming-up-championship-weekend')).toHaveAttribute('href', '/play/football/nfl/championship-weekend');
     expect(listEventPagesMock).toHaveBeenCalledWith(expect.objectContaining({ query: { sport: 'FOOTBALL', upcoming: 'true' } }));
   });
 

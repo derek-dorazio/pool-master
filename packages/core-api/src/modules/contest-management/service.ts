@@ -207,7 +207,7 @@ export interface ContestManagementServiceDeps {
   /** The Season slots a new contest's coverage is resolved from (#2014), and a league's offerings (#2020). */
   seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots' | 'findEventSlotTeams'>;
   /** Makes the cup a new contest counts toward, when its league has none yet (#841). */
-  cups: Pick<CupService, 'ensureCup'>;
+  cups: Pick<CupService, 'ensureCups'>;
   /** The league's plan caps (#947): how many sports leagues a year its contests may use. */
   planEntitlements: Pick<PlanEntitlementsService, 'forLeague'>;
   /** Which sport leagues offer the Clutch Card (#2030): a player-pick contest is made only on one. */
@@ -327,7 +327,7 @@ export class ContestManagementService {
   private readonly sportEventTierService: SportEventTierService;
   private readonly sportEventReader: ContestCreateSportEventReader;
   private readonly seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots' | 'findEventSlotTeams'>;
-  private readonly cups: Pick<CupService, 'ensureCup'>;
+  private readonly cups: Pick<CupService, 'ensureCups'>;
   private readonly planEntitlements: Pick<PlanEntitlementsService, 'forLeague'>;
   private readonly championshipYears: Pick<LeagueChampionshipYearRepository, 'isClosed' | 'findClosedYears'>;
   private readonly clutchCardOffering: ClutchCardOfferingReader;
@@ -501,7 +501,8 @@ export class ContestManagementService {
       maxEntriesPerSquad: resolvedConfiguration.configuration.maxEntriesPerSquad,
       scoring,
     }, template.tiebreaker);
-    await this.cups.ensureCup({ leagueId: context.leagueId, seasonYear: championshipYear, sportLeagueId: sportEvent.sportLeagueId });
+    // The cups its Season has that count it are made with it (#2036): a contest no cup counts makes none.
+    await this.cups.ensureCups(contest.id);
 
     this.logger.info({
       contestId: contest.id,

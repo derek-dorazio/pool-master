@@ -112,6 +112,28 @@ describe('requirePlanFeatures', () => {
     expect(closedYears.isClosed).toHaveBeenCalledWith({ leagueId: league.id, championshipYear: 2025 });
   });
 
+  it('reads the year from the record a path names before gating, and asks for no year when the record names none (#961)', async () => {
+    const league = buildLeague({ plan: LeaguePlan.PREMIUM });
+    const defaults = PLAN_SETTINGS.defaults({});
+    const service = new PlanEntitlementsService({
+      leagues: { findById: () => Promise.resolve(league) },
+      readConfig: () => ({ ...defaults, features: { ...defaults.features, [PlanFeature.PAST_YEARS]: LeaguePlan.PLATINUM } }),
+    });
+    const closedYears = { isClosed: jest.fn(() => Promise.resolve(true)) };
+    const cupYears: Partial<Record<string, number>> = { 'cup-2024': 2024 };
+    const hook = requirePlanFeatures(service, [PlanFeature.CHAMPIONSHIP], {
+      year: { yearOf: (request) => Promise.resolve(cupYears[(request.params as { cupId: string }).cupId]), closedYears },
+    });
+
+    const closed = await run(hook, { params: { id: league.id, cupId: 'cup-2024' } });
+    const unknown = await run(hook, { params: { id: league.id, cupId: 'cup-gone' } });
+
+    expect(closed.reply.statusCode).toBe(403);
+    expect(closed.reply.payload).toMatchObject({ error: { details: { feature: PlanFeature.PAST_YEARS } } });
+    expect(unknown.reply.payload).toBeUndefined();
+    expect(closedYears.isClosed).toHaveBeenCalledTimes(1);
+  });
+
   it('answers 404 LEAGUE_NOT_FOUND for a league that does not exist', async () => {
     const { service } = entitlementsFor(LeaguePlan.PLATINUM);
 
