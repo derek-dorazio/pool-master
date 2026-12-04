@@ -1,4 +1,4 @@
-import { ContestStatus, eventSportDefinition, formatContestTypeName, sportVocabulary } from '@poolmaster/shared/domain';
+import { ContestFormat, ContestStatus, type ContestScoringRequest, eventSportDefinition, formatContestTypeName, sportVocabulary } from '@poolmaster/shared/domain';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
 import { Lock } from 'lucide-react';
@@ -13,6 +13,7 @@ import {
   type ContestManagementDetailDto,
   type SportEventDto,
 } from '@/lib/api';
+import type { ContestConfigurationRequest } from '@poolmaster/shared/dto';
 import { ApiError, extractErrorMessage, throwApiError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
@@ -44,13 +45,25 @@ import { useManagedContestQuery } from './use-managed-contest-query';
 import { MemberPreview } from './member-preview';
 import { PickPreviewAction } from './pick-preview-dialog';
 import { membersWillSeeRules } from './members-will-see';
+import {
+  EMPTY_SCORING_SETTINGS_VALUES,
+  SCORING_SETTINGS_FORM_SHAPE,
+  scoringSettingsUiFor,
+  type ScoringSettingsValues,
+} from './contest-scoring-settings';
 
 const editContestFormSchema = z.object({
   ...CONTEST_RULES_FORM_SHAPE,
+  ...SCORING_SETTINGS_FORM_SHAPE,
   contestName: z.string().trim().min(1, 'Contest name is required.'),
 });
 
 type EditContestFormValues = z.infer<typeof editContestFormSchema>;
+
+/** The rules and scoring settings Edit contest sends, or the first thing wrong with them. */
+type EditContestParse =
+  | { configuration: ContestConfigurationRequest; error: null; scoring: ContestScoringRequest | null }
+  | { configuration: null; error: string; scoring: null };
 
 function FixedValue({ children, label }: { children: string; label: string }) {
   return (
@@ -100,13 +113,37 @@ function EditContestForm({
   const { contestType } = configuration;
   // The cap the API reads from the contest's first covered slot (#2050); null for any other contest.
   const { salaryCap } = managedContest;
+  // The contest's scoring settings (#2018, #2452): its definition is fixed, its settings change
+  // within the API's bounds, and a pick'em's pick basis stays its setup's (#2378).
+  const scoringSettingsUi = scoringSettingsUiFor(managedContest.scoring);
+  const { Fields: ScoringFields } = scoringSettingsUi;
   const [rulesError, setRulesError] = useState<string | null>(null);
   const form = useForm<EditContestFormValues>({
     resolver: zodResolver(editContestFormSchema),
-    defaultValues: { contestName: contest.name, ...toContestRulesValues(configuration) },
+    defaultValues: {
+      contestName: contest.name,
+      ...toContestRulesValues(configuration),
+      ...scoringSettingsUi.toValues(managedContest.scoring, EMPTY_SCORING_SETTINGS_VALUES),
+    },
   });
   const values = form.watch();
-  const parseRules = (submitted: EditContestFormValues) => parseContestRules(submitted, contestType, bounds, participant);
+  // The rules and the scoring settings as one result: the first thing wrong with either, or the
+  // configuration to send, with the scoring settings when the definition takes any.
+  const parseRules = (submitted: EditContestFormValues): EditContestParse => {
+    const rules = parseContestRules(submitted, contestType, bounds, participant);
+    const scoring = scoringSettingsUi.parse(submitted);
+    if (rules.error !== null) {
+      return { configuration: null, error: rules.error, scoring: null };
+    }
+    if (scoring.error !== null) {
+      return { configuration: null, error: scoring.error, scoring: null };
+    }
+    return {
+      configuration: scoring.scoring ? { ...rules.configuration, scoring: scoring.scoring } : rules.configuration,
+      error: null,
+      scoring: scoring.scoring,
+    };
+  };
 
   const saveMutation = useInvalidatingMutation({
     mutationFn: async (submitted: EditContestFormValues) => {
@@ -153,7 +190,7 @@ function EditContestForm({
 
   const parsedPreview = parseRules(values);
   const previewRules = parsedPreview.configuration
-    ? membersWillSeeRules(parsedPreview.configuration, null, { participant, salaryCap, setupScoring: managedContest.scoring, tierCount })
+    ? membersWillSeeRules(parsedPreview.configuration, parsedPreview.scoring, { participant, salaryCap, setupScoring: managedContest.scoring, tierCount })
     : null;
 
   const errorMessage = rulesError
@@ -237,6 +274,19 @@ function EditContestForm({
           tierCount={tierCount}
           values={values}
         />
+        {ScoringFields ? (
+          <ScoringFields
+            bounds={managedContest.scoringBounds}
+            onChange={(next: Partial<ScoringSettingsValues>) => {
+              for (const [field, value] of Object.entries(next) as Array<[keyof ScoringSettingsValues, string]>) {
+                form.setValue(field, value, { shouldDirty: true });
+              }
+            }}
+            scoresPicks={contest.contestFormat === ContestFormat.PREDICTION}
+            values={values}
+            vocabulary={sportVocabulary(eventSportDefinition(event))}
+          />
+        ) : null}
       </FormSection>
     </FormPage>
   );
