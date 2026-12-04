@@ -166,6 +166,8 @@ export const ReadMemoKey = {
   league: 'league:',
   leagueMembership: 'league-membership:',
   contest: 'contest:',
+  /** A contest's own row (#2089): under the contest's prefix, so every write that forgets the contest forgets it. */
+  contestHead: 'contest:head:',
   contestConfiguration: 'contest-configuration:',
   squad: 'squad:',
   squadMembership: 'squad-membership:',

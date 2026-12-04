@@ -16,6 +16,7 @@ import type {
   ContestEntrySlotStandingRepository,
   ContestEntrySlotStandingResult,
   ContestEntryStandingRepository,
+  ContestHead,
   ContestRepository,
   ContestEntryRepository,
   ContestEntryTotals,
@@ -820,12 +821,12 @@ export class ContestService {
     requesterUserId: string,
     requestedSportEventId?: string,
   ): Promise<LeaderboardRead<ContestLeaderboardResponse>> {
-    const { contest } = await this.getEntryContext(contestId, requesterUserId, 'read');
-    if (requestedSportEventId === undefined) return this.leaderboardSnapshotOf(contest, LeaderboardKind.ROSTER, DEFAULT_BOARD);
+    const head = await this.leaderboardContest(contestId, requesterUserId);
+    if (requestedSportEventId === undefined) return this.leaderboardSnapshotOf(head, LeaderboardKind.ROSTER, DEFAULT_BOARD);
     // An event's board is kept on its first covered slot (#2016), until slots are shown by id (#2016 part C).
-    const shownSlot = firstCoveredSlotOfEvent(contest, requestedSportEventId);
+    const shownSlot = firstCoveredSlotOfEvent(await this.contestOfHead(head), requestedSportEventId);
     if (shownSlot === null) throw eventNotInContest();
-    return this.leaderboardSnapshotOf(contest, LeaderboardKind.ROSTER, shownSlot);
+    return this.leaderboardSnapshotOf(head, LeaderboardKind.ROSTER, shownSlot);
   }
 
   /**
@@ -834,12 +835,14 @@ export class ContestService {
    * does not show has started since, or the contest changed since. A contest whose board is not of
    * `kind` computes, which refuses it as that leaderboard's read does.
    */
-  private async leaderboardSnapshotOf<Kind extends LeaderboardKind>(contest: Contest, kind: Kind, shownSlot: string | null): Promise<LeaderboardRead<StoredBoardOf<Kind>>> {
-    const stored = await this.deps.leaderboardSnapshots.find({ contestId: contest.id, contestSeasonSlotId: shownSlot });
-    if (stored && isSnapshotCurrent(stored, contest, this.now(), this.snapshotMaxAgeMs)) {
+  private async leaderboardSnapshotOf<Kind extends LeaderboardKind>(head: ContestHead, kind: Kind, shownSlot: string | null): Promise<LeaderboardRead<StoredBoardOf<Kind>>> {
+    const stored = await this.deps.leaderboardSnapshots.find({ contestId: head.id, contestSeasonSlotId: shownSlot });
+    if (stored && isSnapshotCurrent(stored, head, this.now(), this.snapshotMaxAgeMs)) {
       const board = boardOfKind(stored.board, kind);
       if (board) return { version: stored.version, computedFrom: stored.computedFrom, board };
     }
+    // Only a board computed now reads the rest of the contest: its sport, rules and covered slots.
+    const contest = await this.contestOfHead(head);
     const rebuilt = await this.rebuildLeaderboardSnapshot(contest, kind, shownSlot);
     const board = boardOfKind(rebuilt.board, kind);
     if (!board) throw new Error(`Contest ${contest.id} stored a ${rebuilt.board.kind} board for a ${kind} read`);
@@ -1165,8 +1168,7 @@ export class ContestService {
    * a settled place.
    */
   async getBracketLeaderboard(contestId: string, requesterUserId: string): Promise<LeaderboardRead<BracketLeaderboardResponse>> {
-    const { contest } = await this.getEntryContext(contestId, requesterUserId, 'read');
-    return this.leaderboardSnapshotOf(contest, LeaderboardKind.BRACKET, DEFAULT_BOARD);
+    return this.leaderboardSnapshotOf(await this.leaderboardContest(contestId, requesterUserId), LeaderboardKind.BRACKET, DEFAULT_BOARD);
   }
 
   /**
@@ -1280,8 +1282,7 @@ export class ContestService {
    * game's kickoff has not revealed. A COMPLETED contest's totals and places are the frozen ones.
    */
   async getPickEmLeaderboard(contestId: string, requesterUserId: string): Promise<LeaderboardRead<PickEmLeaderboardResponse>> {
-    const { contest } = await this.getEntryContext(contestId, requesterUserId, 'read');
-    return this.leaderboardSnapshotOf(contest, LeaderboardKind.PICK_EM, DEFAULT_BOARD);
+    return this.leaderboardSnapshotOf(await this.leaderboardContest(contestId, requesterUserId), LeaderboardKind.PICK_EM, DEFAULT_BOARD);
   }
 
   /** The same pick'em leaderboard for a contest already in hand, with no reader to check: what the week results emails read (#877). */
@@ -1499,8 +1500,7 @@ export class ContestService {
    * results; a COMPLETED contest's places are the ones frozen at settlement.
    */
   async getSurvivorLeaderboard(contestId: string, requesterUserId: string): Promise<LeaderboardRead<SurvivorLeaderboardResponse>> {
-    const { contest } = await this.getEntryContext(contestId, requesterUserId, 'read');
-    return this.leaderboardSnapshotOf(contest, LeaderboardKind.SURVIVOR, DEFAULT_BOARD);
+    return this.leaderboardSnapshotOf(await this.leaderboardContest(contestId, requesterUserId), LeaderboardKind.SURVIVOR, DEFAULT_BOARD);
   }
 
   /** The same survivor leaderboard for a contest already in hand, with no reader to check: what the week results emails read (#877). */
@@ -1987,6 +1987,26 @@ export class ContestService {
       action: 'contestEntry.emailDelivery.success',
       data: { contestId, entryIds, userIds: sends.map((send) => send.userId), templateKey },
     }, 'Queued contest entry confirmation emails');
+  }
+
+  /**
+   * A leaderboard's contest as a poll needs it (#2089): its own row alone, which says whether a
+   * stored board is current. The route's gate has checked the reader is a member of its league.
+   */
+  private async leaderboardContest(contestId: string, requesterUserId: string): Promise<ContestHead> {
+    const head = await this.deps.contests.findHeadById(contestId);
+    if (!head) {
+      this.logger.warn({ contestId, userId: requesterUserId }, 'contest leaderboard missing contest');
+      throw new ContestNotFoundError(contestId);
+    }
+    return head;
+  }
+
+  /** The whole contest a leaderboard's row names, read when its board is computed or an event is shown. */
+  private async contestOfHead(head: ContestHead): Promise<Contest> {
+    const contest = await this.deps.contests.findById(head.id);
+    if (!contest) throw new ContestNotFoundError(head.id);
+    return contest;
   }
 
   /**
