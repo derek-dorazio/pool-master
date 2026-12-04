@@ -178,7 +178,7 @@ describe('american-football-2026-nfl-playoffs-test.json', () => {
       season: 2026,
       sportLeagues: ['NFL'],
       ...sportPlay(Sport.FOOTBALL),
-      contents: [SportDataContent.SCHEDULE, SportDataContent.PLAYERS, SportDataContent.FIELDS, SportDataContent.BRACKET, SportDataContent.RESULTS],
+      contents: [SportDataContent.SCHEDULE, SportDataContent.PLAYERS, SportDataContent.FIELDS, SportDataContent.BRACKET, SportDataContent.RESULTS, SportDataContent.BOX_SCORES],
     });
     // Each round is played in its own postseason slot, all of which reseed (#2006).
     expect(playoffs.roundSlotKeys).toEqual(['ROUND_OF_16', 'QUARTERFINAL', 'SEMIFINAL', 'FINAL']);
@@ -209,6 +209,26 @@ describe('american-football-2026-nfl-playoffs-test.json', () => {
       { periodNumber: 3, homeScore: 0, awayScore: 12 },
     ]);
     expect(matches.slice(0, 12).every((match) => match.periodScores === undefined)).toBe(true);
+  });
+  it('carries box scores for both conference championships and the Super Bowl, each line on the team its player played for there', () => {
+    const boxScores = playoffs.boxScores ?? [];
+    expect(boxScores.map((box) => [box.roundNumber, box.matchNumber, box.gameNumber, box.lines.length])).toEqual([[3, 1, 1, 18], [3, 2, 1, 15], [4, 1, 1, 17]]);
+    const teamOf = new Map((nfl.rosterPlayers ?? []).map((player) => [player.key, player.team]));
+    const teamsIn = (box: (typeof boxScores)[number]) => [...new Set(box.lines.map((line) => teamOf.get(line.player)))].sort((left, right) => String(left).localeCompare(String(right)));
+    expect(boxScores.map(teamsIn)).toEqual([
+      ['nfl-denver-broncos', 'nfl-new-england-patriots'],
+      ['nfl-los-angeles-rams', 'nfl-seattle-seahawks'],
+      ['nfl-new-england-patriots', 'nfl-seattle-seahawks'],
+    ]);
+    expect(boxScores[2].lines.find((line) => line.player === 'nfl-drake-maye')?.stats).toEqual({ PASSING_TOUCHDOWNS: 2, PASSING_YARDS: 295, RUSHING_YARDS: 37 });
+  });
+
+  it('names every team and every box score player by their BALLDONTLIE id, so they load as the participants the feed syncs', () => {
+    expect(nfl.players.every((player) => player.feedIds?.BALLDONTLIE !== undefined)).toBe(true);
+    expect(nfl.players.find((player) => player.key === 'nfl-new-england-patriots')?.feedIds).toEqual({ BALLDONTLIE: '1' });
+    expect((nfl.rosterPlayers ?? []).length).toBe(36);
+    expect((nfl.rosterPlayers ?? []).every((player) => player.feedIds?.BALLDONTLIE !== undefined)).toBe(true);
+    expect(nfl.rosterPlayers?.find((player) => player.key === 'nfl-drake-maye')?.feedIds).toEqual({ BALLDONTLIE: '279866' });
   });
 });
 

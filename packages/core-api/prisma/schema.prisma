@@ -3787,7 +3787,8 @@ model SportEventRoundMatchGameProviderMapping {
 /// a driver), else the side of the team the feed's line names on the player's first line, kept on
 /// every correction (#2340). The composite key keeps it one of the Game's own Match's sides, and the
 /// writer refuses a first line whose team plays neither side. The player is a participant of the
-/// league. A stat the feed does not send for a player has no row.
+/// league. A stat the feed does not send for a player has no row. A test event's Games take a root
+/// admin's lines instead (#2031), through the same writer; a real event's come from its feed alone.
 /// Definitive for: a player's box score stat in one Game.
 model SportEventRoundMatchGamePlayerStat {
   id                         String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -3799,14 +3800,14 @@ model SportEventRoundMatchGamePlayerStat {
   sportEventRoundMatchGameId String          @map("sport_event_round_match_game_id") @db.Uuid
   /// The side the player played for in the Game: their own, or their team's. Set on the player's
   /// first line in the Game and never recomputed, so a trade after the Game moves nothing (#2340).
-  /// Source: FEED (the team the box score line names, resolved to its side) | COMPUTED (the player's own side). Write: ONCE.
+  /// Source: FEED (the team the box score line names, resolved to its side) | ADMIN (test events only, #2031: the team the line names) | COMPUTED (the player's own side). Write: ONCE.
   sportEventRoundMatchSideId String          @map("sport_event_round_match_side_id") @db.Uuid
   /// The player, an individual participant of the league.
   /// Source: FK (Participant). Write: ONCE.
   participantId              String          @map("participant_id") @db.Uuid
-  /// Source: FEED (the box score's stat, mapped to a `SportStat`). Write: ONCE.
+  /// Source: FEED (the box score's stat, mapped to a `SportStat`) | ADMIN (test events only, #2031). Write: ONCE.
   stat                       PrismaSportStat
-  /// Source: FEED (the box score). Write: SYNCED.
+  /// Source: FEED (the box score) | ADMIN (test events only, #2031). Write: SYNCED.
   value                      Int
   createdAt                  DateTime        @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                  DateTime        @updatedAt @map("updated_at") @db.Timestamptz

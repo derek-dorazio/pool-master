@@ -18,8 +18,10 @@ import {
 import { describeMatchPlace, isAtPlace, type MatchPlace, matchPlaceOf } from '@poolmaster/shared/domain';
 import {
   parseSportDataFile,
+  SportDataContent,
   type SportDataEvent,
   type SportDataFile,
+  type SportDataLeague,
   type SportDataMatch,
 } from '../../packages/core-api/scripts/seed-golf/sport-data-file';
 import { expectDefined } from './expect-defined';
@@ -33,6 +35,24 @@ const SEED_DIR = join(__dirname, '../../packages/core-api/scripts/seed-golf');
  * it, so the loader enters every result the file has (#1720), as on a re-run after the event.
  */
 export const EVERY_GAME_PLAYED = new Date('2100-01-01T00:00:00Z');
+
+/**
+ * Tags a league's box score players and their lines (#2031) with `tagged`, as a suite tags its
+ * teams' keys, so each roster player still names its team.
+ */
+export function tagBoxScores(league: SportDataLeague, tagged: (key: string) => string): void {
+  for (const player of league.rosterPlayers ?? []) Object.assign(player, { key: tagged(player.key), team: tagged(player.team) });
+  for (const event of league.events) for (const box of event.boxScores ?? []) for (const line of box.lines) line.player = tagged(line.player);
+}
+
+/** The file without its box scores (#2031): for a suite whose games have no results, which box scores need. */
+export function withoutBoxScores(file: SportDataFile): void {
+  file.scope.contents = file.scope.contents.filter((content) => content !== SportDataContent.BOX_SCORES);
+  for (const league of file.sportLeagues) {
+    delete league.rosterPlayers;
+    for (const event of league.events) delete event.boxScores;
+  }
+}
 
 /** A seed file's one event, as `oneEventOf` loads it. */
 export type OneEventSeed = (tag: string, season: number) => SportDataFile;
@@ -60,8 +80,10 @@ export function oneEventOf(fileName: string, leagueName: string, eventName: stri
       }
     }
     league.events = [event];
+    tagBoxScores(league, tagged);
     file.sportLeagues = [league];
     file.scope.sportLeagues = [league.name];
+    if (options.withoutResults === true) withoutBoxScores(file);
     return inSeason(file, season);
   };
 }
