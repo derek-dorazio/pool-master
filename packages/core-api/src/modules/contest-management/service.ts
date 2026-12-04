@@ -905,6 +905,8 @@ export class ContestManagementService {
     // Covered slots are in play order (#2287): the first is where the contest starts, on its first event.
     const firstSlot = contest.coveredSlots.at(0);
     const sportEvent = sportEvents.find((each) => each.id === firstSlot?.sportEventId);
+    // A contest picking players whose first slot is on no event yet has no set to pick from.
+    if (tierSetKindOf(contest.contestType) === TierSetKind.PLAYER && sportEvent === undefined) return ContestOpeningReason.PICKS_NOT_TIERED;
     if (!isRosterContestType(contest.contestType) || firstSlot === undefined || sportEvent === undefined) return null;
     if (slotWaitsForFeedingGames(sportEvent, firstSlot.slotDefinitionId)
       && !await this.sportEventReader.isSlotFieldDecided(sportEvent.id, firstSlot.seasonSlotId)) return ContestOpeningReason.FIELD_NOT_DECIDED;
