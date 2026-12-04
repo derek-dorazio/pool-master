@@ -24,11 +24,12 @@ import {
   buildLeagueMembership,
   buildLeagueSquad,
   buildLeagueSquadMember,
+  buildMemberUser,
   deleteLeagueData,
   getLeagueByCodeData,
   inactivateLeagueData,
-  listLeagueSquadsData,
   listLeaguesData,
+  listLeagueSquadsData,
   updateLeagueDetailsData,
 } from './test/fixtures';
 
@@ -158,7 +159,7 @@ function primeMocks({
         id: 'm-2',
         userId: 'user-2',
         role: 'MEMBER',
-        user: buildCurrentUser({ id: 'user-2', firstName: 'Morgan', lastName: 'Member' }),
+        user: buildMemberUser({ id: 'user-2', name: 'Morgan Member' }),
       }),
     ],
   }));
@@ -171,7 +172,7 @@ function primeMocks({
         id: 'team-membership-2',
         squadId: 'team-2',
         userId: 'user-2',
-        user: buildCurrentUser({ id: 'user-2', firstName: 'Morgan', lastName: 'Member' }),
+        user: buildMemberUser({ id: 'user-2', name: 'Morgan Member' }),
       })],
     }),
   ])));
@@ -275,14 +276,14 @@ describe('League settings', () => {
           id: 'm-3',
           userId: 'user-3',
           role: 'COMMISSIONER',
-          user: buildCurrentUser({ id: 'user-3', firstName: 'Avery', lastName: 'Teamless' }),
+          user: buildMemberUser({ id: 'user-3', name: 'Avery Teamless' }),
         }),
         buildLeagueMembership({
           id: 'm-4',
           userId: 'user-4',
           role: 'COMMISSIONER',
           status: 'INACTIVE',
-          user: buildCurrentUser({ id: 'user-4', firstName: 'Former', lastName: 'Commissioner' }),
+          user: buildMemberUser({ id: 'user-4', name: 'Former Commissioner' }),
         }),
       ],
     }));

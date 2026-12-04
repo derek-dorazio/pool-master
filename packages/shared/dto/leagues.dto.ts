@@ -16,7 +16,7 @@ import {
 } from '../domain/enums';
 import { DateTimeSchema, EmailInputSchema } from './common.dto';
 import { SquadMembershipDtoSchema } from './squads.dto';
-import { UserDtoSchema } from './users.dto';
+import { MemberUserDtoSchema } from './users.dto';
 import { PointsProfilePlaceDtoSchema } from './championship.dto';
 import { PlanEntitlementsDtoSchema } from './plans.dto';
 
@@ -221,7 +221,7 @@ export const LeagueMembershipDtoSchema = z.object({
   joinedAt: DateTimeSchema.describe('When the user joined the league.'),
   createdAt: DateTimeSchema.describe('When the membership record was created.'),
   updatedAt: DateTimeSchema.describe('When the membership record was last updated.'),
-  user: UserDtoSchema.describe('The member, as the canonical UserDto.'),
+  user: MemberUserDtoSchema.describe('The member, by id and name only.'),
 }).describe('A membership of a user in a league, with the member embedded.');
 export type LeagueMembershipDto = z.infer<typeof LeagueMembershipDtoSchema>;
 
