@@ -240,8 +240,9 @@ export function placePlaysByBracket(
  * A regular-season game (#2142) goes to the CALENDAR_WEEK slot whose week holds its start, after
  * every placement above: a game with no place that no window holds, or one the feed marks as the
  * regular season without a week of its own (`seasonPlace(REGULAR_SEASON)`) that no mapping names.
- * DATE_WINDOW slots always win, and a league's last regular week ends before its first postseason
- * or conference-tournament window (a reference-data check), so a tournament game is never in a week.
+ * DATE_WINDOW slots always win, and no game whose start any date window holds is dated into a week,
+ * whatever its conference or seat, so a tournament game is never in a week even when a late opener
+ * pushes the last week into a tournament's days. Such a game is reported, unplaced or unmatched.
  */
 export function matchProviderSlots<Slot extends SyncSeasonSlot>(
   plays: readonly ProviderSlotPlay[],
@@ -251,8 +252,10 @@ export function matchProviderSlots<Slot extends SyncSeasonSlot>(
   const slotAt = (place: ProviderPlace) => slots.find((slot) => (slot.providerPlace !== null && samePlace(slot.providerPlace, place))
     || (slot.linkedCode !== null && samePlace(vendorPlace(slot.linkedCode), place)));
   const byDate = slots.flatMap((slot) => (slot.window === null || slot.restOfPhase ? [] : [{ slot, window: slot.window }]));
-  const inWeek = (play: ProviderSlotPlay) => slots.find((slot) => slot.calendarWeek !== null
-    && play.startsAt >= slot.calendarWeek.startsAt && play.startsAt < slot.calendarWeek.endsAt && inConference(slot, play.teams ?? []));
+  // A day any date window holds is never a week's, whatever its conference: a week that reaches
+  // into a tournament's days (a late opener) still never takes its games, seated or not.
+  const inWeek = (play: ProviderSlotPlay) => (byDate.some(({ window }) => play.startsAt >= window.startsAt && play.startsAt < window.endsAt) ? undefined : slots.find((slot) => slot.calendarWeek !== null
+    && play.startsAt >= slot.calendarWeek.startsAt && play.startsAt < slot.calendarWeek.endsAt && inConference(slot, play.teams ?? [])));
   const holding = (play: ProviderSlotPlay) => ({ slot, window }: { slot: Slot; window: SlotWindow }) =>
     play.startsAt >= window.startsAt && play.startsAt < window.endsAt && inConference(slot, play.teams ?? []);
   const confirmedOn = (play: ProviderSlotPlay) => slots.find((slot) => (play.gameIds ?? []).some((gameId) => slot.confirmedGameIds.has(gameId)));

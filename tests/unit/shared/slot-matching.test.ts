@@ -402,6 +402,21 @@ describe('matchProviderSlots by calendar week (#2142)', () => {
     expect(matches.unplaced).toEqual([unseated]);
   });
 
+  it('dates no game into a week on a day a date window holds, even when the week reaches into the window and no window seats the game, reporting it instead', () => {
+    // A late opener pushes the last week into a conference tournament's days before its field is seated.
+    const lateWeek = week('week-18', '2027-03-08T04:00:00Z', '2027-03-15T04:00:00Z');
+    const tournamentRound = { ...windowed('acc-first-round', '2027-03-10T10:00:00Z', '2027-03-11T10:00:00Z'), conferenceTeams: new Set(['duke', 'unc']) };
+    const unseated = game('2027-03-10T20:00:00Z', ['duke', 'unc']);
+    const markedRegular = regular('2027-03-10T22:00:00Z', ['duke', 'unc']);
+    const regularGame = regular('2027-03-12T20:00:00Z');
+
+    const matches = matchProviderSlots([unseated, markedRegular, regularGame], [tournamentRound, lateWeek]);
+
+    expect(matches.matched.map(({ slot: each, games }) => [each.seasonSlotId, games])).toEqual([['acc-first-round', []], ['week-18', [regularGame]]]);
+    expect(matches.unplaced).toEqual([unseated]);
+    expect(matches.unmatched).toEqual([markedRegular]);
+  });
+
   it('places nothing by week in a slot with no week yet, and leaves a regular-season game outside every week unmatched', () => {
     const undated = slot('week-3', null);
     const lateGame = regular('2026-12-01T00:00:00Z');

@@ -128,9 +128,10 @@ ALTER TABLE "sport_league_season_competitions" ADD COLUMN "first_game_at" TIMEST
 -- template lists them (no regular-season contests outside football, Derek 2026-11-26): their events
 -- exist only for player ratings' windows (#2030, 26.4).
 --
--- 18 weeks: Week 1 is the week of the first Monday in November, when the season opens, so Week 18
--- ends between Mar 1 and Mar 13, before the conference tournaments' windows and the NCAA
--- Tournament. The last regular week must end before the league's first postseason or conference
+-- 18 weeks: Week 1 is the week of the competition's fed first game; with an early-November
+-- opener, Week 18 ends in early March, before the conference tournaments' windows and the NCAA
+-- Tournament. The matcher never dates a game a window's days hold into a week, so a later opener
+-- cannot put a tournament game in one. The last regular week must end before the league's first postseason or conference
 -- tournament window (a reference-data test). The women's `/games` marks no postseason, so for its
 -- games that bound is the only thing that keeps a tournament game out of a week.
 -- The sync now reads both leagues' regular seasons.

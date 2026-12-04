@@ -4949,7 +4949,7 @@ model SportLeagueSeasonCompetition {
   /// The competition's first game, as its provider lists it (#2142, 26.4): the anchor of the one
   /// global calendar-week rule's Week 1 (`calendarWeek`) for a competition whose slots map by
   /// CALENDAR_WEEK. Read once, after the provider shows that game completed, so it is historical;
-  /// null until then, and on every other competition (a database check). The rule's week dates
+  /// null until then, and on every other competition (a reference-data test). The rule's week dates
   /// are computed from it on each read, never stored.
   /// Source: FEED (the provider's earliest regular-season game of the competition). Write: ONCE.
   firstGameAt              DateTime?                     @map("first_game_at") @db.Timestamptz

@@ -154,7 +154,7 @@ function teamName(run: JourneyRun, seed: number): string {
   return `${run.playerNamePrefix} ${TEAMS[seed - 1].name}`;
 }
 
-test('act 1: the root admin builds the 2025 WNBA playoffs — league, eight teams, the tournament, its seeded field, tiers and prices — loads the bracket, completes its open pairing through the API, and releases it', async ({ page }) => {
+test('act 1: the root admin builds a knockout tournament from the 2025 WNBA playoffs on the men\'s college basketball league — league, eight teams, the tournament, its seeded field, tiers and prices — loads the bracket, completes its open pairing through the API, and releases it', async ({ page }) => {
   test.setTimeout(180_000);
   const credentials = readAdminCredentials();
   admin = credentials;
