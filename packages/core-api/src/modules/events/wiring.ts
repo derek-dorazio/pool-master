@@ -8,6 +8,10 @@ import { ProviderSeasonScheduleReader } from './provider-season-schedule-reader'
 import type { PrismaClient } from '@prisma/client';
 import { RootAdminPeriodEntry } from './root-admin-period-entry';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
+import { GamePlayerStatWriter } from '../ingestion/stats/game-player-stat-writer';
+import { writePlayerFieldRows } from '../ingestion/persistence/player-field-rows';
+import { PrismaGamePlayerStatRepository } from '../../adapters/prisma-game-player-stat-repository';
+import { TestBoxScoreService } from './test-box-score-service';
 import type { FastifyBaseLogger } from 'fastify';
 import {
   PrismaContestConfigurationRepository,
@@ -181,6 +185,8 @@ export interface SportEventServices {
   contests: SportEventContestService;
   /** A postseason's Season bracket seats (#2182): the feed's and a root admin's one writer. */
   seats: BracketSeatService;
+  /** A test event's box scores (#2031), through the feed's one box score writer. */
+  testBoxScores: TestBoxScoreService;
 }
 
 export function createMatchResultService(
@@ -260,6 +266,7 @@ export function createSportEventParticipantService(
     valuations: new PrismaSportEventSlotParticipantValuationRepository(prisma),
     fieldCache: eventFieldCache,
     domainEvents,
+    playerFieldRows: (input) => writePlayerFieldRows(prisma, input, domainEvents),
     logger,
   });
 }
@@ -275,7 +282,7 @@ export function createSportEventServices(
   /** What follows each results, field or game write (#1946): the app's one map, built in index.ts. */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>,
   /** Where an event's bracket seat findings are raised (#2182): the app's one findings service. */
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveLeagueValuesOfProvider' | 'holdGamePeriodsForRootAdmin'>,
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveLeagueValuesOfProvider' | 'holdGamePeriodsForRootAdmin' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfSource'>,
   /**
    * The provider leagues a sport league's event sync may name, and which providers run here (ADR
    * 0011, #1997). Pass the app's lookup wherever a sport league is updated; omitted, there are none,
@@ -352,7 +359,18 @@ export function createSportEventServices(
       logger,
     }),
     sportLeagues: buildSportLeagueService(prisma, logger, providers),
+    testBoxScores: createTestBoxScoreService(prisma, domainEvents, findings),
   };
+}
+
+/** A test event's box scores (#2031): the feed's one box score writer, over the same repository. */
+function createTestBoxScoreService(
+  prisma: PrismaClient,
+  domainEvents: Pick<DomainEvents, 'collect'>,
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfSource'>,
+): TestBoxScoreService {
+  const stats = new PrismaGamePlayerStatRepository(prisma);
+  return new TestBoxScoreService({ stats, writer: new GamePlayerStatWriter({ stats, domainEvents, findings }) });
 }
 
 /** The sport league admin's service: its settings, its sync switch and its rankings. */

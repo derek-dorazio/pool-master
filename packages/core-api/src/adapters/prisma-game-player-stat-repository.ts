@@ -15,7 +15,7 @@ const SETTLED_PLAYER_PICK_CONTEST: Prisma.ContestWhereInput = { contestType: { i
 export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async findStatGames(input: { sportLeagueId: string; providerCode: ProviderCode; sportEventRoundMatchGameIds: readonly string[] }): Promise<StatGame[]> {
+  async findStatGames(input: { sportLeagueId: string; providerCode: ProviderCode | null; sportEventRoundMatchGameIds: readonly string[] }): Promise<StatGame[]> {
     if (input.sportEventRoundMatchGameIds.length === 0) return [];
     const games = await this.prisma.sportEventRoundMatchGame.findMany({
       where: { id: { in: [...input.sportEventRoundMatchGameIds] }, match: { sportEvent: { sportLeagueId: input.sportLeagueId } } },
@@ -23,7 +23,8 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
         id: true,
         sportEventId: true,
         sportEventRoundMatchId: true,
-        providerMappings: { where: { provider: { code: input.providerCode } }, select: { externalId: true } },
+        // A test Game's write names no provider, so no Game's provider id is read.
+        providerMappings: { where: input.providerCode === null ? { id: { in: [] } } : { provider: { code: input.providerCode } }, select: { externalId: true } },
         match: {
           select: {
             sportEvent: { select: { sportLeagueId: true, sportLeagueSeasonId: true } },
@@ -44,6 +45,12 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
       seasonSlotId: game.eventSlot.seasonSlot.id,
       coveredBySettledPlayerPickContest: game.eventSlot.seasonSlot.contestSlots.length > 0,
     }));
+  }
+
+  async findLeagueParticipantIds(input: { sportLeagueId: string; participantIds: readonly string[] }): Promise<Set<string>> {
+    if (input.participantIds.length === 0) return new Set();
+    const rows = await this.prisma.participant.findMany({ where: { sportLeagueId: input.sportLeagueId, id: { in: [...new Set(input.participantIds)] } }, select: { id: true } });
+    return new Set(rows.map((row) => row.id));
   }
 
   async findStatPlayers(input: { sportLeagueId: string; providerCode: ProviderCode; playerExternalIds: readonly string[] }): Promise<Map<string, StatPlayer>> {

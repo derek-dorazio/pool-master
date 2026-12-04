@@ -2499,6 +2499,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/events/{eventId}/games/{gameId}/box-score": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Write a test Game's box score
+         * @description Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. Writes each player's stat line for one Game of a test event (#2031), through the one box score writer the feed's lines go through: each player's stored stats in the Game become exactly the line sent, players not named keep theirs, and the Game's players are scored again. A line goes on the side its player plays, else the side the player's rows in the Game are already on, else its team's side. A change to a Game a settled contest picking players covers raises STATS_CHANGED_AFTER_SETTLEMENT for a root admin. All or none: 404 BOX_SCORE_GAME_NOT_FOUND for a Game not in the event; 422 BOX_SCORE_PLAYER_NOT_IN_LEAGUE for a player or team not in the event's league; 422 BOX_SCORE_TEAM_NOT_IN_GAME for a line whose team is not a side of the Game. Root admin only.
+         */
+        put: operations["writeEventGameBoxScore"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events/{eventId}/bracket": {
         parameters: {
             query?: never;
@@ -25668,6 +25688,38 @@ export interface components {
                 invalid: number;
             };
         };
+        /** @description A test Game's box score, or a correction to it: one line per player named. Players not named keep the rows they have. */
+        GameBoxScoreRequest: {
+            lines: {
+                /**
+                 * Format: uuid
+                 * @description The player, one of the league's participants.
+                 */
+                participantId: string;
+                /**
+                 * Format: uuid
+                 * @description The team the player played for in this Game: one of its two sides. A player with stat rows in the Game already keeps their side.
+                 */
+                teamId: string;
+                /** @description Every stat of the line, each named once (400 BAD_REQUEST otherwise); a player's stored stats in the Game become exactly these. */
+                stats: {
+                    /**
+                     * @description The stat, as the league's box scores count it.
+                     * @enum {string}
+                     */
+                    stat: "PASSING_TOUCHDOWNS" | "RUSHING_TOUCHDOWNS" | "RECEIVING_TOUCHDOWNS" | "RECEPTIONS" | "PASSING_YARDS" | "RUSHING_YARDS" | "RECEIVING_YARDS" | "POINTS" | "REBOUNDS" | "ASSISTS" | "GOALS" | "SHOTS_ON_GOAL" | "SHOTS_ON_TARGET" | "TOTAL_BASES" | "RUNS" | "RUNS_BATTED_IN" | "WALKS" | "STOLEN_BASES";
+                    /** @description The player's total of the stat in the Game, stored exactly as sent; below zero where the stat can be, as rushing yards are for a run that lost ground. */
+                    value: number;
+                }[];
+            }[];
+        };
+        /** @description What a box score write did. */
+        GameBoxScoreResponse: {
+            /** @description Whether the Game's stat rows changed: false when every line matched what was stored. */
+            changed: boolean;
+            /** @description Stat rows the Game holds after the write, when it changed; 0 when it did not. */
+            rowsWritten: number;
+        };
         /** @description One of a slot's Games. */
         SlotTiebreakerGameDto: {
             /**
@@ -40356,6 +40408,87 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SportEventParticipantListResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    writeEventGameBoxScore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                gameId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GameBoxScoreRequest"];
+            };
+        };
+        responses: {
+            /** @description What a box score write did. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameBoxScoreResponse"];
                 };
             };
             /** @description Standard API error envelope. */

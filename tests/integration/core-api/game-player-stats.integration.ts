@@ -104,6 +104,7 @@ async function footballWeek(players: number, gameIds: readonly string[] = ['7001
 function boxScoreSync(lines: () => ProviderPlayerGameStats[]) {
   const prisma = getPrisma();
   const findings = {
+    raise: jest.fn(async (..._input: unknown[]) => undefined),
     raiseOfSource: jest.fn(async (..._input: unknown[]) => undefined),
     raiseUnmappedParticipants: jest.fn(async (..._input: unknown[]) => undefined),
     resolveOfSource: jest.fn(async (..._input: unknown[]) => 0),

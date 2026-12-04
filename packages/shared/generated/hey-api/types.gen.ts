@@ -29088,6 +29088,49 @@ export type RaceResultPreviewResponse = {
 };
 
 /**
+ * A test Game's box score, or a correction to it: one line per player named. Players not named keep the rows they have.
+ */
+export type GameBoxScoreRequest = {
+    lines: Array<{
+        /**
+         * The player, one of the league's participants.
+         */
+        participantId: string;
+        /**
+         * The team the player played for in this Game: one of its two sides. A player with stat rows in the Game already keeps their side.
+         */
+        teamId: string;
+        /**
+         * Every stat of the line, each named once (400 BAD_REQUEST otherwise); a player's stored stats in the Game become exactly these.
+         */
+        stats: Array<{
+            /**
+             * The stat, as the league's box scores count it.
+             */
+            stat: 'PASSING_TOUCHDOWNS' | 'RUSHING_TOUCHDOWNS' | 'RECEIVING_TOUCHDOWNS' | 'RECEPTIONS' | 'PASSING_YARDS' | 'RUSHING_YARDS' | 'RECEIVING_YARDS' | 'POINTS' | 'REBOUNDS' | 'ASSISTS' | 'GOALS' | 'SHOTS_ON_GOAL' | 'SHOTS_ON_TARGET' | 'TOTAL_BASES' | 'RUNS' | 'RUNS_BATTED_IN' | 'WALKS' | 'STOLEN_BASES';
+            /**
+             * The player's total of the stat in the Game, stored exactly as sent; below zero where the stat can be, as rushing yards are for a run that lost ground.
+             */
+            value: number;
+        }>;
+    }>;
+};
+
+/**
+ * What a box score write did.
+ */
+export type GameBoxScoreResponse = {
+    /**
+     * Whether the Game's stat rows changed: false when every line matched what was stored.
+     */
+    changed: boolean;
+    /**
+     * Stat rows the Game holds after the write, when it changed; 0 when it did not.
+     */
+    rowsWritten: number;
+};
+
+/**
  * One of a slot's Games.
  */
 export type SlotTiebreakerGameDto = {
@@ -44055,6 +44098,54 @@ export type ApplyEventRaceResultsResponses = {
 };
 
 export type ApplyEventRaceResultsResponse = ApplyEventRaceResultsResponses[keyof ApplyEventRaceResultsResponses];
+
+export type WriteEventGameBoxScoreData = {
+    body: GameBoxScoreRequest;
+    path: {
+        eventId: string;
+        gameId: string;
+    };
+    query?: never;
+    url: '/api/v1/events/{eventId}/games/{gameId}/box-score';
+};
+
+export type WriteEventGameBoxScoreErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    422: ErrorEnvelope;
+};
+
+export type WriteEventGameBoxScoreError = WriteEventGameBoxScoreErrors[keyof WriteEventGameBoxScoreErrors];
+
+export type WriteEventGameBoxScoreResponses = {
+    /**
+     * What a box score write did.
+     */
+    200: GameBoxScoreResponse;
+};
+
+export type WriteEventGameBoxScoreResponse = WriteEventGameBoxScoreResponses[keyof WriteEventGameBoxScoreResponses];
 
 export type GetEventBracketData = {
     body?: never;
