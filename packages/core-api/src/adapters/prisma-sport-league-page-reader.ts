@@ -6,6 +6,7 @@
 import { PrismaSlotProviderMatchType, type Prisma, type PrismaClient } from '@prisma/client';
 import { readSeatSeeds, seededBySeat } from './seat-seeds';
 import { FIELD_ROWS } from './field-rows';
+import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames } from './slot-confirmed-games';
 import type {
   SportEventPageFacts,
   SportEventPlayerFieldRow,
@@ -191,8 +192,11 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
           definition: {
             select: {
               ...SEASON_SLOT_SELECT.definition.select,
-              // The provider mappings that place the slot's games by date window (#2012).
-              providerMappings: { where: { matchType: PrismaSlotProviderMatchType.DATE_WINDOW }, select: { sportLeagueProviderMappingId: true } },
+              // The provider mappings that place the slot's games by date window (#2012) or by confirmation (#2349).
+              providerMappings: {
+                where: { matchType: { in: [PrismaSlotProviderMatchType.DATE_WINDOW, ...CONFIRMED_GAMES_MATCH_TYPES] } },
+                select: { sportLeagueProviderMappingId: true, matchType: true },
+              },
             },
           },
         },
@@ -209,11 +213,13 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
     const slotsByCompetition = new Map<string, SportLeagueSeasonCompetitionSlot[]>();
     for (const { sportLeagueSeasonCompetitionId, eventSlot, definition: { providerMappings, ...definition }, ...slot } of slots) {
       const list = slotsByCompetition.get(sportLeagueSeasonCompetitionId) ?? [];
+      const selected = providerMappings.filter((mapping) => mapping.sportLeagueProviderMappingId === league.selectedProviderMappingId);
       list.push({
         ...toSeasonSlot({ ...slot, definition }),
         sportEventId: eventSlot?.sportEventId ?? null,
         bracketSeatCount: seatCountOf.get(slot.id) ?? 0,
-        placedByWindow: providerMappings.some((mapping) => mapping.sportLeagueProviderMappingId === league.selectedProviderMappingId),
+        placedByWindow: selected.some((mapping) => mapping.matchType === PrismaSlotProviderMatchType.DATE_WINDOW),
+        placedByConfirmedGames: selected.some((mapping) => placesByConfirmedGames(mapping.matchType)),
       });
       slotsByCompetition.set(sportLeagueSeasonCompetitionId, list);
     }

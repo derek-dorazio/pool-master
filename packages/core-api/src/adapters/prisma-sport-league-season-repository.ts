@@ -25,6 +25,7 @@ import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-s
 import { calendarWeekOf, PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
+import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames } from './slot-confirmed-games';
 
 /** The match types that place a game by its Season slot's window (#2012, #2154). */
 const WINDOW_MATCH_TYPES: readonly PrismaSlotProviderMatchType[] = [PrismaSlotProviderMatchType.DATE_WINDOW, PrismaSlotProviderMatchType.REST_OF_PHASE];
@@ -321,7 +322,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         status: row.status,
         matchFormat: row.definition.matchFormat,
         placedByWindow: byWindow,
-        restOfPhase: mappings.some((mapping) => mapping.matchType === PrismaSlotProviderMatchType.REST_OF_PHASE),
+        restOfPhase: mappings.some((mapping) => placesByConfirmedGames(mapping.matchType)),
         // The database check sets the three window columns together.
         window: byWindow && row.windowStartsAt !== null && row.windowEndsAt !== null && row.windowStatus !== null
           ? { startsAt: row.windowStartsAt, endsAt: row.windowEndsAt, status: row.windowStatus }
@@ -445,7 +446,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         select: { providerSeasonId: true },
       }),
       this.prisma.sportLeagueCompetitionSlotProviderMapping.count({
-        where: { sportLeagueCompetitionSlotId: slot.sportLeagueCompetitionSlotId, sportLeagueProviderMappingId: mappingId, matchType: PrismaSlotProviderMatchType.REST_OF_PHASE },
+        where: { sportLeagueCompetitionSlotId: slot.sportLeagueCompetitionSlotId, sportLeagueProviderMappingId: mappingId, matchType: { in: [...CONFIRMED_GAMES_MATCH_TYPES] } },
       }),
       this.prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.findMany({
         where: { sportLeagueProviderMappingId: mappingId, seasonSlot: { sportLeagueSeasonId: slot.sportLeagueSeasonId } },

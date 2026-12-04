@@ -1,6 +1,7 @@
 import { expect } from '@jest/globals';
 import type { SeasonSlotGameChoices } from '@poolmaster/shared/db';
-import { ProviderEventIdKind, type ProviderPlace } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, ProviderSyncFindingKind, type ProviderPlace, type ProviderSyncFinding } from '@poolmaster/shared/domain';
+import type { ProviderSyncFindingResolveFilter } from '@poolmaster/shared/db';
 import { SeasonSlotGamesService } from '../../../packages/core-api/src/modules/events/season-slot-games-service';
 import { reg } from '../../support/provider-places';
 
@@ -22,9 +23,16 @@ const choicesOf = (overrides: Partial<SeasonSlotGameChoices> = {}): SeasonSlotGa
 
 const play = (gameId: string, startsAt: string, place: ProviderPlace | null = null) => ({ place, startsAt: new Date(startsAt), endsAt: new Date(startsAt), teams: ['sec-1', 'sec-2'], gameIds: [gameId] });
 
-function serviceOver(choices: SeasonSlotGameChoices | null) {
+function serviceOver(choices: SeasonSlotGameChoices | null, openFindings: ProviderSyncFinding[] = []) {
   const writes: unknown[] = [];
+  const findingReads: Array<readonly ProviderSyncFindingResolveFilter[]> = [];
   const service = new SeasonSlotGamesService({
+    findings: {
+      findOpen: async (filters) => {
+        findingReads.push(filters);
+        return openFindings;
+      },
+    },
     seasons: {
       findSlotGameChoices: async () => choices,
       setSlotGames: async (input) => {
@@ -38,7 +46,7 @@ function serviceOver(choices: SeasonSlotGameChoices | null) {
       }],
     },
   });
-  return { service, writes };
+  return { service, writes, findingReads };
 }
 
 describe('SeasonSlotGamesService', () => {
@@ -52,10 +60,31 @@ describe('SeasonSlotGamesService', () => {
     expect(view.editable).toBe(true);
   });
 
-  it('lists no games, and reads no feed, for a slot its provider places by code or seat', async () => {
-    const { service } = serviceOver(choicesOf({ confirmable: false, provider: { sportLeagueProviderMappingId: 'mapping', providerSeasonId: null } }));
+  it('lists the slot\'s open findings in one read: its Season\'s unplaced games, and a placement conflict on any game it lists', async () => {
+    const unplaced = { id: 'finding-1', kind: ProviderSyncFindingKind.GAMES_UNPLACED } as ProviderSyncFinding;
+    const { service, findingReads } = serviceOver(choicesOf(), [unplaced]);
 
-    expect(await service.slotGames('titles')).toMatchObject({ confirmable: false, editable: false, games: [] });
+    const view = await service.slotGames('titles');
+
+    expect(view.findings).toEqual([unplaced]);
+    expect(findingReads).toEqual([[
+      { kind: ProviderSyncFindingKind.GAMES_UNPLACED, sportLeagueId: 'league', providerValue: '2027' },
+      { kind: ProviderSyncFindingKind.GAME_PLACEMENT_CONFLICT, sportLeagueId: 'league', providerValues: ['sec-title', 'army-navy'] },
+    ]]);
+  });
+
+  it('answers a save with the slot\'s open findings too, so the screen shows what the next sync still has to settle', async () => {
+    const conflict = { id: 'finding-2', kind: ProviderSyncFindingKind.GAME_PLACEMENT_CONFLICT } as ProviderSyncFinding;
+    const { service } = serviceOver(choicesOf(), [conflict]);
+
+    expect((await service.setSlotGames('titles', ['sec-title'], 'root')).findings).toEqual([conflict]);
+  });
+
+  it('lists no games or findings, and reads no feed or findings, for a slot its provider places by code or seat', async () => {
+    const { service, findingReads } = serviceOver(choicesOf({ confirmable: false, provider: { sportLeagueProviderMappingId: 'mapping', providerSeasonId: null } }));
+
+    expect(await service.slotGames('titles')).toMatchObject({ confirmable: false, editable: false, games: [], findings: [] });
+    expect(findingReads).toEqual([]);
   });
 
   it('answers 404 SEASON_SLOT_NOT_FOUND for a slot that does not exist', async () => {
