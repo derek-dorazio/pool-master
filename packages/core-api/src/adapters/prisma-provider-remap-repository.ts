@@ -2,7 +2,7 @@
  * Prisma adapter for ProviderRemapRepository (#2032, slice 28): what a provider switch reads of a
  * sport league's provider-keyed rows.
  */
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import type { ProviderRemapRepository, RemapConfirmedSlotGame, RemapGameMappingWrite, RemapMissingMapping, RemapPlayers, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from '@poolmaster/shared/db';
 import { ContestStatus, ParticipantType, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
 import { toSelectedProviderMapping } from './prisma-sport-catalog-repositories';
@@ -22,8 +22,16 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async findMapping(sportLeagueId: string, mappingId: string): Promise<RemapProviderMapping | null> {
+    return this.findMappingWhere({ id: mappingId, sportLeagueId });
+  }
+
+  async findMappingOfProviderLeague(sportLeagueId: string, providerLeagueId: string): Promise<RemapProviderMapping | null> {
+    return this.findMappingWhere({ providerLeagueId, sportLeagueId });
+  }
+
+  private async findMappingWhere(where: Prisma.SportLeagueProviderMappingWhereInput): Promise<RemapProviderMapping | null> {
     const row = await this.prisma.sportLeagueProviderMapping.findFirst({
-      where: { id: mappingId, sportLeagueId },
+      where,
       select: { id: true, sportLeagueId: true, sportLeague: { select: { name: true, timeZone: true, sport: { select: { sport: true } } } }, providerLeague: { select: { id: true, code: true, name: true, provider: { select: { id: true, code: true, name: true } } } } },
     });
     if (row === null) return null;

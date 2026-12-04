@@ -575,6 +575,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     schedule: seasonSchedule,
     findings: syncFindings,
+    jobs: backgroundJobs,
     logger: app.log,
   });
   const backgroundJobRunner = new BackgroundJobRunner({
@@ -707,6 +708,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     ingestionService,
     providerRegistry: registry,
     leagueEventsSync,
+    providerRemap,
     activity,
     providerSettings: new ProviderSettingsService({ repository: providerSettingsRepository, store: providerSettings, webhooks: providerWebhooks, logger: app.log }),
   });

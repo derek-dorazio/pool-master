@@ -94,6 +94,8 @@ export interface RemapConfirmedSlotGame {
 export interface ProviderRemapRepository {
   /** A sport league's provider league mapping, with its provider; null when the league has none by that id. */
   findMapping(sportLeagueId: string, mappingId: string): Promise<RemapProviderMapping | null>;
+  /** A sport league's mapping to a provider league; null when it has none to that one. */
+  findMappingOfProviderLeague(sportLeagueId: string, providerLeagueId: string): Promise<RemapProviderMapping | null>;
   /**
    * Each data value the `from` mapping has and the `to` mapping lacks: position, conference and
    * division codes, Season ids, slot and seed group values, scored formats, session types, and

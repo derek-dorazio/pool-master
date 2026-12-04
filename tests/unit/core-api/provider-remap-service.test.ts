@@ -3,7 +3,7 @@
  * raises. The Prisma reads are the integration suite's.
  */
 import type { RemapConfirmedSlotGame, RemapGameMappingWrite, RemapMissingMapping, RemapPlayers, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from '@poolmaster/shared/db';
-import { ProviderCode, ProviderSeasonType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, Sport, type SportLeague } from '@poolmaster/shared/domain';
+import { BackgroundJobType, JobTrigger, ProviderCode, ProviderSeasonType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, Sport, type BackgroundJob, type BackgroundJobRequest, type SportLeague } from '@poolmaster/shared/domain';
 import type { ProviderRosterPlayer, ProviderSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { ProviderRemapService } from '../../../packages/core-api/src/modules/ingestion/remap/provider-remap-service';
 
@@ -32,11 +32,13 @@ function harness({ missing = [], seasons = [], feedBySeason = {}, unmappedEvents
   const written: RemapGameMappingWrite[] = [];
   const playersWritten: unknown[] = [];
   const confirmedWritten: unknown[] = [];
+  const queued: unknown[] = [];
   const feedReads: string[] = [];
   const mappings = new Map([[CURRENT.id, CURRENT], [NEXT.id, NEXT], [SAME_PROVIDER.id, SAME_PROVIDER]]);
   const service = new ProviderRemapService({
     remap: {
       findMapping: (_league, id) => Promise.resolve(mappings.get(id) ?? null),
+      findMappingOfProviderLeague: (_league, providerLeagueId) => Promise.resolve([...mappings.values()].find((mapping) => mapping.providerLeagueId === providerLeagueId) ?? null),
       findMissingDataMappings: () => Promise.resolve(missing),
       findGamesToRemap: () => Promise.resolve(seasons),
       findEventsUnmappedAt: () => Promise.resolve(unmappedEvents),
@@ -55,9 +57,13 @@ function harness({ missing = [], seasons = [], feedBySeason = {}, unmappedEvents
       raise: (raises) => { raised.push(...raises); return Promise.resolve(); },
       resolveLeagueKindOfProviderNotSeenSince: (input) => { resolved.push(input); return Promise.resolve(0); },
     },
+    jobs: {
+      request: (type, payload, options) => ({ type, payload, ...options }) as unknown as BackgroundJobRequest,
+      enqueueRequestReturning: (request) => { queued.push(request); return Promise.resolve({ id: 'job-1' } as BackgroundJob); },
+    },
     now: () => RUN_STARTED,
   });
-  return { service, raised, resolved, written, feedReads, playersWritten, confirmedWritten };
+  return { service, raised, resolved, written, feedReads, playersWritten, confirmedWritten, queued };
 }
 
 function game(id: string, eventId: string, scheduledDate: string, teams: readonly [string, string] | null, eventExternalIdAtTarget: string | null = null) {
@@ -67,6 +73,27 @@ function game(id: string, eventId: string, scheduledDate: string, teams: readonl
 function theirs(providerGameId: string, providerEventId: string, startsAt: string, teams: readonly [string, string]): ProviderSeasonGame {
   return { providerGameId, providerEventId, startsAt: new Date(startsAt), teams };
 }
+
+describe('ProviderRemapService.queue', () => {
+  it('queues the league\'s re-map onto the mapping of the provider league asked for, as the admin who asked', async () => {
+    const { service, queued } = harness({});
+    await service.queue({ sportLeagueId: 'nfl', syncProviderLeagueId: NEXT.providerLeagueId, requestedByUserId: 'admin-1' });
+    expect(queued).toEqual([expect.objectContaining({
+      type: BackgroundJobType.REMAP_PROVIDER,
+      payload: { sportLeagueId: 'nfl', sportLeagueProviderMappingId: NEXT.id },
+      start: { trigger: JobTrigger.ADMIN, startedByUserId: 'admin-1' },
+    })]);
+  });
+
+  it('refuses a provider league the league is not mapped to with 404, and one it already syncs from, or a league that syncs from none, with 422 PROVIDER_REMAP_NOT_A_SWITCH', async () => {
+    const { service, queued } = harness({});
+    await expect(service.queue({ sportLeagueId: 'nfl', syncProviderLeagueId: 'pl-unmapped', requestedByUserId: 'admin-1' })).rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_NOT_FOUND', statusCode: 404 });
+    await expect(service.queue({ sportLeagueId: 'nfl', syncProviderLeagueId: CURRENT.providerLeagueId, requestedByUserId: 'admin-1' })).rejects.toMatchObject({ code: 'PROVIDER_REMAP_NOT_A_SWITCH', statusCode: 422 });
+    const unsynced = harness({ selected: null });
+    await expect(unsynced.service.queue({ sportLeagueId: 'nfl', syncProviderLeagueId: NEXT.providerLeagueId, requestedByUserId: 'admin-1' })).rejects.toMatchObject({ code: 'PROVIDER_REMAP_NOT_A_SWITCH', statusCode: 422 });
+    expect([queued, unsynced.queued]).toEqual([[], []]);
+  });
+});
 
 describe('ProviderRemapService.run', () => {
   it('raises an ERROR naming the current provider\'s value for each data mapping the new provider league lacks, and resolves the rest', async () => {
