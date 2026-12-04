@@ -6,11 +6,11 @@ import {
   ContestType,
   Sport,
   type SportNoun,
-  ScoringDefinition,
   TierSetKind,
 } from '@poolmaster/shared/domain';
 import { hasWebEntryScreen, type WebEnterableContestType } from '../contest-entry-screens';
 import { CONTEST_RULES_FORM_SHAPE } from '../contest-rules-form';
+import { SCORING_SETTINGS_FORM_SHAPE } from '../contest-scoring-settings';
 import { CONTEST_TYPE_ICONS } from '../contest-type-icons';
 
 /**
@@ -95,13 +95,8 @@ export function isCreatableContestType(contestType: ContestType): contestType is
 
 export const createContestFormSchema = z.object({
   ...CONTEST_RULES_FORM_SHAPE,
+  ...SCORING_SETTINGS_FORM_SHAPE,
   contestName: z.string().trim().min(1, 'Contest name is required.'),
-  didNotFinishPoints: z.string(),
-  placePoints: z.string(),
-  pointsPerWin: z.string(),
-  roundMultiplier: z.string(),
-  /** The chosen template's scoring definition (its `scoring`); null before a template is chosen. */
-  scoringDefinition: z.enum(ScoringDefinition).nullable(),
   selectedTemplateId: z.string(),
   contestType: z.enum(creatableContestTypes),
   sport: z.enum(Sport),
@@ -110,7 +105,6 @@ export const createContestFormSchema = z.object({
   sportEventRoundMatchGameId: z.string(),
   /** The Season slot the chosen offering starts at (#2020), when its setup can start at more than one; empty for the first. */
   startingSlotId: z.string(),
-  upsetBonusPerSeed: z.string(),
 });
 
 export type CreateContestFormValues = z.infer<typeof createContestFormSchema>;

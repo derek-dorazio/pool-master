@@ -91,3 +91,24 @@ export function KnockoutRoundPointsFields({ bounds, onChange, scoresPicks, value
     </div>
   );
 }
+
+/** A pick'em's points for a correct pick (#2452), within the API's bounds. */
+export function CorrectPickPointsFields({ bounds, onChange, values }: ScoringSettingsFieldsProps) {
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      <FormField
+        helperText="What each correct pick scores. In a confidence pool, it is multiplied by the pick's confidence."
+        label="Points for a correct pick"
+      >
+        <Input
+          data-testid="contest-scoring-points-per-correct-pick"
+          max={bounds?.pointsPerWin.max}
+          min={bounds?.pointsPerWin.min}
+          onChange={(event) => onChange({ pointsPerWin: event.target.value })}
+          type="number"
+          value={values.pointsPerWin}
+        />
+      </FormField>
+    </div>
+  );
+}
