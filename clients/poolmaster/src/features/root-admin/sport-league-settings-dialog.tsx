@@ -19,9 +19,9 @@ import { extractErrorMessage, hasErrorCode } from '@/lib/errors';
 import { ratingProfileWords } from './rating-profile-format';
 import { scoringProfileWords } from './scoring-profile-format';
 import { ProviderSwitchRefusedNotice } from './sport-league-provider-switch';
+import { useSyncableProviderLeaguesQuery } from './use-syncable-provider-leagues-query';
 import { useProviderRemapAction } from './use-provider-remap-action';
 import { usePlatformPricingProfilesQuery, usePlatformRatingProfilesQuery, usePlatformScoringProfilesQuery, usePlatformTierProfilesQuery } from './use-profiles';
-import { useProvidersQuery } from './use-providers-query';
 import { useSportLeagueQuery } from './use-sport-league-overviews';
 import { useUpdateSportLeague } from './use-update-sport-league';
 
@@ -98,7 +98,7 @@ export function SportLeagueSettingsDialog({ onClose, sportLeagueId }: { onClose:
 
 function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; sportLeague: SportLeagueDto }) {
   const [mode, setMode] = useState<'view' | 'edit'>('view');
-  const providersQuery = useProvidersQuery();
+  const providerLeaguesQuery = useSyncableProviderLeaguesQuery(sportLeague.id);
   const platformTierProfilesQuery = usePlatformTierProfilesQuery();
   const platformPricingProfilesQuery = usePlatformPricingProfilesQuery();
   const platformScoringProfilesQuery = usePlatformScoringProfilesQuery();
@@ -140,10 +140,9 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
     }),
   });
 
-  // The provider leagues that play the league's sport, from the Provider rows (#1997).
-  const providerLeagues = (providersQuery.data ?? []).flatMap((provider) => (provider.settings?.leagues ?? [])
-    .filter((league) => league.sport === sportLeague.sport)
-    .map((league) => ({ id: league.id, label: `${provider.providerName} · ${league.name}` })));
+  // The provider leagues the league may sync from, as the API lists them (#2064).
+  const providerLeagues = (providerLeaguesQuery.data ?? [])
+    .map((league) => ({ id: league.providerLeagueId, label: `${league.providerName} · ${league.providerLeagueName}` }));
   const selected = sportLeague.selectedProviderMapping;
   const selectedLabel = selected === null ? 'No provider' : `${selected.providerName} · ${selected.providerLeagueName}`;
   // poolmaster-allow-list-lookup: profiles are platform reference data, a handful of rows

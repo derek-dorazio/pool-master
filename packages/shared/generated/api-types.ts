@@ -3100,6 +3100,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sport-leagues/{sportLeagueId}/provider-leagues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the provider leagues a sport league may sync from
+         * @description The sport league settings' provider choices (#2064): every provider league that plays the league's sport and that, with its provider, is switched on and running, each with its provider's name, by provider then league name. The same rule as the sync provider write's 422 PROVIDER_SPORT_MISMATCH and PROVIDER_NOT_FOUND, so the list never offers one the write refuses. 404 SPORT_LEAGUE_NOT_FOUND for an unknown sport league. Root admin only.
+         */
+        get: operations["listSyncableProviderLeagues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sport-leagues/{sportLeagueId}/positions": {
         parameters: {
             query?: never;
@@ -9998,6 +10018,8 @@ export interface components {
                 sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
                 /** @description The contest types its listed active sport leagues offer, in the order screens list them: the leagues in their display order, each league's types in its own template order, each type once. Empty when none of them offers one, or every one is switched off. */
                 contestTypes: ("TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD")[];
+                /** @description Whether a contest can be made in the sport now: one of its listed sport leagues is on. Create contest offers only these sports, in this order. */
+                isOffered: boolean;
             }[];
         };
         /** @description One sport league. */
@@ -10504,6 +10526,33 @@ export interface components {
                     /** @description Rows it created or updated; null unless it completed and counted them. */
                     changedCount: number | null;
                 } | null;
+            }[];
+        };
+        /** @description A provider league the sport league may sync from. */
+        SyncableProviderLeagueDto: {
+            /**
+             * Format: uuid
+             * @description The provider league, as `syncProviderLeagueId` takes it.
+             */
+            providerLeagueId: string;
+            /** @description The provider's own name for the league. */
+            providerLeagueName: string;
+            /** @description Its provider's name. */
+            providerName: string;
+        };
+        /** @description The provider leagues a sport league may sync from: each plays its sport, and it and its provider are switched on and running. */
+        SyncableProviderLeagueListResponse: {
+            /** @description By provider name, then league name; empty when none fits. */
+            providerLeagues: {
+                /**
+                 * Format: uuid
+                 * @description The provider league, as `syncProviderLeagueId` takes it.
+                 */
+                providerLeagueId: string;
+                /** @description The provider's own name for the league. */
+                providerLeagueName: string;
+                /** @description Its provider's name. */
+                providerName: string;
             }[];
         };
         /** @description One event on the League page's Events grid. */
@@ -19779,7 +19828,7 @@ export interface components {
             /** @description The event whose field and picks are shown: the one asked for, else the contest's latest event whose picks are revealed. */
             sportEventId: string;
             /**
-             * @description Sport of the event the contest runs on. A client resolves it through the shared sport registry to the scoring family and vocabulary it renders the leaderboard with.
+             * @description Sport of the event the contest runs on. A client reads the sport's words ("golfer", "round") by it.
              * @enum {string}
              */
             sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
@@ -27604,6 +27653,8 @@ export interface components {
             contestStatus: "DRAFT" | "OPEN" | "ACTIVE" | "COMPLETED";
             /** @description How many boxes one entry may claim. */
             maxSquaresPerEntry: number;
+            /** @description How many rows the grid has, and how many columns: one for each last digit. A client draws the grid from it. */
+            gridSize: number;
             /** @description The periods the game is played in, its slot's (four quarters, or two halves in men's college basketball): a scoring moment ends each period, the last being the final score. */
             periods: {
                 /**
@@ -43392,6 +43443,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SportLeagueSyncListResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listSyncableProviderLeagues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sportLeagueId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The provider leagues a sport league may sync from: each plays its sport, and it and its provider are switched on and running. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncableProviderLeagueListResponse"];
                 };
             };
             /** @description Standard API error envelope. */

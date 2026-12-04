@@ -58,25 +58,30 @@ export interface SportLeagueSummary extends SportLeague {
 export interface SportContestTypes {
   sport: Sport;
   contestTypes: ContestType[];
+  /** Whether a contest can be made in the sport: one of its sport leagues is on (#1812, #2169). */
+  isOffered: boolean;
 }
 
 /**
  * Each sport among `sportLeagues`, in the sports' display order, with the contest types its active
  * sport leagues offer: the leagues in their display order (unordered ones after, by name), each
  * league's types in its own template order, each type once (#2020). A sport whose leagues offer
- * none, or are all switched off, has an empty list.
+ * none, or are all switched off, has an empty list; a sport is offered while any of its leagues is on.
  */
 export function sportContestTypesOf(sportLeagues: readonly SportLeagueSummary[]): SportContestTypes[] {
   const leagues = [...sportLeagues].sort((left, right) => left.sportDisplayOrder - right.sportDisplayOrder
     || (left.displayOrder ?? Number.MAX_SAFE_INTEGER) - (right.displayOrder ?? Number.MAX_SAFE_INTEGER)
     || left.name.localeCompare(right.name));
-  const bySport = new Map<Sport, Set<ContestType>>();
+  const bySport = new Map<Sport, { contestTypes: Set<ContestType>; isOffered: boolean }>();
   for (const sportLeague of leagues) {
-    const offered = bySport.get(sportLeague.sport) ?? new Set<ContestType>();
-    if (sportLeague.isActive) sportLeague.contestTypes.forEach((contestType) => offered.add(contestType));
-    bySport.set(sportLeague.sport, offered);
+    const offer = bySport.get(sportLeague.sport) ?? { contestTypes: new Set<ContestType>(), isOffered: false };
+    if (sportLeague.isActive) {
+      sportLeague.contestTypes.forEach((contestType) => offer.contestTypes.add(contestType));
+      offer.isOffered = true;
+    }
+    bySport.set(sportLeague.sport, offer);
   }
-  return [...bySport.entries()].map(([sport, offered]) => ({ sport, contestTypes: [...offered] }));
+  return [...bySport.entries()].map(([sport, offer]) => ({ sport, contestTypes: [...offer.contestTypes], isOffered: offer.isOffered }));
 }
 
 /**
@@ -85,9 +90,18 @@ export function sportContestTypesOf(sportLeagues: readonly SportLeagueSummary[])
  * reads that league (the app's `ProviderRegistry`, by Provider code, #2073).
  */
 export interface SportDataProviderLookup {
+  /** Every provider league, each with its provider (#2064). */
+  allLeagues(): Array<{ provider: Pick<ProviderSettings, 'id' | 'code' | 'name' | 'isEnabled'>; league: Pick<ProviderLeagueSettings, 'id' | 'name' | 'sport' | 'isEnabled' | 'code'> }>;
   findLeague(providerLeagueId: string): { provider: Pick<ProviderSettings, 'id' | 'code' | 'name' | 'isEnabled'>; league: Pick<ProviderLeagueSettings, 'sport' | 'isEnabled' | 'code'> } | undefined;
   /** Whether the Provider's adapter is running here and reads its league with this code. */
   readsLeague(providerCode: ProviderCode, providerLeagueCode: string): boolean;
+}
+
+/** A provider league a sport league may sync from, as its settings list it (#2064). */
+export interface SyncableProviderLeague {
+  providerLeagueId: string;
+  providerLeagueName: string;
+  providerName: string;
 }
 
 export interface SportLeagueServiceDeps {
@@ -305,20 +319,52 @@ export class SportLeagueService {
       throw new SportCatalogError(`Provider league ${providerLeagueId} was not found.`, 'PROVIDER_LEAGUE_NOT_FOUND', 404);
     }
     const sportRow = await this.deps.sports.findById(sportLeague.sportId);
-    if (!sportRow || found.league.sport !== sportRow.sport) {
+    const refusal = this.syncRefusal(sportRow?.sport ?? null, found);
+    if (refusal === 'PROVIDER_SPORT_MISMATCH') {
       throw new SportCatalogError(
         `${found.provider.name}'s ${found.league.code} plays ${found.league.sport}, so it cannot sync ${sportLeague.name}'s events.`,
         'PROVIDER_SPORT_MISMATCH',
         422,
       );
     }
-    if (!found.provider.isEnabled || !found.league.isEnabled || !this.deps.providers.readsLeague(found.provider.code, found.league.code)) {
+    if (refusal === 'PROVIDER_NOT_FOUND') {
       throw new SportCatalogError(
         `${found.provider.name}'s ${found.league.code} is switched off or not running, so it cannot sync ${sportLeague.name}'s events.`,
         'PROVIDER_NOT_FOUND',
         422,
       );
     }
+  }
+
+  /**
+   * Why a provider league cannot sync the events of a league of `sport`, or null when it can: it
+   * plays that sport, and it and its provider are switched on and running here. One rule for the
+   * write's refusal and the list a root admin picks from (#2064).
+   */
+  private syncRefusal(
+    sport: Sport | null,
+    found: NonNullable<ReturnType<SportDataProviderLookup['findLeague']>>,
+  ): 'PROVIDER_SPORT_MISMATCH' | 'PROVIDER_NOT_FOUND' | null {
+    if (found.league.sport !== sport) return 'PROVIDER_SPORT_MISMATCH';
+    if (!found.provider.isEnabled || !found.league.isEnabled || !this.deps.providers.readsLeague(found.provider.code, found.league.code)) return 'PROVIDER_NOT_FOUND';
+    return null;
+  }
+
+  /**
+   * The provider leagues a sport league may sync from (#2064): those the write would accept, each
+   * with its provider's name, by provider then league name. 404 SPORT_LEAGUE_NOT_FOUND for an
+   * unknown sport league.
+   */
+  async listSyncableProviderLeagues(sportLeagueId: string): Promise<SyncableProviderLeague[]> {
+    const sportLeague = await this.deps.sportLeagues.findById(sportLeagueId);
+    if (sportLeague === null) {
+      throw new SportCatalogError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
+    }
+    const sport = (await this.deps.sports.findById(sportLeague.sportId))?.sport ?? null;
+    return this.deps.providers.allLeagues()
+      .filter((found) => this.syncRefusal(sport, found) === null)
+      .map(({ provider, league }) => ({ providerLeagueId: league.id, providerLeagueName: league.name, providerName: provider.name }))
+      .sort((left, right) => left.providerName.localeCompare(right.providerName) || left.providerLeagueName.localeCompare(right.providerLeagueName));
   }
 
   /**

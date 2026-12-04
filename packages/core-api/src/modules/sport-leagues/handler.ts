@@ -15,6 +15,7 @@ import type {
   SportLeagueSeasonSlotResponse,
   SportLeagueStructureResponse,
   SportLeagueSyncListResponse,
+  SyncableProviderLeagueListResponse,
   UpdateSportLeagueRequest,
 } from '@poolmaster/shared/dto/sport-catalog.dto';
 import type { ParticipantListResponse } from '@poolmaster/shared/dto/participants.dto';
@@ -26,6 +27,7 @@ import {
   mapSportLeagueOverviewToDto,
   mapSportLeagueParticipantOverviewToDto,
   mapSportLeagueSeasonSlotToDto,
+  mapSyncableProviderLeagueToDto,
   mapSportLeagueSeasonToDto,
   mapSportLeagueConferenceToDto,
   mapSportLeaguePositionToDto,
@@ -56,6 +58,11 @@ export function buildSportLeagueHandlers(
       const syncs = await page.listSyncs(request.params.sportLeagueId);
       if (syncs === null) return notFound(reply, request.params.sportLeagueId);
       return { syncs: syncs.map(mapSportLeagueSyncToDto) } satisfies SportLeagueSyncListResponse;
+    },
+
+    listSyncableProviderLeagues: async (request: FastifyRequest<SportLeagueParams>): Promise<SyncableProviderLeagueListResponse> => {
+      const providerLeagues = await sportLeagues.listSyncableProviderLeagues(request.params.sportLeagueId);
+      return { providerLeagues: providerLeagues.map(mapSyncableProviderLeagueToDto) };
     },
 
     listPositions: async (request: FastifyRequest<SportLeagueParams>, reply: FastifyReply) => {

@@ -12,6 +12,7 @@ import type { FieldGameRepository, FieldGameWrite, FieldResultsApply, FieldSideR
 import { HomeAway, MatchStatus } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { rewriteStandings } from './prisma-standing-rewrite';
+import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { readFieldMatchIds } from './field-match-read';
 import { FIELD_MATCH_WHERE } from './season-slot-select';
 
@@ -28,7 +29,12 @@ interface FieldMatch {
 export class PrismaFieldGameRepository implements FieldGameRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
+  /** Remembered for the request (#2371): a round's upload reads them for its preview and again for its write. Every result write forgets them. */
   async findResults(sportEventId: string): Promise<FieldSideResult[]> {
+    return memoizedRead(this.prisma, `${ReadMemoKey.sportEventFieldResults}${sportEventId}`, () => this.readResults(sportEventId));
+  }
+
+  private async readResults(sportEventId: string): Promise<FieldSideResult[]> {
     const matchIds = await readFieldMatchIds(this.prisma, [sportEventId]);
     if (matchIds.length === 0) return [];
     const rows = await this.prisma.sportEventRoundMatchGameSideResult.findMany({
@@ -95,7 +101,7 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
       ...game,
       sides: [...new Map(game.sides.map((side) => [side.sportEventParticipantId, side])).values()],
     }));
-    await this.prisma.$transaction(async (tx) => {
+    await forgettingReads(ReadMemoKey.sportEventFieldResults, () => this.prisma.$transaction(async (tx) => {
       if (games.length > 0) {
         const rounds = await findOrCreateFieldMatches(tx, sportEventId, games);
         for (const { match, game } of rounds) {
@@ -117,7 +123,7 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
       }
       if (apply.feedFinalAt) await tx.sportEventSlot.updateMany({ where: { sportEventId, feedFinalAt: null }, data: { feedFinalAt: apply.feedFinalAt } });
       await insertBackgroundJobs(tx, apply.jobs ?? []);
-    });
+    }));
   }
 }
 

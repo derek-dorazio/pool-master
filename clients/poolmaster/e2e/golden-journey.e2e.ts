@@ -387,6 +387,8 @@ test.describe('the member journey, acts 1-3', { tag: '@smoke' }, () => {
       await expect(page.getByTestId('manage-contests-page')).toBeVisible();
       await page.getByTestId('manage-contests-create-link').click();
       await expect(page.getByTestId('create-contest-page')).toBeVisible();
+      // The page starts on the first sport the API offers, so the run's golf tournament is chosen by sport.
+      await page.getByTestId('contest-sport-GOLF').click();
       // The event list holds every contest-eligible golf event on the platform, QA's whole
       // catalog included, so the run's own tournament is chosen by its id and checked by its name.
       const eventChoice = page.getByTestId(`contest-event-${state.eventId}`);
@@ -460,6 +462,7 @@ test.describe('the member journey, acts 1-3', { tag: '@smoke' }, () => {
     await test.step('create a budget contest on the same tournament, three golfers under its $50,000 cap, and open it', async () => {
       await page.goto(`/league/${run.leagueCode}/admin/contests/new`);
       await expect(page.getByTestId('create-contest-page')).toBeVisible();
+      await page.getByTestId('contest-sport-GOLF').click();
       const eventChoice = page.getByTestId(`contest-event-${state.eventId}`);
       await eventChoice.click();
       await expect(eventChoice).toBeChecked();

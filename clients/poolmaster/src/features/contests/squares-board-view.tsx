@@ -246,7 +246,7 @@ export function SquaresBoardView({
               </Select>
             </FormField>
           ) : null}
-          <Text data-testid="squares-grid-taken" variant="meta">{formatGridTaken(board.boxes.length)}</Text>
+          <Text data-testid="squares-grid-taken" variant="meta">{formatGridTaken(board.boxes.length, board.gridSize)}</Text>
         </div>
 
         {board.claimsOpen && lineEntries.length > 0 ? (

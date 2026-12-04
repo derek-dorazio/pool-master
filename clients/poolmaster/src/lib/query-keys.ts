@@ -315,6 +315,8 @@ export const QueryKeys = {
     // Customers › Leagues (#1883): every league, which any league's plan or gift change refreshes.
     manageLeagues: ['poolmaster', 'root-admin', 'manage-leagues'] as const,
     providers: ['poolmaster', 'root-admin', 'providers'] as const,
+    // The provider leagues a sport league may sync from (#2064): under `providers`, so a provider save refreshes them.
+    syncableProviderLeagues: (sportLeagueId: QueryKeyId) => ['poolmaster', 'root-admin', 'providers', 'syncable', sportLeagueId] as const,
     // The platform's tier and pricing profiles (#1844), which sport leagues name.
     platformTierProfiles: ['poolmaster', 'root-admin', 'tier-profiles'] as const,
     platformPricingProfiles: ['poolmaster', 'root-admin', 'pricing-profiles'] as const,

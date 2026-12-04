@@ -51,13 +51,15 @@ interface TestProviderLeague { id: string; code: string; sport: Sport; isEnabled
  * adapters running here read, by Provider code and league code.
  */
 function registeredProviders(readLeagues: Partial<Record<ProviderCode, readonly string[]>>, leagues: TestProviderLeague[] = []): SportDataProviderLookup {
+  const withProvider = (league: TestProviderLeague) => ({
+    provider: { id: 'provider-balldontlie', code: ProviderCode.BALLDONTLIE, name: 'BALLDONTLIE', isEnabled: league.providerEnabled ?? true },
+    league: { id: league.id, name: league.code.toUpperCase(), code: league.code, sport: league.sport, isEnabled: league.isEnabled ?? true },
+  });
   return {
+    allLeagues: () => leagues.map(withProvider),
     findLeague: (providerLeagueId) => {
       const league = leagues.find((candidate) => candidate.id === providerLeagueId);
-      return league && {
-        provider: { id: 'provider-balldontlie', code: ProviderCode.BALLDONTLIE, name: 'BALLDONTLIE', isEnabled: league.providerEnabled ?? true },
-        league: { code: league.code, sport: league.sport, isEnabled: league.isEnabled ?? true },
-      };
+      return league && withProvider(league);
     },
     readsLeague: (providerCode, providerLeagueCode) => readLeagues[providerCode]?.includes(providerLeagueCode) ?? false,
   };
@@ -300,6 +302,20 @@ describe('SportLeagueService — event sync (ADR 0011)', () => {
     const { service } = buildService({ providers: registeredProviders({}, leagues), sports: golfSport });
     await expect(service.updateSportLeague('sl-pga', { syncProviderLeagueId: 'pl-pga' }))
       .rejects.toMatchObject({ code: 'PROVIDER_NOT_FOUND', statusCode: 422 });
+  });
+
+  it('lists as syncable exactly the provider leagues the write would accept: of the league\'s sport, switched on, with a provider on and running that reads them (#2064)', async () => {
+    const { service } = buildService({ providers: golfProviders, sports: golfSport });
+
+    await expect(service.listSyncableProviderLeagues('sl-pga')).resolves.toEqual([
+      { providerLeagueId: 'pl-pga', providerLeagueName: 'PGA', providerName: 'BALLDONTLIE' },
+    ]);
+  });
+
+  it('answers 404 SPORT_LEAGUE_NOT_FOUND when listing syncable provider leagues for an unknown sport league', async () => {
+    const { service } = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: { findById: jest.fn().mockResolvedValue(null) } });
+
+    await expect(service.listSyncableProviderLeagues('nobody')).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
   });
 
   it('refuses a provider league its running adapter does not read, as one enabled since the task started, with 422 PROVIDER_NOT_FOUND', async () => {
@@ -571,10 +587,11 @@ describe('sportContestTypesOf', () => {
     expect(offers).toEqual([{
       sport: Sport.FOOTBALL,
       contestTypes: [ContestType.TIERED, ContestType.SQUARES, ContestType.BRACKET, ContestType.RANDOM_DRAW, ContestType.PICK_EM, ContestType.SURVIVOR],
+      isOffered: true,
     }]);
   });
 
-  it('lists the sports in their display order, and leaves a switched-off league\'s types out, a sport whose every league is off offering none', () => {
+  it('lists the sports in their display order, and leaves a switched-off league\'s types out, a sport whose every league is off offering none and not on offer', () => {
     const offers = sportContestTypesOf([
       summary({ id: 'pga', sport: Sport.GOLF, sportDisplayOrder: 5, name: 'PGA TOUR', contestTypes: [ContestType.TIERED] }),
       summary({ id: 'nfl', name: 'NFL', contestTypes: [ContestType.TIERED, ContestType.PICK_EM] }),
@@ -583,9 +600,9 @@ describe('sportContestTypesOf', () => {
     ]);
 
     expect(offers).toEqual([
-      { sport: Sport.FOOTBALL, contestTypes: [ContestType.TIERED, ContestType.PICK_EM] },
-      { sport: Sport.GOLF, contestTypes: [ContestType.TIERED] },
-      { sport: Sport.CYCLING, contestTypes: [] },
+      { sport: Sport.FOOTBALL, contestTypes: [ContestType.TIERED, ContestType.PICK_EM], isOffered: true },
+      { sport: Sport.GOLF, contestTypes: [ContestType.TIERED], isOffered: true },
+      { sport: Sport.CYCLING, contestTypes: [], isOffered: false },
     ]);
   });
 });

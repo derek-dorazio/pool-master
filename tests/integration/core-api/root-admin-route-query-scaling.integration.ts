@@ -39,6 +39,7 @@ import {
   SportLeagueConferenceListResponseSchema,
   SportLeaguePositionListResponseSchema,
   SportLeagueSyncListResponseSchema,
+  SyncableProviderLeagueListResponseSchema,
   SystemEmailListResponseSchema,
   SportLeagueStructureResponseSchema,
   SeasonSeedGroupListResponseSchema,
@@ -745,6 +746,20 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
         .flatMap((phase) => phase.competitions)
         .flatMap((competition) => competition.slots)
         .filter((slot) => slot.providerMappings.length === 1).length,
+    });
+  });
+
+  it('GET the provider leagues a sport league may sync from: the league and its sport, two reads, and the list from the Provider rows the task holds in memory, however many provider leagues it lists (#2064)', async () => {
+    const prisma = getPrisma();
+    const sportLeague = await insertTestSportLeague(prisma, { sport: Sport.FOOTBALL, name: `Syncable Providers ${randomUUID().slice(0, 8)}`, timeZone: 'UTC' });
+    const rootAdmin = await createTestUser({ isRootAdmin: true });
+
+    await expectFixedQueries({
+      route: 'GET /api/v1/sport-leagues/{sportLeagueId}/provider-leagues',
+      fixedBy: 'the Provider rows the task holds in memory',
+      call: () => get(`/api/v1/sport-leagues/${sportLeague.id}/provider-leagues`, rootAdmin),
+      rowsShown: (response) => okBody(response, SyncableProviderLeagueListResponseSchema).providerLeagues.length,
+      statements: 2,
     });
   });
 

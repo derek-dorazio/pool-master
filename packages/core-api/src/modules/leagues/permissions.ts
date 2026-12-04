@@ -145,6 +145,19 @@ export function existingLeagueFromPath(leagueRepo: LeagueRepository): LeagueReso
 
 /** The league that owns the contest named by the route's `:contestId`. */
 export function leagueOfContest(contestRepo: ContestRepository): LeagueResolver {
+  return leagueOfContestRead((contestId) => contestRepo.findById(contestId));
+}
+
+/**
+ * The same league, read from the contest's own row alone (#2089): for a route whose handler needs
+ * no more of the contest, such as a leaderboard poll answered from its stored board, so the
+ * contest's Season, sport and covered slots are not read for the check.
+ */
+export function leagueOfContestRow(contestRepo: ContestRepository): LeagueResolver {
+  return leagueOfContestRead((contestId) => contestRepo.findHeadById(contestId));
+}
+
+function leagueOfContestRead(read: (contestId: string) => Promise<{ leagueId: string } | null>): LeagueResolver {
   return async (request, reply) => {
     const logger = loggerOf(request);
     const contestId = paramOf(request, 'contestId');
@@ -156,7 +169,7 @@ export function leagueOfContest(contestRepo: ContestRepository): LeagueResolver 
       await sendError(reply, 400, 'CONTEST_ID_REQUIRED', 'Contest id is required');
       return null;
     }
-    const contest = await contestRepo.findById(contestId);
+    const contest = await read(contestId);
     if (!contest) {
       logger.warn({
         action: 'leaguePermission.leagueOfContest.contestNotFound',

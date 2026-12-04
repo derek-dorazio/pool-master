@@ -132,6 +132,7 @@ export type SportLeagueParticipantListQuery = z.infer<typeof SportLeagueParticip
 const SportContestTypesDtoSchema = z.object({
   sport: z.enum(Sport).describe('The sport.'),
   contestTypes: z.array(z.enum(ContestType)).describe('The contest types its listed active sport leagues offer, in the order screens list them: the leagues in their display order, each league\'s types in its own template order, each type once. Empty when none of them offers one, or every one is switched off.'),
+  isOffered: z.boolean().describe('Whether a contest can be made in the sport now: one of its listed sport leagues is on. Create contest offers only these sports, in this order.'),
 }).describe('What a contest in a sport can be (#2020): computed by the API from its sport leagues\' active templates, never by a screen.');
 
 export const SportLeagueListResponseSchema = z.object({
@@ -260,6 +261,18 @@ export const SportLeagueSyncDtoSchema = z.object({
   }).nullable().describe('Its latest run; null before any.'),
 }).describe('One of a sport league\'s syncs, as the League page\'s Syncs card shows it.');
 export type SportLeagueSyncDto = z.infer<typeof SportLeagueSyncDtoSchema>;
+
+const SyncableProviderLeagueDtoSchema = z.object({
+  providerLeagueId: z.uuid().describe('The provider league, as `syncProviderLeagueId` takes it.'),
+  providerLeagueName: z.string().describe('The provider\'s own name for the league.'),
+  providerName: z.string().describe('Its provider\'s name.'),
+}).describe('A provider league the sport league may sync from.');
+export type SyncableProviderLeagueDto = z.infer<typeof SyncableProviderLeagueDtoSchema>;
+
+export const SyncableProviderLeagueListResponseSchema = z.object({
+  providerLeagues: z.array(SyncableProviderLeagueDtoSchema).describe('By provider name, then league name; empty when none fits.'),
+}).describe('The provider leagues a sport league may sync from: each plays its sport, and it and its provider are switched on and running.');
+export type SyncableProviderLeagueListResponse = z.infer<typeof SyncableProviderLeagueListResponseSchema>;
 
 export const SportLeagueSyncListResponseSchema = z.object({
   syncs: z.array(SportLeagueSyncDtoSchema).describe('One per sync kind, always all three: EVENTS, FIELD, SCORES.'),
@@ -621,6 +634,8 @@ registerSchema('SportLeagueOverviewDto', SportLeagueOverviewDtoSchema);
 registerSchema('SportLeagueOverviewListResponse', SportLeagueOverviewListResponseSchema);
 registerSchema('SportLeagueSyncDto', SportLeagueSyncDtoSchema);
 registerSchema('SportLeagueSyncListResponse', SportLeagueSyncListResponseSchema);
+registerSchema('SyncableProviderLeagueDto', SyncableProviderLeagueDtoSchema);
+registerSchema('SyncableProviderLeagueListResponse', SyncableProviderLeagueListResponseSchema);
 registerSchema('SportLeagueEventOverviewDto', SportLeagueEventOverviewDtoSchema);
 registerSchema('SportLeagueEventOverviewListResponse', SportLeagueEventOverviewListResponseSchema);
 registerSchema('SportEventFieldFeedRowDto', SportEventFieldFeedRowDtoSchema);

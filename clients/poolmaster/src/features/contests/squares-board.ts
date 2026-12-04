@@ -1,6 +1,5 @@
 import {
   PeriodUnit,
-  SQUARES_GRID_SIZE,
   assertNever,
   pluralize,
 } from '@poolmaster/shared/domain';
@@ -16,8 +15,10 @@ import type {
 } from '@/lib/api';
 import { billedSides } from '@/lib/match-sides';
 
-/** The grid's positions, top to bottom and left to right. */
-export const SQUARES_POSITIONS = Array.from({ length: SQUARES_GRID_SIZE }, (_, index) => index);
+/** The grid's positions, top to bottom and left to right, for a grid of the API's size. */
+export function squaresPositions(gridSize: number): number[] {
+  return Array.from({ length: gridSize }, (_, index) => index);
+}
 
 /** A grid position's key, so a box and a winning box can be looked up by place. */
 export function squaresBoxKey(rowIndex: number, columnIndex: number) {
@@ -79,8 +80,8 @@ export function formatClaimedCount(claimed: number, limit: number) {
 }
 
 /** How many boxes of the grid are claimed: "37 of 100 boxes taken". */
-export function formatGridTaken(claimed: number) {
-  return `${claimed} of ${SQUARES_GRID_SIZE * SQUARES_GRID_SIZE} boxes taken`;
+export function formatGridTaken(claimed: number, gridSize: number) {
+  return `${claimed} of ${gridSize * gridSize} boxes taken`;
 }
 
 /** One row of the winners list: a scoring moment with its score and winning box once it is in. */

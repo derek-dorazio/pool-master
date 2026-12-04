@@ -7,16 +7,16 @@
  * component so each branch is unit-testable on its own.
  *
  * What is deliberately NOT here: anything a scoring family decides — its columns and its cells.
- * The response's sport and its sport league's overrides name its definition, the definition names its scoring family, and
- * `SCORING_FAMILY_UI` answers for that family (#606), unless the contest's scoring definition
- * scores something else (a Clutch Card's players), when that definition's own board answers. An entry's total is one number in every
+ * The response names the shown event's scoring family, and `SCORING_FAMILY_UI` answers for that
+ * family (#606), unless the contest's scoring definition scores something else (a Clutch Card's
+ * players), when that definition's own board answers. An entry's total is one number in every
  * family (#695), read through the response's scoring definition.
  */
 
-import { eventSportDefinition, type RoundName } from '@poolmaster/shared/domain';
+import { type RoundName } from '@poolmaster/shared/domain';
 import { displayString } from '@poolmaster/shared/display-strings';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
-import type { ContestLeaderboardResponse } from '@/lib/api';
+import type { ContestEntryEventResultDto, ContestEntryStandingDto, ContestLeaderboardResponse } from '@/lib/api';
 import {
   formatCurrentRoundLabel,
 } from './contest-leaderboard-rounds';
@@ -44,24 +44,13 @@ export interface LeaderboardPickRow {
   statLine?: string;
 }
 
-/** One event's result for an entry in a contest of several events (#713). */
-export interface LeaderboardEventResult {
-  sportEventId: string;
-  /** 1 is the event's best: its winner, once the event is final. */
-  position: number | null;
-  displayPosition: string | null;
+/** One event's result for an entry in a contest of several events (#713), its total formatted. */
+export interface LeaderboardEventResult extends Pick<ContestEntryEventResultDto, 'sportEventId' | 'position' | 'displayPosition'> {
   total: string | null;
 }
 
-/** One entry's block: its own standing, then its participants. */
-export interface LeaderboardEntryRow {
-  entryId: string;
-  entryName: string;
-  squadId: string;
-  squadName: string;
-  /** The entry's rank, 1 best; null while unscored. */
-  position: number | null;
-  displayPosition: string | null;
+/** One entry's block: its own standing (rank 1 best, null while unscored), then its participants. */
+export interface LeaderboardEntryRow extends Pick<ContestEntryStandingDto, 'entryId' | 'entryName' | 'squadId' | 'squadName' | 'position' | 'displayPosition'> {
   total: string | null;
   /** The entry's result in each event it submitted and that has been revealed, in contest order. */
   events: LeaderboardEventResult[];
@@ -100,9 +89,8 @@ export function buildLeaderboardView(
     roundName?: RoundName;
   } = {},
 ): LeaderboardView {
-  // The shown event's definition.
-  const sport = eventSportDefinition(response);
-  const family = getLeaderboardUi(response.scoringDefinitionId, sport).leaderboard(response, sport, context);
+  // The shown event's family and sport, as the API names them.
+  const family = getLeaderboardUi(response.scoringDefinitionId, response).leaderboard(response, response.sport, context);
   const participantsById = new Map(
     response.participants.map((participant) => [participant.id, participant]),
   );

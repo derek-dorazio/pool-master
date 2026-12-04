@@ -1,10 +1,10 @@
 import {
   ContestStatus,
-  countParticipants,
   formatContestRules,
   formatEntriesPerTeam,
   formatContestTypeName,
   ContestType,
+  pluralize,
   type SportNoun,
   sportVocabulary,
 } from '@poolmaster/shared/domain';
@@ -86,7 +86,7 @@ function ContestTiersSection({
               key={tier.tierKey}
               name={<Chip tone="info">Tier {tier.tierNumber}</Chip>}
               testId={`contest-tier-${tier.tierNumber}`}
-              value={countParticipants(tier.assignments.length, noun)}
+              value={pluralize(tier.assignments.length, noun.one, noun.many)}
             />
           ))}
         </SectionRows>

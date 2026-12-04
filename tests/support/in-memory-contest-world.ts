@@ -478,6 +478,10 @@ export class InMemoryContestWorld {
   contestRepo(): ContestRepository {
     return {
       findById: async (id) => this.contests.get(id) ?? null,
+      findHeadById: async (id) => {
+        const contest = this.contests.get(id);
+        return contest ? { id: contest.id, leagueId: contest.leagueId, updatedAt: contest.updatedAt } : null;
+      },
       findByIds: async (ids) => ids.flatMap((id) => this.contests.get(id) ?? []),
       findByLeague: async (leagueId, statuses) =>
         [...this.contests.values()].filter((contest) => contest.leagueId === leagueId && statuses.includes(contest.status)),

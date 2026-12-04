@@ -5,9 +5,12 @@ import { GameSideStatus, MatchStatus, PeriodKind, Sport, SportEventStatus, gameN
 import type { SportEventParticipantListResponse, SportEventParticipantResponse } from '@poolmaster/shared/dto';
 import {
   PrismaFieldGameRepository,
+  PrismaSportEventParticipantRepository,
   PrismaSportEventRoundMatchRepository,
   PrismaSportEventRoundRepository,
 } from '../../../packages/core-api/src/adapters';
+import { countingQueries, RequestQueryUsage, runWithQueryUsage } from '../../../packages/core-api/src/core/request-query-usage';
+import { runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
 import { createRoundRows } from '../../support/sport-event-rows';
 import { writeGolfRounds } from '../golf-rounds';
 import { createSportEventParticipantService } from '../../../packages/core-api/src/modules/events/wiring';
@@ -370,5 +373,53 @@ describe('A write to one field row', () => {
     const { participant } = res.json<SportEventParticipantResponse>();
     expect(participant.id).toBe(ana.id);
     expect(participant.rounds.map((round) => [round.roundNumber, round.golf?.strokes])).toEqual([[1, 67], [2, 70]]);
+  });
+});
+
+describe('Within one request (#2371)', () => {
+  /** `work` as one request runs it: its own read memo, its queries counted. */
+  function inRequest<T>(work: (usage: RequestQueryUsage) => Promise<T>): Promise<T> {
+    const usage = new RequestQueryUsage();
+    return runWithReadMemo(() => runWithQueryUsage(usage, () => work(usage)));
+  }
+
+  it('reads an event\'s field rows once, however many readers ask, and afresh after a field row write in it', async () => {
+    const { event, bea } = await golfEvent();
+    const field = new PrismaSportEventParticipantRepository(countingQueries(getPrisma()));
+
+    const seen = await inRequest(async (usage) => {
+      const first = await field.findBySportEvent(event.id);
+      const afterFirst = usage.queryCount;
+      const again = await field.findBySportEvents([event.id]);
+      const repeatQueries = usage.queryCount - afterFirst;
+      await field.updateMany([{ id: bea.id, updates: { seedNumber: 5 } }]);
+      const afterWrite = await field.findBySportEvent(event.id);
+      return { first, again, repeatQueries, beaSeedAfterWrite: afterWrite.find((row) => row.id === bea.id)?.seedNumber };
+    });
+
+    expect(seen.repeatQueries).toBe(0);
+    expect(seen.again).toEqual(seen.first);
+    expect(seen.beaSeedAfterWrite).toBe(5);
+  });
+
+  it('reads an event\'s field results once, and afresh after a result write in it', async () => {
+    const { event, bea } = await golfEvent();
+    const fieldGames = new PrismaFieldGameRepository(countingQueries(getPrisma()));
+
+    const seen = await inRequest(async (usage) => {
+      const first = await fieldGames.findResults(event.id);
+      const afterFirst = usage.queryCount;
+      await fieldGames.findResults(event.id);
+      const repeatQueries = usage.queryCount - afterFirst;
+      await fieldGames.applyResults(event.id, {
+        games: [{ roundNumber: 1, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [{ sportEventParticipantId: bea.id, score: 71, scoreToPar: -1, periodsCompleted: 18, position: null, startPosition: null, status: null }] }],
+        standings: [],
+      });
+      return { first, repeatQueries, afterWrite: await fieldGames.findResults(event.id) };
+    });
+
+    expect(seen.repeatQueries).toBe(0);
+    expect(seen.first.map((result) => result.sportEventParticipantId)).not.toContain(bea.id);
+    expect(seen.afterWrite.find((result) => result.sportEventParticipantId === bea.id)).toMatchObject({ roundNumber: 1, score: 71 });
   });
 });

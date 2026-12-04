@@ -470,11 +470,10 @@ describe('Contest leaderboard snapshots (#1435)', () => {
     for (const table of ['contest_entries', 'contest_entry_picks', 'sport_event_participants', 'contest_configurations']) {
       expect(statementsOn(statements, StatementVerb.SELECT, table)).toEqual([]);
     }
-    // The contest (13: its sport through its Season and league since #2042, its covered slots with
-    // their definitions and competitions since #2014, and the rounds that put them in play order,
-    // #2016), the reader's squad membership (1; the league membership is kept by the task since the
-    // first read, #1438), and the snapshot (1): pinned, however many entries, picks and golfers.
-    expect(statements).toHaveLength(15);
+    // The contest's own row (1: its league and when it last changed, all a current board needs,
+    // #2089) and the snapshot (1): pinned, however many entries, picks, golfers and covered slots.
+    // The contest's sport and covered slots are read only when the board is rebuilt.
+    expect(statements).toHaveLength(2);
   });
 
   it('rebuilds a stored board from the new scores after a score write, moving its version up, and builds none for a contest no one has read', async () => {

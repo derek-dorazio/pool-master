@@ -7673,6 +7673,10 @@ export type SportLeagueListResponse = {
          * The contest types its listed active sport leagues offer, in the order screens list them: the leagues in their display order, each league's types in its own template order, each type once. Empty when none of them offers one, or every one is switched off.
          */
         contestTypes: Array<'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD'>;
+        /**
+         * Whether a contest can be made in the sport now: one of its listed sport leagues is on. Create contest offers only these sports, in this order.
+         */
+        isOffered: boolean;
     }>;
 };
 
@@ -8266,6 +8270,47 @@ export type SportLeagueSyncListResponse = {
              */
             changedCount: number | null;
         } | null;
+    }>;
+};
+
+/**
+ * A provider league the sport league may sync from.
+ */
+export type SyncableProviderLeagueDto = {
+    /**
+     * The provider league, as `syncProviderLeagueId` takes it.
+     */
+    providerLeagueId: string;
+    /**
+     * The provider's own name for the league.
+     */
+    providerLeagueName: string;
+    /**
+     * Its provider's name.
+     */
+    providerName: string;
+};
+
+/**
+ * The provider leagues a sport league may sync from: each plays its sport, and it and its provider are switched on and running.
+ */
+export type SyncableProviderLeagueListResponse = {
+    /**
+     * By provider name, then league name; empty when none fits.
+     */
+    providerLeagues: Array<{
+        /**
+         * The provider league, as `syncProviderLeagueId` takes it.
+         */
+        providerLeagueId: string;
+        /**
+         * The provider's own name for the league.
+         */
+        providerLeagueName: string;
+        /**
+         * Its provider's name.
+         */
+        providerName: string;
     }>;
 };
 
@@ -20714,7 +20759,7 @@ export type ContestLeaderboardResponse = {
      */
     sportEventId: string;
     /**
-     * Sport of the event the contest runs on. A client resolves it through the shared sport registry to the scoring family and vocabulary it renders the leaderboard with.
+     * Sport of the event the contest runs on. A client reads the sport's words ("golfer", "round") by it.
      */
     sport: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
     /**
@@ -31643,6 +31688,10 @@ export type SquaresBoardResponse = {
      * How many boxes one entry may claim.
      */
     maxSquaresPerEntry: number;
+    /**
+     * How many rows the grid has, and how many columns: one for each last digit. A client draws the grid from it.
+     */
+    gridSize: number;
     /**
      * The periods the game is played in, its slot's (four quarters, or two halves in men's college basketball): a scoring moment ends each period, the last being the final score.
      */
@@ -46578,6 +46627,41 @@ export type ListSportLeagueSyncsResponses = {
 };
 
 export type ListSportLeagueSyncsResponse = ListSportLeagueSyncsResponses[keyof ListSportLeagueSyncsResponses];
+
+export type ListSyncableProviderLeaguesData = {
+    body?: never;
+    path: {
+        sportLeagueId: string;
+    };
+    query?: never;
+    url: '/api/v1/sport-leagues/{sportLeagueId}/provider-leagues';
+};
+
+export type ListSyncableProviderLeaguesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+};
+
+export type ListSyncableProviderLeaguesError = ListSyncableProviderLeaguesErrors[keyof ListSyncableProviderLeaguesErrors];
+
+export type ListSyncableProviderLeaguesResponses = {
+    /**
+     * The provider leagues a sport league may sync from: each plays its sport, and it and its provider are switched on and running.
+     */
+    200: SyncableProviderLeagueListResponse;
+};
+
+export type ListSyncableProviderLeaguesResponse = ListSyncableProviderLeaguesResponses[keyof ListSyncableProviderLeaguesResponses];
 
 export type ListSportLeaguePositionsData = {
     body?: never;

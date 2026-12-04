@@ -110,6 +110,31 @@ export async function memoizedReadMany<T extends { id: string }>(
   return [...new Set(rows)].filter((row): row is T => row !== null);
 }
 
+/**
+ * The value under `prefix` + each of `keys`, for a read grouped by a parent, such as an event's
+ * field rows: only the keys not yet read are loaded, in one `load` call, which answers each key it
+ * is asked for. Answers a map from each key to its value.
+ */
+export async function memoizedReadGroups<T>(
+  client: PrismaClient | Prisma.TransactionClient,
+  prefix: ReadMemoPrefix,
+  keys: readonly string[],
+  load: (keys: readonly string[]) => Promise<Map<string, T>>,
+): Promise<Map<string, T>> {
+  const memo = scope.getStore();
+  if (memo === undefined || !isRootClient(client)) {
+    return load(keys);
+  }
+  const values = await memo.readMany<T>(keys.map((key) => `${prefix}${key}`), async (missing) => {
+    const loaded = await load(missing.map((key) => key.slice(prefix.length)));
+    return new Map([...loaded].map(([key, value]) => [`${prefix}${key}`, value]));
+  });
+  return new Map(keys.flatMap((key, index) => {
+    const value = values[index];
+    return value === null || value === undefined ? [] : [[key, value] as const];
+  }));
+}
+
 /** Drops the remembered reads whose keys start with `prefix`: a write calls it for what it changes. */
 export function forgetReads(prefix: ReadMemoPrefix): void {
   scope.getStore()?.forget(prefix);
@@ -141,6 +166,8 @@ export const ReadMemoKey = {
   league: 'league:',
   leagueMembership: 'league-membership:',
   contest: 'contest:',
+  /** A contest's own row (#2089): under the contest's prefix, so every write that forgets the contest forgets it. */
+  contestHead: 'contest:head:',
   contestConfiguration: 'contest-configuration:',
   squad: 'squad:',
   squadMembership: 'squad-membership:',
@@ -153,6 +180,10 @@ export const ReadMemoKey = {
   sportEventSlotPlayerTiers: 'sport-event:slot-tiers:player:',
   /** A seated event's seeds by team, from its Season seats (10h.2c.5): under the event's prefix too; a seat write forgets them. */
   sportEventSeatSeeds: 'sport-event:seat-seeds:',
+  /** An event's field rows (#2371), by the event: under the event's prefix too; every field-row write forgets them. */
+  sportEventFieldRows: 'sport-event:field-rows:',
+  /** An event's FIELD Games' results, a golf round's or a race's (#2371), by the event: under the event's prefix too; every result write forgets them. */
+  sportEventFieldResults: 'sport-event:field-results:',
   sportLeague: 'sport-league:',
   user: 'user:',
 } as const;
