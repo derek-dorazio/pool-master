@@ -16,7 +16,7 @@ function league(overrides: Partial<CustomerLeagueRecord> = {}): CustomerLeagueRe
     leagueCode: 'HOOPS22',
     name: 'Office Hoops',
     isActive: true,
-    plan: LeaguePlan.PRO,
+    plan: LeaguePlan.PREMIUM,
     planRenewsAt: new Date('2027-03-01T00:00:00.000Z'),
     createdAt: new Date('2026-09-01T00:00:00.000Z'),
     ...overrides,
@@ -63,12 +63,14 @@ describe('customerLeagues', () => {
     ]);
   });
 
-  it('shows the preview end while the gifted plan still runs, and none once it has ended or ends this instant', () => {
+  it('shows the preview end while the league is on the gifted plan and its date is ahead, and none once it has ended, ends this instant, or the league is on another plan', () => {
     const rows = customerLeagues(facts({
       leagues: [
         league({ id: 'running', planRenewsAt: new Date('2027-01-01T00:00:00.000Z') }),
         league({ id: 'ended', planRenewsAt: new Date('2026-10-01T00:00:00.000Z') }),
         league({ id: 'ending-now', planRenewsAt: NOW }),
+        league({ id: 'free-date-ahead', plan: LeaguePlan.FREE, planRenewsAt: new Date('2027-01-01T00:00:00.000Z') }),
+        league({ id: 'pro-date-ahead', plan: LeaguePlan.PRO, planRenewsAt: new Date('2027-01-01T00:00:00.000Z') }),
       ],
     }), NOW);
 
@@ -76,6 +78,8 @@ describe('customerLeagues', () => {
       ['running', new Date('2027-01-01T00:00:00.000Z')],
       ['ended', null],
       ['ending-now', null],
+      ['free-date-ahead', null],
+      ['pro-date-ahead', null],
     ]);
   });
 

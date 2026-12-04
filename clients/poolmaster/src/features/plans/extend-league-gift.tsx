@@ -5,12 +5,17 @@ import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { syncLeagueCaches } from '@/features/leagues/league-cache';
 import { formatDateDisplay, useDisplayPreferences } from '@/features/shared/ui';
+import { enumLabel } from '@poolmaster/shared/display-strings';
 import { ExtendGiftForm } from './extend-gift-form';
+import { useLeaguePlansQuery } from './use-league-plans-query';
 
 /** A root admin extends one league's gifted plan, on its settings page (#986). */
 export function ExtendLeagueGift({ league }: { league: LeagueDto }) {
   const displayPreferences = useDisplayPreferences();
   const queryClient = useQueryClient();
+  // The gifted plan is named from the API's plan list (#2417).
+  const giftPlan = useLeaguePlansQuery().data?.previewPlan;
+  const previewPeriod = giftPlan ? `${enumLabel('LeaguePlan', giftPlan)} preview period` : 'preview period';
   const extendMutation = useInvalidatingMutation({
     mutationFn: async (months: number) => {
       const response = await extendLeaguePlanRenewal({ path: { id: league.id }, body: { months } });
@@ -30,9 +35,9 @@ export function ExtendLeagueGift({ league }: { league: LeagueDto }) {
         ? extractErrorMessage(extendMutation.error, { fallback: 'We could not extend the preview period.' })
         : null}
       isPending={extendMutation.isPending}
-      label="Extend the Premium preview period to"
+      label={`Extend the ${previewPeriod} to`}
       onExtend={(months) => extendMutation.mutate(months)}
-      result={extendMutation.data ? `The Premium preview period now ends on ${formatDateDisplay(extendMutation.data.planRenewsAt, displayPreferences)}.` : undefined}
+      result={extendMutation.data ? `The ${previewPeriod} now ends on ${formatDateDisplay(extendMutation.data.planRenewsAt, displayPreferences)}.` : undefined}
       testId="league-settings-plan-extend"
     />
   );

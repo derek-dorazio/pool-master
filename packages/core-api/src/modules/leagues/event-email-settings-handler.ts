@@ -5,6 +5,7 @@ import type { UpdateLeagueEventEmailSettingsRequest } from '@poolmaster/shared/d
 import { sendError } from '../../core/error-handler';
 import { toLeagueDto } from '../../mappers/leagues.mapper';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
+import { leagueGiftEndsAt } from '../plans/league-plan-service';
 import type { LeagueEventEmailSettingsService } from './event-email-settings-service';
 import { LeagueNotFoundError, LeagueOperationError, type LeagueService } from './service';
 
@@ -25,7 +26,7 @@ export function createLeagueEventEmailSettingsHandler(
     try {
       const league = await settings.update(request.params.id, request.body);
       const counts = await leagues.countActivityFor(league.id);
-      return reply.send({ league: toLeagueDto(league, planEntitlements.forPlan(league.plan), counts) });
+      return reply.send({ league: toLeagueDto(league, planEntitlements.forPlan(league.plan), counts, leagueGiftEndsAt(league, new Date())) });
     } catch (err) {
       if (err instanceof LeagueNotFoundError) {
         logger.warn({

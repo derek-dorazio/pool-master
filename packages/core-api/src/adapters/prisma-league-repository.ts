@@ -3,9 +3,9 @@
  */
 
 import type { League as PrismaLeague, Prisma, PrismaClient } from '@prisma/client';
-import type { LeaguePlanChange, LeagueRepository, LeagueUpdates, LeagueSearchFilters } from '@poolmaster/shared/db';
+import type { LeagueRepository, LeagueUpdates, LeagueSearchFilters } from '@poolmaster/shared/db';
 import type { League, LeaguePlan } from '@poolmaster/shared/domain';
-import { LeagueMembershipStatus as MembershipStatus, LeaguePlanChangeReason } from '@poolmaster/shared/domain';
+import { LeagueMembershipStatus as MembershipStatus, LeaguePlanChangeReason, planOnGiftExtended } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 
 export class PrismaLeagueRepository implements LeagueRepository {
@@ -79,14 +79,9 @@ export class PrismaLeagueRepository implements LeagueRepository {
     }));
   }
 
-  async findLastPlanChange(leagueId: string): Promise<LeaguePlanChange | null> {
-    const row = await this.prisma.leaguePlanChange.findFirst({ where: { leagueId }, orderBy: { changedAt: 'desc' } });
-    return row ? { fromPlan: row.fromPlan, toPlan: row.toPlan, changeReason: row.changeReason } : null;
-  }
-
   async extendPlanRenewal(
     leagueId: string,
-    change: { renewsAt: Date; changedById: string; restorePlan?: { fromPlan: LeaguePlan; toPlan: LeaguePlan } },
+    change: { renewsAt: Date; changedById: string; giftPlan: LeaguePlan },
   ): Promise<League | null> {
     // The league row is locked first, so a concurrent move waits rather than being logged with a
     // stale from-date. (The stored date has microseconds a JS Date lacks, so it can't be matched by value.)
@@ -97,20 +92,22 @@ export class PrismaLeagueRepository implements LeagueRepository {
       if (!league) {
         return null;
       }
-      if (league.planRenewsAt >= change.renewsAt) {
+      // The gift plan comes back to a league below it (#2417), whatever moved it there, even when
+      // its stored date is already later than the one asked for: that later date is kept.
+      const restored = planOnGiftExtended(league.plan, change.giftPlan);
+      const datesLater = change.renewsAt > league.planRenewsAt;
+      if (!datesLater && restored === null) {
         return mapToLeague(league);
       }
-      // The plan moves back only if the league is still where the end of its gift left it.
-      const restored = change.restorePlan !== undefined && league.plan === change.restorePlan.fromPlan
-        ? change.restorePlan.toPlan
-        : null;
       const moved = await tx.league.update({
         where: { id: leagueId },
-        data: { planRenewsAt: change.renewsAt, ...(restored === null ? {} : { plan: restored }) },
+        data: { ...(datesLater ? { planRenewsAt: change.renewsAt } : {}), ...(restored === null ? {} : { plan: restored }) },
       });
-      await tx.leaguePlanRenewalChange.create({
-        data: { leagueId, fromRenewsAt: league.planRenewsAt, toRenewsAt: change.renewsAt, changedById: change.changedById },
-      });
+      if (datesLater) {
+        await tx.leaguePlanRenewalChange.create({
+          data: { leagueId, fromRenewsAt: league.planRenewsAt, toRenewsAt: change.renewsAt, changedById: change.changedById },
+        });
+      }
       if (restored !== null) {
         await tx.leaguePlanChange.create({
           data: { leagueId, fromPlan: league.plan, toPlan: restored, changeReason: LeaguePlanChangeReason.GIFT_RESTORED, changedById: change.changedById },

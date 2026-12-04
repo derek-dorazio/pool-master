@@ -55,7 +55,6 @@ export type {
   MembershipReadOptions,
   LeagueRepository,
   LeagueSearchFilters,
-  LeaguePlanChange,
   MembershipRepositories,
   MembershipTransaction,
   LeagueJoinRepositories,

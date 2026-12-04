@@ -54,8 +54,6 @@ function LeaguePlanView({ league }: { league: LeagueDto }) {
   const sportLeaguesQuery = useSportLeaguesQuery();
   const { isRootAdmin } = useAuth();
   const [choice, setChoice] = useState<LeaguePlan | null>(null);
-  // Once the date passes the league moves to Free (#986); the page says the gift has ended.
-  const [previewEnded] = useState(() => new Date(league.planRenewsAt).getTime() <= Date.now());
   const current = league.planEntitlements;
 
   const saveMutation = useInvalidatingMutation({
@@ -75,6 +73,7 @@ function LeaguePlanView({ league }: { league: LeagueDto }) {
   });
 
   const plans = plansQuery.data?.plans;
+  const giftPlan = plansQuery.data?.previewPlan;
   const featureGroups = plansQuery.data?.featureGroups ?? [];
   const currentIndex = plans?.findIndex((plan) => plan.plan === current.plan) ?? -1;
   const chosen = plans?.find((plan) => plan.plan === choice) ?? null;
@@ -92,11 +91,14 @@ function LeaguePlanView({ league }: { league: LeagueDto }) {
         title="Plan"
       />
 
-      <p className="text-sm text-muted-foreground" data-testid="league-plan-renews">
-        {previewEnded
-          ? `Your Premium preview period ended on ${formatDateDisplay(league.planRenewsAt, displayPreferences)}.`
-          : `Premium gifted for your preview period, until ${formatDateDisplay(league.planRenewsAt, displayPreferences)}.`}
-      </p>
+      {/* Whether the gift still runs, and which plan it gives, are the API's answers (#2417). */}
+      {giftPlan ? (
+        <p className="text-sm text-muted-foreground" data-testid="league-plan-renews">
+          {league.giftEndsAt
+            ? `${enumLabel('LeaguePlan', giftPlan)} gifted for your preview period, until ${formatDateDisplay(league.giftEndsAt, displayPreferences)}.`
+            : `Your ${enumLabel('LeaguePlan', giftPlan)} preview period has ended.`}
+        </p>
+      ) : null}
 
       <YourLeagueNow
         current={current}

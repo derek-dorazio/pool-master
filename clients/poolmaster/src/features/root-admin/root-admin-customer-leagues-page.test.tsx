@@ -79,7 +79,7 @@ describe('RootAdminCustomerLeaguesPage', () => {
     expect(office.getByText('Pro')).toBeInTheDocument();
     expect(office.getByText('12')).toBeInTheDocument();
     expect(office.getByText('3')).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: /Premium preview ends/ })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: /Preview ends/ })).toBeInTheDocument();
     expect(screen.getByTestId('root-admin-customers-tab-leagues')).toHaveAttribute('aria-current', 'page');
     expect(screen.getByTestId('root-admin-customers-tab-users')).toHaveAttribute('href', '/manage/customers/users');
   });

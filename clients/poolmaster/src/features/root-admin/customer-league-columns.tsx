@@ -45,9 +45,9 @@ export const customerLeagueColumns = [
     meta: { info: 'Open and live contests. Contests still being set up are not counted.', type: { kind: 'number' } },
   }),
   columnHelper.accessor('previewEndsAt', {
-    header: 'Premium preview ends',
+    header: 'Preview ends',
     meta: {
-      info: 'When the league\'s free Premium preview ends. Blank once it has ended.',
+      info: 'When the league\'s free preview of the gifted plan ends. Blank when none runs.',
       type: { kind: 'date', direction: 'future' },
     },
   }),

@@ -23,7 +23,7 @@ import { PartialSaveError, runSaveSteps, type SaveStep } from './save-steps';
 
 /**
  * One league on Customers › Leagues (#1883): its Details, an Actions section that opens the league
- * itself, and Close and Edit. Edit changes the plan and moves the Premium preview's end, then comes
+ * itself, and Close and Edit. Edit changes the plan and moves the gifted preview's end, then comes
  * back to the view (rules/ux-rules.md §12 item 14).
  */
 export function CustomerLeagueDialog({ league, onClose }: { league: CustomerLeagueDto; onClose: () => void }) {
@@ -99,7 +99,7 @@ export function CustomerLeagueDialog({ league, onClose }: { league: CustomerLeag
         { id: 'active-contests', label: 'Active contests', value: league.activeContestCount, testId: `${testId}-active-contests` },
         {
           id: 'preview',
-          label: 'Premium preview',
+          label: 'Preview',
           value: league.previewEndsAt === null ? 'None' : <>Ends <DateDisplay timeStyle={null} value={league.previewEndsAt} /></>,
           testId: `${testId}-preview`,
         },
@@ -126,7 +126,7 @@ export function CustomerLeagueDialog({ league, onClose }: { league: CustomerLeag
             {explicitOrderValues(LeaguePlanOrder).map((plan) => <option key={plan} value={plan}>{enumLabel('LeaguePlan', plan)}</option>)}
           </Select>
         </FormField>
-        <FormField help="Moves the end of the free Premium preview to the months picked from today. An end already later stays as it is." label="Premium preview ends">
+        <FormField help="Moves the end of the free preview to the months picked from today, and moves a league below the gifted plan up to it. An end already later stays as it is." label="Preview ends">
           <Select data-testid={`${testId}-extend-input`} {...form.register('extendMonths')}>
             <option value="">Keep as it is</option>
             {PREVIEW_EXTEND_MONTHS.map((months) => (
