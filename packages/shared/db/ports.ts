@@ -544,8 +544,16 @@ export interface PendingDrawReceipts {
  * The one port for `Contest` (#247 merged the contest-management copy into it). `create` is
  * called by the one creation path, `ContestManagementService.createContest` (#245).
  */
+/**
+ * A contest's own row, without its Season, sport or covered slots (#2089): what a leaderboard
+ * poll needs to check the reader's league and whether its stored board is current.
+ */
+export type ContestHead = Pick<Contest, 'id' | 'leagueId' | 'updatedAt'>;
+
 export interface ContestRepository {
   findById(id: string): Promise<Contest | null>;
+  /** The contest's own row in one read, remembered for the request; null when there is none (#2089). */
+  findHeadById(id: string): Promise<ContestHead | null>;
   /** The contests under `ids`, in one read, missing ones left out (#1315). */
   findByIds(ids: readonly string[]): Promise<Contest[]>;
   /** The league's contests in one of `statuses`, newest first. */

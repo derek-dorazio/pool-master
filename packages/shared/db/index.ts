@@ -47,6 +47,7 @@ export type {
   ContestEntryTotals,
   ContestEntryWithSquad,
   LockedPredictionWeek,
+  ContestHead,
   ContestRepository,
   InvitationEmailRepositories,
   InvitationEmailTransaction,

@@ -6,6 +6,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import type {
   ContestCreate,
   ContestCreateResult,
+  ContestHead,
   ContestRepository,
   ContestYearFull,
   ContestYearLimits,
@@ -136,6 +137,13 @@ export class PrismaContestRepository implements ContestRepository {
       });
       return row ? mapToContest(row) : null;
     });
+  }
+
+  async findHeadById(id: string): Promise<ContestHead | null> {
+    return memoizedRead(this.prisma, `${ReadMemoKey.contestHead}${id}`, () => this.prisma.contest.findFirst({
+      where: { id },
+      select: { id: true, leagueId: true, updatedAt: true },
+    }));
   }
 
   async findByIds(ids: readonly string[]): Promise<Contest[]> {

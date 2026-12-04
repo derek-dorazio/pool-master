@@ -20,6 +20,7 @@ import {
   requireCommissionerForContest,
   leagueFromPath,
   leagueOfContest,
+  leagueOfContestRow,
   requireMemberOfLeague,
   requireOwnSquad,
 } from '../leagues/permissions';
@@ -202,6 +203,10 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
   // route here either declares a gate or is on scripts/route-authorization-opt-outs.mjs with
   // the reason it authorizes elsewhere; `npm run rules:check` fails a route that does neither.
   const requireContestLeagueMember = requireMemberOfLeague(membershipRepo, leagueOfContest(contestRepo));
+  // #2089 — the same gate for a leaderboard, which is answered from its stored board: the
+  // league comes from the contest's own row, the one read the service needs while the board is
+  // current, so a poll reads nothing more of the contest.
+  const requireLeaderboardReader = requireMemberOfLeague(membershipRepo, leagueOfContestRow(contestRepo));
   // #458 — entering and leaving act for the caller's own squad, which the path does not name:
   // the gate finds it from the contest's league and the session.
   const requireOwnSquadInContestLeague = requireOwnSquad(
@@ -286,7 +291,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireContestLeagueMember,
+    preHandler: requireLeaderboardReader,
     handler: handlers.getLeaderboard,
   });
 
@@ -308,7 +313,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireContestLeagueMember,
+    preHandler: requireLeaderboardReader,
     handler: handlers.getBracketLeaderboard,
   });
 
@@ -330,7 +335,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireContestLeagueMember,
+    preHandler: requireLeaderboardReader,
     handler: handlers.getPickEmLeaderboard,
   });
 
@@ -352,7 +357,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireContestLeagueMember,
+    preHandler: requireLeaderboardReader,
     handler: handlers.getSurvivorLeaderboard,
   });
 

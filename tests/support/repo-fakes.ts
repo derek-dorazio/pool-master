@@ -57,6 +57,7 @@ import type {
   ContestEntrySlotStandingRepository,
   ContestEntryRepository,
   ContestEntryStandingRepository,
+  ContestHead,
   ContestRepository,
   ContestSquaresRepository,
   EmailMessageRepository,
@@ -431,7 +432,7 @@ export function fakeParticipantProviderMappingRepo(
 }
 
 export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): ContestRepository {
-  return {
+  const repo: Omit<ContestRepository, 'findHeadById'> & Partial<ContestRepository> = {
     findById: one(),
     findByIds: many(),
     findByLeague: many(),
@@ -461,6 +462,12 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
     deleteAbandonedDraftsBatch: many(),
     ...overrides,
   };
+  // The head is the stubbed contest's own fields unless a test stubs it.
+  return { findHeadById: async (id: string) => headOf(await repo.findById(id)), ...repo };
+}
+
+function headOf(contest: Contest | null): ContestHead | null {
+  return contest && { id: contest.id, leagueId: contest.leagueId, updatedAt: contest.updatedAt };
 }
 
 export function fakeContestEntryRepo(

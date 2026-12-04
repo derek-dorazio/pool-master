@@ -97,9 +97,13 @@ const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
   ['SELECT sport_league_competitions', 1],
   ['SELECT sport_league_phases', 1],
   ['SELECT sport_league_season_competition_slots', 2],
+  // The event's sport (#2042): an event keeps no copy, so its read reaches it through the event's
+  // Season and league, one statement per level without relation joins. Constant, and kept (#2089):
+  // a copy on the event would undo #2042, and a process-wide copy of the sports would be a second
+  // source.
   ['SELECT sport_league_seasons', 1],
   ['SELECT sport_leagues', 1],
-  ['SELECT sports', 1], // a sport is read through its event's Season and league since #2042 (#2089)
+  ['SELECT sports', 1],
   // The match, its Game 1, each side's outcome and each side's score (#2046).
   ['UPDATE sport_event_round_match_game_side_results', 2],
   ['UPDATE sport_event_round_match_games', 1],
@@ -139,9 +143,12 @@ const PINNED_TRANSITION_COUNTS: Array<[string, number]> = [
   ['SELECT sport_league_competitions', 2],
   ['SELECT sport_league_phases', 2],
   ['SELECT sport_league_season_competition_slots', 6], // the answer's event slots (#2004), the event reads' (#2006), and its contests' (#2014)
+  // The event's sport through its Season and league, once for the slot's event and once for the
+  // event answered (#2042): one statement per level, constant, and kept for the reason the game
+  // result's pin gives (#2089).
   ['SELECT sport_league_seasons', 2],
   ['SELECT sport_leagues', 2],
-  ['SELECT sports', 2], // a sport is read through its event's Season and league since #2042 (#2089)
+  ['SELECT sports', 2],
   ['UPDATE sport_events', 1],
   ['UPDATE sport_league_season_competition_slots', 1], // the slot a root admin set, guarded by the status it was read in
 ];
@@ -426,9 +433,12 @@ describe('Opening a contest (#1355)', () => {
       // event for the request: one read per event, however often its field is read.
       ['SELECT sport_league_season_competition_slot_bracket_seats', 2],
       ['SELECT sport_league_season_competition_slots', 4], // with the covered slots, and the tier slots'
-  ['SELECT sport_league_seasons', 3], // a sport is read through each contest read's event's Season and league (#2042, #2004)
+      // A contest's and its events' sport through each one's Season and league (#2042, #2004):
+      // one statement per level for each read that carries a sport, never one per event.
+      // Constant, and kept for the reason the game result's pin gives (#2089).
+      ['SELECT sport_league_seasons', 3],
       ['SELECT sport_leagues', 4],
-      ['SELECT sports', 3], // contest setup's reader no longer reads the sport rows: whether an event plays matches is its slots' (#2008)
+      ['SELECT sports', 3],
       ['SELECT users', 1],
       ['UPDATE contests', 1],
     ]);
@@ -851,7 +861,7 @@ const PINNED_CANCEL_COUNTS: Array<[string, number]> = [
   ['SELECT sport_league_competitions', 4],
   ['SELECT sport_league_phases', 4], // one more: the contests' covered slots' phases, their place in play (#2287)
   ['SELECT sport_league_season_competition_slots', 8], // the answer's, the event reads' and the contests' Season slots
-  ['SELECT sport_league_seasons', 4], // a sport is read through its event's Season and league (#2042, #2004)
+  ['SELECT sport_league_seasons', 4], // a sport is read through its event's Season and league (#2042, #2004), kept as the game result's pin says (#2089)
   ['SELECT sport_leagues', 4],
   ['SELECT sports', 4],
   ['UPDATE sport_events', 1],

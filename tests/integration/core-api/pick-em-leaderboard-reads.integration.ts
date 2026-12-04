@@ -360,12 +360,9 @@ describe('Stored pick\'em leaderboards (#1435)', () => {
       expect(statementsOn(statements, StatementVerb.SELECT, table)).toEqual([]);
     }
     expect(statementsOn(statements, StatementVerb.SELECT, 'contest_leaderboard_snapshots')).toHaveLength(1);
-    // The contest (13: its Season, league and sport, and its covered slots with each one's Season
-    // slot, event slot, slot definition and competition since #2014, and the rounds that put them
-    // in play order, #2016), the reader's squad membership (1; the task keeps the league
-    // membership, #1438), and the snapshot (1): pinned however many weeks, games, entries and
-    // picks the season has.
-    expect(statements).toHaveLength(15);
+    // The contest's own row (1: when it last changed, all a current board needs, #2089) and the
+    // snapshot (1): pinned however many weeks, games, entries and picks the season has.
+    expect(statements).toHaveLength(2);
   });
 
   it('stores the board until the next game kicks off, whose picks it would then reveal', async () => {
