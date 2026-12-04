@@ -1404,8 +1404,8 @@ describe('ContestService', () => {
       expect(board.scoringDefinitionId).toBe('COMPOSITE_TOTAL');
       expect(board.countingRule).toEqual({ type: 'BEST_N', count: 2, pickCount: 2 });
       expect(board.entries.map((entry) => [entry.entryId, entry.totalScore, entry.position])).toEqual([['entry-2', 49, 1], ['entry-1', 18, 2]]);
-      expect(board.entries[0].picks.map((pick) => [pick.pickId, pick.composite])).toEqual([['pick-3', { points: 31, gameCount: 1, stats: [{ stat: 'PASSING_TOUCHDOWNS', value: 3, points: 18 }] }], ['pick-4', { points: 18, gameCount: 1, stats: [{ stat: 'RECEPTIONS', value: 6, points: 6 }] }]]);
-      expect(board.entries[1].picks.find((pick) => pick.pickId === 'pick-2')?.composite).toEqual({ points: null, gameCount: 0, stats: [] });
+      expect(board.entries[0].picks.map((pick) => [pick.pickId, pick.composite])).toEqual([['pick-3', { points: 31, pointsText: '31', gameCount: 1, stats: [{ stat: 'PASSING_TOUCHDOWNS', value: 3, points: 18 }] }], ['pick-4', { points: 18, pointsText: '18', gameCount: 1, stats: [{ stat: 'RECEPTIONS', value: 6, points: 6 }] }]]);
+      expect(board.entries[1].picks.find((pick) => pick.pickId === 'pick-2')?.composite).toEqual({ points: null, pointsText: null, gameCount: 0, stats: [] });
       expect(listEventPlayers).toHaveBeenCalledWith('event-1', [contest.coveredSlots[0]?.seasonSlotId]);
       expect(listEventParticipants).not.toHaveBeenCalled();
       expect(findCompositeTotals).toHaveBeenCalledTimes(1);

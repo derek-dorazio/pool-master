@@ -5,7 +5,7 @@
  * `rounds` with its golf block; a race result under `race`.
  */
 
-import { latestParticipantRound } from '@poolmaster/shared/domain';
+import { latestParticipantRound, PARTICIPANT_SCORING_DEFINITIONS } from '@poolmaster/shared/domain';
 import type { SportEventParticipantDto } from '@poolmaster/shared/dto/events.dto';
 import type { SportEventParticipantView } from '../modules/events/sport-event-participant-service';
 import { isRaceOfficial, raceResultOf } from '../modules/scoring-families/finish-position/score-runner';
@@ -59,7 +59,12 @@ export function mapSportEventParticipantToDto(view: SportEventParticipantView): 
       status: round.result.status,
       periodsCompleted: round.result.periodsCompleted,
       completedAt: round.result.status === null ? null : round.gameCompletedAt?.toISOString() ?? null,
-      golf: { strokes: round.result.score, scoreToPar: round.result.scoreToPar },
+      // A scored round is golf's: its text is golf's to-par scoring's (#2122), so a client shows it as given.
+      golf: {
+        strokes: round.result.score,
+        scoreToPar: round.result.scoreToPar,
+        scoreText: PARTICIPANT_SCORING_DEFINITIONS.STROKES_TO_PAR_TOTAL.formatRound({ status: round.result.status, strokes: round.result.score, scoreToPar: round.result.scoreToPar }),
+      },
     })),
     // One FIELD result list holds either a golfer's rounds or a runner's race: a row scored in rounds has no race.
     race: rounds.length > 0 ? null : raceBlockOf(view),

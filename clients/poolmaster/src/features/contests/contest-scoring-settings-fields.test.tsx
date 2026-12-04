@@ -3,8 +3,11 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { SCORING_BOUNDS } from '@/test/rules-bounds';
-import { EMPTY_SCORING_SETTINGS_VALUES, SCORING_SETTINGS_UI, type ScoringSettingsValues } from './contest-scoring-settings';
+import { EMPTY_SCORING_SETTINGS_VALUES, scoringSettingsUiFor, type ScoringSettingsValues } from './contest-scoring-settings';
 import { FinishPositionPointsFields, KnockoutRoundPointsFields } from './contest-scoring-settings-fields';
+
+const KNOCKOUT_UI = scoringSettingsUiFor({ scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 1, upsetBonusPerSeed: 0 } });
+const FINISH_UI = scoringSettingsUiFor({ scoringDefinition: 'FINISH_POSITION_POINTS', settings: { places: [{ place: 1, points: 1 }], didNotFinishPoints: 0 } });
 
 // The place points' hint reads the sport's own name for its top places, so a second
 // finish-position sport never inherits horse racing's "Win / Place / Show".
@@ -89,7 +92,7 @@ describe('KnockoutRoundPointsFields', () => {
     return (
       <>
         <KnockoutRoundPointsFields bounds={SCORING_BOUNDS} onChange={(patch) => setCurrent((previous) => ({ ...previous, ...patch }))} scoresPicks={false} values={current} vocabulary={vocabulary} />
-        <output data-testid="saved-scoring">{JSON.stringify(SCORING_SETTINGS_UI.KNOCKOUT_ROUND_POINTS.parse(current).scoring ?? null)}</output>
+        <output data-testid="saved-scoring">{JSON.stringify(KNOCKOUT_UI.parse(current).scoring ?? null)}</output>
       </>
     );
   }
@@ -111,7 +114,7 @@ describe('KnockoutRoundPointsFields', () => {
       return (
         <>
           <FinishPositionPointsFields bounds={SCORING_BOUNDS} onChange={(patch) => setCurrent((previous) => ({ ...previous, ...patch }))} scoresPicks={false} values={current} vocabulary={sportVocabulary(Sport.HORSE_RACING)} />
-          <output data-testid="saved-scoring">{JSON.stringify(SCORING_SETTINGS_UI.FINISH_POSITION_POINTS.parse(current).scoring ?? null)}</output>
+          <output data-testid="saved-scoring">{JSON.stringify(FINISH_UI.parse(current).scoring ?? null)}</output>
         </>
       );
     }

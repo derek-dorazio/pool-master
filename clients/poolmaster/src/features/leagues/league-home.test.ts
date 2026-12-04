@@ -42,6 +42,7 @@ function entryFixture(index: number, overrides: Partial<LeaderboardEntry> = {}):
     countingPickLimit: 4,
     scoredPickCount: 4,
     totalScore: index - 6,
+    totalScoreText: index === 6 ? 'E' : index > 6 ? `+${index - 6}` : String(index - 6),
     events: [],
     picks: [],
     ...overrides,
@@ -59,7 +60,9 @@ function leaderboardFixture(entries: LeaderboardEntry[]): ContestLeaderboardResp
     scoringDefinitionId: 'STROKES_TO_PAR_TOTAL',
     countingRule: { type: 'BEST_N', count: 4, pickCount: 6 },
     upsetBonus: false,
-    unplayedRoundToPar: 8,
+    levelScoreText: 'E',
+  unplayedRoundToPar: 8,
+  unplayedRoundToParText: '+8',
     currentRound: null,
     participants: [],
     entries,
@@ -227,8 +230,8 @@ describe('buildTopStandings', () => {
   it('places every entry tied 1st at even par (E) before the first score, as the contest board does', () => {
     const result = buildTopStandings(
       leaderboardFixture([
-        entryFixture(1, { totalScore: null, displayPosition: null }),
-        entryFixture(2, { totalScore: null, displayPosition: null }),
+        entryFixture(1, { totalScore: null, totalScoreText: null, displayPosition: null }),
+        entryFixture(2, { totalScore: null, totalScoreText: null, displayPosition: null }),
       ]),
       null,
     );
@@ -238,7 +241,7 @@ describe('buildTopStandings', () => {
 
   it('shows a null total for an unscored entry once others have scored', () => {
     const result = buildTopStandings(
-      leaderboardFixture([entryFixture(1), entryFixture(2, { totalScore: null, displayPosition: null })]),
+      leaderboardFixture([entryFixture(1), entryFixture(2, { totalScore: null, totalScoreText: null, displayPosition: null })]),
       null,
     );
 
