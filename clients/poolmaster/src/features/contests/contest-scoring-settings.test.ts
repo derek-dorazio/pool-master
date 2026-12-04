@@ -1,12 +1,13 @@
-import { ContestType, ScoringDefinition } from '@poolmaster/shared/domain';
+import { CONTEST_SCORING_BOUNDS, ContestType, GamePickBasis, ScoringDefinition } from '@poolmaster/shared/domain';
 import { describe, expect, it } from 'vitest';
-import { EMPTY_SCORING_SETTINGS_VALUES, SCORING_SETTINGS_UI, scoringSettingsUiFor } from './contest-scoring-settings';
+import { EMPTY_SCORING_SETTINGS_VALUES, scoringSettingsUiFor } from './contest-scoring-settings';
+import { FinishPositionPointsFields, KnockoutRoundPointsFields } from './contest-scoring-settings-fields';
 
 // Create contest's scoring inputs (#699, #622, #2018): what the form sends, what it refuses with
 // the message it shows, and how a preset fills it.
 
-const knockoutUi = SCORING_SETTINGS_UI.KNOCKOUT_ROUND_POINTS;
-const finishUi = SCORING_SETTINGS_UI.FINISH_POSITION_POINTS;
+const knockoutUi = scoringSettingsUiFor({ scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS, settings: { pointsPerWin: 1, roundMultiplier: 1, upsetBonusPerSeed: 0 } });
+const finishUi = scoringSettingsUiFor({ scoringDefinition: ScoringDefinition.FINISH_POSITION_POINTS, settings: { places: [{ place: 1, points: 1 }], didNotFinishPoints: 0 } });
 const knockoutValues = { ...EMPTY_SCORING_SETTINGS_VALUES, pointsPerWin: '1', roundMultiplier: '2', upsetBonusPerSeed: '0' };
 
 describe('knockout round points settings', () => {
@@ -76,15 +77,47 @@ describe('finish position points settings', () => {
 });
 
 describe('scoringSettingsUiFor', () => {
-  it('offers the settings of the template\'s participant scoring definition, and none for one without settings or before a template is chosen', () => {
-    expect(scoringSettingsUiFor(ScoringDefinition.KNOCKOUT_ROUND_POINTS)).toBe(knockoutUi);
-    expect(scoringSettingsUiFor(ScoringDefinition.FINISH_POSITION_POINTS)).toBe(finishUi);
-    for (const none of [ScoringDefinition.CORRECT_PICK, ScoringDefinition.SQUARES_PERIOD_WIN, ScoringDefinition.STROKES_TO_PAR_TOTAL, null]) {
+  it('offers the settings of the setup\'s participant scoring definition, and none for one without settings or before a template is chosen', () => {
+    expect(knockoutUi.Fields).toBe(KnockoutRoundPointsFields);
+    expect(finishUi.Fields).toBe(FinishPositionPointsFields);
+    const survivor = { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: null } as const;
+    const squares = { scoringDefinition: ScoringDefinition.SQUARES_PERIOD_WIN } as const;
+    const golf = { scoringDefinition: ScoringDefinition.STROKES_TO_PAR_TOTAL, settings: { unplayedRoundToPar: 8 } } as const;
+    for (const none of [survivor, squares, golf, null]) {
       const ui = scoringSettingsUiFor(none);
       expect(ui.Fields).toBeNull();
       expect(ui.parse(EMPTY_SCORING_SETTINGS_VALUES)).toEqual({ scoring: null, error: null });
-      expect(ui.toValues({ scoringDefinition: ScoringDefinition.STROKES_TO_PAR_TOTAL, settings: { unplayedRoundToPar: 8 } }, knockoutValues)).toBe(knockoutValues);
+      expect(ui.toValues(golf, knockoutValues)).toBe(knockoutValues);
       expect(ui.describe(null, ContestType.PICK_EM)).toBeNull();
+    }
+  });
+
+  it('offers a pick\'em its points for a correct pick, starting from the setup\'s and sending them with the setup\'s pick basis', () => {
+    const straightUp = { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 2, pickBasis: GamePickBasis.STRAIGHT_UP } } as const;
+    const ui = scoringSettingsUiFor(straightUp);
+
+    expect(ui.Fields).not.toBeNull();
+    expect(ui.toValues(straightUp, EMPTY_SCORING_SETTINGS_VALUES)).toMatchObject({ pointsPerWin: '2' });
+    expect(ui.parse({ ...EMPTY_SCORING_SETTINGS_VALUES, pointsPerWin: '3' })).toEqual({
+      scoring: { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 3, pickBasis: GamePickBasis.STRAIGHT_UP } },
+      error: null,
+    });
+    expect(ui.describe(null, ContestType.PICK_EM)).toBeNull();
+  });
+
+  it('never sends a straight-up setup\'s pick\'em against the spread, and keeps an against-the-spread setup\'s basis', () => {
+    const againstTheSpread = { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 1, pickBasis: GamePickBasis.AGAINST_THE_SPREAD } } as const;
+    const straightUp = { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 1, pickBasis: GamePickBasis.STRAIGHT_UP } } as const;
+    const values = { ...EMPTY_SCORING_SETTINGS_VALUES, pointsPerWin: '1' };
+
+    expect(scoringSettingsUiFor(straightUp).parse(values).scoring).toMatchObject({ settings: { pickBasis: GamePickBasis.STRAIGHT_UP } });
+    expect(scoringSettingsUiFor(againstTheSpread).parse(values).scoring).toMatchObject({ settings: { pickBasis: GamePickBasis.AGAINST_THE_SPREAD } });
+  });
+
+  it('refuses points for a correct pick outside the shared bounds, or blank', () => {
+    const ui = scoringSettingsUiFor({ scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 1, pickBasis: GamePickBasis.STRAIGHT_UP } });
+    for (const pointsPerWin of ['', '0', String(CONTEST_SCORING_BOUNDS.pointsPerWin.max + 1), '1.5']) {
+      expect(ui.parse({ ...EMPTY_SCORING_SETTINGS_VALUES, pointsPerWin })).toEqual({ scoring: null, error: 'Points for a correct pick must be a whole number in range.' });
     }
   });
 });

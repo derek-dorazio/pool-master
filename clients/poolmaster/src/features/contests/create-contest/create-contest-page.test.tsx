@@ -773,7 +773,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
     expect(before).not.toBe(formatPictureMarkup(ContestType.BRACKET));
   });
 
-  it('creates a confidence pick\'em on its first week as a prediction contest with the mode chosen and no scoring settings, since the mode alone scores it', async () => {
+  it('creates a confidence pick\'em on its first week with the mode chosen and the points for a correct pick typed within the API\'s bounds, sent with its setup\'s pick basis', async () => {
     primeBasketballMocks([basketballEvent({ id: 'week-1', name: 'Week 1', rounds: 1 })]);
     createContestMock.mockResolvedValue({ data: { contest: { id: 'contest-pick-em' } } });
     renderCreateContestPage();
@@ -787,10 +787,16 @@ describe('Commissioner tools › Contests › Create contest', () => {
     expect(await screen.findByTestId('contest-pick-em-mode-STRAIGHT_UP')).toBeChecked();
     fireEvent.click(screen.getByTestId('create-contest-event-help'));
     expect(screen.getByTestId('create-contest-event-help-callout')).toHaveTextContent('you add the rest of the season from its Events page');
+    // The setup's points start the form, within the bounds the API sends.
+    const points = screen.getByTestId('contest-scoring-points-per-correct-pick');
+    expect(points).toHaveValue(1);
+    expect(points).toHaveAttribute('min', String(SCORING_BOUNDS.pointsPerWin.min));
+    expect(points).toHaveAttribute('max', String(SCORING_BOUNDS.pointsPerWin.max));
     expect(screen.queryByTestId('contest-scoring-points-per-win')).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('contest-pick-em-mode-CONFIDENCE'));
+    fireEvent.change(points, { target: { value: '2' } });
     await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('Week 1 Pick’em'));
-    expect(screen.getByTestId('contest-members-will-see')).toHaveTextContent('Pick the winner of every game, then rank each week’s picks by confidence.');
+    expect(screen.getByTestId('contest-members-will-see')).toHaveTextContent('Pick the winner of every game, then rank each week’s picks by confidence. A correct pick scores 2 points times its confidence rank.');
     await submitOnceReady();
 
     await waitFor(() => expect(createContestMock).toHaveBeenCalledTimes(1));
@@ -800,8 +806,28 @@ describe('Commissioner tools › Contests › Create contest', () => {
       startingSlotId: 'season-slot-week-1',
       contestType: 'PICK_EM',
       templateId: BASKETBALL_PICK_EM_TEMPLATE_ID,
-      configuration: { contestType: 'PICK_EM', mode: 'CONFIDENCE', maxEntriesPerSquad: 1 },
+      configuration: {
+        contestType: 'PICK_EM',
+        mode: 'CONFIDENCE',
+        maxEntriesPerSquad: 1,
+        scoring: { scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 2, pickBasis: 'STRAIGHT_UP' } },
+      },
     });
+  });
+
+  it('refuses to create a pick\'em whose points for a correct pick fall outside the API\'s bounds, sending nothing', async () => {
+    primeBasketballMocks([basketballEvent({ id: 'week-1', name: 'Week 1', rounds: 1 })]);
+    renderCreateContestPage();
+    await waitForStartingChoices();
+
+    fireEvent.click(screen.getByTestId('contest-sport-BASKETBALL'));
+    await waitFor(() => expect(screen.getByTestId('contest-event-week-1')).toBeChecked());
+    fireEvent.click(screen.getByTestId('contest-format-PICK_EM'));
+    await waitFor(() => expect(screen.getByTestId('contest-template-ncaa-men-pick_em')).toBeChecked());
+    fireEvent.change(screen.getByTestId('contest-scoring-points-per-correct-pick'), { target: { value: '0' } });
+
+    expect(await screen.findByTestId('contest-scoring-error')).toHaveTextContent('Points for a correct pick must be a whole number in range.');
+    expect(createContestMock).not.toHaveBeenCalled();
   });
 
   it('offers Bracket on a basketball knockout event and creates a prediction contest with the bracket rules and the round points typed', async () => {

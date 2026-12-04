@@ -1,17 +1,20 @@
 import {
+  CorrectPickSettingsSchema,
   FinishPositionPointsSettingsSchema,
   KnockoutRoundPointsSettingsSchema,
   ScoringDefinition,
   describeKnockoutRoundPoints,
   type ContestScoring,
-  type ContestScoringSettings,
+  type ContestScoringRequest,
   type ContestType,
+  type GamePickBasis,
   type ParticipantScoringDefinitionId,
   type SportVocabulary,
 } from '@poolmaster/shared/domain';
 import type { ContestScoringBoundsDto } from '@poolmaster/shared/dto';
 import type { ReactElement } from 'react';
-import { FinishPositionPointsFields, KnockoutRoundPointsFields } from './contest-scoring-settings-fields';
+import { z } from 'zod';
+import { CorrectPickPointsFields, FinishPositionPointsFields, KnockoutRoundPointsFields } from './contest-scoring-settings-fields';
 
 /**
  * A contest's scoring settings as Create contest holds them: text from the inputs. Only the
@@ -24,13 +27,22 @@ export type ScoringSettingsValues = {
   placePoints: string;
   /** What a finish-position runner that does not finish scores. */
   didNotFinishPoints: string;
-  /** What a win in a knockout contest's first covered round scores. */
+  /** What a win in a knockout contest's first covered round scores, or a pick'em's correct pick. */
   pointsPerWin: string;
   /** What each later round multiplies a win's points by: 1 keeps them, 2 doubles them. */
   roundMultiplier: string;
   /** What each seed of difference adds to a win by the worse seed: 0 is no upset bonus. */
   upsetBonusPerSeed: string;
 };
+
+/** The scoring settings' form fields, as Create and Edit contest hold them. */
+export const SCORING_SETTINGS_FORM_SHAPE = {
+  placePoints: z.string(),
+  didNotFinishPoints: z.string(),
+  pointsPerWin: z.string(),
+  roundMultiplier: z.string(),
+  upsetBonusPerSeed: z.string(),
+} satisfies Record<keyof ScoringSettingsValues, z.ZodString>;
 
 /** Before a preset fills them: blank, so nothing is sent that the commissioner did not see. */
 export const EMPTY_SCORING_SETTINGS_VALUES: ScoringSettingsValues = {
@@ -42,7 +54,7 @@ export const EMPTY_SCORING_SETTINGS_VALUES: ScoringSettingsValues = {
 };
 
 type ScoringSettingsResult =
-  | { scoring: ContestScoringSettings | null; error: null }
+  | { scoring: ContestScoringRequest | null; error: null }
   | { scoring: null; error: string };
 
 export type ScoringSettingsFieldsProps = {
@@ -73,7 +85,7 @@ interface ScoringSettingsUi {
    * The sentence members read about how picks score, or null when the rules sentence says it all.
    * The contest's type says whether its scoring scores teams or an entry's predictions.
    */
-  describe: (scoring: ContestScoringSettings | null, contestType: ContestType) => string | null;
+  describe: (scoring: ContestScoringRequest | null, contestType: ContestType) => string | null;
 }
 
 /** "5, 3, 1" as numbers. A blank, a non-whole number or a negative one reads as not a list. */
@@ -172,9 +184,35 @@ const knockoutRoundPointsUi: ScoringSettingsUi = {
 };
 
 /**
+ * A pick'em's points for a correct pick (#2452), with the pick basis its setup scores by: the
+ * basis is the setup's, never the form's, so a pool is sent against the spread only where its
+ * template is (#2378). The rules sentence says the points, so `describe` adds none.
+ */
+function correctPickUi(pickBasis: GamePickBasis): ScoringSettingsUi {
+  return {
+    Fields: CorrectPickPointsFields,
+    toValues: (scoring, current) => (scoring.scoringDefinition === ScoringDefinition.CORRECT_PICK && scoring.settings !== null
+      ? { ...current, pointsPerWin: String(scoring.settings.pointsPerWin) }
+      : current),
+    parse: (values) => {
+      // The shared schema is the server's own check, with the API's bounds.
+      const parsed = CorrectPickSettingsSchema.safeParse({ pointsPerWin: parseNumber(values.pointsPerWin), pickBasis });
+      if (!parsed.success) {
+        return { scoring: null, error: 'Points for a correct pick must be a whole number in range.' };
+      }
+      return {
+        scoring: { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: parsed.data },
+        error: null,
+      };
+    },
+    describe: () => null,
+  };
+}
+
+/**
  * No settings to show or send: golf's total against par takes its unplayed-round score from the
- * template, a composite total's weights are the contest's scoring profile, and a definition that
- * scores no participant (correct picks, squares) has none.
+ * template, a composite total's weights are the contest's scoring profile, and a survivor's correct
+ * picks and a squares box have none.
  */
 const noSettingsUi: ScoringSettingsUi = {
   Fields: null,
@@ -188,7 +226,7 @@ const noSettingsUi: ScoringSettingsUi = {
  * Exhaustive over the definition ids, so a definition added to the shared registry fails the web
  * build until Create contest knows whether it takes settings.
  */
-export const SCORING_SETTINGS_UI: Readonly<Record<ParticipantScoringDefinitionId, ScoringSettingsUi>> = {
+const SCORING_SETTINGS_UI: Readonly<Record<ParticipantScoringDefinitionId, ScoringSettingsUi>> = {
   STROKES_TO_PAR_TOTAL: noSettingsUi,
   FINISH_POSITION_POINTS: finishPositionPointsUi,
   KNOCKOUT_ROUND_POINTS: knockoutRoundPointsUi,
@@ -200,12 +238,20 @@ function isParticipantScoringDefinition(definition: ScoringDefinition): definiti
 }
 
 /**
- * The scoring settings Create contest offers for the chosen template's scoring definition (its
- * `scoring`, from the API), or none before a template is chosen. Pick'em, survivor and squares
- * score by a definition with no settings, so they offer none.
+ * The scoring settings Create and Edit contest offer for a setup's scoring (the chosen
+ * template's or the contest's, from the API), or none before a template is chosen. A pick'em
+ * offers its points for a correct pick; survivor and squares score by a definition with no
+ * settings, so they offer none.
  */
-export function scoringSettingsUiFor(definition: ScoringDefinition | null): ScoringSettingsUi {
-  return definition !== null && isParticipantScoringDefinition(definition)
-    ? SCORING_SETTINGS_UI[definition]
+export function scoringSettingsUiFor(scoring: ContestScoring | null): ScoringSettingsUi {
+  if (scoring === null) {
+    return noSettingsUi;
+  }
+  // A pick'em's correct picks carry settings; a survivor's carry none (the API's `scoring`).
+  if (scoring.scoringDefinition === ScoringDefinition.CORRECT_PICK && scoring.settings !== null) {
+    return correctPickUi(scoring.settings.pickBasis);
+  }
+  return isParticipantScoringDefinition(scoring.scoringDefinition)
+    ? SCORING_SETTINGS_UI[scoring.scoringDefinition]
     : noSettingsUi;
 }

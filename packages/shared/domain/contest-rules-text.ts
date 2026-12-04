@@ -5,7 +5,7 @@
 
 import { enumLabel } from '../display-strings/display-strings';
 import { SURVIVOR_LIVES_DEFAULT, type ContestRules } from './contest-rules';
-import { contestPickBasis, type ContestScoring, type KnockoutRoundPointsSettings } from './contest-scoring';
+import { isPickEmScoring, type ContestScoring, type CorrectPickSettings, type KnockoutRoundPointsSettings } from './contest-scoring';
 import { isPredictionContestType } from './contest-validity';
 import { GamePickBasis, PickEmMode, ContestType } from './enums';
 import type { SportNoun } from './sports';
@@ -108,17 +108,32 @@ export function describePickEmMode(mode: PickEmMode) {
 }
 
 /**
- * A pick'em contest's rules: the winner of every game, or the team that covers when its scoring's
- * pick basis is against the spread (#720, #2018).
+ * What a pick'em's correct pick scores (#2452): its points, times the pick's confidence in a
+ * confidence pool.
  */
-function describePickEmRules(mode: PickEmMode, pickBasis: GamePickBasis) {
-  if (pickBasis === GamePickBasis.STRAIGHT_UP) {
-    return describePickEmMode(mode);
+function describeCorrectPickPoints(mode: PickEmMode, pointsPerWin: number) {
+  if (mode === PickEmMode.CONFIDENCE) {
+    return pointsPerWin === 1
+      ? 'A correct pick scores its confidence rank in points.'
+      : `A correct pick scores ${pointsPerWin} points times its confidence rank.`;
+  }
+  return `A correct pick scores ${pointsPerWin} ${pointsPerWin === 1 ? 'point' : 'points'}.`;
+}
+
+/**
+ * A pick'em contest's rules: the winner of every game, or the team that covers when its scoring's
+ * pick basis is against the spread (#720, #2018), and what a correct pick scores when its
+ * settings are known (#2452).
+ */
+function describePickEmRules(mode: PickEmMode, settings: CorrectPickSettings | null) {
+  const points = settings === null ? '' : ` ${describeCorrectPickPoints(mode, settings.pointsPerWin)}`;
+  if ((settings?.pickBasis ?? GamePickBasis.STRAIGHT_UP) === GamePickBasis.STRAIGHT_UP) {
+    return `${describePickEmMode(mode)}${points}`;
   }
   const pick = 'Pick the team that covers the spread in every game';
   return mode === PickEmMode.CONFIDENCE
-    ? `${pick}, then rank each week’s picks by confidence. A game that lands exactly on the spread scores nothing.`
-    : `${pick}. A game that lands exactly on the spread scores nothing.`;
+    ? `${pick}, then rank each week’s picks by confidence. A game that lands exactly on the spread scores nothing.${points}`
+    : `${pick}. A game that lands exactly on the spread scores nothing.${points}`;
 }
 
 /**
@@ -156,8 +171,8 @@ export function describeBracketRules() {
  * `tierCount` is the event's; an event with no tiers yet still reads sensibly. `participant` is
  * what the event's sport calls a competitor. `salaryCap` is the event's too, named in a budget
  * sentence when it is known. `scoring` is the contest's or its template's: a pick'em's picks name
- * the team that covers where its pick basis is against the spread (#2018); null before a setup has
- * one, when a pick'em reads straight up.
+ * the team that covers where its pick basis is against the spread (#2018), and say what a correct
+ * pick scores (#2452); null before a setup has one, when a pick'em reads straight up.
  */
 export function formatContestRules(
   configuration: ContestRules,
@@ -176,7 +191,7 @@ export function formatContestRules(
     case ContestType.CLUTCH_CARD:
       return formatClutchCardRules(configuration, tierCount);
     case ContestType.PICK_EM:
-      return describePickEmRules(configuration.mode, scoring === null ? GamePickBasis.STRAIGHT_UP : contestPickBasis(scoring));
+      return describePickEmRules(configuration.mode, scoring !== null && isPickEmScoring(scoring) ? scoring.settings : null);
     case ContestType.BRACKET:
       return describeBracketRules();
     case ContestType.SURVIVOR:

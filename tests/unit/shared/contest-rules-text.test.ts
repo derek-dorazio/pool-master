@@ -47,18 +47,23 @@ describe('formatContestRules — the other contest types', () => {
     expect(formatContestRules(draw, 0, golfer, null, null)).toBe('The draw deals each entry 3 golfers at random. Every score counts.');
   });
 
-  it('reads pick\'em against the spread straight up and by confidence from its scoring\'s pick basis, and a confidence pool without the spread', () => {
-    const pickEm = (mode: PickEmMode, pickBasis: GamePickBasis) => formatContestRules(
-      rules({ contestType: ContestType.PICK_EM, mode }),
-      0,
-      golfer,
-      null,
-      { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 1, pickBasis } },
-    );
+  const pickEm = (mode: PickEmMode, pickBasis: GamePickBasis, pointsPerWin = 1) => formatContestRules(
+    rules({ contestType: ContestType.PICK_EM, mode }),
+    0,
+    golfer,
+    null,
+    { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin, pickBasis } },
+  );
 
-    expect(pickEm(PickEmMode.STRAIGHT_UP, GamePickBasis.AGAINST_THE_SPREAD)).toBe('Pick the team that covers the spread in every game. A game that lands exactly on the spread scores nothing.');
-    expect(pickEm(PickEmMode.CONFIDENCE, GamePickBasis.AGAINST_THE_SPREAD)).toBe('Pick the team that covers the spread in every game, then rank each week’s picks by confidence. A game that lands exactly on the spread scores nothing.');
-    expect(pickEm(PickEmMode.CONFIDENCE, GamePickBasis.STRAIGHT_UP)).toBe('Pick the winner of every game, then rank each week’s picks by confidence.');
+  it('reads pick\'em against the spread straight up and by confidence from its scoring\'s pick basis, and a confidence pool without the spread', () => {
+    expect(pickEm(PickEmMode.STRAIGHT_UP, GamePickBasis.AGAINST_THE_SPREAD)).toBe('Pick the team that covers the spread in every game. A game that lands exactly on the spread scores nothing. A correct pick scores 1 point.');
+    expect(pickEm(PickEmMode.CONFIDENCE, GamePickBasis.AGAINST_THE_SPREAD)).toBe('Pick the team that covers the spread in every game, then rank each week’s picks by confidence. A game that lands exactly on the spread scores nothing. A correct pick scores its confidence rank in points.');
+    expect(pickEm(PickEmMode.CONFIDENCE, GamePickBasis.STRAIGHT_UP)).toBe('Pick the winner of every game, then rank each week’s picks by confidence. A correct pick scores its confidence rank in points.');
+  });
+
+  it('reads a pick\'em\'s stored points for a correct pick, times the confidence rank in a confidence pool', () => {
+    expect(pickEm(PickEmMode.STRAIGHT_UP, GamePickBasis.STRAIGHT_UP, 3)).toBe('Pick the winner of every game. A correct pick scores 3 points.');
+    expect(pickEm(PickEmMode.CONFIDENCE, GamePickBasis.STRAIGHT_UP, 2)).toBe('Pick the winner of every game, then rank each week’s picks by confidence. A correct pick scores 2 points times its confidence rank.');
   });
 
   it('reads a pick\'em with no scoring yet as picking every game\'s winner', () => {
