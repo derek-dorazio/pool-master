@@ -353,6 +353,7 @@ export const ContestManagementDetailDtoSchema = z.object({
   id: z.string().describe('Contest identifier.'),
   leagueId: z.string().describe('League that owns the contest.'),
   sportEvents: z.array(ContestManagementSportEventDtoSchema).min(1).describe('The events the contest covers, in sequence order (#713), each with its inherited tiers.'),
+  picksByTier: z.boolean().describe('Whether its entries pick by tier (#2054): a tiered contest or a Clutch Card, whose tiers sportEvents carry. False for any other contest type.'),
   name: z.string().describe('Contest display name.'),
   status: z.enum([
     ContestStatus.DRAFT,

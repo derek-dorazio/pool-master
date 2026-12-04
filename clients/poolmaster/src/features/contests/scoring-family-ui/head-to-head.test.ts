@@ -8,7 +8,7 @@ import type {
   SportEventRoundMatchDto,
   SportEventParticipantDto,
 } from '@/lib/api';
-import { getScoringFamilyUi } from './registry';
+import { getLeaderboardUi } from './registry';
 import { formatKnockoutStatus, headToHeadUi } from './head-to-head';
 import type { LeaderboardContext } from './types';
 import { TOURNAMENT_ROUND_SLOTS } from '../test/round-slots';
@@ -134,7 +134,7 @@ const vermontOutInRoundOfThirtyTwo = [
 describe('head-to-head leaderboard', () => {
   it('is the entry basketball resolves to through its sport league scoring family', () => {
     expect(basketball.scoringFamily).toBe(ScoringFamily.HEAD_TO_HEAD);
-    expect(getScoringFamilyUi(basketball)).toBe(headToHeadUi);
+    expect(getLeaderboardUi('KNOCKOUT_ROUND_POINTS', basketball)).toBe(headToHeadUi);
   });
 
   it('heads Wins and Status after the total, and an Upset column only when the contest has the bonus on, earned or not', () => {

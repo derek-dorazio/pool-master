@@ -1,0 +1,3510 @@
+{
+  "schemaVersion": 1,
+  "scope": {
+    "sport": "BASEBALL",
+    "season": 2026,
+    "sportLeagues": [
+      "MLB"
+    ],
+    "participantType": "TEAM",
+    "scoringFamily": "HEAD_TO_HEAD",
+    "contents": [
+      "SCHEDULE",
+      "PLAYERS",
+      "FIELDS",
+      "BRACKET",
+      "RESULTS",
+      "BOX_SCORES"
+    ]
+  },
+  "testData": true,
+  "provenance": {
+    "gatheredAt": "2026-12-04",
+    "gatheredBy": "load-sport-data, the 2026 MLB postseason as played (the Milwaukee Brewers beat the Tampa Bay Rays 4-1 in the World Series): seeds and each club's regular-season record from Wikipedia's 2026 MLB postseason page; every game of every series, its first pitch, home side and score, from MLB's Stats API postseason series feed (leaving out the ALCS Game 4 it lists as postponed, played the next day), which agrees with Wikipedia's bracket on every series result. A series is one match, its score the games each side won, carrying every Game; Game 1's first pitch is the match's. Each league's seeds run 1 to 6, the top two on byes into the Division Series. Ranking is regular-season wins; odds to win are made up. Box scores (#2031) for the League Championship Series and the World Series: each player's total bases, runs, RBI, walks and stolen bases from the MLB Stats API, cross-checked player by player against ESPN's box scores on runs, RBI and walks, and on each side's total bases and stolen bases, which agree in every game; each side's runs add up to its score. Only a player with a counted stat has a line, a pinch runner who scored included. A player's country is his birth country from the MLB Stats API club rosters. Feed ids: each club's and box-score player's BALLDONTLIE id, read from the BALLDONTLIE MLB games and players endpoints on 2026-12-04 and matched by name.",
+    "sources": [
+      {
+        "name": "MLB Stats API, 2026 postseason series",
+        "url": "https://statsapi.mlb.com/api/v1/schedule/postseason/series?season=2026&sportId=1"
+      },
+      {
+        "name": "2026 Major League Baseball postseason (Wikipedia)",
+        "url": "https://en.wikipedia.org/wiki/2026_Major_League_Baseball_postseason"
+      },
+      {
+        "name": "BALLDONTLIE MLB postseason games, 2026",
+        "url": "https://api.balldontlie.io/mlb/v1/games?seasons[]=2026&postseason=true"
+      },
+      {
+        "name": "BALLDONTLIE MLB players",
+        "url": "https://api.balldontlie.io/mlb/v1/players"
+      },
+      {
+        "name": "MLB Stats API, ALCS Game 1 box score",
+        "url": "https://statsapi.mlb.com/api/v1/game/849820/boxscore"
+      },
+      {
+        "name": "ESPN MLB, ALCS Game 1 box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=401908023"
+      },
+      {
+        "name": "MLB Stats API, ALCS Game 2 box score",
+        "url": "https://statsapi.mlb.com/api/v1/game/849813/boxscore"
+      },
+      {
+        "name": "ESPN MLB, ALCS Game 2 box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=401908024"
+      },
+      {
+        "name": "MLB Stats API, ALCS Game 3 box score",
+        "url": "https://statsapi.mlb.com/api/v1/game/849818/boxscore"
+      },
+      {
+        "name": "ESPN MLB, ALCS Game 3 box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=401908025"
+      },
+      {
+        "name": "MLB Stats API, ALCS Game 4 box score",
+        "url": "https://statsapi.mlb.com/api/v1/game/849816/boxscore"
+      },
+      {
+        "name": "ESPN MLB, ALCS Game 4 box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=401908027"
+      },
+      {
+        "name": "MLB Stats API, ALCS Game 5 box score",
+        "url": "https://statsapi.mlb.com/api/v1/game/849817/boxscore"
+      },
+      {
+        "name": "ESPN MLB, ALCS Game 5 box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=401930515"
+      },
+      {
+        "name": "MLB Stats API, ALCS Game 6 box score",
+        "url": "https://statsapi.mlb.com/api/v1/game/849815/boxscore"
+      },
+      {
+        "name": "ESPN MLB, ALCS Game 6 box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=401908028"
+      },
+      {
+        "name": "MLB Stats API, NLCS Game 1 box score",
+        "url": "https://statsapi.mlb.com/api/v1/game/849809/boxscore"
+      },
+      {
+        "name": "ESPN MLB, NLCS Game 1 box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=401908030"
+      },
+      {
+        "name": "MLB Stats API, NLCS Game 2 box score",
+        "url": "https://statsapi.mlb.com/api/v1/game/849812/boxscore"
+      },
+      {
+        "name": "ESPN MLB, NLCS Game 2 box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=401908031"
+      },
+      {
+        "name": "MLB Stats API, NLCS Game 3 box score",
+        "url": "https://statsapi.mlb.com/api/v1/game/849811/boxscore"
+      },
+      {
+        "name": "ESPN MLB, NLCS Game 3 box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=401908032"
+      },
+      {
+        "name": "MLB Stats API, NLCS Game 4 box score",
+        "url": "https://statsapi.mlb.com/api/v1/game/849810/boxscore"
+      },
+      {
+        "name": "ESPN MLB, NLCS Game 4 box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=401908033"
+      },
+      {
+        "name": "MLB Stats API, Dodgers League Championship Series roster with 2026 hitting",
+        "url": "https://statsapi.mlb.com/api/v1/teams/119/roster?rosterType=active&date=2026-10-11&hydrate=person(stats(type=season,season=2026,group=hitting))"
+      },
+      {
+        "name": "MLB Stats API, Brewers League Championship Series roster with 2026 hitting",
+        "url": "https://statsapi.mlb.com/api/v1/teams/158/roster?rosterType=active&date=2026-10-11&hydrate=person(stats(type=season,season=2026,group=hitting))"
+      },
+      {
+        "name": "MLB Stats API, Guardians League Championship Series roster with 2026 hitting",
+        "url": "https://statsapi.mlb.com/api/v1/teams/114/roster?rosterType=active&date=2026-10-12&hydrate=person(stats(type=season,season=2026,group=hitting))"
+      },
+      {
+        "name": "MLB Stats API, Rays League Championship Series roster with 2026 hitting",
+        "url": "https://statsapi.mlb.com/api/v1/teams/139/roster?rosterType=active&date=2026-10-12&hydrate=person(stats(type=season,season=2026,group=hitting))"
+      },
+      {
+        "name": "MLB Stats API, World Series Game 1 box score",
+        "url": "https://statsapi.mlb.com/api/v1/game/849805/boxscore"
+      },
+      {
+        "name": "ESPN MLB, World Series Game 1 box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=401908042"
+      },
+      {
+        "name": "MLB Stats API, World Series Game 2 box score",
+        "url": "https://statsapi.mlb.com/api/v1/game/849802/boxscore"
+      },
+      {
+        "name": "ESPN MLB, World Series Game 2 box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=401908043"
+      },
+      {
+        "name": "MLB Stats API, World Series Game 3 box score",
+        "url": "https://statsapi.mlb.com/api/v1/game/849804/boxscore"
+      },
+      {
+        "name": "ESPN MLB, World Series Game 3 box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=401908044"
+      },
+      {
+        "name": "MLB Stats API, World Series Game 4 box score",
+        "url": "https://statsapi.mlb.com/api/v1/game/849803/boxscore"
+      },
+      {
+        "name": "ESPN MLB, World Series Game 4 box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=401908045"
+      },
+      {
+        "name": "MLB Stats API, World Series Game 5 box score",
+        "url": "https://statsapi.mlb.com/api/v1/game/849799/boxscore"
+      },
+      {
+        "name": "ESPN MLB, World Series Game 5 box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=401908046"
+      }
+    ]
+  },
+  "sportLeagues": [
+    {
+      "name": "MLB",
+      "players": [
+        {
+          "key": "mlb-milwaukee-brewers",
+          "feedIds": {
+            "BALLDONTLIE": "16"
+          },
+          "name": "Milwaukee Brewers",
+          "countryCode": "US",
+          "conference": "NL",
+          "ranking": 1
+        },
+        {
+          "key": "mlb-los-angeles-dodgers",
+          "feedIds": {
+            "BALLDONTLIE": "14"
+          },
+          "name": "Los Angeles Dodgers",
+          "countryCode": "US",
+          "conference": "NL",
+          "ranking": 2
+        },
+        {
+          "key": "mlb-tampa-bay-rays",
+          "feedIds": {
+            "BALLDONTLIE": "27"
+          },
+          "name": "Tampa Bay Rays",
+          "countryCode": "US",
+          "conference": "AL",
+          "ranking": 3
+        },
+        {
+          "key": "mlb-atlanta-braves",
+          "feedIds": {
+            "BALLDONTLIE": "2"
+          },
+          "name": "Atlanta Braves",
+          "countryCode": "US",
+          "conference": "NL",
+          "ranking": 4
+        },
+        {
+          "key": "mlb-new-york-yankees",
+          "feedIds": {
+            "BALLDONTLIE": "19"
+          },
+          "name": "New York Yankees",
+          "countryCode": "US",
+          "conference": "AL",
+          "ranking": 5
+        },
+        {
+          "key": "mlb-san-diego-padres",
+          "feedIds": {
+            "BALLDONTLIE": "23"
+          },
+          "name": "San Diego Padres",
+          "countryCode": "US",
+          "conference": "NL",
+          "ranking": 6
+        },
+        {
+          "key": "mlb-chicago-cubs",
+          "feedIds": {
+            "BALLDONTLIE": "5"
+          },
+          "name": "Chicago Cubs",
+          "countryCode": "US",
+          "conference": "NL",
+          "ranking": 7
+        },
+        {
+          "key": "mlb-philadelphia-phillies",
+          "feedIds": {
+            "BALLDONTLIE": "21"
+          },
+          "name": "Philadelphia Phillies",
+          "countryCode": "US",
+          "conference": "NL",
+          "ranking": 8
+        },
+        {
+          "key": "mlb-boston-red-sox",
+          "feedIds": {
+            "BALLDONTLIE": "4"
+          },
+          "name": "Boston Red Sox",
+          "countryCode": "US",
+          "conference": "AL",
+          "ranking": 9
+        },
+        {
+          "key": "mlb-cleveland-guardians",
+          "feedIds": {
+            "BALLDONTLIE": "8"
+          },
+          "name": "Cleveland Guardians",
+          "countryCode": "US",
+          "conference": "AL",
+          "ranking": 10
+        },
+        {
+          "key": "mlb-chicago-white-sox",
+          "feedIds": {
+            "BALLDONTLIE": "6"
+          },
+          "name": "Chicago White Sox",
+          "countryCode": "US",
+          "conference": "AL",
+          "ranking": 11
+        },
+        {
+          "key": "mlb-houston-astros",
+          "feedIds": {
+            "BALLDONTLIE": "11"
+          },
+          "name": "Houston Astros",
+          "countryCode": "US",
+          "conference": "AL",
+          "ranking": 12
+        }
+      ],
+      "rosterPlayers": [
+        {
+          "key": "mlb-andrew-vaughn",
+          "feedIds": {
+            "BALLDONTLIE": "775"
+          },
+          "name": "Andrew Vaughn",
+          "countryCode": "US",
+          "team": "mlb-milwaukee-brewers"
+        },
+        {
+          "key": "mlb-andy-pages",
+          "feedIds": {
+            "BALLDONTLIE": "176"
+          },
+          "name": "Andy Pages",
+          "countryCode": "CU",
+          "team": "mlb-los-angeles-dodgers"
+        },
+        {
+          "key": "mlb-angel-martinez",
+          "feedIds": {
+            "BALLDONTLIE": "1018"
+          },
+          "name": "Angel Martínez",
+          "countryCode": "DO",
+          "team": "mlb-cleveland-guardians"
+        },
+        {
+          "key": "mlb-ben-williamson",
+          "feedIds": {
+            "BALLDONTLIE": "557124"
+          },
+          "name": "Ben Williamson",
+          "countryCode": "US",
+          "team": "mlb-tampa-bay-rays"
+        },
+        {
+          "key": "mlb-brayan-rocchio",
+          "feedIds": {
+            "BALLDONTLIE": "970"
+          },
+          "name": "Brayan Rocchio",
+          "countryCode": "VE",
+          "team": "mlb-cleveland-guardians"
+        },
+        {
+          "key": "mlb-brice-turang",
+          "feedIds": {
+            "BALLDONTLIE": "266"
+          },
+          "name": "Brice Turang",
+          "countryCode": "US",
+          "team": "mlb-milwaukee-brewers"
+        },
+        {
+          "key": "mlb-cedric-mullins",
+          "feedIds": {
+            "BALLDONTLIE": "932"
+          },
+          "name": "Cedric Mullins",
+          "countryCode": "US",
+          "team": "mlb-tampa-bay-rays"
+        },
+        {
+          "key": "mlb-chandler-simpson",
+          "feedIds": {
+            "BALLDONTLIE": "653217"
+          },
+          "name": "Chandler Simpson",
+          "countryCode": "US",
+          "team": "mlb-tampa-bay-rays"
+        },
+        {
+          "key": "mlb-chase-delauter",
+          "feedIds": {
+            "BALLDONTLIE": "3781026"
+          },
+          "name": "Chase DeLauter",
+          "countryCode": "US",
+          "team": "mlb-cleveland-guardians"
+        },
+        {
+          "key": "mlb-christian-yelich",
+          "feedIds": {
+            "BALLDONTLIE": "1956"
+          },
+          "name": "Christian Yelich",
+          "countryCode": "US",
+          "team": "mlb-milwaukee-brewers"
+        },
+        {
+          "key": "mlb-cooper-pratt",
+          "feedIds": {
+            "BALLDONTLIE": "4838818"
+          },
+          "name": "Cooper Pratt",
+          "countryCode": "US",
+          "team": "mlb-milwaukee-brewers"
+        },
+        {
+          "key": "mlb-david-hamilton",
+          "feedIds": {
+            "BALLDONTLIE": "448"
+          },
+          "name": "David Hamilton",
+          "countryCode": "US",
+          "team": "mlb-milwaukee-brewers"
+        },
+        {
+          "key": "mlb-freddie-freeman",
+          "feedIds": {
+            "BALLDONTLIE": "130"
+          },
+          "name": "Freddie Freeman",
+          "countryCode": "US",
+          "team": "mlb-los-angeles-dodgers"
+        },
+        {
+          "key": "mlb-garrett-mitchell",
+          "feedIds": {
+            "BALLDONTLIE": "318"
+          },
+          "name": "Garrett Mitchell",
+          "countryCode": "US",
+          "team": "mlb-milwaukee-brewers"
+        },
+        {
+          "key": "mlb-jackson-chourio",
+          "feedIds": {
+            "BALLDONTLIE": "274"
+          },
+          "name": "Jackson Chourio",
+          "countryCode": "VE",
+          "team": "mlb-milwaukee-brewers"
+        },
+        {
+          "key": "mlb-jake-bauers",
+          "feedIds": {
+            "BALLDONTLIE": "207"
+          },
+          "name": "Jake Bauers",
+          "countryCode": "US",
+          "team": "mlb-milwaukee-brewers"
+        },
+        {
+          "key": "mlb-jo-adell",
+          "feedIds": {
+            "BALLDONTLIE": "1501"
+          },
+          "name": "Jo Adell",
+          "countryCode": "US",
+          "team": "mlb-cleveland-guardians"
+        },
+        {
+          "key": "mlb-joey-ortiz",
+          "feedIds": {
+            "BALLDONTLIE": "260"
+          },
+          "name": "Joey Ortiz",
+          "countryCode": "US",
+          "team": "mlb-milwaukee-brewers"
+        },
+        {
+          "key": "mlb-jonathan-aranda",
+          "feedIds": {
+            "BALLDONTLIE": "58"
+          },
+          "name": "Jonathan Aranda",
+          "countryCode": "MX",
+          "team": "mlb-tampa-bay-rays"
+        },
+        {
+          "key": "mlb-jonny-deluca",
+          "feedIds": {
+            "BALLDONTLIE": "182"
+          },
+          "name": "Jonny DeLuca",
+          "countryCode": "US",
+          "team": "mlb-tampa-bay-rays"
+        },
+        {
+          "key": "mlb-jorge-mateo",
+          "feedIds": {
+            "BALLDONTLIE": "1311"
+          },
+          "name": "Jorge Mateo",
+          "countryCode": "DO",
+          "team": "mlb-tampa-bay-rays"
+        },
+        {
+          "key": "mlb-jose-ramirez",
+          "feedIds": {
+            "BALLDONTLIE": "965"
+          },
+          "name": "José Ramírez",
+          "countryCode": "DO",
+          "team": "mlb-cleveland-guardians"
+        },
+        {
+          "key": "mlb-josue-de-paula",
+          "feedIds": {
+            "BALLDONTLIE": "4839213"
+          },
+          "name": "Josue De Paula",
+          "countryCode": "US",
+          "team": "mlb-los-angeles-dodgers"
+        },
+        {
+          "key": "mlb-junior-caminero",
+          "feedIds": {
+            "BALLDONTLIE": "88"
+          },
+          "name": "Junior Caminero",
+          "countryCode": "DO",
+          "team": "mlb-tampa-bay-rays"
+        },
+        {
+          "key": "mlb-kyle-tucker",
+          "feedIds": {
+            "BALLDONTLIE": "678"
+          },
+          "name": "Kyle Tucker",
+          "countryCode": "US",
+          "team": "mlb-los-angeles-dodgers"
+        },
+        {
+          "key": "mlb-liam-hicks",
+          "feedIds": {
+            "BALLDONTLIE": "12163"
+          },
+          "name": "Liam Hicks",
+          "countryCode": "CA",
+          "team": "mlb-tampa-bay-rays"
+        },
+        {
+          "key": "mlb-luis-lara",
+          "feedIds": {
+            "BALLDONTLIE": "4838816"
+          },
+          "name": "Luis Lara",
+          "countryCode": "VE",
+          "team": "mlb-milwaukee-brewers"
+        },
+        {
+          "key": "mlb-max-muncy",
+          "feedIds": {
+            "BALLDONTLIE": "142"
+          },
+          "name": "Max Muncy",
+          "countryCode": "US",
+          "team": "mlb-los-angeles-dodgers"
+        },
+        {
+          "key": "mlb-miguel-rojas",
+          "feedIds": {
+            "BALLDONTLIE": "156"
+          },
+          "name": "Miguel Rojas",
+          "countryCode": "VE",
+          "team": "mlb-los-angeles-dodgers"
+        },
+        {
+          "key": "mlb-mookie-betts",
+          "feedIds": {
+            "BALLDONTLIE": "118"
+          },
+          "name": "Mookie Betts",
+          "countryCode": "US",
+          "team": "mlb-los-angeles-dodgers"
+        },
+        {
+          "key": "mlb-nathaniel-lowe",
+          "feedIds": {
+            "BALLDONTLIE": "195"
+          },
+          "name": "Nathaniel Lowe",
+          "countryCode": "US",
+          "team": "mlb-cleveland-guardians"
+        },
+        {
+          "key": "mlb-nick-fortes",
+          "feedIds": {
+            "BALLDONTLIE": "428"
+          },
+          "name": "Nick Fortes",
+          "countryCode": "US",
+          "team": "mlb-tampa-bay-rays"
+        },
+        {
+          "key": "mlb-patrick-bailey",
+          "feedIds": {
+            "BALLDONTLIE": "977"
+          },
+          "name": "Patrick Bailey",
+          "countryCode": "US",
+          "team": "mlb-cleveland-guardians"
+        },
+        {
+          "key": "mlb-petey-halpin",
+          "feedIds": {
+            "BALLDONTLIE": "3576277"
+          },
+          "name": "Petey Halpin",
+          "countryCode": "US",
+          "team": "mlb-cleveland-guardians"
+        },
+        {
+          "key": "mlb-richie-palacios",
+          "feedIds": {
+            "BALLDONTLIE": "129"
+          },
+          "name": "Richie Palacios",
+          "countryCode": "US",
+          "team": "mlb-tampa-bay-rays"
+        },
+        {
+          "key": "mlb-ryan-vilade",
+          "feedIds": {
+            "BALLDONTLIE": "364"
+          },
+          "name": "Ryan Vilade",
+          "countryCode": "US",
+          "team": "mlb-tampa-bay-rays"
+        },
+        {
+          "key": "mlb-sal-frelick",
+          "feedIds": {
+            "BALLDONTLIE": "297"
+          },
+          "name": "Sal Frelick",
+          "countryCode": "US",
+          "team": "mlb-milwaukee-brewers"
+        },
+        {
+          "key": "mlb-shohei-ohtani",
+          "feedIds": {
+            "BALLDONTLIE": "208"
+          },
+          "name": "Shohei Ohtani",
+          "countryCode": "JP",
+          "team": "mlb-los-angeles-dodgers"
+        },
+        {
+          "key": "mlb-steven-kwan",
+          "feedIds": {
+            "BALLDONTLIE": "1007"
+          },
+          "name": "Steven Kwan",
+          "countryCode": "US",
+          "team": "mlb-cleveland-guardians"
+        },
+        {
+          "key": "mlb-taylor-walls",
+          "feedIds": {
+            "BALLDONTLIE": "161"
+          },
+          "name": "Taylor Walls",
+          "countryCode": "US",
+          "team": "mlb-tampa-bay-rays"
+        },
+        {
+          "key": "mlb-teoscar-hernandez",
+          "feedIds": {
+            "BALLDONTLIE": "1098"
+          },
+          "name": "Teoscar Hernández",
+          "countryCode": "DO",
+          "team": "mlb-los-angeles-dodgers"
+        },
+        {
+          "key": "mlb-tommy-edman",
+          "feedIds": {
+            "BALLDONTLIE": "160"
+          },
+          "name": "Tommy Edman",
+          "countryCode": "US",
+          "team": "mlb-los-angeles-dodgers"
+        },
+        {
+          "key": "mlb-travis-bazzana",
+          "feedIds": {
+            "BALLDONTLIE": "4839339"
+          },
+          "name": "Travis Bazzana",
+          "countryCode": "AU",
+          "team": "mlb-cleveland-guardians"
+        },
+        {
+          "key": "mlb-victor-mesa-jr",
+          "feedIds": {
+            "BALLDONTLIE": "573"
+          },
+          "name": "Victor Mesa Jr.",
+          "countryCode": "CU",
+          "team": "mlb-tampa-bay-rays"
+        },
+        {
+          "key": "mlb-will-smith",
+          "feedIds": {
+            "BALLDONTLIE": "103"
+          },
+          "name": "Will Smith",
+          "countryCode": "US",
+          "team": "mlb-los-angeles-dodgers"
+        },
+        {
+          "key": "mlb-william-contreras",
+          "feedIds": {
+            "BALLDONTLIE": "168"
+          },
+          "name": "William Contreras",
+          "countryCode": "VE",
+          "team": "mlb-milwaukee-brewers"
+        },
+        {
+          "key": "mlb-yandy-diaz",
+          "feedIds": {
+            "BALLDONTLIE": "92"
+          },
+          "name": "Yandy Díaz",
+          "countryCode": "CU",
+          "team": "mlb-tampa-bay-rays"
+        }
+      ],
+      "events": [
+        {
+          "key": "mlb-postseason-2026",
+          "roundSlotKeys": [
+            "ROUND_OF_16",
+            "QUARTERFINAL",
+            "SEMIFINAL",
+            "FINAL"
+          ],
+          "name": "MLB Postseason",
+          "startDate": "2026-09-29",
+          "endDate": "2026-10-28",
+          "venue": null,
+          "location": "United States",
+          "rounds": 4,
+          "roundsPar": null,
+          "field": [
+            {
+              "player": "mlb-milwaukee-brewers",
+              "ranking": 1,
+              "seed": 1,
+              "oddsToWin": 8.0
+            },
+            {
+              "player": "mlb-tampa-bay-rays",
+              "ranking": 3,
+              "seed": 1,
+              "oddsToWin": 4.0
+            },
+            {
+              "player": "mlb-los-angeles-dodgers",
+              "ranking": 2,
+              "seed": 2,
+              "oddsToWin": 16.0
+            },
+            {
+              "player": "mlb-cleveland-guardians",
+              "ranking": 10,
+              "seed": 2,
+              "oddsToWin": 6.0
+            },
+            {
+              "player": "mlb-atlanta-braves",
+              "ranking": 4,
+              "seed": 3,
+              "oddsToWin": 22.0
+            },
+            {
+              "player": "mlb-houston-astros",
+              "ranking": 12,
+              "seed": 3,
+              "oddsToWin": 12.0
+            },
+            {
+              "player": "mlb-new-york-yankees",
+              "ranking": 5,
+              "seed": 4,
+              "oddsToWin": 10.0
+            },
+            {
+              "player": "mlb-san-diego-padres",
+              "ranking": 6,
+              "seed": 4,
+              "oddsToWin": 14.0
+            },
+            {
+              "player": "mlb-chicago-cubs",
+              "ranking": 7,
+              "seed": 5,
+              "oddsToWin": 20.0
+            },
+            {
+              "player": "mlb-boston-red-sox",
+              "ranking": 9,
+              "seed": 5,
+              "oddsToWin": 18.0
+            },
+            {
+              "player": "mlb-philadelphia-phillies",
+              "ranking": 8,
+              "seed": 6,
+              "oddsToWin": 24.0
+            },
+            {
+              "player": "mlb-chicago-white-sox",
+              "ranking": 11,
+              "seed": 6,
+              "oddsToWin": 26.0
+            }
+          ],
+          "matches": [
+            {
+              "matchNumber": 1,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "mlb-chicago-white-sox",
+                  "homeAway": "AWAY"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "mlb-houston-astros",
+                  "homeAway": "HOME"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-09-29T21:00:00Z",
+              "advancesTo": {
+                "roundNumber": 2,
+                "matchNumber": 1,
+                "sideNumber": 1
+              },
+              "seedGroup": "AL",
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-09-29T21:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 6,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-09-30T21:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 7,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 2,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "mlb-boston-red-sox",
+                  "homeAway": "AWAY"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "mlb-new-york-yankees",
+                  "homeAway": "HOME"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-09-30T00:00:00Z",
+              "advancesTo": {
+                "roundNumber": 2,
+                "matchNumber": 2,
+                "sideNumber": 1
+              },
+              "seedGroup": "AL",
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 2
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-09-30T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 9,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-10-01T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 9,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 3,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "mlb-philadelphia-phillies",
+                  "homeAway": "AWAY"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "mlb-atlanta-braves",
+                  "homeAway": "HOME"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-09-29T18:00:00Z",
+              "advancesTo": {
+                "roundNumber": 2,
+                "matchNumber": 4,
+                "sideNumber": 1
+              },
+              "seedGroup": "NL",
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 1
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 2
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-09-29T18:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 5,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-09-30T18:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 4,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-10-02T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 6,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 4,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "mlb-chicago-cubs",
+                  "homeAway": "AWAY"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "mlb-san-diego-padres",
+                  "homeAway": "HOME"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-09-30T02:00:00Z",
+              "advancesTo": {
+                "roundNumber": 2,
+                "matchNumber": 3,
+                "sideNumber": 1
+              },
+              "seedGroup": "NL",
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 2
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-09-30T02:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 8,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-10-01T02:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 4,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 1,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": null,
+                  "homeAway": "AWAY"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "mlb-cleveland-guardians",
+                  "homeAway": "HOME"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-10-03T17:00:00Z",
+              "advancesTo": {
+                "roundNumber": 3,
+                "matchNumber": 1,
+                "sideNumber": 1
+              },
+              "seedGroup": "AL",
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 3
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-10-03T17:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-10-05T21:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 4,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-10-07T20:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 9,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 4,
+                  "scheduledAt": "2026-10-09T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 5,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 9,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 5,
+                  "scheduledAt": "2026-10-11T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 2,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": null,
+                  "homeAway": "AWAY"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "mlb-tampa-bay-rays",
+                  "homeAway": "HOME"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-10-03T22:30:00Z",
+              "advancesTo": {
+                "roundNumber": 3,
+                "matchNumber": 1,
+                "sideNumber": 2
+              },
+              "seedGroup": "AL",
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 3
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-10-03T22:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-10-06T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 5,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-10-08T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 4,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 3,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": null,
+                  "homeAway": "AWAY"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "mlb-milwaukee-brewers",
+                  "homeAway": "HOME"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-10-04T00:30:00Z",
+              "advancesTo": {
+                "roundNumber": 3,
+                "matchNumber": 2,
+                "sideNumber": 2
+              },
+              "seedGroup": "NL",
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 1
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 3
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-10-04T00:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-10-04T20:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 4,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-10-07T01:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 4,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 4,
+                  "scheduledAt": "2026-10-08T02:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 4,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": null,
+                  "homeAway": "AWAY"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "mlb-los-angeles-dodgers",
+                  "homeAway": "HOME"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-10-03T20:00:00Z",
+              "advancesTo": {
+                "roundNumber": 3,
+                "matchNumber": 2,
+                "sideNumber": 1
+              },
+              "seedGroup": "NL",
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 1
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 3
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-10-03T20:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 5,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-10-05T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-10-06T22:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 4,
+                  "scheduledAt": "2026-10-07T22:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 4,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 1,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": null,
+                  "homeAway": "AWAY"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": null,
+                  "homeAway": "HOME"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-10-13T00:00:00Z",
+              "advancesTo": {
+                "roundNumber": 4,
+                "matchNumber": 1,
+                "sideNumber": 2
+              },
+              "seedGroup": "AL",
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 4
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-10-13T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 7,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-10-14T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-10-15T17:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 4,
+                  "scheduledAt": "2026-10-18T00:08:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 7,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 5,
+                  "scheduledAt": "2026-10-18T21:08:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 6,
+                  "scheduledAt": "2026-10-20T00:08:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 7,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 2,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": null,
+                  "homeAway": "AWAY"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": null,
+                  "homeAway": "HOME"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-10-12T00:00:00Z",
+              "advancesTo": {
+                "roundNumber": 4,
+                "matchNumber": 1,
+                "sideNumber": 1
+              },
+              "seedGroup": "NL",
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 4
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-10-12T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-10-12T21:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 4,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 7,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-10-15T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 6,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 4,
+                  "scheduledAt": "2026-10-16T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 4,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 6,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 1,
+              "roundNumber": 4,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": null,
+                  "homeAway": "HOME"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": null,
+                  "homeAway": "AWAY"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-10-24T00:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 4
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-10-24T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-10-25T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 5,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 4,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-10-27T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 10,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 4,
+                  "scheduledAt": "2026-10-28T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 4,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 5,
+                  "scheduledAt": "2026-10-29T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 4,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "boxScores": [
+            {
+              "roundNumber": 3,
+              "matchNumber": 1,
+              "gameNumber": 1,
+              "lines": [
+                {
+                  "player": "mlb-angel-martinez",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS": 1
+                  }
+                },
+                {
+                  "player": "mlb-ben-williamson",
+                  "stats": {
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-cedric-mullins",
+                  "stats": {
+                    "TOTAL_BASES": 4,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 1,
+                    "STOLEN_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-chase-delauter",
+                  "stats": {
+                    "TOTAL_BASES": 7,
+                    "RUNS": 3,
+                    "RUNS_BATTED_IN": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-jo-adell",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "RUNS_BATTED_IN": 2
+                  }
+                },
+                {
+                  "player": "mlb-jonny-deluca",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "RUNS_BATTED_IN": 1,
+                    "STOLEN_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-jose-ramirez",
+                  "stats": {
+                    "TOTAL_BASES": 3,
+                    "RUNS": 2,
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-junior-caminero",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-nathaniel-lowe",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "RUNS_BATTED_IN": 2
+                  }
+                },
+                {
+                  "player": "mlb-patrick-bailey",
+                  "stats": {
+                    "TOTAL_BASES": 5,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-ryan-vilade",
+                  "stats": {
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-steven-kwan",
+                  "stats": {
+                    "TOTAL_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-travis-bazzana",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "STOLEN_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-victor-mesa-jr",
+                  "stats": {
+                    "TOTAL_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-yandy-diaz",
+                  "stats": {
+                    "TOTAL_BASES": 3,
+                    "RUNS": 1
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 1,
+              "gameNumber": 2,
+              "lines": [
+                {
+                  "player": "mlb-ben-williamson",
+                  "stats": {
+                    "RUNS": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-chandler-simpson",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS": 1
+                  }
+                },
+                {
+                  "player": "mlb-chase-delauter",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "RUNS_BATTED_IN": 1,
+                    "WALKS": 2
+                  }
+                },
+                {
+                  "player": "mlb-jonny-deluca",
+                  "stats": {
+                    "TOTAL_BASES": 2
+                  }
+                },
+                {
+                  "player": "mlb-jose-ramirez",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "STOLEN_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-junior-caminero",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-liam-hicks",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "RUNS_BATTED_IN": 2
+                  }
+                },
+                {
+                  "player": "mlb-patrick-bailey",
+                  "stats": {
+                    "RUNS": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-petey-halpin",
+                  "stats": {
+                    "TOTAL_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-steven-kwan",
+                  "stats": {
+                    "TOTAL_BASES": 2
+                  }
+                },
+                {
+                  "player": "mlb-taylor-walls",
+                  "stats": {
+                    "TOTAL_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-travis-bazzana",
+                  "stats": {
+                    "TOTAL_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-victor-mesa-jr",
+                  "stats": {
+                    "RUNS": 1
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 1,
+              "gameNumber": 3,
+              "lines": [
+                {
+                  "player": "mlb-brayan-rocchio",
+                  "stats": {
+                    "TOTAL_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-chandler-simpson",
+                  "stats": {
+                    "TOTAL_BASES": 3,
+                    "RUNS_BATTED_IN": 2
+                  }
+                },
+                {
+                  "player": "mlb-jo-adell",
+                  "stats": {
+                    "RUNS": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-jose-ramirez",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "WALKS": 1,
+                    "STOLEN_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-nathaniel-lowe",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-patrick-bailey",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS": 1
+                  }
+                },
+                {
+                  "player": "mlb-petey-halpin",
+                  "stats": {
+                    "TOTAL_BASES": 4,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 2
+                  }
+                },
+                {
+                  "player": "mlb-richie-palacios",
+                  "stats": {
+                    "TOTAL_BASES": 2
+                  }
+                },
+                {
+                  "player": "mlb-victor-mesa-jr",
+                  "stats": {
+                    "RUNS": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-yandy-diaz",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "RUNS": 1
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 1,
+              "gameNumber": 4,
+              "lines": [
+                {
+                  "player": "mlb-angel-martinez",
+                  "stats": {
+                    "TOTAL_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-brayan-rocchio",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-chandler-simpson",
+                  "stats": {
+                    "RUNS_BATTED_IN": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-chase-delauter",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-jo-adell",
+                  "stats": {
+                    "TOTAL_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-jonathan-aranda",
+                  "stats": {
+                    "TOTAL_BASES": 3,
+                    "RUNS": 2,
+                    "RUNS_BATTED_IN": 2,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-jose-ramirez",
+                  "stats": {
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-junior-caminero",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-patrick-bailey",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS": 1
+                  }
+                },
+                {
+                  "player": "mlb-petey-halpin",
+                  "stats": {
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-richie-palacios",
+                  "stats": {
+                    "TOTAL_BASES": 3,
+                    "RUNS": 2,
+                    "STOLEN_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-steven-kwan",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS": 1
+                  }
+                },
+                {
+                  "player": "mlb-taylor-walls",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS": 1,
+                    "STOLEN_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-travis-bazzana",
+                  "stats": {
+                    "TOTAL_BASES": 5,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-victor-mesa-jr",
+                  "stats": {
+                    "TOTAL_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-yandy-diaz",
+                  "stats": {
+                    "TOTAL_BASES": 6,
+                    "RUNS": 2,
+                    "RUNS_BATTED_IN": 2
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 1,
+              "gameNumber": 5,
+              "lines": [
+                {
+                  "player": "mlb-ben-williamson",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS": 1
+                  }
+                },
+                {
+                  "player": "mlb-chandler-simpson",
+                  "stats": {
+                    "TOTAL_BASES": 3,
+                    "RUNS": 1,
+                    "STOLEN_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-chase-delauter",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS_BATTED_IN": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-jo-adell",
+                  "stats": {
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-jonathan-aranda",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-jonny-deluca",
+                  "stats": {
+                    "RUNS_BATTED_IN": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-jose-ramirez",
+                  "stats": {
+                    "TOTAL_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-junior-caminero",
+                  "stats": {
+                    "TOTAL_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-liam-hicks",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "RUNS_BATTED_IN": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-nathaniel-lowe",
+                  "stats": {
+                    "TOTAL_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-ryan-vilade",
+                  "stats": {
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-steven-kwan",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "RUNS": 1
+                  }
+                },
+                {
+                  "player": "mlb-taylor-walls",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "STOLEN_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-yandy-diaz",
+                  "stats": {
+                    "TOTAL_BASES": 4,
+                    "RUNS": 1
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 1,
+              "gameNumber": 6,
+              "lines": [
+                {
+                  "player": "mlb-angel-martinez",
+                  "stats": {
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-brayan-rocchio",
+                  "stats": {
+                    "TOTAL_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-chandler-simpson",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS": 1,
+                    "STOLEN_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-chase-delauter",
+                  "stats": {
+                    "TOTAL_BASES": 3,
+                    "RUNS": 2
+                  }
+                },
+                {
+                  "player": "mlb-jo-adell",
+                  "stats": {
+                    "TOTAL_BASES": 2
+                  }
+                },
+                {
+                  "player": "mlb-jonny-deluca",
+                  "stats": {
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-jose-ramirez",
+                  "stats": {
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-junior-caminero",
+                  "stats": {
+                    "TOTAL_BASES": 5,
+                    "RUNS": 2,
+                    "RUNS_BATTED_IN": 2,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-liam-hicks",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-nathaniel-lowe",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-patrick-bailey",
+                  "stats": {
+                    "RUNS_BATTED_IN": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-richie-palacios",
+                  "stats": {
+                    "TOTAL_BASES": 3,
+                    "RUNS_BATTED_IN": 2
+                  }
+                },
+                {
+                  "player": "mlb-steven-kwan",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-taylor-walls",
+                  "stats": {
+                    "RUNS": 1,
+                    "WALKS": 3
+                  }
+                },
+                {
+                  "player": "mlb-travis-bazzana",
+                  "stats": {
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-victor-mesa-jr",
+                  "stats": {
+                    "RUNS": 1,
+                    "WALKS": 1,
+                    "STOLEN_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-yandy-diaz",
+                  "stats": {
+                    "TOTAL_BASES": 4,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 2
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 2,
+              "gameNumber": 1,
+              "lines": [
+                {
+                  "player": "mlb-andrew-vaughn",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-andy-pages",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-brice-turang",
+                  "stats": {
+                    "TOTAL_BASES": 4,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-freddie-freeman",
+                  "stats": {
+                    "TOTAL_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-garrett-mitchell",
+                  "stats": {
+                    "RUNS": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-jackson-chourio",
+                  "stats": {
+                    "TOTAL_BASES": 2
+                  }
+                },
+                {
+                  "player": "mlb-jake-bauers",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-josue-de-paula",
+                  "stats": {
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-kyle-tucker",
+                  "stats": {
+                    "WALKS": 2
+                  }
+                },
+                {
+                  "player": "mlb-luis-lara",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-max-muncy",
+                  "stats": {
+                    "TOTAL_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-mookie-betts",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-shohei-ohtani",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-teoscar-hernandez",
+                  "stats": {
+                    "TOTAL_BASES": 2
+                  }
+                },
+                {
+                  "player": "mlb-will-smith",
+                  "stats": {
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-william-contreras",
+                  "stats": {
+                    "WALKS": 1
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 2,
+              "gameNumber": 2,
+              "lines": [
+                {
+                  "player": "mlb-andy-pages",
+                  "stats": {
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-brice-turang",
+                  "stats": {
+                    "TOTAL_BASES": 3,
+                    "RUNS": 3,
+                    "RUNS_BATTED_IN": 1,
+                    "WALKS": 2
+                  }
+                },
+                {
+                  "player": "mlb-christian-yelich",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "RUNS_BATTED_IN": 2
+                  }
+                },
+                {
+                  "player": "mlb-cooper-pratt",
+                  "stats": {
+                    "TOTAL_BASES": 2
+                  }
+                },
+                {
+                  "player": "mlb-david-hamilton",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "RUNS": 3,
+                    "STOLEN_BASES": 2
+                  }
+                },
+                {
+                  "player": "mlb-freddie-freeman",
+                  "stats": {
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-garrett-mitchell",
+                  "stats": {
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-jake-bauers",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS_BATTED_IN": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-kyle-tucker",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "RUNS": 1
+                  }
+                },
+                {
+                  "player": "mlb-mookie-betts",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-sal-frelick",
+                  "stats": {
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-teoscar-hernandez",
+                  "stats": {
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-tommy-edman",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS": 2
+                  }
+                },
+                {
+                  "player": "mlb-william-contreras",
+                  "stats": {
+                    "TOTAL_BASES": 6,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 3,
+                    "WALKS": 1
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 2,
+              "gameNumber": 3,
+              "lines": [
+                {
+                  "player": "mlb-andrew-vaughn",
+                  "stats": {
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-brice-turang",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS": 1
+                  }
+                },
+                {
+                  "player": "mlb-christian-yelich",
+                  "stats": {
+                    "RUNS": 1
+                  }
+                },
+                {
+                  "player": "mlb-cooper-pratt",
+                  "stats": {
+                    "TOTAL_BASES": 3,
+                    "RUNS": 1,
+                    "STOLEN_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-garrett-mitchell",
+                  "stats": {
+                    "TOTAL_BASES": 4,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-jackson-chourio",
+                  "stats": {
+                    "TOTAL_BASES": 4,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-jake-bauers",
+                  "stats": {
+                    "TOTAL_BASES": 4,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 2
+                  }
+                },
+                {
+                  "player": "mlb-joey-ortiz",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-kyle-tucker",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-miguel-rojas",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-mookie-betts",
+                  "stats": {
+                    "TOTAL_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-shohei-ohtani",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-teoscar-hernandez",
+                  "stats": {
+                    "RUNS": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-will-smith",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "RUNS_BATTED_IN": 2
+                  }
+                },
+                {
+                  "player": "mlb-william-contreras",
+                  "stats": {
+                    "TOTAL_BASES": 1
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 2,
+              "gameNumber": 4,
+              "lines": [
+                {
+                  "player": "mlb-andy-pages",
+                  "stats": {
+                    "TOTAL_BASES": 3,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-brice-turang",
+                  "stats": {
+                    "RUNS": 1,
+                    "WALKS": 2
+                  }
+                },
+                {
+                  "player": "mlb-david-hamilton",
+                  "stats": {
+                    "TOTAL_BASES": 5,
+                    "RUNS": 2,
+                    "RUNS_BATTED_IN": 2,
+                    "STOLEN_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-freddie-freeman",
+                  "stats": {
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-garrett-mitchell",
+                  "stats": {
+                    "TOTAL_BASES": 4,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-jake-bauers",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "RUNS_BATTED_IN": 3,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-kyle-tucker",
+                  "stats": {
+                    "TOTAL_BASES": 3,
+                    "RUNS": 1
+                  }
+                },
+                {
+                  "player": "mlb-max-muncy",
+                  "stats": {
+                    "TOTAL_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-mookie-betts",
+                  "stats": {
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-sal-frelick",
+                  "stats": {
+                    "RUNS": 1,
+                    "WALKS": 1,
+                    "STOLEN_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-shohei-ohtani",
+                  "stats": {
+                    "TOTAL_BASES": 4,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 3
+                  }
+                },
+                {
+                  "player": "mlb-teoscar-hernandez",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS": 1
+                  }
+                },
+                {
+                  "player": "mlb-will-smith",
+                  "stats": {
+                    "TOTAL_BASES": 2
+                  }
+                },
+                {
+                  "player": "mlb-william-contreras",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "RUNS": 1,
+                    "WALKS": 1
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 4,
+              "matchNumber": 1,
+              "gameNumber": 1,
+              "lines": [
+                {
+                  "player": "mlb-brice-turang",
+                  "stats": {
+                    "WALKS": 2
+                  }
+                },
+                {
+                  "player": "mlb-chandler-simpson",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "STOLEN_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-christian-yelich",
+                  "stats": {
+                    "TOTAL_BASES": 3,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-cooper-pratt",
+                  "stats": {
+                    "RUNS": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-david-hamilton",
+                  "stats": {
+                    "TOTAL_BASES": 2
+                  }
+                },
+                {
+                  "player": "mlb-jackson-chourio",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-jake-bauers",
+                  "stats": {
+                    "TOTAL_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-jonathan-aranda",
+                  "stats": {
+                    "TOTAL_BASES": 3,
+                    "RUNS": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-jorge-mateo",
+                  "stats": {
+                    "RUNS": 1,
+                    "STOLEN_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-junior-caminero",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-liam-hicks",
+                  "stats": {
+                    "RUNS_BATTED_IN": 2
+                  }
+                },
+                {
+                  "player": "mlb-sal-frelick",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "STOLEN_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-victor-mesa-jr",
+                  "stats": {
+                    "TOTAL_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-william-contreras",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "RUNS_BATTED_IN": 1,
+                    "WALKS": 1
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 4,
+              "matchNumber": 1,
+              "gameNumber": 2,
+              "lines": [
+                {
+                  "player": "mlb-brice-turang",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "RUNS": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-chandler-simpson",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 1,
+                    "STOLEN_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-christian-yelich",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "WALKS": 1,
+                    "STOLEN_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-cooper-pratt",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 1,
+                    "WALKS": 1,
+                    "STOLEN_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-david-hamilton",
+                  "stats": {
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-garrett-mitchell",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-jackson-chourio",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "RUNS": 1,
+                    "STOLEN_BASES": 2
+                  }
+                },
+                {
+                  "player": "mlb-jake-bauers",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS": 1,
+                    "WALKS": 2
+                  }
+                },
+                {
+                  "player": "mlb-jonathan-aranda",
+                  "stats": {
+                    "TOTAL_BASES": 2
+                  }
+                },
+                {
+                  "player": "mlb-jonny-deluca",
+                  "stats": {
+                    "TOTAL_BASES": 3
+                  }
+                },
+                {
+                  "player": "mlb-junior-caminero",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-liam-hicks",
+                  "stats": {
+                    "TOTAL_BASES": 4,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 2
+                  }
+                },
+                {
+                  "player": "mlb-sal-frelick",
+                  "stats": {
+                    "TOTAL_BASES": 5,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-taylor-walls",
+                  "stats": {
+                    "WALKS": 1,
+                    "STOLEN_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-victor-mesa-jr",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-william-contreras",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "RUNS_BATTED_IN": 1,
+                    "STOLEN_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-yandy-diaz",
+                  "stats": {
+                    "RUNS": 1
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 4,
+              "matchNumber": 1,
+              "gameNumber": 3,
+              "lines": [
+                {
+                  "player": "mlb-brice-turang",
+                  "stats": {
+                    "TOTAL_BASES": 4,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 2
+                  }
+                },
+                {
+                  "player": "mlb-cedric-mullins",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS": 1
+                  }
+                },
+                {
+                  "player": "mlb-christian-yelich",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-cooper-pratt",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 2
+                  }
+                },
+                {
+                  "player": "mlb-david-hamilton",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-garrett-mitchell",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-jackson-chourio",
+                  "stats": {
+                    "TOTAL_BASES": 5,
+                    "RUNS": 2,
+                    "RUNS_BATTED_IN": 1,
+                    "STOLEN_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-jake-bauers",
+                  "stats": {
+                    "RUNS": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-sal-frelick",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-victor-mesa-jr",
+                  "stats": {
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-william-contreras",
+                  "stats": {
+                    "TOTAL_BASES": 3,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-yandy-diaz",
+                  "stats": {
+                    "TOTAL_BASES": 3,
+                    "RUNS_BATTED_IN": 1
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 4,
+              "matchNumber": 1,
+              "gameNumber": 4,
+              "lines": [
+                {
+                  "player": "mlb-ben-williamson",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-brice-turang",
+                  "stats": {
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-cedric-mullins",
+                  "stats": {
+                    "RUNS": 1
+                  }
+                },
+                {
+                  "player": "mlb-chandler-simpson",
+                  "stats": {
+                    "TOTAL_BASES": 4,
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-christian-yelich",
+                  "stats": {
+                    "WALKS": 2,
+                    "STOLEN_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-cooper-pratt",
+                  "stats": {
+                    "TOTAL_BASES": 8,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 2
+                  }
+                },
+                {
+                  "player": "mlb-david-hamilton",
+                  "stats": {
+                    "TOTAL_BASES": 4,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-jackson-chourio",
+                  "stats": {
+                    "TOTAL_BASES": 3
+                  }
+                },
+                {
+                  "player": "mlb-jonny-deluca",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-jorge-mateo",
+                  "stats": {
+                    "STOLEN_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-junior-caminero",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS": 1
+                  }
+                },
+                {
+                  "player": "mlb-liam-hicks",
+                  "stats": {
+                    "TOTAL_BASES": 2
+                  }
+                },
+                {
+                  "player": "mlb-nick-fortes",
+                  "stats": {
+                    "RUNS": 1
+                  }
+                },
+                {
+                  "player": "mlb-sal-frelick",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS": 1
+                  }
+                },
+                {
+                  "player": "mlb-william-contreras",
+                  "stats": {
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-yandy-diaz",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "WALKS": 1
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 4,
+              "matchNumber": 1,
+              "gameNumber": 5,
+              "lines": [
+                {
+                  "player": "mlb-brice-turang",
+                  "stats": {
+                    "TOTAL_BASES": 3,
+                    "RUNS": 1,
+                    "STOLEN_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-chandler-simpson",
+                  "stats": {
+                    "TOTAL_BASES": 3,
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-christian-yelich",
+                  "stats": {
+                    "RUNS": 1
+                  }
+                },
+                {
+                  "player": "mlb-cooper-pratt",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 2
+                  }
+                },
+                {
+                  "player": "mlb-david-hamilton",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-garrett-mitchell",
+                  "stats": {
+                    "TOTAL_BASES": 1,
+                    "WALKS": 1
+                  }
+                },
+                {
+                  "player": "mlb-jackson-chourio",
+                  "stats": {
+                    "TOTAL_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-junior-caminero",
+                  "stats": {
+                    "TOTAL_BASES": 1
+                  }
+                },
+                {
+                  "player": "mlb-liam-hicks",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "RUNS": 1
+                  }
+                },
+                {
+                  "player": "mlb-william-contreras",
+                  "stats": {
+                    "TOTAL_BASES": 2,
+                    "RUNS": 1,
+                    "RUNS_BATTED_IN": 1
+                  }
+                },
+                {
+                  "player": "mlb-yandy-diaz",
+                  "stats": {
+                    "WALKS": 1
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

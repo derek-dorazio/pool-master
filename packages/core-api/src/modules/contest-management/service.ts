@@ -1594,6 +1594,7 @@ function buildContestManagementDetail(
     id: string;
     leagueId: string;
     name: string;
+    contestType: ContestType;
     status: ContestManagementDetailDto['status'];
     createdAt: Date;
     updatedAt: Date;
@@ -1616,6 +1617,7 @@ function buildContestManagementDetail(
     id: contest.id,
     leagueId: contest.leagueId,
     sportEvents,
+    picksByTier: picksByTier(contest.contestType),
     rulesLimits: { ...CONTEST_RULES_LIMITS },
     scoring: configuration.scoring,
     scoringBounds: contestScoringBounds(),

@@ -43,6 +43,7 @@ import {
   defaultPresetOf,
   isCreatableContestType,
   leagueStartingFormatOf,
+  pickSetOf,
 } from './create-contest-helpers';
 
 /**
@@ -222,7 +223,9 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     enabled: Boolean(league?.id) && selectedEvent !== null,
     retry: false,
   });
-  const tierCount = selectedEvent?.tierCount ?? 0;
+  // The tiers the contest picks from: a Clutch Card's are its starting slot's player set (#2054).
+  const pickSet = selectedEvent === null ? null : pickSetOf(selectedEvent, contestType, selectedOffering?.startingSlotId ?? null);
+  const tierCount = pickSet?.tierCount ?? 0;
   // The event's salary cap, which every budget contest on it plays under; null until it is priced.
   const salaryCap = selectedEvent?.pricing?.salaryCap ?? null;
   const isBudgetUnavailable = selectedEvent !== null && salaryCap === null;
@@ -244,7 +247,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   // poolmaster-allow-list-lookup: the chosen one of the active contest templates the picker lists anyway
   const selectedTemplate = templatesQuery.data?.find((template) => template.id === selectedTemplateId) ?? null;
   // The API's bounds on the rules (#2107): the chosen setup's limits and the event's tiers' choices.
-  const tieredRosterChoices = selectedEvent?.tieredRosterChoices;
+  const tieredRosterChoices = pickSet?.tieredRosterChoices;
   const rulesBounds: ContestRulesBounds = useMemo(
     () => ({ limits: selectedTemplate?.rulesLimits ?? null, tieredRosterChoices: tieredRosterChoices ?? [] }),
     [selectedTemplate, tieredRosterChoices],

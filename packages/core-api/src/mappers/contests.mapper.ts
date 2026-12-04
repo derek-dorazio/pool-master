@@ -20,6 +20,7 @@ import type {
 } from '@poolmaster/shared/dto';
 import type { ContestEntryTotals } from '@poolmaster/shared/db';
 import {
+  BoardLayout,
   ScoringFamily,
   type ParticipantType,
   type Sport,
@@ -432,7 +433,10 @@ export function toContestLeaderboardSnapshotResponse(
 export function toContestLeaderboardResponse(
   leaderboard: ContestLeaderboardModel,
 ): ContestLeaderboardResponse {
-  const pickDetail = leaderboard.scoringDefinitionId === ScoringDefinition.COMPOSITE_TOTAL
+  // A composite total scores the players a Clutch Card picks, not the event's own teams: its picks
+  // read their composite points, and its board ranks them as a field whatever the event's family.
+  const scoresPlayers = leaderboard.scoringDefinitionId === ScoringDefinition.COMPOSITE_TOTAL;
+  const pickDetail = scoresPlayers
     ? compositePickDetail
     : LEADERBOARD_PICK_DETAIL_BY_SCORING_FAMILY[leaderboard.scoringFamily];
   return {
@@ -441,7 +445,7 @@ export function toContestLeaderboardResponse(
     sport: leaderboard.sport,
     participantType: leaderboard.participantType,
     scoringFamily: leaderboard.scoringFamily,
-    boardLayout: getScoringFamilyModule(leaderboard.scoringFamily).boardLayout,
+    boardLayout: scoresPlayers ? BoardLayout.FIELD : getScoringFamilyModule(leaderboard.scoringFamily).boardLayout,
     scoringDefinitionId: leaderboard.scoringDefinitionId,
     countingRule: leaderboard.countingRule,
     upsetBonus: leaderboard.upsetBonus,
