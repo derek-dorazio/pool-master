@@ -28,8 +28,8 @@ INSERT INTO "contest_scoring_configurations" ("id", "updated_at", "scoring_defin
 SELECT "configuration_id", now(), 'COMPOSITE_TOTAL' FROM "nfl_conference_championships_card";
 
 INSERT INTO "contest_config_templates" ("id", "sport_league_id", "contest_type", "template_key", "name", "description", "sort_order", "is_default", "active", "config_json", "coverage_mode", "scoring_configuration_id", "updated_at")
-SELECT "template_id", "sport_league_id", 'CLUTCH_CARD', 'nfl-clutch-card-conference-championships',
-  'Clutch Card: conference championships, 1 player per tier, best 4 count',
+SELECT "template_id", "sport_league_id", 'CLUTCH_CARD', 'nfl-clutch-card-conference-finals',
+  'Clutch Card: conf. finals, 1 player per tier, best 4 count',
   'Pick 1 player from each tier of the 4 conference finalists'' stars. Each scores their stats in their conference championship, and your best 4 count.',
   16, false, true,
   '{"contestType": "CLUTCH_CARD", "picksPerTier": 1, "countedScores": 4, "maxEntriesPerSquad": 1}'::jsonb,
