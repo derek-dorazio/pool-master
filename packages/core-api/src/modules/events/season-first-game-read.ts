@@ -1,0 +1,99 @@
+/**
+ * The first-game read (#2142, slice 26.4): a Season competition matched by calendar week dates its
+ * weeks by the one global week rule from its first game (`SportLeagueSeasonCompetition.firstGameAt`),
+ * a fact the feed gives, never one inferred from the Season's span. Each events sync reads it for
+ * the competitions of the league's current and previous Season (the Seasons a rating window
+ * reads) that do not have it yet.
+ *
+ * The read asks the provider forward from the Season's start, one week a request, for the regular
+ * season's games alone, so a play-in or postseason game is never the anchor. The first week holding
+ * any game ends the read: when that week's earliest game is completed, its start is written, once;
+ * when it is not, the read waits for a later sync, as nothing needs a week date before a week is
+ * played. The read stops after `FIRST_GAME_READ_WEEKS` weeks: with no game in any of them, the
+ * competition's weeks stay undated and a FIRST_GAME_NOT_FOUND WARNING is raised, which the read that
+ * finds the game resolves. A week that has not begun yet is not asked for, and no finding is raised
+ * before every week of the read has begun.
+ */
+import type { FastifyBaseLogger } from 'fastify';
+import type { FirstGameCompetition, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import { ProviderSyncFindingKind, ProviderSyncFindingSeverity } from '@poolmaster/shared/domain';
+import type { ProviderGameStart } from '../ingestion/core/provider-interface';
+import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
+import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
+
+/**
+ * How many weeks from a Season's start the first-game read asks for, one request a week. A request
+ * cap, not a league fact: every calendar-week league's opening night falls within weeks of the
+ * span start its Season migration sets (NBA, NHL, MLB, WNBA, NCAA basketball).
+ */
+const FIRST_GAME_READ_WEEKS = 8;
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+interface SeasonFirstGameReadDeps {
+  seasons: Pick<SportLeagueSeasonRepository, 'findCompetitionsAwaitingFirstGame' | 'recordFirstGame'>;
+  schedule: Pick<ProviderSeasonScheduleReader, 'listRegularSeasonGames'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfSeasonSlot'>;
+  now?: () => Date;
+  logger?: FastifyBaseLogger;
+}
+
+/** What one read did for one competition. */
+type FirstGameReadOutcome = 'RECORDED' | 'WAITING' | 'NOT_FOUND';
+
+export class SeasonFirstGameRead {
+  constructor(private readonly deps: SeasonFirstGameReadDeps) {}
+
+  /** Reads the first game of each of the league's competitions still without one. */
+  async readFirstGames(sportLeagueId: string, sportLeagueProviderMappingId: string): Promise<FirstGameReadOutcome[]> {
+    const competitions = await this.deps.seasons.findCompetitionsAwaitingFirstGame(sportLeagueId, sportLeagueProviderMappingId);
+    const outcomes: FirstGameReadOutcome[] = [];
+    for (const competition of competitions) {
+      outcomes.push(await this.readFirstGame(sportLeagueId, competition));
+    }
+    return outcomes;
+  }
+
+  private async readFirstGame(sportLeagueId: string, competition: FirstGameCompetition): Promise<FirstGameReadOutcome> {
+    const found = await this.firstWeekWithGames(sportLeagueId, competition);
+    const subject = { kind: ProviderSyncFindingKind.FIRST_GAME_NOT_FOUND, seasonSlotId: competition.weekOneSeasonSlotId };
+    if (found === 'WAITING') return 'WAITING';
+    if (found === 'NONE') {
+      await this.deps.findings.raise([{
+        ...subject,
+        severity: ProviderSyncFindingSeverity.WARNING,
+        sportLeagueId,
+        sportEventId: null,
+        providerId: null,
+        providerValue: null,
+        providerValueName: null,
+      }]);
+      this.deps.logger?.warn({ action: 'events.firstGame.notFound', data: { sportLeagueId, ...competition, weeksRead: FIRST_GAME_READ_WEEKS } }, 'Found no first game for a calendar-week competition');
+      return 'NOT_FOUND';
+    }
+    const [first] = [...found].sort((left, right) => left.startsAt.getTime() - right.startsAt.getTime());
+    if (!first.completed) return 'WAITING';
+    await this.deps.seasons.recordFirstGame(competition.sportLeagueSeasonCompetitionId, first.startsAt);
+    await this.deps.findings.resolveOfSeasonSlot(subject);
+    this.deps.logger?.info({ action: 'events.firstGame.recorded', data: { sportLeagueId, ...competition, firstGameAt: first.startsAt } }, 'Read a calendar-week competition\'s first game');
+    return 'RECORDED';
+  }
+
+  /**
+   * The games of the first week from the Season's start that holds any, asked for one week a
+   * request: WAITING when a week not yet begun is reached first, NONE when no week of the read
+   * holds a game.
+   */
+  private async firstWeekWithGames(sportLeagueId: string, competition: FirstGameCompetition): Promise<ProviderGameStart[] | 'WAITING' | 'NONE'> {
+    const now = this.deps.now?.() ?? new Date();
+    for (let week = 0; week < FIRST_GAME_READ_WEEKS; week += 1) {
+      const startsAt = new Date(competition.seasonStartsAt.getTime() + week * WEEK_MS);
+      // A week not begun has no game to show yet.
+      if (startsAt > now) return 'WAITING';
+      // One provider request a week, at most FIRST_GAME_READ_WEEKS, stopping at the first week with a game.
+      const games = await this.deps.schedule.listRegularSeasonGames(sportLeagueId, competition.providerSeasonId, { startsAt, endsAt: new Date(startsAt.getTime() + WEEK_MS) });
+      if (games.length > 0) return games;
+    }
+    return 'NONE';
+  }
+}

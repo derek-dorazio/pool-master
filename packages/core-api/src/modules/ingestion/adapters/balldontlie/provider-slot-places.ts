@@ -7,7 +7,7 @@
  * an all-star game's week) is not synced, and the sync raises a finding for it.
  */
 
-import { ProviderSeasonType, samePlace, seasonPlace, type ProviderPlace, type ProviderSlotPlay } from '@poolmaster/shared/domain';
+import { ProviderSeasonType, samePlace, seasonPlace, type ProviderDateSpan, type ProviderPlace, type ProviderSlotPlay } from '@poolmaster/shared/domain';
 import type { z } from 'zod';
 import type { BalldontlieClient, BalldontliePage, BalldontlieQuery } from './balldontlie-client';
 
@@ -158,3 +158,40 @@ export const POSTSEASON_FLAG_REQUEST: SeasonTypeRequest = {
   list: false,
   spellings: [{ seasonType: ProviderSeasonType.REGULAR_SEASON, value: false }, { seasonType: ProviderSeasonType.POSTSEASON, value: true }],
 };
+
+/**
+ * How a games endpoint is asked for the games of some days (#2142, 26.4): a first and a last day
+ * (`RANGE`), or each day listed (`DATES`). Data only, the vendor's own parameter names.
+ */
+export type DateSpanRequest =
+  | { kind: 'RANGE'; start: string; end: string }
+  | { kind: 'DATES'; param: string };
+
+/** The vendor's `start_date` and `end_date`, where a league's games endpoint takes a range of days. */
+export const START_END_DATE_REQUEST: DateSpanRequest = { kind: 'RANGE', start: 'start_date', end: 'end_date' };
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/** A moment's calendar day, as the vendor's date parameters take it (UTC). */
+export function calendarDate(moment: Date): string {
+  return moment.toISOString().slice(0, 10);
+}
+
+/**
+ * The query asking an endpoint for a span's days: every calendar day (UTC) the span touches, from
+ * its start to the moment before its end. The days can hold games just outside the span, so the
+ * reader keeps only games that start in it.
+ */
+export function dateSpanQuery(request: DateSpanRequest, span: ProviderDateSpan): BalldontlieQuery {
+  const first = calendarDate(span.startsAt);
+  const last = calendarDate(new Date(span.endsAt.getTime() - 1));
+  if (request.kind === 'RANGE') return { [request.start]: first, [request.end]: last };
+  const days: string[] = [];
+  for (let day = Date.parse(first); day <= Date.parse(last); day += MS_PER_DAY) days.push(calendarDate(new Date(day)));
+  return { [request.param]: days };
+}
+
+/** Whether a start, in epoch milliseconds, falls in a span (its start inclusive, its end exclusive). */
+export function startsInSpan(start: number, span: ProviderDateSpan): boolean {
+  return start >= span.startsAt.getTime() && start < span.endsAt.getTime();
+}

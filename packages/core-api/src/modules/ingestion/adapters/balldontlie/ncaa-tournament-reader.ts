@@ -7,8 +7,10 @@
 
 import type { ProviderDateSpan, ProviderEventScope, ProviderSeasonType, Sport } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
-import type { ProviderParticipant, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { ProviderGameStart, ProviderParticipant, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { BalldontlieClient } from './balldontlie-client';
+import { CompetitionStatusState } from './competition-status';
+import { calendarDate, dateSpanQuery, START_END_DATE_REQUEST, startsInSpan } from './provider-slot-places';
 import { ncaabBracketListSchema, ncaaBracketListSchema, ncaaTeamListSchema, type NcaaBracketGame, type NcaaGame, type NcaaTournamentLeague } from './ncaa-tournament-contract';
 import {
   toNcaaFieldParticipants,
@@ -24,7 +26,6 @@ import {
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 /** A `format: date` query value: the UTC calendar date. */
-const calendarDate = (moment: Date) => moment.toISOString().slice(0, 10);
 
 export class NcaaTournamentReader {
   constructor(
@@ -93,12 +94,26 @@ export class NcaaTournamentReader {
     return { category: 'GAME', games: toNcaaGameScoreUpdates(this.league, games, rows) };
   }
 
+  /**
+   * A season's games starting in a span (#2142, 26.4), each with its start and whether it is
+   * completed. The games list takes no season type, so the span alone keeps the read to the regular
+   * season: the first-game read asks only for weeks from the Season's start, long before any
+   * conference tournament or the NCAA Tournament (a reference-data check holds the weeks to that).
+   */
+  async regularSeasonGames(season: number, span: ProviderDateSpan): Promise<ProviderGameStart[]> {
+    const games = await this.gamesIn(span);
+    return games.flatMap((game) => (game.date === undefined || (game.season !== undefined && game.season !== season) ? [] : [{
+      startsAt: new Date(game.date),
+      completed: game.status_state === CompetitionStatusState.FINAL,
+    }]));
+  }
+
   /** The games list's games in a span, by its first and last calendar day (UTC); none for no span. */
   private async gamesIn(span: ProviderDateSpan | null): Promise<NcaaGame[]> {
     if (span === null) return [];
-    const games = await this.client.getAllPages(this.league.paths.games, { start_date: calendarDate(span.startsAt), end_date: calendarDate(new Date(span.endsAt.getTime() - 1)) }, this.league.gameListSchema);
+    const games = await this.client.getAllPages(this.league.paths.games, dateSpanQuery(START_END_DATE_REQUEST, span), this.league.gameListSchema);
     // The days hold the span; a game outside it is not one of the span's.
-    return games.filter((game) => game.date !== undefined && Date.parse(game.date) >= span.startsAt.getTime() && Date.parse(game.date) < span.endsAt.getTime());
+    return games.filter((game) => game.date !== undefined && startsInSpan(Date.parse(game.date), span));
   }
 
   private bracketOf(season: number): Promise<NcaaBracketGame[]> {

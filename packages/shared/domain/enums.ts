@@ -1690,6 +1690,16 @@ export const ProviderSyncFindingKind = {
    * the contest.
    */
   CUP_WAITING_ON_CONTEST: 'CUP_WAITING_ON_CONTEST',
+  /**
+   * A Season competition matched by calendar week whose first game the provider lists in none of
+   * the weeks the first-game read asks for (#2142, slice 26.4): the read asks forward from the
+   * Season's start, one week a request, for at most `FIRST_GAME_READ_WEEKS` weeks, and stops. The
+   * competition's weeks stay undated, so no rating-window event is made in them. WARNING, raised by
+   * the events sync once every week of the read has begun. Subject: league and the competition's
+   * Week 1 Season slot (the slot its first game dates); no Provider. It resolves when a later read
+   * finds the game.
+   */
+  FIRST_GAME_NOT_FOUND: 'FIRST_GAME_NOT_FOUND',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');

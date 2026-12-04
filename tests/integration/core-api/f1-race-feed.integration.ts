@@ -87,6 +87,7 @@ async function runEventsSync(sportLeagueId: string, events: Array<ProviderEventD
   const sync = new LeagueEventsSync({
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     seasonSchedule: { listSeasonEvents: async () => events, listLeagueTeams: async () => [] },
+    firstGames: { readFirstGames: async () => [] },
     seasonTeams: integrationSeasonTeams(prisma),
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     findings: integrationSyncFindings(prisma),
