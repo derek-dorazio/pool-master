@@ -30,35 +30,16 @@ Terraform creates the initial ECS task definitions using `core_api_bootstrap_ima
 - After bootstrap, CI/CD registers release-specific task definition revisions from immutable image tags and digests.
 - Do not revert ECS services back to mutable `latest` tags.
 
-QA also bootstraps a dedicated `mock-contest-feed-provider` task definition using `mock_contest_feed_provider_bootstrap_image_tag`.
+## Sports Data Providers
 
-## QA-Only Mock Contest Feed Provider
+core-api reads each sports data provider from its Provider row (#2039): whether it is on, its base
+URL and the requests a minute its plan allows are set on the root admin Providers page, not in
+Terraform. Terraform carries only each provider's secrets. There is no mock provider in any
+deployed environment; the test suites run their own.
 
-QA includes a dedicated ECS service for `mock-contest-feed-provider`.
-
-- It is deployed only in `qa`.
-- It is registered in private DNS as `mock-contest-feed-provider.qa.poolmaster.internal`.
-- It is intentionally not promoted to staging or prod.
-- It exists so QA/manual flows and future verification lanes can use a stable internal mock sports-data source without introducing any production fallback behavior.
-
-## Sports Data Provider Binding
-
-Terraform now passes environment-level provider binding configuration into `core-api` via:
-
-- `SPORT_DATA_DEFAULT_PROVIDER`
-- `SPORT_DATA_PROVIDER_BINDINGS_JSON`
-
-Recommended usage:
-
-- QA points to the internal mock provider.
-- Staging and prod bind explicitly to approved real providers later.
-- Do not use these variables to introduce silent fallback from real providers to the mock provider.
-
-Every bound provider is registered, not only the default: the default is the primary for its
-sports, and each other provider serves the events linked to it. Setting `balldontlie_api_key`
-on QA binds BALLDONTLIE beside the mock, stores the key as the
+Setting `balldontlie_api_key` stores the key as the
 `poolmaster-<env>-balldontlie-api-key` secret, and passes it to core-api as
-`BALLDONTLIE_API_KEY`. Left empty, BALLDONTLIE stays unbound. Once the secret exists, every
+`BALLDONTLIE_API_KEY`. Left empty, core-api does not run BALLDONTLIE even where its row is on. Once the secret exists, every
 apply must reuse it (the `apply-terraform` skill, step 3c), or the apply deletes it.
 
 `balldontlie_webhook_secret` (#1498) is the signing secret BALLDONTLIE shows once when the webhook

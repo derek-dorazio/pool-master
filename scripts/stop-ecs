@@ -3,7 +3,7 @@ set -euo pipefail
 
 AWS_REGION="${AWS_REGION:-us-east-2}"
 ECS_CLUSTER="${ECS_CLUSTER:-poolmaster-qa-cluster}"
-ECS_SERVICES="${ECS_SERVICES:-poolmaster-qa-core-api poolmaster-qa-mock-contest-feed-provider}"
+ECS_SERVICES="${ECS_SERVICES:-poolmaster-qa-core-api}"
 
 for service in $ECS_SERVICES; do
   aws ecs update-service \

@@ -42,32 +42,13 @@ provider "aws" {
 }
 
 locals {
-  name_prefix                          = "${var.project_name}-${var.environment}"
-  qa_only_services                     = var.environment == "qa" ? ["mock-contest-feed-provider"] : []
-  services                             = concat(["core-api"], local.qa_only_services)
-  mock_provider_base_url               = "http://mock-contest-feed-provider.${var.environment}.${var.internal_service_discovery_domain}:3105"
-  resolved_sport_data_default_provider = trimspace(var.sport_data_default_provider) != "" ? var.sport_data_default_provider : (var.environment == "qa" ? "mock-contest-feed" : "")
-  # #1495 — BALLDONTLIE is bound only once its key is set, since its adapter refuses to start without one.
+  name_prefix = "${var.project_name}-${var.environment}"
+  services    = ["core-api"]
+  # #1495 — the BALLDONTLIE key goes to core-api only once it is set; core-api reads each
+  # provider's base URL and pacing from its Provider row (#2039), not from the environment.
   balldontlie_enabled = nonsensitive(trimspace(var.balldontlie_api_key) != "")
   # #1498 — the webhook receiver verifies deliveries only once the endpoint's signing secret is set.
   balldontlie_webhook_enabled = nonsensitive(trimspace(var.balldontlie_webhook_secret) != "")
-  balldontlie_binding = local.balldontlie_enabled ? {
-    "balldontlie" = {
-      baseUrl           = "https://api.balldontlie.io"
-      requestsPerMinute = var.balldontlie_requests_per_minute
-    }
-  } : {}
-  resolved_sport_data_provider_bindings_json = trimspace(var.sport_data_provider_bindings_json) != "" ? var.sport_data_provider_bindings_json : (
-    var.environment == "qa"
-    ? jsonencode({
-      providers = merge({
-        "mock-contest-feed" = {
-          baseUrl = local.mock_provider_base_url
-        }
-      }, local.balldontlie_binding)
-    })
-    : "{}"
-  )
 
   # Domain: qa.domain.com, stage.domain.com, domain.com (prod has no prefix)
   env_subdomain_prefix = {
@@ -86,8 +67,7 @@ locals {
 
   # Port mapping for backend services
   service_ports = {
-    "core-api"                   = 3000
-    "mock-contest-feed-provider" = 3105
+    "core-api" = 3000
   }
 }
 
@@ -824,8 +804,6 @@ locals {
     { name = "POOLMASTER_ENVIRONMENT", value = var.environment },
     { name = "LOG_LEVEL", value = var.core_api_log_level },
     { name = "DATABASE_URL", value = local.db_url },
-    { name = "SPORT_DATA_DEFAULT_PROVIDER", value = local.resolved_sport_data_default_provider },
-    { name = "SPORT_DATA_PROVIDER_BINDINGS_JSON", value = local.resolved_sport_data_provider_bindings_json },
   ]
 }
 
@@ -878,71 +856,6 @@ resource "aws_ecs_task_definition" "core_api" {
       logDriver = "awslogs"
       options = {
         "awslogs-group"         = aws_cloudwatch_log_group.services["core-api"].name
-        "awslogs-region"        = var.region
-        "awslogs-stream-prefix" = "ecs"
-      }
-    }
-  }])
-}
-
-resource "aws_service_discovery_private_dns_namespace" "qa_internal" {
-  count = var.environment == "qa" ? 1 : 0
-
-  name = "${var.environment}.${var.internal_service_discovery_domain}"
-  vpc  = aws_vpc.main.id
-
-  tags = { Name = "${local.name_prefix}-internal" }
-}
-
-resource "aws_service_discovery_service" "mock_contest_feed_provider" {
-  count = var.environment == "qa" ? 1 : 0
-
-  name = "mock-contest-feed-provider"
-
-  dns_config {
-    namespace_id = aws_service_discovery_private_dns_namespace.qa_internal[0].id
-
-    dns_records {
-      ttl  = 10
-      type = "A"
-    }
-
-    routing_policy = "MULTIVALUE"
-  }
-
-  health_check_custom_config {
-    failure_threshold = 1
-  }
-}
-
-resource "aws_ecs_task_definition" "mock_contest_feed_provider" {
-  count = var.environment == "qa" ? 1 : 0
-
-  family                   = "${local.name_prefix}-mock-contest-feed-provider"
-  network_mode             = "awsvpc"
-  requires_compatibilities = ["FARGATE"]
-  cpu                      = "256"
-  memory                   = "512"
-  execution_role_arn       = aws_iam_role.ecs_execution.arn
-  task_role_arn            = aws_iam_role.ecs_task.arn
-
-  container_definitions = jsonencode([{
-    name         = "mock-contest-feed-provider"
-    image        = "${aws_ecr_repository.services["mock-contest-feed-provider"].repository_url}:${var.mock_contest_feed_provider_bootstrap_image_tag}"
-    essential    = true
-    portMappings = [{ containerPort = 3105, protocol = "tcp" }]
-    environment = [
-      { name = "NODE_ENV", value = "production" },
-      { name = "POOLMASTER_ENVIRONMENT", value = var.environment },
-      { name = "LOG_LEVEL", value = var.mock_contest_feed_provider_log_level },
-      { name = "PORT", value = "3105" },
-      { name = "PROVIDER_ID", value = "mock-contest-feed" },
-      { name = "SERVICE_NAME", value = "mock-contest-feed-provider" },
-    ]
-    logConfiguration = {
-      logDriver = "awslogs"
-      options = {
-        "awslogs-group"         = aws_cloudwatch_log_group.services["mock-contest-feed-provider"].name
         "awslogs-region"        = var.region
         "awslogs-stream-prefix" = "ecs"
       }
@@ -1027,39 +940,6 @@ resource "aws_ecs_service" "core_api" {
   # push registers. Terraform owns everything else on this service, desired_count included.
   # Without this, every terraform apply would reconcile the service back onto Terraform's
   # own bootstrap task definition, off the revision CI deployed.
-  lifecycle {
-    ignore_changes = [task_definition]
-  }
-}
-
-resource "aws_ecs_service" "mock_contest_feed_provider" {
-  count = var.environment == "qa" ? 1 : 0
-
-  name            = "${local.name_prefix}-mock-contest-feed-provider"
-  cluster         = aws_ecs_cluster.main.id
-  task_definition = aws_ecs_task_definition.mock_contest_feed_provider[0].arn
-  desired_count   = 1
-  launch_type     = "FARGATE"
-
-  network_configuration {
-    subnets          = aws_subnet.private[*].id
-    security_groups  = [aws_security_group.ecs_tasks.id]
-    assign_public_ip = false
-  }
-
-  service_registries {
-    registry_arn = aws_service_discovery_service.mock_contest_feed_provider[0].arn
-  }
-
-  depends_on = [aws_service_discovery_service.mock_contest_feed_provider]
-
-  # #281 — CI owns task_definition here for the same reason it does on core-api:
-  # deploy-qa's "Deploy QA services" step calls update-service for both services,
-  # so both are moved by each main push and neither should be reconciled by an
-  # apply. #282 added this to core_api and missed this service. Without it, a
-  # terraform apply rolls the service back to Terraform's own revision — 104
-  # against CI's 216 on 2026-10-02 — whose image ECR expired long ago, so the
-  # service cannot place a task at all.
   lifecycle {
     ignore_changes = [task_definition]
   }
