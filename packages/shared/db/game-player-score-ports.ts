@@ -93,4 +93,17 @@ export interface PlatformScoringProfileRepository {
   findAll(): Promise<PlatformScoringProfileSummary[]>;
   /** Whether a profile with this id exists. */
   exists(id: string): Promise<boolean>;
+  /**
+   * The scoring profile each of these sport leagues names (`SportLeague.platformScoringProfileId`),
+   * by sport league id, with its weights in the profile's order; a league naming none is left out.
+   * One read however many leagues (#2507).
+   */
+  findBySportLeague(sportLeagueIds: readonly string[]): Promise<Map<string, SportLeagueScoringProfile>>;
+}
+
+/** A sport league's scoring profile, as a public page shows it: its code and its weights in order. */
+export interface SportLeagueScoringProfile {
+  code: string;
+  /** In the profile's order. */
+  weights: ScoringProfileWeight[];
 }

@@ -3,14 +3,16 @@
  * able to take the contest (#2010), and retired pages and unknown addresses.
  */
 import { TEST_SCORING } from '../../support/scoring-fixtures';
-import type { EventPageRepository } from '@poolmaster/shared/db';
+import type { EventPageRepository, SportLeagueScoringProfile } from '@poolmaster/shared/db';
 import {
 
   ContestOpening,
   ContestOpeningReason,
   EventPageOfferState,
   ContestType,
+  ScoringDefinition,
   Sport,
+  SportStat,
   TemplateCoverageMode,
   type ContestConfigTemplate,
   type EventPage,
@@ -67,6 +69,17 @@ const BRACKET = offer('bracket', {
   sortOrder: 2,
 });
 const SQUARES = offer('squares', { sortOrder: 3 });
+const CLUTCH = offer('clutch', {
+  template: {
+    ...template('cw-clutch', { contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 4 }),
+    scoring: { scoringDefinition: ScoringDefinition.COMPOSITE_TOTAL, settings: {} },
+  },
+  sortOrder: 4,
+});
+const NFL_PROFILE: SportLeagueScoringProfile = {
+  code: 'NFL_STANDARD',
+  weights: [{ stat: SportStat.PASSING_TOUCHDOWNS, points: 4, perUnits: 1 }, { stat: SportStat.PASSING_YARDS, points: 1, perUnits: 25 }],
+};
 
 function nextSlot(sportEventId: string, startDate: string): EventPageNextSlot {
   return { seasonSlotId: `slot-${sportEventId}`, sportEventId, name: sportEventId, championshipYear: 2027, startDate: new Date(startDate), endDate: null };
@@ -78,6 +91,9 @@ function build(options: {
   slots?: Record<string, EventPageNextSlot[]>;
   openings?: Record<string, ContestOpening>;
   closesAt?: Record<string, Date>;
+  /** The leagues that offer the Clutch Card; every league asked about, by default. */
+  offeringLeagueIds?: string[];
+  profiles?: Record<string, SportLeagueScoringProfile>;
 }) {
   const pages = options.pages ?? [PAGE];
   const offers = options.offers ?? [TIERED, BRACKET, SQUARES];
@@ -93,9 +109,21 @@ function build(options: {
     },
   };
   const asked: Array<{ sportEventId: string; setup: ContestOpeningSetup }> = [];
-  const reads = { slots: 0, openings: 0 };
+  const reads = { slots: 0, openings: 0, offering: 0, profiles: 0 };
   const service = new EventPageService({
     pages: repo,
+    clutchCardOffering: {
+      findOfferingLeagueIds: (ids) => {
+        reads.offering += 1;
+        return Promise.resolve(new Set(ids.filter((id) => options.offeringLeagueIds === undefined || options.offeringLeagueIds.includes(id))));
+      },
+    },
+    scoringProfiles: {
+      findBySportLeague: (ids) => {
+        reads.profiles += 1;
+        return Promise.resolve(new Map(ids.flatMap((id) => options.profiles?.[id] === undefined ? [] : [[id, options.profiles[id]] as const])));
+      },
+    },
     openings: () => {
       reads.openings += 1;
       return (sportEventId, setup) => {
@@ -114,6 +142,46 @@ function build(options: {
 }
 
 describe('EventPageService', () => {
+  const CW_SLOTS = { 'conference-championships': [nextSlot('cw-2027', '2027-01-24T20:00:00.000Z')] };
+
+  it('leaves out a Clutch Card offer on a page whose league does not offer the Clutch Card, and keeps its other offers', async () => {
+    const { service } = build({ offers: [TIERED, CLUTCH], slots: CW_SLOTS, offeringLeagueIds: [] });
+
+    const view = await service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' });
+
+    expect(view.offers.map((each) => each.offer.id)).toEqual(['tiered']);
+  });
+
+  it('gives a composite-scored offer its league\'s scoring profile with the weights in the profile\'s order, and every other offer none', async () => {
+    const { service, reads } = build({ offers: [TIERED, CLUTCH], slots: CW_SLOTS, profiles: { nfl: NFL_PROFILE } });
+
+    const view = await service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' });
+
+    expect(view.offers.map((each) => [each.offer.id, each.scoringProfile])).toEqual([['tiered', null], ['clutch', NFL_PROFILE]]);
+    expect(reads.profiles).toBe(1);
+  });
+
+  it('keeps only the asked contest type\'s offers and drops the pages left with none, dating each kept page by its soonest such offer when only upcoming ones are asked for', async () => {
+    const later = { ...PAGE, id: 'page-sb', urlSegment: 'super-bowl', displayOrder: 30, sportLeagueCompetitionSlotId: 'super-bowl' };
+    const none = { ...PAGE, id: 'page-wc', urlSegment: 'wild-card-weekend', displayOrder: 10, sportLeagueCompetitionSlotId: 'wild-card' };
+    const { service, reads } = build({
+      pages: [none, PAGE, later],
+      offers: [{ ...TIERED, eventPageId: none.id }, TIERED, { ...CLUTCH, eventPageId: later.id }, CLUTCH],
+      slots: {
+        'wild-card': [nextSlot('wc-2027', '2027-01-10T18:00:00.000Z')],
+        'conference-championships': [nextSlot('cw-2027', '2027-01-24T20:00:00.000Z')],
+        'super-bowl': [nextSlot('sb-2027', '2027-02-07T23:30:00.000Z')],
+      },
+    });
+
+    const all = await service.listPages(undefined, false, ContestType.CLUTCH_CARD);
+    const upcoming = await service.listPages(undefined, true, ContestType.CLUTCH_CARD);
+
+    expect(all.map((view) => [view.page.id, view.offers.map((each) => each.offer.id)])).toEqual([[PAGE.id, ['clutch']], [later.id, ['clutch']]]);
+    expect(upcoming.map((view) => view.page.id)).toEqual([PAGE.id, later.id]);
+    expect(reads.offering).toBe(2);
+  });
+
   it('reads every listed page\'s offers\' next slots in one read, and asks their openings from one batch for the whole list (#1316)', async () => {
     const second = { ...PAGE, id: 'page-2', urlSegment: 'wild-card-weekend', displayOrder: 2, sportLeagueCompetitionSlotId: 'nfl-playoffs' };
     const { service, reads, asked } = build({
@@ -131,7 +199,7 @@ describe('EventPageService', () => {
       [PAGE.id, ['tiered', 'squares']],
       [second.id, ['bracket']],
     ]);
-    expect(reads).toEqual({ slots: 1, openings: 1 });
+    expect(reads).toEqual({ slots: 1, openings: 1, offering: 1, profiles: 1 });
     expect(asked).toHaveLength(3);
   });
 

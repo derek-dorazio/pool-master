@@ -120,6 +120,19 @@ describe('event pages cost the same statements for 2 offers as for 20', () => {
     });
   });
 
+  it('GET the event page list filtered by contest type: the same statements for 2 pages as for 20 (#2507)', async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/event-pages/',
+      seed: async (pages) => {
+        for (let index = 0; index < pages; index += 1) await seedPage(2, 1000 + index);
+        return createTestUser();
+      },
+      call: (viewer) => get(`/api/v1/event-pages/?sport=${Sport.FOOTBALL}&contestType=${ContestType.SQUARES}&upcoming=true`, viewer),
+      rowsShown: (response) => okBody(response, EventPageListResponseSchema).eventPages
+        .filter((page) => page.urlSegment.startsWith(URL_SEGMENT_PREFIX) && page.offers.every((offer) => offer.template.contestType === ContestType.SQUARES)).length,
+    });
+  });
+
   it('GET one event page at its full address, with its sport league: the same statements for 2 offers as for 20', async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/event-pages/{sportUrlSegment}/{sportLeagueUrlSegment}/{urlSegment}',

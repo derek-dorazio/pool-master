@@ -1,6 +1,6 @@
 import { getEventPage, getEventPageAtSportAddress, listEventPages, listSportLeagues } from '@poolmaster/shared/generated/hey-api';
 import type { Client } from '@poolmaster/shared/generated/hey-api/client';
-import { EventPageOfferState, Sport } from '@poolmaster/shared/domain';
+import { ContestType, EventPageOfferState, Sport } from '@poolmaster/shared/domain';
 import { EventPageListResponseSchema, EventPageResponseSchema } from '@poolmaster/shared/dto';
 import { buildRegisteredUser, promoteToRootAdmin, createTestEvent } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma, getSdkClient } from './setup';
@@ -41,7 +41,7 @@ async function readPage(client: Client) {
 }
 
 describe('SDK Functional: event pages (#1007)', () => {
-  it('shows a visitor Championship Weekend with NFL Squares as its primary offer once the playoffs have an edition with a game to come', async () => {
+  it('shows a visitor Championship Weekend with NFL Squares as its primary offer once the playoffs have an edition with a game to come, and keeps it when the list is filtered to squares', async () => {
     const admin = await buildRegisteredUser({ displayName: 'Event Page Editor' });
     await promoteToRootAdmin(admin);
     const a = admin.client;
@@ -86,6 +86,12 @@ describe('SDK Functional: event pages (#1007)', () => {
     expect(upcoming.eventPages.map((listed) => listed.urlSegment)).toContain('championship-weekend');
     const starts = upcoming.eventPages.map((listed) => expectDefined(listed.offers.find((offer) => offer.isPrimary)).nextSlot.startDate);
     expect(starts).toEqual([...starts].sort());
+
+    // --- Filtered by contest type: only that type's offers, each with its cutoff and no composite (#2507)
+    const squares = EventPageListResponseSchema.parse((await listEventPages({ client: visitor, query: { sport: Sport.FOOTBALL, contestType: ContestType.SQUARES } })).data);
+    const filtered = expectDefined(squares.eventPages.find((listed) => listed.urlSegment === 'championship-weekend'));
+    expect(squares.eventPages.every((listed) => listed.offers.length > 0 && listed.offers.every((offer) => offer.template.contestType === ContestType.SQUARES))).toBe(true);
+    expect(filtered.offers.map((offer) => [offer.scoringProfile, Number.isNaN(Date.parse(offer.closesAt))])).toEqual(filtered.offers.map(() => [null, false]));
   });
 
   it('answers 404 EVENT_PAGE_NOT_FOUND at the sport\'s old long address, now that football\'s pages live under /play/football', async () => {
