@@ -244,8 +244,19 @@ is cancelled (`SlotStatusService.cancelUnplayedWeek`, CANCELLED is "not played: 
 so the window names the week before it next instead of this one forever. Only a slot no event plays
 and no contest covers is cancelled so; a covered slot's play is a root admin's call. Such an event
 offers nothing: no template covers it, and its slot's games are over, so the automatic release and
-the still-in-draft notice (both read slots still to start) never reach it. Its Games, and so their
-box scores, come from the event's own feed (slice 26.4d).
+the still-in-draft notice (both read slots still to start) never reach it.
+
+**A rating-window event's feed (26.4d).** The window names a week until its slot is COMPLETED or
+CANCELLED, with the event on it. Each run also takes every named week whose event is there, so a
+stuck week holds up no other: it queues each event's field sync while it has no Game, and its scores sync once it has, since no
+schedule reads either (the tick reads the next slot's field and Games due now). Its feed scope
+carries its calendar-week slot's week (`ProviderEventScope.weeks`), so the adapter reads it by that
+week (`weekReads`): the week's regular-season games, each a one-game match with no place, with
+their teams as the field, and their scores. The slate places a game with no place in the
+calendar-week slot whose week holds its start. Once the scores complete the slot, its Games count in
+the windows and the box score backfill reads them. A week whose games the feed never finishes (a
+postponed game) stays named, and its event is read again each run until a root admin completes or
+cancels its slot.
 
 **Matching games to Season slots (#2005).** The adapter reduces each provider event's games to
 plays: one per place the provider names for them (`providerSlots`, each with its games'

@@ -60,14 +60,20 @@ export interface RatingWindowHistory {
 
 /**
  * A Season slot of the current or the previous Season that the league's selected provider mapping
- * matches by calendar week (#2142), with no event on it yet: where a rating window can still find
- * Games (#2030, 26.4).
+ * matches by calendar week (#2142), not yet completed or cancelled: where a rating window can still
+ * find Games (#2030, 26.4).
  */
 export interface RatingWeekSlot {
   seasonSlotId: string;
   sportLeagueSeasonId: string;
   /** Its week by the one global calendar-week rule (`calendarWeek`), from its competition's first game. */
   week: CalendarWeek;
+  /**
+   * The event on it, and whether that event has placed any Game in it (26.4d): the events sync
+   * makes an event for a slot with none, then reads the event's field (its Games) and its scores.
+   * Null while the slot has no event.
+   */
+  event: { sportEventId: string; hasGames: boolean } | null;
 }
 
 /** The scores of a window's Games under one composite. */
@@ -99,11 +105,13 @@ export interface PlayerRatingRepository {
    */
   findWindowGames(sportLeagueId: string, sportLeagueSeasonId: string): Promise<RatingWindowHistory>;
   /**
-   * The league's eventless, non-test Season slots, not cancelled, of the current Season and the one
-   * before it (the Seasons `findWindowGames` reads) that its selected provider mapping matches by CALENDAR_WEEK,
-   * once their competition's first game is read, each with its rule week. Two reads, however many.
+   * The league's non-test Season slots of the current Season and the one before it (the Seasons
+   * `findWindowGames` reads) that its selected provider mapping matches by CALENDAR_WEEK, once their
+   * competition's first game is read, still SCHEDULED or IN_PROGRESS (a COMPLETED slot's Games are
+   * in the windows already, and a CANCELLED one has none), each with its rule week and its event.
+   * Two reads, however many.
    */
-  findEventlessWeekSlots(sportLeagueId: string, sportLeagueSeasonId: string): Promise<RatingWeekSlot[]>;
+  findUnfilledWeekSlots(sportLeagueId: string, sportLeagueSeasonId: string): Promise<RatingWeekSlot[]>;
   /** Which of the Games have score rows under the composite, and the scores. One read. */
   findGameScores(sportEventRoundMatchGameIds: readonly string[], platformScoringProfileId: string): Promise<RatingGameScores>;
   /**
