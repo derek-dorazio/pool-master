@@ -1,9 +1,8 @@
 import type { QueryKey } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link } from 'react-router';
 import { enumLabel, slotLabel } from '@poolmaster/shared/display-strings';
 import { setSeasonSlotGames, type SeasonSlotGamesDto, type SportLeagueSeasonCompetitionSlotDto } from '@/lib/api';
-import { Checkbox, Chip, FormModal, QueryState, StatusBadge, Text, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
+import { Checkbox, Chip, FormModal, HelpTip, LinkButton, QueryState, StatusBadge, Text, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
 import { throwApiError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
@@ -93,13 +92,17 @@ function SeasonSlotGamesForm({
       pendingLabel="Saving..."
       saveLabel="Save games"
       testId={testId}
-      title={`${slotName} · Games`}
+      title={(
+        <span className="flex items-center gap-2">
+          {`${slotName} · Games`}
+          <HelpTip label="About confirming a slot's games" testId={`${testId}-help`}>
+            Tick the games this slot holds, from the league&apos;s published schedule. The next events sync places exactly these and
+            {' '}builds the slot&apos;s event from them; Sync now runs it at once. Proposed marks a game starting inside the slot&apos;s dates.
+          </HelpTip>
+        </span>
+      )}
     >
       <div className="grid gap-4">
-        <Text tone="muted">
-          Tick the games this slot holds, from the league&apos;s published schedule. The next events sync places exactly these and
-          {' '}builds the slot&apos;s event from them; Sync now runs it at once. Proposed marks a game starting inside the slot&apos;s dates.
-        </Text>
         {slot.editable ? null : (
           <Text data-testid={`${testId}-locked`} tone="muted">This slot&apos;s event has been released, so its games are locked.</Text>
         )}
@@ -109,7 +112,7 @@ function SeasonSlotGamesForm({
               <li className="flex flex-wrap items-center gap-2" data-testid={`${testId}-finding-${finding.id}`} key={finding.id}>
                 <StatusBadge tone={SYNC_FINDING_SEVERITY_TONES[finding.severity]}>{enumLabel('ProviderSyncFindingSeverity', finding.severity)}</StatusBadge>
                 <Text>{syncFindingTitle(finding)}</Text>
-                <Link className="text-sm underline" to={buildLeagueOpenFindingsPath(sportLeagueId, finding.severity)}>See in Findings</Link>
+                <LinkButton size="sm" to={buildLeagueOpenFindingsPath(sportLeagueId, finding.severity)} variant="ghost">See in Findings</LinkButton>
               </li>
             ))}
           </ul>
