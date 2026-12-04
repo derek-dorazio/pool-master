@@ -37,7 +37,7 @@ import { SquaresService } from './squares-service';
 export function createSelectionService(
   prisma: PrismaClient,
   logger: FastifyBaseLogger,
-  options: { planEntitlements: PlanEntitlementsService; email?: EmailService; appBaseUrl?: string },
+  options: { planEntitlements: PlanEntitlementsService; domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>; email?: EmailService; appBaseUrl?: string },
 ): SelectionService {
   return new SelectionService({
     contests: new PrismaContestRepository(prisma),
@@ -53,6 +53,7 @@ export function createSelectionService(
     tiers: createSportEventTierService(prisma, logger),
     sportEvents: new PrismaSportEventRepository(prisma),
     entryReceipts: createContestService(prisma, logger, options),
+    domainEvents: options.domainEvents,
     logger,
   });
 }
@@ -61,7 +62,7 @@ export function createSelectionService(
 export function createDrawReceipts(
   prisma: PrismaClient,
   logger: FastifyBaseLogger,
-  options: { planEntitlements: PlanEntitlementsService; email: EmailService; appBaseUrl: string },
+  options: { planEntitlements: PlanEntitlementsService; domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>; email: EmailService; appBaseUrl: string },
 ): DrawReceipts {
   return new DrawReceipts({
     contests: new PrismaContestRepository(prisma),
