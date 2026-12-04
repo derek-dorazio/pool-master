@@ -10,7 +10,4 @@ export const QUERY_BUDGET_ALLOW_LIST: QueryBudgetAllowList = {
   'PATCH /api/v1/events/:eventId/participants': { ticket: 1308 },
   // A Season slot's seats: each seat takes a different team, one update per seat for the same reason.
   'PUT /api/v1/events/season-slots/:seasonSlotId/bracket-seats': { ticket: 1308 },
-  // A field read also reads the event's seats once per request (10h.2c.5), and these read the field or its results more than once.
-  'POST /api/v1/events/:eventId/rounds/:roundNumber/golf-scores': { ticket: 2371 },
-  'POST /api/v1/leagues/:id/contest-management/contests/:contestId/open': { ticket: 2371 },
 };

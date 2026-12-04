@@ -5,6 +5,7 @@ import {
   forgetReads,
   forgettingReads,
   memoizedRead,
+  memoizedReadGroups,
   memoizedReadMany,
   outsideReadMemo,
   ReadMemoKey,
@@ -225,6 +226,38 @@ describe('request read memo, many rows at once', () => {
     });
 
     expect(load).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe('request read memo, grouped by a parent', () => {
+  const groupsLoader = () => jest.fn((keys: readonly string[]) => Promise.resolve(new Map(keys.map((key) => [key, [`${key}-1`, `${key}-2`]]))));
+
+  it('loads only the parents not read yet, in one call, and answers each parent\'s group', async () => {
+    const load = groupsLoader();
+
+    const [first, second] = await runWithReadMemo(async () => [
+      await memoizedReadGroups(ROOT, ReadMemoKey.sportEventFieldRows, ['a'], load),
+      await memoizedReadGroups(ROOT, ReadMemoKey.sportEventFieldRows, ['a', 'b'], load),
+    ]);
+
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(load).toHaveBeenLastCalledWith(['b']);
+    expect([...first]).toEqual([['a', ['a-1', 'a-2']]]);
+    expect([...second]).toEqual([['a', ['a-1', 'a-2']], ['b', ['b-1', 'b-2']]]);
+  });
+
+  it('leaves out a parent the load does not answer, reads every time outside a scope, and reads again after a write forgets the groups', async () => {
+    const load = jest.fn(() => Promise.resolve(new Map([['a', ['a-1']]])));
+
+    const groups = await memoizedReadGroups(ROOT, ReadMemoKey.sportEventFieldRows, ['a', 'gone'], load);
+    await runWithReadMemo(async () => {
+      await memoizedReadGroups(ROOT, ReadMemoKey.sportEventFieldRows, ['a'], load);
+      forgetReads(ReadMemoKey.sportEventFieldRows);
+      await memoizedReadGroups(ROOT, ReadMemoKey.sportEventFieldRows, ['a'], load);
+    });
+
+    expect([...groups.keys()]).toEqual(['a']);
+    expect(load).toHaveBeenCalledTimes(3);
   });
 });
 
