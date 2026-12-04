@@ -24,6 +24,7 @@ import {
   type ContestScoring,
   type SportEventRoundMatch,
   isRosterContestType,
+  PLAYER_PICK_CONTEST_TYPES,
 } from '@poolmaster/shared/domain';
 import {
   cleanupTestData,
@@ -110,6 +111,9 @@ function finishPointsScoring(table: readonly number[]): ContestScoring {
 function scoringDefinitionsFor(contestType: ContestType): readonly ScoringDefinition[] {
   if (contestType === ContestType.PICK_EM || contestType === ContestType.SURVIVOR) return [ScoringDefinition.CORRECT_PICK];
   if (contestType === ContestType.SQUARES) return [ScoringDefinition.SQUARES_PERIOD_WIN];
+  // A contest picking players scores them by their stats in every Game they play, and only it does:
+  // a team's row has no Game scores, so a team contest scored this way would never score (#2030).
+  if (PLAYER_PICK_CONTEST_TYPES.includes(contestType)) return [ScoringDefinition.COMPOSITE_TOTAL];
   return [ScoringDefinition.STROKES_TO_PAR_TOTAL, ScoringDefinition.FINISH_POSITION_POINTS, ScoringDefinition.KNOCKOUT_ROUND_POINTS];
 }
 
@@ -743,7 +747,8 @@ describe('Seeded tennis tours and their knockout templates', () => {
 describe('The seeded NFL league and its knockout templates', () => {
   it('seeds the NFL, which reseeds, with Straight up, Escalating and Full random draws, Full the default (#2164), and one pick-3 tiered and one pick-3 budget template (#2160), all on round values 1, 2, 4, 8 but Straight up\'s 1 a round', async () => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
-      where: { sportLeague: { sport: { sport: Sport.FOOTBALL } }, templateKey: { startsWith: 'nfl-' }, contestType: { in: ROSTER_CONTEST_TYPES } },
+      // The team roster templates; the NFL's Clutch Cards pick players, below.
+      where: { sportLeague: { sport: { sport: Sport.FOOTBALL } }, templateKey: { startsWith: 'nfl-' }, contestType: { in: ROSTER_CONTEST_TYPES.filter((contestType) => contestType !== ContestType.CLUTCH_CARD) } },
       include: { sportLeague: true },
       orderBy: [{ templateKey: 'asc' }],
     });
@@ -760,6 +765,25 @@ describe('The seeded NFL league and its knockout templates', () => {
     ]);
     for (const template of templates) {
       expect(scoringOf(template.id)).toEqual(knockoutPresetScoring(template.templateKey));
+    }
+  });
+
+  it('seeds the NFL\'s three Clutch Cards, the whole playoffs (its default), the final four and the Super Bowl, each 1 player per tier with the best 4 counting, scored by composite total, on a league that names the RATING player tier profile', async () => {
+    const templates = await getPrisma().contestConfigTemplate.findMany({
+      where: { contestType: ContestType.CLUTCH_CARD, sportLeague: { urlSegment: 'nfl', sport: { sport: Sport.FOOTBALL } } },
+      include: { slots: { select: { definition: { select: { key: true } } } }, sportLeague: { include: { playerPlatformTierProfile: true } } },
+      orderBy: { sortOrder: 'asc' },
+    });
+
+    expect(templates.map((template) => [template.templateKey, template.isDefault, template.coverageMode, template.slots.map((slot) => slot.definition.key).sort()])).toEqual([
+      ['nfl-clutch-card-playoffs', true, 'ALL_LISTED', ['FINAL', 'QUARTERFINAL', 'ROUND_OF_16', 'SEMIFINAL']],
+      ['nfl-clutch-card-final-four', false, 'ALL_LISTED', ['FINAL', 'SEMIFINAL']],
+      ['nfl-clutch-card-super-bowl', false, 'ONE_SLOT', ['FINAL']],
+    ]);
+    for (const template of templates) {
+      expect(ContestRulesWithEntryLimitSchema.parse(template.configJson)).toEqual({ contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 1 });
+      expect(scoringOf(template.id)).toEqual({ scoringDefinition: ScoringDefinition.COMPOSITE_TOTAL, settings: {} });
+      expect(template.sportLeague.playerPlatformTierProfile?.code).toBe('CLUTCH_CARD_STARS');
     }
   });
 
@@ -864,7 +888,7 @@ describe('Every seeded contest template, whatever its sport', () => {
     });
   }
 
-  it('parses as its own contest type\'s rules, scored by a definition the sport offers or one that needs no settings', async () => {
+  it('parses as its own contest type\'s rules, scored by a definition the sport offers or one that needs no settings, COMPOSITE_TOTAL for every player-pick template and for no other', async () => {
     const templates = await activeTemplates();
 
     expect(new Set(templates.map((template) => template.sportLeague.sport.sport))).toEqual(new Set(SCORED_SPORTS));
