@@ -1,12 +1,11 @@
 import type { SquadDetails } from '@poolmaster/shared/db';
 import { SquadMembershipStatus, type SquadMembership, type User } from '@poolmaster/shared/domain';
 import type { SquadDto, SquadMembershipDto } from '@poolmaster/shared/dto';
-import { toUserDto } from './users.mapper';
+import { toMemberUserDto } from './users.mapper';
 
 /**
  * #202 step 3.4 — takes the member rather than two loose name strings. The edge embeds the
- * canonical `UserDto`; `firstName`/`lastName` were optional on the DTO, so every consumer had
- * to handle a member whose name was simply absent.
+ * member by id and name only (`MemberUserDto`), never another member's email or settings.
  */
 export function toSquadMembershipDto(
   membership: SquadMembership,
@@ -17,7 +16,7 @@ export function toSquadMembershipDto(
     squadId: membership.squadId,
     leagueId: membership.leagueId,
     userId: membership.userId,
-    user: toUserDto(user),
+    user: toMemberUserDto(user),
     status: membership.status,
     joinedAt: membership.joinedAt.toISOString(),
     createdAt: membership.createdAt.toISOString(),
