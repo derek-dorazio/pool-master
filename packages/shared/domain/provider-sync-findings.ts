@@ -180,6 +180,9 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.CUP_CHANGED_AFTER_CROWNING]: [],
   [ProviderSyncFindingKind.CUP_WAITING_ON_CONTEST]: [],
   [ProviderSyncFindingKind.FIRST_GAME_NOT_FOUND]: [],
+  [ProviderSyncFindingKind.REMAP_MAPPING_MISSING]: [],
+  [ProviderSyncFindingKind.REMAP_GAME_UNMATCHED]: [],
+  [ProviderSyncFindingKind.REMAP_PLAYER_UNMATCHED]: [ProviderSyncFindingAction.MAP_PARTICIPANT],
 };
 
 /** A subject column that names one of our own rows (#2347), as opposed to what the feed sent. */
@@ -245,6 +248,9 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.CUP_CHANGED_AFTER_CROWNING]: ['seasonSlotId', 'cupId'],
   [ProviderSyncFindingKind.CUP_WAITING_ON_CONTEST]: ['cupId'],
   [ProviderSyncFindingKind.FIRST_GAME_NOT_FOUND]: ['seasonSlotId'],
+  [ProviderSyncFindingKind.REMAP_MAPPING_MISSING]: [],
+  [ProviderSyncFindingKind.REMAP_GAME_UNMATCHED]: [],
+  [ProviderSyncFindingKind.REMAP_PLAYER_UNMATCHED]: [],
 };
 
 /**
@@ -254,6 +260,9 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
  */
 const KIND_OPTIONAL_OWN_SUBJECTS: Readonly<Partial<Record<ProviderSyncFindingKind, readonly ProviderSyncFindingOwnSubject[]>>> = {
   [ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME]: ['participantId'],
+  [ProviderSyncFindingKind.REMAP_MAPPING_MISSING]: ['participantId'],
+  // A game a root admin confirmed on a slot names the slot, so they know where to confirm it again.
+  [ProviderSyncFindingKind.REMAP_GAME_UNMATCHED]: ['seasonSlotId'],
 };
 
 /**

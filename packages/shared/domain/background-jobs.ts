@@ -144,6 +144,7 @@ export const BACKGROUND_JOB_KINDS = {
   [BackgroundJobType.BUILD_PLAYER_TIER_SETS]: BackgroundJobKind.OTHER,
   [BackgroundJobType.CROWN_DUE_CUPS]: BackgroundJobKind.OTHER,
   [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION]: BackgroundJobKind.OTHER,
+  [BackgroundJobType.REMAP_PROVIDER]: BackgroundJobKind.SYNC,
 } as const satisfies Record<BackgroundJobType, BackgroundJobKind>;
 
 /** The job types of one Activity kind. */

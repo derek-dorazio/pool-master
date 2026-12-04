@@ -348,3 +348,37 @@ describe('ProviderSeasonScheduleReader.listBoxScores', () => {
       .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
   });
 });
+
+describe('ProviderSeasonScheduleReader at a provider league the league will switch to (#2032)', () => {
+  const league = { name: 'NFL', sport: 'FOOTBALL' as const };
+  const mapping = { id: 'mapping-2', providerLeagueId: 'provider-league-2', providerLeagueCode: 'ncaaf', providerLeagueName: 'NCAAF', providerCode: 'BALLDONTLIE' as ProviderCode, providerName: 'BALLDONTLIE', providerId: SYNCED_PROVIDER };
+  const reader = (provider: SportDataProvider) => new ProviderSeasonScheduleReader(asPrismaClient(prismaOf(null)), registryWith(provider));
+  const GAME = { providerGameId: 'g-1', providerEventId: 'w-1', startsAt: new Date('2026-09-10T00:20:00.000Z'), teams: ['17', '12'] };
+  const PLAYER = { externalId: '33', name: 'Patrick Mahomes', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'QB' };
+
+  it('asks the mapping\'s provider for that provider league\'s Season games and roster by the provider\'s own Season id, not the league\'s selected one', async () => {
+    const getSeasonGames = jest.fn().mockResolvedValue([GAME]);
+    const getRoster = jest.fn().mockResolvedValue([PLAYER]);
+    const provider = buildProvider({ providerId: SYNCED_PROVIDER, getSeasonGames, getRoster });
+
+    await expect(reader(provider).listSeasonGamesAt(league, mapping, '2026')).resolves.toEqual([GAME]);
+    await expect(reader(provider).listSeasonRosterAt(league, mapping, '2026')).resolves.toEqual([PLAYER]);
+    expect(getSeasonGames).toHaveBeenCalledWith('FOOTBALL', { providerLeagueCode: 'ncaaf', providerSeasonId: '2026' });
+    expect(getRoster).toHaveBeenCalledWith('FOOTBALL', { providerLeagueCode: 'ncaaf', providerSeasonId: '2026' });
+  });
+
+  it('reads no games and no roster from a provider with neither read, so a re-map onto it matches nothing', async () => {
+    const provider = buildProvider({ providerId: SYNCED_PROVIDER, getSeasonGames: undefined, getRoster: undefined });
+
+    await expect(reader(provider).listSeasonGamesAt(league, mapping, '2026')).resolves.toEqual([]);
+    await expect(reader(provider).listSeasonRosterAt(league, mapping, '2026')).resolves.toEqual([]);
+  });
+
+  it('refuses with 422 PROVIDER_LEAGUE_REFUSED when the provider\'s plan refuses the provider league\'s games or roster', async () => {
+    const refusal = () => jest.fn().mockRejectedValue(new ProviderLeagueRefusedError('BALLDONTLIE', 'NCAAF', 401));
+    const provider = buildProvider({ providerId: SYNCED_PROVIDER, getSeasonGames: refusal(), getRoster: refusal() });
+
+    await expect(reader(provider).listSeasonGamesAt(league, mapping, '2026')).rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED', statusCode: 422 });
+    await expect(reader(provider).listSeasonRosterAt(league, mapping, '2026')).rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED', statusCode: 422 });
+  });
+});

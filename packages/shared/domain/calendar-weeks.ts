@@ -29,6 +29,15 @@ function wallClock(instant: Date, timeZone: string): { year: number; month: numb
   return { year: part('year'), month: part('month'), day: part('day'), hour: part('hour'), minute: part('minute'), second: part('second') };
 }
 
+/**
+ * The calendar day an instant falls on in a time zone, as the UTC midnight of that day (#2032): two
+ * instants on the same local day give the same value.
+ */
+export function calendarDayIn(instant: Date, timeZone: string): number {
+  const wall = wallClock(instant, timeZone);
+  return Date.UTC(wall.year, wall.month - 1, wall.day);
+}
+
 /** How far the zone's wall clock is ahead of UTC at an instant, in milliseconds. */
 function offsetAt(instant: Date, timeZone: string): number {
   const wall = wallClock(instant, timeZone);

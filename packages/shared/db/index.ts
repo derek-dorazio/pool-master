@@ -181,6 +181,7 @@ export type {
   CurrentSeasonSlot,
   SyncedSlotsRecord,
   SeasonSlotGameChoices,
+  SeasonSlotWindowTarget,
   NameMatchedSlotsRecord,
   SlotNamePatternRepository,
   SlotNamePatternChoices,
@@ -249,6 +250,7 @@ export type {
   PaymentPayer,
 } from './billing-ports';
 export type { ProviderSettingsRepository } from './provider-ports';
+export type { ProviderRemapRepository, RemapConfirmedSlotGame, RemapGame, RemapGameMappingWrite, RemapMissingMapping, RemapPlayer, RemapPlayers, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from './provider-remap-ports';
 export type {
   ProviderSyncFindingOpenCount,
   ProviderSyncFindingRepository,

@@ -136,7 +136,7 @@ const PINNED_TRANSITION_COUNTS: Array<[string, number]> = [
   // The slot definitions the event plays, read with it (#2010), its tier slots (#2044), and the
   // slots its contests are found through (#2014).
   ['SELECT sport_event_slots', 5],
-  ['SELECT sport_events', 2],
+  ['SELECT sport_events', 3], // one more: the tier slots' read takes their event's status, which keeps a released event's built set (#2248)
   // The event's round is played in its slot (#2006), so its event reads take the slot's definition
   // and its place in play; so does its tier slots' read, for their play order (#2044).
   ['SELECT sport_league_competition_slots', 4],
@@ -422,7 +422,7 @@ describe('Opening a contest (#1355)', () => {
       // contest's events come from its covered Season slots' event slots (#2014), two reads more,
       // and the events read with them, two fewer.
       ['SELECT sport_event_slots', 4],
-      ['SELECT sport_events', 1],
+      ['SELECT sport_events', 2], // one more: the tier slots' read takes their event's status, which keeps a released event's built set (#2248)
       // The covered slots' definitions and their competitions, read with each contest read
       // (#2014 part B), two reads more each.
       ['SELECT sport_league_competition_slots', 4],
@@ -854,7 +854,7 @@ const PINNED_CANCEL_COUNTS: Array<[string, number]> = [
   // The slot definitions the events play, read with them (#2010), the event's tier slots (#2044), and
   // the slots its contests are found through and cover (#2014).
   ['SELECT sport_event_slots', 7],
-  ['SELECT sport_events', 3],
+  ['SELECT sport_events', 4], // one more: the tier slots' read takes their event's status, which keeps a released event's built set (#2248)
   // Each event's slot takes its definition and its place in play, as its tier slots do (#2006, #2044),
   // and the contests' covered slots take theirs, read together for every contest (#2014 part B).
   ['SELECT sport_league_competition_slots', 6],

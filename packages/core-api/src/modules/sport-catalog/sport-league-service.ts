@@ -21,9 +21,13 @@ import type {
   SportLeagueUses,
   SportRepository,
   PlatformTierProfileRepository,
+  ProviderRemapRepository,
+  ProviderSyncFindingRepository,
 } from '@poolmaster/shared/db';
 import {
+  BackgroundJobStatus,
   FieldOrderBasis,
+  ProviderSyncFindingSeverity,
   type Participant,
   type ProviderCode,
   type ProviderLeagueSettings,
@@ -81,7 +85,7 @@ export function sportContestTypesOf(sportLeagues: readonly SportLeagueSummary[])
  * reads that league (the app's `ProviderRegistry`, by Provider code, #2073).
  */
 export interface SportDataProviderLookup {
-  findLeague(providerLeagueId: string): { provider: Pick<ProviderSettings, 'code' | 'name' | 'isEnabled'>; league: Pick<ProviderLeagueSettings, 'sport' | 'isEnabled' | 'code'> } | undefined;
+  findLeague(providerLeagueId: string): { provider: Pick<ProviderSettings, 'id' | 'code' | 'name' | 'isEnabled'>; league: Pick<ProviderLeagueSettings, 'sport' | 'isEnabled' | 'code'> } | undefined;
   /** Whether the Provider's adapter is running here and reads its league with this code. */
   readsLeague(providerCode: ProviderCode, providerLeagueCode: string): boolean;
 }
@@ -103,6 +107,11 @@ export interface SportLeagueServiceDeps {
   /** The scoring profile a sport league may name (#2027). */
   platformScoringProfiles: Pick<PlatformScoringProfileRepository, 'exists'>;
   platformRatingProfiles: Pick<PlatformRatingProfileRepository, 'exists'>;
+  /** The open ERROR findings that hold a provider switch back (#2032). */
+  findings: Pick<ProviderSyncFindingRepository, 'countOpen' | 'resolveOpenBelowError'>;
+  /** The re-map onto the provider league a switch waits to have finished (#2032). */
+  remapRuns: Pick<ProviderRemapRepository, 'findLatestRemapStatus'>;
+  now?: () => Date;
   logger?: FastifyBaseLogger;
 }
 
@@ -208,6 +217,7 @@ export class SportLeagueService {
   ): Promise<SportLeagueSummary> {
     const sportLeague = await this.requireSportLeague(sportLeagueId);
     await this.assertEventSyncFits(sportLeague, updates);
+    const switchedAwayFrom = await this.assertSwitchReady(sportLeague, updates);
     await this.assertProfilesFit(sportLeagueId, updates);
     await this.assertScoringProfileExists(updates.platformScoringProfileId);
     await this.assertRatingProfileExists(updates.platformRatingProfileId);
@@ -223,6 +233,12 @@ export class SportLeagueService {
       platformRatingProfileId: updates.platformRatingProfileId,
       playerPlatformTierProfileId: updates.playerPlatformTierProfileId,
     });
+    if (switchedAwayFrom !== null) {
+      // Nothing syncs the old feed for the league any more (#2032): its warnings and notices close.
+      // Its errors cannot be open, since the switch waits on every one.
+      const closed = await this.deps.findings.resolveOpenBelowError({ sportLeagueId, providerId: switchedAwayFrom }, this.deps.now?.() ?? new Date());
+      this.deps.logger?.info({ sportLeagueId, syncProviderLeagueId: updates.syncProviderLeagueId, closedFindings: closed }, 'Switched a sport league\'s provider league');
+    }
     if (updates.platformTierProfileId !== undefined && updates.platformTierProfileId !== sportLeague.platformTierProfileId) {
       this.deps.logger?.info({ sportLeagueId, platformTierProfileId: updates.platformTierProfileId }, 'Set sport league tier profile');
     }
@@ -245,6 +261,36 @@ export class SportLeagueService {
       this.deps.logger?.info({ sportLeagueId, autoReleaseDaysBeforeStart: updates.autoReleaseDaysBeforeStart }, 'Set sport league automatic release window');
     }
     return (await this.summarize([updated]))[0];
+  }
+
+  /**
+   * A switch from one provider league to another (#2032) waits until the league's newest re-map
+   * onto it has finished and no ERROR finding of the league is open: add the new mapping, run
+   * re-mapping, clear what it raises, then select. Without the re-map, the new provider's first
+   * roster sync would make a second Participant of every player. Turning the sync on for the first
+   * time, or off, is no switch. Returns the Provider row switched away from, or null for no switch.
+   */
+  private async assertSwitchReady(sportLeague: SportLeague, updates: Pick<SportLeagueUpdate, 'syncProviderLeagueId'>): Promise<string | null> {
+    const current = sportLeague.selectedProviderMapping?.providerLeagueId ?? null;
+    const next = updates.syncProviderLeagueId;
+    if (next === undefined || next === null || current === null || next === current) return null;
+    const remap = await this.deps.remapRuns.findLatestRemapStatus(sportLeague.id, next);
+    if (remap !== BackgroundJobStatus.SUCCEEDED) {
+      throw new SportCatalogError(
+        `${sportLeague.name} has no finished re-mapping onto provider league ${next}; run re-mapping and let it finish before switching its provider.`,
+        'PROVIDER_SWITCH_NOT_READY',
+        409,
+      );
+    }
+    const openErrors = await this.deps.findings.countOpen({ sportLeagueId: sportLeague.id, severity: ProviderSyncFindingSeverity.ERROR });
+    if (openErrors > 0) {
+      throw new SportCatalogError(
+        `${sportLeague.name} has ${openErrors} open ERROR finding(s); resolve or waive them before switching its provider.`,
+        'PROVIDER_SWITCH_NOT_READY',
+        409,
+      );
+    }
+    return this.deps.providers.findLeague(current)?.provider.id ?? null;
   }
 
   /** A provider league a sport league syncs from must exist, play the league's sport, and be running here. */

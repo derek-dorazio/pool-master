@@ -88,6 +88,8 @@ import {
 } from '../../../packages/core-api/src/adapters';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
 import { ProviderSeasonScheduleReader } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
+import { ProviderRemapService } from '../../../packages/core-api/src/modules/ingestion/remap/provider-remap-service';
+import { PrismaProviderRemapRepository } from '../../../packages/core-api/src/adapters/prisma-provider-remap-repository';
 import { activityModule } from '../../../packages/core-api/src/modules/activity/routes';
 import { ActivityService } from '../../../packages/core-api/src/modules/activity/activity-service';
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
@@ -369,6 +371,13 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     ingestionService,
     providerRegistry: registry,
     leagueEventsSync,
+    providerRemap: new ProviderRemapService({
+      remap: new PrismaProviderRemapRepository(getAppPrisma()),
+      sportLeagues: new PrismaSportLeagueRepository(getAppPrisma()),
+      schedule: new ProviderSeasonScheduleReader(getAppPrisma(), registry),
+      findings: integrationSyncFindings(getAppPrisma(), providerRows.store),
+      jobs: backgroundJobs.queue,
+    }),
     activity,
     providerSettings: providerRows.settingsService,
   });
@@ -1772,6 +1781,36 @@ describe('Contract verification (root admin)', () => {
       await prisma.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
       await prisma.contestConfigTemplate.deleteMany({ where: { sportLeagueId: synced.id } });
       await deleteTestSportLeagues(prisma, [synced.id, unsynced.id]);
+      await app.close();
+    }
+  });
+
+  it('queueProviderRemap queues the league\'s re-map onto another provider league it is mapped to (202 REMAP_PROVIDER), and refuses its current one with 422 PROVIDER_REMAP_NOT_A_SWITCH and an unknown one with 404', async () => {
+    const app = await buildIngestionApp(null);
+    const rootAdmin = await createTestUser({ displayName: 'Root Admin Provider Remap Contract User', isRootAdmin: true });
+    const prisma = getPrisma();
+    const sport = await prisma.sport.upsert({ where: { sport: Sport.FOOTBALL }, create: { sport: Sport.FOOTBALL, ...sportRowKeys(Sport.FOOTBALL) }, update: {} });
+    const league = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(Sport.FOOTBALL), sportId: sport.id, name: `Remap Contract League ${randomUUID().slice(0, 8)}` } });
+    await syncLeagueTo(prisma, league.id, 'nfl');
+    const [current, next] = await Promise.all(['nfl', 'ncaaf'].map((code) => prisma.providerLeague.findFirstOrThrow({ where: { code, provider: { code: ProviderCode.BALLDONTLIE } }, select: { id: true } })));
+    await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId: league.id, providerLeagueId: next.id } });
+    const remap = (syncProviderLeagueId: string) => app.inject({ method: 'POST', url: `/api/v1/ingestion/sport-leagues/${league.id}/provider-remap`, headers: rootAdmin.headers, payload: { syncProviderLeagueId } });
+
+    try {
+      const queuedRes = await remap(next.id);
+      const currentRes = await remap(current.id);
+      const unknownRes = await remap(randomUUID());
+
+      expect(queuedRes.statusCode).toBe(202);
+      expect(ActivityJobResponseSchema.parse(queuedRes.json()).job).toMatchObject({ type: 'REMAP_PROVIDER', trigger: 'ADMIN', startedBy: { id: rootAdmin.user.id } });
+      expect(currentRes.statusCode).toBe(422);
+      expect(ErrorEnvelopeSchema.parse(currentRes.json()).error.code).toBe('PROVIDER_REMAP_NOT_A_SWITCH');
+      expect(unknownRes.statusCode).toBe(404);
+      expect(ErrorEnvelopeSchema.parse(unknownRes.json()).error.code).toBe('PROVIDER_LEAGUE_NOT_FOUND');
+    } finally {
+      await prisma.backgroundJob.deleteMany({ where: { type: 'REMAP_PROVIDER', payload: { path: ['sportLeagueId'], equals: league.id } } });
+      await prisma.providerSyncFinding.deleteMany({ where: { sportLeagueId: league.id } });
+      await deleteTestSportLeagues(prisma, [league.id]);
       await app.close();
     }
   });
