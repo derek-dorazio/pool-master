@@ -126,7 +126,8 @@ describe('GET /api/v1/events/{eventId}/overview', () => {
       await prisma.eventPage.update({ where: { id: page.id }, data: { isActive: false } });
       const retired = okBody(await get(`/api/v1/events/${event.id}/overview`, rootAdmin), SportEventOverviewResponseSchema);
 
-      expect([offered.overview.eventPagePath, retired.overview.eventPagePath]).toEqual([`/play/golf/${urlSegment}`, null]);
+      const league = await prisma.sportLeague.findUniqueOrThrow({ where: { id: event.sportLeagueId }, select: { urlSegment: true } });
+      expect([offered.overview.eventPagePath, retired.overview.eventPagePath]).toEqual([`/play/golf/${league.urlSegment}/${urlSegment}`, null]);
     } finally {
       await prisma.eventPage.delete({ where: { id: page.id } });
     }

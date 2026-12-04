@@ -7,6 +7,7 @@ import {
   SportEventStatus,
   type EventPage,
   type EventPageAddress,
+  type EventPageLookup,
   type EventPageNextSlot,
   type EventPageOffer,
   type Sport,
@@ -15,20 +16,25 @@ import {
 import { mapContestConfigTemplate, TEMPLATE_INCLUDE } from './prisma-contest-management-repositories';
 
 /**
- * A page's sport is its sport league's (#2414), and its address reads that sport's stored URL
- * segment (#2042).
+ * A page's sport is its sport league's (#2414), and its address reads that sport's and that
+ * league's stored URL segments (#2042, #2466).
  */
-const SPORT_LEAGUE_SELECT = { name: true, sport: { select: { sport: true, urlSegment: true } } } as const;
+const SPORT_LEAGUE_SELECT = { name: true, urlSegment: true, sport: { select: { sport: true, urlSegment: true } } } as const;
 const ADDRESS_SELECT = { urlSegment: true, sportLeague: { select: SPORT_LEAGUE_SELECT } } as const;
 const PAGE_INCLUDE = { redirectTo: { select: ADDRESS_SELECT }, sportLeague: { select: SPORT_LEAGUE_SELECT } } as const;
 
 interface AddressRow {
   urlSegment: string;
-  sportLeague: { name: string; sport: { sport: Sport; urlSegment: string } };
+  sportLeague: { name: string; urlSegment: string; sport: { sport: Sport; urlSegment: string } };
 }
 
 function mapAddress(row: AddressRow): EventPageAddress {
-  return { sport: row.sportLeague.sport.sport, sportUrlSegment: row.sportLeague.sport.urlSegment, urlSegment: row.urlSegment };
+  return {
+    sport: row.sportLeague.sport.sport,
+    sportUrlSegment: row.sportLeague.sport.urlSegment,
+    sportLeagueUrlSegment: row.sportLeague.urlSegment,
+    urlSegment: row.urlSegment,
+  };
 }
 
 function mapEventPage(row: AddressRow & {
@@ -54,10 +60,13 @@ function mapEventPage(row: AddressRow & {
 export class PrismaEventPageRepository implements EventPageRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async findByUrlSegments(sportUrlSegment: string, urlSegment: string): Promise<EventPage | null> {
-    // The page segment is unique site-wide (#2414); the sport segment must also be the page's.
-    const row = await this.prisma.eventPage.findUnique({ where: { urlSegment }, include: PAGE_INCLUDE });
-    return row === null || row.sportLeague.sport.urlSegment !== sportUrlSegment ? null : mapEventPage(row);
+  async findByUrlSegments(lookup: EventPageLookup): Promise<EventPage | null> {
+    // The page segment is unique site-wide (#2414); the sport segment, and the sport league's
+    // when the address names one, must also be the page's.
+    const row = await this.prisma.eventPage.findUnique({ where: { urlSegment: lookup.urlSegment }, include: PAGE_INCLUDE });
+    if (row === null || row.sportLeague.sport.urlSegment !== lookup.sportUrlSegment) return null;
+    if (lookup.sportLeagueUrlSegment !== null && row.sportLeague.urlSegment !== lookup.sportLeagueUrlSegment) return null;
+    return mapEventPage(row);
   }
 
   async findActive(sport?: Sport): Promise<EventPage[]> {

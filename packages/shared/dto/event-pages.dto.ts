@@ -12,10 +12,11 @@ const EventPageAddressShape = {
   sport: z.enum(Sport).describe('The sport the page belongs to.'),
   sportName: z.string().describe('The sport\'s name, such as "Football", as the page titles it (#2107).'),
   sportUrlSegment: z.string().regex(URL_SEGMENT_PATTERN).describe('The sport\'s stored URL segment, such as football: the first segment of the page\'s web address.'),
+  sportLeagueUrlSegment: z.string().regex(URL_SEGMENT_PATTERN).describe('The page\'s sport league\'s stored URL segment, such as nfl: the second segment of the page\'s web address (#2466).'),
   urlSegment: z.string().regex(URL_SEGMENT_PATTERN).describe(
-    'The page\'s URL segment within its sport, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year).',
+    'The page\'s URL segment, unique site-wide, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year).',
   ),
-  path: z.string().describe('The page\'s web address, /play/<sportUrlSegment>/<urlSegment>, built by the API from the two stored segments. Link to it as given.'),
+  path: z.string().describe('The page\'s web address, /play/<sportUrlSegment>/<sportLeagueUrlSegment>/<urlSegment>, built by the API from the three stored segments. Link to it as given.'),
 };
 
 export const EventPageNextSlotDtoSchema = z.object({

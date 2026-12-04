@@ -8756,7 +8756,7 @@ export type SportEventOverviewDto = {
         lastInFeedAt: string | null;
     }>;
     /**
-     * The web address of the active event page offering the event's series, /play/<sport URL segment>/<page URL segment>, built by the API from the stored segments; the first by display order when several do. Null when none does.
+     * The web address of the active event page offering the event's series, /play/<sport URL segment>/<sport league URL segment>/<page URL segment>, built by the API from the stored segments; the first by display order when several do. Null when none does.
      */
     eventPagePath: string | null;
 };
@@ -8953,7 +8953,7 @@ export type SportEventOverviewResponse = {
             lastInFeedAt: string | null;
         }>;
         /**
-         * The web address of the active event page offering the event's series, /play/<sport URL segment>/<page URL segment>, built by the API from the stored segments; the first by display order when several do. Null when none does.
+         * The web address of the active event page offering the event's series, /play/<sport URL segment>/<sport league URL segment>/<page URL segment>, built by the API from the stored segments; the first by display order when several do. Null when none does.
          */
         eventPagePath: string | null;
     };
@@ -31411,11 +31411,15 @@ export type EventPageDto = {
      */
     sportUrlSegment: string;
     /**
-     * The page's URL segment within its sport, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year).
+     * The page's sport league's stored URL segment, such as nfl: the second segment of the page's web address (#2466).
+     */
+    sportLeagueUrlSegment: string;
+    /**
+     * The page's URL segment, unique site-wide, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year).
      */
     urlSegment: string;
     /**
-     * The page's web address, /play/<sportUrlSegment>/<urlSegment>, built by the API from the two stored segments. Link to it as given.
+     * The page's web address, /play/<sportUrlSegment>/<sportLeagueUrlSegment>/<urlSegment>, built by the API from the three stored segments. Link to it as given.
      */
     path: string;
     /**
@@ -31443,11 +31447,15 @@ export type EventPageDto = {
          */
         sportUrlSegment: string;
         /**
-         * The page's URL segment within its sport, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year).
+         * The page's sport league's stored URL segment, such as nfl: the second segment of the page's web address (#2466).
+         */
+        sportLeagueUrlSegment: string;
+        /**
+         * The page's URL segment, unique site-wide, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year).
          */
         urlSegment: string;
         /**
-         * The page's web address, /play/<sportUrlSegment>/<urlSegment>, built by the API from the two stored segments. Link to it as given.
+         * The page's web address, /play/<sportUrlSegment>/<sportLeagueUrlSegment>/<urlSegment>, built by the API from the three stored segments. Link to it as given.
          */
         path: string;
     } | null;
@@ -31931,11 +31939,15 @@ export type EventPageResponse = {
          */
         sportUrlSegment: string;
         /**
-         * The page's URL segment within its sport, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year).
+         * The page's sport league's stored URL segment, such as nfl: the second segment of the page's web address (#2466).
+         */
+        sportLeagueUrlSegment: string;
+        /**
+         * The page's URL segment, unique site-wide, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year).
          */
         urlSegment: string;
         /**
-         * The page's web address, /play/<sportUrlSegment>/<urlSegment>, built by the API from the two stored segments. Link to it as given.
+         * The page's web address, /play/<sportUrlSegment>/<sportLeagueUrlSegment>/<urlSegment>, built by the API from the three stored segments. Link to it as given.
          */
         path: string;
         /**
@@ -31963,11 +31975,15 @@ export type EventPageResponse = {
              */
             sportUrlSegment: string;
             /**
-             * The page's URL segment within its sport, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year).
+             * The page's sport league's stored URL segment, such as nfl: the second segment of the page's web address (#2466).
+             */
+            sportLeagueUrlSegment: string;
+            /**
+             * The page's URL segment, unique site-wide, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year).
              */
             urlSegment: string;
             /**
-             * The page's web address, /play/<sportUrlSegment>/<urlSegment>, built by the API from the two stored segments. Link to it as given.
+             * The page's web address, /play/<sportUrlSegment>/<sportLeagueUrlSegment>/<urlSegment>, built by the API from the three stored segments. Link to it as given.
              */
             path: string;
         } | null;
@@ -32466,11 +32482,15 @@ export type EventPageListResponse = {
          */
         sportUrlSegment: string;
         /**
-         * The page's URL segment within its sport, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year).
+         * The page's sport league's stored URL segment, such as nfl: the second segment of the page's web address (#2466).
+         */
+        sportLeagueUrlSegment: string;
+        /**
+         * The page's URL segment, unique site-wide, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year).
          */
         urlSegment: string;
         /**
-         * The page's web address, /play/<sportUrlSegment>/<urlSegment>, built by the API from the two stored segments. Link to it as given.
+         * The page's web address, /play/<sportUrlSegment>/<sportLeagueUrlSegment>/<urlSegment>, built by the API from the three stored segments. Link to it as given.
          */
         path: string;
         /**
@@ -32498,11 +32518,15 @@ export type EventPageListResponse = {
              */
             sportUrlSegment: string;
             /**
-             * The page's URL segment within its sport, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year).
+             * The page's sport league's stored URL segment, such as nfl: the second segment of the page's web address (#2466).
+             */
+            sportLeagueUrlSegment: string;
+            /**
+             * The page's URL segment, unique site-wide, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year).
              */
             urlSegment: string;
             /**
-             * The page's web address, /play/<sportUrlSegment>/<urlSegment>, built by the API from the two stored segments. Link to it as given.
+             * The page's web address, /play/<sportUrlSegment>/<sportLeagueUrlSegment>/<urlSegment>, built by the API from the three stored segments. Link to it as given.
              */
             path: string;
         } | null;
@@ -45444,12 +45468,16 @@ export type GetEventPageData = {
          */
         sportUrlSegment: string;
         /**
-         * The page's stored URL segment within its sport, such as championship-weekend.
+         * The page's sport league, by its stored URL segment, such as nfl: the second segment of the page's web address (#2466).
+         */
+        sportLeagueUrlSegment: string;
+        /**
+         * The page's stored URL segment, unique site-wide, such as championship-weekend.
          */
         urlSegment: string;
     };
     query?: never;
-    url: '/api/v1/event-pages/{sportUrlSegment}/{urlSegment}';
+    url: '/api/v1/event-pages/{sportUrlSegment}/{sportLeagueUrlSegment}/{urlSegment}';
 };
 
 export type GetEventPageErrors = {
@@ -45469,6 +45497,40 @@ export type GetEventPageResponses = {
 };
 
 export type GetEventPageResponse = GetEventPageResponses[keyof GetEventPageResponses];
+
+export type GetEventPageAtSportAddressData = {
+    body?: never;
+    path: {
+        /**
+         * The page's sport, by the sport's stored URL segment, such as football: the first segment of the page's web address.
+         */
+        sportUrlSegment: string;
+        /**
+         * The page's stored URL segment, unique site-wide, such as championship-weekend.
+         */
+        urlSegment: string;
+    };
+    query?: never;
+    url: '/api/v1/event-pages/{sportUrlSegment}/{urlSegment}';
+};
+
+export type GetEventPageAtSportAddressErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+};
+
+export type GetEventPageAtSportAddressError = GetEventPageAtSportAddressErrors[keyof GetEventPageAtSportAddressErrors];
+
+export type GetEventPageAtSportAddressResponses = {
+    /**
+     * One event page.
+     */
+    200: EventPageResponse;
+};
+
+export type GetEventPageAtSportAddressResponse = GetEventPageAtSportAddressResponses[keyof GetEventPageAtSportAddressResponses];
 
 export type ListParticipantsData = {
     body?: never;

@@ -27,6 +27,7 @@ function toAddressDto(address: EventPageAddress) {
     sport: address.sport,
     sportName: getSportDefinition(address.sport).name,
     sportUrlSegment: address.sportUrlSegment,
+    sportLeagueUrlSegment: address.sportLeagueUrlSegment,
     urlSegment: address.urlSegment,
     path: buildEventPagePath(address),
   };

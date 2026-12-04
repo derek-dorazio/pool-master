@@ -37,6 +37,7 @@ async function buildApp(): Promise<FastifyInstance> {
   }
   await app.register((scope) => {
     scope.get('/', async () => ({ eventPages: [] }));
+    scope.get('/:sportUrlSegment/:sportLeagueUrlSegment/:urlSegment', async () => ({ eventPage: {} }));
     scope.get('/:sportUrlSegment/:urlSegment', async (request, reply) => {
       const { urlSegment } = request.params as { urlSegment: string };
       if (urlSegment === 'missing') return reply.status(404).send({ code: 'EVENT_PAGE_NOT_FOUND' });
@@ -59,6 +60,7 @@ describe('Cache-Control on GET answers (#1181)', () => {
     '/api/v1/event-pages',
     '/api/v1/event-pages?sport=FOOTBALL',
     '/api/v1/event-pages/football/championship-weekend',
+    '/api/v1/event-pages/football/nfl/championship-weekend',
     '/api/v1/sport-leagues',
     '/api/v1/sport-leagues/',
     '/api/v1/contest-config-templates?active=true',
@@ -129,6 +131,7 @@ describe('the public read list stays in step with the auth guard and CloudFront 
     expect([...PUBLIC_CACHED_READS].sort()).toEqual([
       '/api/v1/contest-config-templates',
       '/api/v1/event-pages',
+      '/api/v1/event-pages/:sportUrlSegment/:sportLeagueUrlSegment/:urlSegment',
       '/api/v1/event-pages/:sportUrlSegment/:urlSegment',
       '/api/v1/plans',
       '/api/v1/sport-leagues',

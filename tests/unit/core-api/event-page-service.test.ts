@@ -44,8 +44,8 @@ function template(id: string, configJson: ContestConfigTemplate['configJson']): 
   };
 }
 
-const PAGE: EventPage = { id: 'page-cw', sport: Sport.FOOTBALL, sportUrlSegment: 'football', urlSegment: 'championship-weekend', displayOrder: 20, isActive: true, redirectTo: null, sportLeagueId: 'nfl', sportLeagueName: 'NFL', sportLeagueCompetitionSlotId: 'conference-championships' };
-const RETIRED: EventPage = { id: 'page-old', sport: Sport.FOOTBALL, sportUrlSegment: 'football', urlSegment: 'conference-weekend', displayOrder: 30, isActive: false, redirectTo: { sport: Sport.FOOTBALL, sportUrlSegment: 'football', urlSegment: 'championship-weekend' }, sportLeagueId: 'nfl', sportLeagueName: 'NFL', sportLeagueCompetitionSlotId: 'conference-championships' };
+const PAGE: EventPage = { id: 'page-cw', sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend', displayOrder: 20, isActive: true, redirectTo: null, sportLeagueId: 'nfl', sportLeagueName: 'NFL', sportLeagueCompetitionSlotId: 'conference-championships' };
+const RETIRED: EventPage = { id: 'page-old', sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'conference-weekend', displayOrder: 30, isActive: false, redirectTo: { sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' }, sportLeagueId: 'nfl', sportLeagueName: 'NFL', sportLeagueCompetitionSlotId: 'conference-championships' };
 
 function offer(id: string, overrides: Partial<EventPageOffer>): EventPageOffer {
   return {
@@ -82,7 +82,9 @@ function build(options: {
   const pages = options.pages ?? [PAGE];
   const offers = options.offers ?? [TIERED, BRACKET, SQUARES];
   const repo: EventPageRepository = {
-    findByUrlSegments: (sportUrlSegment, urlSegment) => Promise.resolve(pages.find((page) => page.sportUrlSegment === sportUrlSegment && page.urlSegment === urlSegment) ?? null),
+    findByUrlSegments: (lookup) => Promise.resolve(pages.find((page) => page.sportUrlSegment === lookup.sportUrlSegment
+      && (lookup.sportLeagueUrlSegment === null || page.sportLeagueUrlSegment === lookup.sportLeagueUrlSegment)
+      && page.urlSegment === lookup.urlSegment) ?? null),
     findActive: (sport) => Promise.resolve(pages.filter((page) => page.isActive && (sport === undefined || page.sport === sport))),
     findOffers: (ids) => Promise.resolve(offers.filter((each) => ids.includes(each.eventPageId))),
     findSlotsNotOver: (definitionIds) => {
@@ -142,7 +144,7 @@ describe('EventPageService', () => {
       openings: { 'cw-2027:TIERED': ContestOpening.NOT_YET },
     });
 
-    const view = await service.getPage('football', 'championship-weekend');
+    const view = await service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' });
 
     expect(view.offers.map((each) => [each.offer.id, each.nextSlot.sportEventId, each.state, each.waitingFor])).toEqual([
       ['tiered', 'cw-2027', EventPageOfferState.NOT_YET, ContestOpeningReason.EVENT_NOT_RELEASED],
@@ -160,7 +162,7 @@ describe('EventPageService', () => {
       closesAt: { 'cw-2027:TIERED': new Date('2027-01-24T20:00:00.000Z'), 'cw-2027': new Date('2027-01-16T21:30:00.000Z') },
     });
 
-    const view = await service.getPage('football', 'championship-weekend');
+    const view = await service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' });
 
     expect(view.offers.map((each) => each.closesAt.toISOString())).toEqual([
       '2027-01-24T20:00:00.000Z', '2027-01-16T21:30:00.000Z', '2027-01-16T21:30:00.000Z',
@@ -172,7 +174,7 @@ describe('EventPageService', () => {
   it('asks about each offer by its template\'s contest type and the Season slot it would start at (#2015)', async () => {
     const { service, asked } = build({ slots: { 'conference-championships': [nextSlot('cw-2027', '2027-01-24T20:00:00.000Z')] } });
 
-    await service.getPage('football', 'championship-weekend');
+    await service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' });
 
     expect(asked.map((each) => each.setup)).toEqual([
       { contestType: ContestType.TIERED, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } },
@@ -190,7 +192,7 @@ describe('EventPageService', () => {
       openings: { 'cw-2027': ContestOpening.CLOSED, 'cw-2028': ContestOpening.CLOSED, 'cw-2028:TIERED': ContestOpening.NOT_YET },
     });
 
-    const view = await service.getPage('football', 'championship-weekend');
+    const view = await service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' });
 
     expect(view.offers.map((each) => [each.offer.id, each.nextSlot.sportEventId, each.state])).toEqual([
       ['tiered', 'cw-2028', EventPageOfferState.NOT_YET],
@@ -200,7 +202,7 @@ describe('EventPageService', () => {
   it('shows an active page between seasons with no offers', async () => {
     const { service } = build({});
 
-    const view = await service.getPage('football', 'championship-weekend');
+    const view = await service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' });
 
     expect([view.page.isActive, view.offers]).toEqual([true, []]);
   });
@@ -208,16 +210,30 @@ describe('EventPageService', () => {
   it('answers a retired page with its successor and no offers, without reading its offers\' slots', async () => {
     const { service, asked } = build({ pages: [PAGE, RETIRED], offers: [{ ...SQUARES, eventPageId: RETIRED.id }] });
 
-    const view = await service.getPage('football', 'conference-weekend');
+    const view = await service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'conference-weekend' });
 
-    expect([view.page.redirectTo, view.offers, asked]).toEqual([{ sport: Sport.FOOTBALL, sportUrlSegment: 'football', urlSegment: 'championship-weekend' }, [], []]);
+    expect([view.page.redirectTo, view.offers, asked]).toEqual([{ sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' }, [], []]);
   });
 
   it('refuses an address no page has with EventPageNotFoundError', async () => {
     const { service } = build({});
 
-    await expect(service.getPage('football', 'super-bowl')).rejects.toBeInstanceOf(EventPageNotFoundError);
-    await expect(service.getPage('basketball', 'championship-weekend')).rejects.toBeInstanceOf(EventPageNotFoundError);
+    await expect(service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'super-bowl' })).rejects.toBeInstanceOf(EventPageNotFoundError);
+    await expect(service.getPage({ sportUrlSegment: 'basketball', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' })).rejects.toBeInstanceOf(EventPageNotFoundError);
+  });
+
+  it('refuses an address naming another league than the page\'s with EventPageNotFoundError', async () => {
+    const { service } = build({});
+
+    await expect(service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'ncaaf', urlSegment: 'championship-weekend' })).rejects.toBeInstanceOf(EventPageNotFoundError);
+  });
+
+  it('finds a page by its sport and page segments alone, the address before the league was in it, answering its own league', async () => {
+    const { service } = build({});
+
+    const view = await service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: null, urlSegment: 'championship-weekend' });
+
+    expect([view.page.id, view.page.sportLeagueUrlSegment]).toEqual(['page-cw', 'nfl']);
   });
 
   it('lists only the active pages of the sport asked for, each with its own offers', async () => {
