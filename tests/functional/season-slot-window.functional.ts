@@ -13,8 +13,8 @@ import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalErro
 
 // A root admin sets a Season slot's date window over HTTP (#2149), from the published schedule: on a
 // slot its provider places by date window the three parts are written together and answered; a
-// slot placed by confirmed games takes none, and a window that does not end after it starts is
-// refused. Through the SDK.
+// slot placed by confirmed games takes none, a window that does not end after it starts is
+// refused, and a completed slot's window is locked. Through the SDK.
 
 const createdSportLeagueIds: string[] = [];
 
@@ -43,7 +43,7 @@ async function windowedLeague() {
 }
 
 describe('SDK Functional: a Season slot\'s date window', () => {
-  it('sets a date-window slot\'s window and answers it; refuses a confirmed-games slot (409), a backwards window (422), an unknown slot (404) and a member (403)', async () => {
+  it('sets a date-window slot\'s window and answers it; refuses a confirmed-games slot (409), a backwards window (422), an unknown slot (404), a member (403) and a completed slot (409)', async () => {
     const admin = await buildRegisteredUser({ displayName: 'Window Root Admin' });
     await promoteToRootAdmin(admin);
     const member = await buildRegisteredUser({ displayName: 'Window Member' });
@@ -60,5 +60,9 @@ describe('SDK Functional: a Season slot\'s date window', () => {
     expectFunctionalError(await setSeasonSlotWindow({ client: admin.client, path: { seasonSlotId: windowed }, body: { ...body, endsAt: body.startsAt } }), { status: 422, code: 'SEASON_SLOT_WINDOW_INVALID' });
     expectFunctionalError(await setSeasonSlotWindow({ client: admin.client, path: { seasonSlotId: randomUUID() }, body }), { status: 404, code: 'SEASON_SLOT_NOT_FOUND' });
     expectFunctionalError(await setSeasonSlotWindow({ client: member.client, path: { seasonSlotId: windowed }, body }), { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
+
+    // Once the slot has completed its window is locked, since the sync would re-place its played games.
+    await getFunctionalPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: windowed }, data: { status: 'COMPLETED' } });
+    expectFunctionalError(await setSeasonSlotWindow({ client: admin.client, path: { seasonSlotId: windowed }, body }), { status: 409, code: 'SEASON_SLOT_WINDOW_LOCKED' });
   });
 });

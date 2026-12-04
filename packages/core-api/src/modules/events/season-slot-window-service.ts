@@ -8,7 +8,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { SportLeagueSeasonRepository } from '@poolmaster/shared/db';
-import type { SlotWindow } from '@poolmaster/shared/domain';
+import { SeasonSlotStatus, type SlotWindow } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
 
 export interface SeasonSlotWindowServiceDeps {
@@ -25,7 +25,8 @@ export class SeasonSlotWindowService {
    * confirmed on a Season's last unconfirmed slot resolves the Season's SLOT_DATES_NEEDED finding on
    * the next events sync. 422 SEASON_SLOT_WINDOW_INVALID when it does not end after it starts;
    * 404 SEASON_SLOT_NOT_FOUND; 409 SEASON_SLOT_TAKES_NO_WINDOW for a slot the league's selected
-   * provider does not place by date window.
+   * provider does not place by date window, SEASON_SLOT_WINDOW_LOCKED once the slot has completed;
+   * 422 SEASON_SLOT_WINDOW_OVERLAPS when it overlaps another window of the slot's competition.
    */
   async setWindow(seasonSlotId: string, window: SlotWindow, userId: string): Promise<SlotWindow> {
     if (window.endsAt.getTime() <= window.startsAt.getTime()) {
@@ -35,6 +36,20 @@ export class SeasonSlotWindowService {
     if (target === null) throw new SportEventError(`Season slot ${seasonSlotId} was not found.`, 'SEASON_SLOT_NOT_FOUND', 404);
     if (!target.placedByWindow) {
       throw new SportEventError(`Season slot ${seasonSlotId} is not placed by a date window, so it takes none.`, 'SEASON_SLOT_TAKES_NO_WINDOW', 409);
+    }
+    // The sync re-places a slot's games by its window on every run: narrowing a finished slot's
+    // could unplace its played games and set off a re-settle.
+    if (target.status === SeasonSlotStatus.COMPLETED) {
+      throw new SportEventError(`Season slot ${seasonSlotId} has completed, so its window is locked.`, 'SEASON_SLOT_WINDOW_LOCKED', 409);
+    }
+    // The sync places a game in the first window holding it, so a competition's windows never overlap.
+    const overlapping = target.otherWindows.filter((other) => other.startsAt < window.endsAt && window.startsAt < other.endsAt);
+    if (overlapping.length > 0) {
+      throw new SportEventError(
+        `The window overlaps ${overlapping.map((other) => `${other.key} (${other.seasonSlotId})`).join(', ')} in the same competition.`,
+        'SEASON_SLOT_WINDOW_OVERLAPS',
+        422,
+      );
     }
     await this.deps.seasons.setSlotWindow(seasonSlotId, window);
     this.deps.logger?.info(

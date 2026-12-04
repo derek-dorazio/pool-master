@@ -9,6 +9,7 @@ import type {
   TierSetKind,
   SeasonSlotStartTiming,
   SlotWindow,
+  SeasonSlotStatus,
   CompetitionFormat,
   AutoReleaseCheck,
   BackgroundJobRequest,
@@ -1128,9 +1129,10 @@ export interface SportLeagueSeasonRepository {
   }): Promise<void>;
   /**
    * A Season slot as a root admin sets its date window (#2149), in one read: whether its league's
-   * selected provider mapping places it by window. Null for an unknown slot.
+   * selected provider mapping places it by window, its status, and the windows already set on the
+   * other slots of its Season competition that mapping places by window. Null for an unknown slot.
    */
-  findSlotWindowTarget(seasonSlotId: string): Promise<{ seasonSlotId: string; placedByWindow: boolean } | null>;
+  findSlotWindowTarget(seasonSlotId: string): Promise<SeasonSlotWindowTarget | null>;
   /**
    * A root admin's date window for a Season slot (#2149): its three columns written together, as the
    * database check holds them. The next events sync places by it; nothing runs on the write.
@@ -1176,6 +1178,19 @@ export interface NameMatchedSlotsRecord {
   sportLeagueProviderMappingId: string;
   links: ReadonlyArray<{ seasonSlotId: string; code: string }>;
   creates: ReadonlyArray<{ slotDefinitionId: string; code: string }>;
+}
+
+/** A Season slot as a root admin sets its date window (#2149): `findSlotWindowTarget`. */
+export interface SeasonSlotWindowTarget {
+  seasonSlotId: string;
+  /** Whether the league's selected provider mapping places the slot by date window. */
+  placedByWindow: boolean;
+  status: SeasonSlotStatus;
+  /**
+   * The windows set on the other slots of the same Season competition that the mapping places by
+   * window: the sync places a game in the first window holding it, so these must not overlap.
+   */
+  otherWindows: Array<{ seasonSlotId: string; key: string; startsAt: Date; endsAt: Date }>;
 }
 
 /** A Season slot as a root admin confirms its games (#2349): `findSlotGameChoices`. */

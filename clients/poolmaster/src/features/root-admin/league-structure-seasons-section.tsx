@@ -213,7 +213,7 @@ function seasonSlotColumns(seasons: readonly SportLeagueSeasonDto[]) {
  * its provider places by confirmed games (a bowl or a conference title game) has its games
  * confirmed here (#2375).
  */
-export function LeagueStructureSeasonSlotsSection({ seasons, sportLeagueId }: { seasons: readonly SportLeagueSeasonDto[]; sportLeagueId: string }) {
+export function LeagueStructureSeasonSlotsSection({ seasons, sportLeagueId, timeZone }: { seasons: readonly SportLeagueSeasonDto[]; sportLeagueId: string; timeZone: string }) {
   const [seeding, setSeeding] = useState<SeasonSlotRow | null>(null);
   const [confirming, setConfirming] = useState<SeasonSlotRow | null>(null);
   const [openSlotId, setOpenSlotId] = useState<string | null>(null);
@@ -249,7 +249,7 @@ export function LeagueStructureSeasonSlotsSection({ seasons, sportLeagueId }: { 
         urlKey="season-slots"
       />
       {seeding === null ? null : <SeasonSlotSeedsDialog onClose={() => setSeeding(null)} slot={seeding} />}
-      {openSlot === undefined ? null : <SeasonSlotDialog onClose={() => setOpenSlotId(null)} slot={openSlot} sportLeagueId={sportLeagueId} />}
+      {openSlot === undefined ? null : <SeasonSlotDialog onClose={() => setOpenSlotId(null)} slot={openSlot} sportLeagueId={sportLeagueId} timeZone={timeZone} />}
       {confirming === null ? null : <SeasonSlotGamesDialog onClose={() => setConfirming(null)} slot={confirming} sportLeagueId={sportLeagueId} />}
     </SectionCard>
   );

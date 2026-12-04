@@ -3,7 +3,7 @@ import { enumLabel, slotLabel } from '@poolmaster/shared/display-strings';
 import { explicitOrderValues, SlotWindowStatusOrder } from '@poolmaster/shared/domain';
 import { useForm } from 'react-hook-form';
 import { setSeasonSlotWindow } from '@/lib/api';
-import { DateTimeField, DetailEditModal, FormField, formatDateTimeDisplay, Select, useDisplayPreferences, type Fact } from '@/features/shared/ui';
+import { DateTimeField, DetailEditModal, DisplayPreferencesContext, FormField, formatDateTimeDisplay, Select, useDisplayPreferences, type Fact } from '@/features/shared/ui';
 import { throwApiError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
@@ -18,11 +18,11 @@ const logger = getLogger().child({ feature: 'root-admin-season-slot' });
  * A Season slot from the Structure tab's Season slots (⤢, #2149): all of it to read. A slot the
  * league's selected provider places by date window (`placedByWindow`) offers Edit for its window:
  * from, to and whether it is the published dates, read off the league's published schedule. The
- * next events sync places by it; Sync now runs it at once.
+ * next events sync places by it; Sync now runs it at once. Its times read and are typed in the
+ * league's time zone, the one its published schedule is in, and the boxes name it.
  */
-export function SeasonSlotDialog({ onClose, slot, sportLeagueId }: { onClose: () => void; slot: SeasonSlotRow; sportLeagueId: string }) {
-  const preferences = useDisplayPreferences();
-  const { timeZone } = preferences;
+export function SeasonSlotDialog({ onClose, slot, sportLeagueId, timeZone }: { onClose: () => void; slot: SeasonSlotRow; sportLeagueId: string; timeZone: string }) {
+  const preferences = { ...useDisplayPreferences(), timeZone };
   const current = slotWindowValuesOf(slot, timeZone);
   const form = useForm<SlotWindowValues>({ resolver: zodResolver(slotWindowSchema), defaultValues: current, mode: 'onChange' });
   const dialog = useDetailEditDialog(form, current, onClose);
@@ -59,6 +59,7 @@ export function SeasonSlotDialog({ onClose, slot, sportLeagueId }: { onClose: ()
   const { isDirty, isValid } = form.formState;
 
   return (
+    <DisplayPreferencesContext.Provider value={preferences}>
     <DetailEditModal
       {...modal}
       canSave={isValid && isDirty}
@@ -87,5 +88,6 @@ export function SeasonSlotDialog({ onClose, slot, sportLeagueId }: { onClose: ()
         </FormField>
       </div>
     </DetailEditModal>
+    </DisplayPreferencesContext.Provider>
   );
 }

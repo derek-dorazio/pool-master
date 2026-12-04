@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SportLeagueSeasonDto } from '@/lib/api';
-import { DEFAULT_DISPLAY_PREFERENCES, dateTimeLocalValueToIso } from '@/features/shared/ui';
+import { dateTimeLocalValueToIso } from '@/features/shared/ui';
 import { bindApiMocks } from '@/test/msw-api';
 import { LeagueStructureSeasonSlotsSection } from './league-structure-seasons-section';
 
@@ -15,7 +15,8 @@ const { setWindowMock } = vi.hoisted(() => ({ setWindowMock: vi.fn() }));
 bindApiMocks({ setSeasonSlotWindow: setWindowMock });
 
 const DIALOG = 'root-admin-season-slot-dialog';
-const ZONE = DEFAULT_DISPLAY_PREFERENCES.timeZone;
+// The league's zone, not the viewer's: its published schedule is in it.
+const ZONE = 'America/Chicago';
 
 type Slot = SportLeagueSeasonDto['phases'][number]['competitions'][number]['slots'][number];
 
@@ -41,7 +42,7 @@ function renderSection(slots: Slot[]) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter><LeagueStructureSeasonSlotsSection seasons={[seasonWith(slots)]} sportLeagueId="league-1" /></MemoryRouter>
+      <MemoryRouter><LeagueStructureSeasonSlotsSection seasons={[seasonWith(slots)]} sportLeagueId="league-1" timeZone={ZONE} /></MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -86,10 +87,11 @@ describe('A Season slot opened from the Season slots', () => {
 
     expect(within(dialog).getByTestId(`${DIALOG}-window-status`)).toHaveValue('TENTATIVE');
     expect(dateTimeLocalValueToIso(within(dialog).getByTestId<HTMLInputElement>(`${DIALOG}-window-starts`).value, ZONE)).toBe('2028-01-19T00:00:00.000Z');
+    expect(within(dialog).getByTestId<HTMLInputElement>(`${DIALOG}-window-starts`).value).toBe('2028-01-18T18:00');
     expect(within(dialog).getByRole('button', { name: 'Save window' })).toBeDisabled();
   });
 
-  it('saves the typed window and status as the viewer\'s wall clock, then shows the slot again', async () => {
+  it('saves the typed window and status as the league\'s wall clock, then shows the slot again', async () => {
     setWindowMock.mockImplementation(() => ({ data: { seasonSlotId: 'first', window: { startsAt: '2027-12-18T15:00:00.000Z', endsAt: '2027-12-21T15:00:00.000Z', status: 'CONFIRMED' } } }));
     renderSection([slot('first')]);
 
@@ -103,7 +105,7 @@ describe('A Season slot opened from the Season slots', () => {
     await waitFor(() => expect(setWindowMock).toHaveBeenCalledTimes(1));
     expect(setWindowMock.mock.calls[0]?.[0]).toMatchObject({
       path: { seasonSlotId: 'first' },
-      body: { startsAt: dateTimeLocalValueToIso('2027-12-18T10:00', ZONE), endsAt: dateTimeLocalValueToIso('2027-12-21T10:00', ZONE), status: 'CONFIRMED' },
+      body: { startsAt: '2027-12-18T16:00:00.000Z', endsAt: '2027-12-21T16:00:00.000Z', status: 'CONFIRMED' },
     });
     await waitFor(() => expect(within(dialog).queryByRole('button', { name: 'Save window' })).not.toBeInTheDocument());
   });

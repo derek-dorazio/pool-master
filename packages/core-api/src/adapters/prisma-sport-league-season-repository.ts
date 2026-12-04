@@ -10,6 +10,7 @@ import type {
   CurrentSeasonSlot,
   NameMatchedSlotsRecord,
   SeasonSlotGameChoices,
+  SeasonSlotWindowTarget,
   SeasonSlotTeam,
   SeasonSlotWithEvent,
   SportLeagueCurrentSeasonFacts,
@@ -487,19 +488,32 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     ]);
   }
 
-  async findSlotWindowTarget(seasonSlotId: string): Promise<{ seasonSlotId: string; placedByWindow: boolean } | null> {
+  async findSlotWindowTarget(seasonSlotId: string): Promise<SeasonSlotWindowTarget | null> {
+    const windowMappings = { where: { matchType: { in: [...WINDOW_PLACED_MATCH_TYPES] } }, select: { sportLeagueProviderMappingId: true, matchType: true } } satisfies Prisma.SportLeagueCompetitionSlot$providerMappingsArgs;
     const slot = await this.prisma.sportLeagueSeasonCompetitionSlot.findUnique({
       where: { id: seasonSlotId },
       select: {
+        status: true,
         season: { select: { sportLeague: { select: { selectedProviderMappingId: true } } } },
-        definition: { select: { providerMappings: { where: { matchType: { in: [...WINDOW_PLACED_MATCH_TYPES] } }, select: { sportLeagueProviderMappingId: true, matchType: true } } } },
+        definition: { select: { providerMappings: windowMappings } },
+        // The windows already set on its competition's other slots, which the new one must not overlap.
+        seasonCompetition: { select: { slots: {
+          where: { id: { not: seasonSlotId }, windowStartsAt: { not: null }, windowEndsAt: { not: null } },
+          select: { id: true, windowStartsAt: true, windowEndsAt: true, definition: { select: { key: true, providerMappings: windowMappings } } },
+        } } },
       },
     });
     if (slot === null) return null;
     const selected = slot.season.sportLeague.selectedProviderMappingId;
+    const byWindow = (mappings: ReadonlyArray<{ sportLeagueProviderMappingId: string; matchType: PrismaSlotProviderMatchType }>) => mappings
+      .some((mapping) => mapping.sportLeagueProviderMappingId === selected && placesByWindow(mapping.matchType));
     return {
       seasonSlotId,
-      placedByWindow: slot.definition.providerMappings.some((mapping) => mapping.sportLeagueProviderMappingId === selected && placesByWindow(mapping.matchType)),
+      placedByWindow: byWindow(slot.definition.providerMappings),
+      status: slot.status,
+      otherWindows: slot.seasonCompetition.slots.flatMap((other) => (other.windowStartsAt === null || other.windowEndsAt === null || !byWindow(other.definition.providerMappings)
+        ? []
+        : [{ seasonSlotId: other.id, key: other.definition.key, startsAt: other.windowStartsAt, endsAt: other.windowEndsAt }])),
     };
   }
 

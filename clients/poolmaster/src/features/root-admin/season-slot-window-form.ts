@@ -5,7 +5,7 @@ import { dateTimeLocalValueToIso, toDateTimeLocalValue } from '@/features/shared
 
 /**
  * A Season slot's date window as its dialog's Edit form holds it (#2149): from and to as typed in the
- * viewer's time zone, and whether it is the published dates. Whether it ends after it starts is the
+ * league's time zone, and whether it is the published dates. Whether it ends after it starts is the
  * API's to say (422 SEASON_SLOT_WINDOW_INVALID).
  */
 export const slotWindowSchema = z.object({
@@ -24,11 +24,13 @@ export function slotWindowValuesOf(slot: SportLeagueSeasonSlotDto, timeZone: str
   };
 }
 
-/** The window as the PATCH takes it, the typed wall clock read in the viewer's time zone. */
+/**
+ * The window as the PATCH takes it, the typed wall clock read in the league's time zone. A value the
+ * date box could not have produced is an error, never sent as typed.
+ */
 export function slotWindowRequestBody(values: SlotWindowValues, timeZone: string): SetSeasonSlotWindowRequest {
-  return {
-    startsAt: dateTimeLocalValueToIso(values.startsAt, timeZone) ?? values.startsAt,
-    endsAt: dateTimeLocalValueToIso(values.endsAt, timeZone) ?? values.endsAt,
-    status: values.status,
-  };
+  const startsAt = dateTimeLocalValueToIso(values.startsAt, timeZone);
+  const endsAt = dateTimeLocalValueToIso(values.endsAt, timeZone);
+  if (startsAt === undefined || endsAt === undefined) throw new Error('The slot window is not a date and time.');
+  return { startsAt, endsAt, status: values.status };
 }

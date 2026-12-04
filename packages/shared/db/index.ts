@@ -180,6 +180,7 @@ export type {
   CurrentSeasonSlot,
   SyncedSlotsRecord,
   SeasonSlotGameChoices,
+  SeasonSlotWindowTarget,
   NameMatchedSlotsRecord,
   SlotNamePatternRepository,
   SlotNamePatternChoices,
