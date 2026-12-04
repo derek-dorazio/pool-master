@@ -166,6 +166,7 @@ function fakes() {
     slotStatuses,
     slotResettles,
     slotGames: { slotGames: fn(undefined as never), setSlotGames: fn(undefined as never) },
+    slotWindows: { setWindow: fn(undefined as never) },
   });
   return { services, ingestion, eventOverviews, slotStatuses, slotResettles, handlers };
 }

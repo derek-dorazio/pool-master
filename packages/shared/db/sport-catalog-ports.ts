@@ -8,6 +8,7 @@ import type { ProviderSyncFindingOpenCount } from './provider-sync-finding-ports
 import type {
   TierSetKind,
   SeasonSlotStartTiming,
+  SlotWindow,
   CompetitionFormat,
   AutoReleaseCheck,
   BackgroundJobRequest,
@@ -1125,6 +1126,16 @@ export interface SportLeagueSeasonRepository {
     seasonSlotId: string;
     externalIds: readonly string[];
   }): Promise<void>;
+  /**
+   * A Season slot as a root admin sets its date window (#2149), in one read: whether its league's
+   * selected provider mapping places it by window. Null for an unknown slot.
+   */
+  findSlotWindowTarget(seasonSlotId: string): Promise<{ seasonSlotId: string; placedByWindow: boolean } | null>;
+  /**
+   * A root admin's date window for a Season slot (#2149): its three columns written together, as the
+   * database check holds them. The next events sync places by it; nothing runs on the write.
+   */
+  setSlotWindow(seasonSlotId: string, window: SlotWindow): Promise<void>;
 }
 
 /**

@@ -10079,6 +10079,51 @@ export type SlotWindowDto = {
 };
 
 /**
+ * A Season slot's date window (#2149): all three parts, written together.
+ */
+export type SetSeasonSlotWindowRequest = {
+    /**
+     * The window's first moment, inclusive: from the league's published schedule for this Season.
+     */
+    startsAt: string;
+    /**
+     * The window's end, exclusive; after `startsAt` (422 SEASON_SLOT_WINDOW_INVALID otherwise).
+     */
+    endsAt: string;
+    /**
+     * CONFIRMED for the published dates; TENTATIVE for a best guess, which the sync confirms once it places a game between two of the slot's seeds in it.
+     */
+    status: 'TENTATIVE' | 'CONFIRMED';
+};
+
+/**
+ * A Season slot's date window after a root admin set it.
+ */
+export type SeasonSlotWindowResponse = {
+    /**
+     * The Season slot (SportLeagueSeasonSlotDto.id).
+     */
+    seasonSlotId: string;
+    /**
+     * Its window as now set.
+     */
+    window: {
+        /**
+         * ISO 8601 datetime string.
+         */
+        startsAt: string;
+        /**
+         * Exclusive.
+         */
+        endsAt: string;
+        /**
+         * TENTATIVE: a best guess, until the sync places a game in it and it becomes CONFIRMED.
+         */
+        status: 'TENTATIVE' | 'CONFIRMED';
+    };
+};
+
+/**
  * One slot of one Season.
  */
 export type SportLeagueSeasonSlotDto = {
@@ -45615,6 +45660,53 @@ export type SetSeasonSlotGamesResponses = {
 };
 
 export type SetSeasonSlotGamesResponse = SetSeasonSlotGamesResponses[keyof SetSeasonSlotGamesResponses];
+
+export type SetSeasonSlotWindowData = {
+    body: SetSeasonSlotWindowRequest;
+    path: {
+        seasonSlotId: string;
+    };
+    query?: never;
+    url: '/api/v1/events/season-slots/{seasonSlotId}/window';
+};
+
+export type SetSeasonSlotWindowErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    422: ErrorEnvelope;
+};
+
+export type SetSeasonSlotWindowError = SetSeasonSlotWindowErrors[keyof SetSeasonSlotWindowErrors];
+
+export type SetSeasonSlotWindowResponses = {
+    /**
+     * A Season slot's date window after a root admin set it.
+     */
+    200: SeasonSlotWindowResponse;
+};
+
+export type SetSeasonSlotWindowResponse = SetSeasonSlotWindowResponses[keyof SetSeasonSlotWindowResponses];
 
 export type SetEventSlotStatusData = {
     body: SetSeasonSlotStatusRequest;

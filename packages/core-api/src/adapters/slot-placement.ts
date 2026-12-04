@@ -1,0 +1,30 @@
+import { PrismaSlotProviderMatchType } from '@prisma/client';
+
+/**
+ * How a league's selected provider mapping places a Season slot's games, by its definition's
+ * mapping match types: the one statement of each rule, which every reader asks.
+ */
+
+/**
+ * The match types under which a Season slot is placed by confirmed games, never by its window
+ * (#2349, #2375): a bowl or a conference title game. The Season read (`placedByConfirmedGames`),
+ * the sync's slot list (`restOfPhase`) and the slot games read (`confirmable`) all ask it.
+ */
+export const CONFIRMED_GAMES_MATCH_TYPES: readonly PrismaSlotProviderMatchType[] = [PrismaSlotProviderMatchType.REST_OF_PHASE];
+
+/** Whether a slot definition's provider mapping of this match type places the slot by confirmed games. */
+export function placesByConfirmedGames(matchType: PrismaSlotProviderMatchType): boolean {
+  return CONFIRMED_GAMES_MATCH_TYPES.includes(matchType);
+}
+
+/**
+ * The match types under which a Season slot's games are placed by its date window (#2012): the
+ * window is what a root admin sets on it (#2149). The Season read (`placedByWindow`) and the window
+ * write ask it.
+ */
+export const WINDOW_PLACED_MATCH_TYPES: readonly PrismaSlotProviderMatchType[] = [PrismaSlotProviderMatchType.DATE_WINDOW];
+
+/** Whether a slot definition's provider mapping of this match type places the slot by its date window. */
+export function placesByWindow(matchType: PrismaSlotProviderMatchType): boolean {
+  return WINDOW_PLACED_MATCH_TYPES.includes(matchType);
+}

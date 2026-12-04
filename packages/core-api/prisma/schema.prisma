@@ -5180,15 +5180,16 @@ model SportLeagueSeasonCompetitionSlot {
   /// Source: COMPUTED (the events sync, from its placed Games) | ADMIN (a test slot's dates). Write: SYNCED.
   endsAt                         DateTime?               @map("ends_at") @db.Timestamptz
   /// The dates a DATE_WINDOW slot's games are placed by (#2012): the schedule's own published dates
-  /// for this Season, set by migration, kept apart from the dates derived from the placed games.
+  /// for this Season, set by migration or by a root admin from the published schedule (#2149), kept
+  /// apart from the dates derived from the placed games.
   /// Null on every other slot, and on a DATE_WINDOW slot whose dates are not announced yet.
   /// Database check: both or neither, and the end after the start.
-  /// Source: MIGRATION. Write: ONCE.
+  /// Source: MIGRATION | ADMIN (a root admin sets the window, #2149). Write: UPDATED.
   windowStartsAt                 DateTime?               @map("window_starts_at") @db.Timestamptz
-  /// Source: MIGRATION. Write: ONCE.
+  /// Source: MIGRATION | ADMIN (a root admin sets the window, #2149). Write: UPDATED.
   windowEndsAt                   DateTime?               @map("window_ends_at") @db.Timestamptz
   /// Whether the window is the published dates or a best guess; set exactly when the window is.
-  /// Source: MIGRATION | COMPUTED (the events sync confirms a TENTATIVE window once a play is placed in it). Write: UPDATED.
+  /// Source: MIGRATION | ADMIN (a root admin sets the window, #2149) | COMPUTED (the events sync confirms a TENTATIVE window once a play is placed in it). Write: UPDATED.
   windowStatus                   PrismaSlotWindowStatus? @map("window_status")
   /// Source: COMPUTED (`SlotStatusService`, from its Matches) | ADMIN (status by hand). Write: SYNCED.
   status                         PrismaSeasonSlotStatus  @default(SCHEDULED)
