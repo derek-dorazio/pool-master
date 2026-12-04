@@ -1548,6 +1548,13 @@ export const enUS = {
     // How many games a slot's meeting is played over, beside its series format.
     seriesGames_one: '{{count}} game',
     seriesGames_other: '{{count}} games',
+    // A live contest's progress line, one per unit the API counts in (#1782, #2479).
+    contestProgressEvents_one: '{{played}} of {{total}} event played',
+    contestProgressEvents_other: '{{played}} of {{total}} events played',
+    contestProgressGames_one: '{{played}} of {{total}} game played',
+    contestProgressGames_other: '{{played}} of {{total}} games played',
+    contestProgressWeeks_one: '{{played}} of {{total}} week played',
+    contestProgressWeeks_other: '{{played}} of {{total}} weeks played',
     roundHeading: 'Round',
     // The cup pages' sentences about cups in general (#2036), the same on every page that shows cups.
     cupsHelp: 'Cups come with single-event tiered and budget contests in golf, tennis and racing, and with single-round Clutch Cards. A cup shows here once one of its contests has counted, and crowns on its own once every event it covers is over and every contest it counts is final.',
@@ -2009,6 +2016,7 @@ export const enUS = {
     CLUTCH: {
       name: 'Clutch Cup',
       description: 'A year-long race of Clutch Cards: every single-round Clutch Card adds points.',
+      help: 'Each single-round Clutch Card, such as the conference finals or semifinals and the finals, gives every team points for its best entry\'s place. A Clutch Card over several rounds doesn\'t count. The cup is crowned once the last round it covers is over and every Clutch Card it counts is final.',
     },
     MARGIN: {
       name: 'Margin Cup',

@@ -16,7 +16,8 @@ import { CupSquadPointsPage } from '@/features/championships/cup-squad-points-pa
 import { PointsRaceOldLinkRedirect, PointsRacePage } from '@/features/championships/points-race-page';
 import { TrophyCasePage } from '@/features/championships/trophy-case-page';
 import { HowToPlayPage } from '@/features/contest-types/how-to-play-page';
-import { EventPage, EventPageAtSportAddress, MovedPage } from '@/features/event-pages/event-page';
+import { ClutchCardPage } from '@/features/clutch-card/clutch-card-page';
+import { EventPage, EventPageAtSportAddress } from '@/features/event-pages/event-page';
 import { StartPage } from '@/features/event-pages/start-page';
 import { LeagueContestTypesPage } from '@/features/contest-types/league-contest-types-page';
 import { CreateContestPage } from '@/features/contests/create-contest/create-contest-page';
@@ -107,9 +108,9 @@ export const router = createBrowserRouter([
         element: <PublicPlansPage />,
       },
       {
-        // The Clutch Card's address is kept (ux-rules §13 item 7) and shows inactive until it returns as a contest type (#2054).
+        // A contest-type page, not an event page (#2507): its address was kept (ux-rules §13 item 7).
         path: 'play/clutch-card',
-        element: <MovedPage />,
+        element: <ClutchCardPage />,
       },
       {
         path: 'play/:sportUrlSegment/:sportLeagueUrlSegment/:urlSegment',

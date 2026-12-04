@@ -128,8 +128,8 @@ function EventPageContent({ page }: { page: EventPageDto }) {
   );
 }
 
-/** A page that ended, an address with no page, or the Clutch Card's address until it returns (#2054). */
-export function MovedPage() {
+/** A page that ended, or an address with no page. */
+function MovedPage() {
   return (
     <EmptyState
       action={<LinkButton to="/how-to-play">{EVENT_PAGE_ACTIONS.seeEveryWayToPlay}</LinkButton>}

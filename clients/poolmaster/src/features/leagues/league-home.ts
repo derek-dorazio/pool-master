@@ -3,6 +3,7 @@
  * of a live leaderboard. Pure, so each rule is testable on its own.
  */
 import { ContestStatus } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { BracketLeaderboardResponse, ContestDto, ContestLeaderboardResponse, ContestProgressDto } from '@/lib/api';
 import { buildLeaderboardView } from '@/features/contests/contest-leaderboard';
 import { areContestEntriesOpen } from '@/features/contests/contest-status';
@@ -43,7 +44,12 @@ export function splitHomeContests(
   };
 }
 
-const PROGRESS_UNITS: Readonly<Record<ContestProgressDto['unit'], string>> = { EVENTS: 'events', GAMES: 'games', WEEKS: 'weeks' };
+/** The progress line's words for each unit the contest list counts in, singular and plural. */
+const PROGRESS_LINE = {
+  EVENTS: 'word.contestProgressEvents',
+  GAMES: 'word.contestProgressGames',
+  WEEKS: 'word.contestProgressWeeks',
+} as const satisfies Record<ContestProgressDto['unit'], string>;
 
 /**
  * A live hero's progress line from the contest list's own count (#1782): "9 of 14 games played",
@@ -55,7 +61,11 @@ export function describeLiveProgress(contest: Pick<ContestDto, 'progress'>, loca
   if (!progress) {
     return null;
   }
-  return `${formatNumber(progress.played, locale)} of ${formatNumber(progress.total, locale)} ${PROGRESS_UNITS[progress.unit]} played`;
+  return displayString(PROGRESS_LINE[progress.unit], {
+    count: progress.total,
+    played: formatNumber(progress.played, locale),
+    total: formatNumber(progress.total, locale),
+  }, locale);
 }
 
 export type StandingRow = {

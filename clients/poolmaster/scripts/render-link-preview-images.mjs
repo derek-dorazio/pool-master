@@ -9,7 +9,7 @@ import { loadAppModule } from './load-app-module.mjs';
  * The layout is the tile's (board 9): eyebrow, name, hook line, the ways to play.
  */
 const appRoot = path.resolve(import.meta.dirname, '..');
-const { eventPageLinkPreviews, LINK_PREVIEW_IMAGE_DIR } = await loadAppModule('/src/features/event-pages/link-preview.ts');
+const { linkPreviews, LINK_PREVIEW_IMAGE_DIR } = await loadAppModule('/src/features/event-pages/link-preview.ts');
 const { BRAND_COLORS, PRODUCT_NAME, colorWithAlpha } = await loadAppModule('@poolmaster/shared/domain');
 const { navy, navyDeep, navyMist, navyHaze, gold, onInverse } = BRAND_COLORS;
 
@@ -48,7 +48,7 @@ function tileHtml(preview) {
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
-  for (const preview of eventPageLinkPreviews()) {
+  for (const preview of linkPreviews()) {
     await page.setContent(tileHtml(preview), { waitUntil: 'networkidle' });
     await page.evaluate(() => document.fonts.ready);
     const imagePath = path.join(appRoot, 'public', LINK_PREVIEW_IMAGE_DIR, preview.imageFile);

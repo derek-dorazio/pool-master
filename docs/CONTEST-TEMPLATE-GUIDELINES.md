@@ -108,6 +108,10 @@ MLB, and the World Cup, Champions League and MLS, by the shapes below, each 1 pl
 the best 4 counting, scored by each player's stats in every covered game (#2030). The widest card
 is each league's default. Bowl cards come later.
 
+- **The Clutch Cup.** A single-round Clutch Card counts in cups; a card over several rounds
+  doesn't. A league with two or more counted Clutch Cards a year has a Clutch Cup: every league
+  with a semifinals (or conference finals) card and a final card.
+
 - **Playoffs only.** No regular-season cards for now.
 - **Single-game knockouts** (NFL, CFP, March Madness): a card on the whole playoff, one on the
   semifinals alone (the NFL's conference finals), and one on the final. No final-four card: it

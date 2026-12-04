@@ -29,7 +29,8 @@ const TO = mapping('to', 'provider-b');
 const none = () => jest.fn().mockResolvedValue([]);
 
 describe('PrismaProviderRemapRepository data check', () => {
-  function dataRows(rows: Partial<Record<string, unknown[]>>) {
+  type DataRowKind = 'positions' | 'conferences' | 'divisions' | 'seasons' | 'slots' | 'seedGroups' | 'formats' | 'sessionTypes' | 'teams';
+  function dataRows(rows: Partial<Record<DataRowKind, unknown[]>>) {
     return asPrismaClient({
       sportLeaguePositionProviderMapping: { findMany: jest.fn().mockResolvedValue(rows.positions ?? []) },
       sportLeagueConferenceProviderMapping: { findMany: jest.fn().mockResolvedValue(rows.conferences ?? []) },

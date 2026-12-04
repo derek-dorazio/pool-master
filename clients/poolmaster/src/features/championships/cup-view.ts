@@ -116,9 +116,7 @@ export function nextContestToCount(cup: CupDto): CupContestRowDto | null {
   return waiting.find((contest) => contest.status === ContestStatus.ACTIVE) ?? waiting.at(0) ?? null;
 }
 
-export type RaceSeries = {
-  squadId: string;
-  squadName: string;
+export type RaceSeries = Pick<CupStandingRowDto, 'squadId' | 'squadName'> & {
   /** The running total before any contest (0), then after each counted contest. */
   points: number[];
 };

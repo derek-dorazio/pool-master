@@ -54,6 +54,8 @@ async function appClosingAt(cutoffs: Array<() => Date>): Promise<{ app: FastifyI
   let computed = 0;
   const service = new EventPageService({
     pages,
+    clutchCardOffering: { findOfferingLeagueIds: () => Promise.resolve(new Set<string>()) },
+    scoringProfiles: { findBySportLeague: () => Promise.resolve(new Map()) },
     openings: () => (): Promise<ContestOpeningWindow> => {
       const closesAt = (cutoffs[Math.min(computed, cutoffs.length - 1)] ?? (() => STAMP))();
       computed += 1;
