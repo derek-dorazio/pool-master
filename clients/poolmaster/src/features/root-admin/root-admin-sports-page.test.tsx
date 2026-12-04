@@ -473,8 +473,11 @@ describe('RootAdminSportsPage', () => {
     expect(screen.getByTestId('root-admin-sport-league-settings-pricing-profile-input')).toBeInTheDocument();
   });
 
-  it('shows a refused provider switch under Provider with the league\'s open error count and a link to those errors in Findings, rather than above the form', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: [overview({ issues: [{ type: 'FINDINGS', count: 3, items: [{ severity: 'ERROR', count: 2 }, { severity: 'WARNING', count: 1 }] }] })] } });
+  it.each([
+    [1, '1 open error in Findings'],
+    [2, '2 open errors in Findings'],
+  ])('shows a refused provider switch under Provider with the league\'s %i open error(s) and a link to them in Findings, rather than above the form', async (errorCount, title) => {
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: [overview({ issues: [{ type: 'FINDINGS', count: errorCount + 1, items: [{ severity: 'ERROR', count: errorCount }, { severity: 'WARNING', count: 1 }] }] })] } });
     getSportLeagueMock.mockResolvedValue({ data: { sportLeague: sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', selectedProviderMapping: providerMappingFixture() }) } });
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [] } });
     listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
@@ -491,10 +494,30 @@ describe('RootAdminSportsPage', () => {
     await userEvent.click(screen.getByTestId('root-admin-sport-league-settings-save'));
 
     const notice = await screen.findByTestId('root-admin-sport-league-settings-switch-refused');
-    expect(notice).toHaveTextContent('2 open errors in Findings');
-    expect(notice).toHaveTextContent('This league has open errors in Findings. Resolve or waive them before switching its provider.');
+    expect(notice).toHaveTextContent(title);
+    expect(notice).toHaveTextContent('Run re-mapping onto the new provider league and let it finish, then resolve or waive the league\'s open errors in Findings, before switching its provider.');
     expect(within(notice).getByTestId('root-admin-sport-league-settings-open-findings')).toHaveAttribute('href', buildLeagueOpenFindingsPath('mlb', 'ERROR'));
-    expect(screen.getAllByText('This league has open errors in Findings. Resolve or waive them before switching its provider.')).toHaveLength(1);
+    expect(screen.getAllByText('Run re-mapping onto the new provider league and let it finish, then resolve or waive the league\'s open errors in Findings, before switching its provider.')).toHaveLength(1);
+  });
+
+  it('names the missing re-map as the reason a provider switch is refused when the league has no open error', async () => {
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: [overview({ issues: [] })] } });
+    getSportLeagueMock.mockResolvedValue({ data: { sportLeague: sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', selectedProviderMapping: providerMappingFixture() }) } });
+    listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [] } });
+    listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
+    updateSportLeagueMock.mockResolvedValue({
+      error: { error: { code: 'PROVIDER_SWITCH_NOT_READY', message: 'MLB has no finished re-mapping onto provider league x; run re-mapping and let it finish before switching its provider.' } },
+      response: { status: 409 },
+    });
+    renderPage();
+
+    await userEvent.click(await screen.findByTestId('root-admin-sports-settings-mlb'));
+    await userEvent.click(await screen.findByTestId('root-admin-sport-league-settings-edit'));
+    await screen.findByRole('option', { name: 'BALLDONTLIE · MLB' });
+    await userEvent.selectOptions(screen.getByTestId('root-admin-sport-league-settings-provider-input'), 'BALLDONTLIE · MLB');
+    await userEvent.click(screen.getByTestId('root-admin-sport-league-settings-save'));
+
+    expect(await screen.findByTestId('root-admin-sport-league-settings-switch-refused')).toHaveTextContent('Run re-mapping onto the new provider league first');
   });
 
   it('queues a synced league\'s re-mapping onto the other provider league of its sport picked in its Actions, before a switch', async () => {

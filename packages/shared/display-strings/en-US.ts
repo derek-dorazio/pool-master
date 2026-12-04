@@ -1298,7 +1298,7 @@ export const enUS = {
     PROVIDER_PLAYOFF_SEEDS_NOT_SENT: 'This league’s provider sends no playoff seeds. Pick each seat’s team instead.',
     PROVIDER_SPORT_MISMATCH: 'This provider does not cover this sport.',
     PROVIDER_REMAP_NOT_A_SWITCH: 'This league already syncs from that provider league, or syncs from none, so there is nothing to re-map.',
-    PROVIDER_SWITCH_NOT_READY: 'This league has open errors in Findings. Resolve or waive them before switching its provider.',
+    PROVIDER_SWITCH_NOT_READY: 'Run re-mapping onto the new provider league and let it finish, then resolve or waive the league\'s open errors in Findings, before switching its provider.',
     PROVIDER_WEBHOOK_SECRET_MISSING: 'Webhooks can’t be turned on until the provider’s signing secret is set.',
     PROVIDER_WEBHOOK_UNVERIFIED: 'This delivery is not signed by the provider.',
     RACE_RESULT_FIELD_INCOMPLETE: 'An official result needs a result for every active runner on the field, and a place for every finisher.',

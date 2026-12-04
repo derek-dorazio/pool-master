@@ -10,7 +10,8 @@ import { remapProviderJob, type RemapProviderJobPayload } from './provider-remap
 import { matchRemapGames, type RemapGameUnmatched } from './remap-game-match';
 
 export interface ProviderRemapServiceDeps {
-  remap: ProviderRemapRepository;
+  /** The switch, not the re-map, reads the newest re-map's status. */
+  remap: Omit<ProviderRemapRepository, 'findLatestRemapStatus'>;
   sportLeagues: { findById(id: string): Promise<SportLeague | null> };
   schedule: Pick<ProviderSeasonScheduleReader, 'listSeasonGamesAt' | 'listSeasonRosterAt'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveLeagueKindOfProviderNotSeenSince'>;

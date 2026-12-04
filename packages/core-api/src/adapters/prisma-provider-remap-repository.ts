@@ -4,7 +4,7 @@
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { ProviderRemapRepository, RemapConfirmedSlotGame, RemapGameMappingWrite, RemapMissingMapping, RemapPlayers, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from '@poolmaster/shared/db';
-import { ContestStatus, ParticipantType, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, ParticipantType, type BackgroundJobStatus, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
 import { toSelectedProviderMapping } from './prisma-sport-catalog-repositories';
 
 function expectMapping(mapping: SportLeagueProviderMapping | null): SportLeagueProviderMapping {
@@ -27,6 +27,17 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
 
   async findMappingOfProviderLeague(sportLeagueId: string, providerLeagueId: string): Promise<RemapProviderMapping | null> {
     return this.findMappingWhere({ providerLeagueId, sportLeagueId });
+  }
+
+  async findLatestRemapStatus(sportLeagueId: string, providerLeagueId: string): Promise<BackgroundJobStatus | null> {
+    const mapping = await this.prisma.sportLeagueProviderMapping.findFirst({ where: { sportLeagueId, providerLeagueId }, select: { id: true } });
+    if (mapping === null) return null;
+    const job = await this.prisma.backgroundJob.findFirst({
+      where: { sportLeagueId, type: BackgroundJobType.REMAP_PROVIDER, payload: { path: ['sportLeagueProviderMappingId'], equals: mapping.id } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { status: true },
+    });
+    return job?.status ?? null;
   }
 
   private async findMappingWhere(where: Prisma.SportLeagueProviderMappingWhereInput): Promise<RemapProviderMapping | null> {

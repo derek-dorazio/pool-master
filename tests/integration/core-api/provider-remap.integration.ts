@@ -29,7 +29,7 @@ import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { deleteTestSportLeagues, testSlotId } from '../../support/test-slots';
-import { getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { createTestUser, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { recordStatements } from '../statement-log';
 
 const NOW = new Date('2026-12-04T12:00:00.000Z');
@@ -38,6 +38,7 @@ const leagueIds: string[] = [];
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
   const prisma = getPrisma();
+  await prisma.backgroundJob.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
   await prisma.providerSyncFinding.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
   await prisma.participantProviderMapping.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
   await prisma.participant.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
@@ -105,6 +106,26 @@ function remapService(now: () => Date = () => NOW) {
   });
 }
 
+/**
+ * A root admin's Run re-mapping onto the league's next mapping, run to its end as the app's job
+ * runner runs it: queued on the real job table, which the switch reads for a finished re-map.
+ */
+async function runRemapJob(league: { id: string; nextProviderLeagueId: string }, now: () => Date = () => NOW): Promise<void> {
+  const jobs = integrationBackgroundJobs(getPrisma());
+  const service = new ProviderRemapService({
+    remap: new PrismaProviderRemapRepository(getPrisma()),
+    sportLeagues: new PrismaSportLeagueRepository(getPrisma()),
+    schedule: { listSeasonGamesAt: () => Promise.resolve([]), listSeasonRosterAt: () => Promise.resolve([]) },
+    findings: findingsService(),
+    jobs: jobs.queue,
+    now,
+  });
+  const runner = jobs.runWith({ REMAP_PROVIDER: (payload) => service.run(payload) });
+  const admin = await createTestUser({ isRootAdmin: true });
+  await service.queue({ sportLeagueId: league.id, syncProviderLeagueId: league.nextProviderLeagueId, requestedByUserId: admin.user.id });
+  await runner.drain();
+}
+
 /** BALLDONTLIE's football leagues, as the settings Save checks a switch against. */
 async function providerLookup(): Promise<SportDataProviderLookup> {
   const provider = await balldontlie();
@@ -133,7 +154,7 @@ describe('Provider switch (#2032)', () => {
     await positionMappedAt(league.id, 'QB', [league.currentMappingId, league.nextMappingId]);
     const kicker = await positionMappedAt(league.id, 'K', [league.currentMappingId]);
 
-    await remapService().run({ sportLeagueId: league.id, sportLeagueProviderMappingId: league.nextMappingId });
+    await runRemapJob(league);
 
     expect(await openFindings(league.id)).toEqual([expect.objectContaining({
       kind: ProviderSyncFindingKind.REMAP_MAPPING_MISSING,
@@ -146,14 +167,14 @@ describe('Provider switch (#2032)', () => {
       .rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY', statusCode: 409 });
 
     await getPrisma().sportLeaguePositionProviderMapping.create({ data: { sportLeagueId: league.id, sportLeaguePositionId: kicker, sportLeagueProviderMappingId: league.nextMappingId, providerCode: 'K' } });
-    await remapService(() => new Date(NOW.getTime() + 60_000)).run({ sportLeagueId: league.id, sportLeagueProviderMappingId: league.nextMappingId });
+    await runRemapJob(league, () => new Date(NOW.getTime() + 60_000));
 
     expect(await openFindings(league.id)).toEqual([]);
     const switched = await settings.updateSportLeague(league.id, { syncProviderLeagueId: league.nextProviderLeagueId });
     expect(switched.selectedProviderMapping?.providerLeagueId).toBe(league.nextProviderLeagueId);
   });
 
-  it('closes the old provider\'s open warnings and notices once the switch is made, and leaves the waived ones', async () => {
+  it('refuses the switch with 409 while no re-map onto the new provider league has run, though no ERROR is open, and allows it once the re-map finishes, closing the old provider\'s open warnings and notices and leaving the waived ones', async () => {
     const league = await footballLeague();
     const provider = await balldontlie();
     const findings = new PrismaProviderSyncFindingRepository(getPrisma());
@@ -162,7 +183,13 @@ describe('Provider switch (#2032)', () => {
     const waived = await getPrisma().providerSyncFinding.findFirstOrThrow({ where: { sportLeagueId: league.id, providerValue: 'e-1' }, select: { id: true } });
     await getPrisma().providerSyncFinding.update({ where: { id: waived.id }, data: { status: ProviderSyncFindingStatus.WAIVED, waiveNote: 'Checked by hand' } });
 
-    await buildSportLeagueService(getPrisma(), undefined, await providerLookup()).updateSportLeague(league.id, { syncProviderLeagueId: league.nextProviderLeagueId });
+    const settings = buildSportLeagueService(getPrisma(), undefined, await providerLookup());
+    await expect(settings.updateSportLeague(league.id, { syncProviderLeagueId: league.nextProviderLeagueId }))
+      .rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY', statusCode: 409 });
+    expect((await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: league.id }, select: { selectedProviderMappingId: true } })).selectedProviderMappingId).toBe(league.currentMappingId);
+
+    await runRemapJob(league);
+    await settings.updateSportLeague(league.id, { syncProviderLeagueId: league.nextProviderLeagueId });
 
     const rows = await getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.id }, select: { providerValue: true, status: true, statusChangedByUserId: true }, orderBy: { providerValue: 'asc' } });
     expect(rows).toEqual([

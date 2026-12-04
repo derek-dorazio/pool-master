@@ -1,4 +1,4 @@
-import type { ProviderSeasonPlace, Sport, SportLeagueProviderMapping } from '../domain';
+import type { BackgroundJobStatus, ProviderSeasonPlace, Sport, SportLeagueProviderMapping } from '../domain';
 
 /** A provider league mapping a re-map reads (#2032): the league's current one, or the one it will switch to. */
 export interface RemapProviderMapping extends SportLeagueProviderMapping {
@@ -96,6 +96,11 @@ export interface ProviderRemapRepository {
   findMapping(sportLeagueId: string, mappingId: string): Promise<RemapProviderMapping | null>;
   /** A sport league's mapping to a provider league; null when it has none to that one. */
   findMappingOfProviderLeague(sportLeagueId: string, providerLeagueId: string): Promise<RemapProviderMapping | null>;
+  /**
+   * The status of the league's newest re-map onto its mapping to the provider league (#2032), which
+   * a switch waits on; null when none was queued, or the league is not mapped to it.
+   */
+  findLatestRemapStatus(sportLeagueId: string, providerLeagueId: string): Promise<BackgroundJobStatus | null>;
   /**
    * Each data value the `from` mapping has and the `to` mapping lacks: position, conference and
    * division codes, Season ids, slot and seed group values, scored formats, session types, and

@@ -997,7 +997,9 @@ the switch waits on it.
      current provider (a cross-reference field), on his team there. Each new-provider player left
      over is a `REMAP_PLAYER_UNMATCHED` **WARNING** with "map to"; until it is mapped, resolved or
      waived, the new provider's roster sync makes no player for him, so mapping never becomes a
-     merge. An unmatched player an open or live contest counts is a `REMAP_MAPPING_MISSING` ERROR;
+     merge. A new vendor whose player feed states no cross-reference id leaves every player
+     unmatched, so every one is held until a root admin maps it. An unmatched player an open or
+     live contest counts is a `REMAP_MAPPING_MISSING` ERROR;
    - confirms each game a root admin **confirmed on a slot** for the new provider league, as the
      same Game found above. One whose Game is not matched is a `REMAP_GAME_UNMATCHED` ERROR naming
      the slot, to confirm again.
@@ -1006,8 +1008,10 @@ the switch waits on it.
 3. **Fix and run again** until no ERROR is left. Each run raises what it still finds and resolves
    the rest.
 4. **Switch** by picking the provider league in the settings. The Save is refused with 409
-   `PROVIDER_SWITCH_NOT_READY` while **any** ERROR finding of the league is open, the old feed's
-   included, so a root admin resolves or waives those first. On the switch, the old provider's
+   `PROVIDER_SWITCH_NOT_READY` until the league's newest re-map onto that provider league has
+   finished (none queued or running after it), and while **any** ERROR finding of the league is
+   open, the old feed's included, so a root admin resolves or waives those first. Without a
+   finished re-map, the new provider's first roster sync would make a second player of everyone. On the switch, the old provider's
    open WARNING and INFO findings for the league close, since nothing syncs that feed for it any
    more.
 
