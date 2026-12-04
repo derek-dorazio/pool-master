@@ -31,6 +31,7 @@ import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { AWAY_SIDE, HOME_SIDE } from '../support/match-sides';
 import { rowSideTeam } from '../support/match-rows';
 import { resultBody } from '../support/match-requests';
+import { withoutBoxScores } from '../support/sport-test-seed';
 import { squaresGameIdOf } from './squares-games';
 import { deleteRunParticipants } from './season-seats';
 
@@ -83,6 +84,8 @@ afterAll(async () => {
  */
 function bowlsSeed(): SportDataFile {
   const file = parseSportDataFile(JSON.parse(readFileSync(join(SEED_DIR, 'american-football-2025-cfp-test.json'), 'utf8')) as unknown);
+  // The bowls are no game of the playoff's box scores.
+  withoutBoxScores(file);
   const [league] = file.sportLeagues;
   const [playoffs] = league.events;
   const tagged = (key: string) => `${RUN}-cfp-${key}`;
