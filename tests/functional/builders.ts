@@ -14,7 +14,7 @@ import {
 } from './setup';
 import { insertTestSportLeague } from '../support/test-sport-league';
 import { testSlotsToSet } from '../../packages/core-api/scripts/seed-golf/seed-golf-data';
-import { COVERED_SLOT_ORDER } from '../../packages/core-api/src/adapters/prisma-contest-repository';
+import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder } from '../../packages/core-api/src/adapters/prisma-contest-repository';
 import { copiedScoringConfigurationId, templateScoringConfigurationId } from '../support/scoring-configuration';
 
 function describeSdkFailure(result: {
@@ -359,9 +359,9 @@ export async function attachContestEvent(contestId: string, sportEventId: string
   // Each entry gets its rows on the contest's entry slots, as covering a slot gives them (#2016).
   const contest = await prisma.contest.findUniqueOrThrow({
     where: { id: contestId },
-    select: { contestType: true, seasonSlots: { select: { id: true }, orderBy: COVERED_SLOT_ORDER } },
+    select: { contestType: true, seasonSlots: { select: { id: true, seasonSlot: { select: COVERED_SLOT_PLAY_ORDER_SELECT } }, orderBy: COVERED_SLOT_ORDER } },
   });
-  const rowSlotIds = entrySlotIdsOf({ contestType: contest.contestType, coveredSlots: contest.seasonSlots.map((slot) => ({ contestSeasonSlotId: slot.id })) });
+  const rowSlotIds = entrySlotIdsOf({ contestType: contest.contestType, coveredSlots: inPlayOrder(contest.seasonSlots).map((slot) => ({ contestSeasonSlotId: slot.id })) });
   const entries = await prisma.contestEntry.findMany({ where: { contestId }, select: { id: true } });
   await prisma.contestEntrySlot.createMany({
     data: entries.flatMap((entry) => rowSlotIds.map((contestSeasonSlotId) => ({ contestEntryId: entry.id, contestId, contestSeasonSlotId }))),

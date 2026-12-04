@@ -163,7 +163,7 @@ export class ContestEntryPickService {
       const dealtSlot = inPlayOrder(await tx.contestSeasonSlot.findMany({
         where: { contestId, seasonSlot: { eventSlot: { sportEventId: input.sportEventId } } },
         orderBy: COVERED_SLOT_ORDER,
-        select: { id: true, seasonSlot: { select: { eventSlot: { select: COVERED_SLOT_PLAY_ORDER_SELECT } } } },
+        select: { id: true, seasonSlot: { select: COVERED_SLOT_PLAY_ORDER_SELECT } },
       })).at(0);
       let draw: { drawnAt: Date };
       try {
