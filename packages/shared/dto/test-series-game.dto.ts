@@ -18,7 +18,7 @@ const TestSeriesGameRequestSchema = z.object({
   scheduledAt: z.iso.datetime().describe('When the Game starts. Set when the Game is made; a later write sends the same time.'),
   status: z.enum(MatchStatus).describe('The Game\'s status, as sent: never worked out from the scores.'),
   completedAt: z.iso.datetime().nullable().describe('When a COMPLETED Game finished; null for any other status.'),
-  sides: z.array(TestSeriesGameSideSchema).length(2).describe('Both sides\' results, each side once.'),
+  sides: z.array(TestSeriesGameSideSchema).max(2).describe('Both sides\' results, each side once (422 TEST_SERIES_GAME_INVALID otherwise).'),
 }).describe('A test series\' Game, or a correction to it.');
 export type TestSeriesGameRequest = z.infer<typeof TestSeriesGameRequestSchema>;
 

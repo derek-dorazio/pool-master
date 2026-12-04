@@ -767,6 +767,19 @@ describe('test seed match times', () => {
     expect(file.sportLeagues[0].events[0].matches?.[0].scheduledAt).toBe('2026-01-12T01:15:00Z');
     expect(shiftedMatchTimes(file, 0)).toBe(file);
   });
+
+  it('moves a series\' Games by the same whole days as its match', () => {
+    const file = readDataFile('american-football-2026-nfl-playoffs-test.json');
+    const [match] = expectDefined(file.sportLeagues[0].events[0].matches);
+    match.games = [
+      { gameNumber: 1, scheduledAt: expectDefined(match.scheduledAt), sides: [{ sideNumber: 1, score: 1, homeAway: 'AWAY' }, { sideNumber: 2, score: 2, homeAway: 'HOME' }] },
+      { gameNumber: 2, scheduledAt: '2026-01-14T01:00:00Z', sides: [{ sideNumber: 1, score: 3, homeAway: 'HOME' }, { sideNumber: 2, score: 0, homeAway: 'AWAY' }] },
+    ];
+
+    const [shifted] = expectDefined(shiftedMatchTimes(file, 280).sportLeagues[0].events[0].matches);
+
+    expect(shifted.games?.map((game) => game.scheduledAt)).toEqual(['2026-10-19T01:15:00.000Z', '2026-10-21T01:00:00.000Z']);
+  });
 });
 
 describe('test slates', () => {

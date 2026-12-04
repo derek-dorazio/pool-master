@@ -87,6 +87,7 @@ import {
   proposeEventRoundMatchups,
   recordEventMatchPeriodScore,
   recordEventMatchResult,
+  writeTestSeriesGame,
   releaseEvent,
   removeEventParticipant,
   setEventRoundMatchups,
@@ -1231,7 +1232,7 @@ async function enterBracketResultsFor(client: Client, eventId: string, event: Sp
   for (const roundNumber of rounds) {
     const round = matches.filter((match) => match.roundNumber === roundNumber);
     const waitsOnReseed = round.some((match) => match.sides.some((side) => side.player === null && !linked(match, side.sideNumber)));
-    const results = round.flatMap((match) => (match.result && due.has(match) ? [{ place: matchPlaceOf(match), result: match.result, periodScores: match.periodScores ?? [] }] : []));
+    const results = round.flatMap((match) => (match.result && due.has(match) ? [{ place: matchPlaceOf(match), result: match.result, periodScores: match.periodScores ?? [], games: match.games ?? [] }] : []));
     if (results.length === 0) continue;
     const unplaced = stored.matches.some((match) => match.roundNumber === roundNumber
       && match.sides.some((side) => side.sportEventParticipantId === null));
@@ -1239,7 +1240,13 @@ async function enterBracketResultsFor(client: Client, eventId: string, event: Sp
       const proposal = await must(proposeEventRoundMatchups({ client, path: { eventId, roundNumber } }), `Propose round ${roundNumber} of ${event.name}`);
       await must(setEventRoundMatchups({ client, path: { eventId, roundNumber }, body: { matches: proposal.matches } }), `Place round ${roundNumber} of ${event.name}`);
     }
-    for (const { place, result, periodScores } of results) {
+    for (const { place, result, periodScores, games } of results) {
+      // A series' Games go in before its result (27.2b), each completed as it is entered, as the
+      // result route completes a single game when its result goes in.
+      for (const { gameNumber, scheduledAt, sides } of games) {
+        const body = { scheduledAt: new Date(scheduledAt).toISOString(), status: MatchStatus.COMPLETED, completedAt: new Date().toISOString(), sides };
+        await must(writeTestSeriesGame({ client, path: { eventId, ...place, gameNumber }, body }), `Enter Game ${gameNumber} of ${describeMatchPlace(place)} of ${event.name}`);
+      }
       for (const { periodNumber, sides } of periodScores) {
         await must(recordEventMatchPeriodScore({ client, path: { eventId, ...place, periodNumber }, body: { sides } }), `Enter the score at the end of period ${periodNumber} of ${describeMatchPlace(place)} of ${event.name}`);
       }

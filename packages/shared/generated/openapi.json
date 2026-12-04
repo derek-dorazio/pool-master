@@ -64185,7 +64185,6 @@
             "format": "date-time"
           },
           "sides": {
-            "minItems": 2,
             "maxItems": 2,
             "type": "array",
             "items": {
@@ -64224,7 +64223,7 @@
               "additionalProperties": false,
               "description": "One side's result in the Game."
             },
-            "description": "Both sides' results, each side once."
+            "description": "Both sides' results, each side once (422 TEST_SERIES_GAME_INVALID otherwise)."
           }
         },
         "required": [

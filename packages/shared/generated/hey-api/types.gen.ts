@@ -28932,38 +28932,22 @@ export type TestSeriesGameRequest = {
      */
     completedAt: string | null;
     /**
-     * Both sides' results, each side once.
+     * Both sides' results, each side once (422 TEST_SERIES_GAME_INVALID otherwise).
      */
-    sides: [
-        {
-            /**
-             * The match's side: 1 or 2.
-             */
-            sideNumber: number;
-            /**
-             * The side's score in the Game, overtime included; null before it starts.
-             */
-            score: number | null;
-            /**
-             * Where the side played this Game: HOME, AWAY, or NONE at a neutral site.
-             */
-            homeAway: 'HOME' | 'AWAY' | 'NONE';
-        },
-        {
-            /**
-             * The match's side: 1 or 2.
-             */
-            sideNumber: number;
-            /**
-             * The side's score in the Game, overtime included; null before it starts.
-             */
-            score: number | null;
-            /**
-             * Where the side played this Game: HOME, AWAY, or NONE at a neutral site.
-             */
-            homeAway: 'HOME' | 'AWAY' | 'NONE';
-        }
-    ];
+    sides: Array<{
+        /**
+         * The match's side: 1 or 2.
+         */
+        sideNumber: number;
+        /**
+         * The side's score in the Game, overtime included; null before it starts.
+         */
+        score: number | null;
+        /**
+         * Where the side played this Game: HOME, AWAY, or NONE at a neutral site.
+         */
+        homeAway: 'HOME' | 'AWAY' | 'NONE';
+    }>;
 };
 
 /**

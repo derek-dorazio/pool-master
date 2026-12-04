@@ -171,7 +171,11 @@ of sport carries:
   `periodScores`, each side's score at the end of each period but the last, on `sides`. A match
   level after extra time in a sport that settles it by shoot-out carries each side's
   `shootoutScore` in its result. A match that stopped early says how in its result's `ending`
-  (`RETIREMENT`, `WALKOVER`, `DEFAULT`), and a walkover's scores are null.
+  (`RETIREMENT`, `WALKOVER`, `DEFAULT`), and a walkover's scores are null. A match of a series
+  (a best-of slot, or a two-legged tie) carries its `games` after Game 1: each Game's number,
+  real `scheduledAt` and each side's `score` and `homeAway` on `sides`, numbered one after
+  another from 2. Game 1 is the match itself, at its `scheduledAt`; the series `result` is games
+  won (legs: the aggregate), and the loader writes each Game before it.
 - **Weeks** (`american-football-2025-nfl-weeks-test.json`): each week its own event, every game
   a match that links nowhere. A drawn game's `result` has a null `winnerSideNumber`; a game postponed out
   of its week stays in it with `cancelled: true` and no result. A season spanning two years

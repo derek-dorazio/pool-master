@@ -25526,7 +25526,7 @@ export interface components {
              * @description When a COMPLETED Game finished; null for any other status.
              */
             completedAt: string | null;
-            /** @description Both sides' results, each side once. */
+            /** @description Both sides' results, each side once (422 TEST_SERIES_GAME_INVALID otherwise). */
             sides: {
                 /** @description The match's side: 1 or 2. */
                 sideNumber: number;

@@ -49,7 +49,7 @@ export class TestSeriesGameService {
     const completed = body.status === MatchStatus.COMPLETED;
     if (completed !== (body.completedAt !== null)) throw refuse('a completion time goes with a COMPLETED Game, and only with one.');
     const sideNumbers = new Set(match.sides.map((side) => side.sideNumber));
-    if (new Set(body.sides.map((side) => side.sideNumber)).size !== body.sides.length || body.sides.some((side) => !sideNumbers.has(side.sideNumber))) {
+    if (body.sides.length !== sideNumbers.size || new Set(body.sides.map((side) => side.sideNumber)).size !== body.sides.length || body.sides.some((side) => !sideNumbers.has(side.sideNumber))) {
       throw refuse('each of the match\'s sides goes once.');
     }
     const scheduledDate = new Date(body.scheduledAt);

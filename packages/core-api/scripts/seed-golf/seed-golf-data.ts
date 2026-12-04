@@ -55,7 +55,14 @@ export function shiftedMatchTimes(file: SportDataFile, offsetDays: number): Spor
     sportLeagues: file.sportLeagues.map((league) => ({
       ...league,
       events: league.events.map((event) => (event.matches
-        ? { ...event, matches: event.matches.map((match) => (match.scheduledAt === undefined ? match : { ...match, scheduledAt: shift(match.scheduledAt) })) }
+        ? {
+          ...event,
+          matches: event.matches.map((match) => ({
+            ...match,
+            ...(match.scheduledAt !== undefined && { scheduledAt: shift(match.scheduledAt) }),
+            ...(match.games !== undefined && { games: match.games.map((game) => ({ ...game, scheduledAt: shift(game.scheduledAt) })) }),
+          })),
+        }
         : event)),
     })),
   };
