@@ -24,8 +24,8 @@ import {
   type ParticipantScoringDefinitionId,
   type ScoreDirection,
   type ScoringFamily,
+  type SportStat,
 } from '@poolmaster/shared/domain';
-import type { CompositeStat } from '@poolmaster/shared/db';
 import type {
   ContestEntryStandingRow,
   ScoredContestEntryPickRow,
@@ -70,6 +70,13 @@ export interface ContestLeaderboardEntryInput {
   }>;
 }
 
+/** One stat of a Clutch Card player's line (#2030): its summed value and the points it earned. */
+export interface CompositeStatLine {
+  stat: SportStat;
+  value: number;
+  points: number;
+}
+
 /**
  * What a scoring family adds to a participant's score beyond the number, keyed by the family
  * that scored it. One arm per family; the leaderboard mapper reads it into the family's pick
@@ -100,7 +107,7 @@ export type ParticipantScoreDetail =
      */
     scoringDefinition: typeof ScoringDefinition.COMPOSITE_TOTAL;
     gameCount: number;
-    stats: CompositeStat[];
+    stats: CompositeStatLine[];
   };
 
 /**

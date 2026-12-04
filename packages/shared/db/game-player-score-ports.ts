@@ -39,16 +39,20 @@ export interface GamePlayerScoreRow {
   value: number;
 }
 
-/** One stat of a player's line over a contest's covered Games (#2030): its stored values summed. */
+/**
+ * One stat of a player's line over a contest's covered Games (#2030): a stat the contest's scoring
+ * profile weights, with that weight, and its stored values summed.
+ */
 export interface CompositeStat {
-  stat: SportStat;
+  weight: ScoringProfileWeight;
   value: number;
 }
 
 /**
  * One player's composite total over a contest's covered Games (#2030): the sum of their stored Game
  * scores under one profile, the Games scored, when the latest of them was written, and their stat
- * line, each stored box-score stat summed over the same Games, in `SportStatOrder`.
+ * line, each stored box-score stat the profile weights summed over the same Games, in the profile's
+ * order.
  */
 export interface CompositeTotal {
   participantId: string;

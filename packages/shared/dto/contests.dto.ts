@@ -214,7 +214,8 @@ const ScoredContestEntryPickCompositeDtoSchema = z.object({
   stats: z.array(z.object({
     stat: z.enum(SportStat).describe('The stat, as the league\'s box scores count it.'),
     value: z.number().int().describe('Its stored values summed over the covered Games played so far.'),
-  })).describe('The player\'s stat line over the covered Games played so far, from the stored box scores the points come from, in the stats\' own order. Empty until a covered Game is played.'),
+    points: z.number().describe('The points those values earn under the contest\'s scoring profile, unrounded. Each Game\'s score rounds down once, so the line can sum to a little more than `points`.'),
+  })).describe('The player\'s stat line over the covered Games played so far: each stat the contest\'s scoring profile counts, from the stored box scores the points come from, in the profile\'s order. A stat the profile does not count is left out. Empty until a covered Game is played.'),
 }).describe('Composite-total extension of a scored pick (a Clutch Card\'s player): the player\'s points from the Games played, and the stat line they came from.');
 
 export const ScoredContestEntryPickDtoSchema = z.object({

@@ -46271,15 +46271,20 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
                       "description": "Its stored values summed over the covered Games played so far."
+                    },
+                    "points": {
+                      "type": "number",
+                      "description": "The points those values earn under the contest's scoring profile, unrounded. Each Game's score rounds down once, so the line can sum to a little more than `points`."
                     }
                   },
                   "required": [
                     "stat",
-                    "value"
+                    "value",
+                    "points"
                   ],
                   "additionalProperties": false
                 },
-                "description": "The player's stat line over the covered Games played so far, from the stored box scores the points come from, in the stats' own order. Empty until a covered Game is played."
+                "description": "The player's stat line over the covered Games played so far: each stat the contest's scoring profile counts, from the stored box scores the points come from, in the profile's order. A stat the profile does not count is left out. Empty until a covered Game is played."
               }
             },
             "required": [
@@ -46603,15 +46608,20 @@
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991,
                             "description": "Its stored values summed over the covered Games played so far."
+                          },
+                          "points": {
+                            "type": "number",
+                            "description": "The points those values earn under the contest's scoring profile, unrounded. Each Game's score rounds down once, so the line can sum to a little more than `points`."
                           }
                         },
                         "required": [
                           "stat",
-                          "value"
+                          "value",
+                          "points"
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The player's stat line over the covered Games played so far, from the stored box scores the points come from, in the stats' own order. Empty until a covered Game is played."
+                      "description": "The player's stat line over the covered Games played so far: each stat the contest's scoring profile counts, from the stored box scores the points come from, in the profile's order. A stat the profile does not count is left out. Empty until a covered Game is played."
                     }
                   },
                   "required": [
@@ -47659,15 +47669,20 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991,
                                   "description": "Its stored values summed over the covered Games played so far."
+                                },
+                                "points": {
+                                  "type": "number",
+                                  "description": "The points those values earn under the contest's scoring profile, unrounded. Each Game's score rounds down once, so the line can sum to a little more than `points`."
                                 }
                               },
                               "required": [
                                 "stat",
-                                "value"
+                                "value",
+                                "points"
                               ],
                               "additionalProperties": false
                             },
-                            "description": "The player's stat line over the covered Games played so far, from the stored box scores the points come from, in the stats' own order. Empty until a covered Game is played."
+                            "description": "The player's stat line over the covered Games played so far: each stat the contest's scoring profile counts, from the stored box scores the points come from, in the profile's order. A stat the profile does not count is left out. Empty until a covered Game is played."
                           }
                         },
                         "required": [

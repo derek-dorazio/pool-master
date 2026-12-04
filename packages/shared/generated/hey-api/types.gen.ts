@@ -20226,7 +20226,7 @@ export type ScoredContestEntryPickDto = {
          */
         gameCount: number;
         /**
-         * The player's stat line over the covered Games played so far, from the stored box scores the points come from, in the stats' own order. Empty until a covered Game is played.
+         * The player's stat line over the covered Games played so far: each stat the contest's scoring profile counts, from the stored box scores the points come from, in the profile's order. A stat the profile does not count is left out. Empty until a covered Game is played.
          */
         stats: Array<{
             /**
@@ -20237,6 +20237,10 @@ export type ScoredContestEntryPickDto = {
              * Its stored values summed over the covered Games played so far.
              */
             value: number;
+            /**
+             * The points those values earn under the contest's scoring profile, unrounded. Each Game's score rounds down once, so the line can sum to a little more than `points`.
+             */
+            points: number;
         }>;
     } | null;
 };
@@ -20394,7 +20398,7 @@ export type ContestEntryStandingDto = {
              */
             gameCount: number;
             /**
-             * The player's stat line over the covered Games played so far, from the stored box scores the points come from, in the stats' own order. Empty until a covered Game is played.
+             * The player's stat line over the covered Games played so far: each stat the contest's scoring profile counts, from the stored box scores the points come from, in the profile's order. A stat the profile does not count is left out. Empty until a covered Game is played.
              */
             stats: Array<{
                 /**
@@ -20405,6 +20409,10 @@ export type ContestEntryStandingDto = {
                  * Its stored values summed over the covered Games played so far.
                  */
                 value: number;
+                /**
+                 * The points those values earn under the contest's scoring profile, unrounded. Each Game's score rounds down once, so the line can sum to a little more than `points`.
+                 */
+                points: number;
             }>;
         } | null;
     }>;
@@ -20877,7 +20885,7 @@ export type ContestLeaderboardResponse = {
                  */
                 gameCount: number;
                 /**
-                 * The player's stat line over the covered Games played so far, from the stored box scores the points come from, in the stats' own order. Empty until a covered Game is played.
+                 * The player's stat line over the covered Games played so far: each stat the contest's scoring profile counts, from the stored box scores the points come from, in the profile's order. A stat the profile does not count is left out. Empty until a covered Game is played.
                  */
                 stats: Array<{
                     /**
@@ -20888,6 +20896,10 @@ export type ContestLeaderboardResponse = {
                      * Its stored values summed over the covered Games played so far.
                      */
                     value: number;
+                    /**
+                     * The points those values earn under the contest's scoring profile, unrounded. Each Game's score rounds down once, so the line can sum to a little more than `points`.
+                     */
+                    points: number;
                 }>;
             } | null;
         }>;

@@ -487,7 +487,7 @@ describe('a contest\'s composite totals', () => {
     const redzone = await contestOnWeek([sportEventId], ContestStatus.OPEN, 'REDZONE');
     const hatTrick = await contestOnWeek([sportEventId], ContestStatus.OPEN, 'HAT_TRICK');
     const { sync } = boxScoreSync(() => [
-      { providerGameId: '7001', playerExternalId: '100', playerName: null, teamExternalId: CHIEFS_FEED_ID, stats: [{ stat: SportStat.RECEPTIONS, value: 5 }] },
+      { providerGameId: '7001', playerExternalId: '100', playerName: null, teamExternalId: CHIEFS_FEED_ID, stats: [{ stat: SportStat.RECEIVING_YARDS, value: 45 }, { stat: SportStat.RECEPTIONS, value: 5 }] },
       { providerGameId: '7003', playerExternalId: '100', playerName: null, teamExternalId: CHIEFS_FEED_ID, stats: [{ stat: SportStat.RECEPTIONS, value: 3 }] },
     ]);
     await sync.syncGames(week.league.id, week.games.map((game) => game.id));
@@ -495,14 +495,25 @@ describe('a contest\'s composite totals', () => {
     return { ...week, sportEventId, redzone, hatTrick };
   }
 
-  it('sums each player\'s Game scores under the contest\'s own composite with the Games counted and their stats over the same Games, and leaves out a player no Game scored', async () => {
+  it('sums each player\'s Game scores under the contest\'s own composite with the Games counted and the stats it weights over the same Games in its order, and leaves out a player no Game scored and a stat it does not weight', async () => {
     const { roster, sportEventId, redzone, hatTrick } = await scoredWeek();
     const repository = new PrismaGamePlayerScoreRepository(getPrisma());
     const participantIds = roster.map((player) => player.id);
 
     const totals = await repository.findCompositeTotals({ contestId: redzone.id, sportEventId, participantIds });
-    expect(totals).toEqual([{ participantId: roster[0].id, total: 8, gameCount: 2, asOf: expect.any(Date), stats: [{ stat: SportStat.RECEPTIONS, value: 8 }] }]);
-    expect((await repository.findCompositeTotals({ contestId: hatTrick.id, sportEventId, participantIds })).map((total) => [total.total, total.gameCount])).toEqual([[0, 2]]);
+    // Redzone: 1 a reception and 1 per 10 receiving yards, listed receptions first. 5 + 4 and 3.
+    expect(totals).toEqual([{
+      participantId: roster[0].id,
+      total: 12,
+      gameCount: 2,
+      asOf: expect.any(Date),
+      stats: [
+        { weight: { stat: SportStat.RECEPTIONS, points: 1, perUnits: 1 }, value: 8 },
+        { weight: { stat: SportStat.RECEIVING_YARDS, points: 1, perUnits: 10 }, value: 45 },
+      ],
+    }]);
+    // Hat Trick weights no football stat, so the same box scores give it no line.
+    expect((await repository.findCompositeTotals({ contestId: hatTrick.id, sportEventId, participantIds })).map((total) => [total.total, total.gameCount, total.stats])).toEqual([[0, 2, []]]);
   });
 
   it('reads no total for no players, an unknown contest, or another event', async () => {

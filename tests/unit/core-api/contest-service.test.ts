@@ -1365,8 +1365,8 @@ describe('ContestService', () => {
       const listEventPlayers = jest.fn().mockResolvedValue([player('sep-qb', 'Quinn Barr', 'tier-1'), player('sep-wr', 'Wes Rowe', 'tier-2'), player('sep-te', 'Ty Ellis', 'tier-2')]);
       const listEventParticipants = jest.fn().mockResolvedValue([]);
       const findCompositeTotals = jest.fn().mockResolvedValue([
-        { participantId: 'participant-sep-qb', total: 31, gameCount: 1, asOf: new Date('2027-01-10T23:00:00.000Z'), stats: [{ stat: 'PASSING_TOUCHDOWNS', value: 3 }] },
-        { participantId: 'participant-sep-wr', total: 18, gameCount: 1, asOf: new Date('2027-01-10T23:00:00.000Z'), stats: [{ stat: 'RECEPTIONS', value: 6 }] },
+        { participantId: 'participant-sep-qb', total: 31, gameCount: 1, asOf: new Date('2027-01-10T23:00:00.000Z'), stats: [{ weight: { stat: 'PASSING_TOUCHDOWNS', points: 6, perUnits: 1 }, value: 3 }] },
+        { participantId: 'participant-sep-wr', total: 18, gameCount: 1, asOf: new Date('2027-01-10T23:00:00.000Z'), stats: [{ weight: { stat: 'RECEPTIONS', points: 1, perUnits: 1 }, value: 6 }] },
       ]);
       const service = buildService({
         contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue(contest) }),
@@ -1403,7 +1403,7 @@ describe('ContestService', () => {
       expect(board.scoringDefinitionId).toBe('COMPOSITE_TOTAL');
       expect(board.countingRule).toEqual({ type: 'BEST_N', count: 2, pickCount: 2 });
       expect(board.entries.map((entry) => [entry.entryId, entry.totalScore, entry.position])).toEqual([['entry-2', 49, 1], ['entry-1', 18, 2]]);
-      expect(board.entries[0].picks.map((pick) => [pick.pickId, pick.composite])).toEqual([['pick-3', { points: 31, gameCount: 1, stats: [{ stat: 'PASSING_TOUCHDOWNS', value: 3 }] }], ['pick-4', { points: 18, gameCount: 1, stats: [{ stat: 'RECEPTIONS', value: 6 }] }]]);
+      expect(board.entries[0].picks.map((pick) => [pick.pickId, pick.composite])).toEqual([['pick-3', { points: 31, gameCount: 1, stats: [{ stat: 'PASSING_TOUCHDOWNS', value: 3, points: 18 }] }], ['pick-4', { points: 18, gameCount: 1, stats: [{ stat: 'RECEPTIONS', value: 6, points: 6 }] }]]);
       expect(board.entries[1].picks.find((pick) => pick.pickId === 'pick-2')?.composite).toEqual({ points: null, gameCount: 0, stats: [] });
       expect(listEventPlayers).toHaveBeenCalledWith('event-1', [contest.coveredSlots[0]?.seasonSlotId]);
       expect(listEventParticipants).not.toHaveBeenCalled();
