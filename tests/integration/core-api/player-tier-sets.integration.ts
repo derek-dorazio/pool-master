@@ -7,7 +7,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { BackgroundJobType, ContestType, ParticipantType, SeasonSlotStatus, Sport, SportEventStatus, TierSetKind, ValuationSource } from '@poolmaster/shared/domain';
-import { PrismaSportEventSlotParticipantValuationRepository, PrismaSportEventSlotTierRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaPlayerTierSetRepository, PrismaSportEventSlotParticipantValuationRepository, PrismaSportEventSlotTierRepository } from '../../../packages/core-api/src/adapters';
 import { createPlayerTierSetService } from '../../../packages/core-api/src/modules/events/wiring';
 import { freshEventEdition, eventRoundSlots } from '../../support/event-edition';
 import { createMatchRow } from '../../support/match-rows';
@@ -193,6 +193,48 @@ describe('Player tier sets (#2030)', () => {
       call: (playoff) => createPlayerTierSetService(getAppPrisma()).buildDue(playoff.league.id, null).then(() => playerSetOf(playoff.semifinalSlotId)),
       rowsShown: (set) => set.length,
     });
+  });
+});
+
+describe('The player tier set store (#2030)', () => {
+  /** The store over the semifinal of a 2-team playoff, and a write of its set: one tier, the first player in it and the second in none. */
+  async function storeOverSemifinal() {
+    const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 1 });
+    const slot = { id: playoff.semifinalSlotId, sportEventId: playoff.event.id, seasonSlotId: playoff.semifinalSeasonSlotId, slotDefinitionId: 'unused', seasonSlotStatus: SeasonSlotStatus.SCHEDULED, holdsTierSet: false, isTierSetSlot: false, holdsPlayerSet: true, tierLayout: null, pricing: null };
+    const [first, second] = playoff.playerRows.map((row) => row.id);
+    const input = {
+      slot,
+      tiers: [{ tierKey: 'tier-1', tierNumber: 1 }],
+      placements: [
+        { sportEventParticipantId: first, tierNumber: 1, tierOrderIndex: 1, source: ValuationSource.AUTO_RATING },
+        { sportEventParticipantId: second, tierNumber: null, tierOrderIndex: 2, source: ValuationSource.AUTO_RATING },
+      ],
+    };
+    return { playoff, input, store: new PrismaPlayerTierSetRepository(getAppPrisma()) };
+  }
+
+  it('asks nothing for no slots, and names a slot as built once its set is written, a player placed in no tier kept in the set untiered', async () => {
+    const { playoff, input, store } = await storeOverSemifinal();
+
+    expect(await store.findBuiltSlotIds([])).toEqual(new Set());
+    expect(await store.writeSet(input)).toBe(true);
+    expect(await store.findBuiltSlotIds([playoff.semifinalSlotId, playoff.finalSlotId])).toEqual(new Set([playoff.semifinalSlotId]));
+    expect((await playerSetOf(playoff.semifinalSlotId)).map((row) => row.tier?.tierNumber ?? null)).toEqual([1, null]);
+  });
+
+  it('answers false to a second write of a slot\'s set, leaving the first as written, and throws a write naming a field row that does not exist', async () => {
+    const { playoff, input, store } = await storeOverSemifinal();
+    await store.writeSet(input);
+    const written = await playerSetOf(playoff.semifinalSlotId);
+
+    expect(await store.writeSet(input)).toBe(false);
+    expect(await playerSetOf(playoff.semifinalSlotId)).toEqual(written);
+    await expect(store.writeSet({
+      ...input,
+      slot: { ...input.slot, id: playoff.finalSlotId },
+      placements: [{ sportEventParticipantId: randomUUID(), tierNumber: 1, tierOrderIndex: 1, source: ValuationSource.AUTO_RATING }],
+    })).rejects.toThrow();
+    expect(await store.findBuiltSlotIds([playoff.finalSlotId])).toEqual(new Set());
   });
 });
 
