@@ -1,7 +1,8 @@
 # Championships: cups, the league championship and history
 
 > **Superseded (#2024, 20d):** the cups, championship, history and perpetual trophy design is now
-> `plans/league-model-redesign.md` §9c. Section 7 (plan feature classes) is still cited by the
+> `rules/domain-model-concepts.md` §2 (*Contests and entries*: cups and the league championship) and
+> `docs/DOMAIN-OPERATIONS.md` (*Cup*, *League championship*). Section 7 (plan feature classes) is still cited by the
 > monetization and email plans and stays until those move; read the rest as history.
 
 **Tracking issues:** #841 sports league cups, #863 league championship, #837 league history,
