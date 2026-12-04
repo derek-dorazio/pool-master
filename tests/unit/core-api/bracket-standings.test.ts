@@ -78,7 +78,7 @@ function setup(options: { scoring?: ContestScoring; contestStatus?: ContestStatu
     sportEventIds: [sportEvent.id],
   });
   world.addConfiguration(contest.id, {
-    configJson: { contestType: ContestType.BRACKET },
+    rules: { contestType: ContestType.BRACKET },
     tiebreaker: { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 999 },
     scoring: options.scoring ?? knockoutScoring({ pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 }),
   });
@@ -172,7 +172,7 @@ describe('loadBracketStandings', () => {
     };
     context.world.entries.set(empty.id, empty);
     for (const [id, configuration] of context.world.configurations) {
-      context.world.configurations.set(id, { ...configuration, configJson: null as unknown as ContestConfiguration['configJson'] });
+      context.world.configurations.set(id, { ...configuration, rules: null as unknown as ContestConfiguration['rules'] });
     }
     context.play(ROUND_ONE_CHALK);
 
@@ -316,7 +316,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
       sportEventIds: [context.sportEvent.id],
     });
     context.world.addConfiguration(second.id, {
-      configJson: { contestType: ContestType.BRACKET },
+      rules: { contestType: ContestType.BRACKET },
       scoring: knockoutScoring({ pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 }),
     });
     context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK, FINAL_T1_70_66);

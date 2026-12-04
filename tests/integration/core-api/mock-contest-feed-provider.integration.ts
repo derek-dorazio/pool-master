@@ -51,6 +51,7 @@ import { forgetStoredLeaderboards, passReadCacheTtl, restoreReadCacheClock } fro
 import { golfRoundsOf } from '../../support/live-score-rounds';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
+import { newRulesConfigurationId } from '../../support/rules-configuration';
 
 const providerId = 'balldontlie';
 /** The mock feed's golf events: the fake answers as BALLDONTLIE, and its event ids start `golf-`. */
@@ -394,11 +395,11 @@ async function createGolfLiveContestConfiguration(contestId: string) {
       scoringConfigurationId: await newScoringConfigurationId(getPrisma(), { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }),
       contestId,
       templateId: await contestTemplateId(getPrisma(), contestId),
-      configJson: {
+      rulesConfigurationId: await newRulesConfigurationId(getPrisma(), {
         contestType: 'TIERED',
         picksPerTier: 1,
         countedScores: 2,
-      },
+      }),
     },
   });
 }

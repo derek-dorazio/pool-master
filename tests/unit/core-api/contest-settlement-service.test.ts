@@ -92,7 +92,7 @@ function entry(id: string, entryNumber: number, submitted: readonly string[]): C
 
 /** A Masters contest: entry A leads (-6) and entry B trails (-1). One counted golfer per entry. */
 function world({
-  configJson = { contestType: 'TIERED', picksPerTier: 1, countedScores: 1 },
+  rules = { contestType: 'TIERED', picksPerTier: 1, countedScores: 1 },
   scoring = TEST_SCORING,
   contestCount = 1,
   contestType,
@@ -100,7 +100,7 @@ function world({
   coveredSlots = COVERED_SLOTS,
   compositeTotals = [],
 }: {
-  configJson?: Record<string, unknown>;
+  rules?: Record<string, unknown>;
   scoring?: ContestScoring;
   contestCount?: number;
   contestType?: ContestType;
@@ -202,7 +202,7 @@ function world({
         id: 'config-majors',
         contestId: 'majors',
         contestType: 'TIERED',
-        configJson,
+        rules,
         tiebreaker: null,
         scoring,
         createdAt: T,
@@ -310,7 +310,7 @@ describe('ContestSettlementService.settleContest — a field contest on one even
   it('settles a Clutch Card on its players\' summed Game scores, higher first, not on the golf field\'s to-par', async () => {
     const w = world({
       contestType: ContestType.CLUTCH_CARD,
-      configJson: { contestType: 'CLUTCH_CARD', picksPerTier: 1, countedScores: 1 },
+      rules: { contestType: 'CLUTCH_CARD', picksPerTier: 1, countedScores: 1 },
       scoring: { scoringDefinition: 'COMPOSITE_TOTAL', settings: {} },
       compositeTotals: [
         { participantId: 'participant-sep-m1', total: 12, gameCount: 1, asOf: T, stats: [] },
@@ -511,7 +511,7 @@ describe('ContestSettlementService.settleContest — contests it leaves alone or
   // Settling under a guessed rule would pay the wrong entries, so each case skips the contest:
   // no standings, and the contest stays live to be settled again once its configuration is fixed.
   it.each([
-    ['no counting rule (countedScores missing)', { configJson: { contestType: 'TIERED', picksPerTier: 1 } }],
+    ['no counting rule (countedScores missing)', { rules: { contestType: 'TIERED', picksPerTier: 1 } }],
     ['a scoring that scores no participant', { scoring: CORRECT_PICK_SCORING }],
   ])('skips a contest with %s: no standings are written and it stays ACTIVE', async (_case, options) => {
     const w = world(options);
@@ -523,7 +523,7 @@ describe('ContestSettlementService.settleContest — contests it leaves alone or
   });
 
   it.each([
-    ['no counting rule', { configJson: { contestType: 'TIERED', picksPerTier: 1 } }],
+    ['no counting rule', { rules: { contestType: 'TIERED', picksPerTier: 1 } }],
     ['a scoring that scores no participant', { scoring: CORRECT_PICK_SCORING }],
   ])('skips a contest with %s whose slot was completed by hand before it was played: it stays ACTIVE', async (_case, options) => {
     const w = world({ ...options, coveredSlots: [{ ...TOURNAMENT, sportEventId: null }] });
@@ -550,7 +550,7 @@ describe('ContestSettlementService.settleContest — contests it leaves alone or
   });
 
   it('fails the settlement of a pick\'em contest whose finished week\'s event is not found, freezing nothing', async () => {
-    const w = world({ contestType: ContestType.PICK_EM, configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP }, scoring: PICK_EM_SCORING });
+    const w = world({ contestType: ContestType.PICK_EM, rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP }, scoring: PICK_EM_SCORING });
     w.events.delete(MASTERS);
     w.finish(SLOT);
 

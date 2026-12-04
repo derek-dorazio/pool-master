@@ -79,7 +79,7 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
     sportEventIds: [sportEvent.id],
   });
   world.addConfiguration(contest.id, contestType === ContestType.PICK_EM
-    ? { configJson: { contestType: ContestType.PICK_EM, mode }, tiebreaker: options.tiebreaker === undefined ? GAME_TOTAL_TIEBREAKER : options.tiebreaker }
+    ? { rules: { contestType: ContestType.PICK_EM, mode }, tiebreaker: options.tiebreaker === undefined ? GAME_TOTAL_TIEBREAKER : options.tiebreaker }
     : {});
   // The week's entry slot (#2016): the covered slot its status and tiebreaker are kept on.
   const entrySlotId = expectDefined(entrySlotOfEventInFixture(contest, sportEvent.id) ?? undefined);

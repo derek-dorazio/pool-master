@@ -418,16 +418,16 @@ export class EventLifecycleService {
     let games: readonly SportEventRoundMatch[] | undefined = knownGames;
     // A squares contest's cutoff is in its configuration: all of them read at once (#1183).
     const cutoffConfigured = candidates.filter((contest) => contest.contestType === ContestType.SQUARES);
-    const configJsonByContest = new Map(
+    const rulesByContest = new Map(
       (cutoffConfigured.length === 0 ? [] : await this.contestDeps.configurations.findByContests(cutoffConfigured.map((contest) => contest.id)))
-        .map((configuration) => [configuration.contestId, configuration.configJson]),
+        .map((configuration) => [configuration.contestId, configuration.rules]),
     );
 
     // Each contest past its cutoff, by the moment it went live: one guarded write per moment
     // (#1199), since an NFL Sunday can start hundreds of contests on one event.
     const dueByStart = new Map<number, Array<{ contest: Contest; cutoff: ContestCutoffKind }>>();
     for (const contest of candidates) {
-      const cutoff = contestCutoff(contest.contestType === ContestType.SQUARES ? configJsonByContest.get(contest.id) : undefined, contest);
+      const cutoff = contestCutoff(contest.contestType === ContestType.SQUARES ? rulesByContest.get(contest.id) : undefined, contest);
       const window: EventTiming = cutoffTiming(
         cutoff,
         sportEvent,

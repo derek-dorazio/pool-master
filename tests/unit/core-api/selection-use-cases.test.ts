@@ -132,7 +132,7 @@ function buildWorld(options: WorldOptions = {}) {
   const configuration = {
     id: 'config-1',
     contestId: CONTEST_ID,
-    configJson: { contestType: ContestType.TIERED, picksPerTier: PICKS_PER_TIER, countedScores: 3 },
+    rules: { contestType: ContestType.TIERED, picksPerTier: PICKS_PER_TIER, countedScores: 3 },
     ...TIMESTAMPS,
   } as ContestConfiguration;
   const entries = [entry(ENTRY_A, SQUAD_A, -8), entry(ENTRY_B, SQUAD_B, -12)];

@@ -32,7 +32,6 @@ describe('the contest scoring settings migration', () => {
       select: {
         templateKey: true,
         contestType: true,
-        configJson: true,
         sportLeague: { select: { scoringFamily: true } },
         scoringConfiguration: {
           select: {
@@ -85,12 +84,5 @@ describe('the contest scoring settings migration', () => {
     expect(finish.filter(({ places }) => places.some((row, index) => row.place !== index + 1 || (index > 0 && row.points > places[index - 1].points)))).toEqual([]);
     expect(knockout.length).toBeGreaterThan(0);
     expect(knockout.filter((row) => row.pointsPerWin < 1 || row.roundMultiplier < 1 || row.upsetBonusPerSeed < 0)).toEqual([]);
-  });
-
-  it('removes the scoring key from every template\'s rules, so a setup\'s scoring has one home', async () => {
-    const templates = await seededTemplates();
-
-    expect(templates.filter((template) => typeof template.configJson === 'object' && template.configJson !== null && 'scoring' in template.configJson)
-      .map((template) => template.templateKey)).toEqual([]);
   });
 });

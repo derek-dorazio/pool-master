@@ -31,6 +31,7 @@ import { contestOnEvents, contestTemplateId, coverEvents } from '../../support/c
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { contestRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { testDomainEvents } from '../../support/domain-events';
+import { newRulesConfigurationId } from '../../support/rules-configuration';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -312,7 +313,7 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
         scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, fixture.contestId)),
         contestId: fixture.contestId,
         templateId: await contestTemplateId(prisma, fixture.contestId),
-        configJson: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 1 },
+        rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 1 }),
       },
     });
     const entries = await prisma.contestEntry.findMany({ where: { contestId: fixture.contestId }, select: { squadId: true } });

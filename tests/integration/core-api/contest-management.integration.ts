@@ -34,6 +34,7 @@ import { sportPlay } from '../../support/sport-play';
 import { templateForEvent } from '../../support/contest-rows';
 import { inTierSet, tierSetSlot } from '../../support/event-tier-sets';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
+import { newRulesConfigurationId, storedRulesOf } from '../../support/rules-configuration';
 
 // No api-routes manifest entry for the new template list (the manifest is not extended without
 // approval); the literal is the published path.
@@ -324,8 +325,8 @@ describe('Contest management integration', () => {
     expect(lockedUpdateRes.statusCode).toBe(409);
     expect(ErrorEnvelopeSchema.safeParse(lockedUpdateRes.json()).success).toBe(true);
     expect(lockedUpdateRes.json<ErrorEnvelope>().error.code).toBe('CONTEST_CONFIGURATION_LOCKED');
-    await expect(getPrisma().contestConfiguration.findUniqueOrThrow({ where: { contestId } }))
-      .resolves.toMatchObject({ configJson: expect.objectContaining({ countedScores: 5 }) });
+    const locked = await getPrisma().contestConfiguration.findUniqueOrThrow({ where: { contestId } });
+    await expect(storedRulesOf(getPrisma(), locked.rulesConfigurationId)).resolves.toMatchObject({ countedScores: 5 });
 
     // No undo: a second press is refused rather than repeated.
     const reopenRes = await getApp().inject({
@@ -377,7 +378,7 @@ describe('Contest management integration', () => {
     const configuration = await getPrisma().contestConfiguration.findUniqueOrThrow({
       where: { contestId: createdContest.id },
     });
-    expect(configuration.configJson).toMatchObject({
+    expect(await storedRulesOf(getPrisma(), configuration.rulesConfigurationId)).toMatchObject({
       contestType: ContestType.TIERED,
       picksPerTier: defaultTemplate.configuration.contestType === ContestType.TIERED ? defaultTemplate.configuration.picksPerTier : undefined,
     });
@@ -494,7 +495,7 @@ describe('Contest management integration', () => {
         name: 'LPGA-style preset',
         description: 'Another league\'s own template',
         sortOrder: 99,
-        configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
+        rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }),
       },
     });
     try {
@@ -581,7 +582,7 @@ describe('Contest management integration', () => {
       where: { contestId: createRes.json<ContestResponse>().contest.id },
     });
     expect(configuration.templateId).toBe(defaultTemplate.id);
-    expect(configuration.configJson).toEqual({
+    expect(await storedRulesOf(getPrisma(), configuration.rulesConfigurationId)).toEqual({
       contestType: ContestType.TIERED,
       picksPerTier: 1,
       countedScores: 3,

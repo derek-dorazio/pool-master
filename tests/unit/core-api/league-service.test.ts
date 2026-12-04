@@ -580,7 +580,7 @@ describe('LeagueService', () => {
 
       expect(locked).toEqual(['contest-a', 'contest-b']);
       expect(deleted).toEqual([
-        'contestEntryPick', 'contestEntry', 'contestConfiguration', 'contestScoringConfiguration',
+        'contestEntryPick', 'contestEntry', 'contestConfiguration', 'contestScoringConfiguration', 'contestRulesConfiguration',
         'contest', 'leagueInvitation', 'squadOwnerInvitation', 'squadMembership', 'leagueMembership', 'squad', 'league!',
       ]);
     });

@@ -38,7 +38,7 @@ describe('a participant score\'s family detail', () => {
 
 describe('contest scoring definition', () => {
   const configuration = (scoring: ContestScoring) => ({
-    configJson: null,
+    rules: null,
     coverage: { slotDefinitionIds: ['def-tournament'] },
     tiebreaker: null,
     scoring,
@@ -238,8 +238,8 @@ describe('settled contest standings — order among equals', () => {
 });
 
 describe('contest counting rule', () => {
-  const config = (configJson: ContestRules | null) => ({
-    configJson,
+  const config = (rules: ContestRules | null) => ({
+    rules,
     coverage: { slotDefinitionIds: ['def-tournament'] },
     tiebreaker: null,
     scoring: TEST_SCORING,

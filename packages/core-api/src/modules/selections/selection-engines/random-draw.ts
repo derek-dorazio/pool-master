@@ -20,8 +20,8 @@ import {
 
 /** How many members of the field the draw deals each entry; 0 without random-draw rules. */
 function picksPerEntryOf(configuration: EngineRules): number {
-  return configuration?.configJson?.contestType === ContestType.RANDOM_DRAW
-    ? configuration.configJson.picksPerEntry
+  return configuration?.rules.contestType === ContestType.RANDOM_DRAW
+    ? configuration.rules.picksPerEntry
     : 0;
 }
 

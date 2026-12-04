@@ -17,11 +17,7 @@ import type {
   SlotKind,
   TemplateCoverageMode,
 } from '@poolmaster/shared/domain';
-import {
-  compareCoveredSlots,
-  ContestRulesWithEntryLimitSchema,
-  ContestRulesSchema,
-} from '@poolmaster/shared/domain';
+import { compareCoveredSlots } from '@poolmaster/shared/domain';
 import {
   mapScoring,
   mapTiebreaker,
@@ -30,6 +26,13 @@ import {
   scoringConfigurationCreate,
   type ScoringConfigurationRow,
 } from './contest-scoring-rows';
+import {
+  replaceRules,
+  RULES_CONFIGURATION_INCLUDE,
+  rulesConfigurationCreate,
+  toContestRules,
+  type RulesConfigurationRow,
+} from './contest-rules-rows';
 
 export class PrismaContestConfigurationRepository
   implements ContestConfigurationRepository
@@ -55,13 +58,13 @@ export class PrismaContestConfigurationRepository
     return rows.map(mapContestConfiguration);
   }
 
-  /** Writes a contest's configuration with its own scoring rows, the template's tiebreaker copied onto it (#2018). */
+  /** Writes a contest's configuration with its own scoring and rules rows, the template's tiebreaker copied onto it (#2018, #2120). */
   async create(configuration: ContestConfigurationWrite, tiebreaker: ContestTiebreaker | null): Promise<ContestConfiguration> {
     const row = await forgettingReads(ReadMemoKey.contestConfiguration, () => this.prisma.contestConfiguration.create({
       data: {
         contest: { connect: { id: configuration.contestId } },
         template: { connect: { id: configuration.templateId } },
-        configJson: configuration.configJson,
+        rulesConfiguration: { create: rulesConfigurationCreate(configuration.rules) },
         minimumEntries: configuration.minimumEntries,
         maxEntriesPerSquad: configuration.maxEntriesPerSquad,
         totalPrizePoolAmount: configuration.totalPrizePoolAmount,
@@ -72,7 +75,7 @@ export class PrismaContestConfigurationRepository
     return mapContestConfiguration(row);
   }
 
-  /** Updates a configuration; a `scoring` replaces its settings rows in the same transaction (#2018). */
+  /** Updates a configuration; a `scoring` or `rules` replaces its settings rows in the same transaction (#2018, #2120). */
   async update(
     id: string,
     updates: Partial<ContestConfigurationWrite>,
@@ -82,14 +85,15 @@ export class PrismaContestConfigurationRepository
         const { scoringConfigurationId } = await tx.contestConfiguration.findUniqueOrThrow({ where: { id }, select: { scoringConfigurationId: true } });
         await replaceScoring(tx, scoringConfigurationId, updates.scoring);
       }
+      if (updates.rules !== undefined) {
+        const { rulesConfigurationId } = await tx.contestConfiguration.findUniqueOrThrow({ where: { id }, select: { rulesConfigurationId: true } });
+        await replaceRules(tx, rulesConfigurationId, updates.rules);
+      }
       return tx.contestConfiguration.update({
         where: { id },
         data: {
           ...(updates.templateId !== undefined && {
             templateId: updates.templateId,
-          }),
-          ...(updates.configJson !== undefined && {
-            configJson: updates.configJson,
           }),
           ...(updates.minimumEntries !== undefined && {
             minimumEntries: updates.minimumEntries,
@@ -178,6 +182,10 @@ export class PrismaContestConfigTemplateRepository
         const { scoringConfigurationId } = await tx.contestConfigTemplate.findUniqueOrThrow({ where: { id }, select: { scoringConfigurationId: true } });
         await replaceScoring(tx, scoringConfigurationId, updates.scoring);
       }
+      if (updates.rules !== undefined) {
+        const { rulesConfigurationId } = await tx.contestConfigTemplate.findUniqueOrThrow({ where: { id }, select: { rulesConfigurationId: true } });
+        await replaceRules(tx, rulesConfigurationId, updates.rules);
+      }
       if (updates.slotDefinitionIds !== undefined) {
         // The composite key keeps every definition in the template's own league.
         await tx.contestConfigTemplateSlot.deleteMany({ where: { templateId: id } });
@@ -193,7 +201,7 @@ export class PrismaContestConfigTemplateRepository
           ...(updates.sortOrder !== undefined && { sortOrder: updates.sortOrder }),
           ...(updates.isDefault !== undefined && { isDefault: updates.isDefault }),
           ...(updates.active !== undefined && { active: updates.active }),
-          ...(updates.configJson !== undefined && { configJson: updates.configJson }),
+          ...(updates.maxEntriesPerSquad !== undefined && { maxEntriesPerSquad: updates.maxEntriesPerSquad }),
           ...(updates.coverageMode !== undefined && { coverageMode: updates.coverageMode }),
         },
         include: TEMPLATE_INCLUDE,
@@ -212,18 +220,21 @@ export class PrismaContestConfigTemplateRepository
   }
 }
 
-/** A configuration's scoring, read with its owner (#2018). */
-const CONFIGURATION_INCLUDE = { scoringConfiguration: { include: SCORING_CONFIGURATION_INCLUDE } } as const;
+/** A configuration's scoring and rules, read with their owner (#2018, #2120). */
+const CONFIGURATION_INCLUDE = {
+  scoringConfiguration: { include: SCORING_CONFIGURATION_INCLUDE },
+  rulesConfiguration: { include: RULES_CONFIGURATION_INCLUDE },
+} as const;
 
 function mapContestConfiguration(row: {
   id: string;
   contestId: string;
   templateId: string;
-  configJson: unknown;
   minimumEntries: number | null;
   maxEntriesPerSquad: number | null;
   totalPrizePoolAmount: number | null;
   scoringConfiguration: ScoringConfigurationRow;
+  rulesConfiguration: RulesConfigurationRow;
   createdAt: Date;
   updatedAt: Date;
 }): ContestConfiguration {
@@ -231,9 +242,7 @@ function mapContestConfiguration(row: {
     id: row.id,
     contestId: row.contestId,
     templateId: row.templateId,
-    // Parsed, not cast: the rules decide what an entry may pick, so a row that breaks them
-    // fails loudly here rather than downstream (#93).
-    configJson: row.configJson === null ? undefined : ContestRulesSchema.parse(row.configJson),
+    rules: toContestRules(row.rulesConfiguration),
     minimumEntries: row.minimumEntries ?? undefined,
     maxEntriesPerSquad: row.maxEntriesPerSquad ?? undefined,
     totalPrizePoolAmount: row.totalPrizePoolAmount ?? undefined,
@@ -265,10 +274,11 @@ interface TemplateSlotDefinitionRow extends SlotPlaceRow {
   matchFormat: MatchFormat;
 }
 
-/** What every template read joins: the slot definitions it covers (#2010). The event page adapter maps its offers' templates with it too. */
+/** What every template read joins: the slot definitions it covers (#2010), its scoring and its rules (#2120). The event page adapter maps its offers' templates with it too. */
 export const TEMPLATE_INCLUDE = {
   slots: { select: { definition: { select: TEMPLATE_SLOT_DEFINITION_SELECT } } },
   scoringConfiguration: { include: SCORING_CONFIGURATION_INCLUDE },
+  rulesConfiguration: { include: RULES_CONFIGURATION_INCLUDE },
 } as const;
 
 function mapTemplateSlot(row: TemplateSlotDefinitionRow): ContestTemplateSlot {
@@ -296,8 +306,9 @@ export function mapContestConfigTemplate(row: {
   sortOrder: number;
   isDefault: boolean;
   active: boolean;
-  configJson: unknown;
+  maxEntriesPerSquad: number | null;
   scoringConfiguration: ScoringConfigurationRow;
+  rulesConfiguration: RulesConfigurationRow;
   createdAt: Date;
   updatedAt: Date;
 }): ContestConfigTemplate {
@@ -313,7 +324,8 @@ export function mapContestConfigTemplate(row: {
     sortOrder: row.sortOrder,
     isDefault: row.isDefault,
     active: row.active,
-    configJson: ContestRulesWithEntryLimitSchema.parse(row.configJson),
+    rules: toContestRules(row.rulesConfiguration),
+    maxEntriesPerSquad: row.maxEntriesPerSquad,
     scoring: mapScoring(row.scoringConfiguration),
     tiebreaker: mapTiebreaker(row.scoringConfiguration),
     createdAt: row.createdAt,

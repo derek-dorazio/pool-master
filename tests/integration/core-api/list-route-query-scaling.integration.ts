@@ -49,6 +49,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
+import { templateRulesConfigurationId } from '../../support/rules-configuration';
 
 // No mocks.
 
@@ -191,7 +192,7 @@ async function seedTrophyRoom({ years, contestsPerYear, cupPerContest = false, r
           orderBy: { id: 'asc' },
           select: { id: true },
         });
-        await prisma.contestConfiguration.create({ data: { contestId: contest.id, templateId, scoringConfigurationId: await templateScoringConfigurationId(prisma, templateId) } });
+        await prisma.contestConfiguration.create({ data: { contestId: contest.id, templateId, scoringConfigurationId: await templateScoringConfigurationId(prisma, templateId), rulesConfigurationId: await templateRulesConfigurationId(prisma, templateId) } });
       }
       for (const [position, squad] of seeded.squads.entries()) {
         const entry = await prisma.contestEntry.create({ data: { contestId: contest.id, squadId: squad.id, name: squad.name } });

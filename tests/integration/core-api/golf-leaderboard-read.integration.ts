@@ -19,6 +19,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { oneEventSlotId } from '../../support/test-slots';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate, standingSlotOfEventRow } from '../../support/contest-rows';
 import { newScoringConfigurationId, scoreContestByCorrectPick } from '../../support/scoring-configuration';
+import { newRulesConfigurationId } from '../../support/rules-configuration';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -157,11 +158,11 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
         scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }),
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
-        configJson: {
+        rulesConfigurationId: await newRulesConfigurationId(prisma, {
           contestType: 'TIERED',
           picksPerTier: 1,
           countedScores: 2,
-        },
+        }),
       },
     });
     const [entryOne, entryTwo] = await Promise.all([

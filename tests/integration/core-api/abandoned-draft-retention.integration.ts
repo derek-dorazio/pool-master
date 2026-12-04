@@ -16,6 +16,7 @@ import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardo
 import { DAY, seedEventWithField, seedLeagueWithTeams } from '../list-route-seeds';
 import { contestOnEvents, fixtureTemplateId } from '../../support/contest-rows';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
+import { templateRulesConfigurationId } from '../../support/rules-configuration';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -47,10 +48,11 @@ async function seedContest(leagueId: string, status: ContestStatus, sportEventId
         create: {
           templateId,
           scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }),
+          rulesConfigurationId: await templateRulesConfigurationId(prisma, templateId),
         },
       },
     },
-    include: { configuration: { select: { id: true, scoringConfigurationId: true } } },
+    include: { configuration: { select: { id: true, scoringConfigurationId: true, rulesConfigurationId: true } } },
   });
 }
 
@@ -83,9 +85,10 @@ describe('abandoned draft contest retention (#1195)', () => {
     expect(await remainingContestIds()).toEqual([]);
     await expect(prisma.contestSeasonSlot.count({ where: { contestId: draft.id } })).resolves.toBe(0);
     await expect(prisma.contestConfiguration.count({ where: { contestId: draft.id } })).resolves.toBe(0);
-    const { scoringConfigurationId } = expectDefined(draft.configuration, 'the draft configuration');
-    // Its scoring configuration goes with it, so no settings are left pointing at nothing (#2018).
+    const { scoringConfigurationId, rulesConfigurationId } = expectDefined(draft.configuration, 'the draft configuration');
+    // Its scoring and rules configurations go with it, so no settings are left pointing at nothing (#2018, #2120).
     await expect(prisma.contestScoringConfiguration.count({ where: { id: scoringConfigurationId } })).resolves.toBe(0);
+    await expect(prisma.contestRulesConfiguration.count({ where: { id: rulesConfigurationId } })).resolves.toBe(0);
     await expect(prisma.sportEvent.count({ where: { id: event.id } })).resolves.toBe(1);
   });
 

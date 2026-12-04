@@ -32,6 +32,7 @@ import { linkTestSlot } from '../../support/test-slots';
 import { oneEventSlotId } from '../../support/test-slots';
 import { contestOnEvents } from '../../support/contest-rows';
 import { newScoringConfigurationId, templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { newRulesConfigurationId, templateRulesConfigurationId, testRules } from '../../support/rules-configuration';
 
 // No mocks.
 
@@ -65,7 +66,7 @@ async function templateFor(sportEventId: string) {
       name: 'Pick 6',
       description: 'Six golfers, one from each tier.',
       sortOrder: 1,
-      configJson: {},
+      rulesConfigurationId: await newRulesConfigurationId(prisma, testRules('TIERED')),
     },
   });
   madeTemplateIds.add(template.id);
@@ -95,7 +96,7 @@ async function seedEventContests(contests: number) {
       },
     });
     if (index === 0) {
-      await prisma.contestConfiguration.create({ data: { scoringConfigurationId: await templateScoringConfigurationId(prisma, template.id), contestId: contest.id, templateId: template.id, } });
+      await prisma.contestConfiguration.create({ data: { scoringConfigurationId: await templateScoringConfigurationId(prisma, template.id), rulesConfigurationId: await templateRulesConfigurationId(prisma, template.id), contestId: contest.id, templateId: template.id, } });
     }
     made.push({ contest, league });
   }

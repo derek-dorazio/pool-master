@@ -264,7 +264,7 @@ export class EntryReminders implements DueNotifications {
     now: Date,
   ): Promise<{ due: DueReminder[]; next: Date | null }> {
     const configuration = await deps.configurations.findByContest(contest.id);
-    const rules = configuration?.configJson;
+    const rules = configuration?.rules;
     const cutoff = contestCutoff(rules, contest);
     // Each window closes at the contest's cutoff on it: a squares grid's is its game's kickoff. A
     // contest picked slot by slot has a window per covered slot, its week (18.A0); any other one per event.

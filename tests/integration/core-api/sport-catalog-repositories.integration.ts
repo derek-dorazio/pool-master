@@ -30,6 +30,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { createSportEventTierService } from '../../../packages/core-api/src/modules/events/wiring';
 import { seasonTeamIdOf } from '../../support/season-team';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
+import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
 
 // The catalog and event-core ports against real Postgres: each query returns the right
 // rows, scoping actually scopes, ordering is what the port promises, and the bulk writes
@@ -694,12 +695,12 @@ describe('SportEvent core repositories', () => {
     const [playInDefinition, roundOf64Definition] = [await definitionOf(playInSlotId), await definitionOf(roundOf64SlotId)];
     // The tiered template starts at the round of 64; the play-in is listed only by a bracket and by a
     // retired tiered template, neither of which picks from a tier set.
-    const template = { sportLeagueId: event.sportLeagueId, coverageMode: 'FROM_SLOT', name: 'Setup', description: 'Setup', sortOrder: 1, configJson: {} } as const;
+    const template = { sportLeagueId: event.sportLeagueId, coverageMode: 'FROM_SLOT', name: 'Setup', description: 'Setup', sortOrder: 1 } as const;
     const templateIds: string[] = [];
     for (const [contestType, active, definitionId] of [['TIERED', true, roundOf64Definition], ['BRACKET', true, playInDefinition], ['TIERED', false, playInDefinition]] as const) {
       // poolmaster-allow-query-in-loop: three templates, each with the slot it lists
       templateIds.push((await getPrisma().contestConfigTemplate.create({
-        data: { scoringConfigurationId: await newScoringConfigurationId(getPrisma()), ...template, contestType, active, templateKey: `play-in-${randomUUID()}`, slots: { create: { sportLeagueCompetitionSlotId: definitionId } } },
+        data: { scoringConfigurationId: await newScoringConfigurationId(getPrisma()), rulesConfigurationId: await newRulesConfigurationId(getPrisma(), testRules(contestType)), ...template, contestType, active, templateKey: `play-in-${randomUUID()}`, slots: { create: { sportLeagueCompetitionSlotId: definitionId } } },
         select: { id: true },
       })).id);
     }
@@ -736,7 +737,7 @@ describe('SportEvent core repositories', () => {
     const template = await getPrisma().contestConfigTemplate.create({
       data: {
         scoringConfigurationId: await newScoringConfigurationId(getPrisma()),
-        sportLeagueId: event.sportLeagueId, coverageMode: 'FROM_SLOT', name: 'Setup', description: 'Setup', sortOrder: 1, configJson: {},
+        sportLeagueId: event.sportLeagueId, coverageMode: 'FROM_SLOT', name: 'Setup', description: 'Setup', sortOrder: 1, rulesConfigurationId: await newRulesConfigurationId(getPrisma(), testRules('TIERED')),
         contestType: 'TIERED', active: true, templateKey: `template-off-${randomUUID()}`, slots: { create: { sportLeagueCompetitionSlotId: roundOf64Definition } },
       },
       select: { id: true },
@@ -783,7 +784,7 @@ describe('SportEvent core repositories', () => {
     const template = await getPrisma().contestConfigTemplate.create({
       data: {
         scoringConfigurationId: await newScoringConfigurationId(getPrisma()),
-        sportLeagueId: event.sportLeagueId, coverageMode: 'ONE_SLOT', name: 'Setup', description: 'Setup', sortOrder: 1, configJson: {},
+        sportLeagueId: event.sportLeagueId, coverageMode: 'ONE_SLOT', name: 'Setup', description: 'Setup', sortOrder: 1, rulesConfigurationId: await newRulesConfigurationId(getPrisma(), testRules('TIERED')),
         contestType: 'TIERED', active: true, templateKey: `earlier-listed-${randomUUID()}`, slots: { create: { sportLeagueCompetitionSlotId: roundOf32Definition } },
       },
       select: { id: true },
