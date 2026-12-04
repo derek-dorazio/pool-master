@@ -14,13 +14,14 @@
       "PLAYERS",
       "FIELDS",
       "BRACKET",
-      "RESULTS"
+      "RESULTS",
+      "BOX_SCORES"
     ]
   },
   "testData": true,
   "provenance": {
-    "gatheredAt": "2026-10-18",
-    "gatheredBy": "load-sport-data, the 2026 NCAA Division I men's and women's tournaments as played: regions, seeds, pairings and every game's score from Wikipedia's tournament pages, cross-checked game by game against the ESPN tournament scoreboards, which agree on every pairing, seed, region and winner. Two women's scores differ by a point or two and the file takes ESPN's (North Carolina 82-51 Western Illinois, where Wikipedia has 83-51; Duke 69-46 Baylor, where Wikipedia has 69-48). Tip-offs (scheduledAt) are ESPN's. The First Four is the PLAY_IN round: its eight teams start on the play-in seats (game and side), each game's winner is linked to its round-of-64 seat, which holds no team of its own, and its tip-offs and scores are ESPN's, which Wikipedia's women's bracket matches (#2423). First Four losers are ranked 65 to 68 after the field and given made-up odds. Women's first and second round games at a top-16 seed's arena are marked home only where the host is on the bracket's home side; the other 13 are marked neutral. Ranking is seed line, then region. Odds to win are made up by seed.",
+    "gatheredAt": "2026-12-04",
+    "gatheredBy": "load-sport-data, the 2026 NCAA Division I men's and women's tournaments as played: regions, seeds, pairings and every game's score from Wikipedia's tournament pages, cross-checked game by game against the ESPN tournament scoreboards, which agree on every pairing, seed, region and winner. Two women's scores differ by a point or two and the file takes ESPN's (North Carolina 82-51 Western Illinois, where Wikipedia has 83-51; Duke 69-46 Baylor, where Wikipedia has 69-48). Tip-offs (scheduledAt) are ESPN's. The First Four is the PLAY_IN round: its eight teams start on the play-in seats (game and side), each game's winner is linked to its round-of-64 seat, which holds no team of its own, and its tip-offs and scores are ESPN's, which Wikipedia's women's bracket matches (#2423). First Four losers are ranked 65 to 68 after the field and given made-up odds. Women's first and second round games at a top-16 seed's arena are marked home only where the host is on the bracket's home side; the other 13 are marked neutral. Ranking is seed line, then region. Odds to win are made up by seed. Box scores (#2031): the men's national semifinals' and National Championship's points, rebounds and assists, from ESPN's box scores, cross-checked player by player against CBS Sports, which agree on every line; a player who did not play, or had no point, rebound or assist, has no line. Feed ids: each men's team's and box score player's BALLDONTLIE id, read from the BALLDONTLIE college basketball teams and players endpoints on 2026-12-04 and matched by name and team; three players have since transferred (Dwayne Aristode to Oregon, Eric Reibe to USC, Sven Djopmo to Coppin State) and are matched by name and position on their new team; birth countries from ESPN's athlete records. The women's tournament has no box scores.",
     "sources": [
       {
         "name": "2026 NCAA Division I men's basketball tournament (Wikipedia)",
@@ -125,6 +126,34 @@
       {
         "name": "ESPN womens college basketball scoreboard, 20260405",
         "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/scoreboard?dates=20260405&groups=100"
+      },
+      {
+        "name": "ESPN men's college basketball, Final Four semifinal UConn v Illinois box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/summary?event=401856598"
+      },
+      {
+        "name": "ESPN men's college basketball, Final Four semifinal Michigan v Arizona box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/summary?event=401856599"
+      },
+      {
+        "name": "ESPN men's college basketball, National Championship Michigan v UConn box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/summary?event=401856600"
+      },
+      {
+        "name": "CBS Sports, Illinois at UConn box score",
+        "url": "https://www.cbssports.com/college-basketball/gametracker/boxscore/NCAAB_20260404_ILL@UCONN/"
+      },
+      {
+        "name": "CBS Sports, Michigan at Arizona box score",
+        "url": "https://www.cbssports.com/college-basketball/gametracker/boxscore/NCAAB_20260404_MICH@ARIZ/"
+      },
+      {
+        "name": "CBS Sports, UConn at Michigan box score",
+        "url": "https://www.cbssports.com/college-basketball/gametracker/boxscore/NCAAB_20260406_UCONN@MICH/"
+      },
+      {
+        "name": "BALLDONTLIE college basketball teams and players",
+        "url": "https://api.balldontlie.io/ncaab/v1/players"
       }
     ]
   },
@@ -134,411 +163,950 @@
       "players": [
         {
           "key": "ncaam-duke-blue-devils",
+          "feedIds": {
+            "BALLDONTLIE": "4"
+          },
           "name": "Duke Blue Devils",
           "countryCode": "US",
           "ranking": 1
         },
         {
           "key": "ncaam-florida-gators",
+          "feedIds": {
+            "BALLDONTLIE": "277"
+          },
           "name": "Florida Gators",
           "countryCode": "US",
           "ranking": 2
         },
         {
           "key": "ncaam-arizona-wildcats",
+          "feedIds": {
+            "BALLDONTLIE": "68"
+          },
           "name": "Arizona Wildcats",
           "countryCode": "US",
           "ranking": 3
         },
         {
           "key": "ncaam-michigan-wolverines",
+          "feedIds": {
+            "BALLDONTLIE": "118"
+          },
           "name": "Michigan Wolverines",
           "countryCode": "US",
           "ranking": 4
         },
         {
           "key": "ncaam-uconn-huskies",
+          "feedIds": {
+            "BALLDONTLIE": "91"
+          },
           "name": "UConn Huskies",
           "countryCode": "US",
           "ranking": 5
         },
         {
           "key": "ncaam-houston-cougars",
+          "feedIds": {
+            "BALLDONTLIE": "73"
+          },
           "name": "Houston Cougars",
           "countryCode": "US",
           "ranking": 6
         },
         {
           "key": "ncaam-purdue-boilermakers",
+          "feedIds": {
+            "BALLDONTLIE": "125"
+          },
           "name": "Purdue Boilermakers",
           "countryCode": "US",
           "ranking": 7
         },
         {
           "key": "ncaam-iowa-state-cyclones",
+          "feedIds": {
+            "BALLDONTLIE": "74"
+          },
           "name": "Iowa State Cyclones",
           "countryCode": "US",
           "ranking": 8
         },
         {
           "key": "ncaam-michigan-state-spartans",
+          "feedIds": {
+            "BALLDONTLIE": "117"
+          },
           "name": "Michigan State Spartans",
           "countryCode": "US",
           "ranking": 9
         },
         {
           "key": "ncaam-illinois-fighting-illini",
+          "feedIds": {
+            "BALLDONTLIE": "113"
+          },
           "name": "Illinois Fighting Illini",
           "countryCode": "US",
           "ranking": 10
         },
         {
           "key": "ncaam-gonzaga-bulldogs",
+          "feedIds": {
+            "BALLDONTLIE": "354"
+          },
           "name": "Gonzaga Bulldogs",
           "countryCode": "US",
           "ranking": 11
         },
         {
           "key": "ncaam-virginia-cavaliers",
+          "feedIds": {
+            "BALLDONTLIE": "16"
+          },
           "name": "Virginia Cavaliers",
           "countryCode": "US",
           "ranking": 12
         },
         {
           "key": "ncaam-kansas-jayhawks",
+          "feedIds": {
+            "BALLDONTLIE": "75"
+          },
           "name": "Kansas Jayhawks",
           "countryCode": "US",
           "ranking": 13
         },
         {
           "key": "ncaam-nebraska-cornhuskers",
+          "feedIds": {
+            "BALLDONTLIE": "120"
+          },
           "name": "Nebraska Cornhuskers",
           "countryCode": "US",
           "ranking": 14
         },
         {
           "key": "ncaam-arkansas-razorbacks",
+          "feedIds": {
+            "BALLDONTLIE": "275"
+          },
           "name": "Arkansas Razorbacks",
           "countryCode": "US",
           "ranking": 15
         },
         {
           "key": "ncaam-alabama-crimson-tide",
+          "feedIds": {
+            "BALLDONTLIE": "274"
+          },
           "name": "Alabama Crimson Tide",
           "countryCode": "US",
           "ranking": 16
         },
         {
           "key": "ncaam-st-johns-red-storm",
+          "feedIds": {
+            "BALLDONTLIE": "90"
+          },
           "name": "St. John's Red Storm",
           "countryCode": "US",
           "ranking": 17
         },
         {
           "key": "ncaam-vanderbilt-commodores",
+          "feedIds": {
+            "BALLDONTLIE": "289"
+          },
           "name": "Vanderbilt Commodores",
           "countryCode": "US",
           "ranking": 18
         },
         {
           "key": "ncaam-wisconsin-badgers",
+          "feedIds": {
+            "BALLDONTLIE": "130"
+          },
           "name": "Wisconsin Badgers",
           "countryCode": "US",
           "ranking": 19
         },
         {
           "key": "ncaam-texas-tech-red-raiders",
+          "feedIds": {
+            "BALLDONTLIE": "79"
+          },
           "name": "Texas Tech Red Raiders",
           "countryCode": "US",
           "ranking": 20
         },
         {
           "key": "ncaam-louisville-cardinals",
+          "feedIds": {
+            "BALLDONTLIE": "7"
+          },
           "name": "Louisville Cardinals",
           "countryCode": "US",
           "ranking": 21
         },
         {
           "key": "ncaam-north-carolina-tar-heels",
+          "feedIds": {
+            "BALLDONTLIE": "10"
+          },
           "name": "North Carolina Tar Heels",
           "countryCode": "US",
           "ranking": 22
         },
         {
           "key": "ncaam-byu-cougars",
+          "feedIds": {
+            "BALLDONTLIE": "69"
+          },
           "name": "BYU Cougars",
           "countryCode": "US",
           "ranking": 23
         },
         {
           "key": "ncaam-tennessee-volunteers",
+          "feedIds": {
+            "BALLDONTLIE": "286"
+          },
           "name": "Tennessee Volunteers",
           "countryCode": "US",
           "ranking": 24
         },
         {
           "key": "ncaam-ucla-bruins",
+          "feedIds": {
+            "BALLDONTLIE": "127"
+          },
           "name": "UCLA Bruins",
           "countryCode": "US",
           "ranking": 25
         },
         {
           "key": "ncaam-saint-marys-gaels",
+          "feedIds": {
+            "BALLDONTLIE": "360"
+          },
           "name": "Saint Mary's Gaels",
           "countryCode": "US",
           "ranking": 26
         },
         {
           "key": "ncaam-miami-hurricanes",
+          "feedIds": {
+            "BALLDONTLIE": "8"
+          },
           "name": "Miami Hurricanes",
           "countryCode": "US",
           "ranking": 27
         },
         {
           "key": "ncaam-kentucky-wildcats",
+          "feedIds": {
+            "BALLDONTLIE": "279"
+          },
           "name": "Kentucky Wildcats",
           "countryCode": "US",
           "ranking": 28
         },
         {
           "key": "ncaam-ohio-state-buckeyes",
+          "feedIds": {
+            "BALLDONTLIE": "122"
+          },
           "name": "Ohio State Buckeyes",
           "countryCode": "US",
           "ranking": 29
         },
         {
           "key": "ncaam-clemson-tigers",
+          "feedIds": {
+            "BALLDONTLIE": "3"
+          },
           "name": "Clemson Tigers",
           "countryCode": "US",
           "ranking": 30
         },
         {
           "key": "ncaam-villanova-wildcats",
+          "feedIds": {
+            "BALLDONTLIE": "92"
+          },
           "name": "Villanova Wildcats",
           "countryCode": "US",
           "ranking": 31
         },
         {
           "key": "ncaam-georgia-bulldogs",
+          "feedIds": {
+            "BALLDONTLIE": "278"
+          },
           "name": "Georgia Bulldogs",
           "countryCode": "US",
           "ranking": 32
         },
         {
           "key": "ncaam-tcu-horned-frogs",
+          "feedIds": {
+            "BALLDONTLIE": "78"
+          },
           "name": "TCU Horned Frogs",
           "countryCode": "US",
           "ranking": 33
         },
         {
           "key": "ncaam-iowa-hawkeyes",
+          "feedIds": {
+            "BALLDONTLIE": "115"
+          },
           "name": "Iowa Hawkeyes",
           "countryCode": "US",
           "ranking": 34
         },
         {
           "key": "ncaam-utah-state-aggies",
+          "feedIds": {
+            "BALLDONTLIE": "241"
+          },
           "name": "Utah State Aggies",
           "countryCode": "US",
           "ranking": 35
         },
         {
           "key": "ncaam-saint-louis-billikens",
+          "feedIds": {
+            "BALLDONTLIE": "64"
+          },
           "name": "Saint Louis Billikens",
           "countryCode": "US",
           "ranking": 36
         },
         {
           "key": "ncaam-ucf-knights",
+          "feedIds": {
+            "BALLDONTLIE": "80"
+          },
           "name": "UCF Knights",
           "countryCode": "US",
           "ranking": 37
         },
         {
           "key": "ncaam-texas-am-aggies",
+          "feedIds": {
+            "BALLDONTLIE": "287"
+          },
           "name": "Texas A&M Aggies",
           "countryCode": "US",
           "ranking": 38
         },
         {
           "key": "ncaam-missouri-tigers",
+          "feedIds": {
+            "BALLDONTLIE": "282"
+          },
           "name": "Missouri Tigers",
           "countryCode": "US",
           "ranking": 39
         },
         {
           "key": "ncaam-santa-clara-broncos",
+          "feedIds": {
+            "BALLDONTLIE": "363"
+          },
           "name": "Santa Clara Broncos",
           "countryCode": "US",
           "ranking": 40
         },
         {
           "key": "ncaam-south-florida-bulls",
+          "feedIds": {
+            "BALLDONTLIE": "46"
+          },
           "name": "South Florida Bulls",
           "countryCode": "US",
           "ranking": 41
         },
         {
           "key": "ncaam-vcu-rams",
+          "feedIds": {
+            "BALLDONTLIE": "66"
+          },
           "name": "VCU Rams",
           "countryCode": "US",
           "ranking": 42
         },
         {
           "key": "ncaam-northern-iowa-panthers",
+          "feedIds": {
+            "BALLDONTLIE": "227"
+          },
           "name": "Northern Iowa Panthers",
           "countryCode": "US",
           "ranking": 45
         },
         {
           "key": "ncaam-mcneese-cowboys",
+          "feedIds": {
+            "BALLDONTLIE": "316"
+          },
           "name": "McNeese Cowboys",
           "countryCode": "US",
           "ranking": 46
         },
         {
           "key": "ncaam-high-point-panthers",
+          "feedIds": {
+            "BALLDONTLIE": "106"
+          },
           "name": "High Point Panthers",
           "countryCode": "US",
           "ranking": 47
         },
         {
           "key": "ncaam-akron-zips",
+          "feedIds": {
+            "BALLDONTLIE": "207"
+          },
           "name": "Akron Zips",
           "countryCode": "US",
           "ranking": 48
         },
         {
           "key": "ncaam-california-baptist-lancers",
+          "feedIds": {
+            "BALLDONTLIE": "348"
+          },
           "name": "California Baptist Lancers",
           "countryCode": "US",
           "ranking": 49
         },
         {
           "key": "ncaam-troy-trojans",
+          "feedIds": {
+            "BALLDONTLIE": "345"
+          },
           "name": "Troy Trojans",
           "countryCode": "US",
           "ranking": 50
         },
         {
           "key": "ncaam-hawaii-rainbow-warriors",
+          "feedIds": {
+            "BALLDONTLIE": "135"
+          },
           "name": "Hawai'i Rainbow Warriors",
           "countryCode": "US",
           "ranking": 51
         },
         {
           "key": "ncaam-hofstra-pride",
+          "feedIds": {
+            "BALLDONTLIE": "147"
+          },
           "name": "Hofstra Pride",
           "countryCode": "US",
           "ranking": 52
         },
         {
           "key": "ncaam-north-dakota-state-bison",
+          "feedIds": {
+            "BALLDONTLIE": "327"
+          },
           "name": "North Dakota State Bison",
           "countryCode": "US",
           "ranking": 53
         },
         {
           "key": "ncaam-pennsylvania-quakers",
+          "feedIds": {
+            "BALLDONTLIE": "183"
+          },
           "name": "Pennsylvania Quakers",
           "countryCode": "US",
           "ranking": 54
         },
         {
           "key": "ncaam-kennesaw-state-owls",
+          "feedIds": {
+            "BALLDONTLIE": "158"
+          },
           "name": "Kennesaw State Owls",
           "countryCode": "US",
           "ranking": 55
         },
         {
           "key": "ncaam-wright-state-raiders",
+          "feedIds": {
+            "BALLDONTLIE": "176"
+          },
           "name": "Wright State Raiders",
           "countryCode": "US",
           "ranking": 56
         },
         {
           "key": "ncaam-furman-paladins",
+          "feedIds": {
+            "BALLDONTLIE": "304"
+          },
           "name": "Furman Paladins",
           "countryCode": "US",
           "ranking": 57
         },
         {
           "key": "ncaam-idaho-vandals",
+          "feedIds": {
+            "BALLDONTLIE": "96"
+          },
           "name": "Idaho Vandals",
           "countryCode": "US",
           "ranking": 58
         },
         {
           "key": "ncaam-queens-university-royals",
+          "feedIds": {
+            "BALLDONTLIE": "28"
+          },
           "name": "Queens University Royals",
           "countryCode": "US",
           "ranking": 59
         },
         {
           "key": "ncaam-tennessee-state-tigers",
+          "feedIds": {
+            "BALLDONTLIE": "260"
+          },
           "name": "Tennessee State Tigers",
           "countryCode": "US",
           "ranking": 60
         },
         {
           "key": "ncaam-siena-saints",
+          "feedIds": {
+            "BALLDONTLIE": "198"
+          },
           "name": "Siena Saints",
           "countryCode": "US",
           "ranking": 61
         },
         {
           "key": "ncaam-long-island-university-sharks",
+          "feedIds": {
+            "BALLDONTLIE": "247"
+          },
           "name": "Long Island University Sharks",
           "countryCode": "US",
           "ranking": 63
         },
         {
           "key": "ncaam-howard-bison",
+          "feedIds": {
+            "BALLDONTLIE": "201"
+          },
           "name": "Howard Bison",
           "countryCode": "US",
           "ranking": 65
         },
         {
           "key": "ncaam-lehigh-mountain-hawks",
+          "feedIds": {
+            "BALLDONTLIE": "271"
+          },
           "name": "Lehigh Mountain Hawks",
           "countryCode": "US",
           "ranking": 66
         },
         {
           "key": "ncaam-miami-oh-redhawks",
+          "feedIds": {
+            "BALLDONTLIE": "215"
+          },
           "name": "Miami (OH) RedHawks",
           "countryCode": "US",
           "ranking": 67
         },
         {
           "key": "ncaam-nc-state-wolfpack",
+          "feedIds": {
+            "BALLDONTLIE": "9"
+          },
           "name": "NC State Wolfpack",
           "countryCode": "US",
           "ranking": 68
         },
         {
           "key": "ncaam-prairie-view-am-panthers",
+          "feedIds": {
+            "BALLDONTLIE": "299"
+          },
           "name": "Prairie View A&M Panthers",
           "countryCode": "US",
           "ranking": 69
         },
         {
           "key": "ncaam-smu-mustangs",
+          "feedIds": {
+            "BALLDONTLIE": "13"
+          },
           "name": "SMU Mustangs",
           "countryCode": "US",
           "ranking": 70
         },
         {
           "key": "ncaam-texas-longhorns",
+          "feedIds": {
+            "BALLDONTLIE": "288"
+          },
           "name": "Texas Longhorns",
           "countryCode": "US",
           "ranking": 71
         },
         {
           "key": "ncaam-umbc-retrievers",
+          "feedIds": {
+            "BALLDONTLIE": "37"
+          },
           "name": "UMBC Retrievers",
           "countryCode": "US",
           "ranking": 72
+        }
+      ],
+      "rosterPlayers": [
+        {
+          "key": "mbb-aday-mara",
+          "feedIds": {
+            "BALLDONTLIE": "55019"
+          },
+          "name": "Aday Mara",
+          "countryCode": "ES",
+          "team": "ncaam-michigan-wolverines"
+        },
+        {
+          "key": "mbb-alex-karaban",
+          "feedIds": {
+            "BALLDONTLIE": "51032"
+          },
+          "name": "Alex Karaban",
+          "countryCode": "US",
+          "team": "ncaam-uconn-huskies"
+        },
+        {
+          "key": "mbb-andrej-stojakovic",
+          "feedIds": {
+            "BALLDONTLIE": "54064"
+          },
+          "name": "Andrej Stojakovic",
+          "countryCode": "GR",
+          "team": "ncaam-illinois-fighting-illini"
+        },
+        {
+          "key": "mbb-anthony-dell-orso",
+          "feedIds": {
+            "BALLDONTLIE": "50780"
+          },
+          "name": "Anthony Dell'Orso",
+          "countryCode": "AU",
+          "team": "ncaam-arizona-wildcats"
+        },
+        {
+          "key": "mbb-ben-humrichous",
+          "feedIds": {
+            "BALLDONTLIE": "57013"
+          },
+          "name": "Ben Humrichous",
+          "countryCode": "US",
+          "team": "ncaam-illinois-fighting-illini"
+        },
+        {
+          "key": "mbb-brayden-burries",
+          "feedIds": {
+            "BALLDONTLIE": "74548"
+          },
+          "name": "Brayden Burries",
+          "countryCode": "US",
+          "team": "ncaam-arizona-wildcats"
+        },
+        {
+          "key": "mbb-braylon-mullins",
+          "feedIds": {
+            "BALLDONTLIE": "91058"
+          },
+          "name": "Braylon Mullins",
+          "countryCode": "US",
+          "team": "ncaam-uconn-huskies"
+        },
+        {
+          "key": "mbb-charlie-may",
+          "feedIds": {
+            "BALLDONTLIE": "71454"
+          },
+          "name": "Charlie May",
+          "countryCode": "US",
+          "team": "ncaam-michigan-wolverines"
+        },
+        {
+          "key": "mbb-david-mirkovic",
+          "feedIds": {
+            "BALLDONTLIE": "81568"
+          },
+          "name": "David Mirkovic",
+          "countryCode": "ME",
+          "team": "ncaam-illinois-fighting-illini"
+        },
+        {
+          "key": "mbb-dwayne-aristode",
+          "feedIds": {
+            "BALLDONTLIE": "74544"
+          },
+          "name": "Dwayne Aristode",
+          "countryCode": "NL",
+          "team": "ncaam-arizona-wildcats"
+        },
+        {
+          "key": "mbb-elliot-cadeau",
+          "feedIds": {
+            "BALLDONTLIE": "54122"
+          },
+          "name": "Elliot Cadeau",
+          "countryCode": "US",
+          "team": "ncaam-michigan-wolverines"
+        },
+        {
+          "key": "mbb-eric-reibe",
+          "feedIds": {
+            "BALLDONTLIE": "91061"
+          },
+          "name": "Eric Reibe",
+          "countryCode": "DE",
+          "team": "ncaam-uconn-huskies"
+        },
+        {
+          "key": "mbb-ivan-kharchenkov",
+          "feedIds": {
+            "BALLDONTLIE": "74555"
+          },
+          "name": "Ivan Kharchenkov",
+          "countryCode": "DE",
+          "team": "ncaam-arizona-wildcats"
+        },
+        {
+          "key": "mbb-jackson-cook",
+          "feedIds": {
+            "BALLDONTLIE": "71688"
+          },
+          "name": "Jackson Cook",
+          "countryCode": "GB",
+          "team": "ncaam-arizona-wildcats"
+        },
+        {
+          "key": "mbb-jaden-bradley",
+          "feedIds": {
+            "BALLDONTLIE": "51419"
+          },
+          "name": "Jaden Bradley",
+          "countryCode": "US",
+          "team": "ncaam-arizona-wildcats"
+        },
+        {
+          "key": "mbb-jake-davis",
+          "feedIds": {
+            "BALLDONTLIE": "53874"
+          },
+          "name": "Jake Davis",
+          "countryCode": "US",
+          "team": "ncaam-illinois-fighting-illini"
+        },
+        {
+          "key": "mbb-jayden-ross",
+          "feedIds": {
+            "BALLDONTLIE": "58246"
+          },
+          "name": "Jayden Ross",
+          "countryCode": "US",
+          "team": "ncaam-uconn-huskies"
+        },
+        {
+          "key": "mbb-jaylin-stewart",
+          "feedIds": {
+            "BALLDONTLIE": "22817"
+          },
+          "name": "Jaylin Stewart",
+          "countryCode": "US",
+          "team": "ncaam-uconn-huskies"
+        },
+        {
+          "key": "mbb-keaton-wagler",
+          "feedIds": {
+            "BALLDONTLIE": "81573"
+          },
+          "name": "Keaton Wagler",
+          "countryCode": "US",
+          "team": "ncaam-illinois-fighting-illini"
+        },
+        {
+          "key": "mbb-koa-peat",
+          "feedIds": {
+            "BALLDONTLIE": "74559"
+          },
+          "name": "Koa Peat",
+          "countryCode": "US",
+          "team": "ncaam-arizona-wildcats"
+        },
+        {
+          "key": "mbb-kylan-boswell",
+          "feedIds": {
+            "BALLDONTLIE": "51802"
+          },
+          "name": "Kylan Boswell",
+          "countryCode": "US",
+          "team": "ncaam-illinois-fighting-illini"
+        },
+        {
+          "key": "mbb-malachi-smith",
+          "feedIds": {
+            "BALLDONTLIE": "48369"
+          },
+          "name": "Malachi Smith",
+          "countryCode": "US",
+          "team": "ncaam-uconn-huskies"
+        },
+        {
+          "key": "mbb-morez-johnson-jr",
+          "feedIds": {
+            "BALLDONTLIE": "57146"
+          },
+          "name": "Morez Johnson Jr.",
+          "countryCode": "US",
+          "team": "ncaam-michigan-wolverines"
+        },
+        {
+          "key": "mbb-motiejus-krivas",
+          "feedIds": {
+            "BALLDONTLIE": "54518"
+          },
+          "name": "Motiejus Krivas",
+          "countryCode": "LT",
+          "team": "ncaam-arizona-wildcats"
+        },
+        {
+          "key": "mbb-nimari-burnett",
+          "feedIds": {
+            "BALLDONTLIE": "53830"
+          },
+          "name": "Nimari Burnett",
+          "countryCode": "US",
+          "team": "ncaam-michigan-wolverines"
+        },
+        {
+          "key": "mbb-oscar-goodman",
+          "feedIds": {
+            "BALLDONTLIE": "84114"
+          },
+          "name": "Oscar Goodman",
+          "countryCode": "NZ",
+          "team": "ncaam-michigan-wolverines"
+        },
+        {
+          "key": "mbb-roddy-gayle-jr",
+          "feedIds": {
+            "BALLDONTLIE": "51798"
+          },
+          "name": "Roddy Gayle Jr.",
+          "countryCode": "US",
+          "team": "ncaam-michigan-wolverines"
+        },
+        {
+          "key": "mbb-silas-demary-jr",
+          "feedIds": {
+            "BALLDONTLIE": "53818"
+          },
+          "name": "Silas Demary Jr.",
+          "countryCode": "US",
+          "team": "ncaam-uconn-huskies"
+        },
+        {
+          "key": "mbb-solo-ball",
+          "feedIds": {
+            "BALLDONTLIE": "55043"
+          },
+          "name": "Solo Ball",
+          "countryCode": "US",
+          "team": "ncaam-uconn-huskies"
+        },
+        {
+          "key": "mbb-sven-djopmo",
+          "feedIds": {
+            "BALLDONTLIE": "72719"
+          },
+          "name": "Sven Djopmo",
+          "countryCode": "FR",
+          "team": "ncaam-arizona-wildcats"
+        },
+        {
+          "key": "mbb-tarris-reed-jr",
+          "feedIds": {
+            "BALLDONTLIE": "52115"
+          },
+          "name": "Tarris Reed Jr.",
+          "countryCode": "US",
+          "team": "ncaam-uconn-huskies"
+        },
+        {
+          "key": "mbb-tobe-awaka",
+          "feedIds": {
+            "BALLDONTLIE": "52154"
+          },
+          "name": "Tobe Awaka",
+          "countryCode": "US",
+          "team": "ncaam-arizona-wildcats"
+        },
+        {
+          "key": "mbb-tomislav-ivisic",
+          "feedIds": {
+            "BALLDONTLIE": "56516"
+          },
+          "name": "Tomislav Ivisic",
+          "countryCode": "HR",
+          "team": "ncaam-illinois-fighting-illini"
+        },
+        {
+          "key": "mbb-trey-mckenney",
+          "feedIds": {
+            "BALLDONTLIE": "84123"
+          },
+          "name": "Trey McKenney",
+          "countryCode": "US",
+          "team": "ncaam-michigan-wolverines"
+        },
+        {
+          "key": "mbb-will-tschetter",
+          "feedIds": {
+            "BALLDONTLIE": "52445"
+          },
+          "name": "Will Tschetter",
+          "countryCode": "US",
+          "team": "ncaam-michigan-wolverines"
+        },
+        {
+          "key": "mbb-yaxel-lendeborg",
+          "feedIds": {
+            "BALLDONTLIE": "53541"
+          },
+          "name": "Yaxel Lendeborg",
+          "countryCode": "US",
+          "team": "ncaam-michigan-wolverines"
+        },
+        {
+          "key": "mbb-zvonimir-ivisic",
+          "feedIds": {
+            "BALLDONTLIE": "56901"
+          },
+          "name": "Zvonimir Ivisic",
+          "countryCode": "HR",
+          "team": "ncaam-illinois-fighting-illini"
         }
       ],
       "events": [
@@ -3537,6 +4105,416 @@
                   }
                 ]
               }
+            }
+          ],
+          "boxScores": [
+            {
+              "roundNumber": 6,
+              "matchNumber": 1,
+              "gameNumber": 1,
+              "lines": [
+                {
+                  "player": "mbb-alex-karaban",
+                  "stats": {
+                    "POINTS": 9,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "mbb-andrej-stojakovic",
+                  "stats": {
+                    "POINTS": 9,
+                    "REBOUNDS": 8,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "mbb-ben-humrichous",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 5
+                  }
+                },
+                {
+                  "player": "mbb-braylon-mullins",
+                  "stats": {
+                    "POINTS": 15,
+                    "REBOUNDS": 3
+                  }
+                },
+                {
+                  "player": "mbb-david-mirkovic",
+                  "stats": {
+                    "POINTS": 6,
+                    "REBOUNDS": 5
+                  }
+                },
+                {
+                  "player": "mbb-eric-reibe",
+                  "stats": {
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "mbb-jake-davis",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 2
+                  }
+                },
+                {
+                  "player": "mbb-jayden-ross",
+                  "stats": {
+                    "POINTS": 7,
+                    "REBOUNDS": 3
+                  }
+                },
+                {
+                  "player": "mbb-jaylin-stewart",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "mbb-keaton-wagler",
+                  "stats": {
+                    "POINTS": 20,
+                    "REBOUNDS": 8,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "mbb-kylan-boswell",
+                  "stats": {
+                    "POINTS": 6,
+                    "REBOUNDS": 6
+                  }
+                },
+                {
+                  "player": "mbb-malachi-smith",
+                  "stats": {
+                    "REBOUNDS": 1,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "mbb-silas-demary-jr",
+                  "stats": {
+                    "POINTS": 7,
+                    "REBOUNDS": 9,
+                    "ASSISTS": 7
+                  }
+                },
+                {
+                  "player": "mbb-solo-ball",
+                  "stats": {
+                    "POINTS": 13,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "mbb-tarris-reed-jr",
+                  "stats": {
+                    "POINTS": 17,
+                    "REBOUNDS": 11
+                  }
+                },
+                {
+                  "player": "mbb-tomislav-ivisic",
+                  "stats": {
+                    "POINTS": 16,
+                    "REBOUNDS": 7
+                  }
+                },
+                {
+                  "player": "mbb-zvonimir-ivisic",
+                  "stats": {
+                    "REBOUNDS": 1
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 6,
+              "matchNumber": 2,
+              "gameNumber": 1,
+              "lines": [
+                {
+                  "player": "mbb-aday-mara",
+                  "stats": {
+                    "POINTS": 26,
+                    "REBOUNDS": 9,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "mbb-anthony-dell-orso",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "mbb-brayden-burries",
+                  "stats": {
+                    "POINTS": 13,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "mbb-charlie-may",
+                  "stats": {
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "mbb-dwayne-aristode",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "mbb-elliot-cadeau",
+                  "stats": {
+                    "POINTS": 13,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 10
+                  }
+                },
+                {
+                  "player": "mbb-ivan-kharchenkov",
+                  "stats": {
+                    "POINTS": 6,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "mbb-jackson-cook",
+                  "stats": {
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "mbb-jaden-bradley",
+                  "stats": {
+                    "POINTS": 13,
+                    "REBOUNDS": 1,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "mbb-koa-peat",
+                  "stats": {
+                    "POINTS": 16,
+                    "REBOUNDS": 11
+                  }
+                },
+                {
+                  "player": "mbb-morez-johnson-jr",
+                  "stats": {
+                    "POINTS": 10,
+                    "REBOUNDS": 7,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "mbb-motiejus-krivas",
+                  "stats": {
+                    "POINTS": 11,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "mbb-nimari-burnett",
+                  "stats": {
+                    "POINTS": 6,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "mbb-oscar-goodman",
+                  "stats": {
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "mbb-roddy-gayle-jr",
+                  "stats": {
+                    "POINTS": 9,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "mbb-sven-djopmo",
+                  "stats": {
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "mbb-tobe-awaka",
+                  "stats": {
+                    "POINTS": 8,
+                    "REBOUNDS": 9
+                  }
+                },
+                {
+                  "player": "mbb-trey-mckenney",
+                  "stats": {
+                    "POINTS": 16,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "mbb-will-tschetter",
+                  "stats": {
+                    "REBOUNDS": 3,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "mbb-yaxel-lendeborg",
+                  "stats": {
+                    "POINTS": 11,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 1
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 7,
+              "matchNumber": 1,
+              "gameNumber": 1,
+              "lines": [
+                {
+                  "player": "mbb-aday-mara",
+                  "stats": {
+                    "POINTS": 8,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "mbb-alex-karaban",
+                  "stats": {
+                    "POINTS": 17,
+                    "REBOUNDS": 11,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "mbb-braylon-mullins",
+                  "stats": {
+                    "POINTS": 11,
+                    "REBOUNDS": 7,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "mbb-elliot-cadeau",
+                  "stats": {
+                    "POINTS": 19,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "mbb-jayden-ross",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 4
+                  }
+                },
+                {
+                  "player": "mbb-jaylin-stewart",
+                  "stats": {
+                    "REBOUNDS": 2
+                  }
+                },
+                {
+                  "player": "mbb-malachi-smith",
+                  "stats": {
+                    "POINTS": 6,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "mbb-morez-johnson-jr",
+                  "stats": {
+                    "POINTS": 12,
+                    "REBOUNDS": 10
+                  }
+                },
+                {
+                  "player": "mbb-nimari-burnett",
+                  "stats": {
+                    "POINTS": 4,
+                    "REBOUNDS": 4
+                  }
+                },
+                {
+                  "player": "mbb-roddy-gayle-jr",
+                  "stats": {
+                    "POINTS": 4,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "mbb-silas-demary-jr",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "mbb-solo-ball",
+                  "stats": {
+                    "POINTS": 11
+                  }
+                },
+                {
+                  "player": "mbb-tarris-reed-jr",
+                  "stats": {
+                    "POINTS": 13,
+                    "REBOUNDS": 14
+                  }
+                },
+                {
+                  "player": "mbb-trey-mckenney",
+                  "stats": {
+                    "POINTS": 9,
+                    "REBOUNDS": 8,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "mbb-will-tschetter",
+                  "stats": {
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "mbb-yaxel-lendeborg",
+                  "stats": {
+                    "POINTS": 13,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 1
+                  }
+                }
+              ]
             }
           ]
         }

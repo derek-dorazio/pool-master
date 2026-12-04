@@ -3,7 +3,7 @@ import { MatchStatus, Sport } from '@poolmaster/shared/domain';
 import { LoadAction, LoadMode, LoadSubject } from '../../packages/core-api/scripts/seed-golf/load-report';
 import { catchUpTestEvents, loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';
 import { TEST_EVENT_NAME_PREFIX, type SportDataFile } from '../../packages/core-api/scripts/seed-golf/sport-data-file';
-import { buildRegisteredUser, promoteToRootAdmin, seasonEvents } from './builders';
+import { buildRegisteredUser, inCurrentSeason, promoteToRootAdmin, seasonEvents } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { oneEventOf } from '../support/sport-test-seed';
@@ -66,6 +66,9 @@ describe('SDK Functional: a test seed\'s results as its games are played', () =>
     const file = oneEventOf('american-football-2026-nfl-playoffs-test.json', 'NFL', 'NFL Playoffs')(RUN, 2026);
     const loaded = asLoaded(file);
     const eventName = loaded.sportLeagues[0].events[0].name;
+    // A test event goes in its league's current Season (#2004), so the suite makes NFL 2026 current
+    // itself rather than relying on a suite that ran before it.
+    await inCurrentSeason((await getFunctionalPrisma().sportLeague.findFirstOrThrow({ where: { name: 'NFL', displayOrder: { not: null } }, select: { id: true } })).id, 2026);
     // Release refuses an event that has started by the server's clock, so the seed is dated from today.
     await loadSportData(loaded, { getClient, now: new Date(), mode: LoadMode.APPLY });
 

@@ -13,13 +13,14 @@
       "PLAYERS",
       "FIELDS",
       "BRACKET",
-      "RESULTS"
+      "RESULTS",
+      "BOX_SCORES"
     ]
   },
   "testData": true,
   "provenance": {
-    "gatheredAt": "2026-10-18",
-    "gatheredBy": "load-sport-data, the 2025-26 College Football Playoff as played: seeds, pairings, kickoffs and scores from the ESPN scoreboard, cross-checked against Wikipedia. Rankings are the final CFP rankings. The National Championship at Hard Rock Stadium (Miami's own stadium) is marked neutral, with Indiana the designated home team as the higher seed. Odds to win are made up.",
+    "gatheredAt": "2026-12-04",
+    "gatheredBy": "load-sport-data, the 2025-26 College Football Playoff as played: seeds, pairings, kickoffs and scores from the ESPN scoreboard, cross-checked against Wikipedia. Rankings are the final CFP rankings. The National Championship at Hard Rock Stadium (Miami's own stadium) is marked neutral, with Indiana the designated home team as the higher seed. Odds to win are made up. Box scores (#2031): the semifinals' and National Championship's passing, rushing and receiving yards and touchdowns and receptions, from ESPN's box scores, cross-checked player by player against CBS Sports, which agree on every stat; a player with no catch, carry or pass has no line, and each roster player's team is the one they played for in those games. Feed ids: each team's and roster player's BALLDONTLIE id, read from the BALLDONTLIE college football teams and players endpoints on 2026-12-04 and matched by name and team; five players have since transferred (Cayden Lee to Missouri, Jay Harris to Kansas State, Joshisa Trader to NC State, Roger Saleapaga II to BYU, Winston Watkins Jr. to LSU) and are matched by name and position on their new team. Birth countries from ESPN's athlete records.",
     "sources": [
       {
         "name": "ESPN college football scoreboard, CFP games",
@@ -28,6 +29,38 @@
       {
         "name": "2025-26 College Football Playoff (Wikipedia)",
         "url": "https://en.wikipedia.org/wiki/2025%E2%80%9326_College_Football_Playoff"
+      },
+      {
+        "name": "ESPN college football, CFP Semifinal at the Fiesta Bowl box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/football/college-football/summary?event=401769075"
+      },
+      {
+        "name": "ESPN college football, CFP Semifinal at the Peach Bowl box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/football/college-football/summary?event=401769074"
+      },
+      {
+        "name": "ESPN college football, CFP National Championship box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/football/college-football/summary?event=401769076"
+      },
+      {
+        "name": "CBS Sports, Miami at Ole Miss box score",
+        "url": "https://www.cbssports.com/college-football/gametracker/boxscore/NCAAF_20260108_MIAMI@MISS/"
+      },
+      {
+        "name": "CBS Sports, Oregon at Indiana box score",
+        "url": "https://www.cbssports.com/college-football/gametracker/boxscore/NCAAF_20260109_OREG@IND/"
+      },
+      {
+        "name": "CBS Sports, Miami at Indiana box score",
+        "url": "https://www.cbssports.com/college-football/gametracker/boxscore/NCAAF_20260119_MIAMI@IND/"
+      },
+      {
+        "name": "ESPN college football, 2025 regular-season box scores of the four teams (summary?event=<id>, the ids in each team schedule)",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/football/college-football/summary?event=401752806"
+      },
+      {
+        "name": "BALLDONTLIE college football teams and players",
+        "url": "https://api.balldontlie.io/ncaaf/v1/players"
       }
     ]
   },
@@ -37,6 +70,9 @@
       "players": [
         {
           "key": "cfp-indiana-hoosiers",
+          "feedIds": {
+            "BALLDONTLIE": "49"
+          },
           "name": "Indiana Hoosiers",
           "countryCode": "US",
           "conference": "BIG_TEN",
@@ -44,6 +80,9 @@
         },
         {
           "key": "cfp-ohio-state-buckeyes",
+          "feedIds": {
+            "BALLDONTLIE": "57"
+          },
           "name": "Ohio State Buckeyes",
           "countryCode": "US",
           "conference": "BIG_TEN",
@@ -51,6 +90,9 @@
         },
         {
           "key": "cfp-georgia-bulldogs",
+          "feedIds": {
+            "BALLDONTLIE": "111"
+          },
           "name": "Georgia Bulldogs",
           "countryCode": "US",
           "conference": "SEC",
@@ -58,6 +100,9 @@
         },
         {
           "key": "cfp-texas-tech-red-raiders",
+          "feedIds": {
+            "BALLDONTLIE": "44"
+          },
           "name": "Texas Tech Red Raiders",
           "countryCode": "US",
           "conference": "BIG_12",
@@ -65,6 +110,9 @@
         },
         {
           "key": "cfp-oregon-ducks",
+          "feedIds": {
+            "BALLDONTLIE": "58"
+          },
           "name": "Oregon Ducks",
           "countryCode": "US",
           "conference": "BIG_TEN",
@@ -72,6 +120,9 @@
         },
         {
           "key": "cfp-ole-miss-rebels",
+          "feedIds": {
+            "BALLDONTLIE": "117"
+          },
           "name": "Ole Miss Rebels",
           "countryCode": "US",
           "conference": "SEC",
@@ -79,6 +130,9 @@
         },
         {
           "key": "cfp-texas-am-aggies",
+          "feedIds": {
+            "BALLDONTLIE": "120"
+          },
           "name": "Texas A&M Aggies",
           "countryCode": "US",
           "conference": "SEC",
@@ -86,6 +140,9 @@
         },
         {
           "key": "cfp-oklahoma-sooners",
+          "feedIds": {
+            "BALLDONTLIE": "116"
+          },
           "name": "Oklahoma Sooners",
           "countryCode": "US",
           "conference": "SEC",
@@ -93,6 +150,9 @@
         },
         {
           "key": "cfp-alabama-crimson-tide",
+          "feedIds": {
+            "BALLDONTLIE": "107"
+          },
           "name": "Alabama Crimson Tide",
           "countryCode": "US",
           "conference": "SEC",
@@ -100,6 +160,9 @@
         },
         {
           "key": "cfp-miami-hurricanes",
+          "feedIds": {
+            "BALLDONTLIE": "8"
+          },
           "name": "Miami Hurricanes",
           "countryCode": "US",
           "conference": "ACC",
@@ -107,6 +170,9 @@
         },
         {
           "key": "cfp-tulane-green-wave",
+          "feedIds": {
+            "BALLDONTLIE": "28"
+          },
           "name": "Tulane Green Wave",
           "countryCode": "US",
           "conference": "AMERICAN",
@@ -114,10 +180,357 @@
         },
         {
           "key": "cfp-james-madison-dukes",
+          "feedIds": {
+            "BALLDONTLIE": "128"
+          },
           "name": "James Madison Dukes",
           "countryCode": "US",
           "conference": "SUN_BELT",
           "ranking": 24
+        }
+      ],
+      "rosterPlayers": [
+        {
+          "key": "cfb-alex-bauman",
+          "feedIds": {
+            "BALLDONTLIE": "51969"
+          },
+          "name": "Alex Bauman",
+          "countryCode": "US",
+          "team": "cfp-miami-hurricanes"
+        },
+        {
+          "key": "cfb-caleb-odom",
+          "feedIds": {
+            "BALLDONTLIE": "56450"
+          },
+          "name": "Caleb Odom",
+          "countryCode": "US",
+          "team": "cfp-ole-miss-rebels"
+        },
+        {
+          "key": "cfb-carson-beck",
+          "feedIds": {
+            "BALLDONTLIE": "48749"
+          },
+          "name": "Carson Beck",
+          "countryCode": "US",
+          "team": "cfp-miami-hurricanes"
+        },
+        {
+          "key": "cfb-cayden-lee",
+          "feedIds": {
+            "BALLDONTLIE": "54848"
+          },
+          "name": "Cayden Lee",
+          "countryCode": "US",
+          "team": "cfp-ole-miss-rebels"
+        },
+        {
+          "key": "cfb-charlie-becker",
+          "feedIds": {
+            "BALLDONTLIE": "56260"
+          },
+          "name": "Charlie Becker",
+          "countryCode": "US",
+          "team": "cfp-indiana-hoosiers"
+        },
+        {
+          "key": "cfb-charmar-brown",
+          "feedIds": {
+            "BALLDONTLIE": "59727"
+          },
+          "name": "CharMar Brown",
+          "countryCode": "US",
+          "team": "cfp-miami-hurricanes"
+        },
+        {
+          "key": "cfb-cj-daniels",
+          "feedIds": {
+            "BALLDONTLIE": "45808"
+          },
+          "name": "CJ Daniels",
+          "countryCode": "US",
+          "team": "cfp-miami-hurricanes"
+        },
+        {
+          "key": "cfb-dae-quan-wright",
+          "feedIds": {
+            "BALLDONTLIE": "51922"
+          },
+          "name": "Dae'Quan Wright",
+          "countryCode": "US",
+          "team": "cfp-ole-miss-rebels"
+        },
+        {
+          "key": "cfb-dakorien-moore",
+          "feedIds": {
+            "BALLDONTLIE": "59806"
+          },
+          "name": "Dakorien Moore",
+          "countryCode": "US",
+          "team": "cfp-oregon-ducks"
+        },
+        {
+          "key": "cfb-dante-moore",
+          "feedIds": {
+            "BALLDONTLIE": "54314"
+          },
+          "name": "Dante Moore",
+          "countryCode": "US",
+          "team": "cfp-oregon-ducks"
+        },
+        {
+          "key": "cfb-de-zhaun-stribling",
+          "feedIds": {
+            "BALLDONTLIE": "49127"
+          },
+          "name": "De'Zhaun Stribling",
+          "countryCode": "US",
+          "team": "cfp-ole-miss-rebels"
+        },
+        {
+          "key": "cfb-deuce-alexander",
+          "feedIds": {
+            "BALLDONTLIE": "54966"
+          },
+          "name": "Deuce Alexander",
+          "countryCode": "US",
+          "team": "cfp-ole-miss-rebels"
+        },
+        {
+          "key": "cfb-dierre-hill-jr",
+          "feedIds": {
+            "BALLDONTLIE": "59716"
+          },
+          "name": "Dierre Hill Jr.",
+          "countryCode": "US",
+          "team": "cfp-oregon-ducks"
+        },
+        {
+          "key": "cfb-e-j-williams-jr",
+          "feedIds": {
+            "BALLDONTLIE": "45797"
+          },
+          "name": "E.J. Williams Jr.",
+          "countryCode": "US",
+          "team": "cfp-indiana-hoosiers"
+        },
+        {
+          "key": "cfb-elija-lofton",
+          "feedIds": {
+            "BALLDONTLIE": "56115"
+          },
+          "name": "Elija Lofton",
+          "countryCode": "US",
+          "team": "cfp-miami-hurricanes"
+        },
+        {
+          "key": "cfb-elijah-sarratt",
+          "feedIds": {
+            "BALLDONTLIE": "54710"
+          },
+          "name": "Elijah Sarratt",
+          "countryCode": "US",
+          "team": "cfp-indiana-hoosiers"
+        },
+        {
+          "key": "cfb-fernando-mendoza",
+          "feedIds": {
+            "BALLDONTLIE": "54284"
+          },
+          "name": "Fernando Mendoza",
+          "countryCode": "US",
+          "team": "cfp-indiana-hoosiers"
+        },
+        {
+          "key": "cfb-harrison-wallace-iii",
+          "feedIds": {
+            "BALLDONTLIE": "51914"
+          },
+          "name": "Harrison Wallace III",
+          "countryCode": "US",
+          "team": "cfp-ole-miss-rebels"
+        },
+        {
+          "key": "cfb-jamari-johnson",
+          "feedIds": {
+            "BALLDONTLIE": "56383"
+          },
+          "name": "Jamari Johnson",
+          "countryCode": "US",
+          "team": "cfp-oregon-ducks"
+        },
+        {
+          "key": "cfb-jay-harris",
+          "feedIds": {
+            "BALLDONTLIE": "56104"
+          },
+          "name": "Jay Harris",
+          "countryCode": "US",
+          "team": "cfp-oregon-ducks"
+        },
+        {
+          "key": "cfb-jeremiah-mcclellan",
+          "feedIds": {
+            "BALLDONTLIE": "56536"
+          },
+          "name": "Jeremiah McClellan",
+          "countryCode": "US",
+          "team": "cfp-oregon-ducks"
+        },
+        {
+          "key": "cfb-joshisa-trader",
+          "feedIds": {
+            "BALLDONTLIE": "56429"
+          },
+          "name": "Joshisa Trader",
+          "countryCode": "US",
+          "team": "cfp-miami-hurricanes"
+        },
+        {
+          "key": "cfb-joshua-moore",
+          "feedIds": {
+            "BALLDONTLIE": "60075"
+          },
+          "name": "Joshua Moore",
+          "countryCode": "US",
+          "team": "cfp-miami-hurricanes"
+        },
+        {
+          "key": "cfb-kaelon-black",
+          "feedIds": {
+            "BALLDONTLIE": "51583"
+          },
+          "name": "Kaelon Black",
+          "countryCode": "US",
+          "team": "cfp-indiana-hoosiers"
+        },
+        {
+          "key": "cfb-keelan-marion",
+          "feedIds": {
+            "BALLDONTLIE": "49126"
+          },
+          "name": "Keelan Marion",
+          "countryCode": "US",
+          "team": "cfp-miami-hurricanes"
+        },
+        {
+          "key": "cfb-kenyon-sadiq",
+          "feedIds": {
+            "BALLDONTLIE": "54603"
+          },
+          "name": "Kenyon Sadiq",
+          "countryCode": "US",
+          "team": "cfp-oregon-ducks"
+        },
+        {
+          "key": "cfb-kewan-lacy",
+          "feedIds": {
+            "BALLDONTLIE": "56038"
+          },
+          "name": "Kewan Lacy",
+          "countryCode": "US",
+          "team": "cfp-ole-miss-rebels"
+        },
+        {
+          "key": "cfb-khobie-martin",
+          "feedIds": {
+            "BALLDONTLIE": "56060"
+          },
+          "name": "Khobie Martin",
+          "countryCode": "US",
+          "team": "cfp-indiana-hoosiers"
+        },
+        {
+          "key": "cfb-logan-diggs",
+          "feedIds": {
+            "BALLDONTLIE": "48838"
+          },
+          "name": "Logan Diggs",
+          "countryCode": "US",
+          "team": "cfp-ole-miss-rebels"
+        },
+        {
+          "key": "cfb-malachi-toney",
+          "feedIds": {
+            "BALLDONTLIE": "60003"
+          },
+          "name": "Malachi Toney",
+          "countryCode": "US",
+          "team": "cfp-miami-hurricanes"
+        },
+        {
+          "key": "cfb-malik-benson",
+          "feedIds": {
+            "BALLDONTLIE": "54823"
+          },
+          "name": "Malik Benson",
+          "countryCode": "US",
+          "team": "cfp-oregon-ducks"
+        },
+        {
+          "key": "cfb-mark-fletcher-jr",
+          "feedIds": {
+            "BALLDONTLIE": "54406"
+          },
+          "name": "Mark Fletcher Jr.",
+          "countryCode": "US",
+          "team": "cfp-miami-hurricanes"
+        },
+        {
+          "key": "cfb-omar-cooper-jr",
+          "feedIds": {
+            "BALLDONTLIE": "54135"
+          },
+          "name": "Omar Cooper Jr.",
+          "countryCode": "US",
+          "team": "cfp-indiana-hoosiers"
+        },
+        {
+          "key": "cfb-riley-nowakowski",
+          "feedIds": {
+            "BALLDONTLIE": "48389"
+          },
+          "name": "Riley Nowakowski",
+          "countryCode": "US",
+          "team": "cfp-indiana-hoosiers"
+        },
+        {
+          "key": "cfb-roger-saleapaga-ii",
+          "feedIds": {
+            "BALLDONTLIE": "58577"
+          },
+          "name": "Roger Saleapaga II",
+          "countryCode": "US",
+          "team": "cfp-oregon-ducks"
+        },
+        {
+          "key": "cfb-roman-hemby",
+          "feedIds": {
+            "BALLDONTLIE": "48881"
+          },
+          "name": "Roman Hemby",
+          "countryCode": "US",
+          "team": "cfp-indiana-hoosiers"
+        },
+        {
+          "key": "cfb-trinidad-chambliss",
+          "feedIds": {
+            "BALLDONTLIE": "59645"
+          },
+          "name": "Trinidad Chambliss",
+          "countryCode": "US",
+          "team": "cfp-ole-miss-rebels"
+        },
+        {
+          "key": "cfb-winston-watkins-jr",
+          "feedIds": {
+            "BALLDONTLIE": "60068"
+          },
+          "name": "Winston Watkins Jr.",
+          "countryCode": "US",
+          "team": "cfp-ole-miss-rebels"
         }
       ],
       "events": [
@@ -597,6 +1010,430 @@
                   }
                 ]
               }
+            }
+          ],
+          "boxScores": [
+            {
+              "roundNumber": 3,
+              "matchNumber": 1,
+              "gameNumber": 1,
+              "lines": [
+                {
+                  "player": "cfb-charlie-becker",
+                  "stats": {
+                    "RECEPTIONS": 2,
+                    "RECEIVING_YARDS": 48,
+                    "RECEIVING_TOUCHDOWNS": 1
+                  }
+                },
+                {
+                  "player": "cfb-dakorien-moore",
+                  "stats": {
+                    "RECEPTIONS": 2,
+                    "RECEIVING_YARDS": 28
+                  }
+                },
+                {
+                  "player": "cfb-dante-moore",
+                  "stats": {
+                    "PASSING_YARDS": 285,
+                    "PASSING_TOUCHDOWNS": 2,
+                    "RUSHING_YARDS": -28
+                  }
+                },
+                {
+                  "player": "cfb-dierre-hill-jr",
+                  "stats": {
+                    "RUSHING_YARDS": 86,
+                    "RECEPTIONS": 2,
+                    "RECEIVING_YARDS": 25
+                  }
+                },
+                {
+                  "player": "cfb-e-j-williams-jr",
+                  "stats": {
+                    "RECEPTIONS": 1,
+                    "RECEIVING_YARDS": 13,
+                    "RECEIVING_TOUCHDOWNS": 1
+                  }
+                },
+                {
+                  "player": "cfb-elijah-sarratt",
+                  "stats": {
+                    "RECEPTIONS": 7,
+                    "RECEIVING_YARDS": 75,
+                    "RECEIVING_TOUCHDOWNS": 2
+                  }
+                },
+                {
+                  "player": "cfb-fernando-mendoza",
+                  "stats": {
+                    "PASSING_YARDS": 177,
+                    "PASSING_TOUCHDOWNS": 5,
+                    "RUSHING_YARDS": 28
+                  }
+                },
+                {
+                  "player": "cfb-jamari-johnson",
+                  "stats": {
+                    "RECEPTIONS": 4,
+                    "RECEIVING_YARDS": 83,
+                    "RECEIVING_TOUCHDOWNS": 1
+                  }
+                },
+                {
+                  "player": "cfb-jay-harris",
+                  "stats": {
+                    "RUSHING_YARDS": 35,
+                    "RUSHING_TOUCHDOWNS": 1,
+                    "RECEPTIONS": 3,
+                    "RECEIVING_YARDS": 32
+                  }
+                },
+                {
+                  "player": "cfb-jeremiah-mcclellan",
+                  "stats": {
+                    "RECEPTIONS": 5,
+                    "RECEIVING_YARDS": 64
+                  }
+                },
+                {
+                  "player": "cfb-kaelon-black",
+                  "stats": {
+                    "RUSHING_YARDS": 63,
+                    "RUSHING_TOUCHDOWNS": 2
+                  }
+                },
+                {
+                  "player": "cfb-kenyon-sadiq",
+                  "stats": {
+                    "RECEPTIONS": 5,
+                    "RECEIVING_YARDS": 29
+                  }
+                },
+                {
+                  "player": "cfb-khobie-martin",
+                  "stats": {
+                    "RUSHING_YARDS": 42
+                  }
+                },
+                {
+                  "player": "cfb-malik-benson",
+                  "stats": {
+                    "RECEPTIONS": 2,
+                    "RECEIVING_YARDS": 23
+                  }
+                },
+                {
+                  "player": "cfb-omar-cooper-jr",
+                  "stats": {
+                    "RECEPTIONS": 3,
+                    "RECEIVING_YARDS": 17,
+                    "RECEIVING_TOUCHDOWNS": 1
+                  }
+                },
+                {
+                  "player": "cfb-riley-nowakowski",
+                  "stats": {
+                    "RECEPTIONS": 2,
+                    "RECEIVING_YARDS": 18
+                  }
+                },
+                {
+                  "player": "cfb-roger-saleapaga-ii",
+                  "stats": {
+                    "RECEPTIONS": 1,
+                    "RECEIVING_YARDS": 1,
+                    "RECEIVING_TOUCHDOWNS": 1
+                  }
+                },
+                {
+                  "player": "cfb-roman-hemby",
+                  "stats": {
+                    "RUSHING_YARDS": 53,
+                    "RECEPTIONS": 1
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 2,
+              "gameNumber": 1,
+              "lines": [
+                {
+                  "player": "cfb-alex-bauman",
+                  "stats": {
+                    "RECEPTIONS": 2,
+                    "RECEIVING_YARDS": 11
+                  }
+                },
+                {
+                  "player": "cfb-caleb-odom",
+                  "stats": {
+                    "RECEPTIONS": 1,
+                    "RECEIVING_YARDS": 4
+                  }
+                },
+                {
+                  "player": "cfb-carson-beck",
+                  "stats": {
+                    "PASSING_YARDS": 268,
+                    "PASSING_TOUCHDOWNS": 2,
+                    "RUSHING_YARDS": -6,
+                    "RUSHING_TOUCHDOWNS": 1
+                  }
+                },
+                {
+                  "player": "cfb-cayden-lee",
+                  "stats": {
+                    "RECEPTIONS": 5,
+                    "RECEIVING_YARDS": 67
+                  }
+                },
+                {
+                  "player": "cfb-charmar-brown",
+                  "stats": {
+                    "RUSHING_YARDS": 54,
+                    "RUSHING_TOUCHDOWNS": 1,
+                    "RECEPTIONS": 2,
+                    "RECEIVING_YARDS": 7
+                  }
+                },
+                {
+                  "player": "cfb-cj-daniels",
+                  "stats": {
+                    "RECEPTIONS": 4,
+                    "RECEIVING_YARDS": 26
+                  }
+                },
+                {
+                  "player": "cfb-dae-quan-wright",
+                  "stats": {
+                    "RECEPTIONS": 3,
+                    "RECEIVING_YARDS": 64,
+                    "RECEIVING_TOUCHDOWNS": 1
+                  }
+                },
+                {
+                  "player": "cfb-de-zhaun-stribling",
+                  "stats": {
+                    "RECEPTIONS": 5,
+                    "RECEIVING_YARDS": 77
+                  }
+                },
+                {
+                  "player": "cfb-deuce-alexander",
+                  "stats": {
+                    "RECEPTIONS": 1,
+                    "RECEIVING_YARDS": 7
+                  }
+                },
+                {
+                  "player": "cfb-elija-lofton",
+                  "stats": {
+                    "RECEPTIONS": 1,
+                    "RECEIVING_YARDS": 15
+                  }
+                },
+                {
+                  "player": "cfb-harrison-wallace-iii",
+                  "stats": {
+                    "RECEPTIONS": 4,
+                    "RECEIVING_YARDS": 40
+                  }
+                },
+                {
+                  "player": "cfb-joshisa-trader",
+                  "stats": {
+                    "RECEPTIONS": 1,
+                    "RECEIVING_YARDS": 3
+                  }
+                },
+                {
+                  "player": "cfb-joshua-moore",
+                  "stats": {
+                    "RECEPTIONS": 1,
+                    "RECEIVING_YARDS": 11
+                  }
+                },
+                {
+                  "player": "cfb-keelan-marion",
+                  "stats": {
+                    "RECEPTIONS": 7,
+                    "RECEIVING_YARDS": 114,
+                    "RECEIVING_TOUCHDOWNS": 1
+                  }
+                },
+                {
+                  "player": "cfb-kewan-lacy",
+                  "stats": {
+                    "RUSHING_YARDS": 103,
+                    "RUSHING_TOUCHDOWNS": 1,
+                    "RECEPTIONS": 1,
+                    "RECEIVING_YARDS": 4
+                  }
+                },
+                {
+                  "player": "cfb-logan-diggs",
+                  "stats": {
+                    "RUSHING_YARDS": 10,
+                    "RECEPTIONS": 2,
+                    "RECEIVING_YARDS": 11
+                  }
+                },
+                {
+                  "player": "cfb-malachi-toney",
+                  "stats": {
+                    "RUSHING_YARDS": 11,
+                    "RECEPTIONS": 5,
+                    "RECEIVING_YARDS": 81,
+                    "RECEIVING_TOUCHDOWNS": 1
+                  }
+                },
+                {
+                  "player": "cfb-mark-fletcher-jr",
+                  "stats": {
+                    "RUSHING_YARDS": 133
+                  }
+                },
+                {
+                  "player": "cfb-trinidad-chambliss",
+                  "stats": {
+                    "PASSING_YARDS": 277,
+                    "PASSING_TOUCHDOWNS": 1,
+                    "RUSHING_YARDS": 7
+                  }
+                },
+                {
+                  "player": "cfb-winston-watkins-jr",
+                  "stats": {
+                    "RUSHING_YARDS": 1,
+                    "RECEPTIONS": 1,
+                    "RECEIVING_YARDS": 3
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 4,
+              "matchNumber": 1,
+              "gameNumber": 1,
+              "lines": [
+                {
+                  "player": "cfb-alex-bauman",
+                  "stats": {
+                    "RECEPTIONS": 1,
+                    "RECEIVING_YARDS": 22
+                  }
+                },
+                {
+                  "player": "cfb-carson-beck",
+                  "stats": {
+                    "PASSING_YARDS": 232,
+                    "PASSING_TOUCHDOWNS": 1,
+                    "RUSHING_YARDS": -7
+                  }
+                },
+                {
+                  "player": "cfb-charlie-becker",
+                  "stats": {
+                    "RECEPTIONS": 4,
+                    "RECEIVING_YARDS": 65
+                  }
+                },
+                {
+                  "player": "cfb-charmar-brown",
+                  "stats": {
+                    "RUSHING_YARDS": 5,
+                    "RECEPTIONS": 1,
+                    "RECEIVING_YARDS": 11
+                  }
+                },
+                {
+                  "player": "cfb-cj-daniels",
+                  "stats": {
+                    "RECEPTIONS": 4,
+                    "RECEIVING_YARDS": 62
+                  }
+                },
+                {
+                  "player": "cfb-elijah-sarratt",
+                  "stats": {
+                    "RECEPTIONS": 3,
+                    "RECEIVING_YARDS": 28
+                  }
+                },
+                {
+                  "player": "cfb-fernando-mendoza",
+                  "stats": {
+                    "PASSING_YARDS": 186,
+                    "RUSHING_YARDS": -8,
+                    "RUSHING_TOUCHDOWNS": 1
+                  }
+                },
+                {
+                  "player": "cfb-joshua-moore",
+                  "stats": {
+                    "RECEPTIONS": 1,
+                    "RECEIVING_YARDS": 1
+                  }
+                },
+                {
+                  "player": "cfb-kaelon-black",
+                  "stats": {
+                    "RUSHING_YARDS": 79
+                  }
+                },
+                {
+                  "player": "cfb-keelan-marion",
+                  "stats": {
+                    "RECEPTIONS": 1,
+                    "RECEIVING_YARDS": 6
+                  }
+                },
+                {
+                  "player": "cfb-malachi-toney",
+                  "stats": {
+                    "RECEPTIONS": 10,
+                    "RECEIVING_YARDS": 122,
+                    "RECEIVING_TOUCHDOWNS": 1
+                  }
+                },
+                {
+                  "player": "cfb-mark-fletcher-jr",
+                  "stats": {
+                    "RUSHING_YARDS": 112,
+                    "RUSHING_TOUCHDOWNS": 2,
+                    "RECEPTIONS": 1,
+                    "RECEIVING_YARDS": 8
+                  }
+                },
+                {
+                  "player": "cfb-omar-cooper-jr",
+                  "stats": {
+                    "RECEPTIONS": 5,
+                    "RECEIVING_YARDS": 71
+                  }
+                },
+                {
+                  "player": "cfb-riley-nowakowski",
+                  "stats": {
+                    "RUSHING_YARDS": 1,
+                    "RUSHING_TOUCHDOWNS": 1,
+                    "RECEPTIONS": 2,
+                    "RECEIVING_YARDS": 17
+                  }
+                },
+                {
+                  "player": "cfb-roman-hemby",
+                  "stats": {
+                    "RUSHING_YARDS": 60,
+                    "RECEPTIONS": 2,
+                    "RECEIVING_YARDS": 5
+                  }
+                }
+              ]
             }
           ]
         }
