@@ -173,7 +173,12 @@ of sport carries:
   `periodScores`, each side's score at the end of each period but the last, on `sides`. A match
   level after extra time in a sport that settles it by shoot-out carries each side's
   `shootoutScore` in its result. A match that stopped early says how in its result's `ending`
-  (`RETIREMENT`, `WALKOVER`, `DEFAULT`), and a walkover's scores are null.
+  (`RETIREMENT`, `WALKOVER`, `DEFAULT`), and a walkover's scores are null. A match of a series
+  (a best-of slot, or a two-legged tie) carries its `games`, Game 1 on: each Game's number, real
+  `scheduledAt` and each side's `score` and `homeAway` on `sides`, numbered 1, 2, 3 in order,
+  Game 1 at the match's own `scheduledAt`. The series `result` stays games won (legs: the
+  aggregate); the loader writes each Game, through the per-Game test write, before it. A team
+  and a roster player may carry the same feed id: the provider numbers teams and players apart.
 - **Weeks** (`american-football-2025-nfl-weeks-test.json`): each week its own event, every game
   a match that links nowhere. A drawn game's `result` has a null `winnerSideNumber`; a game postponed out
   of its week stays in it with `cancelled: true` and no result. A season spanning two years
@@ -433,7 +438,10 @@ sport leagues the migrations create:
 
 - `hockey-2026-nhl-playoffs-test.json`: the Stanley Cup playoffs, 16 teams in four rounds of
   series, seeded 1 to 3 in each division with both wild cards 4. The Carolina Hurricanes beat
-  the Vegas Golden Knights 4-2 in the Stanley Cup Final.
+  the Vegas Golden Knights 4-2 in the Stanley Cup Final. The conference finals and the Final
+  carry every Game as their `games` (puck drop, home side, score) and each Game's box score:
+  every skater's goals, assists and shots on goal, from the NHL's box scores (27.2b, #2031). Its
+  16 teams and the 81 box score skaters carry their BALLDONTLIE ids.
 - `hockey-2026-pwhl-playoffs-test.json`: the Walter Cup playoffs, four teams in best-of-five
   semifinals and a final. The Montreal Victoire beat the Ottawa Charge 3-1.
 - `hockey-2026-ncaa-tournaments-test.json`: the NCAA Division I men's tournament, 16 teams in
@@ -475,7 +483,9 @@ nine soccer bracket leagues the migrations create:
   first leg. Paris Saint-Germain beat Arsenal 4-3 on penalties after a 1-1 final.
   The final carries a box score (#2031): each player's goals and shots on target, from UEFA's
   match statistics, which credit no assist in the final (ESPN gives Leandro Trossard one for Kai
-  Havertz's goal; UEFA's record is kept), so no line carries `ASSISTS`. Its 24 teams and the final's five box score players carry their
+  Havertz's goal; UEFA's record is kept), so no line carries `ASSISTS`. Each semifinal carries
+  both legs as its `games`, and a box score for each leg (27.2b). Its 24 teams and the box score
+  players carry their
   BALLDONTLIE ids.
 - `soccer-2025-mls-cup-playoffs-test.json`: the 2025 MLS Cup playoffs, nine seeds a conference,
   from the wild card round. Each round one best-of-three series is one match scored in games

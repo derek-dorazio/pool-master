@@ -415,7 +415,8 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
 
   async applySync({ providerCode, created, mapped, moved, scores, periods }: SportEventRoundMatchGameSync, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
     if (created.length === 0 && mapped.length === 0 && moved.length === 0 && scores.length === 0 && periods.length === 0) return;
-    const provider = mapped.length === 0 ? null : await this.prisma.provider.findUniqueOrThrow({ where: { code: providerCode }, select: { id: true } });
+    if (mapped.length > 0 && providerCode === null) throw new Error('A Game sync that maps provider ids names its provider.');
+    const provider = mapped.length === 0 || providerCode === null ? null : await this.prisma.provider.findUniqueOrThrow({ where: { code: providerCode }, select: { id: true } });
     await this.prisma.$transaction(async (tx) => {
       if (created.length > 0) await tx.sportEventRoundMatchGame.createMany({ data: [...created] });
       if (provider !== null) {

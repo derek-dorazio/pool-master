@@ -503,7 +503,7 @@ function placeUnmappedGames(
       }
       const gameId = stored?.game.id ?? randomUUID();
       if (stored === undefined) {
-        placement.created.push({ id: gameId, sportEventId, sportEventRoundMatchId: match.id, sportEventSlotId: slotOfMatch(match, storedGames), gameNumber, isNeutralSite: matchIsNeutralSite(match) });
+        placement.created.push({ id: gameId, sportEventId, sportEventRoundMatchId: match.id, sportEventSlotId: slotOfMatch(match, storedGames), gameNumber, isNeutralSite: matchIsNeutralSite(match), scheduledDate: null });
         placement.gamesChangedEventIds.add(sportEventId);
       }
       placement.mapped.push({ sportEventRoundMatchGameId: gameId, externalId: feed.providerGameId });

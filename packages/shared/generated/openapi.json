@@ -64989,6 +64989,104 @@
         "additionalProperties": false,
         "description": "What a box score write did."
       },
+      "TestSeriesGameRequest": {
+        "type": "object",
+        "properties": {
+          "scheduledAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the Game starts. Set when the Game is made; a later write sends the same time."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "CANCELLED",
+              "POSTPONED"
+            ],
+            "description": "The Game's status, as sent: never worked out from the scores."
+          },
+          "completedAt": {
+            "description": "When a COMPLETED Game finished; null for any other status.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "sides": {
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sideNumber": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2,
+                  "description": "The match's side: 1 or 2."
+                },
+                "score": {
+                  "description": "The side's score in the Game, overtime included; null before it starts.",
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "homeAway": {
+                  "type": "string",
+                  "enum": [
+                    "HOME",
+                    "AWAY",
+                    "NONE"
+                  ],
+                  "description": "Where the side played this Game: HOME, AWAY, or NONE at a neutral site."
+                }
+              },
+              "required": [
+                "sideNumber",
+                "score",
+                "homeAway"
+              ],
+              "additionalProperties": false,
+              "description": "One side's result in the Game."
+            },
+            "description": "Both sides' results, each side once (422 TEST_SERIES_GAME_INVALID otherwise)."
+          }
+        },
+        "required": [
+          "scheduledAt",
+          "status",
+          "completedAt",
+          "sides"
+        ],
+        "additionalProperties": false,
+        "description": "A test series' Game, or a correction to it."
+      },
+      "TestSeriesGameResponse": {
+        "type": "object",
+        "properties": {
+          "sportEventRoundMatchGameId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Game written."
+          },
+          "created": {
+            "type": "boolean",
+            "description": "Whether the write made the Game: false when it corrected one already there."
+          }
+        },
+        "required": [
+          "sportEventRoundMatchGameId",
+          "created"
+        ],
+        "additionalProperties": false,
+        "description": "What a test series Game write did."
+      },
       "SlotTiebreakerGameDto": {
         "type": "object",
         "properties": {
@@ -102056,6 +102154,136 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SportEventBracketResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{eventId}/bracket/rounds/{roundNumber}/matches/{matchNumber}/games/{gameNumber}": {
+      "put": {
+        "operationId": "writeTestSeriesGame",
+        "summary": "Write a test series' Game",
+        "tags": [
+          "Events"
+        ],
+        "description": "Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. Creates or corrects one Game of a test event's best-of series or two-legged tie (#2031): its time, its status and each side's score and home or away, all as sent, through the feed's own Game write. A decided Game is decided for the boards and contests that wait on it, as a fed one is. The series' result stays the match result route's and is never worked out from its Games. 404 BRACKET_MATCH_NOT_FOUND. 422 TEST_SERIES_GAME_INVALID for a single-game match (its Game 1 is the result route's), a game number past the slot's series length, a Game whose one before it is not there yet, a completion time sent with any status but COMPLETED or missing with it, a side that is not the match's, or a new time for a Game already made. Root admin only.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestSeriesGameRequest"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "eventId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "in": "path",
+            "name": "roundNumber",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "in": "path",
+            "name": "matchNumber",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "in": "path",
+            "name": "gameNumber",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What a test series Game write did.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestSeriesGameResponse"
                 }
               }
             }
