@@ -5,7 +5,7 @@
  * is matched again at the new provider, and a key a root admin confirmed is found again and
  * confirmed by the system. A reference test holds this list to the schema.
  */
-export enum ProviderRemapClass {
+enum ProviderRemapClass {
   /** Supplied by the migration that adds the provider; the re-map checks each exists. */
   DATA = 'DATA',
   /** Read from the feed; the re-map matches it at the new provider. */
@@ -14,7 +14,7 @@ export enum ProviderRemapClass {
   ADMIN_CONFIRMED = 'ADMIN_CONFIRMED',
 }
 
-export interface ProviderRemapTable {
+interface ProviderRemapTable {
   /** The Prisma model. */
   model: string;
   /** Its column holding the Provider's key, whose `Source:` tag sets the class. */
@@ -23,6 +23,7 @@ export interface ProviderRemapTable {
 }
 
 /** The provider-keyed tables a switch re-maps, the selected mapping first. */
+// poolmaster-allow-test-export: the re-map's table list, which the schema reference test checks against every provider-keyed model (#2032)
 export const PROVIDER_REMAP_TABLES: readonly ProviderRemapTable[] = [
   { model: 'SportLeagueProviderMapping', keyColumn: 'providerLeagueId', remapClass: ProviderRemapClass.DATA },
   { model: 'SportLeagueProviderSessionTypeMapping', keyColumn: 'providerSessionType', remapClass: ProviderRemapClass.DATA },
@@ -41,6 +42,7 @@ export const PROVIDER_REMAP_TABLES: readonly ProviderRemapTable[] = [
 ];
 
 /** Tables that name a Provider but hold no key for one of our rows, so a switch leaves them. */
+// poolmaster-allow-test-export: the provider-keyed models the re-map leaves, which the schema reference test checks (#2032)
 export const PROVIDER_TABLES_NOT_REMAPPED: readonly { model: string; reason: string }[] = [
   { model: 'ProviderLeague', reason: 'the provider\'s own league catalog, which a mapping points at' },
   { model: 'ProviderSyncRun', reason: 'the history of a provider\'s sync runs' },

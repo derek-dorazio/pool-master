@@ -19,7 +19,7 @@ export interface ProviderRemapServiceDeps {
   now?: () => Date;
 }
 
-export class ProviderRemapError extends Error {
+class ProviderRemapError extends Error {
   constructor(message: string, readonly code: ApiErrorCode, readonly statusCode: number) {
     super(message);
     this.name = 'ProviderRemapError';
@@ -27,7 +27,7 @@ export class ProviderRemapError extends Error {
 }
 
 /** What one re-map run found. */
-export interface ProviderRemapResult {
+interface ProviderRemapResult {
   changedCount: number;
   result: { missingMappings: number; gamesMapped: number; gamesUnmatched: number; eventsUnmapped: number; slotGamesConfirmed: number; slotGamesUnmatched: number; playersMapped: number; playersUnmatched: number };
 }

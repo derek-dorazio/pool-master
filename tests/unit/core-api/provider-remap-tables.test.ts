@@ -8,7 +8,6 @@ import { join } from 'node:path';
 import {
   PROVIDER_REMAP_TABLES,
   PROVIDER_TABLES_NOT_REMAPPED,
-  ProviderRemapClass,
 } from '../../../packages/core-api/src/modules/ingestion/remap/provider-remap-tables';
 
 const schema = readFileSync(join(__dirname, '../../../packages/core-api/prisma/schema.prisma'), 'utf8');
@@ -34,7 +33,7 @@ function modelsOf(text: string): Map<string, Map<string, string>> {
 }
 
 const models = modelsOf(schema);
-const CLASS_OF_TAG: Record<string, ProviderRemapClass> = { MIGRATION: ProviderRemapClass.DATA, FEED: ProviderRemapClass.FED, ADMIN: ProviderRemapClass.ADMIN_CONFIRMED };
+const CLASS_OF_TAG: Record<string, string> = { MIGRATION: 'DATA', FEED: 'FED', ADMIN: 'ADMIN_CONFIRMED' };
 
 describe('PROVIDER_REMAP_TABLES', () => {
   it('names every model keyed to a Provider or a provider league mapping, re-mapped or set aside with a reason, and no other', () => {
@@ -48,7 +47,7 @@ describe('PROVIDER_REMAP_TABLES', () => {
   it('classes each table by the Source tag on its provider-key column: migration as data, feed as fed, admin as admin-confirmed', () => {
     for (const table of PROVIDER_REMAP_TABLES) {
       const tag = models.get(table.model)?.get(table.keyColumn);
-      const expected = tag === 'FK (ProviderLeague)' ? ProviderRemapClass.DATA : CLASS_OF_TAG[tag ?? ''];
+      const expected = tag === 'FK (ProviderLeague)' ? 'DATA' : CLASS_OF_TAG[tag ?? ''];
       expect([table.model, table.remapClass]).toEqual([table.model, expected]);
     }
   });
