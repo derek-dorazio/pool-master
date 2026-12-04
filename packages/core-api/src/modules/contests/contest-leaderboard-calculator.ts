@@ -93,8 +93,8 @@ export type ParticipantScoreDetail =
   }
   | {
     /**
-     * A composite total (#2030): a player's stored Game scores summed, whatever his sport's family,
-     * so it is keyed by the definition. How many of the covered Games scored him.
+     * A composite total (#2030): a player's stored Game scores summed, whatever their sport's family,
+     * so it is keyed by the definition. How many of the covered Games scored them.
      */
     scoringDefinition: typeof ScoringDefinition.COMPOSITE_TOTAL;
     gameCount: number;

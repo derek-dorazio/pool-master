@@ -19380,9 +19380,9 @@ export interface components {
             } | null;
             /** @description Present for a contest scored by composite total (a Clutch Card); null otherwise. */
             composite: {
-                /** @description The player's points in this contest: his composite scores under the contest's scoring profile, summed over the covered Games his team has played. Null until a covered Game scores him. */
+                /** @description The player's points in this contest: their composite scores under the contest's scoring profile, summed over the covered Games their team has played. Null until a covered Game scores them. */
                 points: number | null;
-                /** @description How many of the covered Games have scored him so far. */
+                /** @description How many of the covered Games have scored them so far. */
                 gameCount: number;
             } | null;
         };
@@ -19463,9 +19463,9 @@ export interface components {
                 } | null;
                 /** @description Present for a contest scored by composite total (a Clutch Card); null otherwise. */
                 composite: {
-                    /** @description The player's points in this contest: his composite scores under the contest's scoring profile, summed over the covered Games his team has played. Null until a covered Game scores him. */
+                    /** @description The player's points in this contest: their composite scores under the contest's scoring profile, summed over the covered Games their team has played. Null until a covered Game scores them. */
                     points: number | null;
-                    /** @description How many of the covered Games have scored him so far. */
+                    /** @description How many of the covered Games have scored them so far. */
                     gameCount: number;
                 } | null;
             }[];
@@ -19801,9 +19801,9 @@ export interface components {
                     } | null;
                     /** @description Present for a contest scored by composite total (a Clutch Card); null otherwise. */
                     composite: {
-                        /** @description The player's points in this contest: his composite scores under the contest's scoring profile, summed over the covered Games his team has played. Null until a covered Game scores him. */
+                        /** @description The player's points in this contest: their composite scores under the contest's scoring profile, summed over the covered Games their team has played. Null until a covered Game scores them. */
                         points: number | null;
-                        /** @description How many of the covered Games have scored him so far. */
+                        /** @description How many of the covered Games have scored them so far. */
                         gameCount: number;
                     } | null;
                 }[];

@@ -409,7 +409,7 @@ const LEADERBOARD_PICK_DETAIL_BY_SCORING_FAMILY: Readonly<Record<ScoringFamily, 
 };
 
 /**
- * A composite total's pick block (#2030): the player's points and the Games that scored him. A
+ * A composite total's pick block (#2030): the player's points and the Games that scored them. A
  * composite is summed the same way whatever the sport's family, so it is chosen by the contest's
  * scoring definition, not by the family.
  */

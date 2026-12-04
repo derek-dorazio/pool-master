@@ -101,7 +101,7 @@ export const PARTICIPANT_SCORING_DEFINITIONS = {
   },
   /**
    * Composite total (#2030): a picked player's composite scores, under the contest's scoring
-   * profile, summed over the covered Games his team plays, more is better. A Game is one stat
+   * profile, summed over the covered Games their team plays, more is better. A Game is one stat
    * line, not round scores.
    */
   COMPOSITE_TOTAL: {

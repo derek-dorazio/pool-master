@@ -40,7 +40,7 @@ export interface GamePlayerScoreRow {
 }
 
 /**
- * One player's composite total over a contest's covered Games (#2030): the sum of his stored Game
+ * One player's composite total over a contest's covered Games (#2030): the sum of their stored Game
  * scores under one profile, the Games scored, and when the latest of them was written.
  */
 export interface CompositeTotal {

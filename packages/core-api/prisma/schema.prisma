@@ -485,7 +485,7 @@ enum PrismaTemplateCoverageMode {
 /// `ScoringDefinition`. STROKES_TO_PAR_TOTAL, a golfer's total against par; FINISH_POSITION_POINTS,
 /// points by finishing place; KNOCKOUT_ROUND_POINTS, points for each knockout round a team wins (a
 /// bracket's correct picks too); COMPOSITE_TOTAL, a player's composite scores summed over the covered
-/// Games his team plays (a Clutch Card's, #2030); CORRECT_PICK, a pick'em's or survivor's correct
+/// Games their team plays (a Clutch Card's, #2030); CORRECT_PICK, a pick'em's or survivor's correct
 /// pick; SQUARES_PERIOD_WIN, a squares box winning a period.
 enum PrismaScoringDefinition {
   STROKES_TO_PAR_TOTAL

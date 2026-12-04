@@ -208,8 +208,8 @@ export const ScoredContestEntryPickKnockoutDtoSchema = z.object({
 export type ScoredContestEntryPickKnockoutDto = z.infer<typeof ScoredContestEntryPickKnockoutDtoSchema>;
 
 const ScoredContestEntryPickCompositeDtoSchema = z.object({
-  points: z.number().int().nullable().describe('The player\'s points in this contest: his composite scores under the contest\'s scoring profile, summed over the covered Games his team has played. Null until a covered Game scores him.'),
-  gameCount: z.number().int().min(0).describe('How many of the covered Games have scored him so far.'),
+  points: z.number().int().nullable().describe('The player\'s points in this contest: their composite scores under the contest\'s scoring profile, summed over the covered Games their team has played. Null until a covered Game scores them.'),
+  gameCount: z.number().int().min(0).describe('How many of the covered Games have scored them so far.'),
 }).describe('Composite-total extension of a scored pick (a Clutch Card\'s player): the player\'s points from the Games played.');
 
 export const ScoredContestEntryPickDtoSchema = z.object({

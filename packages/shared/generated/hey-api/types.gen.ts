@@ -20202,11 +20202,11 @@ export type ScoredContestEntryPickDto = {
      */
     composite: {
         /**
-         * The player's points in this contest: his composite scores under the contest's scoring profile, summed over the covered Games his team has played. Null until a covered Game scores him.
+         * The player's points in this contest: their composite scores under the contest's scoring profile, summed over the covered Games their team has played. Null until a covered Game scores them.
          */
         points: number | null;
         /**
-         * How many of the covered Games have scored him so far.
+         * How many of the covered Games have scored them so far.
          */
         gameCount: number;
     } | null;
@@ -20357,11 +20357,11 @@ export type ContestEntryStandingDto = {
          */
         composite: {
             /**
-             * The player's points in this contest: his composite scores under the contest's scoring profile, summed over the covered Games his team has played. Null until a covered Game scores him.
+             * The player's points in this contest: their composite scores under the contest's scoring profile, summed over the covered Games their team has played. Null until a covered Game scores them.
              */
             points: number | null;
             /**
-             * How many of the covered Games have scored him so far.
+             * How many of the covered Games have scored them so far.
              */
             gameCount: number;
         } | null;
@@ -20827,11 +20827,11 @@ export type ContestLeaderboardResponse = {
              */
             composite: {
                 /**
-                 * The player's points in this contest: his composite scores under the contest's scoring profile, summed over the covered Games his team has played. Null until a covered Game scores him.
+                 * The player's points in this contest: their composite scores under the contest's scoring profile, summed over the covered Games their team has played. Null until a covered Game scores them.
                  */
                 points: number | null;
                 /**
-                 * How many of the covered Games have scored him so far.
+                 * How many of the covered Games have scored them so far.
                  */
                 gameCount: number;
             } | null;

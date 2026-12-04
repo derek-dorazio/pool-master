@@ -59,7 +59,7 @@ export const ClutchCardContestRulesSchema = z.object({
     .describe("How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this."),
   countedScores: z.number().int().min(1)
     .describe('How many player scores count toward the entry total, best first. At most the entry\'s total picks.'),
-}).describe("Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game.");
+}).describe("Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores their box-score stats in every covered game.");
 export type ClutchCardContestRules = z.infer<typeof ClutchCardContestRulesSchema>;
 
 /** The most field members a draw deals one entry: the budget roster's ceiling. */

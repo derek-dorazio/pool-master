@@ -33816,7 +33816,7 @@
               "countedScores"
             ],
             "additionalProperties": false,
-            "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
+            "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores their box-score stats in every covered game."
           },
           {
             "type": "object",
@@ -36154,7 +36154,7 @@
                   "contestId"
                 ],
                 "additionalProperties": false,
-                "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
+                "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores their box-score stats in every covered game."
               },
               {
                 "type": "object",
@@ -37289,7 +37289,7 @@
                   "countedScores"
                 ],
                 "additionalProperties": false,
-                "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
+                "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores their box-score stats in every covered game."
               },
               {
                 "type": "object",
@@ -38275,7 +38275,7 @@
                       "contestId"
                     ],
                     "additionalProperties": false,
-                    "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
+                    "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores their box-score stats in every covered game."
                   },
                   {
                     "type": "object",
@@ -39353,7 +39353,7 @@
                         "countedScores"
                       ],
                       "additionalProperties": false,
-                      "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
+                      "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores their box-score stats in every covered game."
                     },
                     {
                       "type": "object",
@@ -41023,7 +41023,7 @@
                   "countedScores"
                 ],
                 "additionalProperties": false,
-                "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
+                "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores their box-score stats in every covered game."
               },
               {
                 "type": "object",
@@ -42339,7 +42339,7 @@
                       "countedScores"
                     ],
                     "additionalProperties": false,
-                    "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
+                    "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores their box-score stats in every covered game."
                   },
                   {
                     "type": "object",
@@ -44016,7 +44016,7 @@
                   "countedScores"
                 ],
                 "additionalProperties": false,
-                "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
+                "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores their box-score stats in every covered game."
               },
               {
                 "type": "object",
@@ -46187,7 +46187,7 @@
             ],
             "properties": {
               "points": {
-                "description": "The player's points in this contest: his composite scores under the contest's scoring profile, summed over the covered Games his team has played. Null until a covered Game scores him.",
+                "description": "The player's points in this contest: their composite scores under the contest's scoring profile, summed over the covered Games their team has played. Null until a covered Game scores them.",
                 "type": [
                   "integer",
                   "null"
@@ -46199,7 +46199,7 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 9007199254740991,
-                "description": "How many of the covered Games have scored him so far."
+                "description": "How many of the covered Games have scored them so far."
               }
             },
             "required": [
@@ -46474,7 +46474,7 @@
                   ],
                   "properties": {
                     "points": {
-                      "description": "The player's points in this contest: his composite scores under the contest's scoring profile, summed over the covered Games his team has played. Null until a covered Game scores him.",
+                      "description": "The player's points in this contest: their composite scores under the contest's scoring profile, summed over the covered Games their team has played. Null until a covered Game scores them.",
                       "type": [
                         "integer",
                         "null"
@@ -46486,7 +46486,7 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "How many of the covered Games have scored him so far."
+                      "description": "How many of the covered Games have scored them so far."
                     }
                   },
                   "required": [
@@ -47485,7 +47485,7 @@
                         ],
                         "properties": {
                           "points": {
-                            "description": "The player's points in this contest: his composite scores under the contest's scoring profile, summed over the covered Games his team has played. Null until a covered Game scores him.",
+                            "description": "The player's points in this contest: their composite scores under the contest's scoring profile, summed over the covered Games their team has played. Null until a covered Game scores them.",
                             "type": [
                               "integer",
                               "null"
@@ -47497,7 +47497,7 @@
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 9007199254740991,
-                            "description": "How many of the covered Games have scored him so far."
+                            "description": "How many of the covered Games have scored them so far."
                           }
                         },
                         "required": [
@@ -70635,7 +70635,7 @@
                       "countedScores"
                     ],
                     "additionalProperties": false,
-                    "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
+                    "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores their box-score stats in every covered game."
                   },
                   {
                     "type": "object",
@@ -71834,7 +71834,7 @@
                             "countedScores"
                           ],
                           "additionalProperties": false,
-                          "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
+                          "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores their box-score stats in every covered game."
                         },
                         {
                           "type": "object",
@@ -73058,7 +73058,7 @@
                                 "countedScores"
                               ],
                               "additionalProperties": false,
-                              "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
+                              "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores their box-score stats in every covered game."
                             },
                             {
                               "type": "object",
@@ -74319,7 +74319,7 @@
                                   "countedScores"
                                 ],
                                 "additionalProperties": false,
-                                "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
+                                "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores their box-score stats in every covered game."
                               },
                               {
                                 "type": "object",
