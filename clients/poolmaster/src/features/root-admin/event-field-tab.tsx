@@ -35,6 +35,7 @@ export function EventFieldTab() {
   const [fieldView, setFieldView] = useState('teams');
   const teamSets = event.tierSets.filter((set) => set.setKind === TierSetKind.FIELD);
   const playerSets = event.tierSets.filter((set) => set.setKind === TierSetKind.PLAYER);
+  // The API lists the sets in play order, so with no slot chosen each view opens on its first slot's set.
   const tierSet: TierSet | undefined = teamSets.find((set) => set.seasonSlotId === chosenSlotId) ?? teamSets.at(0);
   const playerSet: TierSet | undefined = playerSets.find((set) => set.seasonSlotId === chosenPlayerSlotId) ?? playerSets.at(0);
   const seasonSlotId = tierSet?.seasonSlotId ?? '';

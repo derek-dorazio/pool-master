@@ -48,7 +48,7 @@ describe('the Clutch Card on create', () => {
     const choices = formatChoicesFor([ContestType.TIERED, ContestType.CLUTCH_CARD]);
 
     expect(choices.map((choice) => choice.contestType)).toEqual([ContestType.TIERED, ContestType.CLUTCH_CARD]);
-    expect(choices[1]?.describe({ one: 'team', many: 'teams' })).toMatch(/one player from each tier/);
+    expect(choices[1]?.describe({ one: 'team', many: 'teams' })).toMatch(/one star from each tier/);
   });
 
   it('reads a Clutch Card\'s tiers and picks per tier from the player set of the slot it starts at, as its opening row names, and a tiered contest\'s from the event\'s own tier-set slot', () => {

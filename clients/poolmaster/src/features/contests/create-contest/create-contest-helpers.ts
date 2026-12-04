@@ -51,7 +51,7 @@ export const FORMAT_CHOICES: Record<CreatableContestType, { describe: (participa
   },
   [ContestType.CLUTCH_CARD]: {
     icon: CONTEST_TYPE_ICONS.CLUTCH_CARD,
-    describe: () => 'Pick one player from each tier. Each player scores from their real box score, and the card with the most points wins.',
+    describe: () => 'Pick one star from each tier. Each star scores from their real box score, and the card with the most points wins.',
   },
   [ContestType.SQUARES]: {
     icon: CONTEST_TYPE_ICONS.SQUARES,
