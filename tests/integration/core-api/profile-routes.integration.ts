@@ -133,7 +133,7 @@ describe('Contract verification (tier and pricing profiles)', () => {
     const responses = {
       getUnknown: await get(`/api/v1/tier-profiles/${unknown}`, rootAdmin),
       deleteUnknown: await send('DELETE', `/api/v1/tier-profiles/${unknown}`, rootAdmin),
-      nameTaken: await send('POST', '/api/v1/tier-profiles/', rootAdmin, tierWrite(name, { tierSize: 8 })),
+      nameTaken: await send('POST', '/api/v1/tier-profiles/', rootAdmin, { ...tierWrite(name, { tierSize: 8 }), code: `${codeOf(name)}_OTHER` }),
       inUse: await send('DELETE', `/api/v1/tier-profiles/${platformTierProfile.id}`, rootAdmin),
       invalid: await send('POST', '/api/v1/tier-profiles/', rootAdmin, tierWrite(`No cap ${randomUUID().slice(0, 8)}`, { lastTier: 'CAPPED' })),
     };
@@ -225,7 +225,7 @@ describe('Contract verification (tier and pricing profiles)', () => {
 
     const invalid = await send('POST', '/api/v1/pricing-profiles/', rootAdmin, pricingWrite(`Upside down ${randomUUID().slice(0, 8)}`, { floorSharePercent: 30 }));
     expect([invalid.statusCode, errorCode(invalid)]).toEqual([422, 'PLATFORM_PRICING_PROFILE_INVALID']);
-    const taken = await send('POST', '/api/v1/pricing-profiles/', rootAdmin, pricingWrite(name));
+    const taken = await send('POST', '/api/v1/pricing-profiles/', rootAdmin, { ...pricingWrite(name), code: `${codeOf(name)}_OTHER` });
     expect([taken.statusCode, errorCode(taken)]).toEqual([409, 'PLATFORM_PRICING_PROFILE_NAME_TAKEN']);
 
     await leagueNaming({ platformPricingProfileId: platformPricingProfile.id });
