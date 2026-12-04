@@ -189,7 +189,7 @@ export class ProviderGameSlateService {
         if (target !== undefined && target.externalId !== null) continue;
         const id = target?.game.id ?? randomUUID();
         if (target === undefined) {
-          created.push({ id, sportEventId: event.id, sportEventRoundMatchId: match.id, sportEventSlotId: gameOne.game.sportEventSlotId, gameNumber, isNeutralSite: gameOne.game.isNeutralSite });
+          created.push({ id, sportEventId: event.id, sportEventRoundMatchId: match.id, sportEventSlotId: gameOne.game.sportEventSlotId, gameNumber, isNeutralSite: gameOne.game.isNeutralSite, scheduledDate: null });
         }
         mapped.push({ sportEventRoundMatchGameId: id, externalId: providerGameId });
       }

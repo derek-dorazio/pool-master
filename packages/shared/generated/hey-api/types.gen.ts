@@ -29227,6 +29227,55 @@ export type GameBoxScoreResponse = {
 };
 
 /**
+ * A test series' Game, or a correction to it.
+ */
+export type TestSeriesGameRequest = {
+    /**
+     * When the Game starts. Set when the Game is made; a later write sends the same time.
+     */
+    scheduledAt: string;
+    /**
+     * The Game's status, as sent: never worked out from the scores.
+     */
+    status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'POSTPONED';
+    /**
+     * When a COMPLETED Game finished; null for any other status.
+     */
+    completedAt: string | null;
+    /**
+     * Both sides' results, each side once (422 TEST_SERIES_GAME_INVALID otherwise).
+     */
+    sides: Array<{
+        /**
+         * The match's side: 1 or 2.
+         */
+        sideNumber: number;
+        /**
+         * The side's score in the Game, overtime included; null before it starts.
+         */
+        score: number | null;
+        /**
+         * Where the side played this Game: HOME, AWAY, or NONE at a neutral site.
+         */
+        homeAway: 'HOME' | 'AWAY' | 'NONE';
+    }>;
+};
+
+/**
+ * What a test series Game write did.
+ */
+export type TestSeriesGameResponse = {
+    /**
+     * The Game written.
+     */
+    sportEventRoundMatchGameId: string;
+    /**
+     * Whether the write made the Game: false when it corrected one already there.
+     */
+    created: boolean;
+};
+
+/**
  * One of a slot's Games.
  */
 export type SlotTiebreakerGameDto = {
@@ -45116,6 +45165,56 @@ export type RecordEventMatchResultResponses = {
 };
 
 export type RecordEventMatchResultResponse = RecordEventMatchResultResponses[keyof RecordEventMatchResultResponses];
+
+export type WriteTestSeriesGameData = {
+    body: TestSeriesGameRequest;
+    path: {
+        eventId: string;
+        roundNumber: number;
+        matchNumber: number;
+        gameNumber: number;
+    };
+    query?: never;
+    url: '/api/v1/events/{eventId}/bracket/rounds/{roundNumber}/matches/{matchNumber}/games/{gameNumber}';
+};
+
+export type WriteTestSeriesGameErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    422: ErrorEnvelope;
+};
+
+export type WriteTestSeriesGameError = WriteTestSeriesGameErrors[keyof WriteTestSeriesGameErrors];
+
+export type WriteTestSeriesGameResponses = {
+    /**
+     * What a test series Game write did.
+     */
+    200: TestSeriesGameResponse;
+};
+
+export type WriteTestSeriesGameResponse = WriteTestSeriesGameResponses[keyof WriteTestSeriesGameResponses];
 
 export type RecordEventMatchPeriodScoreData = {
     body: RecordSportEventMatchPeriodScoreRequest;

@@ -1,6 +1,7 @@
 import { Sport } from '@poolmaster/shared/domain';
 import { formatLoadReport, LoadAction, LoadMode, LoadSubject } from '../../../packages/core-api/scripts/seed-golf/load-report';
 import { isTestSlate, parseSportDataFile, SportDataFileError } from '../../../packages/core-api/scripts/seed-golf/sport-data-file';
+import { expectDefined } from '../../support/expect-defined';
 
 // A test data file carries its scope in an envelope; the loader refuses a file whose data
 // strays outside it, before it reads or writes the site. Every file is test data (#1850).
@@ -256,6 +257,8 @@ describe('sport data bracket', () => {
     seedGroup?: string;
     result?: { winnerSideNumber: number | null; sides: Array<{ sideNumber: number; score: number | null; shootoutScore?: number }>; ending?: string };
     periodScores?: Array<{ periodNumber: number; sides: Array<{ sideNumber: number; score: number }> }>;
+    scheduledAt?: string;
+    games?: Array<{ gameNumber: number; scheduledAt: string; sides: Array<{ sideNumber: number; score: number; homeAway: string }> }>;
   }
   /** A neutral-site match's two sides, side 1 then side 2. */
   const neutral = (one: string | null, two: string | null) => [
@@ -549,6 +552,29 @@ describe('sport data bracket', () => {
     ]);
   });
 
+  it('reads a test seed\'s series Games, and refuses them out of order, apart from the match\'s start, one after another out of time, or with no result to go in with', () => {
+    const file = bracketTestSeed();
+    const matches = file.sportLeagues[0].events[0].matches;
+    const game = (gameNumber: number, scheduledAt: string, one: number, two: number) => ({
+      gameNumber, scheduledAt, sides: [{ sideNumber: 1, score: one, homeAway: 'HOME' }, { sideNumber: 2, score: two, homeAway: 'AWAY' }],
+    });
+    const start = expectDefined(matches[0].scheduledAt);
+    matches[0].games = [game(1, start, 61, 70), game(2, '2027-03-22T19:00:00-04:00', 55, 64)];
+    expect(problemsOf(file)).toEqual([]);
+    expect(parseSportDataFile(file).sportLeagues[0].events[0].matches?.[0].games?.map((each) => each.gameNumber)).toEqual([1, 2]);
+
+    matches[0].games = [game(1, '2027-03-19T19:00:00-04:00', 61, 70), game(3, '2027-03-18T19:00:00-04:00', 55, 64)];
+    delete matches[1].result;
+    matches[1].scheduledAt = '2027-03-20T15:00:00-04:00';
+    matches[1].games = [game(1, matches[1].scheduledAt, 1, 0)];
+    expect(problemsOf(file)).toEqual([
+      'NCAA Men, Tournament: round 1 match 1\'s Games are not numbered 1, 2, 3 in order.',
+      'NCAA Men, Tournament: round 1 match 1\'s Game 1 does not start at the match\'s scheduledAt.',
+      'NCAA Men, Tournament: round 1 match 1\'s Games do not start one after another.',
+      'NCAA Men, Tournament: round 1 match 2 carries its Games but no result, and they are entered with its result.',
+    ]);
+  });
+
   it('reads first-round games that link nowhere, each match in its seed group by code, leaving where the final is to the bracket\'s load (#2006)', () => {
     const file = bracketFile();
     for (const match of file.sportLeagues[0].events[0].matches) match.seedGroup = 'REGION_2';
@@ -596,6 +622,16 @@ describe('sport data bracket', () => {
 
     expect(league.rosterPlayers?.map((player) => [player.key, player.team])).toEqual([['p-duke-1', 'ncaa-duke'], ['p-vermont-1', 'ncaa-vermont'], ['p-houston-1', 'ncaa-houston']]);
     expect(league.events[0].boxScores?.[0].lines).toEqual([{ player: 'p-duke-1', stats: { POINTS: 21, REBOUNDS: 7 } }, { player: 'p-vermont-1', stats: { POINTS: 9 } }]);
+  });
+
+  it('reads a team and a roster player carrying the same feed id, since the provider numbers teams and players apart, and refuses it on two roster players', () => {
+    const shared = boxScoreTestSeed();
+    const [duke, vermont] = shared.sportLeagues[0].rosterPlayers as Array<{ feedIds: Record<string, string> }>;
+    Object.assign((shared.sportLeagues[0] as unknown as { players: object[] }).players[0], { feedIds: duke.feedIds });
+    expect(problemsOf(shared)).toEqual([]);
+
+    vermont.feedIds = duke.feedIds;
+    expect(problemsOf(shared)).toEqual([`NCAA Men: feed id BALLDONTLIE ${expectDefined(duke.feedIds['BALLDONTLIE'])} is on more than one player.`]);
   });
 
   it('refuses a box score line naming an unknown player key or an unknown stat code, before the site is read', () => {
