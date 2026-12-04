@@ -128,7 +128,7 @@ function EventPageContent({ page }: { page: EventPageDto }) {
   );
 }
 
-/** A page that ended, an address with no page, or the Clutch Card's address until it returns (#2054). */
+/** A page that ended, or an address with no page. */
 export function MovedPage() {
   return (
     <EmptyState

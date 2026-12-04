@@ -72,11 +72,11 @@ export const FORMAT_GUIDES: Record<ContestType, FormatGuide> = {
     ],
   },
   CLUTCH_CARD: {
-    summary: 'Pick players from the teams still playing, one per tier.',
+    summary: 'Pick stars from the teams still playing, one per tier.',
     steps: [
-      'The players of the teams left in the playoffs are ranked into tiers.',
-      'Pick one player from every tier.',
-      'Your players’ points add up on the live leaderboard.',
+      'The stars of the teams still in are ranked into tiers. Picks close when the first game your card covers starts.',
+      'Pick one star from every tier.',
+      'Every game, your stars score from their real box scores, and your best stars count on the live leaderboard.',
     ],
   },
 };
