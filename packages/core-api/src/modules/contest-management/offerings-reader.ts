@@ -2,8 +2,8 @@
  * Reads a league's offerings (#2020): the one read behind List offerings and the commissioner
  * notices, so what a commissioner is told of and what Create contest offers cannot differ.
  */
-import type { ContestConfigTemplate, SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
-import type { ContestConfigTemplateRepository, CurrentSeasonSlot, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import { offeredTemplates, playerPickLeagueIds, type ContestConfigTemplate, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
+import type { ClutchCardOfferingReader, ContestConfigTemplateRepository, CurrentSeasonSlot, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import { offeringEventsOf, offeringsOf, type ContestOffering, type OfferingEvent } from './offerings';
 import type { ContestCreateSportEventReader } from './service';
 
@@ -11,6 +11,8 @@ export interface ContestOfferingsReaderDeps {
   templates: Pick<ContestConfigTemplateRepository, 'list'>;
   seasons: Pick<SportLeagueSeasonRepository, 'findCurrentSeasonSlots' | 'findEventSlotTeams'>;
   sportEvents: Pick<ContestCreateSportEventReader, 'findByIds' | 'findSlots'>;
+  /** Which leagues offer the Clutch Card (#2030): a player-pick template of any other is not offered. */
+  clutchCardOffering: ClutchCardOfferingReader;
   now?: () => Date;
 }
 
@@ -40,7 +42,8 @@ export class ContestOfferingsReader {
    * sweep passes its own.
    */
   async read(input: { sportLeagueId?: string; now?: Date }): Promise<ContestOfferingsRead> {
-    const templates = await this.deps.templates.list({ active: true, ...(input.sportLeagueId !== undefined && { sportLeagueId: input.sportLeagueId }) });
+    const active = await this.deps.templates.list({ active: true, ...(input.sportLeagueId !== undefined && { sportLeagueId: input.sportLeagueId }) });
+    const templates = offeredTemplates(active, await this.deps.clutchCardOffering.findOfferingLeagueIds(playerPickLeagueIds(active)));
     const seasonSlots = await this.deps.seasons.findCurrentSeasonSlots([...new Set(templates.flatMap((template) => template.slots.map((slot) => slot.id)))]);
     const sportEventIds = [...new Set(seasonSlots.flatMap((row) => (row.sportEventId === null ? [] : [row.sportEventId])))];
     const events = sportEventIds.length === 0 ? [] : await this.deps.sportEvents.findByIds(sportEventIds);

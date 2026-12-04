@@ -66,6 +66,7 @@ import {
   type SportEventRoundMatch,
   type User,
   hasSportEventStarted,
+  contestSetChoice,
 } from '@poolmaster/shared/domain';
 import {
   ContestCutoffKind,
@@ -482,12 +483,14 @@ export class EntryReminders implements DueNotifications {
     let of: number;
     switch (rules.contestType) {
       case ContestType.TIERED:
+      case ContestType.CLUTCH_CARD:
       case ContestType.BUDGET_PICK: {
         const picks = await this.deps.picks.findByEntriesWithParticipant(ids, { sportEventId: sportEvent.id });
         made = countBy(picks.map((pick) => pick.entryId));
-        of = rules.contestType === ContestType.TIERED
-          ? getTieredRosterSize((await deps.tiers.getEffectiveTiersForSportEvent(sportEvent.id, { coveredSlotDefinitionIds: due.coverage.slotDefinitionIds })).length, rules.picksPerTier)
-          : rules.rosterSize;
+        // A tiered roster is a pick per tier of the set it picks from (#2044, #2030).
+        of = rules.contestType === ContestType.BUDGET_PICK
+          ? rules.rosterSize
+          : getTieredRosterSize((await deps.tiers.getEffectiveTiersForSportEvent(sportEvent.id, contestSetChoice(rules.contestType, due.coverage.slotDefinitionIds))).length, rules.picksPerTier);
         break;
       }
       case ContestType.PICK_EM:

@@ -1,6 +1,6 @@
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportEventSlots } from '../../support/sport-play';
-import { ContestEntryStatus, ContestStatus, ContestType, Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType, Sport, SportEventParticipantStatus, TierSetKind } from '@poolmaster/shared/domain';
 import type {
   Contest,
   ContestConfiguration,
@@ -222,6 +222,8 @@ interface SetupOptions {
   /** The cap of the slot whose set the room reads (#2050); unpriced unless a test prices it. */
   salaryCap?: number | null;
   field?: SportEventParticipant[];
+  /** The event's player rows, which a contest picking players picks from (#2030); none unless a test seats them. */
+  playerField?: SportEventParticipant[];
 }
 
 function setup(options: SetupOptions = {}) {
@@ -306,9 +308,10 @@ function setup(options: SetupOptions = {}) {
     }),
     field: fakeSportEventParticipantRepo({
       findBySportEvent: jest.fn().mockResolvedValue(options.field ?? FIELD),
+      findPlayersBySportEvent: jest.fn().mockResolvedValue(options.playerField ?? []),
       findById: jest
         .fn()
-        .mockImplementation(async (id: string) => (options.field ?? FIELD).find((row) => row.id === id) ?? null),
+        .mockImplementation(async (id: string) => [...(options.field ?? FIELD), ...(options.playerField ?? [])].find((row) => row.id === id) ?? null),
     }),
     participants: fakeParticipantRepo({
       findByIds: jest.fn().mockResolvedValue(PARTICIPANTS),
@@ -1522,6 +1525,31 @@ describe('SelectionService.sendDrawReceipts — the lifecycle sweep sends a draw
     await expect(service.sendDrawReceipts({ contestId: CONTEST_ID, sportEventId: EVENT_ID })).rejects.toThrow('database unavailable');
   });
 });
+describe('SelectionService Clutch Card rooms (#2030): one player per tier of the player set', () => {
+  // The event's player rows stand in for its field: a Clutch Card picks from them alone.
+  const CLUTCH: SetupOptions = { contest: { contestType: ContestType.CLUTCH_CARD }, configuration: { configJson: { contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 1 } }, field: [], playerField: FIELD };
+
+  it('reads the room from the event\'s player rows and the first covered slot\'s player set, a pick per tier, so its roster is the set\'s tier count', async () => {
+    const { service, deps } = setup(CLUTCH);
+
+    const view = await service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
+
+    expect(deps.field.findBySportEvent).not.toHaveBeenCalled();
+    expect(deps.tiers.getEffectiveTiersAndValuations).toHaveBeenCalledWith(EVENT_ID, FIELD, { coveredSlotDefinitionIds: ['def-tournament'], setKind: TierSetKind.PLAYER });
+    expect(view.availableSportEventParticipantIds).toEqual(['sep-a', 'sep-d', 'sep-b', 'sep-c']);
+    expect(view.rosterSize).toBe(2);
+    expect(view.selectionGroups.map((group) => group.picksFromGroup)).toEqual([1, 1]);
+  });
+
+  it('takes a second pick from a tier as a swap for the first, never a second star of that tier', async () => {
+    const { service, removePick } = setup({ ...CLUTCH, picks: [pick('pick-a', 'p-a', 'sep-a', { lineupSlot: 1 })] });
+
+    await service.selectPick(pickChange({ sportEventParticipantId: 'sep-b' }));
+
+    expect(removePick).toHaveBeenCalledWith('pick-a');
+  });
+});
+
 describe('SelectionService — what one pick reads (#1196)', () => {
   it('reads the event\'s field once per pick, and hands it to the one read of the tiers and valuations', async () => {
     const { service, deps } = setup();
@@ -1530,7 +1558,7 @@ describe('SelectionService — what one pick reads (#1196)', () => {
 
     expect(deps.field.findBySportEvent).toHaveBeenCalledTimes(1);
     expect(deps.tiers.getEffectiveTiersAndValuations).toHaveBeenCalledTimes(1);
-    expect(deps.tiers.getEffectiveTiersAndValuations).toHaveBeenCalledWith(EVENT_ID, FIELD, { coveredSlotDefinitionIds: ['def-tournament'] });
+    expect(deps.tiers.getEffectiveTiersAndValuations).toHaveBeenCalledWith(EVENT_ID, FIELD, { coveredSlotDefinitionIds: ['def-tournament'], setKind: TierSetKind.FIELD });
   });
 
   it('asks for only the event\'s picks on every pick read, so other events\' picks are filtered in the query', async () => {

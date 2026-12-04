@@ -306,6 +306,7 @@ export const enUS = {
       FIELD_NOT_LOADED: 'Waiting for the field',
       FIELD_NOT_DECIDED: 'Waiting for the games before it to decide its teams',
       BRACKET_NOT_SET: 'Waiting for every team of the bracket',
+      PICKS_NOT_TIERED: 'Waiting for the players to be put in tiers',
       EVENT_STARTED: 'Already started',
       NO_GAME_LEFT: 'Every game has kicked off',
     },
@@ -1083,6 +1084,7 @@ export const enUS = {
     CONTEST_BRACKET_SINGLE_EVENT: 'A bracket contest covers exactly one event.',
     CONTEST_BUDGET_FIELD_OUT_OF_RANGE: 'A budget setting is out of range.',
     CONTEST_CLUTCH_CARD_SINGLE_EVENT: 'A Clutch Card covers exactly one event.',
+    CONTEST_CLUTCH_CARD_NOT_OFFERED: 'This sport league does not offer the Clutch Card.',
     CONTEST_BUDGET_SALARY_CAP_MISMATCH: 'The salary cap does not match the event\'s prices.',
     CONTEST_BUDGET_UNFILLABLE: 'No lineup can be filled under this salary cap.',
     CONTEST_COVERAGE_NO_LISTED_SLOT: 'This event has none of the rounds this contest type covers.',
@@ -1132,6 +1134,7 @@ export const enUS = {
     CONTEST_EXPANSION_CLOSED: 'This contest has stopped taking entries, so it can no longer be expanded.',
     CONTEST_EXPANSION_NOT_ABOVE_CAP: 'The contest already takes that many entries. Give a larger size.',
     CONTEST_FIELD_NOT_DECIDED: 'This contest opens once the games before its first round have decided every team in it.',
+    CONTEST_PICKS_NOT_TIERED: 'This contest opens once its first round\'s players are put in tiers.',
     CONTEST_FIRST_GAME_STARTED: 'This event has already started, so a contest can no longer be made on it.',
     CONTEST_FORMAT_MISMATCH: 'This contest is not played that way.',
     CONTEST_FORMAT_NOT_ALLOWED: 'This event does not offer that kind of contest.',
@@ -1444,6 +1447,9 @@ export const enUS = {
     },
     CONTEST_CLUTCH_CARD_SINGLE_EVENT: {
       contestSetup: 'A Clutch Card picks one playoff’s players, so it can’t take another event.',
+    },
+    CONTEST_CLUTCH_CARD_NOT_OFFERED: {
+      contestSetup: 'The Clutch Card isn’t offered for this league yet: we don’t have its players’ stats.',
     },
     CONTEST_DRAW_SINGLE_EVENT: {
       contestSetup: 'A sweepstakes deals one event’s field, so it can’t take another event.',

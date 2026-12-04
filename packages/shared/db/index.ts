@@ -154,6 +154,7 @@ export type {
   TierPlacementCount,
   SportEventSlotTierRepository,
   PlayerTierSetRepository,
+  ClutchCardOfferingReader,
   PlayerSetRow,
   PlayerSetPlacement,
   SportEventStatusTransition,

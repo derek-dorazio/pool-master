@@ -7,8 +7,8 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { BackgroundJobType, ContestType, ParticipantType, SeasonSlotStatus, Sport, SportEventStatus, TierSetKind, ValuationSource } from '@poolmaster/shared/domain';
-import { PrismaPlayerTierSetRepository, PrismaSportEventSlotParticipantValuationRepository, PrismaSportEventSlotTierRepository } from '../../../packages/core-api/src/adapters';
-import { createPlayerTierSetService } from '../../../packages/core-api/src/modules/events/wiring';
+import { PrismaPlayerTierSetRepository, PrismaSportEventParticipantRepository, PrismaSportEventSlotParticipantValuationRepository, PrismaSportEventSlotTierRepository } from '../../../packages/core-api/src/adapters';
+import { createPlayerTierSetService, createSportEventTierService } from '../../../packages/core-api/src/modules/events/wiring';
 import { freshEventEdition, eventRoundSlots } from '../../support/event-edition';
 import { createMatchRow } from '../../support/match-rows';
 import { playerPickTemplate } from '../../support/player-pick-template';
@@ -168,7 +168,7 @@ describe('Player tier sets (#2030)', () => {
     expect(await getPrisma().sportEventSlotTier.count({ where: { slot: { sportEventId: { in: [unprofiled.event.id, drafted.event.id] } }, setKind: TierSetKind.PLAYER } })).toBe(0);
   });
 
-  it('holds a team set and a player set on one slot side by side, its team readers seeing only the team set, and refuses a player valuation in a team tier', async () => {
+  it('holds a team set and a player set on one slot side by side, each read by its kind alone, and refuses a player valuation in a team tier', async () => {
     const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 2 });
     await getPrisma().sportEventSlotTier.createMany({ data: [1, 2].map((tierNumber) => ({ sportEventSlotId: playoff.semifinalSlotId, setKind: TierSetKind.FIELD, tierKey: `tier-${String(tierNumber)}`, tierNumber })) });
     await createPlayerTierSetService(getAppPrisma()).buildDue(playoff.league.id, null);
@@ -176,15 +176,40 @@ describe('Player tier sets (#2030)', () => {
 
     expect(await getPrisma().sportEventSlotTier.groupBy({ by: ['setKind'], where: { sportEventSlotId: playoff.semifinalSlotId, tierNumber: 1 }, _count: { _all: true } }))
       .toEqual(expect.arrayContaining([{ setKind: TierSetKind.FIELD, _count: { _all: 1 } }, { setKind: TierSetKind.PLAYER, _count: { _all: 1 } }]));
-    const [teamTiers, teamValuations] = await Promise.all([
-      new PrismaSportEventSlotTierRepository(getAppPrisma()).findBySlot(playoff.semifinalSlotId),
-      new PrismaSportEventSlotParticipantValuationRepository(getAppPrisma()).findBySlot(playoff.semifinalSlotId),
+    const [tiers, valuations] = [new PrismaSportEventSlotTierRepository(getAppPrisma()), new PrismaSportEventSlotParticipantValuationRepository(getAppPrisma())];
+    const [teamTiers, teamValuations, playerTiers, playerValuations] = await Promise.all([
+      tiers.findBySlot(playoff.semifinalSlotId, TierSetKind.FIELD),
+      valuations.findBySlot(playoff.semifinalSlotId, TierSetKind.FIELD),
+      tiers.findBySlot(playoff.semifinalSlotId, TierSetKind.PLAYER),
+      valuations.findBySlot(playoff.semifinalSlotId, TierSetKind.PLAYER),
     ]);
-    expect([teamTiers.map((tier) => tier.tierNumber), teamValuations]).toEqual([[1, 2], []]);
+    // The player set holds the profile's six tiers, its four players all in the first.
+    expect([teamTiers.map((tier) => tier.tierNumber), teamValuations.length, playerTiers.length, playerValuations.length]).toEqual([[1, 2], 0, 6, 4]);
     await expect(getPrisma().sportEventSlotParticipantValuation.update({
       where: { sportEventSlotId_sportEventParticipantId: { sportEventSlotId: playoff.semifinalSlotId, sportEventParticipantId: playoff.playerRows[0]?.id ?? '' } },
       data: { sportEventSlotTierId: teamTier.id },
     })).rejects.toThrow();
+  });
+
+  it('gives a Clutch Card\'s pick room the event\'s player rows, which the field leaves out, and its first slot\'s player set to pick them from by tier', async () => {
+    const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 3 });
+    await createPlayerTierSetService(getAppPrisma()).buildDue(playoff.league.id, null);
+    const fieldRows = new PrismaSportEventParticipantRepository(getAppPrisma());
+    const semifinalDefinition = await getPrisma().sportEventSlot.findUniqueOrThrow({
+      where: { id: playoff.semifinalSlotId },
+      select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } },
+    });
+
+    const players = await fieldRows.findPlayersBySportEvent(playoff.event.id);
+    const teams = await fieldRows.findBySportEvent(playoff.event.id);
+    const { tiers, valuations } = await createSportEventTierService(getAppPrisma()).getEffectiveTiersAndValuations(playoff.event.id, players, {
+      coveredSlotDefinitionIds: [semifinalDefinition.seasonSlot.sportLeagueCompetitionSlotId], setKind: TierSetKind.PLAYER,
+    });
+
+    expect(new Set(players.map((row) => row.id))).toEqual(new Set(playoff.playerRows.map((row) => row.id)));
+    expect(teams.some((row) => players.some((player) => player.id === row.id))).toBe(false);
+    expect(tiers).toHaveLength(6);
+    expect(new Set(valuations.map((row) => row.sportEventParticipantId))).toEqual(new Set(playoff.playerRows.map((row) => row.id)));
   });
 
   it('builds a set in the same statements for 2 teams as for 20', async () => {

@@ -12826,7 +12826,7 @@ export interface components {
              * @description Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page's offer reads.
              * @enum {string|null}
              */
-            reason: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
+            reason: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "PICKS_NOT_TIERED" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
         };
         /** @description The last automatic release try of an event: when, its result, and the checks that held it. */
         SportEventAutoReleaseCheckDto: {
@@ -13059,7 +13059,7 @@ export interface components {
                  * @description Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page's offer reads.
                  * @enum {string|null}
                  */
-                reason: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
+                reason: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "PICKS_NOT_TIERED" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
             }[];
             /** @description Whether the tiers and prices of the event's first slot are locked: true once the event is released (#431, #2044). A tier or price write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. */
             tiersLocked: boolean;
@@ -13567,7 +13567,7 @@ export interface components {
                      * @description Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page's offer reads.
                      * @enum {string|null}
                      */
-                    reason: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
+                    reason: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "PICKS_NOT_TIERED" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
                 }[];
                 /** @description Whether the tiers and prices of the event's first slot are locked: true once the event is released (#431, #2044). A tier or price write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. */
                 tiersLocked: boolean;
@@ -14054,7 +14054,7 @@ export interface components {
                      * @description Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page's offer reads.
                      * @enum {string|null}
                      */
-                    reason: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
+                    reason: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "PICKS_NOT_TIERED" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
                 }[];
                 /** @description Whether the tiers and prices of the event's first slot are locked: true once the event is released (#431, #2044). A tier or price write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. */
                 tiersLocked: boolean;
@@ -15662,6 +15662,65 @@ export interface components {
             };
         } | {
             /** @enum {string} */
+            contestType: "CLUTCH_CARD";
+            /** @description How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this. */
+            picksPerTier: number;
+            /** @description How many player scores count toward the entry total, best first. At most the entry's total picks. */
+            countedScores: number;
+            /** @description Maximum entries a Squad may create. Null means unlimited. */
+            maxEntriesPerSquad?: number | null;
+            /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
+            scoring?: {
+                /** @enum {string} */
+                scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                /** @description To-par total settings: what an unplayed round scores against par. */
+                settings: {
+                    /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                    unplayedRoundToPar: number;
+                };
+            } | {
+                /** @enum {string} */
+                scoringDefinition: "FINISH_POSITION_POINTS";
+                /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                settings: {
+                    /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                    places: {
+                        /** @description The finishing place, 1 the winner. */
+                        place: number;
+                        /** @description What that place scores. */
+                        points: number;
+                    }[];
+                    /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                    didNotFinishPoints: number;
+                };
+            } | {
+                /** @enum {string} */
+                scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                settings: {
+                    /** @description What a win in the contest's first covered round scores. */
+                    pointsPerWin: number;
+                    /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                    roundMultiplier: number;
+                    /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                    upsetBonusPerSeed: number;
+                };
+            } | {
+                /** @enum {string} */
+                scoringDefinition: "CORRECT_PICK";
+                /** @description Pick'em settings: what a correct pick scores and what it names. */
+                settings: {
+                    /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
+                    pointsPerWin: number;
+                    /**
+                     * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                     * @enum {string}
+                     */
+                    pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
+                };
+            };
+        } | {
+            /** @enum {string} */
             contestType: "PICK_EM";
             /**
              * @description STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.
@@ -15969,7 +16028,7 @@ export interface components {
              * @description Why it is NOT_YET (EVENT_NOT_RELEASED or FIELD_NOT_LOADED); null when OPEN.
              * @enum {string|null}
              */
-            openingReason: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
+            openingReason: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "PICKS_NOT_TIERED" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
             /** @description The template's scoring, which a contest made from the offering starts with (#2018). */
             defaultScoring: ({
                 /** @enum {string} */
@@ -16101,7 +16160,7 @@ export interface components {
                  * @description Why it is NOT_YET (EVENT_NOT_RELEASED or FIELD_NOT_LOADED); null when OPEN.
                  * @enum {string|null}
                  */
-                openingReason: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
+                openingReason: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "PICKS_NOT_TIERED" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
                 /** @description The template's scoring, which a contest made from the offering starts with (#2018). */
                 defaultScoring: ({
                     /** @enum {string} */
@@ -16311,6 +16370,19 @@ export interface components {
                 maxEntriesPerSquad?: number | null;
             } | {
                 /** @enum {string} */
+                contestType: "CLUTCH_CARD";
+                /** @description How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this. */
+                picksPerTier: number;
+                /** @description How many player scores count toward the entry total, best first. At most the entry's total picks. */
+                countedScores: number;
+                /** @description Contest-configuration identifier. */
+                id: string;
+                /** @description Contest that owns the configuration. */
+                contestId: string;
+                /** @description Maximum entries a Squad may create. Null means unlimited. */
+                maxEntriesPerSquad?: number | null;
+            } | {
+                /** @enum {string} */
                 contestType: "PICK_EM";
                 /**
                  * @description STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.
@@ -16478,10 +16550,10 @@ export interface components {
             /** @description A budget contest's salary cap in whole dollars: the pricing of the first slot it covers holding a set (#2050), read there and never copied into the rules. Null for any other contest type, and for a budget contest whose slot is not priced yet. */
             salaryCap: number | null;
             /**
-             * @description Why "Open to league" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest's cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide. Null when Open would succeed, and for a contest that is no longer a draft.
+             * @description Why "Open to league" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest's cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks players and its first slot's player tier set is not built yet (#2030). Null when Open would succeed, and for a contest that is no longer a draft.
              * @enum {string|null}
              */
-            openBlockedBy: "EVENT_STARTED" | "FIELD_NOT_DECIDED" | null;
+            openBlockedBy: "EVENT_STARTED" | "FIELD_NOT_DECIDED" | "PICKS_NOT_TIERED" | null;
             /**
              * Format: date-time
              * @description When the contest was created.
@@ -16650,6 +16722,15 @@ export interface components {
                 /** @description How many members of the field the draw deals each entry. */
                 picksPerEntry: number;
                 /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
+                countedScores: number;
+                /** @description Maximum entries a Squad may create. Null means unlimited. */
+                maxEntriesPerSquad?: number | null;
+            } | {
+                /** @enum {string} */
+                contestType: "CLUTCH_CARD";
+                /** @description How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this. */
+                picksPerTier: number;
+                /** @description How many player scores count toward the entry total, best first. At most the entry's total picks. */
                 countedScores: number;
                 /** @description Maximum entries a Squad may create. Null means unlimited. */
                 maxEntriesPerSquad?: number | null;
@@ -16902,6 +16983,19 @@ export interface components {
                     maxEntriesPerSquad?: number | null;
                 } | {
                     /** @enum {string} */
+                    contestType: "CLUTCH_CARD";
+                    /** @description How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this. */
+                    picksPerTier: number;
+                    /** @description How many player scores count toward the entry total, best first. At most the entry's total picks. */
+                    countedScores: number;
+                    /** @description Contest-configuration identifier. */
+                    id: string;
+                    /** @description Contest that owns the configuration. */
+                    contestId: string;
+                    /** @description Maximum entries a Squad may create. Null means unlimited. */
+                    maxEntriesPerSquad?: number | null;
+                } | {
+                    /** @enum {string} */
                     contestType: "PICK_EM";
                     /**
                      * @description STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.
@@ -17069,10 +17163,10 @@ export interface components {
                 /** @description A budget contest's salary cap in whole dollars: the pricing of the first slot it covers holding a set (#2050), read there and never copied into the rules. Null for any other contest type, and for a budget contest whose slot is not priced yet. */
                 salaryCap: number | null;
                 /**
-                 * @description Why "Open to league" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest's cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide. Null when Open would succeed, and for a contest that is no longer a draft.
+                 * @description Why "Open to league" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest's cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks players and its first slot's player tier set is not built yet (#2030). Null when Open would succeed, and for a contest that is no longer a draft.
                  * @enum {string|null}
                  */
-                openBlockedBy: "EVENT_STARTED" | "FIELD_NOT_DECIDED" | null;
+                openBlockedBy: "EVENT_STARTED" | "FIELD_NOT_DECIDED" | "PICKS_NOT_TIERED" | null;
                 /**
                  * Format: date-time
                  * @description When the contest was created.
@@ -17217,6 +17311,15 @@ export interface components {
                     /** @description How many members of the field the draw deals each entry. */
                     picksPerEntry: number;
                     /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
+                    countedScores: number;
+                    /** @description Maximum entries a Squad may create. Null means unlimited. */
+                    maxEntriesPerSquad?: number | null;
+                } | {
+                    /** @enum {string} */
+                    contestType: "CLUTCH_CARD";
+                    /** @description How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this. */
+                    picksPerTier: number;
+                    /** @description How many player scores count toward the entry total, best first. At most the entry's total picks. */
                     countedScores: number;
                     /** @description Maximum entries a Squad may create. Null means unlimited. */
                     maxEntriesPerSquad?: number | null;
@@ -17521,6 +17624,65 @@ export interface components {
                 /** @description How many members of the field the draw deals each entry. */
                 picksPerEntry: number;
                 /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
+                countedScores: number;
+                /** @description Maximum entries a Squad may create. Null means unlimited. */
+                maxEntriesPerSquad?: number | null;
+                /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
+                scoring?: {
+                    /** @enum {string} */
+                    scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                    /** @description To-par total settings: what an unplayed round scores against par. */
+                    settings: {
+                        /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                        unplayedRoundToPar: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "FINISH_POSITION_POINTS";
+                    /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                    settings: {
+                        /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                        places: {
+                            /** @description The finishing place, 1 the winner. */
+                            place: number;
+                            /** @description What that place scores. */
+                            points: number;
+                        }[];
+                        /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                        didNotFinishPoints: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                    /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                    settings: {
+                        /** @description What a win in the contest's first covered round scores. */
+                        pointsPerWin: number;
+                        /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                        roundMultiplier: number;
+                        /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                        upsetBonusPerSeed: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "CORRECT_PICK";
+                    /** @description Pick'em settings: what a correct pick scores and what it names. */
+                    settings: {
+                        /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
+                        pointsPerWin: number;
+                        /**
+                         * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                         * @enum {string}
+                         */
+                        pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
+                    };
+                };
+            } | {
+                /** @enum {string} */
+                contestType: "CLUTCH_CARD";
+                /** @description How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this. */
+                picksPerTier: number;
+                /** @description How many player scores count toward the entry total, best first. At most the entry's total picks. */
                 countedScores: number;
                 /** @description Maximum entries a Squad may create. Null means unlimited. */
                 maxEntriesPerSquad?: number | null;
@@ -17923,6 +18085,15 @@ export interface components {
                     maxEntriesPerSquad?: number | null;
                 } | {
                     /** @enum {string} */
+                    contestType: "CLUTCH_CARD";
+                    /** @description How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this. */
+                    picksPerTier: number;
+                    /** @description How many player scores count toward the entry total, best first. At most the entry's total picks. */
+                    countedScores: number;
+                    /** @description Maximum entries a Squad may create. Null means unlimited. */
+                    maxEntriesPerSquad?: number | null;
+                } | {
+                    /** @enum {string} */
                     contestType: "PICK_EM";
                     /**
                      * @description STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.
@@ -18226,6 +18397,65 @@ export interface components {
                 /** @description How many members of the field the draw deals each entry. */
                 picksPerEntry: number;
                 /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
+                countedScores: number;
+                /** @description Maximum entries a Squad may create. Null means unlimited. */
+                maxEntriesPerSquad?: number | null;
+                /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
+                scoring?: {
+                    /** @enum {string} */
+                    scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                    /** @description To-par total settings: what an unplayed round scores against par. */
+                    settings: {
+                        /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                        unplayedRoundToPar: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "FINISH_POSITION_POINTS";
+                    /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                    settings: {
+                        /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                        places: {
+                            /** @description The finishing place, 1 the winner. */
+                            place: number;
+                            /** @description What that place scores. */
+                            points: number;
+                        }[];
+                        /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                        didNotFinishPoints: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                    /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                    settings: {
+                        /** @description What a win in the contest's first covered round scores. */
+                        pointsPerWin: number;
+                        /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                        roundMultiplier: number;
+                        /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                        upsetBonusPerSeed: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "CORRECT_PICK";
+                    /** @description Pick'em settings: what a correct pick scores and what it names. */
+                    settings: {
+                        /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
+                        pointsPerWin: number;
+                        /**
+                         * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                         * @enum {string}
+                         */
+                        pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
+                    };
+                };
+            } | {
+                /** @enum {string} */
+                contestType: "CLUTCH_CARD";
+                /** @description How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this. */
+                picksPerTier: number;
+                /** @description How many player scores count toward the entry total, best first. At most the entry's total picks. */
                 countedScores: number;
                 /** @description Maximum entries a Squad may create. Null means unlimited. */
                 maxEntriesPerSquad?: number | null;
@@ -27170,6 +27400,15 @@ export interface components {
                     maxEntriesPerSquad?: number | null;
                 } | {
                     /** @enum {string} */
+                    contestType: "CLUTCH_CARD";
+                    /** @description How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this. */
+                    picksPerTier: number;
+                    /** @description How many player scores count toward the entry total, best first. At most the entry's total picks. */
+                    countedScores: number;
+                    /** @description Maximum entries a Squad may create. Null means unlimited. */
+                    maxEntriesPerSquad?: number | null;
+                } | {
+                    /** @enum {string} */
                     contestType: "PICK_EM";
                     /**
                      * @description STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.
@@ -27344,7 +27583,7 @@ export interface components {
              * @description What a NOT_YET offer waits for: EVENT_NOT_RELEASED, FIELD_NOT_LOADED or BRACKET_NOT_SET. Null when OPEN.
              * @enum {string|null}
              */
-            waitingFor: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
+            waitingFor: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "PICKS_NOT_TIERED" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
             /** @description The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest. */
             nextSlot: {
                 /**
@@ -27537,6 +27776,15 @@ export interface components {
                         maxEntriesPerSquad?: number | null;
                     } | {
                         /** @enum {string} */
+                        contestType: "CLUTCH_CARD";
+                        /** @description How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this. */
+                        picksPerTier: number;
+                        /** @description How many player scores count toward the entry total, best first. At most the entry's total picks. */
+                        countedScores: number;
+                        /** @description Maximum entries a Squad may create. Null means unlimited. */
+                        maxEntriesPerSquad?: number | null;
+                    } | {
+                        /** @enum {string} */
                         contestType: "PICK_EM";
                         /**
                          * @description STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.
@@ -27711,7 +27959,7 @@ export interface components {
                  * @description What a NOT_YET offer waits for: EVENT_NOT_RELEASED, FIELD_NOT_LOADED or BRACKET_NOT_SET. Null when OPEN.
                  * @enum {string|null}
                  */
-                waitingFor: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
+                waitingFor: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "PICKS_NOT_TIERED" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
                 /** @description The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest. */
                 nextSlot: {
                     /**
@@ -27907,6 +28155,15 @@ export interface components {
                             maxEntriesPerSquad?: number | null;
                         } | {
                             /** @enum {string} */
+                            contestType: "CLUTCH_CARD";
+                            /** @description How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this. */
+                            picksPerTier: number;
+                            /** @description How many player scores count toward the entry total, best first. At most the entry's total picks. */
+                            countedScores: number;
+                            /** @description Maximum entries a Squad may create. Null means unlimited. */
+                            maxEntriesPerSquad?: number | null;
+                        } | {
+                            /** @enum {string} */
                             contestType: "PICK_EM";
                             /**
                              * @description STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.
@@ -28081,7 +28338,7 @@ export interface components {
                      * @description What a NOT_YET offer waits for: EVENT_NOT_RELEASED, FIELD_NOT_LOADED or BRACKET_NOT_SET. Null when OPEN.
                      * @enum {string|null}
                      */
-                    waitingFor: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
+                    waitingFor: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "PICKS_NOT_TIERED" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
                     /** @description The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest. */
                     nextSlot: {
                         /**
@@ -28288,6 +28545,15 @@ export interface components {
                             maxEntriesPerSquad?: number | null;
                         } | {
                             /** @enum {string} */
+                            contestType: "CLUTCH_CARD";
+                            /** @description How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this. */
+                            picksPerTier: number;
+                            /** @description How many player scores count toward the entry total, best first. At most the entry's total picks. */
+                            countedScores: number;
+                            /** @description Maximum entries a Squad may create. Null means unlimited. */
+                            maxEntriesPerSquad?: number | null;
+                        } | {
+                            /** @enum {string} */
                             contestType: "PICK_EM";
                             /**
                              * @description STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.
@@ -28462,7 +28728,7 @@ export interface components {
                      * @description What a NOT_YET offer waits for: EVENT_NOT_RELEASED, FIELD_NOT_LOADED or BRACKET_NOT_SET. Null when OPEN.
                      * @enum {string|null}
                      */
-                    waitingFor: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
+                    waitingFor: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "PICKS_NOT_TIERED" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
                     /** @description The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest. */
                     nextSlot: {
                         /**
