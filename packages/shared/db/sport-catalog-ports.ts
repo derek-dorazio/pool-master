@@ -871,6 +871,11 @@ export interface SportEventPlayerFieldRow {
   teamName: string;
   /** The player's position's code in the league; null when the Season's roster no longer lists them. */
   positionCode: string | null;
+  /**
+   * The player's tier in the player set of the slot the read asked for (#2054); null when the read
+   * named no slot, the slot holds no player set, or the set placed the player in no tier.
+   */
+  tierNumber: number | null;
 }
 
 /** What the Event page's header and sync rows are computed from, in a fixed number of reads. */
@@ -907,7 +912,7 @@ export interface SportLeaguePageReader {
   /** One event's facts (#1889). Null when the event does not exist. */
   readEventPageFacts(sportEventId: string): Promise<SportEventPageFacts | null>;
   /** One event's player rows (#2025), by team name then player name. Null when the event does not exist. */
-  readEventPlayerField(sportEventId: string): Promise<SportEventPlayerFieldRow[] | null>;
+  readEventPlayerField(sportEventId: string, seasonSlotId?: string): Promise<SportEventPlayerFieldRow[] | null>;
   /** The league's positions with their provider codes, by display order (#2001). Null when the league does not exist. */
   readPositions(sportLeagueId: string): Promise<SportLeaguePosition[] | null>;
   /** The league's conferences with their divisions and provider codes, by display order (#2052). Null when the league does not exist. */

@@ -2196,7 +2196,7 @@ export interface paths {
         };
         /**
          * List a sport event's player rows
-         * @description The players of the event's field teams (#2025), written by the field sync in a sport league with an active Clutch Card template: each with its team row and its position in the event's Season. Active and withdrawn, by team name then player name, never paged; empty for an event with no player rows. The field read (listEventParticipants) and every field check, count, tier and price leave them out. A fixed number of reads however large the field. Root admin only: 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise. 404 EVENT_NOT_FOUND for an unknown event. More than 120 reads a minute from one address answer 429 EVENT_ADMIN_RATE_LIMITED.
+         * @description The players of the event's field teams (#2025), written by the field sync in a sport league with an active Clutch Card template: each with its team row and its position in the event's Season. Active and withdrawn, by team name then player name, never paged; empty for an event with no player rows. The field read (listEventParticipants) and every field check, count, tier and price leave them out. With seasonSlotId, each row carries its tier in that slot's player set (#2054), the set a Clutch Card picks from. A fixed number of reads however large the field. Root admin only: 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise. 404 EVENT_NOT_FOUND for an unknown event. More than 120 reads a minute from one address answer 429 EVENT_ADMIN_RATE_LIMITED.
          */
         get: operations["listEventPlayerField"];
         put?: never;
@@ -11091,6 +11091,8 @@ export interface components {
             teamName: string;
             /** @description The player's position's code in the league (QB) in the event's Season, from their roster row; null when the roster no longer lists them. Screens read its words by this code. */
             positionCode: string | null;
+            /** @description The player's tier in the player set of the slot the read named (seasonSlotId, #2054), which a Clutch Card picks one player a tier from; null when no slot was named, the slot holds no player set, or the set placed the player in no tier. */
+            tierNumber: number | null;
         };
         /** @description An event's player rows. */
         SportEventPlayerFieldListResponse: {
@@ -11122,7 +11124,17 @@ export interface components {
                 teamName: string;
                 /** @description The player's position's code in the league (QB) in the event's Season, from their roster row; null when the roster no longer lists them. Screens read its words by this code. */
                 positionCode: string | null;
+                /** @description The player's tier in the player set of the slot the read named (seasonSlotId, #2054), which a Clutch Card picks one player a tier from; null when no slot was named, the slot holds no player set, or the set placed the player in no tier. */
+                tierNumber: number | null;
             }[];
+        };
+        /** @description Which slot's player tiers a player field read carries (#2054). */
+        SportEventPlayerFieldQuery: {
+            /**
+             * Format: uuid
+             * @description A Season slot the event plays (#2054): each player row then carries its tier in that slot's player set. Without it, no row carries a tier.
+             */
+            seasonSlotId?: string;
         };
         /** @description One participant on the League page's Participants grid. */
         SportLeagueParticipantOverviewDto: {
@@ -39299,7 +39311,10 @@ export interface operations {
     };
     listEventPlayerField: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description A Season slot the event plays (#2054): each player row then carries its tier in that slot's player set. Without it, no row carries a tier. */
+                seasonSlotId?: string;
+            };
             header?: never;
             path: {
                 eventId: string;

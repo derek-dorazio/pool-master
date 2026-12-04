@@ -16,6 +16,7 @@ import { insertTestSportLeague } from '../../support/test-sport-league';
 import { expectSameStatementCount } from '../query-scaling';
 import { cleanupTestData, getAppPrisma, getPrisma, integrationEventLifecycle, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { mapSportEventToDto } from '../../../packages/core-api/src/mappers/sport-events.mapper';
+import { PrismaSportLeaguePageReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-page-reader';
 import { BuildPlayerTierSetsJobPayloadSchema } from '../../../packages/core-api/src/modules/events/player-tier-sets-job';
 
 beforeAll(() => setupIntegrationTests());
@@ -244,6 +245,22 @@ describe('Player tier sets (#2030)', () => {
     expect(playerTiers.some((tier) => teamTiers.some((team) => team.id === tier.id))).toBe(false);
     const dto = mapSportEventToDto(summary);
     expect(dto.tierSets.filter((set) => set.setKind === TierSetKind.PLAYER).map((set) => [set.isTierSetSlot, set.tiersLocked])).toEqual([[false, true], [false, true]]);
+  });
+
+  it('gives each player row its tier in the named slot\'s player set on the player field read, and no tier without a slot or in a slot with no set built yet (#2054)', async () => {
+    const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 3 });
+    await createPlayerTierSetService(getAppPrisma()).buildDue(playoff.league.id, null);
+    const reader = new PrismaSportLeaguePageReader(getAppPrisma());
+    const finalSeasonSlot = await getPrisma().sportEventSlot.findUniqueOrThrow({ where: { id: playoff.finalSlotId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+    const set = await playerSetOf(playoff.semifinalSlotId);
+
+    const inSemifinal = await reader.readEventPlayerField(playoff.event.id, playoff.semifinalSeasonSlotId);
+    const noSlot = await reader.readEventPlayerField(playoff.event.id);
+    const inFinal = await reader.readEventPlayerField(playoff.event.id, finalSeasonSlot.sportLeagueSeasonCompetitionSlotId);
+
+    expect(new Map(inSemifinal?.map((row) => [row.sportEventParticipantId, row.tierNumber]))).toEqual(new Map(set.map((row) => [row.sportEventParticipantId, row.tier?.tierNumber ?? null])));
+    expect(inSemifinal?.every((row) => row.tierNumber !== null)).toBe(true);
+    expect([noSlot, inFinal].map((rows) => rows?.every((row) => row.tierNumber === null))).toEqual([true, true]);
   });
 
   it('builds a set in the same statements for 2 teams as for 20', async () => {

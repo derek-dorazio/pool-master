@@ -71,7 +71,7 @@ import { toSeasonSlotGamesDto } from '../../mappers/season-slot-games.mapper';
 import type { SeasonSlotGamesService } from './season-slot-games-service';
 import { eventFieldCache } from './wiring';
 import type { SportLeaguePageService } from '../sport-catalog/sport-league-page';
-import type { SportEventOverviewResponse, SportEventPlayerFieldListResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
+import type { SportEventOverviewResponse, SportEventPlayerFieldListResponse, SportEventPlayerFieldQuery } from '@poolmaster/shared/dto/sport-catalog.dto';
 import { mapSportEventOverviewToDto, mapSportEventPlayerFieldRowToDto } from '../../mappers/sport-catalog.mapper';
 
 type EventParams = { Params: { eventId: string } };
@@ -240,8 +240,8 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       return { overview: mapSportEventOverviewToDto(overview) };
     },
 
-    listEventPlayerField: async (request: FastifyRequest<EventParams>): Promise<SportEventPlayerFieldListResponse> => {
-      const players = await eventOverviews.listEventPlayerField(request.params.eventId);
+    listEventPlayerField: async (request: FastifyRequest<EventParams & { Querystring: SportEventPlayerFieldQuery }>): Promise<SportEventPlayerFieldListResponse> => {
+      const players = await eventOverviews.listEventPlayerField(request.params.eventId, request.query.seasonSlotId);
       if (players === null) throw new SportEventError(`Sport event ${request.params.eventId} was not found.`, 'EVENT_NOT_FOUND', 404);
       return { players: players.map(mapSportEventPlayerFieldRowToDto) };
     },

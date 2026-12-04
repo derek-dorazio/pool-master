@@ -20014,6 +20014,15 @@
               "string",
               "null"
             ]
+          },
+          "tierNumber": {
+            "description": "The player's tier in the player set of the slot the read named (seasonSlotId, #2054), which a Clutch Card picks one player a tier from; null when no slot was named, the slot holds no player set, or the set placed the player in no tier.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
           }
         },
         "required": [
@@ -20023,7 +20032,8 @@
           "status",
           "teamSportEventParticipantId",
           "teamName",
-          "positionCode"
+          "positionCode",
+          "tierNumber"
         ],
         "additionalProperties": false,
         "description": "A player row of an event's field (#2025): the player, their team row and their position."
@@ -20075,6 +20085,15 @@
                     "string",
                     "null"
                   ]
+                },
+                "tierNumber": {
+                  "description": "The player's tier in the player set of the slot the read named (seasonSlotId, #2054), which a Clutch Card picks one player a tier from; null when no slot was named, the slot holds no player set, or the set placed the player in no tier.",
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
                 }
               },
               "required": [
@@ -20084,7 +20103,8 @@
                 "status",
                 "teamSportEventParticipantId",
                 "teamName",
-                "positionCode"
+                "positionCode",
+                "tierNumber"
               ],
               "additionalProperties": false,
               "description": "A player row of an event's field (#2025): the player, their team row and their position."
@@ -20097,6 +20117,18 @@
         ],
         "additionalProperties": false,
         "description": "An event's player rows."
+      },
+      "SportEventPlayerFieldQuery": {
+        "type": "object",
+        "properties": {
+          "seasonSlotId": {
+            "description": "A Season slot the event plays (#2054): each player row then carries its tier in that slot's player set. Without it, no row carries a tier.",
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Which slot's player tiers a player field read carries (#2054)."
       },
       "SportLeagueParticipantOverviewDto": {
         "type": "object",
@@ -98309,8 +98341,18 @@
         "tags": [
           "Events"
         ],
-        "description": "The players of the event's field teams (#2025), written by the field sync in a sport league with an active Clutch Card template: each with its team row and its position in the event's Season. Active and withdrawn, by team name then player name, never paged; empty for an event with no player rows. The field read (listEventParticipants) and every field check, count, tier and price leave them out. A fixed number of reads however large the field. Root admin only: 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise. 404 EVENT_NOT_FOUND for an unknown event. More than 120 reads a minute from one address answer 429 EVENT_ADMIN_RATE_LIMITED.",
+        "description": "The players of the event's field teams (#2025), written by the field sync in a sport league with an active Clutch Card template: each with its team row and its position in the event's Season. Active and withdrawn, by team name then player name, never paged; empty for an event with no player rows. The field read (listEventParticipants) and every field check, count, tier and price leave them out. With seasonSlotId, each row carries its tier in that slot's player set (#2054), the set a Clutch Card picks from. A fixed number of reads however large the field. Root admin only: 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise. 404 EVENT_NOT_FOUND for an unknown event. More than 120 reads a minute from one address answer 429 EVENT_ADMIN_RATE_LIMITED.",
         "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "seasonSlotId",
+            "required": false,
+            "description": "A Season slot the event plays (#2054): each player row then carries its tier in that slot's player set. Without it, no row carries a tier."
+          },
           {
             "schema": {
               "type": "string",

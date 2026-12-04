@@ -8999,6 +8999,10 @@ export type SportEventPlayerFieldRowDto = {
      * The player's position's code in the league (QB) in the event's Season, from their roster row; null when the roster no longer lists them. Screens read its words by this code.
      */
     positionCode: string | null;
+    /**
+     * The player's tier in the player set of the slot the read named (seasonSlotId, #2054), which a Clutch Card picks one player a tier from; null when no slot was named, the slot holds no player set, or the set placed the player in no tier.
+     */
+    tierNumber: number | null;
 };
 
 /**
@@ -9037,7 +9041,21 @@ export type SportEventPlayerFieldListResponse = {
          * The player's position's code in the league (QB) in the event's Season, from their roster row; null when the roster no longer lists them. Screens read its words by this code.
          */
         positionCode: string | null;
+        /**
+         * The player's tier in the player set of the slot the read named (seasonSlotId, #2054), which a Clutch Card picks one player a tier from; null when no slot was named, the slot holds no player set, or the set placed the player in no tier.
+         */
+        tierNumber: number | null;
     }>;
+};
+
+/**
+ * Which slot's player tiers a player field read carries (#2054).
+ */
+export type SportEventPlayerFieldQuery = {
+    /**
+     * A Season slot the event plays (#2054): each player row then carries its tier in that slot's player set. Without it, no row carries a tier.
+     */
+    seasonSlotId?: string;
 };
 
 /**
@@ -43516,7 +43534,12 @@ export type ListEventPlayerFieldData = {
     path: {
         eventId: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * A Season slot the event plays (#2054): each player row then carries its tier in that slot's player set. Without it, no row carries a tier.
+         */
+        seasonSlotId?: string;
+    };
     url: '/api/v1/events/{eventId}/player-field';
 };
 

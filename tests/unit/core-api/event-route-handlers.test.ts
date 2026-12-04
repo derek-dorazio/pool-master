@@ -8,7 +8,7 @@ import { periodBody, resultBody } from '../../support/match-requests';
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
-import { ContestType, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, Sport, SportEventStatus, SportEventParticipantStatus, type SportEvent, type SportEventOverview, MatchSide } from '@poolmaster/shared/domain';
+import { ContestType, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, Sport, SportEventStatus, SportEventParticipantStatus, type SportEvent, type SportEventOverview, MatchSide, TierSetKind } from '@poolmaster/shared/domain';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import type { SportEventServices } from '../../../packages/core-api/src/modules/events/wiring';
@@ -70,7 +70,7 @@ const round = {
 };
 const PLAYER_ROW: SportEventPlayerFieldRow = {
   sportEventParticipantId: 'sep-player', participantId: 'p-player', name: 'Pat Passer', status: SportEventParticipantStatus.ACTIVE,
-  teamSportEventParticipantId: 'sep-team', teamName: 'Chiefs', positionCode: 'QB',
+  teamSportEventParticipantId: 'sep-team', teamName: 'Chiefs', positionCode: 'QB', tierNumber: 2,
 };
 
 const EVENT_OVERVIEW: SportEventOverview = {
@@ -346,12 +346,12 @@ describe('the event overview', () => {
       .rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
   });
 
-  it('answers with the event\'s player rows, each with its team and position, mapped to the contract', async () => {
+  it('answers with the event\'s player rows, each with its team, position and tier in the named slot\'s player set, mapped to the contract', async () => {
     const { eventOverviews, handlers } = fakes();
 
-    const read = await callHandler(handlers.listEventPlayerField, stubRequest({ params, authUser: admin }));
+    const read = await callHandler(handlers.listEventPlayerField, stubRequest({ params, query: { seasonSlotId: 'slot-1' }, authUser: admin }));
 
-    expect(eventOverviews.listEventPlayerField).toHaveBeenCalledWith(EVENT_ID);
+    expect(eventOverviews.listEventPlayerField).toHaveBeenCalledWith(EVENT_ID, 'slot-1');
     expect(read.body).toEqual({ players: [PLAYER_ROW] });
   });
 
@@ -359,7 +359,7 @@ describe('the event overview', () => {
     const { eventOverviews, handlers } = fakes();
     eventOverviews.listEventPlayerField.mockResolvedValueOnce(null);
 
-    await expect(callHandler(handlers.listEventPlayerField, stubRequest({ params, authUser: admin })))
+    await expect(callHandler(handlers.listEventPlayerField, stubRequest({ params, query: {}, authUser: admin })))
       .rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
   });
 });
@@ -423,11 +423,11 @@ describe('rounds, field and tiers', () => {
     expect(removed.statusCode).toBe(204);
   });
 
-  it('reads and writes the set of the slot a slot route names, answering each write with the field valued in that slot (#2044)', async () => {
+  it('reads and writes the set of the slot a slot route names, its player set when the tier read asks for one (#2054), answering each write with the field valued in that slot (#2044)', async () => {
     const { services, handlers } = fakes();
     const slotParams = { eventId: EVENT_ID, seasonSlotId: 'season-slot-r32' };
 
-    expect((await callHandler(handlers.listEventSlotTiers, stubRequest({ params: slotParams }))).body).toEqual({ tiers: [] });
+    expect((await callHandler(handlers.listEventSlotTiers, stubRequest({ params: slotParams, query: { setKind: TierSetKind.PLAYER } }))).body).toEqual({ tiers: [] });
     expect((await callHandler(handlers.replaceEventSlotTiers, stubRequest({ params: slotParams, body: { tiers: [] } }))).body).toEqual({ tiers: [] });
     for (const [handler, body] of [
       [handlers.listEventSlotParticipants, undefined],
@@ -437,6 +437,7 @@ describe('rounds, field and tiers', () => {
     ] as const) {
       expect((await callHandler(handler, stubRequest({ params: slotParams, body }))).body).toMatchObject({ participants: [{ id: 'sep-1' }] });
     }
+    expect(services.tiers.listTiers).toHaveBeenCalledWith(EVENT_ID, { seasonSlotId: 'season-slot-r32', setKind: TierSetKind.PLAYER });
     expect(services.tiers.listTiers).toHaveBeenCalledWith(EVENT_ID, { seasonSlotId: 'season-slot-r32' });
     expect(services.tiers.replaceTiers).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', tiers: [] });
     expect(services.tiers.autoAssignTiers).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', tierSize: 3 });
