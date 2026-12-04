@@ -123,6 +123,13 @@ describe('playInLinkProblem', () => {
     expect(codeOf([toSide(1, 3, 1), toSide(2, 3, 1)])).toBe('PLAY_IN_LINK_TARGET_TAKEN');
   });
 
+  it('refuses a seat another play-in slot of the Season competition already links a winner to, and lets the slot replace its own link to it', () => {
+    const otherSlots = { slotId: 'other-play-in', matchNumber: 1, outcome: WINNER, target: { kind: PlayInLinkTargetKind.SEAT, seatId: 'r1-16' } } as const;
+    expect(codeOf([toSeat(1, 'r1-16')], slotData({ playInLinks: [otherSlots] }))).toBe('PLAY_IN_LINK_TARGET_TAKEN');
+    expect(codeOf([toSeat(1, 'r1-8')], slotData({ playInLinks: [otherSlots] }))).toBeNull();
+    expect(codeOf([toSeat(1, 'r1-16')], slotData({ playInLinks: [toSeat(3, 'r1-16')] }))).toBeNull();
+  });
+
   it('refuses links that lead from a match back to itself', () => {
     expect(codeOf([toSide(2, 3, 1), toSide(3, 2, 2)])).toBe('PLAY_IN_LINK_CYCLE');
   });

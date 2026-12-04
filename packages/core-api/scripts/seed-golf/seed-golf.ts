@@ -1011,16 +1011,18 @@ class Loader {
     for (const { seasonSlotId, seats } of [...emptied, ...seated]) {
       await must(setSeasonSlotBracketSeats({ client, path: { seasonSlotId }, body: { seats } }), `Seat ${event.name}`);
     }
-    if (event.playInLinks !== undefined) await this.linkPlayIns(client, event, entries.flatMap((entry) => (entry.playIn === null ? [] : [entry.playIn])), event.playInLinks, seatSlots);
+    if (event.playInLinks !== undefined) await this.linkPlayIns(client, stored.sportLeagueId, event, entries.flatMap((entry) => (entry.playIn === null ? [] : [entry.playIn])), event.playInLinks, seatSlots);
   }
 
   /**
    * Sets where each play-in match's winner goes (10h.2f.2) through the Season play-in links PUT, as
    * a root admin keys them in: the play-in slot is the one whose seats the file's play-in entries
    * start on, and each winner's seat is the main-round seat of its seed in its group, which the
-   * seating above has left empty. Links already right are not written again.
+   * seating above has left empty. Links already right are not written again. A seat takes one link
+   * in its Season competition, so a free test slot of the same play-in definition (its event gone,
+   * kept for the next copy) has its leftover links cleared first.
    */
-  private async linkPlayIns(client: Client, event: FieldSource, starts: readonly { matchNumber: number; sideNumber: number }[], links: NonNullable<SportDataEvent['playInLinks']>, seatSlots: readonly SeasonSlotBracketSeatsDto[]): Promise<void> {
+  private async linkPlayIns(client: Client, sportLeagueId: string, event: FieldSource, starts: readonly { matchNumber: number; sideNumber: number }[], links: NonNullable<SportDataEvent['playInLinks']>, seatSlots: readonly SeasonSlotBracketSeatsDto[]): Promise<void> {
     const playInSlots = seatSlots.filter((slot) => slot.seats.some((seat) => seat.seed === null && starts.some((start) => start.matchNumber === seat.matchNumber && start.sideNumber === seat.startingSideNumber)));
     if (playInSlots.length !== 1) throw new Error(`${event.name}: its play-in entries start in ${String(playInSlots.length)} slots, not one.`);
     const [playIn] = playInSlots;
@@ -1032,6 +1034,12 @@ class Loader {
     const stored = playIn.playInLinks;
     const same = stored.length === wanted.length && wanted.every((link) => stored.some((each) => each.matchNumber === link.matchNumber && each.outcome === link.outcome && each.toSeatId === link.toSeatId));
     if (same) return;
+    const { seasons } = await must(listSportLeagueSeasons({ client, path: { sportLeagueId } }), 'Read the league\'s Seasons');
+    const slots = (seasons.find((season) => season.isCurrent)?.phases ?? []).flatMap((phase) => phase.competitions).flatMap((competition) => competition.slots);
+    const definitionId = found(slots.find((slot) => slot.id === playIn.seasonSlotId), `${event.name}: its play-in Season slot`).slotDefinitionId;
+    for (const free of slots.filter((slot) => slot.isTestData && slot.slotDefinitionId === definitionId && slot.sportEventId === null)) {
+      await must(setSeasonSlotPlayInLinks({ client, path: { seasonSlotId: free.id }, body: { links: [] } }), `Clear the leftover play-in links of a free test slot of ${event.name}`);
+    }
     await must(setSeasonSlotPlayInLinks({ client, path: { seasonSlotId: playIn.seasonSlotId }, body: { links: wanted } }), `Link the play-in winners of ${event.name}`);
   }
 
