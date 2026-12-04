@@ -229,7 +229,7 @@ function coverableSeasons(): Pick<SportLeagueSeasonRepository, 'findCoverableSlo
   };
 }
 
-/** What every stroke-play template presets (migration 20271218029700): the server picks no settings (#2255). */
+/** What every stroke-play template presets (reference data): the server picks no settings (#2255). */
 const GOLF_TEMPLATE_SCORING: ContestScoringSettings = { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } };
 
 /** How each prediction and squares setup scores; a roster setup scores by the template's participant scoring. */
