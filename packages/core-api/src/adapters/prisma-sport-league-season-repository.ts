@@ -10,6 +10,7 @@ import type {
   CurrentSeasonSlot,
   NameMatchedSlotsRecord,
   SeasonSlotGameChoices,
+  SeasonSlotWindowTarget,
   SeasonSlotTeam,
   SeasonSlotWithEvent,
   SportLeagueCurrentSeasonFacts,
@@ -20,12 +21,12 @@ import type {
   TestSeasonSlotCreate,
   TestSlotCreateResult,
 } from '@poolmaster/shared/db';
-import { ratingWindowSeasonIds, SportEventStatus, type CompetitionFormat, type SlotNamePattern, type SportLeagueSeason, type SyncSeasonSlot } from '@poolmaster/shared/domain';
+import { ratingWindowSeasonIds, SportEventStatus, type CompetitionFormat, type SlotNamePattern, type SlotWindow, type SportLeagueSeason, type SyncSeasonSlot } from '@poolmaster/shared/domain';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
 import { calendarWeekOf, PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
-import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames } from './slot-confirmed-games';
+import { CONFIRMED_GAMES_MATCH_TYPES, placedByWindowUnder, placesByConfirmedGames, WINDOW_PLACED_MATCH_TYPES, windowsPlacedUnder } from './slot-placement';
 
 /** The match types that place a game by its Season slot's window (#2012, #2154). */
 const WINDOW_MATCH_TYPES: readonly PrismaSlotProviderMatchType[] = [PrismaSlotProviderMatchType.DATE_WINDOW, PrismaSlotProviderMatchType.REST_OF_PHASE];
@@ -485,6 +486,39 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         data: externalIds.map((externalId) => ({ sportLeagueId, sportLeagueSeasonCompetitionSlotId: seasonSlotId, sportLeagueProviderMappingId, externalId })),
       }),
     ]);
+  }
+
+  async findSlotWindowTarget(seasonSlotId: string): Promise<SeasonSlotWindowTarget | null> {
+    const windowMappings = { where: { matchType: { in: [...WINDOW_PLACED_MATCH_TYPES] } }, select: { sportLeagueProviderMappingId: true, matchType: true } } satisfies Prisma.SportLeagueCompetitionSlot$providerMappingsArgs;
+    const slot = await this.prisma.sportLeagueSeasonCompetitionSlot.findUnique({
+      where: { id: seasonSlotId },
+      select: {
+        status: true,
+        season: { select: { sportLeague: { select: { selectedProviderMappingId: true } } } },
+        definition: { select: { providerMappings: windowMappings } },
+        // The windows already set on its competition's other slots, which the new one must not overlap.
+        seasonCompetition: { select: { slots: {
+          where: { id: { not: seasonSlotId }, windowStartsAt: { not: null }, windowEndsAt: { not: null } },
+          select: { id: true, windowStartsAt: true, windowEndsAt: true, definition: { select: { key: true, providerMappings: windowMappings } } },
+        } } },
+      },
+    });
+    if (slot === null) return null;
+    const selected = slot.season.sportLeague.selectedProviderMappingId;
+    return {
+      seasonSlotId,
+      placedByWindow: placedByWindowUnder(selected, slot.definition.providerMappings),
+      status: slot.status,
+      otherWindows: windowsPlacedUnder(selected, slot.seasonCompetition.slots),
+    };
+  }
+
+  async setSlotWindow(seasonSlotId: string, window: SlotWindow): Promise<void> {
+    await this.prisma.sportLeagueSeasonCompetitionSlot.update({
+      where: { id: seasonSlotId },
+      data: { windowStartsAt: window.startsAt, windowEndsAt: window.endsAt, windowStatus: window.status },
+      select: { id: true },
+    });
   }
 
   async recordSyncedSlots(input: SyncedSlotsRecord): Promise<void> {

@@ -13,6 +13,7 @@ import { ProviderSeasonScheduleReader } from './provider-season-schedule-reader'
 import { PrismaSportLeagueSeasonRepository } from '../../adapters/prisma-sport-league-season-repository';
 import { PrismaProviderSyncFindingRepository } from '../../adapters/prisma-provider-sync-finding-repository';
 import { SeasonSlotGamesService } from './season-slot-games-service';
+import { SeasonSlotWindowService } from './season-slot-window-service';
 import rateLimit from '@fastify/rate-limit';
 import type { FastifyInstance } from 'fastify';
 import type { ApiErrorCode } from '@poolmaster/shared/dto/api-error-codes';
@@ -137,6 +138,10 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
       seasonSchedule: new ProviderSeasonScheduleReader(prisma, opts.providerRegistry),
       findings: new PrismaProviderSyncFindingRepository(prisma),
       logger: fastify.log.child({ module: 'events.slot-games' }),
+    }),
+    slotWindows: new SeasonSlotWindowService({
+      seasons: new PrismaSportLeagueSeasonRepository(prisma),
+      logger: fastify.log.child({ module: 'events.slot-window' }),
     }),
   });
   const write = { onRequest: requireRootAdmin };
@@ -881,6 +886,28 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
       response: { 200: schemaRef('SeasonSlotGamesResponse'), ...errors(400, 401, 403, 404, 409, 422) },
     },
     handler: handler.setSeasonSlotGames,
+  });
+
+  fastify.patch('/season-slots/:seasonSlotId/window', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Set a Season slot\'s date window',
+      description: 'A root admin sets the date window of one Season slot its league\'s selected provider places by date window (#2149, the Season read\'s `placedByWindow`), from the league\'s published schedule: '
+        + 'from (inclusive), to (exclusive), and whether it is the published dates (CONFIRMED) or a best guess (TENTATIVE). The three parts are written together. '
+        + 'The next events sync places the slot\'s games by it, and resolves the Season\'s SLOT_DATES_NEEDED finding once every such slot is confirmed; the write runs no sync. '
+        + 'The change and who made it are logged. 404 SEASON_SLOT_NOT_FOUND; 409 SEASON_SLOT_TAKES_NO_WINDOW for a slot not placed by date window, and SEASON_SLOT_WINDOW_LOCKED once the slot has completed; '
+        + '422 SEASON_SLOT_WINDOW_INVALID when it does not end after it starts, and SEASON_SLOT_WINDOW_OVERLAPS when it overlaps the window of another date-window slot of the same Season competition (the sync places a game in the first window holding it). Root admin only.',
+      operationId: 'setSeasonSlotWindow',
+      params: {
+        type: 'object',
+        required: ['seasonSlotId'],
+        properties: { seasonSlotId: uuid },
+      },
+      body: schemaRef('SetSeasonSlotWindowRequest'),
+      response: { 200: schemaRef('SeasonSlotWindowResponse'), ...errors(400, 401, 403, 404, 409, 422) },
+    },
+    handler: handler.setSeasonSlotWindow,
   });
 
   fastify.post('/:eventId/slots/:seasonSlotId/status', {

@@ -300,7 +300,10 @@ college football has no round, bowl name or postseason flag) sends each game as 
 code. Such a game goes to the Season slot whose definition has a `DATE_WINDOW` mapping row and
 whose window (`window_starts_at` inclusive to `window_ends_at` exclusive on the Season slot, kept
 apart from the dates its games give) holds its start; a Season's windows do not overlap. The
-windows are data, loaded by migration each Season. A window is `TENTATIVE` (a best guess while the
+windows are data: migrations loaded the first Seasons' (2026 and 2027), and a root admin sets
+each later Season's from the published schedule on the Structure tab's Season slots (#2149,
+`PATCH /events/season-slots/:seasonSlotId/window`, only on a slot placed by date window); the
+next events sync places by them, and nothing runs on the write. A window is `TENTATIVE` (a best guess while the
 shape is known and the games are not) or `CONFIRMED`. The adapter sends each game's two teams'
 feed ids with it, and only a game between two teams on the event's field (the seeds the admin
 places) is the slot's own: those games give the slot its dates, and the first one in a tentative
@@ -1066,9 +1069,9 @@ Derek's decisions for the provider (2026-11-09 to 11-12), as recorded in the BAL
   MLB's `quietAfterMinutes` is 210 in case innings are not notified. Confirm during the paid trial
   (#1500).
 - **CFP feed**: confirm bowl and playoff games are carried and whether a marker exists (#1500).
-- **CFP windows each Season**: a migration adds the next Season's round windows once the schedule
-  is published (2026 and 2027 are loaded; 2027's first round and final are not set yet). The admin
-  dialog to set them is a follow-up to #1924. Golf tournaments match by name (#2011).
+- **CFP windows each Season**: a root admin sets the next Season's round windows on the Structure
+  tab once the schedule is published (#2149); 2027's first round and final are not set yet.
+  Golf tournaments match by name (#2011).
 - **CFP read cost**: the events and field syncs each page the whole college season by
   `seasons[]`, thousands of games, since the vendor marks no playoff game; the field sync reads it
   only to refresh rows already on the field. Fine on the paid key; on the free key (5 requests a
