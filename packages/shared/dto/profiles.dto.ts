@@ -80,7 +80,7 @@ export type PlatformPricingProfileResponse = z.infer<typeof PlatformPricingProfi
 
 // --- Scoring profiles (#2027) ----------------------------------------------
 
-const PlatformScoringProfileWeightDtoSchema = z.object({
+export const PlatformScoringProfileWeightDtoSchema = z.object({
   stat: z.enum(SportStat).describe('The stat counted.'),
   points: z.number().int().describe('Points earned for every perUnits of the stat.'),
   perUnits: z.number().int().min(1).describe('How many of the stat earn the points: 1 for "per touchdown", 10 for "per 10 yards".'),

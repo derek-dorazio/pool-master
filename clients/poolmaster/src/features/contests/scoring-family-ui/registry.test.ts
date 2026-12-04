@@ -186,6 +186,17 @@ describe('composite-total leaderboard', () => {
     expect(missing.detailCells[0].text).toBeNull();
   });
 
+  it('gives a player\'s stat line under the name in the profile\'s order, each value with its points to a tenth, and none before a covered Game is played', () => {
+    const board = compositeTotalUi.leaderboard(clutchLeaderboard, golf);
+    const stats = [{ stat: 'PASSING_TOUCHDOWNS', value: 2, points: 12 }, { stat: 'PASSING_YARDS', value: 290, points: 11.6000001 }] as const;
+
+    const played = board.pickDetail('entry-1', { ...scoredPick, composite: { points: 23, gameCount: 1, stats: [...stats] } }, player);
+    const unplayed = board.pickDetail('entry-1', { ...scoredPick, composite: { points: null, gameCount: 0, stats: [] } }, player);
+
+    expect(played.statLine).toBe('2 passing touchdowns (12) · 290 passing yards (11.6)');
+    expect(unplayed.statLine).toBeUndefined();
+  });
+
   it('builds a Clutch Card\'s board from the players\' composite points rather than its event\'s family', () => {
     const view = buildLeaderboardView(clutchLeaderboard);
 

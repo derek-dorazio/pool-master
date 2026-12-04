@@ -14,7 +14,7 @@ const REDZONE: PlatformScoringProfileSummary = {
 
 describe('the scoring profiles as the root admin reads them', () => {
   it('lists every profile the store holds, with its weights and league count', async () => {
-    const service = new PlatformScoringProfileService({ profiles: { findAll: async () => [REDZONE], exists: async () => true } });
+    const service = new PlatformScoringProfileService({ profiles: { findAll: async () => [REDZONE], exists: async () => true, findBySportLeague: async () => new Map() } });
 
     await expect(service.list()).resolves.toEqual([REDZONE]);
   });

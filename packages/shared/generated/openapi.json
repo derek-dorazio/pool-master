@@ -70840,6 +70840,1868 @@
         "additionalProperties": false,
         "description": "A cup's projected standings."
       },
+      "PlatformTierProfileWriteRequest": {
+        "description": "A tier profile's code, name, description, sources and layout, the whole of it. 422 PLATFORM_TIER_PROFILE_INVALID when the layout can't be used: on EQUAL_GROUPS, lastTierMax set other than exactly when lastTier is CAPPED; on RANGES, ranges out of tier order, with a gap or an overlap, open before the last tier, or ordered by ODDS first.",
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "EQUAL_GROUPS"
+                ]
+              },
+              "tierCount": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 20,
+                "description": "How many tiers a new event starts with."
+              },
+              "tierSize": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 500,
+                "description": "How many participants auto-tiering puts in each tier before the last."
+              },
+              "lastTier": {
+                "type": "string",
+                "enum": [
+                  "ALL_REMAINING",
+                  "CAPPED"
+                ],
+                "description": "What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable."
+              },
+              "lastTierMax": {
+                "description": "The most the last tier takes when lastTier is CAPPED. Null when it is ALL_REMAINING.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "maximum": 500
+              },
+              "code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50,
+                "pattern": "^[A-Z][A-Z0-9_]*$",
+                "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
+                "x-transform": [
+                  "trim"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50,
+                "description": "The root admin's name for the profile, unique among its kind: \"6 tiers of 10\", \"Standard\". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.",
+                "x-transform": [
+                  "trim"
+                ]
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500,
+                "description": "Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).",
+                "x-transform": [
+                  "trim"
+                ]
+              },
+              "sources": {
+                "minItems": 1,
+                "maxItems": 4,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "ODDS",
+                    "SEED",
+                    "RANKING",
+                    "RATING"
+                  ]
+                },
+                "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
+              }
+            },
+            "required": [
+              "type",
+              "tierCount",
+              "tierSize",
+              "lastTier",
+              "lastTierMax",
+              "code",
+              "name",
+              "description",
+              "sources"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "RANGES"
+                ]
+              },
+              "ranges": {
+                "minItems": 1,
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "tierNumber": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 20,
+                      "description": "The tier, from 1."
+                    },
+                    "fromValue": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1000,
+                      "description": "The lowest seed or rank the tier takes."
+                    },
+                    "toValue": {
+                      "description": "The highest seed or rank the tier takes. Null: everyone from fromValue on, which only the last tier may be.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 1,
+                      "maximum": 1000
+                    }
+                  },
+                  "required": [
+                    "tierNumber",
+                    "fromValue",
+                    "toValue"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The seeds or ranks one tier takes."
+                },
+                "description": "Each tier's seeds or ranks, by tier number from 1: one per tier, with no gap or overlap, and only the last open-ended."
+              },
+              "code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50,
+                "pattern": "^[A-Z][A-Z0-9_]*$",
+                "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
+                "x-transform": [
+                  "trim"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50,
+                "description": "The root admin's name for the profile, unique among its kind: \"6 tiers of 10\", \"Standard\". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.",
+                "x-transform": [
+                  "trim"
+                ]
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500,
+                "description": "Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).",
+                "x-transform": [
+                  "trim"
+                ]
+              },
+              "sources": {
+                "minItems": 1,
+                "maxItems": 4,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "ODDS",
+                    "SEED",
+                    "RANKING",
+                    "RATING"
+                  ]
+                },
+                "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
+              }
+            },
+            "required": [
+              "type",
+              "ranges",
+              "code",
+              "name",
+              "description",
+              "sources"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "PlatformTierProfileDto": {
+        "description": "A tier layout each sport league can name: a new event of the league starts with its tiers, and auto-tiering puts the field in order by the profile's sources, then fills the tiers: EQUAL_GROUPS, tierSize in each tier but the last (a field too small to reach the last tier is split evenly); RANGES, each participant in the tier whose range holds their seed or rank.",
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "EQUAL_GROUPS"
+                ]
+              },
+              "tierCount": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 20,
+                "description": "How many tiers a new event starts with."
+              },
+              "tierSize": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 500,
+                "description": "How many participants auto-tiering puts in each tier before the last."
+              },
+              "lastTier": {
+                "type": "string",
+                "enum": [
+                  "ALL_REMAINING",
+                  "CAPPED"
+                ],
+                "description": "What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable."
+              },
+              "lastTierMax": {
+                "description": "The most the last tier takes when lastTier is CAPPED. Null when it is ALL_REMAINING.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "maximum": 500
+              },
+              "code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50,
+                "pattern": "^[A-Z][A-Z0-9_]*$",
+                "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
+                "x-transform": [
+                  "trim"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50,
+                "description": "The root admin's name for the profile, unique among its kind: \"6 tiers of 10\", \"Standard\". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.",
+                "x-transform": [
+                  "trim"
+                ]
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500,
+                "description": "Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).",
+                "x-transform": [
+                  "trim"
+                ]
+              },
+              "sources": {
+                "minItems": 1,
+                "maxItems": 4,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "ODDS",
+                    "SEED",
+                    "RANKING",
+                    "RATING"
+                  ]
+                },
+                "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "sportLeagueCount": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "How many sport leagues name the profile. One any league names can't be deleted."
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "ISO 8601 datetime string."
+              },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "ISO 8601 datetime string."
+              }
+            },
+            "required": [
+              "type",
+              "tierCount",
+              "tierSize",
+              "lastTier",
+              "lastTierMax",
+              "code",
+              "name",
+              "description",
+              "sources",
+              "id",
+              "sportLeagueCount",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "RANGES"
+                ]
+              },
+              "ranges": {
+                "minItems": 1,
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "tierNumber": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 20,
+                      "description": "The tier, from 1."
+                    },
+                    "fromValue": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1000,
+                      "description": "The lowest seed or rank the tier takes."
+                    },
+                    "toValue": {
+                      "description": "The highest seed or rank the tier takes. Null: everyone from fromValue on, which only the last tier may be.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 1,
+                      "maximum": 1000
+                    }
+                  },
+                  "required": [
+                    "tierNumber",
+                    "fromValue",
+                    "toValue"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The seeds or ranks one tier takes."
+                },
+                "description": "Each tier's seeds or ranks, by tier number from 1: one per tier, with no gap or overlap, and only the last open-ended."
+              },
+              "code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50,
+                "pattern": "^[A-Z][A-Z0-9_]*$",
+                "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
+                "x-transform": [
+                  "trim"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50,
+                "description": "The root admin's name for the profile, unique among its kind: \"6 tiers of 10\", \"Standard\". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.",
+                "x-transform": [
+                  "trim"
+                ]
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500,
+                "description": "Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).",
+                "x-transform": [
+                  "trim"
+                ]
+              },
+              "sources": {
+                "minItems": 1,
+                "maxItems": 4,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "ODDS",
+                    "SEED",
+                    "RANKING",
+                    "RATING"
+                  ]
+                },
+                "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "sportLeagueCount": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "How many sport leagues name the profile. One any league names can't be deleted."
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "ISO 8601 datetime string."
+              },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "ISO 8601 datetime string."
+              }
+            },
+            "required": [
+              "type",
+              "ranges",
+              "code",
+              "name",
+              "description",
+              "sources",
+              "id",
+              "sportLeagueCount",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "PlatformTierProfileListResponse": {
+        "type": "object",
+        "properties": {
+          "platformTierProfiles": {
+            "type": "array",
+            "items": {
+              "description": "A tier layout each sport league can name: a new event of the league starts with its tiers, and auto-tiering puts the field in order by the profile's sources, then fills the tiers: EQUAL_GROUPS, tierSize in each tier but the last (a field too small to reach the last tier is split evenly); RANGES, each participant in the tier whose range holds their seed or rank.",
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "EQUAL_GROUPS"
+                      ]
+                    },
+                    "tierCount": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 20,
+                      "description": "How many tiers a new event starts with."
+                    },
+                    "tierSize": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 500,
+                      "description": "How many participants auto-tiering puts in each tier before the last."
+                    },
+                    "lastTier": {
+                      "type": "string",
+                      "enum": [
+                        "ALL_REMAINING",
+                        "CAPPED"
+                      ],
+                      "description": "What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable."
+                    },
+                    "lastTierMax": {
+                      "description": "The most the last tier takes when lastTier is CAPPED. Null when it is ALL_REMAINING.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 1,
+                      "maximum": 500
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 50,
+                      "pattern": "^[A-Z][A-Z0-9_]*$",
+                      "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
+                      "x-transform": [
+                        "trim"
+                      ]
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 50,
+                      "description": "The root admin's name for the profile, unique among its kind: \"6 tiers of 10\", \"Standard\". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.",
+                      "x-transform": [
+                        "trim"
+                      ]
+                    },
+                    "description": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500,
+                      "description": "Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).",
+                      "x-transform": [
+                        "trim"
+                      ]
+                    },
+                    "sources": {
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "ODDS",
+                          "SEED",
+                          "RANKING",
+                          "RATING"
+                        ]
+                      },
+                      "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
+                    },
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "sportLeagueCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "How many sport leagues name the profile. One any league names can't be deleted."
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "ISO 8601 datetime string."
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "ISO 8601 datetime string."
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "tierCount",
+                    "tierSize",
+                    "lastTier",
+                    "lastTierMax",
+                    "code",
+                    "name",
+                    "description",
+                    "sources",
+                    "id",
+                    "sportLeagueCount",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "RANGES"
+                      ]
+                    },
+                    "ranges": {
+                      "minItems": 1,
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "tierNumber": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 20,
+                            "description": "The tier, from 1."
+                          },
+                          "fromValue": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000,
+                            "description": "The lowest seed or rank the tier takes."
+                          },
+                          "toValue": {
+                            "description": "The highest seed or rank the tier takes. Null: everyone from fromValue on, which only the last tier may be.",
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 1000
+                          }
+                        },
+                        "required": [
+                          "tierNumber",
+                          "fromValue",
+                          "toValue"
+                        ],
+                        "additionalProperties": false,
+                        "description": "The seeds or ranks one tier takes."
+                      },
+                      "description": "Each tier's seeds or ranks, by tier number from 1: one per tier, with no gap or overlap, and only the last open-ended."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 50,
+                      "pattern": "^[A-Z][A-Z0-9_]*$",
+                      "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
+                      "x-transform": [
+                        "trim"
+                      ]
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 50,
+                      "description": "The root admin's name for the profile, unique among its kind: \"6 tiers of 10\", \"Standard\". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.",
+                      "x-transform": [
+                        "trim"
+                      ]
+                    },
+                    "description": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500,
+                      "description": "Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).",
+                      "x-transform": [
+                        "trim"
+                      ]
+                    },
+                    "sources": {
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "ODDS",
+                          "SEED",
+                          "RANKING",
+                          "RATING"
+                        ]
+                      },
+                      "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
+                    },
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "sportLeagueCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "How many sport leagues name the profile. One any league names can't be deleted."
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "ISO 8601 datetime string."
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "ISO 8601 datetime string."
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "ranges",
+                    "code",
+                    "name",
+                    "description",
+                    "sources",
+                    "id",
+                    "sportLeagueCount",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "description": "Every tier profile, by name."
+          }
+        },
+        "required": [
+          "platformTierProfiles"
+        ],
+        "additionalProperties": false,
+        "description": "Every tier profile."
+      },
+      "PlatformTierProfileResponse": {
+        "type": "object",
+        "properties": {
+          "platformTierProfile": {
+            "description": "A tier layout each sport league can name: a new event of the league starts with its tiers, and auto-tiering puts the field in order by the profile's sources, then fills the tiers: EQUAL_GROUPS, tierSize in each tier but the last (a field too small to reach the last tier is split evenly); RANGES, each participant in the tier whose range holds their seed or rank.",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "EQUAL_GROUPS"
+                    ]
+                  },
+                  "tierCount": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "description": "How many tiers a new event starts with."
+                  },
+                  "tierSize": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 500,
+                    "description": "How many participants auto-tiering puts in each tier before the last."
+                  },
+                  "lastTier": {
+                    "type": "string",
+                    "enum": [
+                      "ALL_REMAINING",
+                      "CAPPED"
+                    ],
+                    "description": "What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable."
+                  },
+                  "lastTierMax": {
+                    "description": "The most the last tier takes when lastTier is CAPPED. Null when it is ALL_REMAINING.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 500
+                  },
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50,
+                    "pattern": "^[A-Z][A-Z0-9_]*$",
+                    "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
+                    "x-transform": [
+                      "trim"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50,
+                    "description": "The root admin's name for the profile, unique among its kind: \"6 tiers of 10\", \"Standard\". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.",
+                    "x-transform": [
+                      "trim"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500,
+                    "description": "Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).",
+                    "x-transform": [
+                      "trim"
+                    ]
+                  },
+                  "sources": {
+                    "minItems": 1,
+                    "maxItems": 4,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ODDS",
+                        "SEED",
+                        "RANKING",
+                        "RATING"
+                      ]
+                    },
+                    "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
+                  },
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "sportLeagueCount": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "How many sport leagues name the profile. One any league names can't be deleted."
+                  },
+                  "createdAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "ISO 8601 datetime string."
+                  },
+                  "updatedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "ISO 8601 datetime string."
+                  }
+                },
+                "required": [
+                  "type",
+                  "tierCount",
+                  "tierSize",
+                  "lastTier",
+                  "lastTierMax",
+                  "code",
+                  "name",
+                  "description",
+                  "sources",
+                  "id",
+                  "sportLeagueCount",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "RANGES"
+                    ]
+                  },
+                  "ranges": {
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "tierNumber": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 20,
+                          "description": "The tier, from 1."
+                        },
+                        "fromValue": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 1000,
+                          "description": "The lowest seed or rank the tier takes."
+                        },
+                        "toValue": {
+                          "description": "The highest seed or rank the tier takes. Null: everyone from fromValue on, which only the last tier may be.",
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 1,
+                          "maximum": 1000
+                        }
+                      },
+                      "required": [
+                        "tierNumber",
+                        "fromValue",
+                        "toValue"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The seeds or ranks one tier takes."
+                    },
+                    "description": "Each tier's seeds or ranks, by tier number from 1: one per tier, with no gap or overlap, and only the last open-ended."
+                  },
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50,
+                    "pattern": "^[A-Z][A-Z0-9_]*$",
+                    "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
+                    "x-transform": [
+                      "trim"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50,
+                    "description": "The root admin's name for the profile, unique among its kind: \"6 tiers of 10\", \"Standard\". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.",
+                    "x-transform": [
+                      "trim"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500,
+                    "description": "Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).",
+                    "x-transform": [
+                      "trim"
+                    ]
+                  },
+                  "sources": {
+                    "minItems": 1,
+                    "maxItems": 4,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ODDS",
+                        "SEED",
+                        "RANKING",
+                        "RATING"
+                      ]
+                    },
+                    "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
+                  },
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "sportLeagueCount": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "How many sport leagues name the profile. One any league names can't be deleted."
+                  },
+                  "createdAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "ISO 8601 datetime string."
+                  },
+                  "updatedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "ISO 8601 datetime string."
+                  }
+                },
+                "required": [
+                  "type",
+                  "ranges",
+                  "code",
+                  "name",
+                  "description",
+                  "sources",
+                  "id",
+                  "sportLeagueCount",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": [
+          "platformTierProfile"
+        ],
+        "additionalProperties": false,
+        "description": "One tier profile."
+      },
+      "PlatformPricingProfileWriteRequest": {
+        "type": "object",
+        "properties": {
+          "salaryCap": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000000,
+            "description": "Whole dollars. The salary cap the prices are a share of, and the cap of every budget contest on the event."
+          },
+          "unit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000000,
+            "description": "Whole dollars. Every price is rounded to a multiple of it. At most the worst golfer's price."
+          },
+          "topSharePercent": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 100,
+            "description": "The best seed's price, as a percentage of the salary cap."
+          },
+          "floorSharePercent": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 100,
+            "description": "The worst seed's price, as a percentage of the salary cap. At most `topSharePercent`."
+          },
+          "steepness": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 10,
+            "description": "How fast prices fall from the top: 1 is a straight line; higher keeps the top few expensive and drops the middle of the field towards the floor."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50,
+            "description": "The root admin's name for the profile, unique among its kind: \"6 tiers of 10\", \"Standard\". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.",
+            "x-transform": [
+              "trim"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50,
+            "pattern": "^[A-Z][A-Z0-9_]*$",
+            "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
+            "x-transform": [
+              "trim"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).",
+            "x-transform": [
+              "trim"
+            ]
+          },
+          "sources": {
+            "minItems": 1,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "ODDS",
+                "SEED",
+                "RANKING",
+                "RATING"
+              ]
+            },
+            "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
+          }
+        },
+        "required": [
+          "salaryCap",
+          "unit",
+          "topSharePercent",
+          "floorSharePercent",
+          "steepness",
+          "name",
+          "code",
+          "description",
+          "sources"
+        ],
+        "additionalProperties": false,
+        "description": "A pricing profile's code, name, description, sources and values, the whole of it. 422 PLATFORM_PRICING_PROFILE_INVALID when the values contradict each other."
+      },
+      "PlatformPricingProfileDto": {
+        "type": "object",
+        "properties": {
+          "salaryCap": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000000,
+            "description": "Whole dollars. The salary cap the prices are a share of, and the cap of every budget contest on the event."
+          },
+          "unit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000000,
+            "description": "Whole dollars. Every price is rounded to a multiple of it. At most the worst golfer's price."
+          },
+          "topSharePercent": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 100,
+            "description": "The best seed's price, as a percentage of the salary cap."
+          },
+          "floorSharePercent": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 100,
+            "description": "The worst seed's price, as a percentage of the salary cap. At most `topSharePercent`."
+          },
+          "steepness": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 10,
+            "description": "How fast prices fall from the top: 1 is a straight line; higher keeps the top few expensive and drops the middle of the field towards the floor."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50,
+            "description": "The root admin's name for the profile, unique among its kind: \"6 tiers of 10\", \"Standard\". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.",
+            "x-transform": [
+              "trim"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50,
+            "pattern": "^[A-Z][A-Z0-9_]*$",
+            "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
+            "x-transform": [
+              "trim"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).",
+            "x-transform": [
+              "trim"
+            ]
+          },
+          "sources": {
+            "minItems": 1,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "ODDS",
+                "SEED",
+                "RANKING",
+                "RATING"
+              ]
+            },
+            "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sportLeagueCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "How many sport leagues name the profile. One any league names can't be deleted."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 datetime string."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 datetime string."
+          }
+        },
+        "required": [
+          "salaryCap",
+          "unit",
+          "topSharePercent",
+          "floorSharePercent",
+          "steepness",
+          "name",
+          "code",
+          "description",
+          "sources",
+          "id",
+          "sportLeagueCount",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false,
+        "description": "A set of budget pricing values each sport league can name: a synced field of the league never priced before is put in order by its sources and priced with its values, and the price dialog offers them."
+      },
+      "PlatformPricingProfileListResponse": {
+        "type": "object",
+        "properties": {
+          "platformPricingProfiles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "salaryCap": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000000,
+                  "description": "Whole dollars. The salary cap the prices are a share of, and the cap of every budget contest on the event."
+                },
+                "unit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000000,
+                  "description": "Whole dollars. Every price is rounded to a multiple of it. At most the worst golfer's price."
+                },
+                "topSharePercent": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 100,
+                  "description": "The best seed's price, as a percentage of the salary cap."
+                },
+                "floorSharePercent": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 100,
+                  "description": "The worst seed's price, as a percentage of the salary cap. At most `topSharePercent`."
+                },
+                "steepness": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 10,
+                  "description": "How fast prices fall from the top: 1 is a straight line; higher keeps the top few expensive and drops the middle of the field towards the floor."
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 50,
+                  "description": "The root admin's name for the profile, unique among its kind: \"6 tiers of 10\", \"Standard\". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.",
+                  "x-transform": [
+                    "trim"
+                  ]
+                },
+                "code": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 50,
+                  "pattern": "^[A-Z][A-Z0-9_]*$",
+                  "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
+                  "x-transform": [
+                    "trim"
+                  ]
+                },
+                "description": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500,
+                  "description": "Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).",
+                  "x-transform": [
+                    "trim"
+                  ]
+                },
+                "sources": {
+                  "minItems": 1,
+                  "maxItems": 4,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "ODDS",
+                      "SEED",
+                      "RANKING",
+                      "RATING"
+                    ]
+                  },
+                  "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "sportLeagueCount": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "How many sport leagues name the profile. One any league names can't be deleted."
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "ISO 8601 datetime string."
+                },
+                "updatedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "ISO 8601 datetime string."
+                }
+              },
+              "required": [
+                "salaryCap",
+                "unit",
+                "topSharePercent",
+                "floorSharePercent",
+                "steepness",
+                "name",
+                "code",
+                "description",
+                "sources",
+                "id",
+                "sportLeagueCount",
+                "createdAt",
+                "updatedAt"
+              ],
+              "additionalProperties": false,
+              "description": "A set of budget pricing values each sport league can name: a synced field of the league never priced before is put in order by its sources and priced with its values, and the price dialog offers them."
+            },
+            "description": "Every pricing profile, by name."
+          }
+        },
+        "required": [
+          "platformPricingProfiles"
+        ],
+        "additionalProperties": false,
+        "description": "Every pricing profile."
+      },
+      "PlatformPricingProfileResponse": {
+        "type": "object",
+        "properties": {
+          "platformPricingProfile": {
+            "type": "object",
+            "properties": {
+              "salaryCap": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000000,
+                "description": "Whole dollars. The salary cap the prices are a share of, and the cap of every budget contest on the event."
+              },
+              "unit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000000,
+                "description": "Whole dollars. Every price is rounded to a multiple of it. At most the worst golfer's price."
+              },
+              "topSharePercent": {
+                "type": "number",
+                "minimum": 0.1,
+                "maximum": 100,
+                "description": "The best seed's price, as a percentage of the salary cap."
+              },
+              "floorSharePercent": {
+                "type": "number",
+                "minimum": 0.1,
+                "maximum": 100,
+                "description": "The worst seed's price, as a percentage of the salary cap. At most `topSharePercent`."
+              },
+              "steepness": {
+                "type": "number",
+                "minimum": 0.1,
+                "maximum": 10,
+                "description": "How fast prices fall from the top: 1 is a straight line; higher keeps the top few expensive and drops the middle of the field towards the floor."
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50,
+                "description": "The root admin's name for the profile, unique among its kind: \"6 tiers of 10\", \"Standard\". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.",
+                "x-transform": [
+                  "trim"
+                ]
+              },
+              "code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50,
+                "pattern": "^[A-Z][A-Z0-9_]*$",
+                "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
+                "x-transform": [
+                  "trim"
+                ]
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500,
+                "description": "Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).",
+                "x-transform": [
+                  "trim"
+                ]
+              },
+              "sources": {
+                "minItems": 1,
+                "maxItems": 4,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "ODDS",
+                    "SEED",
+                    "RANKING",
+                    "RATING"
+                  ]
+                },
+                "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "sportLeagueCount": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "How many sport leagues name the profile. One any league names can't be deleted."
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "ISO 8601 datetime string."
+              },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "ISO 8601 datetime string."
+              }
+            },
+            "required": [
+              "salaryCap",
+              "unit",
+              "topSharePercent",
+              "floorSharePercent",
+              "steepness",
+              "name",
+              "code",
+              "description",
+              "sources",
+              "id",
+              "sportLeagueCount",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": false,
+            "description": "A set of budget pricing values each sport league can name: a synced field of the league never priced before is put in order by its sources and priced with its values, and the price dialog offers them."
+          }
+        },
+        "required": [
+          "platformPricingProfile"
+        ],
+        "additionalProperties": false,
+        "description": "One pricing profile."
+      },
+      "BudgetPricingProfile": {
+        "type": "object",
+        "properties": {
+          "salaryCap": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000000,
+            "description": "Whole dollars. The salary cap the prices are a share of, and the cap of every budget contest on the event."
+          },
+          "unit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000000,
+            "description": "Whole dollars. Every price is rounded to a multiple of it. At most the worst golfer's price."
+          },
+          "topSharePercent": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 100,
+            "description": "The best seed's price, as a percentage of the salary cap."
+          },
+          "floorSharePercent": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 100,
+            "description": "The worst seed's price, as a percentage of the salary cap. At most `topSharePercent`."
+          },
+          "steepness": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 10,
+            "description": "How fast prices fall from the top: 1 is a straight line; higher keeps the top few expensive and drops the middle of the field towards the floor."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50,
+            "description": "The profile's name, such as \"Standard\".",
+            "x-transform": [
+              "trim"
+            ]
+          }
+        },
+        "required": [
+          "salaryCap",
+          "unit",
+          "topSharePercent",
+          "floorSharePercent",
+          "steepness",
+          "name"
+        ],
+        "additionalProperties": false,
+        "description": "A named set of budget pricing values."
+      },
+      "PlatformScoringProfileWeightDto": {
+        "type": "object",
+        "properties": {
+          "stat": {
+            "type": "string",
+            "enum": [
+              "PASSING_TOUCHDOWNS",
+              "RUSHING_TOUCHDOWNS",
+              "RECEIVING_TOUCHDOWNS",
+              "RECEPTIONS",
+              "PASSING_YARDS",
+              "RUSHING_YARDS",
+              "RECEIVING_YARDS",
+              "POINTS",
+              "REBOUNDS",
+              "ASSISTS",
+              "GOALS",
+              "SHOTS_ON_GOAL",
+              "SHOTS_ON_TARGET",
+              "TOTAL_BASES",
+              "RUNS",
+              "RUNS_BATTED_IN",
+              "WALKS",
+              "STOLEN_BASES"
+            ],
+            "description": "The stat counted."
+          },
+          "points": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Points earned for every perUnits of the stat."
+          },
+          "perUnits": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "How many of the stat earn the points: 1 for \"per touchdown\", 10 for \"per 10 yards\"."
+          }
+        },
+        "required": [
+          "stat",
+          "points",
+          "perUnits"
+        ],
+        "additionalProperties": false,
+        "description": "One stat a scoring profile counts."
+      },
+      "PlatformScoringProfileDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50,
+            "pattern": "^[A-Z][A-Z0-9_]*$",
+            "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
+            "x-transform": [
+              "trim"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "description": "Plain English for agents and root admins: what the composite counts. Commissioners and members read the display strings keyed by the code (scoringProfile.<CODE>.name, .description, .help)."
+          },
+          "weights": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "stat": {
+                  "type": "string",
+                  "enum": [
+                    "PASSING_TOUCHDOWNS",
+                    "RUSHING_TOUCHDOWNS",
+                    "RECEIVING_TOUCHDOWNS",
+                    "RECEPTIONS",
+                    "PASSING_YARDS",
+                    "RUSHING_YARDS",
+                    "RECEIVING_YARDS",
+                    "POINTS",
+                    "REBOUNDS",
+                    "ASSISTS",
+                    "GOALS",
+                    "SHOTS_ON_GOAL",
+                    "SHOTS_ON_TARGET",
+                    "TOTAL_BASES",
+                    "RUNS",
+                    "RUNS_BATTED_IN",
+                    "WALKS",
+                    "STOLEN_BASES"
+                  ],
+                  "description": "The stat counted."
+                },
+                "points": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Points earned for every perUnits of the stat."
+                },
+                "perUnits": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "How many of the stat earn the points: 1 for \"per touchdown\", 10 for \"per 10 yards\"."
+                }
+              },
+              "required": [
+                "stat",
+                "points",
+                "perUnits"
+              ],
+              "additionalProperties": false,
+              "description": "One stat a scoring profile counts."
+            },
+            "description": "The stats it counts, in the order a box score lists them. A player's Game scores the sum over them, rounded down to a whole number."
+          },
+          "sportLeagueCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "How many sport leagues score their players by it."
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "description",
+          "weights",
+          "sportLeagueCount"
+        ],
+        "additionalProperties": false,
+        "description": "A composite: how a player's Game is scored from their box score. Seeded by migration and never edited in the app; each sport league names one, or none."
+      },
+      "PlatformScoringProfileListResponse": {
+        "type": "object",
+        "properties": {
+          "platformScoringProfiles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "code": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 50,
+                  "pattern": "^[A-Z][A-Z0-9_]*$",
+                  "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
+                  "x-transform": [
+                    "trim"
+                  ]
+                },
+                "description": {
+                  "type": "string",
+                  "description": "Plain English for agents and root admins: what the composite counts. Commissioners and members read the display strings keyed by the code (scoringProfile.<CODE>.name, .description, .help)."
+                },
+                "weights": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "stat": {
+                        "type": "string",
+                        "enum": [
+                          "PASSING_TOUCHDOWNS",
+                          "RUSHING_TOUCHDOWNS",
+                          "RECEIVING_TOUCHDOWNS",
+                          "RECEPTIONS",
+                          "PASSING_YARDS",
+                          "RUSHING_YARDS",
+                          "RECEIVING_YARDS",
+                          "POINTS",
+                          "REBOUNDS",
+                          "ASSISTS",
+                          "GOALS",
+                          "SHOTS_ON_GOAL",
+                          "SHOTS_ON_TARGET",
+                          "TOTAL_BASES",
+                          "RUNS",
+                          "RUNS_BATTED_IN",
+                          "WALKS",
+                          "STOLEN_BASES"
+                        ],
+                        "description": "The stat counted."
+                      },
+                      "points": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Points earned for every perUnits of the stat."
+                      },
+                      "perUnits": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "description": "How many of the stat earn the points: 1 for \"per touchdown\", 10 for \"per 10 yards\"."
+                      }
+                    },
+                    "required": [
+                      "stat",
+                      "points",
+                      "perUnits"
+                    ],
+                    "additionalProperties": false,
+                    "description": "One stat a scoring profile counts."
+                  },
+                  "description": "The stats it counts, in the order a box score lists them. A player's Game scores the sum over them, rounded down to a whole number."
+                },
+                "sportLeagueCount": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "How many sport leagues score their players by it."
+                }
+              },
+              "required": [
+                "id",
+                "code",
+                "description",
+                "weights",
+                "sportLeagueCount"
+              ],
+              "additionalProperties": false,
+              "description": "A composite: how a player's Game is scored from their box score. Seeded by migration and never edited in the app; each sport league names one, or none."
+            },
+            "description": "Every scoring profile, by code."
+          }
+        },
+        "required": [
+          "platformScoringProfiles"
+        ],
+        "additionalProperties": false,
+        "description": "Every scoring profile."
+      },
+      "PlatformRatingProfileDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50,
+            "pattern": "^[A-Z][A-Z0-9_]*$",
+            "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
+            "x-transform": [
+              "trim"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "description": "Plain English for agents and root admins: what the profile counts. Screens read the display strings keyed by the code (ratingProfile.<CODE>.name)."
+          },
+          "gamesCounted": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "How many of the team's latest completed Games a rating looks at, across Seasons, test slots skipped."
+          },
+          "lowestDropped": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 19,
+            "description": "How many of the lowest values in that window are dropped before averaging; fewer than gamesCounted."
+          },
+          "baselineFillPercent": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "When the team has played fewer than gamesCounted Games, each missing Game counts as this percent of the position's baseline rating."
+          },
+          "sportLeagueCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "How many sport leagues rate their players by it."
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "description",
+          "gamesCounted",
+          "lowestDropped",
+          "baselineFillPercent",
+          "sportLeagueCount"
+        ],
+        "additionalProperties": false,
+        "description": "How a player is rated (#2028): the average of their scores in their team's latest completed Games, the lowest dropped, a short history filled with the position's baseline. Seeded by migration and never edited (#2364). Each sport league names one, or none."
+      },
+      "PlatformRatingProfileListResponse": {
+        "type": "object",
+        "properties": {
+          "platformRatingProfiles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "code": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 50,
+                  "pattern": "^[A-Z][A-Z0-9_]*$",
+                  "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
+                  "x-transform": [
+                    "trim"
+                  ]
+                },
+                "description": {
+                  "type": "string",
+                  "description": "Plain English for agents and root admins: what the profile counts. Screens read the display strings keyed by the code (ratingProfile.<CODE>.name)."
+                },
+                "gamesCounted": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 20,
+                  "description": "How many of the team's latest completed Games a rating looks at, across Seasons, test slots skipped."
+                },
+                "lowestDropped": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 19,
+                  "description": "How many of the lowest values in that window are dropped before averaging; fewer than gamesCounted."
+                },
+                "baselineFillPercent": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100,
+                  "description": "When the team has played fewer than gamesCounted Games, each missing Game counts as this percent of the position's baseline rating."
+                },
+                "sportLeagueCount": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "How many sport leagues rate their players by it."
+                }
+              },
+              "required": [
+                "id",
+                "code",
+                "description",
+                "gamesCounted",
+                "lowestDropped",
+                "baselineFillPercent",
+                "sportLeagueCount"
+              ],
+              "additionalProperties": false,
+              "description": "How a player is rated (#2028): the average of their scores in their team's latest completed Games, the lowest dropped, a short history filled with the position's baseline. Seeded by migration and never edited (#2364). Each sport league names one, or none."
+            },
+            "description": "Every rating profile, by code."
+          }
+        },
+        "required": [
+          "platformRatingProfiles"
+        ],
+        "additionalProperties": false,
+        "description": "Every rating profile."
+      },
       "EventPageNextSlotDto": {
         "type": "object",
         "properties": {
@@ -70887,6 +72749,73 @@
         ],
         "additionalProperties": false,
         "description": "The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest."
+      },
+      "EventPageOfferScoringProfileDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The scoring profile's code. Its screen words are the display strings keyed by it (scoringProfile.<CODE>.name, .description)."
+          },
+          "weights": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "stat": {
+                  "type": "string",
+                  "enum": [
+                    "PASSING_TOUCHDOWNS",
+                    "RUSHING_TOUCHDOWNS",
+                    "RECEIVING_TOUCHDOWNS",
+                    "RECEPTIONS",
+                    "PASSING_YARDS",
+                    "RUSHING_YARDS",
+                    "RECEIVING_YARDS",
+                    "POINTS",
+                    "REBOUNDS",
+                    "ASSISTS",
+                    "GOALS",
+                    "SHOTS_ON_GOAL",
+                    "SHOTS_ON_TARGET",
+                    "TOTAL_BASES",
+                    "RUNS",
+                    "RUNS_BATTED_IN",
+                    "WALKS",
+                    "STOLEN_BASES"
+                  ],
+                  "description": "The stat counted."
+                },
+                "points": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Points earned for every perUnits of the stat."
+                },
+                "perUnits": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "How many of the stat earn the points: 1 for \"per touchdown\", 10 for \"per 10 yards\"."
+                }
+              },
+              "required": [
+                "stat",
+                "points",
+                "perUnits"
+              ],
+              "additionalProperties": false,
+              "description": "One stat a scoring profile counts."
+            },
+            "description": "The stats it counts, in the profile's own order (the order a box score lists them). Show them in this order; never sort or filter them."
+          }
+        },
+        "required": [
+          "code",
+          "weights"
+        ],
+        "additionalProperties": false,
+        "description": "The composite an offer's contests score players by: the page's sport league's scoring profile, which a contest made now copies (#2507)."
       },
       "EventPageOfferDto": {
         "type": "object",
@@ -71942,6 +73871,81 @@
             ],
             "additionalProperties": false,
             "description": "The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest."
+          },
+          "closesAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given."
+          },
+          "scoringProfile": {
+            "description": "For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": "The scoring profile's code. Its screen words are the display strings keyed by it (scoringProfile.<CODE>.name, .description)."
+              },
+              "weights": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "stat": {
+                      "type": "string",
+                      "enum": [
+                        "PASSING_TOUCHDOWNS",
+                        "RUSHING_TOUCHDOWNS",
+                        "RECEIVING_TOUCHDOWNS",
+                        "RECEPTIONS",
+                        "PASSING_YARDS",
+                        "RUSHING_YARDS",
+                        "RECEIVING_YARDS",
+                        "POINTS",
+                        "REBOUNDS",
+                        "ASSISTS",
+                        "GOALS",
+                        "SHOTS_ON_GOAL",
+                        "SHOTS_ON_TARGET",
+                        "TOTAL_BASES",
+                        "RUNS",
+                        "RUNS_BATTED_IN",
+                        "WALKS",
+                        "STOLEN_BASES"
+                      ],
+                      "description": "The stat counted."
+                    },
+                    "points": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Points earned for every perUnits of the stat."
+                    },
+                    "perUnits": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991,
+                      "description": "How many of the stat earn the points: 1 for \"per touchdown\", 10 for \"per 10 yards\"."
+                    }
+                  },
+                  "required": [
+                    "stat",
+                    "points",
+                    "perUnits"
+                  ],
+                  "additionalProperties": false,
+                  "description": "One stat a scoring profile counts."
+                },
+                "description": "The stats it counts, in the profile's own order (the order a box score lists them). Show them in this order; never sort or filter them."
+              }
+            },
+            "required": [
+              "code",
+              "weights"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -71951,7 +73955,9 @@
           "isPrimary",
           "state",
           "waitingFor",
-          "nextSlot"
+          "nextSlot",
+          "closesAt",
+          "scoringProfile"
         ],
         "additionalProperties": false,
         "description": "One way to play on an event page: a contest setup on the page's slot definition, with its next Season slot. An offer with no Season slot left that can still take the contest is left out."
@@ -73141,6 +75147,81 @@
                   ],
                   "additionalProperties": false,
                   "description": "The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest."
+                },
+                "closesAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given."
+                },
+                "scoringProfile": {
+                  "description": "For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The scoring profile's code. Its screen words are the display strings keyed by it (scoringProfile.<CODE>.name, .description)."
+                    },
+                    "weights": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "stat": {
+                            "type": "string",
+                            "enum": [
+                              "PASSING_TOUCHDOWNS",
+                              "RUSHING_TOUCHDOWNS",
+                              "RECEIVING_TOUCHDOWNS",
+                              "RECEPTIONS",
+                              "PASSING_YARDS",
+                              "RUSHING_YARDS",
+                              "RECEIVING_YARDS",
+                              "POINTS",
+                              "REBOUNDS",
+                              "ASSISTS",
+                              "GOALS",
+                              "SHOTS_ON_GOAL",
+                              "SHOTS_ON_TARGET",
+                              "TOTAL_BASES",
+                              "RUNS",
+                              "RUNS_BATTED_IN",
+                              "WALKS",
+                              "STOLEN_BASES"
+                            ],
+                            "description": "The stat counted."
+                          },
+                          "points": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Points earned for every perUnits of the stat."
+                          },
+                          "perUnits": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "description": "How many of the stat earn the points: 1 for \"per touchdown\", 10 for \"per 10 yards\"."
+                          }
+                        },
+                        "required": [
+                          "stat",
+                          "points",
+                          "perUnits"
+                        ],
+                        "additionalProperties": false,
+                        "description": "One stat a scoring profile counts."
+                      },
+                      "description": "The stats it counts, in the profile's own order (the order a box score lists them). Show them in this order; never sort or filter them."
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "weights"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -73150,7 +75231,9 @@
                 "isPrimary",
                 "state",
                 "waitingFor",
-                "nextSlot"
+                "nextSlot",
+                "closesAt",
+                "scoringProfile"
               ],
               "additionalProperties": false,
               "description": "One way to play on an event page: a contest setup on the page's slot definition, with its next Season slot. An offer with no Season slot left that can still take the contest is left out."
@@ -74365,6 +76448,81 @@
                       ],
                       "additionalProperties": false,
                       "description": "The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest."
+                    },
+                    "closesAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given."
+                    },
+                    "scoringProfile": {
+                      "description": "For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "description": "The scoring profile's code. Its screen words are the display strings keyed by it (scoringProfile.<CODE>.name, .description)."
+                        },
+                        "weights": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "stat": {
+                                "type": "string",
+                                "enum": [
+                                  "PASSING_TOUCHDOWNS",
+                                  "RUSHING_TOUCHDOWNS",
+                                  "RECEIVING_TOUCHDOWNS",
+                                  "RECEPTIONS",
+                                  "PASSING_YARDS",
+                                  "RUSHING_YARDS",
+                                  "RECEIVING_YARDS",
+                                  "POINTS",
+                                  "REBOUNDS",
+                                  "ASSISTS",
+                                  "GOALS",
+                                  "SHOTS_ON_GOAL",
+                                  "SHOTS_ON_TARGET",
+                                  "TOTAL_BASES",
+                                  "RUNS",
+                                  "RUNS_BATTED_IN",
+                                  "WALKS",
+                                  "STOLEN_BASES"
+                                ],
+                                "description": "The stat counted."
+                              },
+                              "points": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "description": "Points earned for every perUnits of the stat."
+                              },
+                              "perUnits": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991,
+                                "description": "How many of the stat earn the points: 1 for \"per touchdown\", 10 for \"per 10 yards\"."
+                              }
+                            },
+                            "required": [
+                              "stat",
+                              "points",
+                              "perUnits"
+                            ],
+                            "additionalProperties": false,
+                            "description": "One stat a scoring profile counts."
+                          },
+                          "description": "The stats it counts, in the profile's own order (the order a box score lists them). Show them in this order; never sort or filter them."
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "weights"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -74374,7 +76532,9 @@
                     "isPrimary",
                     "state",
                     "waitingFor",
-                    "nextSlot"
+                    "nextSlot",
+                    "closesAt",
+                    "scoringProfile"
                   ],
                   "additionalProperties": false,
                   "description": "One way to play on an event page: a contest setup on the page's slot definition, with its next Season slot. An offer with no Season slot left that can still take the contest is left out."
@@ -74429,8 +76589,22 @@
             ]
           },
           "upcoming": {
-            "description": "true: only the pages with a slot coming, the one their primary offer shows, soonest first (#1202). Omitted or false: every active page, by sport then display order.",
+            "description": "true: only the pages with a slot coming, the one their primary offer shows (with `contestType`, their soonest offer of that type), soonest first (#1202). Omitted or false: every active page, by sport then display order.",
             "type": "boolean"
+          },
+          "contestType": {
+            "description": "Only offers of this contest type, and only the pages left with one (#2507): the Clutch Card page's calendar asks for CLUTCH_CARD. Omitted: every offer.",
+            "type": "string",
+            "enum": [
+              "TIERED",
+              "BUDGET_PICK",
+              "RANDOM_DRAW",
+              "PICK_EM",
+              "BRACKET",
+              "SURVIVOR",
+              "SQUARES",
+              "CLUTCH_CARD"
+            ]
           }
         },
         "additionalProperties": false,
@@ -75626,6 +77800,81 @@
                         ],
                         "additionalProperties": false,
                         "description": "The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest."
+                      },
+                      "closesAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given."
+                      },
+                      "scoringProfile": {
+                        "description": "For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup.",
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "description": "The scoring profile's code. Its screen words are the display strings keyed by it (scoringProfile.<CODE>.name, .description)."
+                          },
+                          "weights": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "stat": {
+                                  "type": "string",
+                                  "enum": [
+                                    "PASSING_TOUCHDOWNS",
+                                    "RUSHING_TOUCHDOWNS",
+                                    "RECEIVING_TOUCHDOWNS",
+                                    "RECEPTIONS",
+                                    "PASSING_YARDS",
+                                    "RUSHING_YARDS",
+                                    "RECEIVING_YARDS",
+                                    "POINTS",
+                                    "REBOUNDS",
+                                    "ASSISTS",
+                                    "GOALS",
+                                    "SHOTS_ON_GOAL",
+                                    "SHOTS_ON_TARGET",
+                                    "TOTAL_BASES",
+                                    "RUNS",
+                                    "RUNS_BATTED_IN",
+                                    "WALKS",
+                                    "STOLEN_BASES"
+                                  ],
+                                  "description": "The stat counted."
+                                },
+                                "points": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Points earned for every perUnits of the stat."
+                                },
+                                "perUnits": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many of the stat earn the points: 1 for \"per touchdown\", 10 for \"per 10 yards\"."
+                                }
+                              },
+                              "required": [
+                                "stat",
+                                "points",
+                                "perUnits"
+                              ],
+                              "additionalProperties": false,
+                              "description": "One stat a scoring profile counts."
+                            },
+                            "description": "The stats it counts, in the profile's own order (the order a box score lists them). Show them in this order; never sort or filter them."
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "weights"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
@@ -75635,7 +77884,9 @@
                       "isPrimary",
                       "state",
                       "waitingFor",
-                      "nextSlot"
+                      "nextSlot",
+                      "closesAt",
+                      "scoringProfile"
                     ],
                     "additionalProperties": false,
                     "description": "One way to play on an event page: a contest setup on the page's slot definition, with its next Season slot. An offer with no Season slot left that can still take the contest is left out."
@@ -88071,1868 +90322,6 @@
         ],
         "additionalProperties": false,
         "description": "Every user on the platform, for the Customers › Users grid."
-      },
-      "PlatformTierProfileWriteRequest": {
-        "description": "A tier profile's code, name, description, sources and layout, the whole of it. 422 PLATFORM_TIER_PROFILE_INVALID when the layout can't be used: on EQUAL_GROUPS, lastTierMax set other than exactly when lastTier is CAPPED; on RANGES, ranges out of tier order, with a gap or an overlap, open before the last tier, or ordered by ODDS first.",
-        "anyOf": [
-          {
-            "type": "object",
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "EQUAL_GROUPS"
-                ]
-              },
-              "tierCount": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 20,
-                "description": "How many tiers a new event starts with."
-              },
-              "tierSize": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 500,
-                "description": "How many participants auto-tiering puts in each tier before the last."
-              },
-              "lastTier": {
-                "type": "string",
-                "enum": [
-                  "ALL_REMAINING",
-                  "CAPPED"
-                ],
-                "description": "What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable."
-              },
-              "lastTierMax": {
-                "description": "The most the last tier takes when lastTier is CAPPED. Null when it is ALL_REMAINING.",
-                "type": [
-                  "integer",
-                  "null"
-                ],
-                "minimum": 1,
-                "maximum": 500
-              },
-              "code": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 50,
-                "pattern": "^[A-Z][A-Z0-9_]*$",
-                "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
-                "x-transform": [
-                  "trim"
-                ]
-              },
-              "name": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 50,
-                "description": "The root admin's name for the profile, unique among its kind: \"6 tiers of 10\", \"Standard\". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.",
-                "x-transform": [
-                  "trim"
-                ]
-              },
-              "description": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 500,
-                "description": "Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).",
-                "x-transform": [
-                  "trim"
-                ]
-              },
-              "sources": {
-                "minItems": 1,
-                "maxItems": 4,
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "ODDS",
-                    "SEED",
-                    "RANKING",
-                    "RATING"
-                  ]
-                },
-                "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
-              }
-            },
-            "required": [
-              "type",
-              "tierCount",
-              "tierSize",
-              "lastTier",
-              "lastTierMax",
-              "code",
-              "name",
-              "description",
-              "sources"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "RANGES"
-                ]
-              },
-              "ranges": {
-                "minItems": 1,
-                "maxItems": 20,
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "tierNumber": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 20,
-                      "description": "The tier, from 1."
-                    },
-                    "fromValue": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 1000,
-                      "description": "The lowest seed or rank the tier takes."
-                    },
-                    "toValue": {
-                      "description": "The highest seed or rank the tier takes. Null: everyone from fromValue on, which only the last tier may be.",
-                      "type": [
-                        "integer",
-                        "null"
-                      ],
-                      "minimum": 1,
-                      "maximum": 1000
-                    }
-                  },
-                  "required": [
-                    "tierNumber",
-                    "fromValue",
-                    "toValue"
-                  ],
-                  "additionalProperties": false,
-                  "description": "The seeds or ranks one tier takes."
-                },
-                "description": "Each tier's seeds or ranks, by tier number from 1: one per tier, with no gap or overlap, and only the last open-ended."
-              },
-              "code": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 50,
-                "pattern": "^[A-Z][A-Z0-9_]*$",
-                "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
-                "x-transform": [
-                  "trim"
-                ]
-              },
-              "name": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 50,
-                "description": "The root admin's name for the profile, unique among its kind: \"6 tiers of 10\", \"Standard\". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.",
-                "x-transform": [
-                  "trim"
-                ]
-              },
-              "description": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 500,
-                "description": "Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).",
-                "x-transform": [
-                  "trim"
-                ]
-              },
-              "sources": {
-                "minItems": 1,
-                "maxItems": 4,
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "ODDS",
-                    "SEED",
-                    "RANKING",
-                    "RATING"
-                  ]
-                },
-                "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
-              }
-            },
-            "required": [
-              "type",
-              "ranges",
-              "code",
-              "name",
-              "description",
-              "sources"
-            ],
-            "additionalProperties": false
-          }
-        ]
-      },
-      "PlatformTierProfileDto": {
-        "description": "A tier layout each sport league can name: a new event of the league starts with its tiers, and auto-tiering puts the field in order by the profile's sources, then fills the tiers: EQUAL_GROUPS, tierSize in each tier but the last (a field too small to reach the last tier is split evenly); RANGES, each participant in the tier whose range holds their seed or rank.",
-        "anyOf": [
-          {
-            "type": "object",
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "EQUAL_GROUPS"
-                ]
-              },
-              "tierCount": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 20,
-                "description": "How many tiers a new event starts with."
-              },
-              "tierSize": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 500,
-                "description": "How many participants auto-tiering puts in each tier before the last."
-              },
-              "lastTier": {
-                "type": "string",
-                "enum": [
-                  "ALL_REMAINING",
-                  "CAPPED"
-                ],
-                "description": "What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable."
-              },
-              "lastTierMax": {
-                "description": "The most the last tier takes when lastTier is CAPPED. Null when it is ALL_REMAINING.",
-                "type": [
-                  "integer",
-                  "null"
-                ],
-                "minimum": 1,
-                "maximum": 500
-              },
-              "code": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 50,
-                "pattern": "^[A-Z][A-Z0-9_]*$",
-                "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
-                "x-transform": [
-                  "trim"
-                ]
-              },
-              "name": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 50,
-                "description": "The root admin's name for the profile, unique among its kind: \"6 tiers of 10\", \"Standard\". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.",
-                "x-transform": [
-                  "trim"
-                ]
-              },
-              "description": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 500,
-                "description": "Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).",
-                "x-transform": [
-                  "trim"
-                ]
-              },
-              "sources": {
-                "minItems": 1,
-                "maxItems": 4,
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "ODDS",
-                    "SEED",
-                    "RANKING",
-                    "RATING"
-                  ]
-                },
-                "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
-              },
-              "id": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "sportLeagueCount": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991,
-                "description": "How many sport leagues name the profile. One any league names can't be deleted."
-              },
-              "createdAt": {
-                "type": "string",
-                "format": "date-time",
-                "description": "ISO 8601 datetime string."
-              },
-              "updatedAt": {
-                "type": "string",
-                "format": "date-time",
-                "description": "ISO 8601 datetime string."
-              }
-            },
-            "required": [
-              "type",
-              "tierCount",
-              "tierSize",
-              "lastTier",
-              "lastTierMax",
-              "code",
-              "name",
-              "description",
-              "sources",
-              "id",
-              "sportLeagueCount",
-              "createdAt",
-              "updatedAt"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "RANGES"
-                ]
-              },
-              "ranges": {
-                "minItems": 1,
-                "maxItems": 20,
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "tierNumber": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 20,
-                      "description": "The tier, from 1."
-                    },
-                    "fromValue": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 1000,
-                      "description": "The lowest seed or rank the tier takes."
-                    },
-                    "toValue": {
-                      "description": "The highest seed or rank the tier takes. Null: everyone from fromValue on, which only the last tier may be.",
-                      "type": [
-                        "integer",
-                        "null"
-                      ],
-                      "minimum": 1,
-                      "maximum": 1000
-                    }
-                  },
-                  "required": [
-                    "tierNumber",
-                    "fromValue",
-                    "toValue"
-                  ],
-                  "additionalProperties": false,
-                  "description": "The seeds or ranks one tier takes."
-                },
-                "description": "Each tier's seeds or ranks, by tier number from 1: one per tier, with no gap or overlap, and only the last open-ended."
-              },
-              "code": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 50,
-                "pattern": "^[A-Z][A-Z0-9_]*$",
-                "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
-                "x-transform": [
-                  "trim"
-                ]
-              },
-              "name": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 50,
-                "description": "The root admin's name for the profile, unique among its kind: \"6 tiers of 10\", \"Standard\". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.",
-                "x-transform": [
-                  "trim"
-                ]
-              },
-              "description": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 500,
-                "description": "Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).",
-                "x-transform": [
-                  "trim"
-                ]
-              },
-              "sources": {
-                "minItems": 1,
-                "maxItems": 4,
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "ODDS",
-                    "SEED",
-                    "RANKING",
-                    "RATING"
-                  ]
-                },
-                "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
-              },
-              "id": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "sportLeagueCount": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991,
-                "description": "How many sport leagues name the profile. One any league names can't be deleted."
-              },
-              "createdAt": {
-                "type": "string",
-                "format": "date-time",
-                "description": "ISO 8601 datetime string."
-              },
-              "updatedAt": {
-                "type": "string",
-                "format": "date-time",
-                "description": "ISO 8601 datetime string."
-              }
-            },
-            "required": [
-              "type",
-              "ranges",
-              "code",
-              "name",
-              "description",
-              "sources",
-              "id",
-              "sportLeagueCount",
-              "createdAt",
-              "updatedAt"
-            ],
-            "additionalProperties": false
-          }
-        ]
-      },
-      "PlatformTierProfileListResponse": {
-        "type": "object",
-        "properties": {
-          "platformTierProfiles": {
-            "type": "array",
-            "items": {
-              "description": "A tier layout each sport league can name: a new event of the league starts with its tiers, and auto-tiering puts the field in order by the profile's sources, then fills the tiers: EQUAL_GROUPS, tierSize in each tier but the last (a field too small to reach the last tier is split evenly); RANGES, each participant in the tier whose range holds their seed or rank.",
-              "anyOf": [
-                {
-                  "type": "object",
-                  "properties": {
-                    "type": {
-                      "type": "string",
-                      "enum": [
-                        "EQUAL_GROUPS"
-                      ]
-                    },
-                    "tierCount": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 20,
-                      "description": "How many tiers a new event starts with."
-                    },
-                    "tierSize": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 500,
-                      "description": "How many participants auto-tiering puts in each tier before the last."
-                    },
-                    "lastTier": {
-                      "type": "string",
-                      "enum": [
-                        "ALL_REMAINING",
-                        "CAPPED"
-                      ],
-                      "description": "What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable."
-                    },
-                    "lastTierMax": {
-                      "description": "The most the last tier takes when lastTier is CAPPED. Null when it is ALL_REMAINING.",
-                      "type": [
-                        "integer",
-                        "null"
-                      ],
-                      "minimum": 1,
-                      "maximum": 500
-                    },
-                    "code": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 50,
-                      "pattern": "^[A-Z][A-Z0-9_]*$",
-                      "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
-                      "x-transform": [
-                        "trim"
-                      ]
-                    },
-                    "name": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 50,
-                      "description": "The root admin's name for the profile, unique among its kind: \"6 tiers of 10\", \"Standard\". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.",
-                      "x-transform": [
-                        "trim"
-                      ]
-                    },
-                    "description": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 500,
-                      "description": "Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).",
-                      "x-transform": [
-                        "trim"
-                      ]
-                    },
-                    "sources": {
-                      "minItems": 1,
-                      "maxItems": 4,
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "enum": [
-                          "ODDS",
-                          "SEED",
-                          "RANKING",
-                          "RATING"
-                        ]
-                      },
-                      "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
-                    },
-                    "id": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "sportLeagueCount": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991,
-                      "description": "How many sport leagues name the profile. One any league names can't be deleted."
-                    },
-                    "createdAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "description": "ISO 8601 datetime string."
-                    },
-                    "updatedAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "description": "ISO 8601 datetime string."
-                    }
-                  },
-                  "required": [
-                    "type",
-                    "tierCount",
-                    "tierSize",
-                    "lastTier",
-                    "lastTierMax",
-                    "code",
-                    "name",
-                    "description",
-                    "sources",
-                    "id",
-                    "sportLeagueCount",
-                    "createdAt",
-                    "updatedAt"
-                  ],
-                  "additionalProperties": false
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "type": {
-                      "type": "string",
-                      "enum": [
-                        "RANGES"
-                      ]
-                    },
-                    "ranges": {
-                      "minItems": 1,
-                      "maxItems": 20,
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "tierNumber": {
-                            "type": "integer",
-                            "minimum": 1,
-                            "maximum": 20,
-                            "description": "The tier, from 1."
-                          },
-                          "fromValue": {
-                            "type": "integer",
-                            "minimum": 1,
-                            "maximum": 1000,
-                            "description": "The lowest seed or rank the tier takes."
-                          },
-                          "toValue": {
-                            "description": "The highest seed or rank the tier takes. Null: everyone from fromValue on, which only the last tier may be.",
-                            "type": [
-                              "integer",
-                              "null"
-                            ],
-                            "minimum": 1,
-                            "maximum": 1000
-                          }
-                        },
-                        "required": [
-                          "tierNumber",
-                          "fromValue",
-                          "toValue"
-                        ],
-                        "additionalProperties": false,
-                        "description": "The seeds or ranks one tier takes."
-                      },
-                      "description": "Each tier's seeds or ranks, by tier number from 1: one per tier, with no gap or overlap, and only the last open-ended."
-                    },
-                    "code": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 50,
-                      "pattern": "^[A-Z][A-Z0-9_]*$",
-                      "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
-                      "x-transform": [
-                        "trim"
-                      ]
-                    },
-                    "name": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 50,
-                      "description": "The root admin's name for the profile, unique among its kind: \"6 tiers of 10\", \"Standard\". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.",
-                      "x-transform": [
-                        "trim"
-                      ]
-                    },
-                    "description": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 500,
-                      "description": "Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).",
-                      "x-transform": [
-                        "trim"
-                      ]
-                    },
-                    "sources": {
-                      "minItems": 1,
-                      "maxItems": 4,
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "enum": [
-                          "ODDS",
-                          "SEED",
-                          "RANKING",
-                          "RATING"
-                        ]
-                      },
-                      "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
-                    },
-                    "id": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "sportLeagueCount": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991,
-                      "description": "How many sport leagues name the profile. One any league names can't be deleted."
-                    },
-                    "createdAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "description": "ISO 8601 datetime string."
-                    },
-                    "updatedAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "description": "ISO 8601 datetime string."
-                    }
-                  },
-                  "required": [
-                    "type",
-                    "ranges",
-                    "code",
-                    "name",
-                    "description",
-                    "sources",
-                    "id",
-                    "sportLeagueCount",
-                    "createdAt",
-                    "updatedAt"
-                  ],
-                  "additionalProperties": false
-                }
-              ]
-            },
-            "description": "Every tier profile, by name."
-          }
-        },
-        "required": [
-          "platformTierProfiles"
-        ],
-        "additionalProperties": false,
-        "description": "Every tier profile."
-      },
-      "PlatformTierProfileResponse": {
-        "type": "object",
-        "properties": {
-          "platformTierProfile": {
-            "description": "A tier layout each sport league can name: a new event of the league starts with its tiers, and auto-tiering puts the field in order by the profile's sources, then fills the tiers: EQUAL_GROUPS, tierSize in each tier but the last (a field too small to reach the last tier is split evenly); RANGES, each participant in the tier whose range holds their seed or rank.",
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "type": {
-                    "type": "string",
-                    "enum": [
-                      "EQUAL_GROUPS"
-                    ]
-                  },
-                  "tierCount": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 20,
-                    "description": "How many tiers a new event starts with."
-                  },
-                  "tierSize": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 500,
-                    "description": "How many participants auto-tiering puts in each tier before the last."
-                  },
-                  "lastTier": {
-                    "type": "string",
-                    "enum": [
-                      "ALL_REMAINING",
-                      "CAPPED"
-                    ],
-                    "description": "What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable."
-                  },
-                  "lastTierMax": {
-                    "description": "The most the last tier takes when lastTier is CAPPED. Null when it is ALL_REMAINING.",
-                    "type": [
-                      "integer",
-                      "null"
-                    ],
-                    "minimum": 1,
-                    "maximum": 500
-                  },
-                  "code": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 50,
-                    "pattern": "^[A-Z][A-Z0-9_]*$",
-                    "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
-                    "x-transform": [
-                      "trim"
-                    ]
-                  },
-                  "name": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 50,
-                    "description": "The root admin's name for the profile, unique among its kind: \"6 tiers of 10\", \"Standard\". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.",
-                    "x-transform": [
-                      "trim"
-                    ]
-                  },
-                  "description": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 500,
-                    "description": "Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).",
-                    "x-transform": [
-                      "trim"
-                    ]
-                  },
-                  "sources": {
-                    "minItems": 1,
-                    "maxItems": 4,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": [
-                        "ODDS",
-                        "SEED",
-                        "RANKING",
-                        "RATING"
-                      ]
-                    },
-                    "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
-                  },
-                  "id": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "sportLeagueCount": {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991,
-                    "description": "How many sport leagues name the profile. One any league names can't be deleted."
-                  },
-                  "createdAt": {
-                    "type": "string",
-                    "format": "date-time",
-                    "description": "ISO 8601 datetime string."
-                  },
-                  "updatedAt": {
-                    "type": "string",
-                    "format": "date-time",
-                    "description": "ISO 8601 datetime string."
-                  }
-                },
-                "required": [
-                  "type",
-                  "tierCount",
-                  "tierSize",
-                  "lastTier",
-                  "lastTierMax",
-                  "code",
-                  "name",
-                  "description",
-                  "sources",
-                  "id",
-                  "sportLeagueCount",
-                  "createdAt",
-                  "updatedAt"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "type": {
-                    "type": "string",
-                    "enum": [
-                      "RANGES"
-                    ]
-                  },
-                  "ranges": {
-                    "minItems": 1,
-                    "maxItems": 20,
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "tierNumber": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 20,
-                          "description": "The tier, from 1."
-                        },
-                        "fromValue": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 1000,
-                          "description": "The lowest seed or rank the tier takes."
-                        },
-                        "toValue": {
-                          "description": "The highest seed or rank the tier takes. Null: everyone from fromValue on, which only the last tier may be.",
-                          "type": [
-                            "integer",
-                            "null"
-                          ],
-                          "minimum": 1,
-                          "maximum": 1000
-                        }
-                      },
-                      "required": [
-                        "tierNumber",
-                        "fromValue",
-                        "toValue"
-                      ],
-                      "additionalProperties": false,
-                      "description": "The seeds or ranks one tier takes."
-                    },
-                    "description": "Each tier's seeds or ranks, by tier number from 1: one per tier, with no gap or overlap, and only the last open-ended."
-                  },
-                  "code": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 50,
-                    "pattern": "^[A-Z][A-Z0-9_]*$",
-                    "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
-                    "x-transform": [
-                      "trim"
-                    ]
-                  },
-                  "name": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 50,
-                    "description": "The root admin's name for the profile, unique among its kind: \"6 tiers of 10\", \"Standard\". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.",
-                    "x-transform": [
-                      "trim"
-                    ]
-                  },
-                  "description": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 500,
-                    "description": "Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).",
-                    "x-transform": [
-                      "trim"
-                    ]
-                  },
-                  "sources": {
-                    "minItems": 1,
-                    "maxItems": 4,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": [
-                        "ODDS",
-                        "SEED",
-                        "RANKING",
-                        "RATING"
-                      ]
-                    },
-                    "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
-                  },
-                  "id": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "sportLeagueCount": {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991,
-                    "description": "How many sport leagues name the profile. One any league names can't be deleted."
-                  },
-                  "createdAt": {
-                    "type": "string",
-                    "format": "date-time",
-                    "description": "ISO 8601 datetime string."
-                  },
-                  "updatedAt": {
-                    "type": "string",
-                    "format": "date-time",
-                    "description": "ISO 8601 datetime string."
-                  }
-                },
-                "required": [
-                  "type",
-                  "ranges",
-                  "code",
-                  "name",
-                  "description",
-                  "sources",
-                  "id",
-                  "sportLeagueCount",
-                  "createdAt",
-                  "updatedAt"
-                ],
-                "additionalProperties": false
-              }
-            ]
-          }
-        },
-        "required": [
-          "platformTierProfile"
-        ],
-        "additionalProperties": false,
-        "description": "One tier profile."
-      },
-      "PlatformPricingProfileWriteRequest": {
-        "type": "object",
-        "properties": {
-          "salaryCap": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 10000000,
-            "description": "Whole dollars. The salary cap the prices are a share of, and the cap of every budget contest on the event."
-          },
-          "unit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 10000000,
-            "description": "Whole dollars. Every price is rounded to a multiple of it. At most the worst golfer's price."
-          },
-          "topSharePercent": {
-            "type": "number",
-            "minimum": 0.1,
-            "maximum": 100,
-            "description": "The best seed's price, as a percentage of the salary cap."
-          },
-          "floorSharePercent": {
-            "type": "number",
-            "minimum": 0.1,
-            "maximum": 100,
-            "description": "The worst seed's price, as a percentage of the salary cap. At most `topSharePercent`."
-          },
-          "steepness": {
-            "type": "number",
-            "minimum": 0.1,
-            "maximum": 10,
-            "description": "How fast prices fall from the top: 1 is a straight line; higher keeps the top few expensive and drops the middle of the field towards the floor."
-          },
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 50,
-            "description": "The root admin's name for the profile, unique among its kind: \"6 tiers of 10\", \"Standard\". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.",
-            "x-transform": [
-              "trim"
-            ]
-          },
-          "code": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 50,
-            "pattern": "^[A-Z][A-Z0-9_]*$",
-            "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
-            "x-transform": [
-              "trim"
-            ]
-          },
-          "description": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 500,
-            "description": "Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).",
-            "x-transform": [
-              "trim"
-            ]
-          },
-          "sources": {
-            "minItems": 1,
-            "maxItems": 4,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "ODDS",
-                "SEED",
-                "RANKING",
-                "RATING"
-              ]
-            },
-            "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
-          }
-        },
-        "required": [
-          "salaryCap",
-          "unit",
-          "topSharePercent",
-          "floorSharePercent",
-          "steepness",
-          "name",
-          "code",
-          "description",
-          "sources"
-        ],
-        "additionalProperties": false,
-        "description": "A pricing profile's code, name, description, sources and values, the whole of it. 422 PLATFORM_PRICING_PROFILE_INVALID when the values contradict each other."
-      },
-      "PlatformPricingProfileDto": {
-        "type": "object",
-        "properties": {
-          "salaryCap": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 10000000,
-            "description": "Whole dollars. The salary cap the prices are a share of, and the cap of every budget contest on the event."
-          },
-          "unit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 10000000,
-            "description": "Whole dollars. Every price is rounded to a multiple of it. At most the worst golfer's price."
-          },
-          "topSharePercent": {
-            "type": "number",
-            "minimum": 0.1,
-            "maximum": 100,
-            "description": "The best seed's price, as a percentage of the salary cap."
-          },
-          "floorSharePercent": {
-            "type": "number",
-            "minimum": 0.1,
-            "maximum": 100,
-            "description": "The worst seed's price, as a percentage of the salary cap. At most `topSharePercent`."
-          },
-          "steepness": {
-            "type": "number",
-            "minimum": 0.1,
-            "maximum": 10,
-            "description": "How fast prices fall from the top: 1 is a straight line; higher keeps the top few expensive and drops the middle of the field towards the floor."
-          },
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 50,
-            "description": "The root admin's name for the profile, unique among its kind: \"6 tiers of 10\", \"Standard\". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.",
-            "x-transform": [
-              "trim"
-            ]
-          },
-          "code": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 50,
-            "pattern": "^[A-Z][A-Z0-9_]*$",
-            "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
-            "x-transform": [
-              "trim"
-            ]
-          },
-          "description": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 500,
-            "description": "Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).",
-            "x-transform": [
-              "trim"
-            ]
-          },
-          "sources": {
-            "minItems": 1,
-            "maxItems": 4,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "ODDS",
-                "SEED",
-                "RANKING",
-                "RATING"
-              ]
-            },
-            "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "sportLeagueCount": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991,
-            "description": "How many sport leagues name the profile. One any league names can't be deleted."
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "ISO 8601 datetime string."
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "ISO 8601 datetime string."
-          }
-        },
-        "required": [
-          "salaryCap",
-          "unit",
-          "topSharePercent",
-          "floorSharePercent",
-          "steepness",
-          "name",
-          "code",
-          "description",
-          "sources",
-          "id",
-          "sportLeagueCount",
-          "createdAt",
-          "updatedAt"
-        ],
-        "additionalProperties": false,
-        "description": "A set of budget pricing values each sport league can name: a synced field of the league never priced before is put in order by its sources and priced with its values, and the price dialog offers them."
-      },
-      "PlatformPricingProfileListResponse": {
-        "type": "object",
-        "properties": {
-          "platformPricingProfiles": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "salaryCap": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 10000000,
-                  "description": "Whole dollars. The salary cap the prices are a share of, and the cap of every budget contest on the event."
-                },
-                "unit": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 10000000,
-                  "description": "Whole dollars. Every price is rounded to a multiple of it. At most the worst golfer's price."
-                },
-                "topSharePercent": {
-                  "type": "number",
-                  "minimum": 0.1,
-                  "maximum": 100,
-                  "description": "The best seed's price, as a percentage of the salary cap."
-                },
-                "floorSharePercent": {
-                  "type": "number",
-                  "minimum": 0.1,
-                  "maximum": 100,
-                  "description": "The worst seed's price, as a percentage of the salary cap. At most `topSharePercent`."
-                },
-                "steepness": {
-                  "type": "number",
-                  "minimum": 0.1,
-                  "maximum": 10,
-                  "description": "How fast prices fall from the top: 1 is a straight line; higher keeps the top few expensive and drops the middle of the field towards the floor."
-                },
-                "name": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 50,
-                  "description": "The root admin's name for the profile, unique among its kind: \"6 tiers of 10\", \"Standard\". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.",
-                  "x-transform": [
-                    "trim"
-                  ]
-                },
-                "code": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 50,
-                  "pattern": "^[A-Z][A-Z0-9_]*$",
-                  "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
-                  "x-transform": [
-                    "trim"
-                  ]
-                },
-                "description": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 500,
-                  "description": "Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).",
-                  "x-transform": [
-                    "trim"
-                  ]
-                },
-                "sources": {
-                  "minItems": 1,
-                  "maxItems": 4,
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "enum": [
-                      "ODDS",
-                      "SEED",
-                      "RANKING",
-                      "RATING"
-                    ]
-                  },
-                  "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
-                },
-                "id": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "sportLeagueCount": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991,
-                  "description": "How many sport leagues name the profile. One any league names can't be deleted."
-                },
-                "createdAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "ISO 8601 datetime string."
-                },
-                "updatedAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "ISO 8601 datetime string."
-                }
-              },
-              "required": [
-                "salaryCap",
-                "unit",
-                "topSharePercent",
-                "floorSharePercent",
-                "steepness",
-                "name",
-                "code",
-                "description",
-                "sources",
-                "id",
-                "sportLeagueCount",
-                "createdAt",
-                "updatedAt"
-              ],
-              "additionalProperties": false,
-              "description": "A set of budget pricing values each sport league can name: a synced field of the league never priced before is put in order by its sources and priced with its values, and the price dialog offers them."
-            },
-            "description": "Every pricing profile, by name."
-          }
-        },
-        "required": [
-          "platformPricingProfiles"
-        ],
-        "additionalProperties": false,
-        "description": "Every pricing profile."
-      },
-      "PlatformPricingProfileResponse": {
-        "type": "object",
-        "properties": {
-          "platformPricingProfile": {
-            "type": "object",
-            "properties": {
-              "salaryCap": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 10000000,
-                "description": "Whole dollars. The salary cap the prices are a share of, and the cap of every budget contest on the event."
-              },
-              "unit": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 10000000,
-                "description": "Whole dollars. Every price is rounded to a multiple of it. At most the worst golfer's price."
-              },
-              "topSharePercent": {
-                "type": "number",
-                "minimum": 0.1,
-                "maximum": 100,
-                "description": "The best seed's price, as a percentage of the salary cap."
-              },
-              "floorSharePercent": {
-                "type": "number",
-                "minimum": 0.1,
-                "maximum": 100,
-                "description": "The worst seed's price, as a percentage of the salary cap. At most `topSharePercent`."
-              },
-              "steepness": {
-                "type": "number",
-                "minimum": 0.1,
-                "maximum": 10,
-                "description": "How fast prices fall from the top: 1 is a straight line; higher keeps the top few expensive and drops the middle of the field towards the floor."
-              },
-              "name": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 50,
-                "description": "The root admin's name for the profile, unique among its kind: \"6 tiers of 10\", \"Standard\". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.",
-                "x-transform": [
-                  "trim"
-                ]
-              },
-              "code": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 50,
-                "pattern": "^[A-Z][A-Z0-9_]*$",
-                "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
-                "x-transform": [
-                  "trim"
-                ]
-              },
-              "description": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 500,
-                "description": "Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).",
-                "x-transform": [
-                  "trim"
-                ]
-              },
-              "sources": {
-                "minItems": 1,
-                "maxItems": 4,
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "ODDS",
-                    "SEED",
-                    "RANKING",
-                    "RATING"
-                  ]
-                },
-                "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
-              },
-              "id": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "sportLeagueCount": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991,
-                "description": "How many sport leagues name the profile. One any league names can't be deleted."
-              },
-              "createdAt": {
-                "type": "string",
-                "format": "date-time",
-                "description": "ISO 8601 datetime string."
-              },
-              "updatedAt": {
-                "type": "string",
-                "format": "date-time",
-                "description": "ISO 8601 datetime string."
-              }
-            },
-            "required": [
-              "salaryCap",
-              "unit",
-              "topSharePercent",
-              "floorSharePercent",
-              "steepness",
-              "name",
-              "code",
-              "description",
-              "sources",
-              "id",
-              "sportLeagueCount",
-              "createdAt",
-              "updatedAt"
-            ],
-            "additionalProperties": false,
-            "description": "A set of budget pricing values each sport league can name: a synced field of the league never priced before is put in order by its sources and priced with its values, and the price dialog offers them."
-          }
-        },
-        "required": [
-          "platformPricingProfile"
-        ],
-        "additionalProperties": false,
-        "description": "One pricing profile."
-      },
-      "BudgetPricingProfile": {
-        "type": "object",
-        "properties": {
-          "salaryCap": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 10000000,
-            "description": "Whole dollars. The salary cap the prices are a share of, and the cap of every budget contest on the event."
-          },
-          "unit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 10000000,
-            "description": "Whole dollars. Every price is rounded to a multiple of it. At most the worst golfer's price."
-          },
-          "topSharePercent": {
-            "type": "number",
-            "minimum": 0.1,
-            "maximum": 100,
-            "description": "The best seed's price, as a percentage of the salary cap."
-          },
-          "floorSharePercent": {
-            "type": "number",
-            "minimum": 0.1,
-            "maximum": 100,
-            "description": "The worst seed's price, as a percentage of the salary cap. At most `topSharePercent`."
-          },
-          "steepness": {
-            "type": "number",
-            "minimum": 0.1,
-            "maximum": 10,
-            "description": "How fast prices fall from the top: 1 is a straight line; higher keeps the top few expensive and drops the middle of the field towards the floor."
-          },
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 50,
-            "description": "The profile's name, such as \"Standard\".",
-            "x-transform": [
-              "trim"
-            ]
-          }
-        },
-        "required": [
-          "salaryCap",
-          "unit",
-          "topSharePercent",
-          "floorSharePercent",
-          "steepness",
-          "name"
-        ],
-        "additionalProperties": false,
-        "description": "A named set of budget pricing values."
-      },
-      "PlatformScoringProfileWeightDto": {
-        "type": "object",
-        "properties": {
-          "stat": {
-            "type": "string",
-            "enum": [
-              "PASSING_TOUCHDOWNS",
-              "RUSHING_TOUCHDOWNS",
-              "RECEIVING_TOUCHDOWNS",
-              "RECEPTIONS",
-              "PASSING_YARDS",
-              "RUSHING_YARDS",
-              "RECEIVING_YARDS",
-              "POINTS",
-              "REBOUNDS",
-              "ASSISTS",
-              "GOALS",
-              "SHOTS_ON_GOAL",
-              "SHOTS_ON_TARGET",
-              "TOTAL_BASES",
-              "RUNS",
-              "RUNS_BATTED_IN",
-              "WALKS",
-              "STOLEN_BASES"
-            ],
-            "description": "The stat counted."
-          },
-          "points": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991,
-            "description": "Points earned for every perUnits of the stat."
-          },
-          "perUnits": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991,
-            "description": "How many of the stat earn the points: 1 for \"per touchdown\", 10 for \"per 10 yards\"."
-          }
-        },
-        "required": [
-          "stat",
-          "points",
-          "perUnits"
-        ],
-        "additionalProperties": false,
-        "description": "One stat a scoring profile counts."
-      },
-      "PlatformScoringProfileDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "code": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 50,
-            "pattern": "^[A-Z][A-Z0-9_]*$",
-            "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
-            "x-transform": [
-              "trim"
-            ]
-          },
-          "description": {
-            "type": "string",
-            "description": "Plain English for agents and root admins: what the composite counts. Commissioners and members read the display strings keyed by the code (scoringProfile.<CODE>.name, .description, .help)."
-          },
-          "weights": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "stat": {
-                  "type": "string",
-                  "enum": [
-                    "PASSING_TOUCHDOWNS",
-                    "RUSHING_TOUCHDOWNS",
-                    "RECEIVING_TOUCHDOWNS",
-                    "RECEPTIONS",
-                    "PASSING_YARDS",
-                    "RUSHING_YARDS",
-                    "RECEIVING_YARDS",
-                    "POINTS",
-                    "REBOUNDS",
-                    "ASSISTS",
-                    "GOALS",
-                    "SHOTS_ON_GOAL",
-                    "SHOTS_ON_TARGET",
-                    "TOTAL_BASES",
-                    "RUNS",
-                    "RUNS_BATTED_IN",
-                    "WALKS",
-                    "STOLEN_BASES"
-                  ],
-                  "description": "The stat counted."
-                },
-                "points": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991,
-                  "description": "Points earned for every perUnits of the stat."
-                },
-                "perUnits": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 9007199254740991,
-                  "description": "How many of the stat earn the points: 1 for \"per touchdown\", 10 for \"per 10 yards\"."
-                }
-              },
-              "required": [
-                "stat",
-                "points",
-                "perUnits"
-              ],
-              "additionalProperties": false,
-              "description": "One stat a scoring profile counts."
-            },
-            "description": "The stats it counts, in the order a box score lists them. A player's Game scores the sum over them, rounded down to a whole number."
-          },
-          "sportLeagueCount": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991,
-            "description": "How many sport leagues score their players by it."
-          }
-        },
-        "required": [
-          "id",
-          "code",
-          "description",
-          "weights",
-          "sportLeagueCount"
-        ],
-        "additionalProperties": false,
-        "description": "A composite: how a player's Game is scored from their box score. Seeded by migration and never edited in the app; each sport league names one, or none."
-      },
-      "PlatformScoringProfileListResponse": {
-        "type": "object",
-        "properties": {
-          "platformScoringProfiles": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "code": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 50,
-                  "pattern": "^[A-Z][A-Z0-9_]*$",
-                  "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
-                  "x-transform": [
-                    "trim"
-                  ]
-                },
-                "description": {
-                  "type": "string",
-                  "description": "Plain English for agents and root admins: what the composite counts. Commissioners and members read the display strings keyed by the code (scoringProfile.<CODE>.name, .description, .help)."
-                },
-                "weights": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "stat": {
-                        "type": "string",
-                        "enum": [
-                          "PASSING_TOUCHDOWNS",
-                          "RUSHING_TOUCHDOWNS",
-                          "RECEIVING_TOUCHDOWNS",
-                          "RECEPTIONS",
-                          "PASSING_YARDS",
-                          "RUSHING_YARDS",
-                          "RECEIVING_YARDS",
-                          "POINTS",
-                          "REBOUNDS",
-                          "ASSISTS",
-                          "GOALS",
-                          "SHOTS_ON_GOAL",
-                          "SHOTS_ON_TARGET",
-                          "TOTAL_BASES",
-                          "RUNS",
-                          "RUNS_BATTED_IN",
-                          "WALKS",
-                          "STOLEN_BASES"
-                        ],
-                        "description": "The stat counted."
-                      },
-                      "points": {
-                        "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991,
-                        "description": "Points earned for every perUnits of the stat."
-                      },
-                      "perUnits": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": 9007199254740991,
-                        "description": "How many of the stat earn the points: 1 for \"per touchdown\", 10 for \"per 10 yards\"."
-                      }
-                    },
-                    "required": [
-                      "stat",
-                      "points",
-                      "perUnits"
-                    ],
-                    "additionalProperties": false,
-                    "description": "One stat a scoring profile counts."
-                  },
-                  "description": "The stats it counts, in the order a box score lists them. A player's Game scores the sum over them, rounded down to a whole number."
-                },
-                "sportLeagueCount": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991,
-                  "description": "How many sport leagues score their players by it."
-                }
-              },
-              "required": [
-                "id",
-                "code",
-                "description",
-                "weights",
-                "sportLeagueCount"
-              ],
-              "additionalProperties": false,
-              "description": "A composite: how a player's Game is scored from their box score. Seeded by migration and never edited in the app; each sport league names one, or none."
-            },
-            "description": "Every scoring profile, by code."
-          }
-        },
-        "required": [
-          "platformScoringProfiles"
-        ],
-        "additionalProperties": false,
-        "description": "Every scoring profile."
-      },
-      "PlatformRatingProfileDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "code": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 50,
-            "pattern": "^[A-Z][A-Z0-9_]*$",
-            "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
-            "x-transform": [
-              "trim"
-            ]
-          },
-          "description": {
-            "type": "string",
-            "description": "Plain English for agents and root admins: what the profile counts. Screens read the display strings keyed by the code (ratingProfile.<CODE>.name)."
-          },
-          "gamesCounted": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 20,
-            "description": "How many of the team's latest completed Games a rating looks at, across Seasons, test slots skipped."
-          },
-          "lowestDropped": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 19,
-            "description": "How many of the lowest values in that window are dropped before averaging; fewer than gamesCounted."
-          },
-          "baselineFillPercent": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 100,
-            "description": "When the team has played fewer than gamesCounted Games, each missing Game counts as this percent of the position's baseline rating."
-          },
-          "sportLeagueCount": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991,
-            "description": "How many sport leagues rate their players by it."
-          }
-        },
-        "required": [
-          "id",
-          "code",
-          "description",
-          "gamesCounted",
-          "lowestDropped",
-          "baselineFillPercent",
-          "sportLeagueCount"
-        ],
-        "additionalProperties": false,
-        "description": "How a player is rated (#2028): the average of their scores in their team's latest completed Games, the lowest dropped, a short history filled with the position's baseline. Seeded by migration and never edited (#2364). Each sport league names one, or none."
-      },
-      "PlatformRatingProfileListResponse": {
-        "type": "object",
-        "properties": {
-          "platformRatingProfiles": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "code": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 50,
-                  "pattern": "^[A-Z][A-Z0-9_]*$",
-                  "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
-                  "x-transform": [
-                    "trim"
-                  ]
-                },
-                "description": {
-                  "type": "string",
-                  "description": "Plain English for agents and root admins: what the profile counts. Screens read the display strings keyed by the code (ratingProfile.<CODE>.name)."
-                },
-                "gamesCounted": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 20,
-                  "description": "How many of the team's latest completed Games a rating looks at, across Seasons, test slots skipped."
-                },
-                "lowestDropped": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 19,
-                  "description": "How many of the lowest values in that window are dropped before averaging; fewer than gamesCounted."
-                },
-                "baselineFillPercent": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 100,
-                  "description": "When the team has played fewer than gamesCounted Games, each missing Game counts as this percent of the position's baseline rating."
-                },
-                "sportLeagueCount": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991,
-                  "description": "How many sport leagues rate their players by it."
-                }
-              },
-              "required": [
-                "id",
-                "code",
-                "description",
-                "gamesCounted",
-                "lowestDropped",
-                "baselineFillPercent",
-                "sportLeagueCount"
-              ],
-              "additionalProperties": false,
-              "description": "How a player is rated (#2028): the average of their scores in their team's latest completed Games, the lowest dropped, a short history filled with the position's baseline. Seeded by migration and never edited (#2364). Each sport league names one, or none."
-            },
-            "description": "Every rating profile, by code."
-          }
-        },
-        "required": [
-          "platformRatingProfiles"
-        ],
-        "additionalProperties": false,
-        "description": "Every rating profile."
       },
       "ClientLogLevel": {
         "type": "string",
@@ -104621,7 +105010,26 @@
             "in": "query",
             "name": "upcoming",
             "required": false,
-            "description": "true: only the pages with a slot coming, the one their primary offer shows, soonest first (#1202). Omitted or false: every active page, by sport then display order."
+            "description": "true: only the pages with a slot coming, the one their primary offer shows (with `contestType`, their soonest offer of that type), soonest first (#1202). Omitted or false: every active page, by sport then display order."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "TIERED",
+                "BUDGET_PICK",
+                "RANDOM_DRAW",
+                "PICK_EM",
+                "BRACKET",
+                "SURVIVOR",
+                "SQUARES",
+                "CLUTCH_CARD"
+              ]
+            },
+            "in": "query",
+            "name": "contestType",
+            "required": false,
+            "description": "Only offers of this contest type, and only the pages left with one (#2507): the Clutch Card page's calendar asks for CLUTCH_CARD. Omitted: every offer."
           }
         ],
         "responses": {

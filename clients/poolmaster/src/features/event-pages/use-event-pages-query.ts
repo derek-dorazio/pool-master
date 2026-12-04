@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { Sport } from '@poolmaster/shared/domain';
+import type { ContestType, Sport } from '@poolmaster/shared/domain';
 import { getEventPage, getEventPageAtSportAddress, listEventPages, type EventPageDto } from '@/lib/api';
 import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
@@ -63,13 +63,14 @@ export function useEventPageAtSportAddressQuery(sportUrlSegment: string | undefi
 
 /**
  * The active event pages, of one sport or every sport. With `upcoming`, only the pages with an
- * slot coming, soonest first (#1202): the Coming up rows and an event page's next up.
+ * slot coming, soonest first (#1202): the Coming up rows and an event page's next up. With
+ * `contestType`, only that type's offers and the pages with one (#2507): the Clutch Card page.
  */
-export function useEventPagesQuery(sport?: Sport, { upcoming = false }: { upcoming?: boolean } = {}) {
+export function useEventPagesQuery(sport?: Sport, { upcoming = false, contestType }: { upcoming?: boolean; contestType?: ContestType } = {}) {
   return useQuery({
-    queryKey: QueryKeys.eventPages.list(sport ?? null, upcoming),
+    queryKey: QueryKeys.eventPages.list(sport ?? null, upcoming, contestType ?? null),
     queryFn: async (): Promise<EventPageDto[]> => {
-      const response = await listEventPages({ query: { ...(sport ? { sport } : {}), ...(upcoming ? { upcoming } : {}) } });
+      const response = await listEventPages({ query: { ...(sport ? { sport } : {}), ...(upcoming ? { upcoming } : {}), ...(contestType ? { contestType } : {}) } });
       if (!response.data?.eventPages) {
         throwApiError(response.error, 'Event page list response is missing data.');
       }

@@ -135,7 +135,7 @@ export const QueryKeys = {
   eventPages: {
     detail: (sportUrlSegment: string, sportLeagueUrlSegment: string, urlSegment: string) => ['poolmaster', 'event-pages', sportUrlSegment, sportLeagueUrlSegment, urlSegment] as const,
     atSportAddress: (sportUrlSegment: string, urlSegment: string) => ['poolmaster', 'event-pages', 'at-sport-address', sportUrlSegment, urlSegment] as const,
-    list: (sport: string | null, upcoming: boolean) => ['poolmaster', 'event-pages', 'list', sport, upcoming] as const,
+    list: (sport: string | null, upcoming: boolean, contestType: string | null = null) => ['poolmaster', 'event-pages', 'list', sport, upcoming, contestType] as const,
   },
   leagues: {
     all: ['poolmaster', 'leagues'] as const,
