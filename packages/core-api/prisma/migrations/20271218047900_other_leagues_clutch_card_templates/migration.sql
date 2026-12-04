@@ -32,72 +32,72 @@ INSERT INTO "other_clutch_cards" VALUES
    'Pick 1 player from each tier of the playoff teams'' stars. Each scores their stats in every playoff game they play, and your best 4 count.',
    1, true, 'ALL_LISTED', ARRAY['ROUND_OF_16', 'QUARTERFINAL', 'SEMIFINAL', 'FINAL']),
   ('football', 'ncaamf', 'CFP', 'ncaamf-clutch-card-final-four', 'Clutch Card: final four, 1 player per tier, best 4 count',
-   'Pick 1 player from each tier of the last 4 teams'' stars. Each scores their stats in the semifinals and the national championship, and your best 4 count.',
+   'Pick 1 player from each tier of the semifinalists'' stars. Each scores their stats in the semifinals and the national championship, and your best 4 count.',
    2, false, 'ALL_LISTED', ARRAY['SEMIFINAL', 'FINAL']),
   ('football', 'ncaamf', 'CFP', 'ncaamf-clutch-card-championship', 'Clutch Card: title game, 1 player per tier, best 4 count',
-   'Pick 1 player from each tier of the 2 finalists'' stars. Each scores their stats in the game, and your best 4 count.',
+   'Pick 1 player from each tier of the finalists'' stars. Each scores their stats in the game, and your best 4 count.',
    3, false, 'ONE_SLOT', ARRAY['FINAL']),
   ('basketball', 'ncaamb', 'POSTSEASON', 'ncaamb-clutch-card-tournament', 'Clutch Card: tournament, 1 player per tier, best 4 count',
-   'Pick 1 player from each tier of the 64 teams'' stars. Each scores their stats in every tournament game they play, and your best 4 count.',
+   'Pick 1 player from each tier of the tournament teams'' stars. Each scores their stats in every tournament game they play, and your best 4 count.',
    1, true, 'ALL_LISTED', ARRAY['ROUND_OF_64', 'ROUND_OF_32', 'ROUND_OF_16', 'QUARTERFINAL', 'SEMIFINAL', 'FINAL']),
   ('basketball', 'ncaamb', 'POSTSEASON', 'ncaamb-clutch-card-final-four', 'Clutch Card: Final Four, 1 player per tier, best 4 count',
    'Pick 1 player from each tier of the Final Four teams'' stars. Each scores their stats in the national semifinals and the championship, and your best 4 count.',
    2, false, 'ALL_LISTED', ARRAY['SEMIFINAL', 'FINAL']),
   ('basketball', 'ncaamb', 'POSTSEASON', 'ncaamb-clutch-card-championship', 'Clutch Card: title game, 1 player per tier, best 4 count',
-   'Pick 1 player from each tier of the 2 finalists'' stars. Each scores their stats in the game, and your best 4 count.',
+   'Pick 1 player from each tier of the finalists'' stars. Each scores their stats in the game, and your best 4 count.',
    3, false, 'ONE_SLOT', ARRAY['FINAL']),
   ('basketball', 'ncaawb', 'POSTSEASON', 'ncaawb-clutch-card-tournament', 'Clutch Card: tournament, 1 player per tier, best 4 count',
-   'Pick 1 player from each tier of the 64 teams'' stars. Each scores their stats in every tournament game they play, and your best 4 count.',
+   'Pick 1 player from each tier of the tournament teams'' stars. Each scores their stats in every tournament game they play, and your best 4 count.',
    1, true, 'ALL_LISTED', ARRAY['ROUND_OF_64', 'ROUND_OF_32', 'ROUND_OF_16', 'QUARTERFINAL', 'SEMIFINAL', 'FINAL']),
   ('basketball', 'ncaawb', 'POSTSEASON', 'ncaawb-clutch-card-final-four', 'Clutch Card: Final Four, 1 player per tier, best 4 count',
    'Pick 1 player from each tier of the Final Four teams'' stars. Each scores their stats in the national semifinals and the championship, and your best 4 count.',
    2, false, 'ALL_LISTED', ARRAY['SEMIFINAL', 'FINAL']),
   ('basketball', 'ncaawb', 'POSTSEASON', 'ncaawb-clutch-card-championship', 'Clutch Card: title game, 1 player per tier, best 4 count',
-   'Pick 1 player from each tier of the 2 finalists'' stars. Each scores their stats in the game, and your best 4 count.',
+   'Pick 1 player from each tier of the finalists'' stars. Each scores their stats in the game, and your best 4 count.',
    3, false, 'ONE_SLOT', ARRAY['FINAL']),
   -- Series knockouts.
   ('basketball', 'nba', 'POSTSEASON', 'nba-clutch-card-conference-finals', 'Clutch Card: conf. finals, 1 player per tier, best 4 count',
-   'Pick 1 player from each tier of the 4 conference finalists'' stars. Each scores their stats in every game of their series, and your best 4 count.',
+   'Pick 1 player from each tier of the conference finalists'' stars. Each scores their stats in every game of their series, and your best 4 count.',
    1, true, 'ONE_SLOT', ARRAY['SEMIFINAL']),
   ('basketball', 'nba', 'POSTSEASON', 'nba-clutch-card-finals', 'Clutch Card: NBA Finals, 1 player per tier, best 4 count',
-   'Pick 1 player from each tier of the 2 finalists'' stars. Each scores their stats in every game of the Finals, and your best 4 count.',
+   'Pick 1 player from each tier of the finalists'' stars. Each scores their stats in every game of the Finals, and your best 4 count.',
    2, false, 'ONE_SLOT', ARRAY['FINAL']),
   ('basketball', 'wnba', 'POSTSEASON', 'wnba-clutch-card-semifinals', 'Clutch Card: semifinals, 1 player per tier, best 4 count',
-   'Pick 1 player from each tier of the 4 semifinalists'' stars. Each scores their stats in every game of their series, and your best 4 count.',
+   'Pick 1 player from each tier of the semifinalists'' stars. Each scores their stats in every game of their series, and your best 4 count.',
    1, true, 'ONE_SLOT', ARRAY['SEMIFINAL']),
   ('basketball', 'wnba', 'POSTSEASON', 'wnba-clutch-card-finals', 'Clutch Card: WNBA Finals, 1 player per tier, best 4 count',
-   'Pick 1 player from each tier of the 2 finalists'' stars. Each scores their stats in every game of the Finals, and your best 4 count.',
+   'Pick 1 player from each tier of the finalists'' stars. Each scores their stats in every game of the Finals, and your best 4 count.',
    2, false, 'ONE_SLOT', ARRAY['FINAL']),
   ('hockey', 'nhl', 'POSTSEASON', 'nhl-clutch-card-conference-finals', 'Clutch Card: conf. finals, 1 player per tier, best 4 count',
-   'Pick 1 player from each tier of the 4 conference finalists'' stars. Each scores their stats in every game of their series, and your best 4 count.',
+   'Pick 1 player from each tier of the conference finalists'' stars. Each scores their stats in every game of their series, and your best 4 count.',
    1, true, 'ONE_SLOT', ARRAY['SEMIFINAL']),
   ('hockey', 'nhl', 'POSTSEASON', 'nhl-clutch-card-stanley-cup-final', 'Clutch Card: Stanley Cup, 1 player per tier, best 4 count',
-   'Pick 1 player from each tier of the 2 finalists'' stars. Each scores their stats in every game of the Final, and your best 4 count.',
+   'Pick 1 player from each tier of the finalists'' stars. Each scores their stats in every game of the Final, and your best 4 count.',
    2, false, 'ONE_SLOT', ARRAY['FINAL']),
   ('baseball', 'mlb', 'POSTSEASON', 'mlb-clutch-card-lcs', 'Clutch Card: LCS, 1 player per tier, best 4 count',
-   'Pick 1 player from each tier of the 4 LCS teams'' stars. Each scores their stats in every game of their series, and your best 4 count.',
+   'Pick 1 player from each tier of the LCS teams'' stars. Each scores their stats in every game of their series, and your best 4 count.',
    1, true, 'ONE_SLOT', ARRAY['SEMIFINAL']),
   ('baseball', 'mlb', 'POSTSEASON', 'mlb-clutch-card-world-series', 'Clutch Card: World Series, 1 player per tier, best 4 count',
-   'Pick 1 player from each tier of the 2 World Series teams'' stars. Each scores their stats in every game of the series, and your best 4 count.',
+   'Pick 1 player from each tier of the World Series teams'' stars. Each scores their stats in every game of the series, and your best 4 count.',
    2, false, 'ONE_SLOT', ARRAY['FINAL']),
   -- Soccer cups.
   ('soccer', 'world-cup', 'POSTSEASON', 'world-cup-clutch-card-semifinals', 'Clutch Card: semifinals, 1 player per tier, best 4 count',
-   'Pick 1 player from each tier of the 4 semifinalists'' stars. Each scores their stats in their semifinal, and your best 4 count.',
+   'Pick 1 player from each tier of the semifinalists'' stars. Each scores their stats in their semifinal, and your best 4 count.',
    1, true, 'ONE_SLOT', ARRAY['SEMIFINAL']),
   ('soccer', 'world-cup', 'POSTSEASON', 'world-cup-clutch-card-final', 'Clutch Card: final, 1 player per tier, best 4 count',
-   'Pick 1 player from each tier of the 2 finalists'' stars. Each scores their stats in the final, and your best 4 count.',
+   'Pick 1 player from each tier of the finalists'' stars. Each scores their stats in the final, and your best 4 count.',
    2, false, 'ONE_SLOT', ARRAY['FINAL']),
   ('soccer', 'ucl', 'POSTSEASON', 'ucl-clutch-card-semifinals', 'Clutch Card: semifinals, 1 player per tier, best 4 count',
-   'Pick 1 player from each tier of the 4 semifinalists'' stars. Each scores their stats in both legs of their semifinal, and your best 4 count.',
+   'Pick 1 player from each tier of the semifinalists'' stars. Each scores their stats in both legs of their semifinal, and your best 4 count.',
    1, true, 'ONE_SLOT', ARRAY['SEMIFINAL']),
   ('soccer', 'ucl', 'POSTSEASON', 'ucl-clutch-card-final', 'Clutch Card: final, 1 player per tier, best 4 count',
-   'Pick 1 player from each tier of the 2 finalists'' stars. Each scores their stats in the final, and your best 4 count.',
+   'Pick 1 player from each tier of the finalists'' stars. Each scores their stats in the final, and your best 4 count.',
    2, false, 'ONE_SLOT', ARRAY['FINAL']),
   ('soccer', 'mls', 'POSTSEASON', 'mls-clutch-card-conference-finals', 'Clutch Card: conf. finals, 1 player per tier, best 4 count',
-   'Pick 1 player from each tier of the 4 conference finalists'' stars. Each scores their stats in their conference final, and your best 4 count.',
+   'Pick 1 player from each tier of the conference finalists'' stars. Each scores their stats in their conference final, and your best 4 count.',
    1, true, 'ONE_SLOT', ARRAY['SEMIFINAL']),
   ('soccer', 'mls', 'POSTSEASON', 'mls-clutch-card-mls-cup', 'Clutch Card: MLS Cup, 1 player per tier, best 4 count',
-   'Pick 1 player from each tier of the 2 finalists'' stars. Each scores their stats in MLS Cup, and your best 4 count.',
+   'Pick 1 player from each tier of the finalists'' stars. Each scores their stats in MLS Cup, and your best 4 count.',
    2, false, 'ONE_SLOT', ARRAY['FINAL']);
 
 CREATE TEMPORARY TABLE "other_clutch_card_new_templates" ON COMMIT DROP AS
@@ -107,6 +107,16 @@ SELECT gen_random_uuid() AS "template_id", gen_random_uuid() AS "configuration_i
 FROM "other_clutch_cards" c
 JOIN "sports" s ON s."url_segment" = c."sport"
 JOIN "sport_leagues" sl ON sl."sport_id" = s."id" AND sl."url_segment" = c."league";
+
+-- A league missing from this database fails the migration rather than being dropped by the JOINs.
+DO $$
+BEGIN
+  IF (SELECT count(*) FROM "other_clutch_card_new_templates") <> (SELECT count(*) FROM "other_clutch_cards") THEN
+    RAISE EXCEPTION 'Clutch Card templates: sport league(s) not found: %', (
+      SELECT string_agg(DISTINCT c."sport" || '/' || c."league", ', ') FROM "other_clutch_cards" c
+      WHERE NOT EXISTS (SELECT 1 FROM "other_clutch_card_new_templates" n WHERE n."template_key" = c."template_key"));
+  END IF;
+END $$;
 
 INSERT INTO "contest_scoring_configurations" ("id", "updated_at", "scoring_definition")
 SELECT "configuration_id", now(), 'COMPOSITE_TOTAL' FROM "other_clutch_card_new_templates";
@@ -122,3 +132,17 @@ SELECT n."sport_league_id", n."template_id", slot."id"
 FROM "other_clutch_card_new_templates" n
 JOIN "sport_league_competitions" c ON c."sport_league_id" = n."sport_league_id" AND c."code" = n."competition"
 JOIN "sport_league_competition_slots" slot ON slot."sport_league_competition_id" = c."id" AND slot."key" = ANY (n."slot_keys");
+
+-- A competition or slot missing from this database fails the migration rather than leaving a card
+-- short of a slot.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM "other_clutch_card_new_templates" n
+    WHERE cardinality(n."slot_keys") <> (SELECT count(*) FROM "contest_config_template_slots" ts WHERE ts."template_id" = n."template_id")
+  ) THEN
+    RAISE EXCEPTION 'Clutch Card templates: competition or slot not found for: %', (
+      SELECT string_agg(n."template_key", ', ') FROM "other_clutch_card_new_templates" n
+      WHERE cardinality(n."slot_keys") <> (SELECT count(*) FROM "contest_config_template_slots" ts WHERE ts."template_id" = n."template_id"));
+  END IF;
+END $$;
