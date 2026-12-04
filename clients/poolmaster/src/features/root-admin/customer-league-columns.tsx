@@ -6,6 +6,12 @@ import type { CustomerLeagueDto } from '@/lib/api';
 
 const columnHelper = createColumnHelper<CustomerLeagueDto>();
 
+/** A league's active commissioners' names as one line, in the API's order, or a note that it has none. */
+export function commissionerNames(league: Pick<CustomerLeagueDto, 'commissioners'>): string {
+  if (league.commissioners.length === 0) return 'No active commissioner';
+  return league.commissioners.map((commissioner) => commissioner.name).join(', ');
+}
+
 /** The Customers › Leagues grid's columns (#1883), each explained behind its (i). */
 export const customerLeagueColumns = [
   columnHelper.accessor('name', {
@@ -24,6 +30,11 @@ export const customerLeagueColumns = [
       type: { kind: 'enum', order: LeaguePlanOrder, label: (plan) => enumLabel('LeaguePlan', plan as LeaguePlan) },
     },
     cell: ({ getValue }) => enumLabel('LeaguePlan', getValue()),
+  }),
+  columnHelper.accessor(commissionerNames, {
+    id: 'commissioners',
+    header: 'Commissioners',
+    meta: { info: 'The league\'s active commissioners. Every commissioner has the same powers.', type: { kind: 'text' } },
   }),
   columnHelper.accessor('memberCount', {
     header: 'Members',

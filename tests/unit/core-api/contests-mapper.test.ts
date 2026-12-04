@@ -214,12 +214,17 @@ describe('toContestLeaderboardResponse', () => {
 
 describe('toContestLeaderboardResponse per-sport pick detail', () => {
   const AS_OF = new Date('2026-04-12T22:00:00.000Z');
-  const board = (sport: Sport, participant: ScoredContestEntryPickRow['participant'], asOf: Date | null) => toContestLeaderboardResponse({
+  const board = (
+    sport: Sport,
+    participant: ScoredContestEntryPickRow['participant'],
+    asOf: Date | null,
+    scoringDefinitionId: Parameters<typeof toContestLeaderboardResponse>[0]['scoringDefinitionId'] = 'STROKES_TO_PAR_TOTAL',
+  ) => toContestLeaderboardResponse({
     contestId: 'contest-1',
     sportEventId: 'event-1',
     sport,
     ...sportPlay(sport),
-    scoringDefinitionId: 'STROKES_TO_PAR_TOTAL',
+    scoringDefinitionId,
     countingRule: { type: 'BEST_N', count: 4, pickCount: 6 },
     upsetBonus: false,
     unplayedRoundToPar: null,
@@ -276,6 +281,19 @@ describe('toContestLeaderboardResponse per-sport pick detail', () => {
     const [pick] = response.entries[0].picks;
     expect(pick).toEqual(expect.objectContaining({ golf: null, race: null, knockout: { points: 7, wins: 2, upsetBonusPoints: 3, isAlive: false } }));
     expect(response.asOf).toBeNull();
+  });
+
+  it('publishes a composite total pick\'s points and the Games that scored the player on the composite block, the family blocks null', () => {
+    const response = board(Sport.FOOTBALL, {
+      sportEventParticipantId: 'sep-1',
+      name: 'Quinn Barr',
+      score: 31,
+      detail: { scoringDefinition: 'COMPOSITE_TOTAL', gameCount: 1 },
+      asOf: null,
+    }, null, 'COMPOSITE_TOTAL');
+
+    const [pick] = response.entries[0].picks;
+    expect(pick).toEqual(expect.objectContaining({ golf: null, race: null, knockout: null, composite: { points: 31, gameCount: 1 } }));
   });
 
   it('answers a stored leaderboard with the board it holds, unchanged', () => {

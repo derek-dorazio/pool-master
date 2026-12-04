@@ -246,6 +246,7 @@ export const enUS = {
       STROKES_TO_PAR_TOTAL: 'Total strokes to par',
       FINISH_POSITION_POINTS: 'Points by finishing place',
       KNOCKOUT_ROUND_POINTS: 'Points per round won',
+    COMPOSITE_TOTAL: 'Players\' points, every game they play',
       CORRECT_PICK: 'Correct picks',
       SQUARES_PERIOD_WIN: 'Square wins each period',
     },

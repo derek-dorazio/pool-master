@@ -5,7 +5,7 @@
  */
 
 import { Prisma, type PrismaClient } from '@prisma/client';
-import type { GamePlayerScoreRepository, GamePlayerScoreRow, ScoringGame, ScoringProfileWeight } from '@poolmaster/shared/db';
+import type { CompositeTotal, GamePlayerScoreRepository, GamePlayerScoreRow, ScoringGame, ScoringProfileWeight } from '@poolmaster/shared/db';
 import { ContestStatus, SeasonSlotStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
 
@@ -14,6 +14,36 @@ const SCORING_CONTEST_STATUSES = [ContestStatus.DRAFT, ContestStatus.OPEN, Conte
 
 export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepository {
   constructor(private readonly prisma: PrismaClient) {}
+
+  async findCompositeTotals(input: { contestId: string; sportEventId: string; participantIds: readonly string[] }): Promise<CompositeTotal[]> {
+    if (input.participantIds.length === 0) return [];
+    const contest = await this.prisma.contest.findUnique({
+      where: { id: input.contestId },
+      select: { platformScoringProfileId: true, seasonSlots: { select: { sportLeagueSeasonCompetitionSlotId: true } } },
+    });
+    if (contest?.platformScoringProfileId == null || contest.seasonSlots.length === 0) return [];
+    const totals = await this.prisma.sportEventRoundMatchGamePlayerScore.groupBy({
+      by: ['participantId'],
+      where: {
+        platformScoringProfileId: contest.platformScoringProfileId,
+        participantId: { in: [...new Set(input.participantIds)] },
+        game: {
+          sportEventId: input.sportEventId,
+          eventSlot: { sportLeagueSeasonCompetitionSlotId: { in: contest.seasonSlots.map((slot) => slot.sportLeagueSeasonCompetitionSlotId) } },
+        },
+      },
+      _sum: { value: true },
+      _count: { _all: true },
+      _max: { updatedAt: true },
+    });
+    return totals.map((row) => ({
+      participantId: row.participantId,
+      total: row._sum.value ?? 0,
+      gameCount: row._count._all,
+      // A group holds at least one row, so its latest write is set.
+      asOf: row._max.updatedAt ?? new Date(0),
+    }));
+  }
 
   async findScoringGames(sportEventRoundMatchGameIds: readonly string[]): Promise<ScoringGame[]> {
     if (sportEventRoundMatchGameIds.length === 0) return [];

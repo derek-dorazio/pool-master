@@ -923,6 +923,7 @@ export class InMemorySportEvents {
       findBySportEvent: async (sportEventId) => bySeed(sportEventId),
       // The store holds team and golfer rows only, never a player row (#2025).
       findPlayersBySportEvent: async () => [],
+      findPlayerFieldForEvent: async () => [],
       findBySportEvents: async (sportEventIds) => [...sportEventIds].sort().flatMap((sportEventId) => bySeed(sportEventId)),
       isSeated: async (sportEventId) => this.emptySeatCounts.has(sportEventId),
       findFieldForEvent: async ({ sportEventId, sportLeagueId }, seasonSlotId) => bySeed(sportEventId).map((entry) => this.fieldRow(entry, sportLeagueId, seasonSlotId)),

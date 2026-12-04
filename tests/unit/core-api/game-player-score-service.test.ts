@@ -10,6 +10,7 @@ function scoresRefusing(conflicts: number) {
   let refusals = conflicts;
   const writes: unknown[] = [];
   const scores: GamePlayerScoreRepository = {
+    findCompositeTotals: async () => [],
     findScoringGames: async () => [GAME],
     findProfileWeights: async () => new Map([['profile-1', [{ stat: SportStat.GOALS, points: 2, perUnits: 1 }]]]),
     replaceGameScores: async (input) => {
@@ -56,7 +57,8 @@ describe('GamePlayerScoreService.scoreGames over the Games it is asked for', () 
   it('scores no Game of another league and no Game with no composite, and writes nothing', async () => {
     const writes: unknown[] = [];
     const scores: GamePlayerScoreRepository = {
-      findScoringGames: async () => [{ ...GAME, sportLeagueId: 'league-2' }, { ...GAME, sportEventRoundMatchGameId: 'game-2', platformScoringProfileIds: [] }],
+      findCompositeTotals: async () => [],
+    findScoringGames: async () => [{ ...GAME, sportLeagueId: 'league-2' }, { ...GAME, sportEventRoundMatchGameId: 'game-2', platformScoringProfileIds: [] }],
       findProfileWeights: async () => new Map(),
       replaceGameScores: async (input) => { writes.push(input); return true; },
     };
@@ -69,7 +71,8 @@ describe('GamePlayerScoreService.scoreGames over the Games it is asked for', () 
   it('sums each player\'s stats in a Game, scores 0 under a profile with no weights, and writes no row for a Game with no stats', async () => {
     let written: unknown[] = [];
     const scores: GamePlayerScoreRepository = {
-      findScoringGames: async () => [
+      findCompositeTotals: async () => [],
+    findScoringGames: async () => [
         { ...GAME, platformScoringProfileIds: ['profile-1', 'profile-empty'] },
         { ...GAME, sportEventRoundMatchGameId: 'game-quiet', platformScoringProfileIds: ['profile-1'] },
       ],
@@ -93,7 +96,8 @@ describe('GamePlayerScoreService.scoreGames and the league\'s ratings', () => {
   const jobsWritten = async (inRatingWindow: boolean) => {
     const jobs: unknown[] = [];
     const scores: GamePlayerScoreRepository = {
-      findScoringGames: async () => [{ ...GAME, inRatingWindow }],
+      findCompositeTotals: async () => [],
+    findScoringGames: async () => [{ ...GAME, inRatingWindow }],
       findProfileWeights: async () => new Map([['profile-1', [{ stat: SportStat.GOALS, points: 2, perUnits: 1 }]]]),
       replaceGameScores: async (input) => { jobs.push(...(input.jobs ?? [])); return true; },
     };

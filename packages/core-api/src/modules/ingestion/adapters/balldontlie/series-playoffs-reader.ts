@@ -22,10 +22,13 @@ import {
   toPlayoffSeriesGames,
   toPlayoffsTeamParticipant,
   toPlayInGames,
+  toSingleGames,
+  toSingleGameScoreUpdates,
   type PlayoffGame,
   type PostseasonGames,
   type PlayoffTeam,
 } from './series-playoffs';
+import { weekEventDetail } from './week-event-detail';
 
 /** A league's own reads, normalized. */
 /**
@@ -107,21 +110,46 @@ export class PlayoffsReader {
 
   /**
    * A season's regular-season games starting in a span (#2142, 26.4), each with its id, start,
-   * teams and whether it is completed: asked for by the regular season's season type where the
-   * endpoint takes one, and kept only where the vendor marks it no postseason game of that season.
+   * teams and whether it is completed (`regularSeasonRows`).
    */
   async regularSeasonGames(season: number, span: ProviderDateSpan): Promise<ProviderRegularSeasonGame[]> {
+    return (await this.regularSeasonRows(season, span)).map((game) => ({
+      providerGameId: String(game.id),
+      startsAt: new Date(game.start),
+      completed: game.state === CompetitionStatusState.FINAL,
+      teams: [participantFeedId(game.home.id), participantFeedId(game.away.id)] as const,
+    }));
+  }
+
+  /**
+   * A rating window's week event (26.4d): its weeks' regular-season games, each a one-game match
+   * with no place, and their teams as its field; null for weeks with no game.
+   */
+  async weekDetails(providerSeasonId: string, season: number, weeks: readonly ProviderDateSpan[]): Promise<SportEventDetail | null> {
+    const games = await this.weekRows(season, weeks);
+    return weekEventDetail({ providerSeasonId, sport: this.sport, participants: toPlayoffsFieldParticipants(this.sport, games), games: toSingleGames(games) });
+  }
+
+  /** The scores of a rating window's week event's games (26.4d): every regular-season game of its weeks. */
+  async weekScores(season: number, weeks: readonly ProviderDateSpan[]): Promise<LiveScoreResult> {
+    return { category: 'GAME', games: toSingleGameScoreUpdates(await this.weekRows(season, weeks)) };
+  }
+
+  /** The regular-season games of some weeks, one read a week. */
+  private async weekRows(season: number, weeks: readonly ProviderDateSpan[]): Promise<PlayoffGame[]> {
+    return (await Promise.all(weeks.map((week) => this.regularSeasonRows(season, week)))).flat();
+  }
+
+  /**
+   * A season's regular-season games starting in a span: asked for by the regular season's season
+   * type where the endpoint takes one, and kept only where the vendor marks it no postseason game
+   * of that season.
+   */
+  private async regularSeasonRows(season: number, span: ProviderDateSpan): Promise<PlayoffGame[]> {
     const days = dateSpanQuery(this.source.dateRequest, span);
     const reads = seasonTypeReads(this.source.seasonTypeRequest, [ProviderSeasonType.REGULAR_SEASON]);
     const games = (await Promise.all(reads.map((read) => this.source.games(season, { ...read.query, ...days })))).flat();
-    return games
-      .filter((game) => !game.postseason && game.season === season && startsInSpan(game.start, span))
-      .map((game) => ({
-        providerGameId: String(game.id),
-        startsAt: new Date(game.start),
-        completed: game.state === CompetitionStatusState.FINAL,
-        teams: [participantFeedId(game.home.id), participantFeedId(game.away.id)] as const,
-      }));
+    return games.filter((game) => !game.postseason && game.season === season && startsInSpan(game.start, span));
   }
 
   /** Every team of the league. */

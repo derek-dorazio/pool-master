@@ -192,20 +192,40 @@ export function toPlayoffsGameScoreUpdates({ series, playIn }: PostseasonGames):
     ...seriesOf(series).flatMap((each) => each.games.map(({ game, gameNumber }) => [game, gameNumber] as const)),
     ...playIn.map((game) => [game, 1] as const),
   ]);
-  return [...playIn, ...series].flatMap((game) => {
-    if (game.state === CompetitionStatusState.UNKNOWN) return [];
-    const gameNumber = numberOf.get(game);
-    const state = GAME_STATE_BY_STATUS[game.state];
-    // A game not under way can show 0-0 at the vendor; it has no score yet.
-    const started = hasStarted(state);
-    return [{
-      providerGameId: String(game.id),
-      ...(gameNumber !== undefined && { gameNumber }),
-      homeTeamExternalId: participantFeedId(game.home.id),
-      awayTeamExternalId: participantFeedId(game.away.id),
-      state,
-      homeScore: started ? game.homeScore : null,
-      awayScore: started ? game.awayScore : null,
-    }];
-  });
+  return [...playIn, ...series].flatMap((game) => gameScoreUpdates(game, numberOf.get(game)));
+}
+
+/** Each single game's teams, state and score, each Game 1 of its own match (a regular-season week's games, 26.4d). */
+export function toSingleGameScoreUpdates(games: readonly PlayoffGame[]): GameScoreUpdate[] {
+  return games.flatMap((game) => gameScoreUpdates(game, 1));
+}
+
+/** A game's score update, numbered in its match where it has a number; none for a game whose state the vendor calls unknown. */
+function gameScoreUpdates(game: PlayoffGame, gameNumber: number | undefined): GameScoreUpdate[] {
+  if (game.state === CompetitionStatusState.UNKNOWN) return [];
+  const state = GAME_STATE_BY_STATUS[game.state];
+  // A game not under way can show 0-0 at the vendor; it has no score yet.
+  const started = hasStarted(state);
+  return [{
+    providerGameId: String(game.id),
+    ...(gameNumber !== undefined && { gameNumber }),
+    homeTeamExternalId: participantFeedId(game.home.id),
+    awayTeamExternalId: participantFeedId(game.away.id),
+    state,
+    homeScore: started ? game.homeScore : null,
+    awayScore: started ? game.awayScore : null,
+  }];
+}
+
+/**
+ * Each single game as a one-game match with no place (a regular-season week's games, 26.4d): the
+ * slate places it in its week's slot by its start, and its home team is the home side.
+ */
+export function toSingleGames(games: readonly PlayoffGame[]): ProviderScheduledGame[] {
+  return games.map((game) => ({
+    games: [{ providerGameId: String(game.id), gameNumber: 1 }],
+    homeTeamExternalId: participantFeedId(game.home.id),
+    awayTeamExternalId: participantFeedId(game.away.id),
+    scheduledAt: new Date(game.start),
+  }));
 }

@@ -48,8 +48,9 @@ import {
   loadContestScoringConfiguration,
   loadEventField,
   rankContestEvent,
+  scoreContestField,
 } from './contest-leaderboard-reads';
-import { readEventMatchesOnce, readEventsOnce, readOncePerKey } from '../events/event-reads';
+import { readEventMatchesOnce, readEventsOnce, readOncePerFirstKey, readOncePerKey } from '../events/event-reads';
 import type { ChampionshipService } from '../championship/service';
 import { readFinalStandings } from './final-standings';
 import { DomainEventType, type DomainEvents } from '../domain-events';
@@ -495,10 +496,11 @@ export class ContestSettlementService {
     let slotsSettled = 0;
     // Its slot's standings are frozen once; a retry after a failure part way keeps them.
     if (sportEvent !== null && run.toSettle.length > 0) {
-      const field = await loadEventField(reads, sportEvent.id);
+      const field = await loadEventField(reads, contest, sportEvent.id);
       const entries = await loadContestLeaderboardEntries(this.deps, contest, sportEvent.id);
+      const scores = await scoreContestField(reads, { contestId: contest.id, sportEventId: sportEvent.id, field, event: sportEvent, scoring: scoring.scoring, coverage: scoring.coverage });
       const { rows: rankedEntries, scores: participants } = rankContestEvent({
-        field, event: sportEvent, scoring: scoring.scoring, coverage: scoring.coverage, countingRule, direction: scoring.definition.direction, submitted: entries,
+        field, scores, countingRule, direction: scoring.definition.direction, submitted: entries,
         tiebreaker: configuration?.tiebreaker ?? null,
       });
       const asOf = resolveContestStandingAsOf(participants, settleAt);
@@ -645,7 +647,11 @@ export class ContestSettlementService {
       ...this.deps,
       sportEvents: readEventsOnce(this.deps.sportEvents, sportEvents),
       matches: readEventMatchesOnce(this.deps.matches),
-      eventParticipants: { listEventParticipants: readOncePerKey((id) => this.deps.eventParticipants.listEventParticipants(id)) },
+      eventParticipants: {
+        listEventParticipants: readOncePerKey((id) => this.deps.eventParticipants.listEventParticipants(id)),
+        // One settlement is one contest's, so its covered slots of an event are the same each time.
+        listEventPlayers: readOncePerFirstKey((id, coveredSeasonSlotIds: readonly string[]) => this.deps.eventParticipants.listEventPlayers(id, coveredSeasonSlotIds)),
+      },
     };
   }
 

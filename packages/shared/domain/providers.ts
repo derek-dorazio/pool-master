@@ -1,5 +1,6 @@
 import { ProviderCode, ProviderHealthStatus, ProviderSyncKind, SportEventStatus, type EventGrouping, type ProviderSeasonType } from './enums';
 import type { ProviderPlace } from './slot-matching';
+import type { CalendarWeek } from './calendar-weeks';
 
 /**
  * Each provider adapter's own id, by its Provider code (#1997): the key the provider registry and
@@ -71,6 +72,13 @@ export interface ProviderEventScope {
    * mappings name none.
    */
   seasonTypes: readonly ProviderSeasonType[];
+  /**
+   * Each of the event's Season slots the league's selected provider mapping matches by CALENDAR_WEEK
+   * (#2142), with its week by the one global rule (`calendarWeek`), once its competition's first game
+   * is read (26.4d): a rating window's week event, whose games are the week's regular-season games,
+   * read by its week and placed in its slot by their start. Empty for an event playing no such slot.
+   */
+  weeks: ReadonlyArray<{ seasonSlotId: string; week: CalendarWeek }>;
   /** How the event's competition groups its slots into events (10h-1b): an event per slot is read by its places. */
   eventGrouping: EventGrouping;
   /**
