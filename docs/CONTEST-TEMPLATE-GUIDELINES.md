@@ -108,6 +108,11 @@ championships and the Super Bowl) and the Super Bowl, each 1 player per tier wit
 counting, scored by each player's stats in every covered game (#2030). The other leagues below
 follow.
 
+- **The Clutch Cup.** A single-round Clutch Card counts in cups; a card over several rounds
+  doesn't. A league with two or more counted Clutch Cards a year has a Clutch Cup: the series
+  leagues and the soccer cups. The NFL, the CFP and March Madness count only their final, so they
+  have no Clutch Cup until the owner decides whether their final-four card counts too.
+
 - **Playoffs only.** No regular-season cards for now.
 - **Single-game knockouts** (NFL, CFP, March Madness): a card on the whole playoff, one on the
   final four, and one on the final. **A one-off postseason game** (a bowl game) gets its own card.

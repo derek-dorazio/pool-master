@@ -170,6 +170,23 @@ describe('CupService (#841)', () => {
     ]);
   });
 
+  it('counts a single-slot Clutch Card\'s finishes in the Clutch Cup, and neither the whole-playoff card nor a tiered contest in the same Season', async () => {
+    const { cups, service, contest, ensure } = build();
+    const clutchCup = seasonCupDefinition(PGA, { id: 'clutch-cup', key: 'CLUTCH', nameKind: CupName.CLUTCH, contestTypes: [ContestType.CLUTCH_CARD] });
+    cups.definitions.push(clutchCup);
+    await ensure(KEY, clutchCup.id);
+    contest('conference-finals', [['eagles', 1]], { contestType: ContestType.CLUTCH_CARD });
+    contest('whole-playoff', [['birdies', 1]], { contestType: ContestType.CLUTCH_CARD, countsInCups: false });
+    contest('tiered', [['bogeys', 1]]);
+    contest('finals', [['birdies', 1]], { contestType: ContestType.CLUTCH_CARD });
+
+    const views = await service.listSeasonCups(LEAGUE, 2026);
+
+    expect(views.filter((view) => view.definition.nameKind === CupName.CLUTCH).map((view) => view.contests.map((row) => row.contest.id))).toEqual([
+      ['conference-finals', 'finals'],
+    ]);
+  });
+
   it('answers the cups, open or crowned, whose definition counts a contest, and none for a contest no cup counts', async () => {
     const { cups, service, contest, ensure } = build();
     cups.definitions.push(PGA_MAJORS_CUP);
