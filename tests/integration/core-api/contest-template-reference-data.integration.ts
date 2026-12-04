@@ -769,7 +769,7 @@ describe('The seeded NFL league and its knockout templates', () => {
     }
   });
 
-  it('seeds the NFL\'s three Clutch Cards, the whole playoffs (its default), the final four and the Super Bowl, each 1 player per tier with the best 4 counting, scored by composite total, on a league that names the RATING player tier profile', async () => {
+  it('seeds the NFL\'s three Clutch Cards, the whole playoffs (its default), the conference championships and the Super Bowl, each 1 player per tier with the best 4 counting, scored by composite total, on a league that names the RATING player tier profile', async () => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
       where: { contestType: ContestType.CLUTCH_CARD, sportLeague: { urlSegment: 'nfl', sport: { sport: Sport.FOOTBALL } } },
       include: { slots: { select: { definition: { select: { key: true } } } }, sportLeague: { include: { playerPlatformTierProfile: true } } },
@@ -778,7 +778,7 @@ describe('The seeded NFL league and its knockout templates', () => {
 
     expect(templates.map((template) => [template.templateKey, template.isDefault, template.coverageMode, template.slots.map((slot) => slot.definition.key).sort()])).toEqual([
       ['nfl-clutch-card-playoffs', true, 'ALL_LISTED', ['FINAL', 'QUARTERFINAL', 'ROUND_OF_16', 'SEMIFINAL']],
-      ['nfl-clutch-card-final-four', false, 'ALL_LISTED', ['FINAL', 'SEMIFINAL']],
+      ['nfl-clutch-card-conference-championships', false, 'ONE_SLOT', ['SEMIFINAL']],
       ['nfl-clutch-card-super-bowl', false, 'ONE_SLOT', ['FINAL']],
     ]);
     for (const template of templates) {
@@ -790,7 +790,7 @@ describe('The seeded NFL league and its knockout templates', () => {
 
   // The Clutch Cup (26.3, #2030): only a single-round card counts, and a league gets the cup where its
   // counted cards can give two or more counted contests a year.
-  it('counts every single-round Clutch Card template in cups and no Clutch Card over more than one round, the NFL\'s Super Bowl card counted and its playoffs and final-four cards not', async () => {
+  it('counts every single-round Clutch Card template in cups and no Clutch Card over more than one round, the NFL\'s conference championships and Super Bowl cards counted and its playoffs card not', async () => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
       where: { contestType: ContestType.CLUTCH_CARD },
       select: { templateKey: true, coverageMode: true, countsInCups: true, sportLeague: { select: { urlSegment: true } } },
@@ -799,13 +799,13 @@ describe('The seeded NFL league and its knockout templates', () => {
 
     expect(templates.filter((template) => template.countsInCups !== (template.coverageMode === 'ONE_SLOT')).map((template) => template.templateKey)).toEqual([]);
     expect(templates.filter((template) => template.sportLeague.urlSegment === 'nfl').map((template) => [template.templateKey, template.countsInCups])).toEqual([
-      ['nfl-clutch-card-final-four', false],
+      ['nfl-clutch-card-conference-championships', true],
       ['nfl-clutch-card-playoffs', false],
       ['nfl-clutch-card-super-bowl', true],
     ]);
   });
 
-  it('seeds a Clutch Cup on exactly the sport leagues with two or more counted Clutch Card templates, each every slot of the year and Clutch Cards only: the series leagues and soccer cups, and not the NFL with only its Super Bowl card counted', async () => {
+  it('seeds a Clutch Cup on exactly the sport leagues with two or more counted Clutch Card templates, each every slot of the year and Clutch Cards only: every league with a semifinals or conference finals card and a final card', async () => {
     const prisma = getPrisma();
     const counted = await prisma.contestConfigTemplate.groupBy({ by: ['sportLeagueId'], where: { contestType: ContestType.CLUTCH_CARD, countsInCups: true }, _count: { _all: true } });
     const cups = await prisma.sportLeagueCupDefinition.findMany({
@@ -815,9 +815,8 @@ describe('The seeded NFL league and its knockout templates', () => {
 
     expect(cups.map((cup) => cup.sportLeagueId).sort()).toEqual(counted.filter((league) => league._count._all >= 2).map((league) => league.sportLeagueId).sort());
     expect(cups.filter((cup) => cup.key !== 'CLUTCH' || cup.coverage !== 'ALL_SLOTS' || cup.slots.length > 0 || JSON.stringify(cup.contestTypes) !== JSON.stringify([{ contestType: ContestType.CLUTCH_CARD }]))).toEqual([]);
-    // The series leagues and the soccer cups, with a conference-finals or semifinals card and a finals
-    // card. The NFL, CFP and March Madness count only their final until the owner decides (#2030).
-    expect(cups.map((cup) => cup.sportLeague.urlSegment).sort()).toEqual(['mlb', 'mls', 'nba', 'nhl', 'ucl', 'wnba', 'world-cup']);
+    // Each league with a semifinals (or conference finals) card and a final card (#2030).
+    expect(cups.map((cup) => cup.sportLeague.urlSegment).sort()).toEqual(['mlb', 'mls', 'ncaamb', 'ncaamf', 'ncaawb', 'nba', 'nfl', 'nhl', 'ucl', 'wnba', 'world-cup']);
   });
 
   it('counts a single-round Clutch Card in its league\'s Clutch Cup, and neither a Clutch Card over more than one round nor any other contest type of the league', async () => {

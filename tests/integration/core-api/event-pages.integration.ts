@@ -39,7 +39,7 @@ async function shownSlot(): Promise<{ sportLeagueId: string; sportLeagueCompetit
 }
 
 describe('Seeded event pages', () => {
-  it('seeds Championship Weekend with NFL Squares alone, primary, shown with the conference championships slot, since a bracket is picked from the first round', async () => {
+  it('seeds Championship Weekend with NFL Squares, primary, and the conference championships Clutch Card, shown with the conference championships slot, and no bracket, since a bracket is picked from the first round', async () => {
     const pages = new PrismaEventPageRepository(getAppPrisma());
 
     const page = await pages.findByUrlSegments({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' });
@@ -48,7 +48,7 @@ describe('Seeded event pages', () => {
 
     // The page names the slot definition (#2050); its offers carry only their setup.
     expect([page?.isActive, page?.redirectTo, page?.sportLeagueName, definition?.key]).toEqual([true, null, 'NFL', 'SEMIFINAL']);
-    expect(offers.map((offer) => [offer.template.templateKey, offer.isPrimary])).toEqual([['nfl-squares', true]]);
+    expect(offers.map((offer) => [offer.template.templateKey, offer.isPrimary])).toEqual([['nfl-squares', true], ['nfl-clutch-card-conference-championships', false]]);
   });
 
   it('gives every page a valid URL segment and exactly one primary offer, and every offer an active template of the page\'s sport league', async () => {
