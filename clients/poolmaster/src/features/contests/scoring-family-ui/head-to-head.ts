@@ -3,15 +3,13 @@
  * Upset column when the contest scores an upset bonus, and a Status chip saying whether the team
  * is still in, or the round it went out in. Where the board has read the event's games, a
  * team's Wins open every game it played and its next one, and the entry's Stats switch puts its
- * latest game under its name. A pick's total is its knockout round points, rendered through the
- * contest's participant scoring definition (`formatParticipantScore`). Until the bracket
- * has a result no team has points.
+ * latest game under its name. A pick's total is its knockout round points, shown as the API's
+ * text for them. Until the bracket has a result no team has points.
  */
 
 import {
   MatchSideOutcome,
   MatchStatus,
-  formatParticipantScore,
   ParticipantStandingStatus,
   type Sport,
   sportVocabulary,
@@ -124,7 +122,7 @@ export const headToHeadUi: ScoringFamilyUi = {
         ] : [];
         const winsText = knockout && points !== null ? String(knockout.wins) : null;
         return {
-          total: points === null ? null : formatParticipantScore(response.scoringDefinitionId, points),
+          total: knockout?.pointsText ?? null,
           detailCells: [
             {
               key: 'wins',

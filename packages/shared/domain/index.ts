@@ -80,7 +80,6 @@ export {
   contestPickBasis,
   knockoutRoundPoints,
   formatParticipantScore,
-  formatParticipantRoundScore,
   KnockoutRoundPointsSettingsSchema,
   PARTICIPANT_SCORING_DEFINITIONS,
   PARTICIPANT_SCORING_SETTINGS_SCHEMAS,

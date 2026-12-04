@@ -1,17 +1,10 @@
 /**
- * Stroke play's leaderboard (golf): THR, then one column per round, with every score rendered
- * through the contest's participant scoring definition, the response's `scoringDefinitionId`.
- * The shared formatters own how a score reads (`formatParticipantScore` for a total,
- * `formatParticipantRoundScore` for the strokes-once-complete / to-par-while-in-progress round
- * rule, #248), and this module calls those; it never reimplements them. What an unplayed round scores (#478) is the contest's setting, read off the
- * leaderboard response.
+ * Stroke play's leaderboard (golf): THR, then one column per round. Every score is shown as the
+ * text the API gives with it (#2122): a pick's total, each round (strokes once complete, to par
+ * while in progress) and what an unplayed round counts as (#478), so this module formats nothing.
  */
 
-import {
-  formatParticipantRoundScore,
-  formatParticipantScore,
-  ParticipantStandingStatus,
-} from '@poolmaster/shared/domain';
+import { ParticipantStandingStatus } from '@poolmaster/shared/domain';
 import { displayString, enumLabel, sportWord, type SportWordSource } from '@poolmaster/shared/display-strings';
 import type { SportEventParticipantDto } from '@/lib/api';
 import { resolveRoundNumbers } from '../contest-leaderboard-rounds';
@@ -55,8 +48,6 @@ export function formatThru(participant: SportEventParticipantDto, sport: SportWo
 
 export const strokePlayUi: ScoringFamilyUi = {
   leaderboard(response, sport) {
-    // The contest's scoring definition, as the API names it.
-    const { scoringDefinitionId } = response;
     // A withdrawn golfer's unplayed rounds can fall on rounds nobody has played yet, so those get
     // columns too.
     const unplayedRoundNumbers = response.entries.flatMap((entry) =>
@@ -68,7 +59,7 @@ export const strokePlayUi: ScoringFamilyUi = {
       ...unplayedRoundNumbers,
     ])].sort((left, right) => left - right);
     // What each unplayed round counts as, against par: the contest's setting (#478).
-    const unplayedCell = response.unplayedRoundToPar === null ? null : formatParticipantScore(scoringDefinitionId, response.unplayedRoundToPar);
+    const unplayedCell = response.unplayedRoundToParText;
 
     return {
       detailColumns: [
@@ -93,7 +84,7 @@ export const strokePlayUi: ScoringFamilyUi = {
         // The contest score, not the event's: a cut or withdrawn golfer's unplayed rounds count
         // as the contest's unplayed-round score here (#478), while the event standing keeps their
         // real to-par.
-        const contestScore = pick.golf?.scoreToPar ?? null;
+        const contestScore = pick.golf?.scoreToParText ?? null;
         const pickUnplayedRounds = pick.golf?.unplayedRoundNumbers ?? [];
         const roundCells = roundNumbers.map((roundNumber): LeaderboardDetailCell => {
           const cell = {
@@ -112,17 +103,11 @@ export const strokePlayUi: ScoringFamilyUi = {
           const round = roundsByNumber.get(roundNumber);
           return {
             ...cell,
-            text: round?.golf
-              ? formatParticipantRoundScore(scoringDefinitionId, {
-                status: round.status,
-                strokes: round.golf.strokes,
-                scoreToPar: round.golf.scoreToPar,
-              })
-              : null,
+            text: round?.golf?.scoreText ?? null,
           };
         });
         return {
-          total: contestScore === null ? null : formatParticipantScore(scoringDefinitionId, contestScore),
+          total: contestScore,
           detailCells: [
             {
               key: 'thru',

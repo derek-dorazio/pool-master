@@ -83,7 +83,7 @@ function roundResult(roundNumber: number, strokes: number) {
     status: 'FINISHED' as const,
     periodsCompleted: 18,
     completedAt: '2026-07-16T18:00:00.000Z',
-    golf: { strokes, scoreToPar: strokes - 71 },
+    golf: { strokes, scoreToPar: strokes - 71, scoreText: String(strokes) },
   };
 }
 
