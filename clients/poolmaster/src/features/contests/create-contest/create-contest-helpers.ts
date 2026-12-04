@@ -48,6 +48,10 @@ export const FORMAT_CHOICES: Record<CreatableContestType, { describe: (participa
     icon: CONTEST_TYPE_ICONS.SURVIVOR,
     describe: () => 'Pick one team to win each week, never the same team twice. A loss puts the entry out; the last ones standing win. Add the season\'s other weeks once the contest is created.',
   },
+  [ContestType.CLUTCH_CARD]: {
+    icon: CONTEST_TYPE_ICONS.CLUTCH_CARD,
+    describe: () => 'Pick one player from each tier. Each player scores from their real box score, and the card with the most points wins.',
+  },
   [ContestType.SQUARES]: {
     icon: CONTEST_TYPE_ICONS.SQUARES,
     describe: () => 'A 10x10 grid on one game. Members claim boxes, the numbers are drawn when the grid fills or 5 minutes before kickoff, and the box matching each team\'s last digit wins each quarter and the final score.',

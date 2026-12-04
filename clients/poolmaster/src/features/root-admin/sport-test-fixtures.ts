@@ -20,7 +20,7 @@ import type {
 } from '@/lib/api';
 import { QueryClient } from '@tanstack/react-query';
 import { QueryKeys } from '@/lib/query-keys';
-import { SlotKind } from '@poolmaster/shared/domain';
+import { SlotKind, TierSetKind } from '@poolmaster/shared/domain';
 import { roundSlot } from '@/features/contests/test/round-slots';
 
 /** The Standard pricing profile's id, which `sportLeagueFixture` names. */
@@ -44,7 +44,7 @@ type TierSetDto = SportEventDto['tierSets'][number];
 
 /** One slot's tier set as the event read lists it (#2044): the tier-set slot of the fixture's slot by default. */
 export function tierSetFixture(overrides: Partial<TierSetDto> = {}): TierSetDto {
-  return { seasonSlotId: 'slot-1', isTierSetSlot: true, tiersLocked: false, tierCount: 6, pricing: null, tierLayout: null, ...overrides };
+  return { seasonSlotId: 'slot-1', setKind: TierSetKind.FIELD, isTierSetSlot: true, tiersLocked: false, tierCount: 6, pricing: null, tierLayout: null, ...overrides };
 }
 
 export function sportEventFixture(overrides: Partial<SportEventDto> = {}): SportEventDto {

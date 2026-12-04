@@ -202,7 +202,7 @@ describe('SportEventRepository — writes', () => {
     await createTierRows(tiers, tieredSlot.id, TIERS);
     const fixture = await createContestFixture(withTiers.id);
 
-    expect(await events.countTiers([tieredSlot.id, bareSlot.id])).toEqual(new Map([[tieredSlot.id, 2], [bareSlot.id, 0]]));
+    expect(await events.countTiers([tieredSlot.id, bareSlot.id], TierSetKind.FIELD)).toEqual(new Map([[tieredSlot.id, 2], [bareSlot.id, 0]]));
     expect(await events.countContests([withTiers.id, bare.id])).toEqual(new Map([[withTiers.id, 1], [bare.id, 0]]));
     expect(fixture.contestId).toBeDefined();
   });

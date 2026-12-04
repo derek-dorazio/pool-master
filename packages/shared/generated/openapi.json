@@ -25104,13 +25104,21 @@
             "format": "uuid",
             "description": "The Season slot the event plays in this slot: the slot tier routes take it."
           },
+          "setKind": {
+            "type": "string",
+            "enum": [
+              "FIELD",
+              "PLAYER"
+            ],
+            "description": "Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query."
+          },
           "isTierSetSlot": {
             "type": "boolean",
-            "description": "Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released."
+            "description": "Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. Always false on a PLAYER set."
           },
           "tiersLocked": {
             "type": "boolean",
-            "description": "Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED."
+            "description": "Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. Always true on a PLAYER set, which is built from the players' ratings and never edited by hand."
           },
           "tierCount": {
             "type": "integer",
@@ -25300,6 +25308,7 @@
         },
         "required": [
           "seasonSlotId",
+          "setKind",
           "isTierSetSlot",
           "tiersLocked",
           "tierCount",
@@ -25307,7 +25316,7 @@
           "tierLayout"
         ],
         "additionalProperties": false,
-        "description": "A slot's tier set (#2044)."
+        "description": "A slot's tier set (#2044), its team set or its player set (#2054)."
       },
       "SportEventDto": {
         "type": "object",
@@ -25705,13 +25714,21 @@
                   "format": "uuid",
                   "description": "The Season slot the event plays in this slot: the slot tier routes take it."
                 },
+                "setKind": {
+                  "type": "string",
+                  "enum": [
+                    "FIELD",
+                    "PLAYER"
+                  ],
+                  "description": "Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query."
+                },
                 "isTierSetSlot": {
                   "type": "boolean",
-                  "description": "Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released."
+                  "description": "Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. Always false on a PLAYER set."
                 },
                 "tiersLocked": {
                   "type": "boolean",
-                  "description": "Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED."
+                  "description": "Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. Always true on a PLAYER set, which is built from the players' ratings and never edited by hand."
                 },
                 "tierCount": {
                   "type": "integer",
@@ -25901,6 +25918,7 @@
               },
               "required": [
                 "seasonSlotId",
+                "setKind",
                 "isTierSetSlot",
                 "tiersLocked",
                 "tierCount",
@@ -25908,7 +25926,7 @@
                 "tierLayout"
               ],
               "additionalProperties": false,
-              "description": "A slot's tier set (#2044)."
+              "description": "A slot's tier set (#2044), its team set or its player set (#2054)."
             },
             "description": "Every slot of the event holding a tier set (#2044), in play order, its tier-set slot first: each slot a contest of a tiered or budget template of its league may start at (every slot a one-slot or from-slot template lists, the first a whole-event template lists), or its first slot alone when no such template lists any. A slot's tiers and prices are read and written through the slot tier routes (listEventSlotTiers). Empty for an event covering no slot."
           },
@@ -27211,13 +27229,21 @@
                         "format": "uuid",
                         "description": "The Season slot the event plays in this slot: the slot tier routes take it."
                       },
+                      "setKind": {
+                        "type": "string",
+                        "enum": [
+                          "FIELD",
+                          "PLAYER"
+                        ],
+                        "description": "Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query."
+                      },
                       "isTierSetSlot": {
                         "type": "boolean",
-                        "description": "Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released."
+                        "description": "Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. Always false on a PLAYER set."
                       },
                       "tiersLocked": {
                         "type": "boolean",
-                        "description": "Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED."
+                        "description": "Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. Always true on a PLAYER set, which is built from the players' ratings and never edited by hand."
                       },
                       "tierCount": {
                         "type": "integer",
@@ -27407,6 +27433,7 @@
                     },
                     "required": [
                       "seasonSlotId",
+                      "setKind",
                       "isTierSetSlot",
                       "tiersLocked",
                       "tierCount",
@@ -27414,7 +27441,7 @@
                       "tierLayout"
                     ],
                     "additionalProperties": false,
-                    "description": "A slot's tier set (#2044)."
+                    "description": "A slot's tier set (#2044), its team set or its player set (#2054)."
                   },
                   "description": "Every slot of the event holding a tier set (#2044), in play order, its tier-set slot first: each slot a contest of a tiered or budget template of its league may start at (every slot a one-slot or from-slot template lists, the first a whole-event template lists), or its first slot alone when no such template lists any. A slot's tiers and prices are read and written through the slot tier routes (listEventSlotTiers). Empty for an event covering no slot."
                 },
@@ -28672,13 +28699,21 @@
                       "format": "uuid",
                       "description": "The Season slot the event plays in this slot: the slot tier routes take it."
                     },
+                    "setKind": {
+                      "type": "string",
+                      "enum": [
+                        "FIELD",
+                        "PLAYER"
+                      ],
+                      "description": "Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query."
+                    },
                     "isTierSetSlot": {
                       "type": "boolean",
-                      "description": "Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released."
+                      "description": "Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. Always false on a PLAYER set."
                     },
                     "tiersLocked": {
                       "type": "boolean",
-                      "description": "Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED."
+                      "description": "Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. Always true on a PLAYER set, which is built from the players' ratings and never edited by hand."
                     },
                     "tierCount": {
                       "type": "integer",
@@ -28868,6 +28903,7 @@
                   },
                   "required": [
                     "seasonSlotId",
+                    "setKind",
                     "isTierSetSlot",
                     "tiersLocked",
                     "tierCount",
@@ -28875,7 +28911,7 @@
                     "tierLayout"
                   ],
                   "additionalProperties": false,
-                  "description": "A slot's tier set (#2044)."
+                  "description": "A slot's tier set (#2044), its team set or its player set (#2054)."
                 },
                 "description": "Every slot of the event holding a tier set (#2044), in play order, its tier-set slot first: each slot a contest of a tiered or budget template of its league may start at (every slot a one-slot or from-slot template lists, the first a whole-event template lists), or its first slot alone when no such template lists any. A slot's tiers and prices are read and written through the slot tier routes (listEventSlotTiers). Empty for an event covering no slot."
               },
@@ -30768,6 +30804,21 @@
         ],
         "additionalProperties": false,
         "description": "Pricing values to preview on a slot's active field before assigning them (#2107): the same five values autoAssignEventSlotPrices takes, without the profile they started from."
+      },
+      "SportEventSlotTierQuery": {
+        "type": "object",
+        "properties": {
+          "setKind": {
+            "description": "Which of the slot's sets to read (#2054): FIELD (the default), its team or individual set, or PLAYER, the players a Clutch Card picks from. A slot holding no set of that kind reads no tiers.",
+            "type": "string",
+            "enum": [
+              "FIELD",
+              "PLAYER"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "description": "Which set of a slot a tier read takes (#2054)."
       },
       "SportEventPricePreviewResponse": {
         "type": "object",
@@ -98778,6 +98829,19 @@
         ],
         "description": "The set of the slot the event plays in this Season slot (#2044): a slot holds one when a contest of a tiered or budget template may start there (each slot a one-slot or from-slot template lists, the first a whole-event template lists), or it is the event's first slot and no such template lists any. Who is in each tier is on each field row's valuation (listEventSlotParticipants).",
         "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "FIELD",
+                "PLAYER"
+              ]
+            },
+            "in": "query",
+            "name": "setKind",
+            "required": false,
+            "description": "Which of the slot's sets to read (#2054): FIELD (the default), its team or individual set, or PLAYER, the players a Clutch Card picks from. A slot holding no set of that kind reads no tiers."
+          },
           {
             "schema": {
               "type": "string",

@@ -11,6 +11,8 @@ import {
   type ReleaseCheck,
   type SportEventContest,
   isTierSetEditable,
+  isSlotSetEditable,
+  TierSetKind,
   eventProviderNameOf,
   tieredRosterChoices,
 } from '@poolmaster/shared/domain';
@@ -71,10 +73,12 @@ export function mapSportEventToDto({
     contestOpenings: eventContestOpenings({ ...event, participantCount }, offeredContestTypes, now),
     // An event covering no slot has no set to edit.
     tiersLocked: tierSetSlot === null || !isTierSetEditable(event, tierSetSlot),
-    tierSets: tierSets.map(({ slot, tierCount: count }) => ({
+    tierSets: tierSets.map(({ slot, setKind, tierCount: count }) => ({
       seasonSlotId: slot.seasonSlotId,
-      isTierSetSlot: slot.isTierSetSlot,
-      tiersLocked: !isTierSetEditable(event, slot),
+      setKind,
+      // The event's tier-set slot is its first team set's (#2044); a player set is never it.
+      isTierSetSlot: setKind === TierSetKind.FIELD && slot.isTierSetSlot,
+      tiersLocked: !isSlotSetEditable(event, slot, setKind),
       tierCount: count,
       pricing: slot.pricing,
       tierLayout: slot.tierLayout,

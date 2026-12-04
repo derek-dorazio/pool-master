@@ -149,15 +149,18 @@ export function requireTierSetSlot(sportEventId: string, slot: SportEventTierSlo
 }
 
 /**
- * Which of an event's sets a read takes (#2044): the slot played in a Season slot (a slot route),
- * or the one a contest picks from by what it covers (`contestTierSetSlot`). None is the event's
- * tier-set slot.
+ * Which of an event's sets a read takes (#2044): the slot played in a Season slot (a slot route,
+ * its team set or the player set it asks for, #2054), or the one a contest picks from by what it
+ * covers (`contestTierSetSlot`). None is the event's tier-set slot.
  */
-export type TierSetChoice = { seasonSlotId: string } | { coveredSlotDefinitionIds: readonly string[]; setKind: TierSetKind };
+export type TierSetChoice = { seasonSlotId: string; setKind?: TierSetKind } | { coveredSlotDefinitionIds: readonly string[]; setKind: TierSetKind };
 
-/** The kind of set `choice` reads (#2030): the kind a contest picks from, else the team (FIELD) set a slot route and the event's tier-set slot hold. */
+/**
+ * The kind of set `choice` reads (#2030): the kind a contest picks from, or the kind a slot route
+ * asks for (#2054); else the team (FIELD) set, which the event's tier-set slot holds.
+ */
 function setKindOf(choice: TierSetChoice | undefined): TierSetKind {
-  return choice !== undefined && 'setKind' in choice ? choice.setKind : TierSetKind.FIELD;
+  return choice?.setKind ?? TierSetKind.FIELD;
 }
 
 export interface SportEventTierServiceDeps {
@@ -200,12 +203,16 @@ export class SportEventTierService {
 
   /**
    * Each event's slots holding a tier set (#2044, `chooseTierSetSlots`), in play order (its
-   * tier-set slot is the one `isTierSetSlot` marks, `tierSetSlotOf`); an event covering no slot has
-   * none. One read however many events.
+   * tier-set slot is the one `isTierSetSlot` marks, `tierSetSlotOf`), and those holding a player
+   * set (#2030, #2054, `holdsPlayerSet`); an event covering no slot has none of either. One read
+   * however many events.
    */
-  async holdingSlots(sportEventIds: readonly string[]): Promise<Map<string, SportEventTierSlot[]>> {
+  async holdingSlots(sportEventIds: readonly string[]): Promise<Map<string, { field: SportEventTierSlot[]; player: SportEventTierSlot[] }>> {
     const slotsByEvent = await this.deps.tiers.findTierSlots(sportEventIds);
-    return new Map([...slotsByEvent].map(([sportEventId, slots]) => [sportEventId, slots.filter((slot) => slot.holdsTierSet)]));
+    return new Map([...slotsByEvent].map(([sportEventId, slots]) => [sportEventId, {
+      field: slots.filter((slot) => slot.holdsTierSet),
+      player: slots.filter((slot) => slot.holdsPlayerSet),
+    }]));
   }
 
   /**

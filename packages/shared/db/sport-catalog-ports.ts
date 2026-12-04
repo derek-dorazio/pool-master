@@ -343,8 +343,8 @@ export interface SportEventRepository {
    * any remain in its first slot's set (#93).
    */
   countUnpricedActiveParticipants(slots: readonly ValuedSlot[]): Promise<Map<string, number>>;
-  /** Tiers in each event slot's set (#2044), per slot id, for each slot asked about (0 where none). */
-  countTiers(sportEventSlotIds: readonly string[]): Promise<Map<string, number>>;
+  /** Tiers in each event slot's set of `setKind` (#2044, #2054), per slot id, for each slot asked about (0 where none). */
+  countTiers(sportEventSlotIds: readonly string[], setKind: TierSetKind): Promise<Map<string, number>>;
   /**
    * The Season slots each event covers (#2004), in play order, for each id asked about (empty
    * where none), in a fixed number of reads however many events. Callers rely on play order:

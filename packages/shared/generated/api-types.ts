@@ -12860,16 +12860,21 @@ export interface components {
             /** @description The provider's own id for the event, as it sends it. */
             externalId: string;
         };
-        /** @description A slot's tier set (#2044). */
+        /** @description A slot's tier set (#2044), its team set or its player set (#2054). */
         SportEventTierSetDto: {
             /**
              * Format: uuid
              * @description The Season slot the event plays in this slot: the slot tier routes take it.
              */
             seasonSlotId: string;
-            /** @description Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. */
+            /**
+             * @description Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query.
+             * @enum {string}
+             */
+            setKind: "FIELD" | "PLAYER";
+            /** @description Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. Always false on a PLAYER set. */
             isTierSetSlot: boolean;
-            /** @description Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. */
+            /** @description Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. Always true on a PLAYER set, which is built from the players' ratings and never edited by hand. */
             tiersLocked: boolean;
             /** @description Tiers in the set. */
             tierCount: number;
@@ -13075,9 +13080,14 @@ export interface components {
                  * @description The Season slot the event plays in this slot: the slot tier routes take it.
                  */
                 seasonSlotId: string;
-                /** @description Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. */
+                /**
+                 * @description Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query.
+                 * @enum {string}
+                 */
+                setKind: "FIELD" | "PLAYER";
+                /** @description Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. Always false on a PLAYER set. */
                 isTierSetSlot: boolean;
-                /** @description Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. */
+                /** @description Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. Always true on a PLAYER set, which is built from the players' ratings and never edited by hand. */
                 tiersLocked: boolean;
                 /** @description Tiers in the set. */
                 tierCount: number;
@@ -13583,9 +13593,14 @@ export interface components {
                      * @description The Season slot the event plays in this slot: the slot tier routes take it.
                      */
                     seasonSlotId: string;
-                    /** @description Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. */
+                    /**
+                     * @description Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query.
+                     * @enum {string}
+                     */
+                    setKind: "FIELD" | "PLAYER";
+                    /** @description Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. Always false on a PLAYER set. */
                     isTierSetSlot: boolean;
-                    /** @description Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. */
+                    /** @description Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. Always true on a PLAYER set, which is built from the players' ratings and never edited by hand. */
                     tiersLocked: boolean;
                     /** @description Tiers in the set. */
                     tierCount: number;
@@ -14070,9 +14085,14 @@ export interface components {
                      * @description The Season slot the event plays in this slot: the slot tier routes take it.
                      */
                     seasonSlotId: string;
-                    /** @description Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. */
+                    /**
+                     * @description Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query.
+                     * @enum {string}
+                     */
+                    setKind: "FIELD" | "PLAYER";
+                    /** @description Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. Always false on a PLAYER set. */
                     isTierSetSlot: boolean;
-                    /** @description Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. */
+                    /** @description Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. Always true on a PLAYER set, which is built from the players' ratings and never edited by hand. */
                     tiersLocked: boolean;
                     /** @description Tiers in the set. */
                     tierCount: number;
@@ -14792,6 +14812,14 @@ export interface components {
             floorSharePercent: number;
             /** @description How fast prices fall from the top: 1 is a straight line; higher keeps the top few expensive and drops the middle of the field towards the floor. */
             steepness: number;
+        };
+        /** @description Which set of a slot a tier read takes (#2054). */
+        SportEventSlotTierQuery: {
+            /**
+             * @description Which of the slot's sets to read (#2054): FIELD (the default), its team or individual set, or PLAYER, the players a Clutch Card picks from. A slot holding no set of that kind reads no tiers.
+             * @enum {string}
+             */
+            setKind?: "FIELD" | "PLAYER";
         };
         /** @description What pricing a slot's active field with the values sent would charge its best and worst participant (#2107). Nothing is written. */
         SportEventPricePreviewResponse: {
@@ -39667,7 +39695,10 @@ export interface operations {
     };
     listEventSlotTiers: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Which of the slot's sets to read (#2054): FIELD (the default), its team or individual set, or PLAYER, the players a Clutch Card picks from. A slot holding no set of that kind reads no tiers. */
+                setKind?: "FIELD" | "PLAYER";
+            };
             header?: never;
             path: {
                 eventId: string;

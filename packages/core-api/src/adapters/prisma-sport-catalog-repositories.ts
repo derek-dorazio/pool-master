@@ -677,11 +677,11 @@ export class PrismaSportEventRepository implements SportEventRepository {
     }));
   }
 
-  async countTiers(sportEventSlotIds: readonly string[]): Promise<Map<string, number>> {
+  async countTiers(sportEventSlotIds: readonly string[], setKind: TierSetKind): Promise<Map<string, number>> {
     if (sportEventSlotIds.length === 0) return new Map();
     const groups = await this.prisma.sportEventSlotTier.groupBy({
       by: ['sportEventSlotId'],
-      where: { sportEventSlotId: { in: [...sportEventSlotIds] }, ...FIELD_SET },
+      where: { sportEventSlotId: { in: [...sportEventSlotIds] }, setKind },
       _count: { _all: true },
     });
     return countMap(sportEventSlotIds, groups.map((group) => [group.sportEventSlotId, group._count._all]));

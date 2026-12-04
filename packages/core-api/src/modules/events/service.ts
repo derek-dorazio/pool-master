@@ -119,7 +119,8 @@ export interface SportEventSummary {
    * Every slot holding a tier set (#2044, `chooseTierSetSlots`), in play order, the tier-set slot
    * first, each with its tier count; empty for an event covering no slot.
    */
-  tierSets: Array<{ slot: SportEventTierSlot; tierCount: number }>;
+  /** Each slot's sets in play order (#2044): its team set, then its player set where it holds one (#2054). */
+  tierSets: Array<{ slot: SportEventTierSlot; setKind: TierSetKind; tierCount: number }>;
   /** The Season slots it covers (#2004), in play order; empty for an event with none yet. */
   slots: SportLeagueSeasonSlot[];
   /** The contest types its sport league's active templates offer, in the league's order (#2020). */
@@ -1196,7 +1197,8 @@ export class SportEventService {
         // A new event has no field yet, so its tiers are all empty.
         tierSizes: tiers.map(() => 0),
         tierSetSlot: made?.slot ?? null,
-        tierSets: (made?.holding ?? []).map((slot) => ({ slot, tierCount: tiers.length })),
+        // A new event is a draft, and a player set is built only once it is released (#2030).
+        tierSets: (made?.holding ?? []).map((slot) => ({ slot, setKind: TierSetKind.FIELD, tierCount: tiers.length })),
         offeredContestTypes,
         slots: slots.filter((slot) => editions[index]?.event.seasonSlotIds?.includes(slot.id)),
         adminCounts: {
@@ -1239,14 +1241,19 @@ export class SportEventService {
       this.deps.templates.findOfferedContestTypes(events.map((event) => event.sportLeagueId)),
     ]);
     const tierSetSlots = new Map(events.flatMap((event): Array<[string, SportEventTierSlot]> => {
-      const tierSetSlot = tierSetSlotOf(holdingSlots.get(event.id) ?? []);
+      const tierSetSlot = tierSetSlotOf(holdingSlots.get(event.id)?.field ?? []);
       return tierSetSlot === undefined ? [] : [[event.id, tierSetSlot]];
     }));
-    const tiers = await this.deps.sportEvents.countTiers([...holdingSlots.values()].flat().map((slot) => slot.id));
+    const playerSlotIds = [...holdingSlots.values()].flatMap((holding) => holding.player.map((slot) => slot.id));
+    const [tiers, playerTiers] = await Promise.all([
+      this.deps.sportEvents.countTiers([...holdingSlots.values()].flatMap((holding) => holding.field.map((slot) => slot.id)), TierSetKind.FIELD),
+      // Read only where a slot holds a player set: a league offering no Clutch Card reads nothing more.
+      playerSlotIds.length === 0 ? new Map<string, number>() : this.deps.sportEvents.countTiers(playerSlotIds, TierSetKind.PLAYER),
+    ]);
     // The tier-set slot is one of the holding slots, so its tiers are already counted.
     const tierSizes = await this.deps.tiers.tierSizesOfSlots([...tierSetSlots.values()], TierSetKind.FIELD, tiers);
     return events.map((event) => {
-      const holding = holdingSlots.get(event.id) ?? [];
+      const holding = holdingSlots.get(event.id) ?? { field: [], player: [] };
       const tierSetSlot = tierSetSlots.get(event.id) ?? null;
       return {
         event,
@@ -1254,7 +1261,10 @@ export class SportEventService {
         tierCount: tierSetSlot === null ? 0 : tiers.get(tierSetSlot.id) ?? 0,
         tierSizes: tierSetSlot === null ? [] : tierSizes.get(tierSetSlot.id) ?? [],
         tierSetSlot,
-        tierSets: holding.map((slot) => ({ slot, tierCount: tiers.get(slot.id) ?? 0 })),
+        tierSets: [
+          ...holding.field.map((slot) => ({ slot, setKind: TierSetKind.FIELD, tierCount: tiers.get(slot.id) ?? 0 })),
+          ...holding.player.map((slot) => ({ slot, setKind: TierSetKind.PLAYER, tierCount: playerTiers.get(slot.id) ?? 0 })),
+        ],
         slots: slots.get(event.id) ?? [],
         offeredContestTypes: offered.get(event.sportLeagueId) ?? [],
         adminCounts: null,

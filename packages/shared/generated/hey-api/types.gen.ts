@@ -11218,7 +11218,7 @@ export type SportEventProviderMappingDto = {
 };
 
 /**
- * A slot's tier set (#2044).
+ * A slot's tier set (#2044), its team set or its player set (#2054).
  */
 export type SportEventTierSetDto = {
     /**
@@ -11226,11 +11226,15 @@ export type SportEventTierSetDto = {
      */
     seasonSlotId: string;
     /**
-     * Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released.
+     * Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query.
+     */
+    setKind: 'FIELD' | 'PLAYER';
+    /**
+     * Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. Always false on a PLAYER set.
      */
     isTierSetSlot: boolean;
     /**
-     * Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED.
+     * Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. Always true on a PLAYER set, which is built from the players' ratings and never edited by hand.
      */
     tiersLocked: boolean;
     /**
@@ -11506,11 +11510,15 @@ export type SportEventDto = {
          */
         seasonSlotId: string;
         /**
-         * Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released.
+         * Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query.
+         */
+        setKind: 'FIELD' | 'PLAYER';
+        /**
+         * Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. Always false on a PLAYER set.
          */
         isTierSetSlot: boolean;
         /**
-         * Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED.
+         * Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. Always true on a PLAYER set, which is built from the players' ratings and never edited by hand.
          */
         tiersLocked: boolean;
         /**
@@ -12145,11 +12153,15 @@ export type SportEventListResponse = {
              */
             seasonSlotId: string;
             /**
-             * Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released.
+             * Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query.
+             */
+            setKind: 'FIELD' | 'PLAYER';
+            /**
+             * Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. Always false on a PLAYER set.
              */
             isTierSetSlot: boolean;
             /**
-             * Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED.
+             * Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. Always true on a PLAYER set, which is built from the players' ratings and never edited by hand.
              */
             tiersLocked: boolean;
             /**
@@ -12759,11 +12771,15 @@ export type SportEventResponse = {
              */
             seasonSlotId: string;
             /**
-             * Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released.
+             * Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query.
+             */
+            setKind: 'FIELD' | 'PLAYER';
+            /**
+             * Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. Always false on a PLAYER set.
              */
             isTierSetSlot: boolean;
             /**
-             * Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED.
+             * Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. Always true on a PLAYER set, which is built from the players' ratings and never edited by hand.
              */
             tiersLocked: boolean;
             /**
@@ -13689,6 +13705,16 @@ export type SportEventPricePreviewQuery = {
      * How fast prices fall from the top: 1 is a straight line; higher keeps the top few expensive and drops the middle of the field towards the floor.
      */
     steepness: number;
+};
+
+/**
+ * Which set of a slot a tier read takes (#2054).
+ */
+export type SportEventSlotTierQuery = {
+    /**
+     * Which of the slot's sets to read (#2054): FIELD (the default), its team or individual set, or PLAYER, the players a Clutch Card picks from. A slot holding no set of that kind reads no tiers.
+     */
+    setKind?: 'FIELD' | 'PLAYER';
 };
 
 /**
@@ -43758,7 +43784,12 @@ export type ListEventSlotTiersData = {
         eventId: string;
         seasonSlotId: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Which of the slot's sets to read (#2054): FIELD (the default), its team or individual set, or PLAYER, the players a Clutch Card picks from. A slot holding no set of that kind reads no tiers.
+         */
+        setKind?: 'FIELD' | 'PLAYER';
+    };
     url: '/api/v1/events/{eventId}/slots/{seasonSlotId}/tiers';
 };
 

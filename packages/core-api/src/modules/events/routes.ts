@@ -431,6 +431,7 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
       description: `${SLOT_SET} Who is in each tier is on each field row's valuation (listEventSlotParticipants).`,
       operationId: 'listEventSlotTiers',
       params: SLOT_PARAMS,
+      querystring: schemaRef('SportEventSlotTierQuery'),
       response: { 200: schemaRef('SportEventTierListResponse'), ...errors(401, 404) },
     },
     handler: handler.listEventSlotTiers,
