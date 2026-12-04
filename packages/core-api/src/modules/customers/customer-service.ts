@@ -10,7 +10,7 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { CustomerLeagueCommissioner, CustomerLeagueFacts, CustomerReader } from '@poolmaster/shared/db';
-import type { CustomerLeague, CustomerLeagueOwner, CustomerUser } from '@poolmaster/shared/domain';
+import type { CustomerCommissioner, CustomerLeague, CustomerUser } from '@poolmaster/shared/domain';
 
 /** Reads the root admin's Customers grids, whole; it writes nothing. */
 export class CustomerService {
@@ -20,7 +20,7 @@ export class CustomerService {
     now?: () => Date;
   }) {}
 
-  /** Every league, by name, each with its owner, counts and Premium preview end. */
+  /** Every league, by name, each with its commissioners, counts and Premium preview end. */
   async listLeagues(): Promise<CustomerLeague[]> {
     const facts = await this.deps.reader.readLeagueFacts();
     const leagues = customerLeagues(facts, this.deps.now?.() ?? new Date());
@@ -38,14 +38,14 @@ export class CustomerService {
 
 /** The Leagues grid's rows from what the reader found, in the reader's order. */
 export function customerLeagues(facts: CustomerLeagueFacts, now: Date): CustomerLeague[] {
-  const ownerByLeague = longestServingCommissioners(facts.commissioners);
+  const commissionersByLeague = commissionersOf(facts.commissioners);
   return facts.leagues.map((league) => ({
     id: league.id,
     leagueCode: league.leagueCode,
     name: league.name,
     isActive: league.isActive,
     plan: league.plan,
-    owner: ownerByLeague.get(league.id) ?? null,
+    commissioners: commissionersByLeague.get(league.id) ?? [],
     memberCount: facts.memberCounts.get(league.id) ?? 0,
     activeContestCount: facts.activeContestCounts.get(league.id) ?? 0,
     previewEndsAt: league.planRenewsAt > now ? league.planRenewsAt : null,
@@ -53,22 +53,13 @@ export function customerLeagues(facts: CustomerLeagueFacts, now: Date): Customer
   }));
 }
 
-/**
- * Each league's earliest-joined active commissioner: the one who created it, unless they stepped
- * down. Two who joined at the same instant are told apart by user id, so the owner never flips.
- */
-function longestServingCommissioners(commissioners: readonly CustomerLeagueCommissioner[]): Map<string, CustomerLeagueOwner> {
-  const earliest = new Map<string, CustomerLeagueCommissioner>();
-  for (const commissioner of commissioners) {
-    const current = earliest.get(commissioner.leagueId);
-    if (current === undefined || servedLonger(commissioner, current)) {
-      earliest.set(commissioner.leagueId, commissioner);
-    }
+/** Each league's active commissioners, in the reader's order (#2416): all of them, none ranked above another. */
+function commissionersOf(commissioners: readonly CustomerLeagueCommissioner[]): Map<string, CustomerCommissioner[]> {
+  const byLeague = new Map<string, CustomerCommissioner[]>();
+  for (const { leagueId, userId, firstName, lastName } of commissioners) {
+    const list = byLeague.get(leagueId) ?? [];
+    list.push({ userId, firstName, lastName });
+    byLeague.set(leagueId, list);
   }
-  return new Map([...earliest].map(([leagueId, { userId, firstName, lastName }]) => [leagueId, { userId, firstName, lastName }]));
-}
-
-function servedLonger(candidate: CustomerLeagueCommissioner, current: CustomerLeagueCommissioner): boolean {
-  const byJoin = candidate.joinedAt.getTime() - current.joinedAt.getTime();
-  return byJoin !== 0 ? byJoin < 0 : candidate.userId < current.userId;
+  return byLeague;
 }

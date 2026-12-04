@@ -31784,15 +31784,6 @@ export interface components {
              */
             participantId: string;
         };
-        /** @description The league's longest-serving active commissioner: the one who created it, unless they stepped down. */
-        CustomerLeagueOwnerDto: {
-            /** Format: uuid */
-            userId: string;
-            firstName: string;
-            lastName: string;
-            /** @description The commissioner's name to show, worked out by the API. */
-            name: string;
-        };
         /** @description One league on the root admin's Customers › Leagues grid. */
         CustomerLeagueDto: {
             /** Format: uuid */
@@ -31807,15 +31798,13 @@ export interface components {
              * @enum {string}
              */
             plan: "FREE" | "PRO" | "PREMIUM" | "PLATINUM";
-            /** @description Null when the league has no active commissioner. */
-            owner: {
-                /** Format: uuid */
-                userId: string;
-                firstName: string;
-                lastName: string;
-                /** @description The commissioner's name to show, worked out by the API. */
+            /** @description The league's active commissioners, each by id and name, by last then first name. A league has no owner: every commissioner has the same powers. Empty when it has none. */
+            commissioners: {
+                /** @description Stable user identifier. */
+                id: string;
+                /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
                 name: string;
-            } | null;
+            }[];
             /** @description Active members. */
             memberCount: number;
             /** @description Open and live contests. Contests still being set up are not counted. */
@@ -31847,15 +31836,13 @@ export interface components {
                  * @enum {string}
                  */
                 plan: "FREE" | "PRO" | "PREMIUM" | "PLATINUM";
-                /** @description Null when the league has no active commissioner. */
-                owner: {
-                    /** Format: uuid */
-                    userId: string;
-                    firstName: string;
-                    lastName: string;
-                    /** @description The commissioner's name to show, worked out by the API. */
+                /** @description The league's active commissioners, each by id and name, by last then first name. A league has no owner: every commissioner has the same powers. Empty when it has none. */
+                commissioners: {
+                    /** @description Stable user identifier. */
+                    id: string;
+                    /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
                     name: string;
-                } | null;
+                }[];
                 /** @description Active members. */
                 memberCount: number;
                 /** @description Open and live contests. Contests still being set up are not counted. */
