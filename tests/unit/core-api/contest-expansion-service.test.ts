@@ -21,7 +21,7 @@ function setup(options: { status?: ContestStatus; entriesOpen?: boolean; config?
     contests: { findById: async (id) => (id === contest.id ? contest : null) },
     leagues: { findById: async (id) => (id === league.id ? league : null) },
     expansions: {
-      findState: async () => ({ expandedTo, entryCount: 20 }),
+      findState: async () => ({ expandedTo, entryCount: 20, paidCents: 0 }),
       findHighestBands: async () => new Map(),
       expand: async (write): Promise<ContestExpansionWriteResult> => {
         // Another expansion that landed while this one waited for the lock.

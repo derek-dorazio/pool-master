@@ -102,28 +102,38 @@ describe('BILLING_SETTINGS', () => {
 describe('contestExpansionOffers', () => {
   const free = defaults.expansionPrices.FREE;
 
-  it('offers every band above the contest\'s cap at its list price when the contest was never expanded', () => {
-    expect(contestExpansionOffers(free, 20, null).map((offer) => offer.entriesPerContest)).toEqual([50, 100, 200, 500]);
-    expect(contestExpansionOffers(free, 20, null)[1]).toEqual({ entriesPerContest: 100, priceCents: 2000 });
+  it('offers every band above the contest\'s cap at its list price when nothing was paid for it', () => {
+    expect(contestExpansionOffers(free, 20, 0).map((offer) => offer.entriesPerContest)).toEqual([50, 100, 200, 500]);
+    expect(contestExpansionOffers(free, 20, 0)[1]).toEqual({ entriesPerContest: 100, priceCents: 2000 });
   });
 
-  it('charges a step up the difference from the band bought: 100 to 200 on Free is $10', () => {
-    expect(contestExpansionOffers(free, 100, 100)).toEqual([
-      { entriesPerContest: 200, priceCents: 1000 },
-      { entriesPerContest: 500, priceCents: 2000 },
+  it('gives an expansion given free no credit: a contest expanded free to 100 pays full price for 200 and 500', () => {
+    expect(contestExpansionOffers(free, 100, 0)).toEqual([
+      { entriesPerContest: 200, priceCents: 3000 },
+      { entriesPerContest: 500, priceCents: 4000 },
     ]);
   });
 
-  it('counts a bought band missing from the list as the dearest listed band below it', () => {
-    // 300 was given by a root admin; on Free it counts as the $30 band of 200.
-    expect(contestExpansionOffers(free, 300, 300)).toEqual([{ entriesPerContest: 500, priceCents: 1000 }]);
+  it('credits a step up with what was paid, not today\'s price for the band bought: $15 paid makes 200 on Free $15', () => {
+    // Free's 100 band lists at $20 today; the contest paid $15 for it, and only that is credited.
+    expect(contestExpansionOffers(free, 100, 1500)).toEqual([
+      { entriesPerContest: 200, priceCents: 1500 },
+      { entriesPerContest: 500, priceCents: 2500 },
+    ]);
+  });
+
+  it('never prices a step below nothing when more was paid than a band now costs', () => {
+    expect(contestExpansionOffers(free, 100, 3500)).toEqual([
+      { entriesPerContest: 200, priceCents: 0 },
+      { entriesPerContest: 500, priceCents: 500 },
+    ]);
   });
 
   it('offers only bands above the plan\'s cap when that is above the contest\'s expansion', () => {
-    expect(contestExpansionOffers(defaults.expansionPrices.PREMIUM, 100, null).map((offer) => offer.entriesPerContest)).toEqual([200, 500, 1000]);
+    expect(contestExpansionOffers(defaults.expansionPrices.PREMIUM, 100, 0).map((offer) => offer.entriesPerContest)).toEqual([200, 500, 1000]);
   });
 
   it('offers nothing to a contest with no limit', () => {
-    expect(contestExpansionOffers(free, null, null)).toEqual([]);
+    expect(contestExpansionOffers(free, null, 0)).toEqual([]);
   });
 });

@@ -116,20 +116,20 @@ describe('contest_expansions and league_payments', () => {
 
 describe('PrismaContestExpansionRepository (#987)', () => {
   const repo = () => new PrismaContestExpansionRepository(getAppPrisma());
-  const write = (leagueId: string, contestId: string, payerId: string, entriesPerContest: number): ContestExpansionWrite => ({
+  const write = (leagueId: string, contestId: string, payerId: string, entriesPerContest: number, amountCents = 0): ContestExpansionWrite => ({
     contestId,
     leagueId,
     entriesPerContest,
     payerId,
     kind: LeaguePaymentKind.CONTEST_EXPANSION_PAYMENTS_OFF,
-    amountCents: 0,
+    amountCents,
     describe: (expandedTo) => `${expandedTo ?? 'none'} to ${entriesPerContest}`,
   });
 
   it('reads a contest with no expansion and no entries as such', async () => {
     const { contest } = await createLeagueAndContest();
 
-    await expect(repo().findState(contest.id)).resolves.toEqual({ expandedTo: null, entryCount: 0 });
+    await expect(repo().findState(contest.id)).resolves.toEqual({ expandedTo: null, entryCount: 0, paidCents: 0 });
   });
 
   it('writes the expansion with its payment line, described from the band it had, and reads the highest band back', async () => {
@@ -138,9 +138,19 @@ describe('PrismaContestExpansionRepository (#987)', () => {
     await expect(repo().expand(write(league.id, contest.id, payer.id, 100))).resolves.toEqual({ status: 'expanded', expandedTo: 100 });
     await expect(repo().expand(write(league.id, contest.id, payer.id, 200))).resolves.toEqual({ status: 'expanded', expandedTo: 200 });
 
-    await expect(repo().findState(contest.id)).resolves.toEqual({ expandedTo: 200, entryCount: 0 });
+    await expect(repo().findState(contest.id)).resolves.toEqual({ expandedTo: 200, entryCount: 0, paidCents: 0 });
     const lines = await getPrisma().leaguePayment.findMany({ where: { leagueId: league.id }, orderBy: { paidAt: 'asc' } });
     expect(lines.map((line) => line.description)).toEqual(['none to 100', '100 to 200']);
+  });
+
+  it('reads what was paid for the contest\'s expansions as the sum of their payment lines, leaving out another contest\'s', async () => {
+    const { league, contest, payer } = await createLeagueAndContest();
+    const other = await createLeagueAndContest();
+    await repo().expand(write(league.id, contest.id, payer.id, 100, 1500));
+    await repo().expand(write(league.id, contest.id, payer.id, 200, 1000));
+    await repo().expand(write(other.league.id, other.contest.id, other.payer.id, 500, 9900));
+
+    await expect(repo().findState(contest.id)).resolves.toEqual({ expandedTo: 200, entryCount: 0, paidCents: 2500 });
   });
 
   it('writes nothing for a band at or below the contest\'s highest, answering notAbove with that band', async () => {
