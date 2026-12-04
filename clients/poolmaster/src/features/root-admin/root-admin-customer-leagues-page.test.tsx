@@ -132,10 +132,11 @@ describe('RootAdminCustomerLeaguesPage', () => {
     expect(dialog.getByTestId('root-admin-customer-league-dialog-edit')).toBeInTheDocument();
   });
 
-  it('says no active commissioner and no preview for a league without an active commissioner or a running preview', async () => {
+  it('says no active commissioner in the grid row and the dialog, and no preview, for a league without an active commissioner or a running preview', async () => {
     mocks.listCustomerLeagues.mockResolvedValue({ data: { leagues: LEAGUES } });
     renderPage();
 
+    expect(within(await screen.findByTestId('root-admin-customer-league-league-2')).getByText('No active commissioner')).toBeInTheDocument();
     await openLeague('league-2');
     expect(screen.getByTestId('root-admin-customer-league-dialog-commissioners')).toHaveTextContent('No active commissioner');
     expect(screen.getByTestId('root-admin-customer-league-dialog-preview')).toHaveTextContent('None');

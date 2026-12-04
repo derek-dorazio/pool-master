@@ -6,8 +6,9 @@ import type { CustomerLeagueDto } from '@/lib/api';
 
 const columnHelper = createColumnHelper<CustomerLeagueDto>();
 
-/** A league's active commissioners' names as one line, in the API's order. */
+/** A league's active commissioners' names as one line, in the API's order, or a note that it has none. */
 export function commissionerNames(league: Pick<CustomerLeagueDto, 'commissioners'>): string {
+  if (league.commissioners.length === 0) return 'No active commissioner';
   return league.commissioners.map((commissioner) => commissioner.name).join(', ');
 }
 
