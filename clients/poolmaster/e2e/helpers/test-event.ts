@@ -31,9 +31,17 @@ export async function findSeededSportLeagueThroughApi(api: APIRequestContext, he
  * The slot definition a test slot plays: the league's first definition of that kind (a golf
  * tournament, a race, a knockout round) in a competition its current Season has, as the Structure
  * tab and the Season list read them, or the one with `slotKey` when a league has several of the
- * kind (NCAA men's football's bowls and conference title games are both TOURNAMENT slots).
+ * kind (NCAA men's football's bowls and conference title games are both TOURNAMENT slots), and
+ * only in the competition `competitionCode` names, or `competitionId` is, when given (NCAA men's
+ * basketball's tournament and its conference tournaments each have a QUARTERFINAL, #2155).
  */
-async function currentSeasonDefinitionId(api: APIRequestContext, headers: AuthHeaders, sportLeagueId: string, slotKind: string, slotKey?: string): Promise<string> {
+async function currentSeasonDefinition(
+  api: APIRequestContext,
+  headers: AuthHeaders,
+  sportLeagueId: string,
+  slotKind: string,
+  where: { slotKey?: string; competitionCode?: string; competitionId?: string } = {},
+): Promise<{ id: string; competitionId: string }> {
   const [structureResponse, seasonsResponse] = await Promise.all([
     expectOk(api.get(`/api/v1/sport-leagues/${sportLeagueId}/structure`, { headers }), 'read the league structure'),
     expectOk(api.get(`/api/v1/sport-leagues/${sportLeagueId}/seasons`, { headers }), 'list Seasons'),
@@ -45,11 +53,13 @@ async function currentSeasonDefinitionId(api: APIRequestContext, headers: AuthHe
   );
   const definition = phases
     .flatMap((phase) => phase.competitions)
-    .filter((competition) => seasonCompetitions.has(competition.id))
-    .flatMap((competition) => competition.slots)
-    .find((candidate) => candidate.slotKind === slotKind && (slotKey === undefined || candidate.key === slotKey));
-  if (!definition) throw new Error(`sport league ${sportLeagueId}'s current Season has no ${slotKind} slot definition${slotKey === undefined ? '' : ` ${slotKey}`}`);
-  return definition.id;
+    .filter((competition) => seasonCompetitions.has(competition.id)
+      && (where.competitionCode === undefined || competition.code === where.competitionCode)
+      && (where.competitionId === undefined || competition.id === where.competitionId))
+    .flatMap((competition) => competition.slots.map((slot) => ({ slot, competitionId: competition.id })))
+    .find(({ slot }) => slot.slotKind === slotKind && (where.slotKey === undefined || slot.key === where.slotKey));
+  if (!definition) throw new Error(`sport league ${sportLeagueId}'s current Season has no ${slotKind} slot definition${where.slotKey === undefined ? '' : ` ${where.slotKey}`}${where.competitionCode === undefined ? '' : ` in ${where.competitionCode}`}`);
+  return { id: definition.slot.id, competitionId: definition.competitionId };
 }
 
 const pad = (value: number) => String(value).padStart(2, '0');
@@ -67,7 +77,7 @@ export async function createTestEvent(
   page: Page,
   input: { sportUrlSegment: string; sportLeagueId: string; slotKind: string; slotLabel: string; startsAt: Date; name: string; rounds?: number; autoLifecycleEnabled?: boolean },
 ): Promise<{ id: string; sport: string; championshipYear: number }> {
-  const definitionId = await currentSeasonDefinitionId(page.request, {}, input.sportLeagueId, input.slotKind);
+  const { id: definitionId } = await currentSeasonDefinition(page.request, {}, input.sportLeagueId, input.slotKind);
   await page.goto(`/manage/sports/${input.sportUrlSegment}/events/new`);
   await page.getByTestId('root-admin-sport-event-create-tour').selectOption(input.sportLeagueId);
   await page.getByTestId('root-admin-test-slot-create-definition').selectOption(definitionId);
@@ -105,12 +115,18 @@ export async function createTestEvent(
 export async function createTestEventThroughApi(
   api: APIRequestContext,
   headers: AuthHeaders,
-  input: { sportLeagueId: string; slotKind: string; slotKey?: string; slotLabel: string; startsAt: string; name: string; rounds?: number; laterSlotKinds?: readonly string[]; autoLifecycleEnabled?: boolean },
+  input: { sportLeagueId: string; slotKind: string; slotKey?: string; competitionCode?: string; slotLabel: string; startsAt: string; name: string; rounds?: number; laterSlotKinds?: readonly string[]; autoLifecycleEnabled?: boolean },
 ): Promise<{ id: string }> {
   const slotKinds = [input.slotKind, ...(input.laterSlotKinds ?? [])];
   const seasonSlotIds: string[] = [];
+  // The later rounds are of the first round's competition: one bracket.
+  let competitionId: string | undefined;
   for (const [index, slotKind] of slotKinds.entries()) {
-    const slotDefinitionId = await currentSeasonDefinitionId(api, headers, input.sportLeagueId, slotKind, index === 0 ? input.slotKey : undefined);
+    const definition = await currentSeasonDefinition(api, headers, input.sportLeagueId, slotKind, index === 0
+      ? { slotKey: input.slotKey, competitionCode: input.competitionCode }
+      : { competitionId });
+    competitionId = definition.competitionId;
+    const slotDefinitionId = definition.id;
     const startsAt = new Date(Date.parse(input.startsAt) + index * 24 * 60 * 60 * 1000).toISOString();
     const slotResponse = await expectOk(
       api.post(`/api/v1/sport-leagues/${input.sportLeagueId}/test-slots`, { headers, data: { slotDefinitionId, label: input.slotLabel, startsAt } }),

@@ -16,19 +16,30 @@ afterAll(() => teardownIntegrationTests());
 
 /** NCAA Men's Football's and the NFL's reference rows, seeded by migration. */
 const NCAA_FOOTBALL_ID = '37b259d2-b681-4ca5-94d4-894d5e9bcc10';
+const NCAA_MENS_BASKETBALL_ID = '4d18eb42-0049-425e-a8f2-2122324123fc';
 const NFL_ID = 'f91f2566-1978-4171-a706-ae417c4d601a';
 const PGA_TOUR_ID = '2d39e488-42b8-4354-b8ca-47852b8a60b5';
 
 describe('the league competitions migration', () => {
   it('gives every other league\'s seeded phase one competition at order 1, coded as the phase', async () => {
     const phases = await getPrisma().sportLeaguePhase.findMany({
-      where: { sportLeagueId: { not: NCAA_FOOTBALL_ID } },
+      // NCAA men's basketball's conference tournaments (#2155) are one competition per conference, read below.
+      where: { sportLeagueId: { not: NCAA_FOOTBALL_ID }, NOT: { sportLeagueId: NCAA_MENS_BASKETBALL_ID, phase: LeaguePhase.POSTSEASON_CONFERENCE } },
       select: { sportLeagueId: true, phase: true, competitions: { select: { code: true, orderIndex: true } } },
     });
 
     expect(phases.length).toBeGreaterThan(0);
     expect(phases.filter((phase) => phase.competitions.length !== 1)).toEqual([]);
     expect(phases.filter(({ phase, competitions: [competition] }) => competition.code !== phase || competition.orderIndex !== 1)).toEqual([]);
+  });
+
+  it('gives NCAA Men\'s Basketball\'s conference postseason one tournament per major conference, in order (#2155)', async () => {
+    const phase = await getPrisma().sportLeaguePhase.findUniqueOrThrow({
+      where: { sportLeagueId_phase: { sportLeagueId: NCAA_MENS_BASKETBALL_ID, phase: LeaguePhase.POSTSEASON_CONFERENCE } },
+      select: { competitions: { select: { code: true, orderIndex: true }, orderBy: { orderIndex: 'asc' } } },
+    });
+
+    expect(phase.competitions).toEqual(['ACC_TOURNAMENT', 'BIG_12_TOURNAMENT', 'BIG_EAST_TOURNAMENT', 'BIG_TEN_TOURNAMENT', 'SEC_TOURNAMENT'].map((code, index) => ({ code, orderIndex: index + 1 })));
   });
 
   it('gives NCAA Men\'s Football\'s postseason the bowls and then the CFP, and its conference postseason the conference championships (#2154)', async () => {
