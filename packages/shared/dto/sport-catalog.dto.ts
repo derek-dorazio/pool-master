@@ -261,7 +261,7 @@ export const SportLeagueSyncDtoSchema = z.object({
 }).describe('One of a sport league\'s syncs, as the League page\'s Syncs card shows it.');
 export type SportLeagueSyncDto = z.infer<typeof SportLeagueSyncDtoSchema>;
 
-export const SyncableProviderLeagueDtoSchema = z.object({
+const SyncableProviderLeagueDtoSchema = z.object({
   providerLeagueId: z.uuid().describe('The provider league, as `syncProviderLeagueId` takes it.'),
   providerLeagueName: z.string().describe('The provider\'s own name for the league.'),
   providerName: z.string().describe('Its provider\'s name.'),
