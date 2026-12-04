@@ -20,7 +20,7 @@
   "testData": true,
   "provenance": {
     "gatheredAt": "2026-12-04",
-    "gatheredBy": "load-sport-data, the 2025-26 UEFA Champions League knockout phase as played, from the knockout play-offs to the final. A two-legged tie is one match: its scores are the aggregate after both legs (extra time included), it is scheduled at the first leg's kickoff, and its home side hosted the first leg. No tie was level on aggregate. The league phase's top eight go straight into the Round of 16, named on the away side of their tie; the play-off winners fill the home side. The final, in Budapest, is the one neutral-site match, level after extra time and won on penalties, with its half-time score from the goal minutes; a tie has no half-time score. Kickoffs are the page's CET (to 28 March) and CEST times. Seeds and rankings are the league phase places. ESPN's scoreboards agree on the play-off first legs of 17 February and on the final's shoot-out. Odds to win are made up by seed. Box scores (#2031): the final's goals, assists and shots on target (UEFA's attempts on target) are UEFA's own match statistics, cross-checked against ESPN's box score, which agrees on every line but one, where UEFA's record is kept: ESPN gives Leandro Trossard an assist for Kai Havertz's goal and UEFA none. Shoot-out kicks count for nothing, and a player with none of the three has no line. Feed ids: each team's and roster player's BALLDONTLIE id, read from the BALLDONTLIE Champions League teams and players endpoints on 2026-12-04 and matched by name (Inter Milan is Internazionale there, Qarabağ, Bodø/Glimt and Monaco are matched by their BALLDONTLIE names); nationalities from UEFA's line-ups.",
+    "gatheredBy": "load-sport-data, the 2025-26 UEFA Champions League knockout phase as played, from the knockout play-offs to the final. A two-legged tie is one match: its scores are the aggregate after both legs (extra time included), it is scheduled at the first leg's kickoff, and its home side hosted the first leg. No tie was level on aggregate. The league phase's top eight go straight into the Round of 16, named on the away side of their tie; the play-off winners fill the home side. The final, in Budapest, is the one neutral-site match, level after extra time and won on penalties, with its half-time score from the goal minutes; a tie has no half-time score. Kickoffs are the page's CET (to 28 March) and CEST times. Seeds and rankings are the league phase places. ESPN's scoreboards agree on the play-off first legs of 17 February and on the final's shoot-out. Odds to win are made up by seed. Box scores (#2031): the final's goals, assists and shots on target (UEFA's attempts on target) are UEFA's own match statistics, cross-checked against ESPN's box score, which agrees on every line but one, where UEFA's record is kept: ESPN gives Leandro Trossard an assist for Kai Havertz's goal and UEFA none. Shoot-out kicks count for nothing, and a player with none of the three has no line. Feed ids: each team's and roster player's BALLDONTLIE id, read from the BALLDONTLIE Champions League teams and players endpoints on 2026-12-04 and matched by name (Inter Milan is Internazionale there, Qarabağ, Bodø/Glimt and Monaco are matched by their BALLDONTLIE names); nationalities from UEFA's line-ups. Series Games (#2031): each semifinal's second leg, its kickoff, home side and score, from ESPN's scoreboard, which agrees with UEFA's record of both legs; each tie's result is the aggregate. The semifinal box scores, both legs, are UEFA's own match statistics on the same terms as the final's: ESPN agrees on every line but two, where UEFA's record is kept (Joshua Kimmich's shots on target in the first leg in Paris, UEFA 0 and ESPN 1, and Julián Alvarez's in the first leg in Madrid, UEFA 3 and ESPN 2; Leandro Trossard's assist in the second leg in London is UEFA's). Each player's goals add up to every leg's score. Their roster players' BALLDONTLIE ids were read from the same endpoint for Bayern Munich and Atlético Madrid on 2026-12-04, each matched by name within the player's club.",
     "sources": [
       {
         "name": "2025-26 UEFA Champions League knockout phase (Wikipedia)",
@@ -53,6 +53,42 @@
       {
         "name": "BALLDONTLIE Champions League teams and players",
         "url": "https://api.balldontlie.io/ucl/v1/players"
+      },
+      {
+        "name": "UEFA, Paris Saint-Germain v Bayern Munich semifinal first leg player statistics",
+        "url": "https://matchstats.uefa.com/v2/player-statistics/2048072"
+      },
+      {
+        "name": "UEFA, Atlético Madrid v Arsenal semifinal first leg player statistics",
+        "url": "https://matchstats.uefa.com/v2/player-statistics/2048071"
+      },
+      {
+        "name": "UEFA, Arsenal v Atlético Madrid semifinal second leg player statistics",
+        "url": "https://matchstats.uefa.com/v2/player-statistics/2048074"
+      },
+      {
+        "name": "UEFA, Bayern Munich v Paris Saint-Germain semifinal second leg player statistics",
+        "url": "https://matchstats.uefa.com/v2/player-statistics/2048073"
+      },
+      {
+        "name": "UEFA, 2025-26 Champions League player rankings by goals, assists and attempts on target (league phase to final, paged by offset)",
+        "url": "https://compstats.uefa.com/v1/player-ranking?competitionId=1&limit=300&offset=0&optionalFields=PLAYER%2CTEAM&order=DESC&phase=TOURNAMENT&seasonYear=2026&stats=goals%2Cassists%2Cattempts_on_target"
+      },
+      {
+        "name": "ESPN, Paris Saint-Germain v Bayern Munich semifinal first leg box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/summary?event=401862893"
+      },
+      {
+        "name": "ESPN, Atlético Madrid v Arsenal semifinal first leg box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/summary?event=401862894"
+      },
+      {
+        "name": "ESPN, Arsenal v Atlético Madrid semifinal second leg box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/summary?event=401862896"
+      },
+      {
+        "name": "ESPN, Bayern Munich v Paris Saint-Germain semifinal second leg box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/summary?event=401862895"
       }
     ]
   },
@@ -288,6 +324,78 @@
           "team": "ucl-paris-saint-germain"
         },
         {
+          "key": "clp-ademola-lookman",
+          "feedIds": {
+            "BALLDONTLIE": "3176"
+          },
+          "name": "Ademola Lookman",
+          "countryCode": "NG",
+          "team": "ucl-atletico-madrid"
+        },
+        {
+          "key": "clp-aleksandar-pavlovic",
+          "feedIds": {
+            "BALLDONTLIE": "758"
+          },
+          "name": "Aleksandar Pavlović",
+          "countryCode": "DE",
+          "team": "ucl-bayern-munich"
+        },
+        {
+          "key": "clp-alphonso-davies",
+          "feedIds": {
+            "BALLDONTLIE": "740"
+          },
+          "name": "Alphonso Davies",
+          "countryCode": "CA",
+          "team": "ucl-bayern-munich"
+        },
+        {
+          "key": "clp-antoine-griezmann",
+          "feedIds": {
+            "BALLDONTLIE": "1273"
+          },
+          "name": "Antoine Griezmann",
+          "countryCode": "FR",
+          "team": "ucl-atletico-madrid"
+        },
+        {
+          "key": "clp-bradley-barcola",
+          "feedIds": {
+            "BALLDONTLIE": "2223"
+          },
+          "name": "Bradley Barcola",
+          "countryCode": "FR",
+          "team": "ucl-paris-saint-germain"
+        },
+        {
+          "key": "clp-bukayo-saka",
+          "feedIds": {
+            "BALLDONTLIE": "38"
+          },
+          "name": "Bukayo Saka",
+          "countryCode": "GB",
+          "team": "ucl-arsenal"
+        },
+        {
+          "key": "clp-cristhian-mosquera",
+          "feedIds": {
+            "BALLDONTLIE": "1781"
+          },
+          "name": "Cristhian Mosquera",
+          "countryCode": "ES",
+          "team": "ucl-arsenal"
+        },
+        {
+          "key": "clp-dayot-upamecano",
+          "feedIds": {
+            "BALLDONTLIE": "727"
+          },
+          "name": "Dayot Upamecano",
+          "countryCode": "FR",
+          "team": "ucl-bayern-munich"
+        },
+        {
           "key": "clp-desire-doue",
           "feedIds": {
             "BALLDONTLIE": "2217"
@@ -306,6 +414,60 @@
           "team": "ucl-paris-saint-germain"
         },
         {
+          "key": "clp-harry-kane",
+          "feedIds": {
+            "BALLDONTLIE": "733"
+          },
+          "name": "Harry Kane",
+          "countryCode": "GB",
+          "team": "ucl-bayern-munich"
+        },
+        {
+          "key": "clp-jamal-musiala",
+          "feedIds": {
+            "BALLDONTLIE": "756"
+          },
+          "name": "Jamal Musiala",
+          "countryCode": "DE",
+          "team": "ucl-bayern-munich"
+        },
+        {
+          "key": "clp-joao-neves",
+          "feedIds": {
+            "BALLDONTLIE": "2235"
+          },
+          "name": "João Neves",
+          "countryCode": "PT",
+          "team": "ucl-paris-saint-germain"
+        },
+        {
+          "key": "clp-joshua-kimmich",
+          "feedIds": {
+            "BALLDONTLIE": "730"
+          },
+          "name": "Joshua Kimmich",
+          "countryCode": "DE",
+          "team": "ucl-bayern-munich"
+        },
+        {
+          "key": "clp-josip-stanisic",
+          "feedIds": {
+            "BALLDONTLIE": "757"
+          },
+          "name": "Josip Stanišić",
+          "countryCode": "HR",
+          "team": "ucl-bayern-munich"
+        },
+        {
+          "key": "clp-julian-alvarez",
+          "feedIds": {
+            "BALLDONTLIE": "1284"
+          },
+          "name": "Julián Alvarez",
+          "countryCode": "AR",
+          "team": "ucl-atletico-madrid"
+        },
+        {
           "key": "clp-kai-havertz",
           "feedIds": {
             "BALLDONTLIE": "50"
@@ -315,6 +477,60 @@
           "team": "ucl-arsenal"
         },
         {
+          "key": "clp-khvicha-kvaratskhelia",
+          "feedIds": {
+            "BALLDONTLIE": "2213"
+          },
+          "name": "Khvicha Kvaratskhelia",
+          "countryCode": "GE",
+          "team": "ucl-paris-saint-germain"
+        },
+        {
+          "key": "clp-leandro-trossard",
+          "feedIds": {
+            "BALLDONTLIE": "46"
+          },
+          "name": "Leandro Trossard",
+          "countryCode": "BE",
+          "team": "ucl-arsenal"
+        },
+        {
+          "key": "clp-luis-diaz",
+          "feedIds": {
+            "BALLDONTLIE": "355"
+          },
+          "name": "Luis Díaz",
+          "countryCode": "CO",
+          "team": "ucl-bayern-munich"
+        },
+        {
+          "key": "clp-marcos-llorente",
+          "feedIds": {
+            "BALLDONTLIE": "1280"
+          },
+          "name": "Marcos Llorente",
+          "countryCode": "ES",
+          "team": "ucl-atletico-madrid"
+        },
+        {
+          "key": "clp-michael-olise",
+          "feedIds": {
+            "BALLDONTLIE": "738"
+          },
+          "name": "Michael Olise",
+          "countryCode": "FR",
+          "team": "ucl-bayern-munich"
+        },
+        {
+          "key": "clp-nicolas-jackson",
+          "feedIds": {
+            "BALLDONTLIE": "204"
+          },
+          "name": "Nicolas Jackson",
+          "countryCode": "SN",
+          "team": "ucl-bayern-munich"
+        },
+        {
           "key": "clp-ousmane-dembele",
           "feedIds": {
             "BALLDONTLIE": "2216"
@@ -322,6 +538,15 @@
           "name": "Ousmane Dembélé",
           "countryCode": "FR",
           "team": "ucl-paris-saint-germain"
+        },
+        {
+          "key": "clp-viktor-gyokeres",
+          "feedIds": {
+            "BALLDONTLIE": "2899"
+          },
+          "name": "Viktor Gyökeres",
+          "countryCode": "SE",
+          "team": "ucl-arsenal"
         }
       ],
       "events": [
@@ -1236,7 +1461,41 @@
                     "score": 6
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-04-28T19:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 4,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 5,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-05-06T19:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 2,
@@ -1272,7 +1531,41 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-04-29T19:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-05-05T19:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 1,
@@ -1325,6 +1618,236 @@
             }
           ],
           "boxScores": [
+            {
+              "roundNumber": 4,
+              "matchNumber": 1,
+              "gameNumber": 1,
+              "lines": [
+                {
+                  "player": "clp-achraf-hakimi",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "clp-aleksandar-pavlovic",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "clp-dayot-upamecano",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_TARGET": 1
+                  }
+                },
+                {
+                  "player": "clp-desire-doue",
+                  "stats": {
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "clp-harry-kane",
+                  "stats": {
+                    "GOALS": 1,
+                    "ASSISTS": 1,
+                    "SHOTS_ON_TARGET": 3
+                  }
+                },
+                {
+                  "player": "clp-joao-neves",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_TARGET": 1
+                  }
+                },
+                {
+                  "player": "clp-joshua-kimmich",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "clp-khvicha-kvaratskhelia",
+                  "stats": {
+                    "GOALS": 2,
+                    "SHOTS_ON_TARGET": 2
+                  }
+                },
+                {
+                  "player": "clp-luis-diaz",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_TARGET": 1
+                  }
+                },
+                {
+                  "player": "clp-michael-olise",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_TARGET": 2
+                  }
+                },
+                {
+                  "player": "clp-ousmane-dembele",
+                  "stats": {
+                    "GOALS": 2,
+                    "ASSISTS": 1,
+                    "SHOTS_ON_TARGET": 2
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 4,
+              "matchNumber": 1,
+              "gameNumber": 2,
+              "lines": [
+                {
+                  "player": "clp-alphonso-davies",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "clp-bradley-barcola",
+                  "stats": {
+                    "SHOTS_ON_TARGET": 1
+                  }
+                },
+                {
+                  "player": "clp-desire-doue",
+                  "stats": {
+                    "SHOTS_ON_TARGET": 2
+                  }
+                },
+                {
+                  "player": "clp-harry-kane",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_TARGET": 1
+                  }
+                },
+                {
+                  "player": "clp-jamal-musiala",
+                  "stats": {
+                    "SHOTS_ON_TARGET": 1
+                  }
+                },
+                {
+                  "player": "clp-joao-neves",
+                  "stats": {
+                    "SHOTS_ON_TARGET": 1
+                  }
+                },
+                {
+                  "player": "clp-josip-stanisic",
+                  "stats": {
+                    "SHOTS_ON_TARGET": 1
+                  }
+                },
+                {
+                  "player": "clp-khvicha-kvaratskhelia",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_TARGET": 2
+                  }
+                },
+                {
+                  "player": "clp-luis-diaz",
+                  "stats": {
+                    "SHOTS_ON_TARGET": 1
+                  }
+                },
+                {
+                  "player": "clp-michael-olise",
+                  "stats": {
+                    "SHOTS_ON_TARGET": 1
+                  }
+                },
+                {
+                  "player": "clp-nicolas-jackson",
+                  "stats": {
+                    "SHOTS_ON_TARGET": 1
+                  }
+                },
+                {
+                  "player": "clp-ousmane-dembele",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_TARGET": 1
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 4,
+              "matchNumber": 2,
+              "gameNumber": 1,
+              "lines": [
+                {
+                  "player": "clp-ademola-lookman",
+                  "stats": {
+                    "SHOTS_ON_TARGET": 2
+                  }
+                },
+                {
+                  "player": "clp-cristhian-mosquera",
+                  "stats": {
+                    "SHOTS_ON_TARGET": 1
+                  }
+                },
+                {
+                  "player": "clp-julian-alvarez",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_TARGET": 3
+                  }
+                },
+                {
+                  "player": "clp-viktor-gyokeres",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_TARGET": 1
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 4,
+              "matchNumber": 2,
+              "gameNumber": 2,
+              "lines": [
+                {
+                  "player": "clp-antoine-griezmann",
+                  "stats": {
+                    "SHOTS_ON_TARGET": 1
+                  }
+                },
+                {
+                  "player": "clp-bukayo-saka",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_TARGET": 1
+                  }
+                },
+                {
+                  "player": "clp-leandro-trossard",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_TARGET": 1
+                  }
+                },
+                {
+                  "player": "clp-marcos-llorente",
+                  "stats": {
+                    "SHOTS_ON_TARGET": 1
+                  }
+                }
+              ]
+            },
             {
               "roundNumber": 5,
               "matchNumber": 1,

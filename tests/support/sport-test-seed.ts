@@ -10,12 +10,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  getEventBracket,
   proposeEventRoundMatchups,
   recordEventMatchPeriodScore,
   recordEventMatchResult,
   setEventRoundMatchups,
+  writeTestSeriesGame,
 } from '@poolmaster/shared/generated/hey-api';
-import { describeMatchPlace, isAtPlace, type MatchPlace, matchPlaceOf } from '@poolmaster/shared/domain';
+import { describeMatchPlace, isAtPlace, MatchStatus, type MatchPlace, matchPlaceOf } from '@poolmaster/shared/domain';
 import {
   parseSportDataFile,
   SportDataContent,
@@ -60,7 +62,8 @@ export type OneEventSeed = (tag: string, season: number) => SportDataFile;
 /**
  * One sport league's one event from a test seed file, with only that event's players, every key
  * and the event's name tagged with `tag`, moved whole years into `season`. `withoutResults` drops
- * every match's result and period scores, so the event loads released and unplayed.
+ * every match's result, period scores and series Games (which go in with the result), so the
+ * event loads released and unplayed.
  */
 export function oneEventOf(fileName: string, leagueName: string, eventName: string, options: { withoutResults?: boolean } = {}): OneEventSeed {
   return (tag, season) => {
@@ -77,6 +80,7 @@ export function oneEventOf(fileName: string, leagueName: string, eventName: stri
       if (options.withoutResults === true) {
         delete match.result;
         delete match.periodScores;
+        delete match.games;
       }
     }
     league.events = [event];
@@ -126,8 +130,22 @@ export async function placeSeedRound(client: Client, eventId: string, played: Sp
  * as the side the match stands on.
  */
 export async function enterSeedRound(client: Client, eventId: string, played: SportDataEvent, roundNumber: number): Promise<void> {
-  for (const match of (played.matches ?? []).filter((candidate) => candidate.roundNumber === roundNumber)) {
+  const round = (played.matches ?? []).filter((candidate) => candidate.roundNumber === roundNumber);
+  const stored = round.some((match) => (match.games ?? []).length > 0) ? expectDefined((await getEventBracket({ client, path: { eventId } })).data, 'the bracket').matches : [];
+  for (const match of round) {
     const result = expectDefined(match.result, `${describeMatchPlace(match)}'s result`);
+    // A series' Games go in before its result, as the loader enters them, each moved as far as the
+    // copy's match was moved from the file's, so Game 1 keeps the time it was loaded with.
+    const games = match.games ?? [];
+    if (games.length > 0) {
+      const storedAt = expectDefined(expectDefined(stored.find((each) => isAtPlace(match, each)), describeMatchPlace(match)).scheduledDate, `${describeMatchPlace(match)}'s time`);
+      const shift = Date.parse(storedAt) - Date.parse(expectDefined(match.scheduledAt, `${describeMatchPlace(match)}'s file time`));
+      for (const { gameNumber, scheduledAt, sides } of games) {
+        const body = { scheduledAt: new Date(Date.parse(scheduledAt) + shift).toISOString(), status: MatchStatus.COMPLETED, completedAt: new Date().toISOString(), sides };
+        const written = await writeTestSeriesGame({ client, path: { eventId, ...matchPlaceOf(match), gameNumber }, body });
+        if (written.error !== undefined) throw new Error(`Game ${String(gameNumber)} of ${describeMatchPlace(match)}: ${JSON.stringify(written.error)}`);
+      }
+    }
     for (const { periodNumber, sides } of match.periodScores ?? []) {
       await recordEventMatchPeriodScore({ client, path: { eventId, ...matchPlaceOf(match), periodNumber }, body: { sides } });
     }

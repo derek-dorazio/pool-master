@@ -192,6 +192,8 @@ export interface SportEventRoundMatchGameCreate {
   gameNumber: number;
   /** As its match's other Games (#2047): a series is played where its Game 1 is, until the provider says. */
   isNeutralSite: boolean;
+  /** When it starts: a test series' Game as a root admin enters it (#2031); null where the sync has no time for it. */
+  scheduledDate: Date | null;
 }
 
 /** A Game's provider score, written as the provider reports the game (#2007, #2046). */
@@ -211,7 +213,8 @@ export interface SportEventRoundMatchGameScoreWrite {
  * provider), the Games it marks moved and each Game's score.
  */
 export interface SportEventRoundMatchGameSync {
-  providerCode: ProviderCode;
+  /** The provider whose ids `mapped` writes; null for a root admin's test Game (#2031), which maps none. */
+  providerCode: ProviderCode | null;
   created: readonly SportEventRoundMatchGameCreate[];
   mapped: readonly { sportEventRoundMatchGameId: string; externalId: string }[];
   moved: readonly { id: string; movedToGameId: string }[];

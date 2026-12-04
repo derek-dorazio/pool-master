@@ -231,6 +231,18 @@ const MatchSchema = z.object({
    * release refuses a field member in no game. Only a week's game can be: a bracket cannot lose one.
    */
   cancelled: z.literal(true).optional(),
+  /**
+   * Test data only (RESULTS), for a best-of series or a two-legged tie (#2031, 27.2b): each Game of
+   * the match as played, from Game 1 in order, with its start and each side's score and home or
+   * away (NONE at a neutral site). Entered with the match's result, Game by Game, through the test
+   * series Game route; the result stays the series' own, as the file gives it. Game 1 starts at the
+   * match's `scheduledAt`. Left out for a single game, whose result is its Game 1's.
+   */
+  games: z.array(z.object({
+    gameNumber: z.number().int().min(1),
+    scheduledAt: z.iso.datetime({ offset: true }),
+    sides: bothSides(z.object({ sideNumber: SideNumberSchema, score: z.number().int().min(0), homeAway: z.enum(HomeAway) }).strict()),
+  }).strict()).optional(),
 }).strict();
 
 const EventSchema = z.object({
@@ -468,8 +480,11 @@ function checkLeague(league: SportDataLeague, file: ParsedSportDataFile, hasPar:
   for (const key of duplicates([...league.players, ...rosterPlayers].map((player) => player.key))) {
     problems.push(`${league.name}: player key ${key} appears more than once.`);
   }
-  // One feed id is one participant to the sync: two players carrying it would be merged into one.
-  for (const id of duplicates([...league.players, ...rosterPlayers].flatMap((player) => Object.entries(player.feedIds ?? {}).map(([provider, externalId]) => `${provider} ${externalId}`)))) {
+  // One feed id is one participant of its kind to the sync: two players carrying it would be
+  // merged into one. A team and a roster player are two kinds, and a provider numbers each kind
+  // on its own, so the same id on a team and on a roster player is two participants.
+  const feedIdsOf = (players: ReadonlyArray<{ feedIds?: Partial<Record<string, string>> }>) => players.flatMap((player) => Object.entries(player.feedIds ?? {}).map(([provider, externalId]) => `${provider} ${String(externalId)}`));
+  for (const id of [...duplicates(feedIdsOf(league.players)), ...duplicates(feedIdsOf(rosterPlayers))]) {
     problems.push(`${league.name}: feed id ${id} is on more than one player.`);
   }
   for (const name of duplicates(league.events.map((event) => event.name.toLowerCase()))) {
@@ -546,6 +561,7 @@ function checkLeague(league: SportDataLeague, file: ParsedSportDataFile, hasPar:
       problems.push(`${where}: ${key} is in the field but in no match, and the release refuses a field member left out of the games.`);
     }
     for (const problem of periodScoreProblems(matches)) problems.push(`${where}: ${problem}.`);
+    for (const problem of seriesGameProblems(matches)) problems.push(`${where}: ${problem}.`);
     for (const problem of tieProblems(event, matches)) problems.push(`${where}: ${problem}.`);
     if ((event.boxScores ?? []).length > 0 && !contents.has(SportDataContent.BOX_SCORES)) {
       problems.push(`${where}: has box scores, but the scope's contents leave out BOX_SCORES.`);
@@ -644,6 +660,29 @@ function periodScoreProblems(matches: readonly SportDataMatch[]): string[] {
     if (match.result === undefined) problems.push(`${describeMatchPlace(match)} carries period scores but no result, and they are entered with its result`);
     if (scores.some((score, index) => index > 0 && score.periodNumber <= scores[index - 1].periodNumber)) {
       problems.push(`${describeMatchPlace(match)}'s period scores are not in period order, once each`);
+    }
+    return problems;
+  });
+}
+
+/**
+ * What is wrong with the matches' series Games: no result to enter them with, Games not numbered
+ * 1, 2, 3 in order, Game 1 not at the match's start, or a Game starting before the one before it.
+ * Whether the match's slot is a series, and how long, is the server's to check as they go in.
+ */
+function seriesGameProblems(matches: readonly SportDataMatch[]): string[] {
+  return matches.flatMap((match) => {
+    const games = match.games ?? [];
+    if (games.length === 0) return [];
+    const problems: string[] = [];
+    if (match.result === undefined) problems.push(`${describeMatchPlace(match)} carries its Games but no result, and they are entered with its result`);
+    if (games.some((game, index) => game.gameNumber !== index + 1)) problems.push(`${describeMatchPlace(match)}'s Games are not numbered 1, 2, 3 in order`);
+    const gameOne = games.find((game) => game.gameNumber === 1);
+    if (gameOne !== undefined && (match.scheduledAt === undefined || Date.parse(gameOne.scheduledAt) !== Date.parse(match.scheduledAt))) {
+      problems.push(`${describeMatchPlace(match)}'s Game 1 does not start at the match's scheduledAt`);
+    }
+    if (games.some((game, index) => index > 0 && Date.parse(game.scheduledAt) <= Date.parse(games[index - 1].scheduledAt))) {
+      problems.push(`${describeMatchPlace(match)}'s Games do not start one after another`);
     }
     return problems;
   });

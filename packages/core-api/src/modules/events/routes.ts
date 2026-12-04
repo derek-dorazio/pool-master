@@ -991,6 +991,26 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
     handler: handler.recordEventMatchResult,
   });
 
+  fastify.put('/:eventId/bracket/rounds/:roundNumber/matches/:matchNumber/games/:gameNumber', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Write a test series\' Game',
+      description: `${TEST_EVENT_ONLY} ` + 'Creates or corrects one Game of a test event\'s best-of series or two-legged tie (#2031): its time, its status and each side\'s score and home or away, all as sent, through the feed\'s own Game write. A decided Game is decided for the boards and contests that wait on it, as a fed one is. '
+        + 'The series\' result stays the match result route\'s and is never worked out from its Games. 404 BRACKET_MATCH_NOT_FOUND. '
+        + '422 TEST_SERIES_GAME_INVALID for a single-game match (its Game 1 is the result route\'s), a game number past the slot\'s series length, a Game whose one before it is not there yet, a completion time sent with any status but COMPLETED or missing with it, a side that is not the match\'s, or a new time for a Game already made. Root admin only.',
+      operationId: 'writeTestSeriesGame',
+      params: {
+        type: 'object',
+        required: ['eventId', 'roundNumber', 'matchNumber', 'gameNumber'],
+        properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1 }, matchNumber: { type: 'integer', minimum: 1 }, gameNumber: { type: 'integer', minimum: 1 } },
+      },
+      body: schemaRef('TestSeriesGameRequest'),
+      response: { 200: schemaRef('TestSeriesGameResponse'), ...errors(400, 401, 403, 404, 409, 422) },
+    },
+    handler: handler.writeTestSeriesGame,
+  });
+
   const PERIOD_PARAMS = {
     type: 'object',
     required: ['eventId', 'roundNumber', 'matchNumber', 'periodNumber'],
