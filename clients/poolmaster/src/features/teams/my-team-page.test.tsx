@@ -311,6 +311,35 @@ describe('My team › Your entries', () => {
     expect(getContestLeaderboardMock).not.toHaveBeenCalled();
   });
 
+  it('asks a draft entry on an open contest to finish its picks, and says only Live for a live entry with no place yet', async () => {
+    primeTeam();
+    listContestsMock.mockResolvedValue(apiSuccess({ contests: [live, open] }));
+    listMyContestEntriesMock.mockResolvedValue(apiSuccess({
+      entries: [
+        buildContestEntry({ id: 'entry-open', contestId: 'contest-open', name: 'Sharks 1', slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT', submittedAt: null }] }),
+        buildContestEntry({ id: 'entry-live', contestId: 'contest-live', name: 'Sharks 2' }),
+      ],
+      places: [],
+    }));
+
+    renderTeamRoutes();
+
+    const section = within(await screen.findByTestId('my-team-your-entries'));
+    expect(await section.findByRole('link', { name: 'Finish your picks' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-open/entries/entry-open');
+    expect(screen.getByTestId('my-team-entry-entry-open-status')).toHaveTextContent(/^Not submitted · closes /);
+    expect(screen.getByTestId('my-team-entry-entry-live-status')).toHaveTextContent(/^Live$/);
+  });
+
+  it('says the entries could not load, with a retry, when the team\'s entries fail', async () => {
+    primeTeam();
+    listContestsMock.mockResolvedValue(apiSuccess({ contests: [live, open] }));
+    listMyContestEntriesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
+
+    renderTeamRoutes();
+
+    expect(await screen.findByTestId('my-team-your-entries-error')).toHaveTextContent('We couldn\'t load your entries.');
+  });
+
   it('says so in one line when the team has no entry in a current contest', async () => {
     primeTeam();
 
