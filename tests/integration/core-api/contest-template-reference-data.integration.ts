@@ -807,9 +807,9 @@ describe('The seeded NFL league and its knockout templates', () => {
     ]);
   });
 
-  it('seeds a Clutch Cup on exactly the sport leagues with two or more counted Clutch Card templates, each every slot of the year and Clutch Cards only: every league with a semifinals or conference finals card and a final card', async () => {
+  it('seeds a Clutch Cup on exactly the sport leagues with two or more active counted Clutch Card templates, each every slot of the year and Clutch Cards only: every league with a semifinals or conference finals card and a final card', async () => {
     const prisma = getPrisma();
-    const counted = await prisma.contestConfigTemplate.groupBy({ by: ['sportLeagueId'], where: { contestType: ContestType.CLUTCH_CARD, countsInCups: true }, _count: { _all: true } });
+    const counted = await prisma.contestConfigTemplate.groupBy({ by: ['sportLeagueId'], where: { contestType: ContestType.CLUTCH_CARD, countsInCups: true, active: true }, _count: { _all: true } });
     const cups = await prisma.sportLeagueCupDefinition.findMany({
       where: { nameKind: 'CLUTCH' },
       select: { sportLeagueId: true, key: true, coverage: true, contestTypes: { select: { contestType: true } }, slots: { select: { id: true } }, sportLeague: { select: { urlSegment: true } } },

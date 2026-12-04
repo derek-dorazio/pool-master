@@ -30,7 +30,7 @@ SELECT "configuration_id", now(), 'COMPOSITE_TOTAL' FROM "nfl_conference_champio
 INSERT INTO "contest_config_templates" ("id", "sport_league_id", "contest_type", "template_key", "name", "description", "sort_order", "is_default", "active", "config_json", "coverage_mode", "scoring_configuration_id", "updated_at")
 SELECT "template_id", "sport_league_id", 'CLUTCH_CARD', 'nfl-clutch-card-conference-finals',
   'Clutch Card: conf. finals, 1 player per tier, best 4 count',
-  'Pick 1 player from each tier of the 4 conference finalists'' stars. Each scores their stats in their conference championship, and your best 4 count.',
+  'Pick 1 player from each tier of the conference finalists'' stars. Each scores their stats in their conference championship, and your best 4 count.',
   16, false, true,
   '{"contestType": "CLUTCH_CARD", "picksPerTier": 1, "countedScores": 4, "maxEntriesPerSquad": 1}'::jsonb,
   'ONE_SLOT', "configuration_id", now()
@@ -57,7 +57,7 @@ SELECT l."id", 'CLUTCH', 'ALL_SLOTS', 'CLUTCH',
 FROM "sport_leagues" l
 WHERE (
     SELECT count(*) FROM "contest_config_templates" t
-    WHERE t."sport_league_id" = l."id" AND t."contest_type" = 'CLUTCH_CARD' AND t."counts_in_cups"
+    WHERE t."sport_league_id" = l."id" AND t."contest_type" = 'CLUTCH_CARD' AND t."counts_in_cups" AND t."active"
 ) >= 2;
 
 INSERT INTO "sport_league_cup_definition_contest_types" ("cup_definition_id", "contest_type")
