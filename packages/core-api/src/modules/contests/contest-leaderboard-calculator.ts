@@ -25,6 +25,7 @@ import {
   type ScoreDirection,
   type ScoringFamily,
 } from '@poolmaster/shared/domain';
+import type { CompositeStat } from '@poolmaster/shared/db';
 import type {
   ContestEntryStandingRow,
   ScoredContestEntryPickRow,
@@ -94,10 +95,12 @@ export type ParticipantScoreDetail =
   | {
     /**
      * A composite total (#2030): a player's stored Game scores summed, whatever their sport's family,
-     * so it is keyed by the definition. How many of the covered Games scored them.
+     * so it is keyed by the definition. How many of the covered Games scored them, and their stat
+     * line over those Games.
      */
     scoringDefinition: typeof ScoringDefinition.COMPOSITE_TOTAL;
     gameCount: number;
+    stats: CompositeStat[];
   };
 
 /**

@@ -89,7 +89,7 @@ export async function scoreContestField(
       sportEventParticipantId: row.entry.id,
       name: row.participant.name,
       score: total?.total ?? null,
-      detail: { scoringDefinition: ScoringDefinition.COMPOSITE_TOTAL, gameCount: total?.gameCount ?? 0 },
+      detail: { scoringDefinition: ScoringDefinition.COMPOSITE_TOTAL, gameCount: total?.gameCount ?? 0, stats: total?.stats ?? [] },
       asOf: total?.asOf ?? null,
     };
   });

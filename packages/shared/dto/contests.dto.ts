@@ -16,6 +16,7 @@ import {
   SlotKind,
   Sport,
   SportEventStatus,
+  SportStat,
 } from '@poolmaster/shared/domain';
 import { ContestConfigurationRequestSchema } from './contest-management.dto';
 import { SportEventParticipantDtoSchema } from './events.dto';
@@ -210,7 +211,11 @@ export type ScoredContestEntryPickKnockoutDto = z.infer<typeof ScoredContestEntr
 const ScoredContestEntryPickCompositeDtoSchema = z.object({
   points: z.number().int().nullable().describe('The player\'s points in this contest: their composite scores under the contest\'s scoring profile, summed over the covered Games their team has played. Null until a covered Game scores them.'),
   gameCount: z.number().int().min(0).describe('How many of the covered Games have scored them so far.'),
-}).describe('Composite-total extension of a scored pick (a Clutch Card\'s player): the player\'s points from the Games played.');
+  stats: z.array(z.object({
+    stat: z.enum(SportStat).describe('The stat, as the league\'s box scores count it.'),
+    value: z.number().int().describe('Its stored values summed over the covered Games played so far.'),
+  })).describe('The player\'s stat line over the covered Games played so far, from the stored box scores the points come from, in the stats\' own order. Empty until a covered Game is played.'),
+}).describe('Composite-total extension of a scored pick (a Clutch Card\'s player): the player\'s points from the Games played, and the stat line they came from.');
 
 export const ScoredContestEntryPickDtoSchema = z.object({
   pickId: z.string().describe('ContestEntryPick row identifier.'),

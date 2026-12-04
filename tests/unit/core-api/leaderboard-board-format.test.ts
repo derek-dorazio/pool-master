@@ -69,6 +69,8 @@ const SHAPE_HASH_BY_FORMAT: Readonly<Record<number, string>> = {
   28: 'b91066d3c551c0de6f86ead2795c687936053d0010a32aef2e3bdeeed9802b6c',
   // #2030 (26.2b): a roster pick carries a composite total's points and Games counted.
   29: '884a2a2f486a80d3f6fd46752112ff6dd54dcae934854f6f9dca9e7d05c37630',
+  // #2030 (26.2b2): a composite pick carries the player's stat line.
+  30: '78bea6ee38dc6e61b6acf01a5cafe423d9327f448f8956cab009143df755491e',
 };
 
 const LEADERBOARD_RESPONSES = ['ContestLeaderboardResponse', 'BracketLeaderboardResponse', 'PickEmLeaderboardResponse', 'SurvivorLeaderboardResponse'];

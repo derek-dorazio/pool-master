@@ -695,7 +695,7 @@ rows summed: under the contest's own `platformScoringProfileId`, over every Game
 the Season slots it covers, read for the whole field in one statement
 (`GamePlayerScoreRepository.findCompositeTotals`). A player no covered Game has scored yet is
 unscored. The live leaderboard and settlement both score here (`scoreContestField`), and the
-leaderboard's pick block for it is `composite`: the player's points and the Games counted. Its
+leaderboard's pick block for it is `composite`: the player's points, the Games counted and their stat line, each stored box-score stat of the same Games summed, in `SportStatOrder` (read with the totals, one more statement however many players). Its
 field is the event's player rows, valued in the player set of its first covered slot holding one,
 so its lineup size counts that set's tiers.
 

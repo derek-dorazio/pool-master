@@ -19404,6 +19404,16 @@ export interface components {
                 points: number | null;
                 /** @description How many of the covered Games have scored them so far. */
                 gameCount: number;
+                /** @description The player's stat line over the covered Games played so far, from the stored box scores the points come from, in the stats' own order. Empty until a covered Game is played. */
+                stats: {
+                    /**
+                     * @description The stat, as the league's box scores count it.
+                     * @enum {string}
+                     */
+                    stat: "PASSING_TOUCHDOWNS" | "RUSHING_TOUCHDOWNS" | "RECEIVING_TOUCHDOWNS" | "RECEPTIONS" | "PASSING_YARDS" | "RUSHING_YARDS" | "RECEIVING_YARDS" | "POINTS" | "REBOUNDS" | "ASSISTS" | "GOALS" | "SHOTS_ON_GOAL" | "SHOTS_ON_TARGET" | "TOTAL_BASES" | "RUNS" | "RUNS_BATTED_IN" | "WALKS" | "STOLEN_BASES";
+                    /** @description Its stored values summed over the covered Games played so far. */
+                    value: number;
+                }[];
             } | null;
         };
         /** @description One entry's standing in a contest leaderboard: its contest total, its result in each event, and its picks in the shown event. Each pick's score lives in its sport's block. */
@@ -19487,6 +19497,16 @@ export interface components {
                     points: number | null;
                     /** @description How many of the covered Games have scored them so far. */
                     gameCount: number;
+                    /** @description The player's stat line over the covered Games played so far, from the stored box scores the points come from, in the stats' own order. Empty until a covered Game is played. */
+                    stats: {
+                        /**
+                         * @description The stat, as the league's box scores count it.
+                         * @enum {string}
+                         */
+                        stat: "PASSING_TOUCHDOWNS" | "RUSHING_TOUCHDOWNS" | "RECEIVING_TOUCHDOWNS" | "RECEPTIONS" | "PASSING_YARDS" | "RUSHING_YARDS" | "RECEIVING_YARDS" | "POINTS" | "REBOUNDS" | "ASSISTS" | "GOALS" | "SHOTS_ON_GOAL" | "SHOTS_ON_TARGET" | "TOTAL_BASES" | "RUNS" | "RUNS_BATTED_IN" | "WALKS" | "STOLEN_BASES";
+                        /** @description Its stored values summed over the covered Games played so far. */
+                        value: number;
+                    }[];
                 } | null;
             }[];
         };
@@ -19825,6 +19845,16 @@ export interface components {
                         points: number | null;
                         /** @description How many of the covered Games have scored them so far. */
                         gameCount: number;
+                        /** @description The player's stat line over the covered Games played so far, from the stored box scores the points come from, in the stats' own order. Empty until a covered Game is played. */
+                        stats: {
+                            /**
+                             * @description The stat, as the league's box scores count it.
+                             * @enum {string}
+                             */
+                            stat: "PASSING_TOUCHDOWNS" | "RUSHING_TOUCHDOWNS" | "RECEIVING_TOUCHDOWNS" | "RECEPTIONS" | "PASSING_YARDS" | "RUSHING_YARDS" | "RECEIVING_YARDS" | "POINTS" | "REBOUNDS" | "ASSISTS" | "GOALS" | "SHOTS_ON_GOAL" | "SHOTS_ON_TARGET" | "TOTAL_BASES" | "RUNS" | "RUNS_BATTED_IN" | "WALKS" | "STOLEN_BASES";
+                            /** @description Its stored values summed over the covered Games played so far. */
+                            value: number;
+                        }[];
                     } | null;
                 }[];
             }[];

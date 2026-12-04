@@ -46236,11 +46236,56 @@
                 "minimum": 0,
                 "maximum": 9007199254740991,
                 "description": "How many of the covered Games have scored them so far."
+              },
+              "stats": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "stat": {
+                      "type": "string",
+                      "enum": [
+                        "PASSING_TOUCHDOWNS",
+                        "RUSHING_TOUCHDOWNS",
+                        "RECEIVING_TOUCHDOWNS",
+                        "RECEPTIONS",
+                        "PASSING_YARDS",
+                        "RUSHING_YARDS",
+                        "RECEIVING_YARDS",
+                        "POINTS",
+                        "REBOUNDS",
+                        "ASSISTS",
+                        "GOALS",
+                        "SHOTS_ON_GOAL",
+                        "SHOTS_ON_TARGET",
+                        "TOTAL_BASES",
+                        "RUNS",
+                        "RUNS_BATTED_IN",
+                        "WALKS",
+                        "STOLEN_BASES"
+                      ],
+                      "description": "The stat, as the league's box scores count it."
+                    },
+                    "value": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Its stored values summed over the covered Games played so far."
+                    }
+                  },
+                  "required": [
+                    "stat",
+                    "value"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The player's stat line over the covered Games played so far, from the stored box scores the points come from, in the stats' own order. Empty until a covered Game is played."
               }
             },
             "required": [
               "points",
-              "gameCount"
+              "gameCount",
+              "stats"
             ],
             "additionalProperties": false
           }
@@ -46523,11 +46568,56 @@
                       "minimum": 0,
                       "maximum": 9007199254740991,
                       "description": "How many of the covered Games have scored them so far."
+                    },
+                    "stats": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "stat": {
+                            "type": "string",
+                            "enum": [
+                              "PASSING_TOUCHDOWNS",
+                              "RUSHING_TOUCHDOWNS",
+                              "RECEIVING_TOUCHDOWNS",
+                              "RECEPTIONS",
+                              "PASSING_YARDS",
+                              "RUSHING_YARDS",
+                              "RECEIVING_YARDS",
+                              "POINTS",
+                              "REBOUNDS",
+                              "ASSISTS",
+                              "GOALS",
+                              "SHOTS_ON_GOAL",
+                              "SHOTS_ON_TARGET",
+                              "TOTAL_BASES",
+                              "RUNS",
+                              "RUNS_BATTED_IN",
+                              "WALKS",
+                              "STOLEN_BASES"
+                            ],
+                            "description": "The stat, as the league's box scores count it."
+                          },
+                          "value": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Its stored values summed over the covered Games played so far."
+                          }
+                        },
+                        "required": [
+                          "stat",
+                          "value"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The player's stat line over the covered Games played so far, from the stored box scores the points come from, in the stats' own order. Empty until a covered Game is played."
                     }
                   },
                   "required": [
                     "points",
-                    "gameCount"
+                    "gameCount",
+                    "stats"
                   ],
                   "additionalProperties": false
                 }
@@ -47534,11 +47624,56 @@
                             "minimum": 0,
                             "maximum": 9007199254740991,
                             "description": "How many of the covered Games have scored them so far."
+                          },
+                          "stats": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "stat": {
+                                  "type": "string",
+                                  "enum": [
+                                    "PASSING_TOUCHDOWNS",
+                                    "RUSHING_TOUCHDOWNS",
+                                    "RECEIVING_TOUCHDOWNS",
+                                    "RECEPTIONS",
+                                    "PASSING_YARDS",
+                                    "RUSHING_YARDS",
+                                    "RECEIVING_YARDS",
+                                    "POINTS",
+                                    "REBOUNDS",
+                                    "ASSISTS",
+                                    "GOALS",
+                                    "SHOTS_ON_GOAL",
+                                    "SHOTS_ON_TARGET",
+                                    "TOTAL_BASES",
+                                    "RUNS",
+                                    "RUNS_BATTED_IN",
+                                    "WALKS",
+                                    "STOLEN_BASES"
+                                  ],
+                                  "description": "The stat, as the league's box scores count it."
+                                },
+                                "value": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Its stored values summed over the covered Games played so far."
+                                }
+                              },
+                              "required": [
+                                "stat",
+                                "value"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "description": "The player's stat line over the covered Games played so far, from the stored box scores the points come from, in the stats' own order. Empty until a covered Game is played."
                           }
                         },
                         "required": [
                           "points",
-                          "gameCount"
+                          "gameCount",
+                          "stats"
                         ],
                         "additionalProperties": false
                       }

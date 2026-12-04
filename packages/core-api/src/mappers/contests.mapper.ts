@@ -416,7 +416,7 @@ const LEADERBOARD_PICK_DETAIL_BY_SCORING_FAMILY: Readonly<Record<ScoringFamily, 
 const compositePickDetail: LeaderboardFamilyPickDetailMapper = (pick) => {
   const { detail } = pick.participant;
   if (!('scoringDefinition' in detail)) throw new Error(`Expected composite score detail, got ${detail.scoringFamily}`);
-  return { golf: null, race: null, knockout: null, composite: { points: pick.participant.score, gameCount: detail.gameCount } };
+  return { golf: null, race: null, knockout: null, composite: { points: pick.participant.score, gameCount: detail.gameCount, stats: detail.stats } };
 };
 
 /**

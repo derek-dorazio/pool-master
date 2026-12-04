@@ -39,15 +39,23 @@ export interface GamePlayerScoreRow {
   value: number;
 }
 
+/** One stat of a player's line over a contest's covered Games (#2030): its stored values summed. */
+export interface CompositeStat {
+  stat: SportStat;
+  value: number;
+}
+
 /**
  * One player's composite total over a contest's covered Games (#2030): the sum of their stored Game
- * scores under one profile, the Games scored, and when the latest of them was written.
+ * scores under one profile, the Games scored, when the latest of them was written, and their stat
+ * line, each stored box-score stat summed over the same Games, in `SportStatOrder`.
  */
 export interface CompositeTotal {
   participantId: string;
   total: number;
   gameCount: number;
   asOf: Date;
+  stats: CompositeStat[];
 }
 
 export interface GamePlayerScoreRepository {
@@ -56,8 +64,9 @@ export interface GamePlayerScoreRepository {
   /**
    * The players' composite totals in one contest (#2030): their stored Game scores under the
    * contest's scoring profile (`Contest.platformScoringProfileId`), in the event's Games of the
-   * Season slots the contest covers, summed per player. A player with no scored Game is left out,
-   * and a contest with no profile scores none. Two reads, however many players or Games.
+   * Season slots the contest covers, summed per player, with their stat line over the same Games.
+   * A player with no scored Game is left out, and a contest with no profile scores none. Three
+   * reads, however many players or Games.
    */
   findCompositeTotals(input: { contestId: string; sportEventId: string; participantIds: readonly string[] }): Promise<CompositeTotal[]>;
   /** The profiles' weights, by profile id. One read. */

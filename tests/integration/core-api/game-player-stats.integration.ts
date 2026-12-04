@@ -495,13 +495,13 @@ describe('a contest\'s composite totals', () => {
     return { ...week, sportEventId, redzone, hatTrick };
   }
 
-  it('sums each player\'s Game scores under the contest\'s own composite with the Games counted, and leaves out a player no Game scored', async () => {
+  it('sums each player\'s Game scores under the contest\'s own composite with the Games counted and their stats over the same Games, and leaves out a player no Game scored', async () => {
     const { roster, sportEventId, redzone, hatTrick } = await scoredWeek();
     const repository = new PrismaGamePlayerScoreRepository(getPrisma());
     const participantIds = roster.map((player) => player.id);
 
     const totals = await repository.findCompositeTotals({ contestId: redzone.id, sportEventId, participantIds });
-    expect(totals).toEqual([{ participantId: roster[0].id, total: 8, gameCount: 2, asOf: expect.any(Date) }]);
+    expect(totals).toEqual([{ participantId: roster[0].id, total: 8, gameCount: 2, asOf: expect.any(Date), stats: [{ stat: SportStat.RECEPTIONS, value: 8 }] }]);
     expect((await repository.findCompositeTotals({ contestId: hatTrick.id, sportEventId, participantIds })).map((total) => [total.total, total.gameCount])).toEqual([[0, 2]]);
   });
 
