@@ -68,6 +68,52 @@ describe('the migration that makes play a league fact', () => {
   });
 });
 
+describe('the Clutch Card positions migration (#2030, 26.4)', () => {
+  it('gives every field-eligible position of every league a baseline rating above zero, so a short history never rates a pickable player at nothing', async () => {
+    const pickable = await getPrisma().sportLeaguePosition.findMany({
+      where: { isFieldEligible: true },
+      select: { code: true, baselineRating: true, sportLeague: { select: { urlSegment: true } } },
+    });
+
+    expect(pickable.length).toBeGreaterThan(0);
+    expect(pickable.filter((position) => position.baselineRating <= 0).map((position) => `${position.sportLeague.urlSegment}:${position.code}`)).toEqual([]);
+  });
+
+  it.each([
+    ['nba', [['G', true, 23], ['F', true, 22], ['C', true, 25]]],
+    ['nhl', [['C', true, 4], ['LW', true, 4], ['RW', true, 4], ['D', true, 2], ['G', false, 0]]],
+    ['mlb', [['C', true, 2], ['1B', true, 3], ['2B', true, 3], ['3B', true, 3], ['SS', true, 3], ['OF', true, 3], ['DH', true, 3], ['SP', false, 0], ['RP', false, 0]]],
+    ['world-cup', [['F', true, 2], ['M', true, 1], ['D', true, 1], ['GK', false, 0]]],
+  ] as const)('seeds %s\'s positions in display order with the approved baselines, the ones its composite cannot score not pickable', async (urlSegment, expected) => {
+    const positions = await getPrisma().sportLeaguePosition.findMany({
+      where: { sportLeague: { urlSegment } },
+      orderBy: { displayOrder: 'asc' },
+      select: { code: true, isFieldEligible: true, baselineRating: true },
+    });
+
+    expect(positions.map((position) => [position.code, position.isFieldEligible, position.baselineRating])).toEqual(expected);
+  });
+
+  it('maps each combined BALLDONTLIE basketball code to its first position, and the NHL\'s one-letter wing codes to LW and RW', async () => {
+    const codes = await getPrisma().sportLeaguePositionProviderMapping.findMany({
+      where: { position: { sportLeague: { urlSegment: { in: ['nba', 'nhl'] } } } },
+      select: { providerCode: true, position: { select: { code: true, sportLeague: { select: { urlSegment: true } } } } },
+    });
+    const positionOf = new Map(codes.map((code) => [`${code.position.sportLeague.urlSegment}:${code.providerCode}`, code.position.code]));
+
+    expect(['nba:G-F', 'nba:F-G', 'nba:F-C', 'nba:C-F', 'nhl:L', 'nhl:R'].map((key) => positionOf.get(key))).toEqual(['G', 'F', 'F', 'C', 'LW', 'RW']);
+  });
+
+  it('takes a position code that starts with a digit, as baseball\'s 1B does, and still refuses lower case', async () => {
+    const { league } = await mappedGolfLeague('Position Digit Tour');
+    const prisma = getPrisma();
+
+    await expect(prisma.sportLeaguePosition.create({ data: { sportLeagueId: league.id, code: '1B', displayOrder: 1, isFieldEligible: true } })).resolves.toMatchObject({ code: '1B' });
+    await expect(prisma.sportLeaguePosition.create({ data: { sportLeagueId: league.id, code: '2b', displayOrder: 2, isFieldEligible: true } }))
+      .rejects.toThrow(/sport_league_positions_code_check/);
+  });
+});
+
 describe('what the position tables refuse', () => {
   it('refuses a position code that is not capital letters, digits and underscores', async () => {
     const { league } = await mappedGolfLeague('Position Code Tour');
