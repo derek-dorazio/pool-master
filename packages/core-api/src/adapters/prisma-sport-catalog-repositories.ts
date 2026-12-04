@@ -386,6 +386,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
             seasonCompetition: { select: { firstGameAt: true, competition: { select: { eventGrouping: true, sportLeague: { select: { timeZone: true } } } } } },
             definition: { select: { weekNumber: true, providerMappings: { where: { matchType: PrismaSlotProviderMatchType.CALENDAR_WEEK }, select: { matchType: true, sportLeagueProviderMappingId: true } } } },
           } } },
+          // Only for stable output: nothing reads these slots by position.
           orderBy: { sportLeagueSeasonCompetitionSlotId: 'asc' },
         },
         sportLeagueSeason: { select: { sportLeague: { select: { selectedProviderMapping: { select: {

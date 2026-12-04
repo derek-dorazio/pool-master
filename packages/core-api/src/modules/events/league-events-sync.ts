@@ -215,7 +215,7 @@ export class LeagueEventsSync {
       if (ratingWeek !== undefined && ratingSeason?.providerSeasonId != null) {
         synced.push(await this.syncRatingWeek(sportLeague.id, { providerId, sportLeagueProviderMappingId: selected.id }, { ...ratingSeason, providerSeasonId: ratingSeason.providerSeasonId }, ratingWeek));
       }
-      await this.followRatingWeek(ratingWeeks, selected.providerCode);
+      await this.followRatingWeeks(ratingWeeks, selected.providerCode);
     } catch (error) {
       await this.failRun(run, startedAt, synced, error);
       this.options.logger?.error({
@@ -393,20 +393,25 @@ export class LeagueEventsSync {
   }
 
   /**
-   * The newest week a short rating window names whose event has not completed its slot yet (26.4d):
-   * its event's field sync is queued while it has no Game, which reads the week's games into it,
-   * and its scores sync once it has, which completes them. The slot is named until it is COMPLETED,
-   * so a run that finds the week again queues the step it is on; a week the feed never finishes (a
-   * postponed game) stays named, and a root admin completes or cancels its slot. Its games have
-   * started long ago, so no scheduled sync reads them: the sync tick reads the next slot's field and
-   * the scores of Games due now.
+   * Every week a short rating window names whose event has not completed its slot yet (26.4d):
+   * each event's field sync is queued while it has no Game, which reads the week's games into it,
+   * and its scores sync once it has, which completes them. A slot is named until it is COMPLETED,
+   * so a run that finds a week again queues the step it is on. Every such week is followed, not
+   * only the newest, so a week the feed never finishes (a postponed game), which stays named until
+   * a root admin completes or cancels its slot, holds up no other week. Their games started long
+   * ago, so no scheduled sync reads them: the sync tick reads the next slot's field and the scores
+   * of Games due now.
    */
-  private async followRatingWeek(ratingWeeks: readonly RatingWeekSlot[], providerCode: ProviderCode): Promise<void> {
-    const event = ratingWeeks.find((week) => week.event !== null)?.event;
-    if (event === undefined || event === null) return;
-    const kind = event.hasGames ? ProviderSyncKind.SCORES : ProviderSyncKind.FIELD;
-    // poolmaster-allow-direct-job: the events sync reads a rating window's week, which no schedule reads
-    await this.options.jobs.enqueueAll([eventSyncJob(this.options.jobs, kind, { sportEventId: event.sportEventId }, { start: SYSTEM_START, providerCode })]);
+  private async followRatingWeeks(ratingWeeks: readonly RatingWeekSlot[], providerCode: ProviderCode): Promise<void> {
+    const jobs = ratingWeeks.flatMap((week) => (week.event === null ? [] : [eventSyncJob(
+      this.options.jobs,
+      week.event.hasGames ? ProviderSyncKind.SCORES : ProviderSyncKind.FIELD,
+      { sportEventId: week.event.sportEventId },
+      { start: SYSTEM_START, providerCode },
+    )]));
+    if (jobs.length === 0) return;
+    // poolmaster-allow-direct-job: the events sync reads a rating window's weeks, which no schedule reads
+    await this.options.jobs.enqueueAll(jobs);
   }
 
   /**

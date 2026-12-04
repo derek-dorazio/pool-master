@@ -358,7 +358,7 @@ describe('LeagueEventsSync', () => {
       expect(full.seasonSchedule.listRegularSeasonGames).not.toHaveBeenCalled();
     });
 
-    it('makes the newest week with no event, and queues the field sync of the newest week whose event has no Game yet, which no schedule would read', async () => {
+    it('makes the newest week with no event, and queues the field sync of each named week whose event has no Game yet and the scores sync of each whose event has its Games, which no schedule would read', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const own = seasonsOf();
       const nba = syncedLeague(seasons, { name: 'NBA' }, own);
@@ -372,10 +372,13 @@ describe('LeagueEventsSync', () => {
       await sync.run({ sportLeagueId: nba.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
 
       expect([...(importInputs(sportEvents).at(0)?.ratingSlotIds ?? [])]).toEqual(['week-3']);
-      expect(jobs.rows.map((row) => [row.type, row.sportEventId, row.trigger])).toEqual([[BackgroundJobType.SYNC_EVENT_FIELD, EVENT_4, JobTrigger.SYSTEM]]);
+      expect(jobs.rows.map((row) => [row.type, row.sportEventId, row.trigger])).toEqual([
+        [BackgroundJobType.SYNC_EVENT_FIELD, EVENT_4, JobTrigger.SYSTEM],
+        [BackgroundJobType.SYNC_EVENT_SCORES, EVENT_2, JobTrigger.SYSTEM],
+      ]);
     });
 
-    it('queues the scores sync of the newest named week whose event has its Games, which completes them, and makes no event when every named week has one', async () => {
+    it('follows an older named week as well as a newer one the feed never finishes (a postponed game), so the stuck week holds up no other, and makes no event when every named week has one', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const own = seasonsOf();
       const nba = syncedLeague(seasons, { name: 'NBA' }, own);
@@ -388,7 +391,7 @@ describe('LeagueEventsSync', () => {
       await sync.run({ sportLeagueId: nba.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
 
       expect(seasonSchedule.listRegularSeasonGames).not.toHaveBeenCalled();
-      expect(jobs.rows.map((row) => [row.type, row.sportEventId])).toEqual([[BackgroundJobType.SYNC_EVENT_SCORES, EVENT_3]]);
+      expect(jobs.rows.map((row) => [row.type, row.sportEventId])).toEqual([[BackgroundJobType.SYNC_EVENT_SCORES, EVENT_3], [BackgroundJobType.SYNC_EVENT_FIELD, EVENT_2]]);
     });
   });
 

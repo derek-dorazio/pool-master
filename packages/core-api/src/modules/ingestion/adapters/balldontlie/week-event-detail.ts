@@ -10,7 +10,13 @@ import { ProviderEventIdKind, type Sport } from '@poolmaster/shared/domain';
 import type { ProviderParticipant, ProviderScheduledGame, SportEventDetail } from '../../core/provider-interface';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 
-/** The week's detail from its games and their teams; null for a week with no game, which has nothing to read. */
+/**
+ * The week's detail from its games and their teams; null for a week with no dated game, which has
+ * nothing to read. The events sync makes a week event only for a week with games (26.4c), so null
+ * is not expected here. If it comes, the field sync records a failed run ("no event detail") and
+ * writes nothing: the existing event is left as it is, and no finding is raised. A null here does
+ * not mean the feed dropped the event (#2431).
+ */
 export function weekEventDetail(input: {
   providerSeasonId: string;
   sport: Sport;

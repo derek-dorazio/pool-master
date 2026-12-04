@@ -247,8 +247,8 @@ offers nothing: no template covers it, and its slot's games are over, so the aut
 the still-in-draft notice (both read slots still to start) never reach it.
 
 **A rating-window event's feed (26.4d).** The window names a week until its slot is COMPLETED or
-CANCELLED, with the event on it. Each run also takes the newest named week whose event is there:
-it queues that event's field sync while it has no Game, and its scores sync once it has, since no
+CANCELLED, with the event on it. Each run also takes every named week whose event is there, so a
+stuck week holds up no other: it queues each event's field sync while it has no Game, and its scores sync once it has, since no
 schedule reads either (the tick reads the next slot's field and Games due now). Its feed scope
 carries its calendar-week slot's week (`ProviderEventScope.weeks`), so the adapter reads it by that
 week (`weekReads`): the week's regular-season games, each a one-game match with no place, with
