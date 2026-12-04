@@ -197,6 +197,12 @@ export const CONTEST_SQUARES_GAME_INVALID = 'CONTEST_SQUARES_GAME_INVALID';
 /** Error code for a Clutch Card given more than one event: its stars are one playoff's players (#2030). */
 export const CONTEST_CLUTCH_CARD_SINGLE_EVENT = 'CONTEST_CLUTCH_CARD_SINGLE_EVENT';
 
+/**
+ * Error code for a Clutch Card on a sport league that does not offer it (#2030, `offersClutchCard`):
+ * its provider sends no player stats, or it names no scoring or player tier profile.
+ */
+export const CONTEST_CLUTCH_CARD_NOT_OFFERED = 'CONTEST_CLUTCH_CARD_NOT_OFFERED';
+
 /** Error code for a squares contest given more than one event: it is played on one game (#711). */
 export const CONTEST_SQUARES_SINGLE_EVENT = 'CONTEST_SQUARES_SINGLE_EVENT';
 

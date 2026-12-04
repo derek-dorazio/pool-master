@@ -6,6 +6,7 @@ import type {
   ContestYearLimits,
   LeagueChampionshipYearRepository,
   SportLeagueSeasonRepository,
+  ClutchCardOfferingReader,
 } from '@poolmaster/shared/db';
 import type { SportEventTierGroup, SportEventTierService } from '../events/sport-event-tier-service';
 import type { ContestOpenedNotice } from '../notifications/contest-notices';
@@ -29,6 +30,7 @@ import {
   CONTEST_DRAW_FIELD_OUT_OF_RANGE,
   CONTEST_BRACKET_SINGLE_EVENT,
   CONTEST_CLUTCH_CARD_SINGLE_EVENT,
+  CONTEST_CLUTCH_CARD_NOT_OFFERED,
   CONTEST_DRAW_SINGLE_EVENT,
   CONTEST_EVENTS_LEAGUE_MISMATCH,
   CONTEST_EVENTS_LOCKED,
@@ -105,6 +107,7 @@ import {
   tiebreakerKindIsRead,
   contestSetChoice,
   TierSetKind,
+  PLAYER_PICK_CONTEST_TYPES,
 } from '@poolmaster/shared/domain';
 import { toEffectiveTierDtoList } from '../../mappers/contest-management.mapper';
 import { eventOpening, type EventOpeningReason } from './contest-opening';
@@ -204,6 +207,8 @@ export interface ContestManagementServiceDeps {
   cups: Pick<CupService, 'ensureCup'>;
   /** The league's plan caps (#947): how many sports leagues a year its contests may use. */
   planEntitlements: Pick<PlanEntitlementsService, 'forLeague'>;
+  /** Which sport leagues offer the Clutch Card (#2030): a player-pick contest is made only on one. */
+  clutchCardOffering: ClutchCardOfferingReader;
   /** The league's closed championship years (#2021): no contest is created into one. */
   championshipYears: Pick<LeagueChampionshipYearRepository, 'isClosed' | 'findClosedYears'>;
   logger?: LifecycleLogger;
@@ -318,6 +323,7 @@ export class ContestManagementService {
   private readonly cups: Pick<CupService, 'ensureCup'>;
   private readonly planEntitlements: Pick<PlanEntitlementsService, 'forLeague'>;
   private readonly championshipYears: Pick<LeagueChampionshipYearRepository, 'isClosed' | 'findClosedYears'>;
+  private readonly clutchCardOffering: ClutchCardOfferingReader;
   private readonly logger: LifecycleLogger;
   private readonly contestOpened?: ContestOpenedNotice;
   /** The one writer of a contest's status (#1949). */
@@ -336,11 +342,12 @@ export class ContestManagementService {
     this.cups = deps.cups;
     this.planEntitlements = deps.planEntitlements;
     this.championshipYears = deps.championshipYears;
+    this.clutchCardOffering = deps.clutchCardOffering;
     this.logger = deps.logger ?? createNoopLogger();
     this.contestOpened = deps.contestOpened;
     this.contestLifecycle = new ContestLifecycle(deps.contests, deps.domainEvents);
     this.now = deps.now ?? (() => new Date());
-    this.offeringsReader = new ContestOfferingsReader({ templates: deps.configTemplates, seasons: deps.seasons, sportEvents: deps.sportEventReader, now: this.now });
+    this.offeringsReader = new ContestOfferingsReader({ templates: deps.configTemplates, seasons: deps.seasons, sportEvents: deps.sportEventReader, clutchCardOffering: deps.clutchCardOffering, now: this.now });
   }
 
   /**
@@ -399,6 +406,11 @@ export class ContestManagementService {
         'That template is another sport league\'s preset; it is offered only for that league\'s events.',
         CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH,
       );
+    }
+    // A contest picking players needs a league that can score and tier them (#2030).
+    if (PLAYER_PICK_CONTEST_TYPES.includes(input.contestType) && !(await this.clutchCardOffering.findOfferingLeagueIds([sportEvent.sportLeagueId])).has(sportEvent.sportLeagueId)) {
+      this.logger.warn({ sportLeagueId: sportEvent.sportLeagueId, contestType: input.contestType }, 'contest management create contest refused on a league that does not offer player picks');
+      throw new ContestManagementError('This sport league does not offer the Clutch Card: its provider sends no player stats, or it names no scoring or player tier profile.', CONTEST_CLUTCH_CARD_NOT_OFFERED);
     }
     // A tiebreaker the contest's ranking cannot read would leave every tie shared without a word
     // (#2018). Templates are seeded by migration, so one is a data defect: refused, never copied.

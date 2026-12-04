@@ -1178,3 +1178,12 @@ export interface TestSeasonSlotCreate {
   startsAt: Date;
   endsAt: Date | null;
 }
+
+/**
+ * Which sport leagues offer the Clutch Card (#2030): each league's scoring and player tier
+ * profiles and its synced provider's `hasPlayerStats`, judged by `offersClutchCard`.
+ */
+export interface ClutchCardOfferingReader {
+  /** The ids, of those asked about, of the leagues that offer it, in one read however many. */
+  findOfferingLeagueIds(sportLeagueIds: readonly string[]): Promise<Set<string>>;
+}

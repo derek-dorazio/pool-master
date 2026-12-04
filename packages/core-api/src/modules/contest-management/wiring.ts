@@ -8,6 +8,7 @@ import type { DomainEvents } from '../domain-events';
 import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import {
+  PrismaClutchCardOfferingReader,
   PrismaContestConfigTemplateRepository,
   PrismaContestConfigurationRepository,
   PrismaContestRepository,
@@ -58,6 +59,7 @@ export function createContestManagementService(
     cups: createCupService(prisma, logger, planEntitlements),
     planEntitlements,
     championshipYears: new PrismaLeagueChampionshipYearRepository(prisma),
+    clutchCardOffering: new PrismaClutchCardOfferingReader(prisma),
     contestOpened: options.contestOpened,
     domainEvents: options.domainEvents,
   });
@@ -96,5 +98,6 @@ export function createContestOfferingsReader(prisma: PrismaClient): ContestOffer
       matches: new PrismaSportEventRoundMatchRepository(prisma),
       rounds: new PrismaSportEventRoundRepository(prisma),
     }),
+    clutchCardOffering: new PrismaClutchCardOfferingReader(prisma),
   });
 }

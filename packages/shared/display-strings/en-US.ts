@@ -1065,6 +1065,7 @@ export const enUS = {
     CONTEST_BRACKET_SINGLE_EVENT: 'A bracket contest covers exactly one event.',
     CONTEST_BUDGET_FIELD_OUT_OF_RANGE: 'A budget setting is out of range.',
     CONTEST_CLUTCH_CARD_SINGLE_EVENT: 'A Clutch Card covers exactly one event.',
+    CONTEST_CLUTCH_CARD_NOT_OFFERED: 'This sport league does not offer the Clutch Card.',
     CONTEST_BUDGET_SALARY_CAP_MISMATCH: 'The salary cap does not match the event\'s prices.',
     CONTEST_BUDGET_UNFILLABLE: 'No lineup can be filled under this salary cap.',
     CONTEST_COVERAGE_NO_LISTED_SLOT: 'This event has none of the rounds this contest type covers.',
@@ -1428,6 +1429,9 @@ export const enUS = {
     },
     CONTEST_CLUTCH_CARD_SINGLE_EVENT: {
       contestSetup: 'A Clutch Card picks one playoff’s players, so it can’t take another event.',
+    },
+    CONTEST_CLUTCH_CARD_NOT_OFFERED: {
+      contestSetup: 'The Clutch Card isn’t offered for this league yet: we don’t have its players’ stats.',
     },
     CONTEST_DRAW_SINGLE_EVENT: {
       contestSetup: 'A sweepstakes deals one event’s field, so it can’t take another event.',
