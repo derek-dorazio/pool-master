@@ -30,8 +30,9 @@ function migrationStatements(): string[] {
     .filter((statement) => statement.length > 0);
 }
 
-/** The page and offer columns as they were before the migration. */
+/** The page and offer columns as they were before the migration, the page's later-dropped sport (#2414) among them. */
 const PUT_BACK = [
+  'ALTER TABLE "event_pages" ADD COLUMN "sport" "PrismaSport"',
   'ALTER TABLE "event_page_offers" ADD COLUMN "sport_league_id" UUID, ADD COLUMN "sport_league_competition_slot_id" UUID',
   'UPDATE "event_page_offers" o SET "sport_league_id" = p."sport_league_id", "sport_league_competition_slot_id" = p."sport_league_competition_slot_id" FROM "event_pages" p WHERE p."id" = o."event_page_id"',
   'ALTER TABLE "event_page_offers" ALTER COLUMN "sport_league_id" SET NOT NULL, ALTER COLUMN "sport_league_competition_slot_id" SET NOT NULL',
