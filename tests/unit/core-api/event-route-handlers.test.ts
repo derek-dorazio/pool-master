@@ -8,7 +8,7 @@ import { periodBody, resultBody } from '../../support/match-requests';
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
-import { ContestType, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, Sport, SportEventStatus, SportEventParticipantStatus, type SportEvent, type SportEventOverview, MatchSide, TierSetKind } from '@poolmaster/shared/domain';
+import { ContestType, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventStatus, SportEventParticipantStatus, type SportEvent, type SportEventOverview, MatchSide, TierSetKind } from '@poolmaster/shared/domain';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import type { SportEventServices } from '../../../packages/core-api/src/modules/events/wiring';
@@ -158,6 +158,7 @@ function fakes() {
   const ingestion = { syncSportEvent: fn({ sport: 'GOLF', eventId: 'masters-2026', requestedKinds: ['FIELD'], submittedAt: AT, syncRuns: [] }) };
   const slotStatuses = { setSlotStatus: fn({ changedCount: 1 }) };
   const slotResettles = { preview: fn(RESETTLE_PLAN), resettle: fn(RESETTLE_PLAN) };
+  const slotWindows = { setWindow: fn({ startsAt: new Date('2027-12-18T10:00:00.000Z'), endsAt: new Date('2027-12-21T12:00:00.000Z'), status: SlotWindowStatus.CONFIRMED }) };
   const handlers = createEventHandlers({
     services: services as unknown as SportEventServices,
     ingestion: ingestion as unknown as IngestionService,
@@ -166,9 +167,9 @@ function fakes() {
     slotStatuses,
     slotResettles,
     slotGames: { slotGames: fn(undefined as never), setSlotGames: fn(undefined as never) },
-    slotWindows: { setWindow: fn(undefined as never) },
+    slotWindows,
   });
-  return { services, ingestion, eventOverviews, slotStatuses, slotResettles, handlers };
+  return { services, ingestion, eventOverviews, slotStatuses, slotResettles, slotWindows, handlers };
 }
 const params = { eventId: EVENT_ID };
 
@@ -685,5 +686,20 @@ describe('a Season slot\'s bracket seats', () => {
 
     await expect(callHandler(handlers.loadSeasonSlotProviderSeeds, stubRequest({ params: slotParams }))).rejects.toThrow('without a signed-in user');
     expect(services.seats.loadProviderSeeds).not.toHaveBeenCalled();
+  });
+});
+
+describe('a Season slot\'s date window', () => {
+  const body = { startsAt: '2027-12-18T10:00:00.000Z', endsAt: '2027-12-21T12:00:00.000Z', status: SlotWindowStatus.CONFIRMED };
+
+  it('passes the window as dates with the signed-in root admin, answers it with the slot, and refuses to run with no one signed in', async () => {
+    const { handlers, slotWindows } = fakes();
+    const slotParams = { seasonSlotId: 'slot-1' };
+
+    await expect(callHandler(handlers.setSeasonSlotWindow, stubRequest({ params: slotParams, body, authUser: admin })))
+      .resolves.toEqual(expect.objectContaining({ body: { seasonSlotId: 'slot-1', window: body } }));
+    expect(slotWindows.setWindow).toHaveBeenCalledWith('slot-1', { startsAt: new Date(body.startsAt), endsAt: new Date(body.endsAt), status: SlotWindowStatus.CONFIRMED }, admin.userId);
+
+    await expect(callHandler(handlers.setSeasonSlotWindow, stubRequest({ params: slotParams, body }))).rejects.toThrow('without a signed-in user');
   });
 });
