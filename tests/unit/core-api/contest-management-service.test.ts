@@ -3456,14 +3456,14 @@ describe('createContestSportEventReader.findByIds (#1355, #2008)', () => {
 
 describe('createContestSportEventReader field, game and price reads', () => {
   const EVENT = 'event-1';
-  function readerOver(ports: { entries?: unknown[]; valuations?: unknown[]; games?: unknown[] }) {
+  function readerOver(ports: { entries?: unknown[]; valuations?: unknown[]; games?: unknown[]; builtPlayerSetSlotIds?: readonly string[] }) {
     const store = new InMemorySportEvents();
     return createContestSportEventReader({
       sportEvents: store.sportEventRepo(),
       field: { findBySportEvent: async () => ports.entries ?? [] } as unknown as Parameters<typeof createContestSportEventReader>[0]['field'],
       tiers: { findTierSlots: async () => new Map([[EVENT, [{ id: 'event-slot-1', sportEventId: EVENT, seasonSlotId: 'season-slot-1', slotDefinitionId: 'slot-definition-1', seasonSlotStatus: SeasonSlotStatus.SCHEDULED, holdsTierSet: true, isTierSetSlot: true, holdsPlayerSet: false, tierLayout: null, pricing: null }]]]) },
       valuations: { findBySlot: async () => ports.valuations ?? [] } as unknown as Parameters<typeof createContestSportEventReader>[0]['valuations'],
-      playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
+      playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids.filter((id) => ports.builtPlayerSetSlotIds?.includes(id) ?? true)) },
       matches: { findBySportEvent: async () => ports.games ?? [] } as unknown as Parameters<typeof createContestSportEventReader>[0]['matches'],
       rounds: { findBySportEvent: async () => [] },
     });
@@ -3471,6 +3471,13 @@ describe('createContestSportEventReader field, game and price reads', () => {
 
   it('answers null for an event it cannot find', async () => {
     await expect(readerOver({}).findById('missing')).resolves.toBeNull();
+  });
+
+  it('says a slot\'s player set is built only when the event\'s slot for that Season slot holds a built one (#2030)', async () => {
+    await expect(readerOver({}).isPlayerSetBuilt(EVENT, 'season-slot-1')).resolves.toBe(true);
+    await expect(readerOver({ builtPlayerSetSlotIds: [] }).isPlayerSetBuilt(EVENT, 'season-slot-1')).resolves.toBe(false);
+    await expect(readerOver({}).isPlayerSetBuilt(EVENT, 'season-slot-elsewhere')).resolves.toBe(false);
+    await expect(readerOver({}).isPlayerSetBuilt('event-elsewhere', 'season-slot-1')).resolves.toBe(false);
   });
 
   it('lists the prices of the active field only, leaving out a withdrawn golfer and an unpriced one', async () => {
