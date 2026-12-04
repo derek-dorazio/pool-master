@@ -70,6 +70,17 @@ describe('EventFieldReader', () => {
     expect(names(await reader.batchedFieldReads().listCachedEventParticipants(masters.id))).toEqual(['Ben', 'Ana']);
   });
 
+  it('reads an event\'s player rows now, passing the contest\'s covered slots to value them, alone or in a fan-out, and refuses an unknown event with 404 EVENT_NOT_FOUND', async () => {
+    const { masters, field, reader } = setup();
+    const findPlayerFieldForEvent = jest.spyOn(field, 'findPlayerFieldForEvent');
+
+    await expect(reader.listEventPlayers(masters.id, ['slot-1'])).resolves.toEqual([]);
+    await expect(reader.batchedFieldReads().listEventPlayers(masters.id, ['slot-1', 'slot-2'])).resolves.toEqual([]);
+    await expect(reader.listEventPlayers('missing-event', [])).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+
+    expect(findPlayerFieldForEvent.mock.calls.map(([event, slots]) => [event.sportEventId, slots])).toEqual([[masters.id, ['slot-1']], [masters.id, ['slot-1', 'slot-2']]]);
+  });
+
   it('refuses a fan-out that names an unknown event with 404 EVENT_NOT_FOUND', async () => {
     const { masters, reader } = setup();
     const batched = reader.batchedFieldReads();

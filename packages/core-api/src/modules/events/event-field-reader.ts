@@ -19,13 +19,18 @@ export function fieldReadEventOf(event: Pick<SportEvent, 'id' | 'sportLeagueId' 
 /** An event's field as readers read it: now, from this container's cache, or batched for a fan-out. */
 export interface EventFieldReads {
   listEventParticipants(sportEventId: string): Promise<SportEventParticipantView[]>;
+  /**
+   * The event's player rows (#2030), which a contest picking players ranks, valued in the player set
+   * of the first of `coveredSeasonSlotIds` holding one; read now, never kept.
+   */
+  listEventPlayers(sportEventId: string, coveredSeasonSlotIds: readonly string[]): Promise<SportEventParticipantView[]>;
   listCachedEventParticipants(sportEventId: string): Promise<SportEventParticipantView[]>;
   batchedFieldReads(): EventFieldReads;
 }
 
 export interface EventFieldReaderDeps {
   sportEvents: Pick<SportEventRepository, 'findById' | 'findByIds'>;
-  field: Pick<SportEventParticipantRepository, 'findFieldForEvent' | 'findFieldsForEvents'>;
+  field: Pick<SportEventParticipantRepository, 'findFieldForEvent' | 'findFieldsForEvents' | 'findPlayerFieldForEvent'>;
   /** The fields read lately, shared by every reader in the container; a new one when omitted. */
   fieldCache?: EventFieldCache;
   now?: () => Date;
@@ -50,6 +55,15 @@ export class EventFieldReader implements EventFieldReads {
       throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
     }
     return this.deps.field.findFieldForEvent(fieldReadEventOf(event), seasonSlotId);
+  }
+
+  /** The event's player rows (#2030), read now. 404 EVENT_NOT_FOUND for an unknown event. */
+  async listEventPlayers(sportEventId: string, coveredSeasonSlotIds: readonly string[]): Promise<SportEventParticipantView[]> {
+    const event = await this.deps.sportEvents.findById(sportEventId);
+    if (!event) {
+      throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
+    }
+    return this.deps.field.findPlayerFieldForEvent(fieldReadEventOf(event), coveredSeasonSlotIds);
   }
 
   /**
@@ -78,6 +92,8 @@ export class EventFieldReader implements EventFieldReads {
     });
     const reads: EventFieldReads = {
       listEventParticipants: (sportEventId) => fields.load(sportEventId),
+      // A contest picks from one event's players, so there is nothing to batch.
+      listEventPlayers: (sportEventId, coveredSeasonSlotIds) => this.listEventPlayers(sportEventId, coveredSeasonSlotIds),
       listCachedEventParticipants: (sportEventId) => this.fieldCache.get(sportEventId, this.deps.now?.() ?? new Date(), () => fields.load(sportEventId)),
       batchedFieldReads: () => reads,
     };

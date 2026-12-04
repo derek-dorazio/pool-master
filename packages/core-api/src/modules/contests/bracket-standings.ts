@@ -97,7 +97,7 @@ export async function loadBracketStandings(
     loadContestScoringConfiguration(deps, contest),
     entrySlotId === null ? [] : deps.entries.findByContestWithSquad(contestId, { submittedFor: entrySlotId }),
     deps.matches.findBySportEvent(sportEventId),
-    loadEventField(deps, sportEventId),
+    loadEventField(deps, contest, sportEventId),
     deps.seats.findForEvent(sportEventId),
   ]);
   const scoring = resolveContestScoringDefinition(configuration);

@@ -35,6 +35,7 @@ import type {
   ContestLeaderboardSnapshot,
   ContestLeaderboardSnapshotRepository,
   BracketSeatRepository,
+  GamePlayerScoreRepository,
 } from '@poolmaster/shared/db';
 import type {
   Contest,
@@ -146,6 +147,7 @@ import {
   loadEventField,
   loadEventPicks,
   rankContestEvent,
+  scoreContestField,
   submittedLeaderboardEntries,
   toLeaderboardEntryInput,
 } from './contest-leaderboard-reads';
@@ -253,6 +255,8 @@ export interface ContestServiceDeps {
   /** An event's sport league, named on an entry receipt. */
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   eventParticipants: EventFieldReads;
+  /** The players' stored Game scores summed, which a Clutch Card ranks by (#2030). */
+  compositeTotals: Pick<GamePlayerScoreRepository, 'findCompositeTotals'>;
   /** The set each event of a tiered or budget contest picks from (#2044). */
   tiers: Pick<SportEventTierService, 'tierSetSlots'>;
   /** The league's plan caps (#947): how many entries a contest may hold. */
@@ -894,7 +898,7 @@ export class ContestService {
         const { leaderboard, validUntil } = await this.boardOf(
           contest,
           shownEvent,
-          (sportEventId) => loadEventField(this.deps, sportEventId),
+          (sportEventId) => loadEventField(this.deps, contest, sportEventId),
         );
         return { board: { kind, board: toContestLeaderboardResponse(leaderboard) }, validUntil };
       }
@@ -958,7 +962,7 @@ export class ContestService {
    * reports a board older than the scores that queued it.
    */
   async leaderboardOf(contest: Contest, requestedSportEventId?: string): Promise<ContestLeaderboardModel> {
-    return (await this.boardOf(contest, requestedSportEventId, (sportEventId) => loadEventField(this.deps, sportEventId))).leaderboard;
+    return (await this.boardOf(contest, requestedSportEventId, (sportEventId) => loadEventField(this.deps, contest, sportEventId))).leaderboard;
   }
 
   private async boardOf(
@@ -1055,7 +1059,8 @@ export class ContestService {
       let rows: ContestEntryStandingRow[] | null = null;
       if (isShown || (settled.length === 0 && event.status !== SportEventStatus.CANCELLED)) {
         const field = await readField(event.id);
-        const { rows: rankedRows, scores } = rankContestEvent({ field, event, scoring: scoring.scoring, coverage: scoring.coverage, countingRule, direction, submitted: entries, tiebreaker: configuration?.tiebreaker ?? null });
+        const fieldScores = await scoreContestField(this.deps, { contestId, sportEventId: event.id, field, event, scoring: scoring.scoring, coverage: scoring.coverage });
+        const { rows: rankedRows, scores } = rankContestEvent({ field, scores: fieldScores, countingRule, direction, submitted: entries, tiebreaker: configuration?.tiebreaker ?? null });
         rows = rankedRows;
         if (settled.length > 0) {
           rows = applySettledContestStandings(rows, settled.map(toSettledStanding));
