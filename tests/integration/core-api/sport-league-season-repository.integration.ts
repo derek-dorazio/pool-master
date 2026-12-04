@@ -180,6 +180,63 @@ describe('PrismaSportLeaguePageReader.readSeasons', () => {
     expect(slots.filter((slot) => !confirmedKeys.has(slot.key)).length).toBeGreaterThan(0);
   });
 
+  it('sets a date-window slot\'s window with all three columns together, and says a confirmed-games slot takes none (#2149)', async () => {
+    // The migration maps college football to its feed but leaves the league switched off: select that mapping for the read.
+    const prisma = getPrisma();
+    const repository = new PrismaSportLeagueSeasonRepository(prisma);
+    const { selectedProviderMappingId } = await prisma.sportLeague.findUniqueOrThrow({ where: { id: NCAA_FOOTBALL_ID }, select: { selectedProviderMappingId: true } });
+    const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: NCAA_FOOTBALL_ID }, select: { id: true } });
+    const slotPlacedBy = (matchType: 'DATE_WINDOW' | 'REST_OF_PHASE') => prisma.sportLeagueSeasonCompetitionSlot.findFirstOrThrow({
+      where: { sportLeagueId: NCAA_FOOTBALL_ID, isTestData: false, definition: { providerMappings: { some: { sportLeagueProviderMappingId: mapping.id, matchType } } } },
+      select: { id: true, windowStartsAt: true, windowEndsAt: true, windowStatus: true },
+    });
+    const windowed = await slotPlacedBy('DATE_WINDOW');
+    const bowls = await slotPlacedBy('REST_OF_PHASE');
+    await prisma.sportLeague.update({ where: { id: NCAA_FOOTBALL_ID }, data: { selectedProviderMappingId: mapping.id } });
+    try {
+      await expect(repository.findSlotWindowTarget(windowed.id)).resolves.toMatchObject({ seasonSlotId: windowed.id, placedByWindow: true, status: expect.any(String) });
+      await expect(repository.findSlotWindowTarget(bowls.id)).resolves.toMatchObject({ seasonSlotId: bowls.id, placedByWindow: false });
+      await expect(repository.findSlotWindowTarget(randomUUID())).resolves.toBeNull();
+
+      const window = { startsAt: new Date('2027-12-18T10:00:00Z'), endsAt: new Date('2027-12-21T12:00:00Z'), status: 'CONFIRMED' as const };
+      await repository.setSlotWindow(windowed.id, window);
+
+      await expect(prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: windowed.id }, select: { windowStartsAt: true, windowEndsAt: true, windowStatus: true } }))
+        .resolves.toEqual({ windowStartsAt: window.startsAt, windowEndsAt: window.endsAt, windowStatus: 'CONFIRMED' });
+
+      // Every other date-window slot of its Season competition now sees it among the windows it must not overlap.
+      const { sportLeagueSeasonCompetitionId } = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: windowed.id }, select: { sportLeagueSeasonCompetitionId: true } });
+      const sibling = await prisma.sportLeagueSeasonCompetitionSlot.findFirst({
+        where: { sportLeagueSeasonCompetitionId, id: { not: windowed.id }, definition: { providerMappings: { some: { sportLeagueProviderMappingId: mapping.id, matchType: 'DATE_WINDOW' } } } },
+        select: { id: true },
+      });
+      if (sibling !== null) {
+        const target = await repository.findSlotWindowTarget(sibling.id);
+        expect(target?.otherWindows).toContainEqual({ seasonSlotId: windowed.id, key: expect.any(String), startsAt: window.startsAt, endsAt: window.endsAt });
+        expect(target?.otherWindows.some((other) => other.seasonSlotId === sibling.id)).toBe(false);
+      }
+    } finally {
+      await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: windowed.id }, data: { windowStartsAt: windowed.windowStartsAt, windowEndsAt: windowed.windowEndsAt, windowStatus: windowed.windowStatus } });
+      await prisma.sportLeague.update({ where: { id: NCAA_FOOTBALL_ID }, data: { selectedProviderMappingId } });
+    }
+  });
+
+  it('with no selected provider mapping says no slot takes a window', async () => {
+    const prisma = getPrisma();
+    const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: NCAA_FOOTBALL_ID }, select: { id: true } });
+    const { selectedProviderMappingId } = await prisma.sportLeague.findUniqueOrThrow({ where: { id: NCAA_FOOTBALL_ID }, select: { selectedProviderMappingId: true } });
+    const windowed = await prisma.sportLeagueSeasonCompetitionSlot.findFirstOrThrow({
+      where: { sportLeagueId: NCAA_FOOTBALL_ID, isTestData: false, definition: { providerMappings: { some: { sportLeagueProviderMappingId: mapping.id, matchType: 'DATE_WINDOW' } } } },
+      select: { id: true },
+    });
+    await prisma.sportLeague.update({ where: { id: NCAA_FOOTBALL_ID }, data: { selectedProviderMappingId: null } });
+    try {
+      await expect(new PrismaSportLeagueSeasonRepository(prisma).findSlotWindowTarget(windowed.id)).resolves.toMatchObject({ seasonSlotId: windowed.id, placedByWindow: false, otherWindows: [] });
+    } finally {
+      await prisma.sportLeague.update({ where: { id: NCAA_FOOTBALL_ID }, data: { selectedProviderMappingId } });
+    }
+  });
+
   it('gives a league with no Seasons none, and null for a league that does not exist', async () => {
     const { league } = await seasonedLeague();
     await getPrisma().sportLeague.update({ where: { id: league.id }, data: { currentSeasonId: null } });

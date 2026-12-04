@@ -2751,6 +2751,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/events/season-slots/{seasonSlotId}/window": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set a Season slot's date window
+         * @description A root admin sets the date window of one Season slot its league's selected provider places by date window (#2149, the Season read's `placedByWindow`), from the league's published schedule: from (inclusive), to (exclusive), and whether it is the published dates (CONFIRMED) or a best guess (TENTATIVE). The three parts are written together. The next events sync places the slot's games by it, and resolves the Season's SLOT_DATES_NEEDED finding once every such slot is confirmed; the write runs no sync. The change and who made it are logged. 404 SEASON_SLOT_NOT_FOUND; 409 SEASON_SLOT_TAKES_NO_WINDOW for a slot not placed by date window, and SEASON_SLOT_WINDOW_LOCKED once the slot has completed; 422 SEASON_SLOT_WINDOW_INVALID when it does not end after it starts, and SEASON_SLOT_WINDOW_OVERLAPS when it overlaps the window of another date-window slot of the same Season competition (the sync places a game in the first window holding it). Root admin only.
+         */
+        patch: operations["setSeasonSlotWindow"];
+        trace?: never;
+    };
     "/api/v1/events/{eventId}/slots/{seasonSlotId}/status": {
         parameters: {
             query?: never;
@@ -11930,6 +11950,50 @@ export interface components {
              * @enum {string}
              */
             status: "TENTATIVE" | "CONFIRMED";
+        };
+        /** @description A Season slot's date window (#2149): all three parts, written together. */
+        SetSeasonSlotWindowRequest: {
+            /**
+             * Format: date-time
+             * @description The window's first moment, inclusive: from the league's published schedule for this Season.
+             */
+            startsAt: string;
+            /**
+             * Format: date-time
+             * @description The window's end, exclusive; after `startsAt` (422 SEASON_SLOT_WINDOW_INVALID otherwise).
+             */
+            endsAt: string;
+            /**
+             * @description CONFIRMED for the published dates; TENTATIVE for a best guess, which the sync confirms once it places a game between two of the slot's seeds in it.
+             * @enum {string}
+             */
+            status: "TENTATIVE" | "CONFIRMED";
+        };
+        /** @description A Season slot's date window after a root admin set it. */
+        SeasonSlotWindowResponse: {
+            /**
+             * Format: uuid
+             * @description The Season slot (SportLeagueSeasonSlotDto.id).
+             */
+            seasonSlotId: string;
+            /** @description Its window as now set. */
+            window: {
+                /**
+                 * Format: date-time
+                 * @description ISO 8601 datetime string.
+                 */
+                startsAt: string;
+                /**
+                 * Format: date-time
+                 * @description Exclusive.
+                 */
+                endsAt: string;
+                /**
+                 * @description TENTATIVE: a best guess, until the sync places a game in it and it becomes CONFIRMED.
+                 * @enum {string}
+                 */
+                status: "TENTATIVE" | "CONFIRMED";
+            };
         };
         /** @description One slot of one Season. */
         SportLeagueSeasonSlotDto: {
@@ -42065,6 +42129,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SeasonSlotGamesResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    setSeasonSlotWindow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seasonSlotId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetSeasonSlotWindowRequest"];
+            };
+        };
+        responses: {
+            /** @description A Season slot's date window after a root admin set it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeasonSlotWindowResponse"];
                 };
             };
             /** @description Standard API error envelope. */

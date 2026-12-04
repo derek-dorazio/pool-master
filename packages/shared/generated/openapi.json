@@ -22394,6 +22394,82 @@
         "additionalProperties": false,
         "description": "The dates a provider that names no place for its games has them placed by (DATE_WINDOW), kept apart from the dates its Games give."
       },
+      "SetSeasonSlotWindowRequest": {
+        "type": "object",
+        "properties": {
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The window's first moment, inclusive: from the league's published schedule for this Season."
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The window's end, exclusive; after `startsAt` (422 SEASON_SLOT_WINDOW_INVALID otherwise)."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "TENTATIVE",
+              "CONFIRMED"
+            ],
+            "description": "CONFIRMED for the published dates; TENTATIVE for a best guess, which the sync confirms once it places a game between two of the slot's seeds in it."
+          }
+        },
+        "required": [
+          "startsAt",
+          "endsAt",
+          "status"
+        ],
+        "additionalProperties": false,
+        "description": "A Season slot's date window (#2149): all three parts, written together."
+      },
+      "SeasonSlotWindowResponse": {
+        "type": "object",
+        "properties": {
+          "seasonSlotId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Season slot (SportLeagueSeasonSlotDto.id)."
+          },
+          "window": {
+            "type": "object",
+            "properties": {
+              "startsAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "ISO 8601 datetime string."
+              },
+              "endsAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Exclusive."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "TENTATIVE",
+                  "CONFIRMED"
+                ],
+                "description": "TENTATIVE: a best guess, until the sync places a game in it and it becomes CONFIRMED."
+              }
+            },
+            "required": [
+              "startsAt",
+              "endsAt",
+              "status"
+            ],
+            "additionalProperties": false,
+            "description": "Its window as now set."
+          }
+        },
+        "required": [
+          "seasonSlotId",
+          "window"
+        ],
+        "additionalProperties": false,
+        "description": "A Season slot's date window after a root admin set it."
+      },
       "SportLeagueSeasonSlotDto": {
         "type": "object",
         "properties": {
@@ -103270,6 +103346,109 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SeasonSlotGamesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/season-slots/{seasonSlotId}/window": {
+      "patch": {
+        "operationId": "setSeasonSlotWindow",
+        "summary": "Set a Season slot's date window",
+        "tags": [
+          "Events"
+        ],
+        "description": "A root admin sets the date window of one Season slot its league's selected provider places by date window (#2149, the Season read's `placedByWindow`), from the league's published schedule: from (inclusive), to (exclusive), and whether it is the published dates (CONFIRMED) or a best guess (TENTATIVE). The three parts are written together. The next events sync places the slot's games by it, and resolves the Season's SLOT_DATES_NEEDED finding once every such slot is confirmed; the write runs no sync. The change and who made it are logged. 404 SEASON_SLOT_NOT_FOUND; 409 SEASON_SLOT_TAKES_NO_WINDOW for a slot not placed by date window, and SEASON_SLOT_WINDOW_LOCKED once the slot has completed; 422 SEASON_SLOT_WINDOW_INVALID when it does not end after it starts, and SEASON_SLOT_WINDOW_OVERLAPS when it overlaps the window of another date-window slot of the same Season competition (the sync places a game in the first window holding it). Root admin only.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSeasonSlotWindowRequest"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "seasonSlotId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A Season slot's date window after a root admin set it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeasonSlotWindowResponse"
                 }
               }
             }
