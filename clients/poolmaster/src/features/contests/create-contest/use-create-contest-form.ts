@@ -59,7 +59,6 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     resolver: zodResolver(createContestFormSchema),
     defaultValues: {
       contestName: '',
-      scoringDefinition: null,
       selectedTemplateId: '',
       contestType: ContestType.TIERED,
       sport: SUPPORTED_SPORTS[0],
@@ -71,8 +70,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     },
   });
   const values = form.watch();
-  const { scoringDefinition, selectedTemplateId, contestType, sport, sportEventId, sportEventRoundMatchGameId, startingSlotId } = values;
-  const scoringSettingsUi = scoringSettingsUiFor(scoringDefinition);
+  const { selectedTemplateId, contestType, sport, sportEventId, sportEventRoundMatchGameId, startingSlotId } = values;
   const [isNameEdited, setIsNameEdited] = useState(false);
   // The sport, sport league and slot definitions whose default preset was applied last: their
   // default is applied when their presets arrive and again on switching back to them; while they
@@ -254,6 +252,9 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   );
   const parsedRules = parseContestRules(values, contestType, rulesBounds, participant);
   const rulesError = parsedRules.error;
+  // The chosen setup's scoring settings (#2018): its definition is the contest's, and a pick'em's
+  // pick basis is its template's (#2378).
+  const scoringSettingsUi = scoringSettingsUiFor(selectedTemplate?.scoring ?? null);
   const parsedScoring = scoringSettingsUi.parse(values);
 
   // The range of each scoring setting, as the API checks it (#2018).
@@ -267,8 +268,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     const { scoring } = preset;
     return {
       ...rules,
-      scoringDefinition: scoring.scoringDefinition,
-      ...scoringSettingsUiFor(scoring.scoringDefinition).toValues(scoring, {
+      ...scoringSettingsUiFor(scoring).toValues(scoring, {
         placePoints: current.placePoints,
         didNotFinishPoints: current.didNotFinishPoints,
         pointsPerWin: current.pointsPerWin,

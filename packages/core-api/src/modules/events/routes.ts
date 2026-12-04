@@ -11,6 +11,7 @@
  */
 import { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import { PrismaSportLeagueSeasonRepository } from '../../adapters/prisma-sport-league-season-repository';
+import { PrismaProviderSyncFindingRepository } from '../../adapters/prisma-provider-sync-finding-repository';
 import { SeasonSlotGamesService } from './season-slot-games-service';
 import rateLimit from '@fastify/rate-limit';
 import type { FastifyInstance } from 'fastify';
@@ -134,6 +135,7 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
     slotGames: new SeasonSlotGamesService({
       seasons: new PrismaSportLeagueSeasonRepository(prisma),
       seasonSchedule: new ProviderSeasonScheduleReader(prisma, opts.providerRegistry),
+      findings: new PrismaProviderSyncFindingRepository(prisma),
       logger: fastify.log.child({ module: 'events.slot-games' }),
     }),
   });

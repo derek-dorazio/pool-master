@@ -5,7 +5,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ContestDto, ContestExpansionResponse, ContestManagementDetailDto, SportEventDto } from '@/lib/api';
-import { tieredChoices } from '@/test/rules-bounds';
+import { SCORING_BOUNDS, tieredChoices } from '@/test/rules-bounds';
 import { bindApiMocks } from '@/test/msw-api';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import { CommissionerToolsLayout } from '@/features/leagues/commissioner-tools-layout';
@@ -1025,5 +1025,55 @@ describe('Commissioner tools › Contests › one bracket contest › Edit', () 
     await waitFor(() => expect(updateContestConfigurationMock).toHaveBeenCalledWith(expect.objectContaining({
       body: { contestType: 'BRACKET', maxEntriesPerSquad: 2 },
     })));
+  });
+});
+
+describe('Commissioner tools › Contests › one pick\'em contest › Edit', () => {
+  function primePickEmMocks() {
+    const managedContest = buildManagedContest({
+      configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1, contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP' },
+      scoring: { scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 1, pickBasis: 'AGAINST_THE_SPREAD' } },
+    });
+    primeMocks({
+      contest: buildContest({ name: 'Week 1 Pick’em', sport: 'BASKETBALL', contestFormat: 'PREDICTION', contestType: ContestType.PICK_EM }),
+      event: basketballEvent({ roundCount: 1 }),
+      managedContest,
+    });
+    updateContestConfigurationMock.mockResolvedValue(apiSuccess({ contest: managedContest }));
+    updateContestMock.mockResolvedValue(apiSuccess({ contest: buildContest() }));
+  }
+
+  it('edits a pick\'em\'s points for a correct pick within the API\'s bounds, reads them in the preview, and sends them with the contest\'s own pick basis', async () => {
+    primePickEmMocks();
+    renderAt('/league/BIGDAWGS/admin/contests/contest-1/edit');
+
+    const points = await screen.findByTestId('contest-scoring-points-per-correct-pick');
+    expect(points).toHaveValue(1);
+    expect(points).toHaveAttribute('min', String(SCORING_BOUNDS.pointsPerWin.min));
+    expect(points).toHaveAttribute('max', String(SCORING_BOUNDS.pointsPerWin.max));
+    fireEvent.change(points, { target: { value: '3' } });
+    expect(screen.getByTestId('contest-members-will-see-rules')).toHaveTextContent('A correct pick scores 3 points.');
+    fireEvent.click(screen.getByTestId('edit-contest-save'));
+
+    await waitFor(() => expect(updateContestConfigurationMock).toHaveBeenCalledWith(expect.objectContaining({
+      body: {
+        contestType: 'PICK_EM',
+        mode: 'STRAIGHT_UP',
+        maxEntriesPerSquad: 1,
+        scoring: { scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 3, pickBasis: 'AGAINST_THE_SPREAD' } },
+      },
+    })));
+  });
+
+  it('refuses points for a correct pick above the API\'s bounds, sending nothing', async () => {
+    primePickEmMocks();
+    renderAt('/league/BIGDAWGS/admin/contests/contest-1/edit');
+
+    fireEvent.change(await screen.findByTestId('contest-scoring-points-per-correct-pick'), { target: { value: String(SCORING_BOUNDS.pointsPerWin.max + 1) } });
+    fireEvent.click(screen.getByTestId('edit-contest-save'));
+
+    expect(await screen.findByText('Points for a correct pick must be a whole number in range.')).toBeInTheDocument();
+    expect(updateContestConfigurationMock).not.toHaveBeenCalled();
+    expect(updateContestMock).not.toHaveBeenCalled();
   });
 });

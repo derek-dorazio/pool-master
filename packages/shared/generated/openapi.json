@@ -22747,6 +22747,10 @@
             "type": "boolean",
             "description": "Whether the league's selected provider places its games by date window (DATE_WINDOW)."
           },
+          "placedByConfirmedGames": {
+            "type": "boolean",
+            "description": "Whether the league's selected provider places its games by confirmation (REST_OF_PHASE, #2349): a root admin confirms them through getSeasonSlotGames and setSeasonSlotGames (#2375)."
+          },
           "needsDates": {
             "type": "boolean",
             "description": "Whether it still needs its dates (#1924): placed by date window, with no window or only a tentative one, in a Season the sync reads (the current one or a later one)."
@@ -22779,6 +22783,7 @@
           "sportEventId",
           "takesTestEvent",
           "placedByWindow",
+          "placedByConfirmedGames",
           "needsDates",
           "bracketSeatCount"
         ],
@@ -23252,6 +23257,10 @@
                   "type": "boolean",
                   "description": "Whether the league's selected provider places its games by date window (DATE_WINDOW)."
                 },
+                "placedByConfirmedGames": {
+                  "type": "boolean",
+                  "description": "Whether the league's selected provider places its games by confirmation (REST_OF_PHASE, #2349): a root admin confirms them through getSeasonSlotGames and setSeasonSlotGames (#2375)."
+                },
                 "needsDates": {
                   "type": "boolean",
                   "description": "Whether it still needs its dates (#1924): placed by date window, with no window or only a tentative one, in a Season the sync reads (the current one or a later one)."
@@ -23284,6 +23293,7 @@
                 "sportEventId",
                 "takesTestEvent",
                 "placedByWindow",
+                "placedByConfirmedGames",
                 "needsDates",
                 "bracketSeatCount"
               ],
@@ -23565,6 +23575,10 @@
                         "type": "boolean",
                         "description": "Whether the league's selected provider places its games by date window (DATE_WINDOW)."
                       },
+                      "placedByConfirmedGames": {
+                        "type": "boolean",
+                        "description": "Whether the league's selected provider places its games by confirmation (REST_OF_PHASE, #2349): a root admin confirms them through getSeasonSlotGames and setSeasonSlotGames (#2375)."
+                      },
                       "needsDates": {
                         "type": "boolean",
                         "description": "Whether it still needs its dates (#1924): placed by date window, with no window or only a tentative one, in a Season the sync reads (the current one or a later one)."
@@ -23597,6 +23611,7 @@
                       "sportEventId",
                       "takesTestEvent",
                       "placedByWindow",
+                      "placedByConfirmedGames",
                       "needsDates",
                       "bracketSeatCount"
                     ],
@@ -23961,6 +23976,10 @@
                               "type": "boolean",
                               "description": "Whether the league's selected provider places its games by date window (DATE_WINDOW)."
                             },
+                            "placedByConfirmedGames": {
+                              "type": "boolean",
+                              "description": "Whether the league's selected provider places its games by confirmation (REST_OF_PHASE, #2349): a root admin confirms them through getSeasonSlotGames and setSeasonSlotGames (#2375)."
+                            },
                             "needsDates": {
                               "type": "boolean",
                               "description": "Whether it still needs its dates (#1924): placed by date window, with no window or only a tentative one, in a Season the sync reads (the current one or a later one)."
@@ -23993,6 +24012,7 @@
                             "sportEventId",
                             "takesTestEvent",
                             "placedByWindow",
+                            "placedByConfirmedGames",
                             "needsDates",
                             "bracketSeatCount"
                           ],
@@ -24385,6 +24405,10 @@
                                     "type": "boolean",
                                     "description": "Whether the league's selected provider places its games by date window (DATE_WINDOW)."
                                   },
+                                  "placedByConfirmedGames": {
+                                    "type": "boolean",
+                                    "description": "Whether the league's selected provider places its games by confirmation (REST_OF_PHASE, #2349): a root admin confirms them through getSeasonSlotGames and setSeasonSlotGames (#2375)."
+                                  },
                                   "needsDates": {
                                     "type": "boolean",
                                     "description": "Whether it still needs its dates (#1924): placed by date window, with no window or only a tentative one, in a Season the sync reads (the current one or a later one)."
@@ -24417,6 +24441,7 @@
                                   "sportEventId",
                                   "takesTestEvent",
                                   "placedByWindow",
+                                  "placedByConfirmedGames",
                                   "needsDates",
                                   "bracketSeatCount"
                                 ],
@@ -67106,6 +67131,1553 @@
         ],
         "additionalProperties": false
       },
+      "ProviderSyncFindingDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PROVIDER_RATE_LIMITED",
+              "UNMAPPED_PARTICIPANT",
+              "WEBHOOK_SECRET_MISSING",
+              "SEASON_MISSING",
+              "NO_PROVIDER_PARTICIPANTS",
+              "NO_PROVIDER_LIVE_SCORES",
+              "GAMES_NOT_SYNCED",
+              "SLOT_VALUE_UNMAPPED",
+              "PROVIDER_LEAGUE_UNKNOWN",
+              "SLOT_NAME_UNMATCHED",
+              "SLOT_NAME_AMBIGUOUS",
+              "SLOT_SEASON_COMPETITION_MISSING",
+              "SLOT_OUTSIDE_SEASON",
+              "GAMES_UNPLACED",
+              "SLOT_DATES_NEEDED",
+              "FIELD_HAS_NO_ORDER",
+              "GAME_UNKNOWN",
+              "GAME_ID_REISSUED",
+              "GAME_MOVED",
+              "TIEBREAKER_GAME_REPLACED",
+              "FIELD_TEAM_WITHOUT_GAME",
+              "SYNC_FAILED",
+              "CONFERENCE_UNMAPPED",
+              "DIVISION_UNMAPPED",
+              "SEED_GROUP_UNMAPPED",
+              "CONFERENCE_TEAMS_MISSING",
+              "PROVIDER_PLAN_HAS_NO_STATS",
+              "BOX_SCORE_PLAYER_NOT_IN_GAME",
+              "GAME_OVERDUE",
+              "FIELD_CONTEST_CANNOT_OPEN",
+              "GAME_POSTPONED_NO_DATE",
+              "SLOT_CHANGED_AFTER_COMPLETED",
+              "STATS_CHANGED_AFTER_SETTLEMENT",
+              "BRACKET_SEATS_EMPTY",
+              "BRACKET_SEATS_UNREADABLE",
+              "PLAYER_RATING_HISTORY_MISSING",
+              "GAME_PLACEMENT_CONFLICT",
+              "THIRD_PLACE_SOURCE_MISMATCH",
+              "GAME_MATCH_AMBIGUOUS",
+              "RESULT_CHANGED_AFTER_SETTLEMENT",
+              "EVENT_ROUNDS_UNLISTED",
+              "SLOT_HAS_NO_GAMES",
+              "CHAMPION_UNDETERMINED",
+              "CHAMPION_CHANGED",
+              "EVENT_FORMAT_NOT_SCORED",
+              "COVERED_EVENT_UNLISTED",
+              "EVENT_NAME_MISSING",
+              "ROSTER_TEAM_NOT_IN_SEASON",
+              "PERIOD_SCORES_DISAGREE",
+              "CUP_CHANGED_AFTER_CROWNING",
+              "CUP_WAITING_ON_CONTEST",
+              "FIRST_GAME_NOT_FOUND"
+            ],
+            "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "ERROR",
+              "WARNING",
+              "INFO"
+            ],
+            "description": "ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "RESOLVED",
+              "WAIVED"
+            ],
+            "description": "OPEN until it is RESOLVED (an admin fixed it; a missing webhook secret also resolves once it is set) or WAIVED (an admin accepted it, with a note). A waived finding stays waived when the sync sees it again; a resolved one opens again."
+          },
+          "sportLeague": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "sport": {
+                "type": "string",
+                "enum": [
+                  "GOLF",
+                  "HORSE_RACING",
+                  "AUTO_RACING",
+                  "CYCLING",
+                  "RUNNING",
+                  "BASKETBALL",
+                  "FOOTBALL",
+                  "HOCKEY",
+                  "BASEBALL",
+                  "SOCCER",
+                  "TENNIS"
+                ]
+              },
+              "sportUrlSegment": {
+                "type": "string",
+                "description": "The URL segment of its sport: what a link to one of its events names the sport by."
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "sport",
+              "sportUrlSegment"
+            ],
+            "additionalProperties": false,
+            "description": "The sport league it is about: every finding has one."
+          },
+          "sportEvent": {
+            "description": "The event it is about; null when its kind names none.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "provider": {
+            "description": "The Provider it is about; null when its kind names none.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "providerValue": {
+            "description": "What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none. Never one of our own ids: those are `participant` and `seasonSlot`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "providerValueName": {
+            "description": "The feed's own name for that value, when it sent one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "providerSeasonPlace": {
+            "description": "The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "seasonType": {
+                "type": "string",
+                "enum": [
+                  "REGULAR_SEASON",
+                  "PLAY_IN",
+                  "POSTSEASON"
+                ],
+                "description": "The part of its season the feed put the games in."
+              },
+              "place": {
+                "description": "The feed's own week or round within that season type; null where it places the games by season type alone (a play-in).",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "seasonType",
+              "place"
+            ],
+            "additionalProperties": false
+          },
+          "syncKind": {
+            "description": "The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "EVENTS",
+              "FIELD",
+              "SCORES",
+              "ROSTER",
+              "BOX_SCORES",
+              null
+            ]
+          },
+          "participant": {
+            "description": "Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING or ROSTER_TEAM_NOT_IN_SEASON finding; null for every other kind.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "seasonSlot": {
+            "description": "Our own Season slot it is about, for a kind that names one: a slot or its games changed after it completed, a result or a box score changed after settlement (the slot a Re-settle settles again), or a tiebreaker game replaced; null for every other kind.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "description": "The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "slotKind": {
+                "type": "string",
+                "enum": [
+                  "WEEK",
+                  "PLAY_IN",
+                  "ROUND_OF_64",
+                  "ROUND_OF_32",
+                  "ROUND_OF_16",
+                  "QUARTERFINAL",
+                  "SEMIFINAL",
+                  "THIRD_PLACE",
+                  "FINAL",
+                  "TOURNAMENT"
+                ],
+                "description": "What kind of slot it is, for the word a screen shows when it has no name."
+              },
+              "weekNumber": {
+                "description": "For a WEEK slot, its week; null otherwise.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "slotKind",
+              "weekNumber"
+            ],
+            "additionalProperties": false
+          },
+          "cup": {
+            "description": "Our own cup it is about: a crowned cup whose contest a Re-settle corrected, or a cup waiting on a contest that never went final; null for every other kind.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "leagueName": {
+                "type": "string",
+                "description": "The name of the league whose cup it is."
+              },
+              "championshipYear": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The championship year of the cup's Season."
+              },
+              "nameKind": {
+                "type": "string",
+                "enum": [
+                  "SEASON",
+                  "CLUTCH",
+                  "MARGIN",
+                  "MAJORS",
+                  "GRAND_SLAM",
+                  "NAMED"
+                ],
+                "description": "Which name the cup goes by, as the cup screens word it."
+              },
+              "properName": {
+                "description": "A NAMED cup's own name; null for every other name kind.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "leagueName",
+              "championshipYear",
+              "nameKind",
+              "properName"
+            ],
+            "additionalProperties": false
+          },
+          "waiveNote": {
+            "description": "Why it was waived; set only while WAIVED.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "firstSeenAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the sync first raised it."
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the sync last raised it."
+          },
+          "seenCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "How many sync passes have raised it."
+          },
+          "statusChangedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When its status was last set."
+          },
+          "statusChangedBy": {
+            "description": "The root admin who last set its status; null when the sync did, or that account was deleted.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "displayName": {
+                "type": "string",
+                "description": "Their name, for display."
+              }
+            },
+            "required": [
+              "id",
+              "displayName"
+            ],
+            "additionalProperties": false
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "MAP_PARTICIPANT",
+                "LINK_SLOT",
+                "COMPLETE_SLOT",
+                "RERUN_RATINGS",
+                "RESETTLE",
+                "RESOLVE",
+                "WAIVE",
+                "REOPEN"
+              ],
+              "description": "MAP_PARTICIPANT: mapProviderSyncFindingParticipant. LINK_SLOT: listProviderSyncFindingSlotChoices, then linkProviderSyncFindingSlot. COMPLETE_SLOT: setEventSlotStatus on the slot of the finding's event whose game will not be played, from the event's Slots tab. RESOLVE, WAIVE (with a note) and REOPEN: changeProviderSyncFindingStatus."
+            },
+            "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "severity",
+          "status",
+          "sportLeague",
+          "sportEvent",
+          "provider",
+          "providerValue",
+          "providerValueName",
+          "providerSeasonPlace",
+          "syncKind",
+          "participant",
+          "seasonSlot",
+          "cup",
+          "waiveNote",
+          "firstSeenAt",
+          "lastSeenAt",
+          "seenCount",
+          "statusChangedAt",
+          "statusChangedBy",
+          "actions"
+        ],
+        "additionalProperties": false,
+        "description": "One sync finding: a problem the sync found, one per kind and subject."
+      },
+      "ProviderSyncFindingSlotChoiceDto": {
+        "type": "object",
+        "properties": {
+          "slotDefinitionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The slot definition (SportLeagueSlotDefinitionDto.id)."
+          },
+          "key": {
+            "type": "string",
+            "description": "Its key in the sport league, such as MASTERS."
+          },
+          "slotKind": {
+            "type": "string",
+            "enum": [
+              "WEEK",
+              "PLAY_IN",
+              "ROUND_OF_64",
+              "ROUND_OF_32",
+              "ROUND_OF_16",
+              "QUARTERFINAL",
+              "SEMIFINAL",
+              "THIRD_PLACE",
+              "FINAL",
+              "TOURNAMENT"
+            ]
+          },
+          "weekNumber": {
+            "description": "The week's number in its phase; set only on a WEEK slot.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "name": {
+            "description": "The league's own name for it (Masters Tournament); null when screens show the word for its kind.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "patterns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The normalized names that already place a tournament on it, in order."
+          }
+        },
+        "required": [
+          "slotDefinitionId",
+          "key",
+          "slotKind",
+          "weekNumber",
+          "name",
+          "patterns"
+        ],
+        "additionalProperties": false,
+        "description": "A slot definition a SLOT_NAME_UNMATCHED finding's tournament can be linked to."
+      },
+      "ProviderSyncFindingSlotChoiceListResponse": {
+        "type": "object",
+        "properties": {
+          "slots": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "slotDefinitionId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The slot definition (SportLeagueSlotDefinitionDto.id)."
+                },
+                "key": {
+                  "type": "string",
+                  "description": "Its key in the sport league, such as MASTERS."
+                },
+                "slotKind": {
+                  "type": "string",
+                  "enum": [
+                    "WEEK",
+                    "PLAY_IN",
+                    "ROUND_OF_64",
+                    "ROUND_OF_32",
+                    "ROUND_OF_16",
+                    "QUARTERFINAL",
+                    "SEMIFINAL",
+                    "THIRD_PLACE",
+                    "FINAL",
+                    "TOURNAMENT"
+                  ]
+                },
+                "weekNumber": {
+                  "description": "The week's number in its phase; set only on a WEEK slot.",
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "name": {
+                  "description": "The league's own name for it (Masters Tournament); null when screens show the word for its kind.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "patterns": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The normalized names that already place a tournament on it, in order."
+                }
+              },
+              "required": [
+                "slotDefinitionId",
+                "key",
+                "slotKind",
+                "weekNumber",
+                "name",
+                "patterns"
+              ],
+              "additionalProperties": false,
+              "description": "A slot definition a SLOT_NAME_UNMATCHED finding's tournament can be linked to."
+            },
+            "description": "Every slot definition the finding's sport league matches tournaments to by name through its mapping to the finding's Provider, by key. Never paged."
+          }
+        },
+        "required": [
+          "slots"
+        ],
+        "additionalProperties": false,
+        "description": "The slots \"link to existing\" offers."
+      },
+      "LinkProviderSyncFindingSlotRequest": {
+        "type": "object",
+        "properties": {
+          "slotDefinitionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "One of the slot definitions listProviderSyncFindingSlotChoices offers."
+          }
+        },
+        "required": [
+          "slotDefinitionId"
+        ],
+        "additionalProperties": false,
+        "description": "Adds a SLOT_NAME_UNMATCHED finding's tournament name as a pattern of a slot definition, which resolves it."
+      },
+      "ProviderSyncFindingListResponse": {
+        "type": "object",
+        "properties": {
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "PROVIDER_RATE_LIMITED",
+                    "UNMAPPED_PARTICIPANT",
+                    "WEBHOOK_SECRET_MISSING",
+                    "SEASON_MISSING",
+                    "NO_PROVIDER_PARTICIPANTS",
+                    "NO_PROVIDER_LIVE_SCORES",
+                    "GAMES_NOT_SYNCED",
+                    "SLOT_VALUE_UNMAPPED",
+                    "PROVIDER_LEAGUE_UNKNOWN",
+                    "SLOT_NAME_UNMATCHED",
+                    "SLOT_NAME_AMBIGUOUS",
+                    "SLOT_SEASON_COMPETITION_MISSING",
+                    "SLOT_OUTSIDE_SEASON",
+                    "GAMES_UNPLACED",
+                    "SLOT_DATES_NEEDED",
+                    "FIELD_HAS_NO_ORDER",
+                    "GAME_UNKNOWN",
+                    "GAME_ID_REISSUED",
+                    "GAME_MOVED",
+                    "TIEBREAKER_GAME_REPLACED",
+                    "FIELD_TEAM_WITHOUT_GAME",
+                    "SYNC_FAILED",
+                    "CONFERENCE_UNMAPPED",
+                    "DIVISION_UNMAPPED",
+                    "SEED_GROUP_UNMAPPED",
+                    "CONFERENCE_TEAMS_MISSING",
+                    "PROVIDER_PLAN_HAS_NO_STATS",
+                    "BOX_SCORE_PLAYER_NOT_IN_GAME",
+                    "GAME_OVERDUE",
+                    "FIELD_CONTEST_CANNOT_OPEN",
+                    "GAME_POSTPONED_NO_DATE",
+                    "SLOT_CHANGED_AFTER_COMPLETED",
+                    "STATS_CHANGED_AFTER_SETTLEMENT",
+                    "BRACKET_SEATS_EMPTY",
+                    "BRACKET_SEATS_UNREADABLE",
+                    "PLAYER_RATING_HISTORY_MISSING",
+                    "GAME_PLACEMENT_CONFLICT",
+                    "THIRD_PLACE_SOURCE_MISMATCH",
+                    "GAME_MATCH_AMBIGUOUS",
+                    "RESULT_CHANGED_AFTER_SETTLEMENT",
+                    "EVENT_ROUNDS_UNLISTED",
+                    "SLOT_HAS_NO_GAMES",
+                    "CHAMPION_UNDETERMINED",
+                    "CHAMPION_CHANGED",
+                    "EVENT_FORMAT_NOT_SCORED",
+                    "COVERED_EVENT_UNLISTED",
+                    "EVENT_NAME_MISSING",
+                    "ROSTER_TEAM_NOT_IN_SEASON",
+                    "PERIOD_SCORES_DISAGREE",
+                    "CUP_CHANGED_AFTER_CROWNING",
+                    "CUP_WAITING_ON_CONTEST",
+                    "FIRST_GAME_NOT_FOUND"
+                  ],
+                  "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "ERROR",
+                    "WARNING",
+                    "INFO"
+                  ],
+                  "description": "ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "OPEN",
+                    "RESOLVED",
+                    "WAIVED"
+                  ],
+                  "description": "OPEN until it is RESOLVED (an admin fixed it; a missing webhook secret also resolves once it is set) or WAIVED (an admin accepted it, with a note). A waived finding stays waived when the sync sees it again; a resolved one opens again."
+                },
+                "sportLeague": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "sport": {
+                      "type": "string",
+                      "enum": [
+                        "GOLF",
+                        "HORSE_RACING",
+                        "AUTO_RACING",
+                        "CYCLING",
+                        "RUNNING",
+                        "BASKETBALL",
+                        "FOOTBALL",
+                        "HOCKEY",
+                        "BASEBALL",
+                        "SOCCER",
+                        "TENNIS"
+                      ]
+                    },
+                    "sportUrlSegment": {
+                      "type": "string",
+                      "description": "The URL segment of its sport: what a link to one of its events names the sport by."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "sport",
+                    "sportUrlSegment"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The sport league it is about: every finding has one."
+                },
+                "sportEvent": {
+                  "description": "The event it is about; null when its kind names none.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "provider": {
+                  "description": "The Provider it is about; null when its kind names none.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "providerValue": {
+                  "description": "What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none. Never one of our own ids: those are `participant` and `seasonSlot`.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "providerValueName": {
+                  "description": "The feed's own name for that value, when it sent one.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "providerSeasonPlace": {
+                  "description": "The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "seasonType": {
+                      "type": "string",
+                      "enum": [
+                        "REGULAR_SEASON",
+                        "PLAY_IN",
+                        "POSTSEASON"
+                      ],
+                      "description": "The part of its season the feed put the games in."
+                    },
+                    "place": {
+                      "description": "The feed's own week or round within that season type; null where it places the games by season type alone (a play-in).",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "seasonType",
+                    "place"
+                  ],
+                  "additionalProperties": false
+                },
+                "syncKind": {
+                  "description": "The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "EVENTS",
+                    "FIELD",
+                    "SCORES",
+                    "ROSTER",
+                    "BOX_SCORES",
+                    null
+                  ]
+                },
+                "participant": {
+                  "description": "Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING or ROSTER_TEAM_NOT_IN_SEASON finding; null for every other kind.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "seasonSlot": {
+                  "description": "Our own Season slot it is about, for a kind that names one: a slot or its games changed after it completed, a result or a box score changed after settlement (the slot a Re-settle settles again), or a tiebreaker game replaced; null for every other kind.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "description": "The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "slotKind": {
+                      "type": "string",
+                      "enum": [
+                        "WEEK",
+                        "PLAY_IN",
+                        "ROUND_OF_64",
+                        "ROUND_OF_32",
+                        "ROUND_OF_16",
+                        "QUARTERFINAL",
+                        "SEMIFINAL",
+                        "THIRD_PLACE",
+                        "FINAL",
+                        "TOURNAMENT"
+                      ],
+                      "description": "What kind of slot it is, for the word a screen shows when it has no name."
+                    },
+                    "weekNumber": {
+                      "description": "For a WEEK slot, its week; null otherwise.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "slotKind",
+                    "weekNumber"
+                  ],
+                  "additionalProperties": false
+                },
+                "cup": {
+                  "description": "Our own cup it is about: a crowned cup whose contest a Re-settle corrected, or a cup waiting on a contest that never went final; null for every other kind.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "leagueName": {
+                      "type": "string",
+                      "description": "The name of the league whose cup it is."
+                    },
+                    "championshipYear": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The championship year of the cup's Season."
+                    },
+                    "nameKind": {
+                      "type": "string",
+                      "enum": [
+                        "SEASON",
+                        "CLUTCH",
+                        "MARGIN",
+                        "MAJORS",
+                        "GRAND_SLAM",
+                        "NAMED"
+                      ],
+                      "description": "Which name the cup goes by, as the cup screens word it."
+                    },
+                    "properName": {
+                      "description": "A NAMED cup's own name; null for every other name kind.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "leagueName",
+                    "championshipYear",
+                    "nameKind",
+                    "properName"
+                  ],
+                  "additionalProperties": false
+                },
+                "waiveNote": {
+                  "description": "Why it was waived; set only while WAIVED.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "firstSeenAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "When the sync first raised it."
+                },
+                "lastSeenAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "When the sync last raised it."
+                },
+                "seenCount": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "How many sync passes have raised it."
+                },
+                "statusChangedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "When its status was last set."
+                },
+                "statusChangedBy": {
+                  "description": "The root admin who last set its status; null when the sync did, or that account was deleted.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "displayName": {
+                      "type": "string",
+                      "description": "Their name, for display."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "displayName"
+                  ],
+                  "additionalProperties": false
+                },
+                "actions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "MAP_PARTICIPANT",
+                      "LINK_SLOT",
+                      "COMPLETE_SLOT",
+                      "RERUN_RATINGS",
+                      "RESETTLE",
+                      "RESOLVE",
+                      "WAIVE",
+                      "REOPEN"
+                    ],
+                    "description": "MAP_PARTICIPANT: mapProviderSyncFindingParticipant. LINK_SLOT: listProviderSyncFindingSlotChoices, then linkProviderSyncFindingSlot. COMPLETE_SLOT: setEventSlotStatus on the slot of the finding's event whose game will not be played, from the event's Slots tab. RESOLVE, WAIVE (with a note) and REOPEN: changeProviderSyncFindingStatus."
+                  },
+                  "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "severity",
+                "status",
+                "sportLeague",
+                "sportEvent",
+                "provider",
+                "providerValue",
+                "providerValueName",
+                "providerSeasonPlace",
+                "syncKind",
+                "participant",
+                "seasonSlot",
+                "cup",
+                "waiveNote",
+                "firstSeenAt",
+                "lastSeenAt",
+                "seenCount",
+                "statusChangedAt",
+                "statusChangedBy",
+                "actions"
+              ],
+              "additionalProperties": false,
+              "description": "One sync finding: a problem the sync found, one per kind and subject."
+            }
+          }
+        },
+        "required": [
+          "findings"
+        ],
+        "additionalProperties": false,
+        "description": "Every finding kept, most recently seen first. Nothing pages it: a resolved finding is deleted 90 days after it was resolved, and open and waived ones are kept."
+      },
+      "ProviderSyncFindingResponse": {
+        "type": "object",
+        "properties": {
+          "finding": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "PROVIDER_RATE_LIMITED",
+                  "UNMAPPED_PARTICIPANT",
+                  "WEBHOOK_SECRET_MISSING",
+                  "SEASON_MISSING",
+                  "NO_PROVIDER_PARTICIPANTS",
+                  "NO_PROVIDER_LIVE_SCORES",
+                  "GAMES_NOT_SYNCED",
+                  "SLOT_VALUE_UNMAPPED",
+                  "PROVIDER_LEAGUE_UNKNOWN",
+                  "SLOT_NAME_UNMATCHED",
+                  "SLOT_NAME_AMBIGUOUS",
+                  "SLOT_SEASON_COMPETITION_MISSING",
+                  "SLOT_OUTSIDE_SEASON",
+                  "GAMES_UNPLACED",
+                  "SLOT_DATES_NEEDED",
+                  "FIELD_HAS_NO_ORDER",
+                  "GAME_UNKNOWN",
+                  "GAME_ID_REISSUED",
+                  "GAME_MOVED",
+                  "TIEBREAKER_GAME_REPLACED",
+                  "FIELD_TEAM_WITHOUT_GAME",
+                  "SYNC_FAILED",
+                  "CONFERENCE_UNMAPPED",
+                  "DIVISION_UNMAPPED",
+                  "SEED_GROUP_UNMAPPED",
+                  "CONFERENCE_TEAMS_MISSING",
+                  "PROVIDER_PLAN_HAS_NO_STATS",
+                  "BOX_SCORE_PLAYER_NOT_IN_GAME",
+                  "GAME_OVERDUE",
+                  "FIELD_CONTEST_CANNOT_OPEN",
+                  "GAME_POSTPONED_NO_DATE",
+                  "SLOT_CHANGED_AFTER_COMPLETED",
+                  "STATS_CHANGED_AFTER_SETTLEMENT",
+                  "BRACKET_SEATS_EMPTY",
+                  "BRACKET_SEATS_UNREADABLE",
+                  "PLAYER_RATING_HISTORY_MISSING",
+                  "GAME_PLACEMENT_CONFLICT",
+                  "THIRD_PLACE_SOURCE_MISMATCH",
+                  "GAME_MATCH_AMBIGUOUS",
+                  "RESULT_CHANGED_AFTER_SETTLEMENT",
+                  "EVENT_ROUNDS_UNLISTED",
+                  "SLOT_HAS_NO_GAMES",
+                  "CHAMPION_UNDETERMINED",
+                  "CHAMPION_CHANGED",
+                  "EVENT_FORMAT_NOT_SCORED",
+                  "COVERED_EVENT_UNLISTED",
+                  "EVENT_NAME_MISSING",
+                  "ROSTER_TEAM_NOT_IN_SEASON",
+                  "PERIOD_SCORES_DISAGREE",
+                  "CUP_CHANGED_AFTER_CROWNING",
+                  "CUP_WAITING_ON_CONTEST",
+                  "FIRST_GAME_NOT_FOUND"
+                ],
+                "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
+              },
+              "severity": {
+                "type": "string",
+                "enum": [
+                  "ERROR",
+                  "WARNING",
+                  "INFO"
+                ],
+                "description": "ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "OPEN",
+                  "RESOLVED",
+                  "WAIVED"
+                ],
+                "description": "OPEN until it is RESOLVED (an admin fixed it; a missing webhook secret also resolves once it is set) or WAIVED (an admin accepted it, with a note). A waived finding stays waived when the sync sees it again; a resolved one opens again."
+              },
+              "sportLeague": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "sport": {
+                    "type": "string",
+                    "enum": [
+                      "GOLF",
+                      "HORSE_RACING",
+                      "AUTO_RACING",
+                      "CYCLING",
+                      "RUNNING",
+                      "BASKETBALL",
+                      "FOOTBALL",
+                      "HOCKEY",
+                      "BASEBALL",
+                      "SOCCER",
+                      "TENNIS"
+                    ]
+                  },
+                  "sportUrlSegment": {
+                    "type": "string",
+                    "description": "The URL segment of its sport: what a link to one of its events names the sport by."
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "sport",
+                  "sportUrlSegment"
+                ],
+                "additionalProperties": false,
+                "description": "The sport league it is about: every finding has one."
+              },
+              "sportEvent": {
+                "description": "The event it is about; null when its kind names none.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              "provider": {
+                "description": "The Provider it is about; null when its kind names none.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              "providerValue": {
+                "description": "What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none. Never one of our own ids: those are `participant` and `seasonSlot`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "providerValueName": {
+                "description": "The feed's own name for that value, when it sent one.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "providerSeasonPlace": {
+                "description": "The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "seasonType": {
+                    "type": "string",
+                    "enum": [
+                      "REGULAR_SEASON",
+                      "PLAY_IN",
+                      "POSTSEASON"
+                    ],
+                    "description": "The part of its season the feed put the games in."
+                  },
+                  "place": {
+                    "description": "The feed's own week or round within that season type; null where it places the games by season type alone (a play-in).",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "seasonType",
+                  "place"
+                ],
+                "additionalProperties": false
+              },
+              "syncKind": {
+                "description": "The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "EVENTS",
+                  "FIELD",
+                  "SCORES",
+                  "ROSTER",
+                  "BOX_SCORES",
+                  null
+                ]
+              },
+              "participant": {
+                "description": "Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING or ROSTER_TEAM_NOT_IN_SEASON finding; null for every other kind.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              "seasonSlot": {
+                "description": "Our own Season slot it is about, for a kind that names one: a slot or its games changed after it completed, a result or a box score changed after settlement (the slot a Re-settle settles again), or a tiebreaker game replaced; null for every other kind.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "description": "The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "slotKind": {
+                    "type": "string",
+                    "enum": [
+                      "WEEK",
+                      "PLAY_IN",
+                      "ROUND_OF_64",
+                      "ROUND_OF_32",
+                      "ROUND_OF_16",
+                      "QUARTERFINAL",
+                      "SEMIFINAL",
+                      "THIRD_PLACE",
+                      "FINAL",
+                      "TOURNAMENT"
+                    ],
+                    "description": "What kind of slot it is, for the word a screen shows when it has no name."
+                  },
+                  "weekNumber": {
+                    "description": "For a WEEK slot, its week; null otherwise.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "slotKind",
+                  "weekNumber"
+                ],
+                "additionalProperties": false
+              },
+              "cup": {
+                "description": "Our own cup it is about: a crowned cup whose contest a Re-settle corrected, or a cup waiting on a contest that never went final; null for every other kind.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "leagueName": {
+                    "type": "string",
+                    "description": "The name of the league whose cup it is."
+                  },
+                  "championshipYear": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "The championship year of the cup's Season."
+                  },
+                  "nameKind": {
+                    "type": "string",
+                    "enum": [
+                      "SEASON",
+                      "CLUTCH",
+                      "MARGIN",
+                      "MAJORS",
+                      "GRAND_SLAM",
+                      "NAMED"
+                    ],
+                    "description": "Which name the cup goes by, as the cup screens word it."
+                  },
+                  "properName": {
+                    "description": "A NAMED cup's own name; null for every other name kind.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "leagueName",
+                  "championshipYear",
+                  "nameKind",
+                  "properName"
+                ],
+                "additionalProperties": false
+              },
+              "waiveNote": {
+                "description": "Why it was waived; set only while WAIVED.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "firstSeenAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When the sync first raised it."
+              },
+              "lastSeenAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When the sync last raised it."
+              },
+              "seenCount": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991,
+                "description": "How many sync passes have raised it."
+              },
+              "statusChangedAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When its status was last set."
+              },
+              "statusChangedBy": {
+                "description": "The root admin who last set its status; null when the sync did, or that account was deleted.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "displayName": {
+                    "type": "string",
+                    "description": "Their name, for display."
+                  }
+                },
+                "required": [
+                  "id",
+                  "displayName"
+                ],
+                "additionalProperties": false
+              },
+              "actions": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "MAP_PARTICIPANT",
+                    "LINK_SLOT",
+                    "COMPLETE_SLOT",
+                    "RERUN_RATINGS",
+                    "RESETTLE",
+                    "RESOLVE",
+                    "WAIVE",
+                    "REOPEN"
+                  ],
+                  "description": "MAP_PARTICIPANT: mapProviderSyncFindingParticipant. LINK_SLOT: listProviderSyncFindingSlotChoices, then linkProviderSyncFindingSlot. COMPLETE_SLOT: setEventSlotStatus on the slot of the finding's event whose game will not be played, from the event's Slots tab. RESOLVE, WAIVE (with a note) and REOPEN: changeProviderSyncFindingStatus."
+                },
+                "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "severity",
+              "status",
+              "sportLeague",
+              "sportEvent",
+              "provider",
+              "providerValue",
+              "providerValueName",
+              "providerSeasonPlace",
+              "syncKind",
+              "participant",
+              "seasonSlot",
+              "cup",
+              "waiveNote",
+              "firstSeenAt",
+              "lastSeenAt",
+              "seenCount",
+              "statusChangedAt",
+              "statusChangedBy",
+              "actions"
+            ],
+            "additionalProperties": false,
+            "description": "One sync finding: a problem the sync found, one per kind and subject."
+          }
+        },
+        "required": [
+          "finding"
+        ],
+        "additionalProperties": false,
+        "description": "One sync finding."
+      },
+      "ChangeProviderSyncFindingStatusRequest": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "RESOLVE",
+              "WAIVE",
+              "REOPEN"
+            ],
+            "description": "One of the finding's offered actions: RESOLVE, WAIVE or REOPEN."
+          },
+          "waiveNote": {
+            "description": "Why it is waived: required, and not blank, for WAIVE; ignored otherwise.",
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false,
+        "description": "A root admin resolving, waiving or reopening a finding."
+      },
+      "MapProviderSyncFindingParticipantRequest": {
+        "type": "object",
+        "properties": {
+          "participantId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A participant of the finding's sport league."
+          }
+        },
+        "required": [
+          "participantId"
+        ],
+        "additionalProperties": false,
+        "description": "Maps an UNMAPPED_PARTICIPANT finding's feed id to a participant, which resolves it."
+      },
       "SeasonSlotGameTeamDto": {
         "type": "object",
         "properties": {
@@ -67285,6 +68857,454 @@
               "description": "One of the Season's feed games with no place of its own."
             },
             "description": "The Season's feed games with no place of their own, by start, read from the provider now; empty for a slot that is not confirmable."
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "PROVIDER_RATE_LIMITED",
+                    "UNMAPPED_PARTICIPANT",
+                    "WEBHOOK_SECRET_MISSING",
+                    "SEASON_MISSING",
+                    "NO_PROVIDER_PARTICIPANTS",
+                    "NO_PROVIDER_LIVE_SCORES",
+                    "GAMES_NOT_SYNCED",
+                    "SLOT_VALUE_UNMAPPED",
+                    "PROVIDER_LEAGUE_UNKNOWN",
+                    "SLOT_NAME_UNMATCHED",
+                    "SLOT_NAME_AMBIGUOUS",
+                    "SLOT_SEASON_COMPETITION_MISSING",
+                    "SLOT_OUTSIDE_SEASON",
+                    "GAMES_UNPLACED",
+                    "SLOT_DATES_NEEDED",
+                    "FIELD_HAS_NO_ORDER",
+                    "GAME_UNKNOWN",
+                    "GAME_ID_REISSUED",
+                    "GAME_MOVED",
+                    "TIEBREAKER_GAME_REPLACED",
+                    "FIELD_TEAM_WITHOUT_GAME",
+                    "SYNC_FAILED",
+                    "CONFERENCE_UNMAPPED",
+                    "DIVISION_UNMAPPED",
+                    "SEED_GROUP_UNMAPPED",
+                    "CONFERENCE_TEAMS_MISSING",
+                    "PROVIDER_PLAN_HAS_NO_STATS",
+                    "BOX_SCORE_PLAYER_NOT_IN_GAME",
+                    "GAME_OVERDUE",
+                    "FIELD_CONTEST_CANNOT_OPEN",
+                    "GAME_POSTPONED_NO_DATE",
+                    "SLOT_CHANGED_AFTER_COMPLETED",
+                    "STATS_CHANGED_AFTER_SETTLEMENT",
+                    "BRACKET_SEATS_EMPTY",
+                    "BRACKET_SEATS_UNREADABLE",
+                    "PLAYER_RATING_HISTORY_MISSING",
+                    "GAME_PLACEMENT_CONFLICT",
+                    "THIRD_PLACE_SOURCE_MISMATCH",
+                    "GAME_MATCH_AMBIGUOUS",
+                    "RESULT_CHANGED_AFTER_SETTLEMENT",
+                    "EVENT_ROUNDS_UNLISTED",
+                    "SLOT_HAS_NO_GAMES",
+                    "CHAMPION_UNDETERMINED",
+                    "CHAMPION_CHANGED",
+                    "EVENT_FORMAT_NOT_SCORED",
+                    "COVERED_EVENT_UNLISTED",
+                    "EVENT_NAME_MISSING",
+                    "ROSTER_TEAM_NOT_IN_SEASON",
+                    "PERIOD_SCORES_DISAGREE",
+                    "CUP_CHANGED_AFTER_CROWNING",
+                    "CUP_WAITING_ON_CONTEST",
+                    "FIRST_GAME_NOT_FOUND"
+                  ],
+                  "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "ERROR",
+                    "WARNING",
+                    "INFO"
+                  ],
+                  "description": "ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "OPEN",
+                    "RESOLVED",
+                    "WAIVED"
+                  ],
+                  "description": "OPEN until it is RESOLVED (an admin fixed it; a missing webhook secret also resolves once it is set) or WAIVED (an admin accepted it, with a note). A waived finding stays waived when the sync sees it again; a resolved one opens again."
+                },
+                "sportLeague": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "sport": {
+                      "type": "string",
+                      "enum": [
+                        "GOLF",
+                        "HORSE_RACING",
+                        "AUTO_RACING",
+                        "CYCLING",
+                        "RUNNING",
+                        "BASKETBALL",
+                        "FOOTBALL",
+                        "HOCKEY",
+                        "BASEBALL",
+                        "SOCCER",
+                        "TENNIS"
+                      ]
+                    },
+                    "sportUrlSegment": {
+                      "type": "string",
+                      "description": "The URL segment of its sport: what a link to one of its events names the sport by."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "sport",
+                    "sportUrlSegment"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The sport league it is about: every finding has one."
+                },
+                "sportEvent": {
+                  "description": "The event it is about; null when its kind names none.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "provider": {
+                  "description": "The Provider it is about; null when its kind names none.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "providerValue": {
+                  "description": "What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none. Never one of our own ids: those are `participant` and `seasonSlot`.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "providerValueName": {
+                  "description": "The feed's own name for that value, when it sent one.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "providerSeasonPlace": {
+                  "description": "The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "seasonType": {
+                      "type": "string",
+                      "enum": [
+                        "REGULAR_SEASON",
+                        "PLAY_IN",
+                        "POSTSEASON"
+                      ],
+                      "description": "The part of its season the feed put the games in."
+                    },
+                    "place": {
+                      "description": "The feed's own week or round within that season type; null where it places the games by season type alone (a play-in).",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "seasonType",
+                    "place"
+                  ],
+                  "additionalProperties": false
+                },
+                "syncKind": {
+                  "description": "The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "EVENTS",
+                    "FIELD",
+                    "SCORES",
+                    "ROSTER",
+                    "BOX_SCORES",
+                    null
+                  ]
+                },
+                "participant": {
+                  "description": "Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING or ROSTER_TEAM_NOT_IN_SEASON finding; null for every other kind.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "seasonSlot": {
+                  "description": "Our own Season slot it is about, for a kind that names one: a slot or its games changed after it completed, a result or a box score changed after settlement (the slot a Re-settle settles again), or a tiebreaker game replaced; null for every other kind.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "description": "The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "slotKind": {
+                      "type": "string",
+                      "enum": [
+                        "WEEK",
+                        "PLAY_IN",
+                        "ROUND_OF_64",
+                        "ROUND_OF_32",
+                        "ROUND_OF_16",
+                        "QUARTERFINAL",
+                        "SEMIFINAL",
+                        "THIRD_PLACE",
+                        "FINAL",
+                        "TOURNAMENT"
+                      ],
+                      "description": "What kind of slot it is, for the word a screen shows when it has no name."
+                    },
+                    "weekNumber": {
+                      "description": "For a WEEK slot, its week; null otherwise.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "slotKind",
+                    "weekNumber"
+                  ],
+                  "additionalProperties": false
+                },
+                "cup": {
+                  "description": "Our own cup it is about: a crowned cup whose contest a Re-settle corrected, or a cup waiting on a contest that never went final; null for every other kind.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "leagueName": {
+                      "type": "string",
+                      "description": "The name of the league whose cup it is."
+                    },
+                    "championshipYear": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The championship year of the cup's Season."
+                    },
+                    "nameKind": {
+                      "type": "string",
+                      "enum": [
+                        "SEASON",
+                        "CLUTCH",
+                        "MARGIN",
+                        "MAJORS",
+                        "GRAND_SLAM",
+                        "NAMED"
+                      ],
+                      "description": "Which name the cup goes by, as the cup screens word it."
+                    },
+                    "properName": {
+                      "description": "A NAMED cup's own name; null for every other name kind.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "leagueName",
+                    "championshipYear",
+                    "nameKind",
+                    "properName"
+                  ],
+                  "additionalProperties": false
+                },
+                "waiveNote": {
+                  "description": "Why it was waived; set only while WAIVED.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "firstSeenAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "When the sync first raised it."
+                },
+                "lastSeenAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "When the sync last raised it."
+                },
+                "seenCount": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "How many sync passes have raised it."
+                },
+                "statusChangedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "When its status was last set."
+                },
+                "statusChangedBy": {
+                  "description": "The root admin who last set its status; null when the sync did, or that account was deleted.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "displayName": {
+                      "type": "string",
+                      "description": "Their name, for display."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "displayName"
+                  ],
+                  "additionalProperties": false
+                },
+                "actions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "MAP_PARTICIPANT",
+                      "LINK_SLOT",
+                      "COMPLETE_SLOT",
+                      "RERUN_RATINGS",
+                      "RESETTLE",
+                      "RESOLVE",
+                      "WAIVE",
+                      "REOPEN"
+                    ],
+                    "description": "MAP_PARTICIPANT: mapProviderSyncFindingParticipant. LINK_SLOT: listProviderSyncFindingSlotChoices, then linkProviderSyncFindingSlot. COMPLETE_SLOT: setEventSlotStatus on the slot of the finding's event whose game will not be played, from the event's Slots tab. RESOLVE, WAIVE (with a note) and REOPEN: changeProviderSyncFindingStatus."
+                  },
+                  "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "severity",
+                "status",
+                "sportLeague",
+                "sportEvent",
+                "provider",
+                "providerValue",
+                "providerValueName",
+                "providerSeasonPlace",
+                "syncKind",
+                "participant",
+                "seasonSlot",
+                "cup",
+                "waiveNote",
+                "firstSeenAt",
+                "lastSeenAt",
+                "seenCount",
+                "statusChangedAt",
+                "statusChangedBy",
+                "actions"
+              ],
+              "additionalProperties": false,
+              "description": "One sync finding: a problem the sync found, one per kind and subject."
+            },
+            "description": "The open sync findings these games settle (#2375), as the Findings list has them, most recently seen first: the Season's GAMES_UNPLACED (feed games no slot holds yet) and a GAME_PLACEMENT_CONFLICT on any game listed here (a confirmed game a seat would also take). Empty for a slot that is not confirmable."
           }
         },
         "required": [
@@ -67293,7 +69313,8 @@
           "editable",
           "windowStartsAt",
           "windowEndsAt",
-          "games"
+          "games",
+          "findings"
         ],
         "additionalProperties": false,
         "description": "A Season slot's confirmed games and the feed games it can take."
@@ -67397,6 +69418,454 @@
                   "description": "One of the Season's feed games with no place of its own."
                 },
                 "description": "The Season's feed games with no place of their own, by start, read from the provider now; empty for a slot that is not confirmable."
+              },
+              "findings": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "PROVIDER_RATE_LIMITED",
+                        "UNMAPPED_PARTICIPANT",
+                        "WEBHOOK_SECRET_MISSING",
+                        "SEASON_MISSING",
+                        "NO_PROVIDER_PARTICIPANTS",
+                        "NO_PROVIDER_LIVE_SCORES",
+                        "GAMES_NOT_SYNCED",
+                        "SLOT_VALUE_UNMAPPED",
+                        "PROVIDER_LEAGUE_UNKNOWN",
+                        "SLOT_NAME_UNMATCHED",
+                        "SLOT_NAME_AMBIGUOUS",
+                        "SLOT_SEASON_COMPETITION_MISSING",
+                        "SLOT_OUTSIDE_SEASON",
+                        "GAMES_UNPLACED",
+                        "SLOT_DATES_NEEDED",
+                        "FIELD_HAS_NO_ORDER",
+                        "GAME_UNKNOWN",
+                        "GAME_ID_REISSUED",
+                        "GAME_MOVED",
+                        "TIEBREAKER_GAME_REPLACED",
+                        "FIELD_TEAM_WITHOUT_GAME",
+                        "SYNC_FAILED",
+                        "CONFERENCE_UNMAPPED",
+                        "DIVISION_UNMAPPED",
+                        "SEED_GROUP_UNMAPPED",
+                        "CONFERENCE_TEAMS_MISSING",
+                        "PROVIDER_PLAN_HAS_NO_STATS",
+                        "BOX_SCORE_PLAYER_NOT_IN_GAME",
+                        "GAME_OVERDUE",
+                        "FIELD_CONTEST_CANNOT_OPEN",
+                        "GAME_POSTPONED_NO_DATE",
+                        "SLOT_CHANGED_AFTER_COMPLETED",
+                        "STATS_CHANGED_AFTER_SETTLEMENT",
+                        "BRACKET_SEATS_EMPTY",
+                        "BRACKET_SEATS_UNREADABLE",
+                        "PLAYER_RATING_HISTORY_MISSING",
+                        "GAME_PLACEMENT_CONFLICT",
+                        "THIRD_PLACE_SOURCE_MISMATCH",
+                        "GAME_MATCH_AMBIGUOUS",
+                        "RESULT_CHANGED_AFTER_SETTLEMENT",
+                        "EVENT_ROUNDS_UNLISTED",
+                        "SLOT_HAS_NO_GAMES",
+                        "CHAMPION_UNDETERMINED",
+                        "CHAMPION_CHANGED",
+                        "EVENT_FORMAT_NOT_SCORED",
+                        "COVERED_EVENT_UNLISTED",
+                        "EVENT_NAME_MISSING",
+                        "ROSTER_TEAM_NOT_IN_SEASON",
+                        "PERIOD_SCORES_DISAGREE",
+                        "CUP_CHANGED_AFTER_CROWNING",
+                        "CUP_WAITING_ON_CONTEST",
+                        "FIRST_GAME_NOT_FOUND"
+                      ],
+                      "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "enum": [
+                        "ERROR",
+                        "WARNING",
+                        "INFO"
+                      ],
+                      "description": "ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose."
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "OPEN",
+                        "RESOLVED",
+                        "WAIVED"
+                      ],
+                      "description": "OPEN until it is RESOLVED (an admin fixed it; a missing webhook secret also resolves once it is set) or WAIVED (an admin accepted it, with a note). A waived finding stays waived when the sync sees it again; a resolved one opens again."
+                    },
+                    "sportLeague": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "sport": {
+                          "type": "string",
+                          "enum": [
+                            "GOLF",
+                            "HORSE_RACING",
+                            "AUTO_RACING",
+                            "CYCLING",
+                            "RUNNING",
+                            "BASKETBALL",
+                            "FOOTBALL",
+                            "HOCKEY",
+                            "BASEBALL",
+                            "SOCCER",
+                            "TENNIS"
+                          ]
+                        },
+                        "sportUrlSegment": {
+                          "type": "string",
+                          "description": "The URL segment of its sport: what a link to one of its events names the sport by."
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "sport",
+                        "sportUrlSegment"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The sport league it is about: every finding has one."
+                    },
+                    "sportEvent": {
+                      "description": "The event it is about; null when its kind names none.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "provider": {
+                      "description": "The Provider it is about; null when its kind names none.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "providerValue": {
+                      "description": "What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none. Never one of our own ids: those are `participant` and `seasonSlot`.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "providerValueName": {
+                      "description": "The feed's own name for that value, when it sent one.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "providerSeasonPlace": {
+                      "description": "The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "seasonType": {
+                          "type": "string",
+                          "enum": [
+                            "REGULAR_SEASON",
+                            "PLAY_IN",
+                            "POSTSEASON"
+                          ],
+                          "description": "The part of its season the feed put the games in."
+                        },
+                        "place": {
+                          "description": "The feed's own week or round within that season type; null where it places the games by season type alone (a play-in).",
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "seasonType",
+                        "place"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "syncKind": {
+                      "description": "The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "EVENTS",
+                        "FIELD",
+                        "SCORES",
+                        "ROSTER",
+                        "BOX_SCORES",
+                        null
+                      ]
+                    },
+                    "participant": {
+                      "description": "Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING or ROSTER_TEAM_NOT_IN_SEASON finding; null for every other kind.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "seasonSlot": {
+                      "description": "Our own Season slot it is about, for a kind that names one: a slot or its games changed after it completed, a result or a box score changed after settlement (the slot a Re-settle settles again), or a tiebreaker game replaced; null for every other kind.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "description": "The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "slotKind": {
+                          "type": "string",
+                          "enum": [
+                            "WEEK",
+                            "PLAY_IN",
+                            "ROUND_OF_64",
+                            "ROUND_OF_32",
+                            "ROUND_OF_16",
+                            "QUARTERFINAL",
+                            "SEMIFINAL",
+                            "THIRD_PLACE",
+                            "FINAL",
+                            "TOURNAMENT"
+                          ],
+                          "description": "What kind of slot it is, for the word a screen shows when it has no name."
+                        },
+                        "weekNumber": {
+                          "description": "For a WEEK slot, its week; null otherwise.",
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "slotKind",
+                        "weekNumber"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "cup": {
+                      "description": "Our own cup it is about: a crowned cup whose contest a Re-settle corrected, or a cup waiting on a contest that never went final; null for every other kind.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "leagueName": {
+                          "type": "string",
+                          "description": "The name of the league whose cup it is."
+                        },
+                        "championshipYear": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "The championship year of the cup's Season."
+                        },
+                        "nameKind": {
+                          "type": "string",
+                          "enum": [
+                            "SEASON",
+                            "CLUTCH",
+                            "MARGIN",
+                            "MAJORS",
+                            "GRAND_SLAM",
+                            "NAMED"
+                          ],
+                          "description": "Which name the cup goes by, as the cup screens word it."
+                        },
+                        "properName": {
+                          "description": "A NAMED cup's own name; null for every other name kind.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "leagueName",
+                        "championshipYear",
+                        "nameKind",
+                        "properName"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "waiveNote": {
+                      "description": "Why it was waived; set only while WAIVED.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "firstSeenAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When the sync first raised it."
+                    },
+                    "lastSeenAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When the sync last raised it."
+                    },
+                    "seenCount": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991,
+                      "description": "How many sync passes have raised it."
+                    },
+                    "statusChangedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When its status was last set."
+                    },
+                    "statusChangedBy": {
+                      "description": "The root admin who last set its status; null when the sync did, or that account was deleted.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "displayName": {
+                          "type": "string",
+                          "description": "Their name, for display."
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "displayName"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "actions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "MAP_PARTICIPANT",
+                          "LINK_SLOT",
+                          "COMPLETE_SLOT",
+                          "RERUN_RATINGS",
+                          "RESETTLE",
+                          "RESOLVE",
+                          "WAIVE",
+                          "REOPEN"
+                        ],
+                        "description": "MAP_PARTICIPANT: mapProviderSyncFindingParticipant. LINK_SLOT: listProviderSyncFindingSlotChoices, then linkProviderSyncFindingSlot. COMPLETE_SLOT: setEventSlotStatus on the slot of the finding's event whose game will not be played, from the event's Slots tab. RESOLVE, WAIVE (with a note) and REOPEN: changeProviderSyncFindingStatus."
+                      },
+                      "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "severity",
+                    "status",
+                    "sportLeague",
+                    "sportEvent",
+                    "provider",
+                    "providerValue",
+                    "providerValueName",
+                    "providerSeasonPlace",
+                    "syncKind",
+                    "participant",
+                    "seasonSlot",
+                    "cup",
+                    "waiveNote",
+                    "firstSeenAt",
+                    "lastSeenAt",
+                    "seenCount",
+                    "statusChangedAt",
+                    "statusChangedBy",
+                    "actions"
+                  ],
+                  "additionalProperties": false,
+                  "description": "One sync finding: a problem the sync found, one per kind and subject."
+                },
+                "description": "The open sync findings these games settle (#2375), as the Findings list has them, most recently seen first: the Season's GAMES_UNPLACED (feed games no slot holds yet) and a GAME_PLACEMENT_CONFLICT on any game listed here (a confirmed game a seat would also take). Empty for a slot that is not confirmable."
               }
             },
             "required": [
@@ -67405,7 +69874,8 @@
               "editable",
               "windowStartsAt",
               "windowEndsAt",
-              "games"
+              "games",
+              "findings"
             ],
             "additionalProperties": false,
             "description": "A Season slot's confirmed games and the feed games it can take."
@@ -88357,1553 +90827,6 @@
         ],
         "additionalProperties": false,
         "description": "One background job, as Activity shows it."
-      },
-      "ProviderSyncFindingDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "PROVIDER_RATE_LIMITED",
-              "UNMAPPED_PARTICIPANT",
-              "WEBHOOK_SECRET_MISSING",
-              "SEASON_MISSING",
-              "NO_PROVIDER_PARTICIPANTS",
-              "NO_PROVIDER_LIVE_SCORES",
-              "GAMES_NOT_SYNCED",
-              "SLOT_VALUE_UNMAPPED",
-              "PROVIDER_LEAGUE_UNKNOWN",
-              "SLOT_NAME_UNMATCHED",
-              "SLOT_NAME_AMBIGUOUS",
-              "SLOT_SEASON_COMPETITION_MISSING",
-              "SLOT_OUTSIDE_SEASON",
-              "GAMES_UNPLACED",
-              "SLOT_DATES_NEEDED",
-              "FIELD_HAS_NO_ORDER",
-              "GAME_UNKNOWN",
-              "GAME_ID_REISSUED",
-              "GAME_MOVED",
-              "TIEBREAKER_GAME_REPLACED",
-              "FIELD_TEAM_WITHOUT_GAME",
-              "SYNC_FAILED",
-              "CONFERENCE_UNMAPPED",
-              "DIVISION_UNMAPPED",
-              "SEED_GROUP_UNMAPPED",
-              "CONFERENCE_TEAMS_MISSING",
-              "PROVIDER_PLAN_HAS_NO_STATS",
-              "BOX_SCORE_PLAYER_NOT_IN_GAME",
-              "GAME_OVERDUE",
-              "FIELD_CONTEST_CANNOT_OPEN",
-              "GAME_POSTPONED_NO_DATE",
-              "SLOT_CHANGED_AFTER_COMPLETED",
-              "STATS_CHANGED_AFTER_SETTLEMENT",
-              "BRACKET_SEATS_EMPTY",
-              "BRACKET_SEATS_UNREADABLE",
-              "PLAYER_RATING_HISTORY_MISSING",
-              "GAME_PLACEMENT_CONFLICT",
-              "THIRD_PLACE_SOURCE_MISMATCH",
-              "GAME_MATCH_AMBIGUOUS",
-              "RESULT_CHANGED_AFTER_SETTLEMENT",
-              "EVENT_ROUNDS_UNLISTED",
-              "SLOT_HAS_NO_GAMES",
-              "CHAMPION_UNDETERMINED",
-              "CHAMPION_CHANGED",
-              "EVENT_FORMAT_NOT_SCORED",
-              "COVERED_EVENT_UNLISTED",
-              "EVENT_NAME_MISSING",
-              "ROSTER_TEAM_NOT_IN_SEASON",
-              "PERIOD_SCORES_DISAGREE",
-              "CUP_CHANGED_AFTER_CROWNING",
-              "CUP_WAITING_ON_CONTEST",
-              "FIRST_GAME_NOT_FOUND"
-            ],
-            "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
-          },
-          "severity": {
-            "type": "string",
-            "enum": [
-              "ERROR",
-              "WARNING",
-              "INFO"
-            ],
-            "description": "ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose."
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "OPEN",
-              "RESOLVED",
-              "WAIVED"
-            ],
-            "description": "OPEN until it is RESOLVED (an admin fixed it; a missing webhook secret also resolves once it is set) or WAIVED (an admin accepted it, with a note). A waived finding stays waived when the sync sees it again; a resolved one opens again."
-          },
-          "sportLeague": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "name": {
-                "type": "string"
-              },
-              "sport": {
-                "type": "string",
-                "enum": [
-                  "GOLF",
-                  "HORSE_RACING",
-                  "AUTO_RACING",
-                  "CYCLING",
-                  "RUNNING",
-                  "BASKETBALL",
-                  "FOOTBALL",
-                  "HOCKEY",
-                  "BASEBALL",
-                  "SOCCER",
-                  "TENNIS"
-                ]
-              },
-              "sportUrlSegment": {
-                "type": "string",
-                "description": "The URL segment of its sport: what a link to one of its events names the sport by."
-              }
-            },
-            "required": [
-              "id",
-              "name",
-              "sport",
-              "sportUrlSegment"
-            ],
-            "additionalProperties": false,
-            "description": "The sport league it is about: every finding has one."
-          },
-          "sportEvent": {
-            "description": "The event it is about; null when its kind names none.",
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "id": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "name": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "name"
-            ],
-            "additionalProperties": false
-          },
-          "provider": {
-            "description": "The Provider it is about; null when its kind names none.",
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "id": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "name": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "name"
-            ],
-            "additionalProperties": false
-          },
-          "providerValue": {
-            "description": "What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none. Never one of our own ids: those are `participant` and `seasonSlot`.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "providerValueName": {
-            "description": "The feed's own name for that value, when it sent one.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "providerSeasonPlace": {
-            "description": "The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`.",
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "seasonType": {
-                "type": "string",
-                "enum": [
-                  "REGULAR_SEASON",
-                  "PLAY_IN",
-                  "POSTSEASON"
-                ],
-                "description": "The part of its season the feed put the games in."
-              },
-              "place": {
-                "description": "The feed's own week or round within that season type; null where it places the games by season type alone (a play-in).",
-                "type": [
-                  "integer",
-                  "null"
-                ],
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              }
-            },
-            "required": [
-              "seasonType",
-              "place"
-            ],
-            "additionalProperties": false
-          },
-          "syncKind": {
-            "description": "The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.",
-            "type": [
-              "string",
-              "null"
-            ],
-            "enum": [
-              "EVENTS",
-              "FIELD",
-              "SCORES",
-              "ROSTER",
-              "BOX_SCORES",
-              null
-            ]
-          },
-          "participant": {
-            "description": "Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING or ROSTER_TEAM_NOT_IN_SEASON finding; null for every other kind.",
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "id": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "name": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "name"
-            ],
-            "additionalProperties": false
-          },
-          "seasonSlot": {
-            "description": "Our own Season slot it is about, for a kind that names one: a slot or its games changed after it completed, a result or a box score changed after settlement (the slot a Re-settle settles again), or a tiebreaker game replaced; null for every other kind.",
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "id": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "name": {
-                "description": "The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.",
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "slotKind": {
-                "type": "string",
-                "enum": [
-                  "WEEK",
-                  "PLAY_IN",
-                  "ROUND_OF_64",
-                  "ROUND_OF_32",
-                  "ROUND_OF_16",
-                  "QUARTERFINAL",
-                  "SEMIFINAL",
-                  "THIRD_PLACE",
-                  "FINAL",
-                  "TOURNAMENT"
-                ],
-                "description": "What kind of slot it is, for the word a screen shows when it has no name."
-              },
-              "weekNumber": {
-                "description": "For a WEEK slot, its week; null otherwise.",
-                "type": [
-                  "integer",
-                  "null"
-                ],
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              }
-            },
-            "required": [
-              "id",
-              "name",
-              "slotKind",
-              "weekNumber"
-            ],
-            "additionalProperties": false
-          },
-          "cup": {
-            "description": "Our own cup it is about: a crowned cup whose contest a Re-settle corrected, or a cup waiting on a contest that never went final; null for every other kind.",
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "id": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "leagueName": {
-                "type": "string",
-                "description": "The name of the league whose cup it is."
-              },
-              "championshipYear": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991,
-                "description": "The championship year of the cup's Season."
-              },
-              "nameKind": {
-                "type": "string",
-                "enum": [
-                  "SEASON",
-                  "CLUTCH",
-                  "MARGIN",
-                  "MAJORS",
-                  "GRAND_SLAM",
-                  "NAMED"
-                ],
-                "description": "Which name the cup goes by, as the cup screens word it."
-              },
-              "properName": {
-                "description": "A NAMED cup's own name; null for every other name kind.",
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            },
-            "required": [
-              "id",
-              "leagueName",
-              "championshipYear",
-              "nameKind",
-              "properName"
-            ],
-            "additionalProperties": false
-          },
-          "waiveNote": {
-            "description": "Why it was waived; set only while WAIVED.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "firstSeenAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When the sync first raised it."
-          },
-          "lastSeenAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When the sync last raised it."
-          },
-          "seenCount": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991,
-            "description": "How many sync passes have raised it."
-          },
-          "statusChangedAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When its status was last set."
-          },
-          "statusChangedBy": {
-            "description": "The root admin who last set its status; null when the sync did, or that account was deleted.",
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "id": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "displayName": {
-                "type": "string",
-                "description": "Their name, for display."
-              }
-            },
-            "required": [
-              "id",
-              "displayName"
-            ],
-            "additionalProperties": false
-          },
-          "actions": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "MAP_PARTICIPANT",
-                "LINK_SLOT",
-                "COMPLETE_SLOT",
-                "RERUN_RATINGS",
-                "RESETTLE",
-                "RESOLVE",
-                "WAIVE",
-                "REOPEN"
-              ],
-              "description": "MAP_PARTICIPANT: mapProviderSyncFindingParticipant. LINK_SLOT: listProviderSyncFindingSlotChoices, then linkProviderSyncFindingSlot. COMPLETE_SLOT: setEventSlotStatus on the slot of the finding's event whose game will not be played, from the event's Slots tab. RESOLVE, WAIVE (with a note) and REOPEN: changeProviderSyncFindingStatus."
-            },
-            "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
-          }
-        },
-        "required": [
-          "id",
-          "kind",
-          "severity",
-          "status",
-          "sportLeague",
-          "sportEvent",
-          "provider",
-          "providerValue",
-          "providerValueName",
-          "providerSeasonPlace",
-          "syncKind",
-          "participant",
-          "seasonSlot",
-          "cup",
-          "waiveNote",
-          "firstSeenAt",
-          "lastSeenAt",
-          "seenCount",
-          "statusChangedAt",
-          "statusChangedBy",
-          "actions"
-        ],
-        "additionalProperties": false,
-        "description": "One sync finding: a problem the sync found, one per kind and subject."
-      },
-      "ProviderSyncFindingSlotChoiceDto": {
-        "type": "object",
-        "properties": {
-          "slotDefinitionId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The slot definition (SportLeagueSlotDefinitionDto.id)."
-          },
-          "key": {
-            "type": "string",
-            "description": "Its key in the sport league, such as MASTERS."
-          },
-          "slotKind": {
-            "type": "string",
-            "enum": [
-              "WEEK",
-              "PLAY_IN",
-              "ROUND_OF_64",
-              "ROUND_OF_32",
-              "ROUND_OF_16",
-              "QUARTERFINAL",
-              "SEMIFINAL",
-              "THIRD_PLACE",
-              "FINAL",
-              "TOURNAMENT"
-            ]
-          },
-          "weekNumber": {
-            "description": "The week's number in its phase; set only on a WEEK slot.",
-            "type": [
-              "integer",
-              "null"
-            ],
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "name": {
-            "description": "The league's own name for it (Masters Tournament); null when screens show the word for its kind.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "patterns": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "The normalized names that already place a tournament on it, in order."
-          }
-        },
-        "required": [
-          "slotDefinitionId",
-          "key",
-          "slotKind",
-          "weekNumber",
-          "name",
-          "patterns"
-        ],
-        "additionalProperties": false,
-        "description": "A slot definition a SLOT_NAME_UNMATCHED finding's tournament can be linked to."
-      },
-      "ProviderSyncFindingSlotChoiceListResponse": {
-        "type": "object",
-        "properties": {
-          "slots": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "slotDefinitionId": {
-                  "type": "string",
-                  "format": "uuid",
-                  "description": "The slot definition (SportLeagueSlotDefinitionDto.id)."
-                },
-                "key": {
-                  "type": "string",
-                  "description": "Its key in the sport league, such as MASTERS."
-                },
-                "slotKind": {
-                  "type": "string",
-                  "enum": [
-                    "WEEK",
-                    "PLAY_IN",
-                    "ROUND_OF_64",
-                    "ROUND_OF_32",
-                    "ROUND_OF_16",
-                    "QUARTERFINAL",
-                    "SEMIFINAL",
-                    "THIRD_PLACE",
-                    "FINAL",
-                    "TOURNAMENT"
-                  ]
-                },
-                "weekNumber": {
-                  "description": "The week's number in its phase; set only on a WEEK slot.",
-                  "type": [
-                    "integer",
-                    "null"
-                  ],
-                  "minimum": 1,
-                  "maximum": 9007199254740991
-                },
-                "name": {
-                  "description": "The league's own name for it (Masters Tournament); null when screens show the word for its kind.",
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "patterns": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  },
-                  "description": "The normalized names that already place a tournament on it, in order."
-                }
-              },
-              "required": [
-                "slotDefinitionId",
-                "key",
-                "slotKind",
-                "weekNumber",
-                "name",
-                "patterns"
-              ],
-              "additionalProperties": false,
-              "description": "A slot definition a SLOT_NAME_UNMATCHED finding's tournament can be linked to."
-            },
-            "description": "Every slot definition the finding's sport league matches tournaments to by name through its mapping to the finding's Provider, by key. Never paged."
-          }
-        },
-        "required": [
-          "slots"
-        ],
-        "additionalProperties": false,
-        "description": "The slots \"link to existing\" offers."
-      },
-      "LinkProviderSyncFindingSlotRequest": {
-        "type": "object",
-        "properties": {
-          "slotDefinitionId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "One of the slot definitions listProviderSyncFindingSlotChoices offers."
-          }
-        },
-        "required": [
-          "slotDefinitionId"
-        ],
-        "additionalProperties": false,
-        "description": "Adds a SLOT_NAME_UNMATCHED finding's tournament name as a pattern of a slot definition, which resolves it."
-      },
-      "ProviderSyncFindingListResponse": {
-        "type": "object",
-        "properties": {
-          "findings": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "kind": {
-                  "type": "string",
-                  "enum": [
-                    "PROVIDER_RATE_LIMITED",
-                    "UNMAPPED_PARTICIPANT",
-                    "WEBHOOK_SECRET_MISSING",
-                    "SEASON_MISSING",
-                    "NO_PROVIDER_PARTICIPANTS",
-                    "NO_PROVIDER_LIVE_SCORES",
-                    "GAMES_NOT_SYNCED",
-                    "SLOT_VALUE_UNMAPPED",
-                    "PROVIDER_LEAGUE_UNKNOWN",
-                    "SLOT_NAME_UNMATCHED",
-                    "SLOT_NAME_AMBIGUOUS",
-                    "SLOT_SEASON_COMPETITION_MISSING",
-                    "SLOT_OUTSIDE_SEASON",
-                    "GAMES_UNPLACED",
-                    "SLOT_DATES_NEEDED",
-                    "FIELD_HAS_NO_ORDER",
-                    "GAME_UNKNOWN",
-                    "GAME_ID_REISSUED",
-                    "GAME_MOVED",
-                    "TIEBREAKER_GAME_REPLACED",
-                    "FIELD_TEAM_WITHOUT_GAME",
-                    "SYNC_FAILED",
-                    "CONFERENCE_UNMAPPED",
-                    "DIVISION_UNMAPPED",
-                    "SEED_GROUP_UNMAPPED",
-                    "CONFERENCE_TEAMS_MISSING",
-                    "PROVIDER_PLAN_HAS_NO_STATS",
-                    "BOX_SCORE_PLAYER_NOT_IN_GAME",
-                    "GAME_OVERDUE",
-                    "FIELD_CONTEST_CANNOT_OPEN",
-                    "GAME_POSTPONED_NO_DATE",
-                    "SLOT_CHANGED_AFTER_COMPLETED",
-                    "STATS_CHANGED_AFTER_SETTLEMENT",
-                    "BRACKET_SEATS_EMPTY",
-                    "BRACKET_SEATS_UNREADABLE",
-                    "PLAYER_RATING_HISTORY_MISSING",
-                    "GAME_PLACEMENT_CONFLICT",
-                    "THIRD_PLACE_SOURCE_MISMATCH",
-                    "GAME_MATCH_AMBIGUOUS",
-                    "RESULT_CHANGED_AFTER_SETTLEMENT",
-                    "EVENT_ROUNDS_UNLISTED",
-                    "SLOT_HAS_NO_GAMES",
-                    "CHAMPION_UNDETERMINED",
-                    "CHAMPION_CHANGED",
-                    "EVENT_FORMAT_NOT_SCORED",
-                    "COVERED_EVENT_UNLISTED",
-                    "EVENT_NAME_MISSING",
-                    "ROSTER_TEAM_NOT_IN_SEASON",
-                    "PERIOD_SCORES_DISAGREE",
-                    "CUP_CHANGED_AFTER_CROWNING",
-                    "CUP_WAITING_ON_CONTEST",
-                    "FIRST_GAME_NOT_FOUND"
-                  ],
-                  "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
-                },
-                "severity": {
-                  "type": "string",
-                  "enum": [
-                    "ERROR",
-                    "WARNING",
-                    "INFO"
-                  ],
-                  "description": "ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose."
-                },
-                "status": {
-                  "type": "string",
-                  "enum": [
-                    "OPEN",
-                    "RESOLVED",
-                    "WAIVED"
-                  ],
-                  "description": "OPEN until it is RESOLVED (an admin fixed it; a missing webhook secret also resolves once it is set) or WAIVED (an admin accepted it, with a note). A waived finding stays waived when the sync sees it again; a resolved one opens again."
-                },
-                "sportLeague": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "name": {
-                      "type": "string"
-                    },
-                    "sport": {
-                      "type": "string",
-                      "enum": [
-                        "GOLF",
-                        "HORSE_RACING",
-                        "AUTO_RACING",
-                        "CYCLING",
-                        "RUNNING",
-                        "BASKETBALL",
-                        "FOOTBALL",
-                        "HOCKEY",
-                        "BASEBALL",
-                        "SOCCER",
-                        "TENNIS"
-                      ]
-                    },
-                    "sportUrlSegment": {
-                      "type": "string",
-                      "description": "The URL segment of its sport: what a link to one of its events names the sport by."
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "name",
-                    "sport",
-                    "sportUrlSegment"
-                  ],
-                  "additionalProperties": false,
-                  "description": "The sport league it is about: every finding has one."
-                },
-                "sportEvent": {
-                  "description": "The event it is about; null when its kind names none.",
-                  "type": [
-                    "object",
-                    "null"
-                  ],
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "name": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "name"
-                  ],
-                  "additionalProperties": false
-                },
-                "provider": {
-                  "description": "The Provider it is about; null when its kind names none.",
-                  "type": [
-                    "object",
-                    "null"
-                  ],
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "name": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "name"
-                  ],
-                  "additionalProperties": false
-                },
-                "providerValue": {
-                  "description": "What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none. Never one of our own ids: those are `participant` and `seasonSlot`.",
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "providerValueName": {
-                  "description": "The feed's own name for that value, when it sent one.",
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "providerSeasonPlace": {
-                  "description": "The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`.",
-                  "type": [
-                    "object",
-                    "null"
-                  ],
-                  "properties": {
-                    "seasonType": {
-                      "type": "string",
-                      "enum": [
-                        "REGULAR_SEASON",
-                        "PLAY_IN",
-                        "POSTSEASON"
-                      ],
-                      "description": "The part of its season the feed put the games in."
-                    },
-                    "place": {
-                      "description": "The feed's own week or round within that season type; null where it places the games by season type alone (a play-in).",
-                      "type": [
-                        "integer",
-                        "null"
-                      ],
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    }
-                  },
-                  "required": [
-                    "seasonType",
-                    "place"
-                  ],
-                  "additionalProperties": false
-                },
-                "syncKind": {
-                  "description": "The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.",
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "enum": [
-                    "EVENTS",
-                    "FIELD",
-                    "SCORES",
-                    "ROSTER",
-                    "BOX_SCORES",
-                    null
-                  ]
-                },
-                "participant": {
-                  "description": "Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING or ROSTER_TEAM_NOT_IN_SEASON finding; null for every other kind.",
-                  "type": [
-                    "object",
-                    "null"
-                  ],
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "name": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "name"
-                  ],
-                  "additionalProperties": false
-                },
-                "seasonSlot": {
-                  "description": "Our own Season slot it is about, for a kind that names one: a slot or its games changed after it completed, a result or a box score changed after settlement (the slot a Re-settle settles again), or a tiebreaker game replaced; null for every other kind.",
-                  "type": [
-                    "object",
-                    "null"
-                  ],
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "name": {
-                      "description": "The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "slotKind": {
-                      "type": "string",
-                      "enum": [
-                        "WEEK",
-                        "PLAY_IN",
-                        "ROUND_OF_64",
-                        "ROUND_OF_32",
-                        "ROUND_OF_16",
-                        "QUARTERFINAL",
-                        "SEMIFINAL",
-                        "THIRD_PLACE",
-                        "FINAL",
-                        "TOURNAMENT"
-                      ],
-                      "description": "What kind of slot it is, for the word a screen shows when it has no name."
-                    },
-                    "weekNumber": {
-                      "description": "For a WEEK slot, its week; null otherwise.",
-                      "type": [
-                        "integer",
-                        "null"
-                      ],
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "name",
-                    "slotKind",
-                    "weekNumber"
-                  ],
-                  "additionalProperties": false
-                },
-                "cup": {
-                  "description": "Our own cup it is about: a crowned cup whose contest a Re-settle corrected, or a cup waiting on a contest that never went final; null for every other kind.",
-                  "type": [
-                    "object",
-                    "null"
-                  ],
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "leagueName": {
-                      "type": "string",
-                      "description": "The name of the league whose cup it is."
-                    },
-                    "championshipYear": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991,
-                      "description": "The championship year of the cup's Season."
-                    },
-                    "nameKind": {
-                      "type": "string",
-                      "enum": [
-                        "SEASON",
-                        "CLUTCH",
-                        "MARGIN",
-                        "MAJORS",
-                        "GRAND_SLAM",
-                        "NAMED"
-                      ],
-                      "description": "Which name the cup goes by, as the cup screens word it."
-                    },
-                    "properName": {
-                      "description": "A NAMED cup's own name; null for every other name kind.",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "leagueName",
-                    "championshipYear",
-                    "nameKind",
-                    "properName"
-                  ],
-                  "additionalProperties": false
-                },
-                "waiveNote": {
-                  "description": "Why it was waived; set only while WAIVED.",
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "firstSeenAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "When the sync first raised it."
-                },
-                "lastSeenAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "When the sync last raised it."
-                },
-                "seenCount": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 9007199254740991,
-                  "description": "How many sync passes have raised it."
-                },
-                "statusChangedAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "When its status was last set."
-                },
-                "statusChangedBy": {
-                  "description": "The root admin who last set its status; null when the sync did, or that account was deleted.",
-                  "type": [
-                    "object",
-                    "null"
-                  ],
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "displayName": {
-                      "type": "string",
-                      "description": "Their name, for display."
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "displayName"
-                  ],
-                  "additionalProperties": false
-                },
-                "actions": {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "enum": [
-                      "MAP_PARTICIPANT",
-                      "LINK_SLOT",
-                      "COMPLETE_SLOT",
-                      "RERUN_RATINGS",
-                      "RESETTLE",
-                      "RESOLVE",
-                      "WAIVE",
-                      "REOPEN"
-                    ],
-                    "description": "MAP_PARTICIPANT: mapProviderSyncFindingParticipant. LINK_SLOT: listProviderSyncFindingSlotChoices, then linkProviderSyncFindingSlot. COMPLETE_SLOT: setEventSlotStatus on the slot of the finding's event whose game will not be played, from the event's Slots tab. RESOLVE, WAIVE (with a note) and REOPEN: changeProviderSyncFindingStatus."
-                  },
-                  "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
-                }
-              },
-              "required": [
-                "id",
-                "kind",
-                "severity",
-                "status",
-                "sportLeague",
-                "sportEvent",
-                "provider",
-                "providerValue",
-                "providerValueName",
-                "providerSeasonPlace",
-                "syncKind",
-                "participant",
-                "seasonSlot",
-                "cup",
-                "waiveNote",
-                "firstSeenAt",
-                "lastSeenAt",
-                "seenCount",
-                "statusChangedAt",
-                "statusChangedBy",
-                "actions"
-              ],
-              "additionalProperties": false,
-              "description": "One sync finding: a problem the sync found, one per kind and subject."
-            }
-          }
-        },
-        "required": [
-          "findings"
-        ],
-        "additionalProperties": false,
-        "description": "Every finding kept, most recently seen first. Nothing pages it: a resolved finding is deleted 90 days after it was resolved, and open and waived ones are kept."
-      },
-      "ProviderSyncFindingResponse": {
-        "type": "object",
-        "properties": {
-          "finding": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "PROVIDER_RATE_LIMITED",
-                  "UNMAPPED_PARTICIPANT",
-                  "WEBHOOK_SECRET_MISSING",
-                  "SEASON_MISSING",
-                  "NO_PROVIDER_PARTICIPANTS",
-                  "NO_PROVIDER_LIVE_SCORES",
-                  "GAMES_NOT_SYNCED",
-                  "SLOT_VALUE_UNMAPPED",
-                  "PROVIDER_LEAGUE_UNKNOWN",
-                  "SLOT_NAME_UNMATCHED",
-                  "SLOT_NAME_AMBIGUOUS",
-                  "SLOT_SEASON_COMPETITION_MISSING",
-                  "SLOT_OUTSIDE_SEASON",
-                  "GAMES_UNPLACED",
-                  "SLOT_DATES_NEEDED",
-                  "FIELD_HAS_NO_ORDER",
-                  "GAME_UNKNOWN",
-                  "GAME_ID_REISSUED",
-                  "GAME_MOVED",
-                  "TIEBREAKER_GAME_REPLACED",
-                  "FIELD_TEAM_WITHOUT_GAME",
-                  "SYNC_FAILED",
-                  "CONFERENCE_UNMAPPED",
-                  "DIVISION_UNMAPPED",
-                  "SEED_GROUP_UNMAPPED",
-                  "CONFERENCE_TEAMS_MISSING",
-                  "PROVIDER_PLAN_HAS_NO_STATS",
-                  "BOX_SCORE_PLAYER_NOT_IN_GAME",
-                  "GAME_OVERDUE",
-                  "FIELD_CONTEST_CANNOT_OPEN",
-                  "GAME_POSTPONED_NO_DATE",
-                  "SLOT_CHANGED_AFTER_COMPLETED",
-                  "STATS_CHANGED_AFTER_SETTLEMENT",
-                  "BRACKET_SEATS_EMPTY",
-                  "BRACKET_SEATS_UNREADABLE",
-                  "PLAYER_RATING_HISTORY_MISSING",
-                  "GAME_PLACEMENT_CONFLICT",
-                  "THIRD_PLACE_SOURCE_MISMATCH",
-                  "GAME_MATCH_AMBIGUOUS",
-                  "RESULT_CHANGED_AFTER_SETTLEMENT",
-                  "EVENT_ROUNDS_UNLISTED",
-                  "SLOT_HAS_NO_GAMES",
-                  "CHAMPION_UNDETERMINED",
-                  "CHAMPION_CHANGED",
-                  "EVENT_FORMAT_NOT_SCORED",
-                  "COVERED_EVENT_UNLISTED",
-                  "EVENT_NAME_MISSING",
-                  "ROSTER_TEAM_NOT_IN_SEASON",
-                  "PERIOD_SCORES_DISAGREE",
-                  "CUP_CHANGED_AFTER_CROWNING",
-                  "CUP_WAITING_ON_CONTEST",
-                  "FIRST_GAME_NOT_FOUND"
-                ],
-                "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
-              },
-              "severity": {
-                "type": "string",
-                "enum": [
-                  "ERROR",
-                  "WARNING",
-                  "INFO"
-                ],
-                "description": "ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose."
-              },
-              "status": {
-                "type": "string",
-                "enum": [
-                  "OPEN",
-                  "RESOLVED",
-                  "WAIVED"
-                ],
-                "description": "OPEN until it is RESOLVED (an admin fixed it; a missing webhook secret also resolves once it is set) or WAIVED (an admin accepted it, with a note). A waived finding stays waived when the sync sees it again; a resolved one opens again."
-              },
-              "sportLeague": {
-                "type": "object",
-                "properties": {
-                  "id": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "name": {
-                    "type": "string"
-                  },
-                  "sport": {
-                    "type": "string",
-                    "enum": [
-                      "GOLF",
-                      "HORSE_RACING",
-                      "AUTO_RACING",
-                      "CYCLING",
-                      "RUNNING",
-                      "BASKETBALL",
-                      "FOOTBALL",
-                      "HOCKEY",
-                      "BASEBALL",
-                      "SOCCER",
-                      "TENNIS"
-                    ]
-                  },
-                  "sportUrlSegment": {
-                    "type": "string",
-                    "description": "The URL segment of its sport: what a link to one of its events names the sport by."
-                  }
-                },
-                "required": [
-                  "id",
-                  "name",
-                  "sport",
-                  "sportUrlSegment"
-                ],
-                "additionalProperties": false,
-                "description": "The sport league it is about: every finding has one."
-              },
-              "sportEvent": {
-                "description": "The event it is about; null when its kind names none.",
-                "type": [
-                  "object",
-                  "null"
-                ],
-                "properties": {
-                  "id": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "name": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "id",
-                  "name"
-                ],
-                "additionalProperties": false
-              },
-              "provider": {
-                "description": "The Provider it is about; null when its kind names none.",
-                "type": [
-                  "object",
-                  "null"
-                ],
-                "properties": {
-                  "id": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "name": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "id",
-                  "name"
-                ],
-                "additionalProperties": false
-              },
-              "providerValue": {
-                "description": "What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none. Never one of our own ids: those are `participant` and `seasonSlot`.",
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "providerValueName": {
-                "description": "The feed's own name for that value, when it sent one.",
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "providerSeasonPlace": {
-                "description": "The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`.",
-                "type": [
-                  "object",
-                  "null"
-                ],
-                "properties": {
-                  "seasonType": {
-                    "type": "string",
-                    "enum": [
-                      "REGULAR_SEASON",
-                      "PLAY_IN",
-                      "POSTSEASON"
-                    ],
-                    "description": "The part of its season the feed put the games in."
-                  },
-                  "place": {
-                    "description": "The feed's own week or round within that season type; null where it places the games by season type alone (a play-in).",
-                    "type": [
-                      "integer",
-                      "null"
-                    ],
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991
-                  }
-                },
-                "required": [
-                  "seasonType",
-                  "place"
-                ],
-                "additionalProperties": false
-              },
-              "syncKind": {
-                "description": "The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.",
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "enum": [
-                  "EVENTS",
-                  "FIELD",
-                  "SCORES",
-                  "ROSTER",
-                  "BOX_SCORES",
-                  null
-                ]
-              },
-              "participant": {
-                "description": "Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING or ROSTER_TEAM_NOT_IN_SEASON finding; null for every other kind.",
-                "type": [
-                  "object",
-                  "null"
-                ],
-                "properties": {
-                  "id": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "name": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "id",
-                  "name"
-                ],
-                "additionalProperties": false
-              },
-              "seasonSlot": {
-                "description": "Our own Season slot it is about, for a kind that names one: a slot or its games changed after it completed, a result or a box score changed after settlement (the slot a Re-settle settles again), or a tiebreaker game replaced; null for every other kind.",
-                "type": [
-                  "object",
-                  "null"
-                ],
-                "properties": {
-                  "id": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "name": {
-                    "description": "The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.",
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "slotKind": {
-                    "type": "string",
-                    "enum": [
-                      "WEEK",
-                      "PLAY_IN",
-                      "ROUND_OF_64",
-                      "ROUND_OF_32",
-                      "ROUND_OF_16",
-                      "QUARTERFINAL",
-                      "SEMIFINAL",
-                      "THIRD_PLACE",
-                      "FINAL",
-                      "TOURNAMENT"
-                    ],
-                    "description": "What kind of slot it is, for the word a screen shows when it has no name."
-                  },
-                  "weekNumber": {
-                    "description": "For a WEEK slot, its week; null otherwise.",
-                    "type": [
-                      "integer",
-                      "null"
-                    ],
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991
-                  }
-                },
-                "required": [
-                  "id",
-                  "name",
-                  "slotKind",
-                  "weekNumber"
-                ],
-                "additionalProperties": false
-              },
-              "cup": {
-                "description": "Our own cup it is about: a crowned cup whose contest a Re-settle corrected, or a cup waiting on a contest that never went final; null for every other kind.",
-                "type": [
-                  "object",
-                  "null"
-                ],
-                "properties": {
-                  "id": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "leagueName": {
-                    "type": "string",
-                    "description": "The name of the league whose cup it is."
-                  },
-                  "championshipYear": {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991,
-                    "description": "The championship year of the cup's Season."
-                  },
-                  "nameKind": {
-                    "type": "string",
-                    "enum": [
-                      "SEASON",
-                      "CLUTCH",
-                      "MARGIN",
-                      "MAJORS",
-                      "GRAND_SLAM",
-                      "NAMED"
-                    ],
-                    "description": "Which name the cup goes by, as the cup screens word it."
-                  },
-                  "properName": {
-                    "description": "A NAMED cup's own name; null for every other name kind.",
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  }
-                },
-                "required": [
-                  "id",
-                  "leagueName",
-                  "championshipYear",
-                  "nameKind",
-                  "properName"
-                ],
-                "additionalProperties": false
-              },
-              "waiveNote": {
-                "description": "Why it was waived; set only while WAIVED.",
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "firstSeenAt": {
-                "type": "string",
-                "format": "date-time",
-                "description": "When the sync first raised it."
-              },
-              "lastSeenAt": {
-                "type": "string",
-                "format": "date-time",
-                "description": "When the sync last raised it."
-              },
-              "seenCount": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 9007199254740991,
-                "description": "How many sync passes have raised it."
-              },
-              "statusChangedAt": {
-                "type": "string",
-                "format": "date-time",
-                "description": "When its status was last set."
-              },
-              "statusChangedBy": {
-                "description": "The root admin who last set its status; null when the sync did, or that account was deleted.",
-                "type": [
-                  "object",
-                  "null"
-                ],
-                "properties": {
-                  "id": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "displayName": {
-                    "type": "string",
-                    "description": "Their name, for display."
-                  }
-                },
-                "required": [
-                  "id",
-                  "displayName"
-                ],
-                "additionalProperties": false
-              },
-              "actions": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "MAP_PARTICIPANT",
-                    "LINK_SLOT",
-                    "COMPLETE_SLOT",
-                    "RERUN_RATINGS",
-                    "RESETTLE",
-                    "RESOLVE",
-                    "WAIVE",
-                    "REOPEN"
-                  ],
-                  "description": "MAP_PARTICIPANT: mapProviderSyncFindingParticipant. LINK_SLOT: listProviderSyncFindingSlotChoices, then linkProviderSyncFindingSlot. COMPLETE_SLOT: setEventSlotStatus on the slot of the finding's event whose game will not be played, from the event's Slots tab. RESOLVE, WAIVE (with a note) and REOPEN: changeProviderSyncFindingStatus."
-                },
-                "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
-              }
-            },
-            "required": [
-              "id",
-              "kind",
-              "severity",
-              "status",
-              "sportLeague",
-              "sportEvent",
-              "provider",
-              "providerValue",
-              "providerValueName",
-              "providerSeasonPlace",
-              "syncKind",
-              "participant",
-              "seasonSlot",
-              "cup",
-              "waiveNote",
-              "firstSeenAt",
-              "lastSeenAt",
-              "seenCount",
-              "statusChangedAt",
-              "statusChangedBy",
-              "actions"
-            ],
-            "additionalProperties": false,
-            "description": "One sync finding: a problem the sync found, one per kind and subject."
-          }
-        },
-        "required": [
-          "finding"
-        ],
-        "additionalProperties": false,
-        "description": "One sync finding."
-      },
-      "ChangeProviderSyncFindingStatusRequest": {
-        "type": "object",
-        "properties": {
-          "action": {
-            "type": "string",
-            "enum": [
-              "RESOLVE",
-              "WAIVE",
-              "REOPEN"
-            ],
-            "description": "One of the finding's offered actions: RESOLVE, WAIVE or REOPEN."
-          },
-          "waiveNote": {
-            "description": "Why it is waived: required, and not blank, for WAIVE; ignored otherwise.",
-            "type": "string",
-            "maxLength": 2000
-          }
-        },
-        "required": [
-          "action"
-        ],
-        "additionalProperties": false,
-        "description": "A root admin resolving, waiving or reopening a finding."
-      },
-      "MapProviderSyncFindingParticipantRequest": {
-        "type": "object",
-        "properties": {
-          "participantId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "A participant of the finding's sport league."
-          }
-        },
-        "required": [
-          "participantId"
-        ],
-        "additionalProperties": false,
-        "description": "Maps an UNMAPPED_PARTICIPANT finding's feed id to a participant, which resolves it."
       },
       "CustomerLeagueDto": {
         "type": "object",

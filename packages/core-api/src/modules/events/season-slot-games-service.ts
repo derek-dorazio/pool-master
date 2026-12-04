@@ -7,13 +7,16 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { SeasonSlotGameChoices, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { ProviderSyncFindingRepository, SeasonSlotGameChoices, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import { ProviderSyncFindingKind, type ProviderSyncFinding } from '@poolmaster/shared/domain';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import { SportEventError } from './errors';
 
 export interface SeasonSlotGamesServiceDeps {
   seasons: Pick<SportLeagueSeasonRepository, 'findSlotGameChoices' | 'setSlotGames'>;
   seasonSchedule: Pick<ProviderSeasonScheduleReader, 'listSeasonEvents'>;
+  /** The slot's open findings (#2375), read with its games. */
+  findings: Pick<ProviderSyncFindingRepository, 'findOpen'>;
   logger?: FastifyBaseLogger;
 }
 
@@ -40,6 +43,11 @@ export interface SeasonSlotGames {
   window: { startsAt: Date; endsAt: Date } | null;
   /** The Season's feed games with no code, by start; none for a slot that is not confirmable. */
   games: SeasonSlotGameChoice[];
+  /**
+   * The open findings the slot's games answer (#2375): its Season's GAMES_UNPLACED, and a
+   * GAME_PLACEMENT_CONFLICT on any game it lists. None for a slot that is not confirmable.
+   */
+  findings: ProviderSyncFinding[];
 }
 
 export class SeasonSlotGamesService {
@@ -53,7 +61,7 @@ export class SeasonSlotGamesService {
   async slotGames(seasonSlotId: string): Promise<SeasonSlotGames> {
     const choices = await this.readSlot(seasonSlotId);
     const feedGames = choices.confirmable ? await this.feedGames(choices) : [];
-    return viewOf(choices, feedGames, choices.confirmed);
+    return viewOf(choices, feedGames, choices.confirmed, await this.openFindings(choices, feedGames));
   }
 
   /**
@@ -98,13 +106,27 @@ export class SeasonSlotGamesService {
     this.deps.logger?.info({ action: 'events.seasonSlotGames.set', seasonSlotId, userId, gameIds: listed }, 'A root admin confirmed a Season slot\'s games');
     const confirmed = new Map([...choices.confirmed].filter(([gameId, slotId]) => slotId !== seasonSlotId && !listed.includes(gameId)));
     for (const gameId of listed) confirmed.set(gameId, seasonSlotId);
-    return viewOf(choices, feedGames, confirmed);
+    return viewOf(choices, feedGames, confirmed, await this.openFindings(choices, feedGames));
   }
 
   private async readSlot(seasonSlotId: string): Promise<SeasonSlotGameChoices> {
     const choices = await this.deps.seasons.findSlotGameChoices(seasonSlotId);
     if (choices === null) throw new SportEventError(`Season slot ${seasonSlotId} was not found.`, 'SEASON_SLOT_NOT_FOUND', 404);
     return choices;
+  }
+
+  /**
+   * The open findings a root admin settles here (#2375), in one read: the Season's GAMES_UNPLACED
+   * (raised per league and provider Season) and a GAME_PLACEMENT_CONFLICT on any listed game (raised
+   * per game). None for a slot that takes no confirmed games.
+   */
+  private async openFindings(choices: SeasonSlotGameChoices, feedGames: ReadonlyArray<{ gameId: string }>): Promise<ProviderSyncFinding[]> {
+    const providerSeasonId = choices.provider?.providerSeasonId ?? null;
+    if (!choices.confirmable || providerSeasonId === null) return [];
+    return this.deps.findings.findOpen([
+      { kind: ProviderSyncFindingKind.GAMES_UNPLACED, sportLeagueId: choices.sportLeagueId, providerValue: providerSeasonId },
+      { kind: ProviderSyncFindingKind.GAME_PLACEMENT_CONFLICT, sportLeagueId: choices.sportLeagueId, providerValues: feedGames.map((game) => game.gameId) },
+    ]);
   }
 
   /** The Season's feed games with no place, one per provider game id, by start. */
@@ -127,6 +149,7 @@ function viewOf(
   choices: SeasonSlotGameChoices,
   feedGames: ReadonlyArray<{ gameId: string; startsAt: Date; teams: readonly string[] }>,
   confirmed: ReadonlyMap<string, string>,
+  findings: ProviderSyncFinding[],
 ): SeasonSlotGames {
   const { window } = choices;
   return {
@@ -141,5 +164,6 @@ function viewOf(
       seasonSlotId: confirmed.get(game.gameId) ?? null,
       proposed: window !== null && game.startsAt >= window.startsAt && game.startsAt < window.endsAt,
     })),
+    findings,
   };
 }
