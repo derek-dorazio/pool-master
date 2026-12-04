@@ -443,14 +443,6 @@ export class SelectionService {
   }
 
   /**
-   * Under the entry's lock, after a pick change on a submitted event: a lineup it could no longer
-   * be submitted with goes back to DRAFT (#481), so it stops counting until its owner fixes it
-   * and submits again. That is a lineup left short, or a budget lineup a swap took over the cap
-   * (#93). A swap within a full tier, or one that stays under the cap, keeps the event
-   * submitted. Only the changed event moves (#713). The status is the one read under the lock,
-   * so a submit that committed while the change waited is judged too (#1300).
-   */
-  /**
    * The follow-ups of a pick change sending the entry's submitted lineup back to DRAFT, the one
    * move a pick change makes, for its write to carry (#1969). Collected on every pick change,
    * before the write knows whether the entry moves, so the handlers of
@@ -469,6 +461,14 @@ export class SelectionService {
     return { type: DomainEventType.CONTEST_ENTRY_SLOT_STATUS_CHANGED, contestEntrySlot: { contestId, contestEntryId, contestSeasonSlotId }, from, to } as const;
   }
 
+  /**
+   * Under the entry's lock, after a pick change on a submitted event: a lineup it could no longer
+   * be submitted with goes back to DRAFT (#481), so it stops counting until its owner fixes it
+   * and submits again. That is a lineup left short, or a budget lineup a swap took over the cap
+   * (#93). A swap within a full tier, or one that stays under the cap, keeps the event
+   * submitted. Only the changed event moves (#713). The status is the one read under the lock,
+   * so a submit that committed while the change waited is judged too (#1300).
+   */
   private statusAfterPickChange(
     change: PickChange,
     state: LockedEntryEvent & { picksChanged: boolean },
