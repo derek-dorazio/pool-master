@@ -191,8 +191,11 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
           definition: {
             select: {
               ...SEASON_SLOT_SELECT.definition.select,
-              // The provider mappings that place the slot's games by date window (#2012).
-              providerMappings: { where: { matchType: PrismaSlotProviderMatchType.DATE_WINDOW }, select: { sportLeagueProviderMappingId: true } },
+              // The provider mappings that place the slot's games by date window (#2012) or by confirmation (#2349).
+              providerMappings: {
+                where: { matchType: { in: [PrismaSlotProviderMatchType.DATE_WINDOW, PrismaSlotProviderMatchType.REST_OF_PHASE] } },
+                select: { sportLeagueProviderMappingId: true, matchType: true },
+              },
             },
           },
         },
@@ -209,11 +212,14 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
     const slotsByCompetition = new Map<string, SportLeagueSeasonCompetitionSlot[]>();
     for (const { sportLeagueSeasonCompetitionId, eventSlot, definition: { providerMappings, ...definition }, ...slot } of slots) {
       const list = slotsByCompetition.get(sportLeagueSeasonCompetitionId) ?? [];
+      const placesBy = (matchType: PrismaSlotProviderMatchType) => providerMappings
+        .some((mapping) => mapping.matchType === matchType && mapping.sportLeagueProviderMappingId === league.selectedProviderMappingId);
       list.push({
         ...toSeasonSlot({ ...slot, definition }),
         sportEventId: eventSlot?.sportEventId ?? null,
         bracketSeatCount: seatCountOf.get(slot.id) ?? 0,
-        placedByWindow: providerMappings.some((mapping) => mapping.sportLeagueProviderMappingId === league.selectedProviderMappingId),
+        placedByWindow: placesBy(PrismaSlotProviderMatchType.DATE_WINDOW),
+        placedByConfirmedGames: placesBy(PrismaSlotProviderMatchType.REST_OF_PHASE),
       });
       slotsByCompetition.set(sportLeagueSeasonCompetitionId, list);
     }
