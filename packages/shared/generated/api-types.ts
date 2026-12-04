@@ -25701,7 +25701,7 @@ export interface components {
                  * @description The team the player played for in this Game: one of its two sides. A player with stat rows in the Game already keeps their side.
                  */
                 teamId: string;
-                /** @description Every stat of the line; a player's stored stats in the Game become exactly these. A stat named twice is taken at its last value. */
+                /** @description Every stat of the line, each named once (400 BAD_REQUEST otherwise); a player's stored stats in the Game become exactly these. */
                 stats: {
                     /**
                      * @description The stat, as the league's box scores count it.

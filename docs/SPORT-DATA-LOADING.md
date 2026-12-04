@@ -99,7 +99,9 @@ after the results, and on each later run for the Games decided since. A file is 
 write for a line naming no roster player or an unknown stat, a box score for a match the event
 lacks or one with no result, and a line whose player's team plays neither side of a match whose
 sides the file names; a side an earlier round fills is checked against the site's Game, and one
-bad line there writes no box score at all. The report then lists each roster player who cannot be
+bad line there writes no box score at all. The route replaces the stats of each player a line
+names and keeps every other player's rows, so a line loaded by mistake cannot be taken out through
+it: reset the test data and load again. The report then lists each roster player who cannot be
 picked in the event, since pick lists follow the current roster as in production: one with no
 roster row in the event's Season, or one the roster has on another team. An event with no player
 rows at all (the league has no active Clutch Card template, or the roster sync has not filled its

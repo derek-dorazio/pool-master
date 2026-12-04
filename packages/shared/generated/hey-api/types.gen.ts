@@ -29101,7 +29101,7 @@ export type GameBoxScoreRequest = {
          */
         teamId: string;
         /**
-         * Every stat of the line; a player's stored stats in the Game become exactly these. A stat named twice is taken at its last value.
+         * Every stat of the line, each named once (400 BAD_REQUEST otherwise); a player's stored stats in the Game become exactly these.
          */
         stats: Array<{
             /**

@@ -85,7 +85,7 @@ describe('PUT /events/:eventId/games/:gameId/box-score', () => {
     ]);
   });
 
-  it('refuses a real event with 409, a Game of another event with 404, an outsider and an off-side team with 422, and a member with 403, writing nothing', async () => {
+  it('refuses a real event with 409, a Game of another event with 404, an outsider and an off-side team with 422, a stat named twice in a line with 400, and a member with 403, writing nothing', async () => {
     const { event, game, patriots, broncos, patriotsPlayers: [maye], rootAdmin } = await decidedGame({ players: 1 });
     const real = await decidedGame({ players: 1, testEvent: false });
     const elsewhere = await decidedGame({ players: 1 });
@@ -97,6 +97,8 @@ describe('PUT /events/:eventId/games/:gameId/box-score', () => {
     expect(await refusal(await putBoxScore(event.id, game.id, { lines: [line(elsewhere.patriotsPlayers[0].id, patriots.id, 50)] }, rootAdmin))).toEqual([422, 'BOX_SCORE_PLAYER_NOT_IN_LEAGUE']);
     const third = await getPrisma().participant.create({ data: { sportLeagueId: patriots.sportLeagueId, name: 'Chiefs', participantType: ParticipantType.TEAM } });
     expect(await refusal(await putBoxScore(event.id, game.id, { lines: [line(maye.id, broncos.id, 5), line(maye.id, third.id, 50)] }, rootAdmin))).toEqual([422, 'BOX_SCORE_TEAM_NOT_IN_GAME']);
+    const twice = { participantId: maye.id, teamId: patriots.id, stats: [{ stat: SportStat.RECEPTIONS, value: 3 }, { stat: SportStat.RECEPTIONS, value: 4 }] };
+    expect((await putBoxScore(event.id, game.id, { lines: [twice] }, rootAdmin)).statusCode).toBe(400);
     expect((await putBoxScore(event.id, game.id, { lines: [line(maye.id, patriots.id, 50)] }, member)).statusCode).toBe(403);
     expect(await getPrisma().sportEventRoundMatchGamePlayerStat.count({ where: { sportEventRoundMatchGameId: { in: [game.id, real.game.id, elsewhere.game.id] } } })).toBe(0);
   });

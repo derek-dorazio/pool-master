@@ -19,7 +19,7 @@ const GameBoxScoreStatSchema = z.object({
 const GameBoxScoreLineSchema = z.object({
   participantId: z.uuid().describe('The player, one of the league\'s participants.'),
   teamId: z.uuid().describe('The team the player played for in this Game: one of its two sides. A player with stat rows in the Game already keeps their side.'),
-  stats: z.array(GameBoxScoreStatSchema).max(50).describe('Every stat of the line; a player\'s stored stats in the Game become exactly these. A stat named twice is taken at its last value.'),
+  stats: z.array(GameBoxScoreStatSchema).max(50).describe('Every stat of the line, each named once (400 BAD_REQUEST otherwise); a player\'s stored stats in the Game become exactly these.'),
 }).describe('One player\'s line in the Game.');
 
 const GameBoxScoreRequestSchema = z.object({

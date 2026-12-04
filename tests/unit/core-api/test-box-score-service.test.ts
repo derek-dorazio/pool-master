@@ -65,11 +65,21 @@ describe('a test event\'s box score write', () => {
     expect(writes).toEqual([]);
   });
 
-  it('refuses a player or team outside the league with 422 BOX_SCORE_PLAYER_NOT_IN_LEAGUE, writing nothing', async () => {
+  it('refuses a player or team outside the league with 422 BOX_SCORE_PLAYER_NOT_IN_LEAGUE, saying which it was, and writes nothing', async () => {
     const { write, writes } = build({ inLeague: [HOME, AWAY, QB] });
 
     await expect(write([line(HOME, STRANGER)])).rejects.toMatchObject({ code: 'BOX_SCORE_PLAYER_NOT_IN_LEAGUE', statusCode: 422 });
+    await expect(write([line(HOME, STRANGER)])).rejects.toThrow(/^Player /);
     await expect(write([line(OTHER_TEAM)])).rejects.toMatchObject({ code: 'BOX_SCORE_PLAYER_NOT_IN_LEAGUE', statusCode: 422 });
+    await expect(write([line(OTHER_TEAM)])).rejects.toThrow(/^Team /);
+    expect(writes).toEqual([]);
+  });
+
+  it('refuses a line naming a stat twice with 400 BAD_REQUEST, writing nothing', async () => {
+    const { write, writes } = build();
+    const twice = { participantId: QB, teamId: HOME, stats: [{ stat: SportStat.PASSING_TOUCHDOWNS, value: 2 }, { stat: SportStat.PASSING_TOUCHDOWNS, value: 3 }] };
+
+    await expect(write([twice])).rejects.toMatchObject({ code: 'BAD_REQUEST', statusCode: 400 });
     expect(writes).toEqual([]);
   });
 

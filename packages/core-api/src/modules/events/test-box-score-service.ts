@@ -31,7 +31,8 @@ export class TestBoxScoreService {
   constructor(private readonly deps: TestBoxScoreServiceDeps) {}
 
   /**
-   * Writes the lines onto the event's Game, all or none: 404 BOX_SCORE_GAME_NOT_FOUND for a Game
+   * Writes the lines onto the event's Game, all or none: 400 BAD_REQUEST for a line naming a stat
+   * twice; 404 BOX_SCORE_GAME_NOT_FOUND for a Game
    * not in the event; 422 BOX_SCORE_PLAYER_NOT_IN_LEAGUE for a player who is not one of the
    * event's league's participants; 422 BOX_SCORE_TEAM_NOT_IN_GAME for a line whose team is not a
    * side of the Game and whose player has no side there either. Reads in a fixed number of
@@ -39,6 +40,10 @@ export class TestBoxScoreService {
    */
   async write(input: { sportLeagueId: string; sportEventId: string; sportEventRoundMatchGameId: string; body: GameBoxScoreRequest }): Promise<GameBoxScoreResponse> {
     const { sportLeagueId, sportEventId, sportEventRoundMatchGameId, body } = input;
+    const repeated = body.lines.find((line) => new Set(line.stats.map((each) => each.stat)).size !== line.stats.length);
+    if (repeated !== undefined) {
+      throw new TestBoxScoreError(`Player ${repeated.participantId}'s line names a stat twice; name each stat once.`, 'BAD_REQUEST', 400);
+    }
     const [games, inLeague] = await Promise.all([
       this.deps.stats.findStatGames({ sportLeagueId, providerCode: null, sportEventRoundMatchGameIds: [sportEventRoundMatchGameId] }),
       this.deps.stats.findLeagueParticipantIds({ sportLeagueId, participantIds: body.lines.flatMap((line) => [line.participantId, line.teamId]) }),
@@ -49,7 +54,8 @@ export class TestBoxScoreService {
     }
     const outsider = body.lines.find((line) => !inLeague.has(line.participantId) || !inLeague.has(line.teamId));
     if (outsider !== undefined) {
-      throw new TestBoxScoreError(`Participant ${outsider.participantId} or team ${outsider.teamId} is not in the event's league.`, 'BOX_SCORE_PLAYER_NOT_IN_LEAGUE', 422);
+      const which = inLeague.has(outsider.participantId) ? `Team ${outsider.teamId}` : `Player ${outsider.participantId}`;
+      throw new TestBoxScoreError(`${which} is not one of the event's league's participants.`, 'BOX_SCORE_PLAYER_NOT_IN_LEAGUE', 422);
     }
     const sides = new Set(game.sides.map((side) => side.participantId));
     const offSide = body.lines.find((line) => !sides.has(line.teamId) && !sides.has(line.participantId));
