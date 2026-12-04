@@ -99,7 +99,8 @@ export const createContestFormSchema = z.object({
   contestName: z.string().trim().min(1, 'Contest name is required.'),
   selectedTemplateId: z.string(),
   contestType: z.enum(creatableContestTypes),
-  sport: z.enum(Sport),
+  /** The sport the commissioner chose; null until they choose one, when the first sport on offer stands. */
+  sport: z.enum(Sport).nullable(),
   sportEventId: z.string().min(1, 'Choose an event for the contest.'),
   /** The game a squares contest is played on (#711); empty for every other format. */
   sportEventRoundMatchGameId: z.string(),

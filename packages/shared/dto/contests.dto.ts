@@ -274,7 +274,7 @@ export const ContestLeaderboardResponseSchema = z.object({
   contestId: z.string().describe('Contest whose leaderboard was requested.'),
   sportEventId: z.string().describe('The event whose field and picks are shown: the one asked for, else the contest\'s latest event whose picks are revealed.'),
   sport: z.enum(Sport).describe(
-    'Sport of the event the contest runs on. A client resolves it through the shared sport registry to the scoring family and vocabulary it renders the leaderboard with.',
+    'Sport of the event the contest runs on. A client reads the sport\'s words ("golfer", "round") by it.',
   ),
   participantType: z.enum(ParticipantType).describe('Who competes in the shown event, from its sport league. A client reads the event\'s definition from the sport and these two.'),
   scoringFamily: z.enum(ScoringFamily).describe('How the shown event is scored, from its sport league.'),

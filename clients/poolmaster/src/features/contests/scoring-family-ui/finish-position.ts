@@ -8,7 +8,7 @@
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import {
   GameSideStatus,
-  type SportDefinition,
+  type Sport,
   sportVocabulary,
   SportEventParticipantStatus,
 } from '@poolmaster/shared/domain';
@@ -20,7 +20,7 @@ import type { ScoringFamilyUi } from './types';
  * race ended when it did not finish, the sport's word for a runner withdrawn before the start
  * ("Scratched"), or null (a dash) before a result is entered.
  */
-export function formatFinish(participant: SportEventParticipantDto, sport: SportDefinition): string | null {
+export function formatFinish(participant: SportEventParticipantDto, sport: Sport): string | null {
   const { race } = participant;
   if (!race) {
     return participant.status === SportEventParticipantStatus.ACTIVE ? null : sportVocabulary(sport).withdrawn;

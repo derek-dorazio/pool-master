@@ -9998,6 +9998,8 @@ export interface components {
                 sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
                 /** @description The contest types its listed active sport leagues offer, in the order screens list them: the leagues in their display order, each league's types in its own template order, each type once. Empty when none of them offers one, or every one is switched off. */
                 contestTypes: ("TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD")[];
+                /** @description Whether a contest can be made in the sport now: one of its listed sport leagues is on. Create contest offers only these sports, in this order. */
+                isOffered: boolean;
             }[];
         };
         /** @description One sport league. */
@@ -19779,7 +19781,7 @@ export interface components {
             /** @description The event whose field and picks are shown: the one asked for, else the contest's latest event whose picks are revealed. */
             sportEventId: string;
             /**
-             * @description Sport of the event the contest runs on. A client resolves it through the shared sport registry to the scoring family and vocabulary it renders the leaderboard with.
+             * @description Sport of the event the contest runs on. A client reads the sport's words ("golfer", "round") by it.
              * @enum {string}
              */
             sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
@@ -27604,6 +27606,8 @@ export interface components {
             contestStatus: "DRAFT" | "OPEN" | "ACTIVE" | "COMPLETED";
             /** @description How many boxes one entry may claim. */
             maxSquaresPerEntry: number;
+            /** @description How many rows the grid has, and how many columns: one for each last digit. A client draws the grid from it. */
+            gridSize: number;
             /** @description The periods the game is played in, its slot's (four quarters, or two halves in men's college basketball): a scoring moment ends each period, the last being the final score. */
             periods: {
                 /**

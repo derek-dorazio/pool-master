@@ -88,7 +88,7 @@ export function CreateContestPage() {
         submitted,
         submitted.contestType,
         { limits: template.rulesLimits, tieredRosterChoices: event.tieredRosterChoices },
-        sportVocabulary(draft.sportDefinition).participant,
+        sportVocabulary(draft.sport).participant,
       );
       if (parsed.error !== null) {
         throw new Error(parsed.error);
@@ -189,7 +189,7 @@ export function CreateContestPage() {
           contestName={values.contestName}
           event={selectedEvent}
           leagueId={league.id}
-          participant={sportVocabulary(draft.sportDefinition).participant}
+          participant={sportVocabulary(draft.sport).participant}
           rulesError={draft.rulesError}
           contestType={values.contestType}
           scoring={draft.selectedTemplate?.scoring ?? null}
@@ -243,8 +243,7 @@ export function CreateContestPage() {
         offeredSports={draft.offeredSports}
         selectedEvent={selectedEvent}
         contestType={values.contestType}
-        sport={values.sport}
-        sportDefinition={draft.sportDefinition}
+        sport={draft.sport}
         sportEventId={sportEventId}
         sportEventRoundMatchGameId={values.sportEventRoundMatchGameId}
         sportLeagueCap={draft.sportLeagueCap}
@@ -262,7 +261,7 @@ export function CreateContestPage() {
         selectedTemplateId={values.selectedTemplateId}
         contestType={values.contestType}
         offeredContestTypes={draft.offeredContestTypes}
-        sportDefinition={draft.sportDefinition}
+        sport={draft.sport}
       />
       <CreateContestRulesSection
         bounds={draft.rulesBounds}
@@ -273,7 +272,7 @@ export function CreateContestPage() {
         scoringBounds={draft.scoringBounds}
         scoringError={draft.parsedScoring.error}
         scoresPicks={draft.scoresPicks}
-        sportDefinition={draft.sportDefinition}
+        sport={draft.sport}
         tierCount={draft.tierCount}
         values={values}
       />

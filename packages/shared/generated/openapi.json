@@ -16854,11 +16854,16 @@
                     ]
                   },
                   "description": "The contest types its listed active sport leagues offer, in the order screens list them: the leagues in their display order, each league's types in its own template order, each type once. Empty when none of them offers one, or every one is switched off."
+                },
+                "isOffered": {
+                  "type": "boolean",
+                  "description": "Whether a contest can be made in the sport now: one of its listed sport leagues is on. Create contest offers only these sports, in this order."
                 }
               },
               "required": [
                 "sport",
-                "contestTypes"
+                "contestTypes",
+                "isOffered"
               ],
               "additionalProperties": false,
               "description": "What a contest in a sport can be (#2020): computed by the API from its sport leagues' active templates, never by a screen."
@@ -47244,7 +47249,7 @@
               "SOCCER",
               "TENNIS"
             ],
-            "description": "Sport of the event the contest runs on. A client resolves it through the shared sport registry to the scoring family and vocabulary it renders the leaderboard with."
+            "description": "Sport of the event the contest runs on. A client reads the sport's words (\"golfer\", \"round\") by it."
           },
           "participantType": {
             "type": "string",
@@ -70538,6 +70543,12 @@
             "maximum": 100,
             "description": "How many boxes one entry may claim."
           },
+          "gridSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "How many rows the grid has, and how many columns: one for each last digit. A client draws the grid from it."
+          },
           "periods": {
             "type": "object",
             "properties": {
@@ -71346,6 +71357,7 @@
           "contestId",
           "contestStatus",
           "maxSquaresPerEntry",
+          "gridSize",
           "periods",
           "game",
           "sportEventRoundMatchGameId",

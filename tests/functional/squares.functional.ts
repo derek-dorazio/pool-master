@@ -225,6 +225,8 @@ describe('SDK Functional: Super Bowl squares', () => {
     }), { status: 422, code: 'CONTEST_FIRST_GAME_STARTED' });
     const live = expectMatchesSchema(SquaresBoardResponseSchema, (await getSquaresBoard({ client: bob.client, path: { contestId } })).data);
     expect(live.contestStatus).toBe(ContestStatus.ACTIVE);
+    // The grid's size is the API's, one row and one column for each last digit: the web draws it from this.
+    expect(live.gridSize).toBe(10);
     expect(live.winners.map((winner) => [winner.periodNumber, winner.rowIndex, winner.columnIndex, winner.contestEntryId]))
       .toEqual([[1, 0, 3, aliceEntry], [2, 4, 0, bobEntry], [3, 5, 5, null]]);
 
