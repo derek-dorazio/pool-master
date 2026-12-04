@@ -46,6 +46,14 @@ describe('cloudfront spa-rewrite', () => {
     assert.equal(rewrite('/play/football/nfl/championship-weekend/', SLACK), '/play/football/nfl/championship-weekend/index.html');
   });
 
+  it('gives a link-preview crawler the Clutch Card page\'s own shell, a person the app, and nothing under it the page\'s shell', () => {
+    assert.equal(rewrite('/play/clutch-card', FACEBOOK), '/play/clutch-card/index.html');
+    assert.equal(rewrite('/play/clutch-card/', WHATSAPP), '/play/clutch-card/index.html');
+    assert.equal(rewrite('/play/clutch-card', SAFARI), '/index.html');
+    assert.equal(rewrite('/play/clutch-card', GOOGLEBOT), '/index.html');
+    assert.notEqual(rewrite('/play/clutch-card/anything', SLACK), '/play/clutch-card/index.html');
+  });
+
   it('gives a search crawler the app on an event page, so a page with no shell stays indexable', () => {
     assert.equal(rewrite('/play/football/championship-weekend', GOOGLEBOT), '/index.html');
     assert.equal(rewrite('/play/football/championship-weekend', BINGBOT), '/index.html');

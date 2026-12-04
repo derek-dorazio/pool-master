@@ -29,6 +29,8 @@ export function offerFixture(templateKey: string, overrides: Partial<EventPageOf
     state: 'OPEN',
     waitingFor: null,
     nextSlot: { seasonSlotId: `season-slot-${templateKey}`, sportEventId: `event-${templateKey}`, name: 'NFL Playoffs', championshipYear: 2027, startDate: '2027-01-09T18:00:00.000Z', endDate: null },
+    closesAt: '2027-01-09T18:00:00.000Z',
+    scoringProfile: null,
     ...overrides,
   };
 }

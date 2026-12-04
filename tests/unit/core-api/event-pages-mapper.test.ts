@@ -4,7 +4,7 @@
  * readers on to.
  */
 import { TEST_SCORING } from '../../support/scoring-fixtures';
-import { ContestOpeningReason, EventPageOfferState, ContestType, Sport, type EventPage, type EventPageOffer, TemplateCoverageMode } from '@poolmaster/shared/domain';
+import { ContestOpeningReason, EventPageOfferState, ContestType, Sport, SportStat, type EventPage, type EventPageOffer, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import { toEventPageDto } from '../../../packages/core-api/src/mappers/event-pages.mapper';
 
 const STAMP = new Date('2026-10-01T00:00:00.000Z');
@@ -44,16 +44,32 @@ describe('toEventPageDto (#2042)', () => {
     const dto = toEventPageDto({
       page: CURRENT,
       offers: [{
-        offer: OFFER, state: EventPageOfferState.OPEN, waitingFor: null, closesAt: STAMP,
+        offer: OFFER, state: EventPageOfferState.OPEN, waitingFor: null, closesAt: STAMP, scoringProfile: null,
         nextSlot: { seasonSlotId: 'cw-slot-2027', sportEventId: 'cw-2027', name: 'Conference Championships', championshipYear: 2027, startDate: STAMP, endDate: new Date('2026-10-02T00:00:00.000Z') },
       }, {
-        offer: { ...OFFER, id: 'tiered-open-ended' }, state: EventPageOfferState.NOT_YET, waitingFor: ContestOpeningReason.FIELD_NOT_LOADED, closesAt: STAMP,
+        offer: { ...OFFER, id: 'tiered-open-ended' }, state: EventPageOfferState.NOT_YET, waitingFor: ContestOpeningReason.FIELD_NOT_LOADED, closesAt: STAMP, scoringProfile: null,
         nextSlot: { seasonSlotId: 'cw-slot-2028', sportEventId: 'cw-2028', name: 'Conference Championships', championshipYear: 2028, startDate: STAMP, endDate: null },
       }],
     });
 
     expect([dto.sportName, dto.sportUrlSegment, dto.urlSegment, dto.path, dto.redirectTo, dto.sportLeagueName, dto.sportLeagueCompetitionSlotId, dto.offers.map((offer) => [offer.nextSlot.seasonSlotId, offer.nextSlot.endDate, offer.waitingFor])])
       .toEqual(['Football', 'football', 'championship-weekend', '/play/football/nfl/championship-weekend', null, 'Championship Weekend', 'conference-championships', [['cw-slot-2027', '2026-10-02T00:00:00.000Z', null], ['cw-slot-2028', null, 'FIELD_NOT_LOADED']]]);
+  });
+
+  it('answers each offer\'s cutoff as given, and a composite-scored offer\'s scoring profile code with its weights in order, null for any other', () => {
+    const profile = { code: 'NFL_STANDARD', weights: [{ stat: SportStat.PASSING_TOUCHDOWNS, points: 4, perUnits: 1 }, { stat: SportStat.PASSING_YARDS, points: 1, perUnits: 25 }] };
+    const closesAt = new Date('2027-01-24T20:00:00.000Z');
+    const nextSlot = { seasonSlotId: 'cw-slot-2027', sportEventId: 'cw-2027', name: 'Conference Championships', championshipYear: 2027, startDate: STAMP, endDate: null };
+
+    const dto = toEventPageDto({
+      page: CURRENT,
+      offers: [
+        { offer: OFFER, state: EventPageOfferState.OPEN, waitingFor: null, closesAt, scoringProfile: profile, nextSlot },
+        { offer: { ...OFFER, id: 'plain' }, state: EventPageOfferState.OPEN, waitingFor: null, closesAt, scoringProfile: null, nextSlot },
+      ],
+    });
+
+    expect(dto.offers.map((offer) => [offer.closesAt, offer.scoringProfile])).toEqual([['2027-01-24T20:00:00.000Z', profile], ['2027-01-24T20:00:00.000Z', null]]);
   });
 
   it('answers a retired page with the address of the page it sends readers on to, its sport\'s name and path included', () => {

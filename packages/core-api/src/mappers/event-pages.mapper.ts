@@ -19,6 +19,10 @@ export function toEventPageOfferDto(view: EventPageOfferView): EventPageOfferDto
       startDate: view.nextSlot.startDate.toISOString(),
       endDate: view.nextSlot.endDate?.toISOString() ?? null,
     },
+    closesAt: view.closesAt.toISOString(),
+    scoringProfile: view.scoringProfile === null
+      ? null
+      : { code: view.scoringProfile.code, weights: view.scoringProfile.weights.map((weight) => ({ stat: weight.stat, points: weight.points, perUnits: weight.perUnits })) },
   };
 }
 

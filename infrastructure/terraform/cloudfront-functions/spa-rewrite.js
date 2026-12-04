@@ -7,7 +7,10 @@
 // /play/<sport>/<slug>, has a shell of its own naming the page's path. People still get
 // /index.html. A page with no shell gives the crawler a 403, which only means no preview card. Search crawlers are left out on purpose: they render the
 // app's script themselves, and a page with no shell would be a 403 they cannot index.
-var EVENT_PAGE = /^\/play\/[a-z0-9-]+\/[a-z0-9-]+(\/[a-z0-9-]+)?\/?$/;
+//
+// The Clutch Card page (#2507), /play/clutch-card, is a contest-type page of one segment with a
+// shell of its own: a route literal, as the app's router names it.
+var EVENT_PAGE = /^\/play\/[a-z0-9-]+\/[a-z0-9-]+(\/[a-z0-9-]+)?\/?$|^\/play\/clutch-card\/?$/;
 var LINK_PREVIEW_CRAWLER = /facebookexternalhit|facebot|twitterbot|slackbot|whatsapp|telegrambot|discordbot|linkedinbot|skypeuripreview|pinterest|redditbot|embedly|iframely|vkshare|snapchat/i;
 
 function handler(event) {

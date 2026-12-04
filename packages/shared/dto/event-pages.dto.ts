@@ -3,9 +3,10 @@
  * name, each with its ways to play. Public reads: nothing here is about a league or a user.
  */
 import { z } from 'zod';
-import { ContestOpeningReason, EventPageOfferState, Sport, URL_SEGMENT_PATTERN } from '@poolmaster/shared/domain';
+import { ContestOpeningReason, ContestType, EventPageOfferState, Sport, URL_SEGMENT_PATTERN } from '@poolmaster/shared/domain';
 import { DateTimeSchema } from './common.dto';
 import { ContestConfigTemplateDtoSchema } from './contest-management.dto';
+import { PlatformScoringProfileWeightDtoSchema } from './profiles.dto';
 import { registerSchema } from './schema-registry';
 
 const EventPageAddressShape = {
@@ -29,6 +30,12 @@ export const EventPageNextSlotDtoSchema = z.object({
 }).describe('The Season slot an offer is shown with (#2010): of its slot definition\'s Season slots, the one under way, or else the soonest upcoming that can still take the contest.');
 export type EventPageNextSlotDto = z.infer<typeof EventPageNextSlotDtoSchema>;
 
+const EventPageOfferScoringProfileDtoSchema = z.object({
+  code: z.string().describe('The scoring profile\'s code. Its screen words are the display strings keyed by it (scoringProfile.<CODE>.name, .description).'),
+  weights: z.array(PlatformScoringProfileWeightDtoSchema).describe('The stats it counts, in the profile\'s own order (the order a box score lists them). Show them in this order; never sort or filter them.'),
+}).describe('The composite an offer\'s contests score players by: the page\'s sport league\'s scoring profile, which a contest made now copies (#2507).');
+export type EventPageOfferScoringProfileDto = z.infer<typeof EventPageOfferScoringProfileDtoSchema>;
+
 export const EventPageOfferDtoSchema = z.object({
   id: z.uuid(),
   template: ContestConfigTemplateDtoSchema.describe('The contest setup the offer starts as: Create contest\'s ?template=.'),
@@ -37,6 +44,8 @@ export const EventPageOfferDtoSchema = z.object({
   state: z.enum(EventPageOfferState).describe('OPEN: Create contest would take the contest on the next slot\'s event now. NOT_YET: the event is still to open (not released, field not loaded, or a bracket\'s teams not set); show when it is expected from its start date.'),
   waitingFor: z.enum(ContestOpeningReason).nullable().describe('What a NOT_YET offer waits for: EVENT_NOT_RELEASED, FIELD_NOT_LOADED or BRACKET_NOT_SET. Null when OPEN.'),
   nextSlot: EventPageNextSlotDtoSchema,
+  closesAt: DateTimeSchema.describe('When the offer\'s contest stops taking entries on the next slot: the setup\'s cutoff on its event (for a contest over several slots, its first covered slot\'s), as Create contest decides it (#2507). Show it as given.'),
+  scoringProfile: EventPageOfferScoringProfileDtoSchema.nullable().describe('For an offer whose setup scores players by a composite (a Clutch Card), its sport league\'s current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup.'),
 }).describe('One way to play on an event page: a contest setup on the page\'s slot definition, with its next Season slot. An offer with no Season slot left that can still take the contest is left out.');
 export type EventPageOfferDto = z.infer<typeof EventPageOfferDtoSchema>;
 
@@ -63,7 +72,8 @@ export const EventPageListQuerySchema = z.object({
   upcoming: z
     .boolean()
     .optional()
-    .describe('true: only the pages with a slot coming, the one their primary offer shows, soonest first (#1202). Omitted or false: every active page, by sport then display order.'),
+    .describe('true: only the pages with a slot coming, the one their primary offer shows (with `contestType`, their soonest offer of that type), soonest first (#1202). Omitted or false: every active page, by sport then display order.'),
+  contestType: z.enum(ContestType).optional().describe('Only offers of this contest type, and only the pages left with one (#2507): the Clutch Card page\'s calendar asks for CLUTCH_CARD. Omitted: every offer.'),
 }).describe('Filters for the event page list.');
 export type EventPageListQuery = z.infer<typeof EventPageListQuerySchema>;
 
@@ -73,6 +83,7 @@ export const EventPageListResponseSchema = z.object({
 export type EventPageListResponse = z.infer<typeof EventPageListResponseSchema>;
 
 registerSchema('EventPageNextSlotDto', EventPageNextSlotDtoSchema);
+registerSchema('EventPageOfferScoringProfileDto', EventPageOfferScoringProfileDtoSchema);
 registerSchema('EventPageOfferDto', EventPageOfferDtoSchema);
 registerSchema('EventPageDto', EventPageDtoSchema);
 registerSchema('EventPageResponse', EventPageResponseSchema);

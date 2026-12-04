@@ -657,8 +657,13 @@ An event page (`/play/<sport URL segment>/<sport league URL segment>/<page URL s
 (Championship Weekend, the Super Bowl), whatever sport leagues run it. It is the
 landing page that ads, emails and shared links point at.
 
-`/play/clutch-card` keeps its address (item 7) and shows as an inactive page linking to How to
-Play until the Clutch Card returns as a contest type (#2054).
+`/play/clutch-card` (item 7 kept its address) is a contest-type page, not an event page (#2507).
+It is fed by the event pages read filtered to Clutch Card offers: its card types are the scoring
+profiles those offers carry, grouped by profile code rather than by sport, each formula spelled
+from the API's weights in their order; its calendar is those pages, soonest first, each with its
+state and cutoff. Its words live in the web app; its numbers, lists and dates come from the API.
+With no Clutch Card coming it still renders its story and points to How to Play. It has its own
+link preview and shell (item 5).
 
 1. **Hand-picked, not generated.** A page exists because someone chose it: its row and its
    offers are reference data in a migration (`rules/architecture-rules.md` §6 *Reference data
@@ -672,7 +677,9 @@ Play until the Clutch Card returns as a contest type (#2054).
 3. **Words live in the web app.** A page's name, eyebrow, hook line, when picks close, the
    league named in its "not affiliated" footer, and each offer's card (contest type, one line,
    two facts, when it opens) are in `EVENT_PAGE_COPY`, keyed by the sport's, the sport league's
-   and the page's stored URL segments, as the address spells them. A page without copy still renders, its name from its URL segment, its hook from its sport's
+   and the page's stored URL segments, as the address spells them. An offer covering several
+   slots of one event shows "picks close" from its first covered slot's cutoff, which the API
+   gives as the offer's `closesAt`; the page never works a cutoff out. A page without copy still renders, its name from its URL segment, its hook from its sport's
    How to Play line and each card from the contest type's name and the template's
    description, but a page ships with copy.
 4. **Real names on our pages, generic names in ads.** Our pages name the real event. Copy
