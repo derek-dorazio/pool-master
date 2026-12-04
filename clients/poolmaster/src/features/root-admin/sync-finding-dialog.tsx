@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { enumLabel, slotLabel } from '@poolmaster/shared/display-strings';
+import { cupWords, enumLabel, slotLabel } from '@poolmaster/shared/display-strings';
 import { assertNever, ProviderSyncFindingAction } from '@poolmaster/shared/domain';
 import {
   Button,
@@ -175,6 +175,13 @@ export function SyncFindingDialog({ finding, onClose }: { finding: ProviderSyncF
           { id: 'provider', label: 'Provider', value: finding.provider?.name ?? NONE, testId: `${testId}-provider` },
           ...(finding.participant === null ? [] : [{ id: 'participant', label: 'Participant', value: finding.participant.name, testId: `${testId}-participant` }]),
           ...(finding.seasonSlot === null ? [] : [{ id: 'slot', label: 'Slot', value: slotLabel(finding.seasonSlot), testId: `${testId}-slot` }]),
+          ...(finding.cup === null ? [] : [{
+            id: 'cup',
+            label: 'Cup',
+            value: `${String(finding.cup.seasonYear)} ${cupWords(finding.cup).name}`,
+            detail: finding.cup.leagueName,
+            testId: `${testId}-cup`,
+          }]),
           {
             id: 'value',
             label: 'Feed value',

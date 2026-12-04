@@ -1675,6 +1675,21 @@ export const ProviderSyncFindingKind = {
    * one-off remediation ADR 0013 allows) waives it, and the waived finding keeps their entry.
    */
   PERIOD_SCORES_DISAGREE: 'PERIOD_SCORES_DISAGREE',
+  /**
+   * A root admin's Re-settle corrected a contest that counts in a crowned cup (#2036): the cup's
+   * crowned standings do not move, since crowning froze them. WARNING, one per crowned cup and
+   * Season slot. Raised by the crowned cup corrections job. Subject: the sport league, the
+   * re-settled Season slot and the cup; no Provider. A root admin resolves or waives it.
+   */
+  CUP_CHANGED_AFTER_CROWNING: 'CUP_CHANGED_AFTER_CROWNING',
+  /**
+   * Every slot a cup covers has finished, and a contest it counts is still not final two days after
+   * the last one ended (#2036): the cup cannot crown, and its championship year cannot close, until
+   * that contest goes final. WARNING, one per cup. Raised by the crowning job. Subject: the sport
+   * league and the cup; no Provider. The cup crowning resolves it; a root admin settles or cancels
+   * the contest.
+   */
+  CUP_WAITING_ON_CONTEST: 'CUP_WAITING_ON_CONTEST',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');
@@ -2141,6 +2156,22 @@ export const ValuationSourceOrder = explicitOrder<ValuationSource>({
 });
 
 /**
+ * Which rows a slot's tier set places (#2030): FIELD the event's field rows (its teams, or its
+ * individuals in golf, tennis and racing), PLAYER the player rows of its teams (a Clutch Card's
+ * stars). A slot holds at most one set of each kind.
+ */
+export const TierSetKind = {
+  FIELD: 'FIELD',
+  PLAYER: 'PLAYER',
+} as const;
+export type TierSetKind = (typeof TierSetKind)[keyof typeof TierSetKind];
+/** The order the values are declared in. */
+export const TierSetKindOrder = explicitOrder<TierSetKind>({
+  [TierSetKind.FIELD]: 0,
+  [TierSetKind.PLAYER]: 1,
+});
+
+/**
  * Who last set a field row's tier or price, as the root admin's Field grid shows it: automatic
  * tiering and pricing, or a root admin's correction (read from the row's ValuationSource).
  */
@@ -2525,7 +2556,6 @@ export const PlanFeature = {
   EMAIL_YEAR_IN_REVIEW: 'EMAIL_YEAR_IN_REVIEW',
   EMAIL_LEAGUE_MEMBER_JOINED: 'EMAIL_LEAGUE_MEMBER_JOINED',
   CUP_STANDINGS: 'CUP_STANDINGS',
-  CUP_CROWNING: 'CUP_CROWNING',
   CHAMPIONSHIP: 'CHAMPIONSHIP',
   TROPHY_SHELF: 'TROPHY_SHELF',
   CUP_SETTINGS: 'CUP_SETTINGS',
@@ -2565,7 +2595,6 @@ export const PLAN_FEATURE_GROUP: Readonly<Record<PlanFeature, PlanFeatureGroup>>
   EMAIL_YEAR_IN_REVIEW: PlanFeatureGroup.EMAILS,
   EMAIL_LEAGUE_MEMBER_JOINED: PlanFeatureGroup.EMAILS,
   CUP_STANDINGS: PlanFeatureGroup.CHAMPIONSHIPS,
-  CUP_CROWNING: PlanFeatureGroup.CHAMPIONSHIPS,
   CHAMPIONSHIP: PlanFeatureGroup.CHAMPIONSHIPS,
   TROPHY_SHELF: PlanFeatureGroup.CHAMPIONSHIPS,
   CUP_SETTINGS: PlanFeatureGroup.CHAMPIONSHIPS,
@@ -2807,6 +2836,12 @@ export const BackgroundJobType = {
   VOID_UNPLAYED_GAME_PICKS: 'VOID_UNPLAYED_GAME_PICKS',
   /** Reads the box scores a sport league's rating windows are missing, one event at a time, giving way to its provider's due syncs (#2029). */
   BACKFILL_RATING_BOX_SCORES: 'BACKFILL_RATING_BOX_SCORES',
+  /** Builds the player tier sets of one sport league's released events whose slot before has completed (#2030), once each. */
+  BUILD_PLAYER_TIER_SETS: 'BUILD_PLAYER_TIER_SETS',
+  /** Crowns the open cups a finished slot or a final contest touches, once every slot each covers is finished and every contest it counts is final (#2036). */
+  CROWN_DUE_CUPS: 'CROWN_DUE_CUPS',
+  /** Raises a finding when a root admin's Re-settle corrected a contest that counts in a crowned cup (#2036). */
+  FLAG_CROWNED_CUP_CORRECTION: 'FLAG_CROWNED_CUP_CORRECTION',
 } as const;
 export type BackgroundJobType = (typeof BackgroundJobType)[keyof typeof BackgroundJobType];
 /** No natural order: A to Z by its display strings. */
@@ -2904,31 +2939,40 @@ export type EventEmailDelivery = (typeof EventEmailDelivery)[keyof typeof EventE
 export const EventEmailDeliveryOrder = alphabeticalOrder('EventEmailDelivery');
 
 /**
- * The league's points table for cups and the championship (#841): what each finishing place in a
- * contest earns. STANDARD 100, 80, 65 ... down to 5 for every place after 20th; TOP_TEN 25, 18,
- * 15 ... 1 and nothing after 10th; FIELD_BEATEN one point per entry finished behind, plus one;
- * CUSTOM the commissioner's own list, places past it scoring nothing.
+ * How a points profile scores a place (#2035). TABLE: each place's points from the profile's place
+ * rows, then its `pointsAfterTable` for every place after them. FIELD_BEATEN: one point for every
+ * ranked entry finished behind, plus one for finishing.
  */
-export const CupPointsScale = {
-  STANDARD: 'STANDARD',
-  TOP_TEN: 'TOP_TEN',
+export const PointsProfileKind = {
+  TABLE: 'TABLE',
   FIELD_BEATEN: 'FIELD_BEATEN',
-  CUSTOM: 'CUSTOM',
 } as const;
-export type CupPointsScale = (typeof CupPointsScale)[keyof typeof CupPointsScale];
+export type PointsProfileKind = (typeof PointsProfileKind)[keyof typeof PointsProfileKind];
 /** No natural order: A to Z by its display strings. */
-export const CupPointsScaleOrder = alphabeticalOrder('CupPointsScale');
+export const PointsProfileKindOrder = alphabeticalOrder('PointsProfileKind');
 
 /**
- * Whether one contest of a cup's season and sports league counts toward it (#841). COUNTED: it is
- * COMPLETED with places, which earn points. NOT_COUNTED: never written since cup weights went
- * (#2023); the value goes in #2036. NO_RESULT: it is COMPLETED with nobody placed (every event cancelled). NOT_FINAL: it is
- * open or live, and counts once it is COMPLETED. AFTER_CROWNING: the cup was crowned before it went
- * final, so it changes nothing. Drafts never opened are not listed at all.
+ * Which finishes a league championship counts (#2035). ALL_FINISHES: every contest's.
+ * CUP_CONTESTS: only those of contests that count in a sports league cup. Medals, records and the
+ * Hall of Lame count every finish whichever it is.
+ */
+export const ChampionshipCounting = {
+  ALL_FINISHES: 'ALL_FINISHES',
+  CUP_CONTESTS: 'CUP_CONTESTS',
+} as const;
+export type ChampionshipCounting = (typeof ChampionshipCounting)[keyof typeof ChampionshipCounting];
+/** No natural order: A to Z by its display strings. */
+export const ChampionshipCountingOrder = alphabeticalOrder('ChampionshipCounting');
+
+/**
+ * Where one contest a cup counts stands in it (#841, #2036): a cup lists only the contests its
+ * definition counts. COUNTED: it is COMPLETED with places, which earn points. NO_RESULT: it is
+ * COMPLETED with nobody placed (every event cancelled). NOT_FINAL: it is open or live, and counts
+ * once it is COMPLETED. AFTER_CROWNING: the cup was crowned before it went final, so it changes
+ * nothing. Drafts never opened are not listed at all.
  */
 export const CupContestCount = {
   COUNTED: 'COUNTED',
-  NOT_COUNTED: 'NOT_COUNTED',
   NO_RESULT: 'NO_RESULT',
   NOT_FINAL: 'NOT_FINAL',
   AFTER_CROWNING: 'AFTER_CROWNING',
@@ -2937,10 +2981,9 @@ export type CupContestCount = (typeof CupContestCount)[keyof typeof CupContestCo
 /** The order the values are declared in. */
 export const CupContestCountOrder = explicitOrder<CupContestCount>({
   [CupContestCount.COUNTED]: 0,
-  [CupContestCount.NOT_COUNTED]: 1,
-  [CupContestCount.NO_RESULT]: 2,
-  [CupContestCount.NOT_FINAL]: 3,
-  [CupContestCount.AFTER_CROWNING]: 4,
+  [CupContestCount.NO_RESULT]: 1,
+  [CupContestCount.NOT_FINAL]: 2,
+  [CupContestCount.AFTER_CROWNING]: 3,
 });
 
 /**
@@ -2978,6 +3021,42 @@ export type CupStatus = (typeof CupStatus)[keyof typeof CupStatus];
 export const CupStatusOrder = explicitOrder<CupStatus>({
   [CupStatus.OPEN]: 0,
   [CupStatus.CROWNED]: 1,
+});
+
+/** Which slots of its Season a cup covers (#2036): every slot, or only the slot definitions it lists. */
+export const CupCoverage = {
+  ALL_SLOTS: 'ALL_SLOTS',
+  LISTED_SLOTS: 'LISTED_SLOTS',
+} as const;
+export type CupCoverage = (typeof CupCoverage)[keyof typeof CupCoverage];
+/** The order the values are declared in. */
+export const CupCoverageOrder = explicitOrder<CupCoverage>({
+  [CupCoverage.ALL_SLOTS]: 0,
+  [CupCoverage.LISTED_SLOTS]: 1,
+});
+
+/**
+ * What a cup is called (#2036): each kind's display string is its name ("Season Cup", "Majors
+ * Cup"); NAMED is "{{name}} Cup", filled from the definition's proper name. Declared in the order
+ * a Season's cups are shown.
+ */
+export const CupName = {
+  SEASON: 'SEASON',
+  CLUTCH: 'CLUTCH',
+  MARGIN: 'MARGIN',
+  MAJORS: 'MAJORS',
+  GRAND_SLAM: 'GRAND_SLAM',
+  NAMED: 'NAMED',
+} as const;
+export type CupName = (typeof CupName)[keyof typeof CupName];
+/** The order the values are declared in: the order a Season's cups are shown. */
+export const CupNameOrder = explicitOrder<CupName>({
+  [CupName.SEASON]: 0,
+  [CupName.CLUTCH]: 1,
+  [CupName.MARGIN]: 2,
+  [CupName.MAJORS]: 3,
+  [CupName.GRAND_SLAM]: 4,
+  [CupName.NAMED]: 5,
 });
 
 /** The trophy a squad takes from a crowned cup (#841): 1st, 2nd or 3rd. Squads sharing a place share its trophy. */

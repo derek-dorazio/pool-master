@@ -7,13 +7,13 @@
  * until they are rebuilt or removed.
  */
 
-import type { CupPointsTable } from './cup-points';
 import type {
   AuthProvider,
   UserStatus,
   ContestEntryStatus,
   ContestStatus,
-  CupPointsScale,
+  CupCoverage,
+  CupName,
   CupStatus,
   CupTrophy,
   EmailMessageStatus,
@@ -84,10 +84,10 @@ export interface League extends DomainEntity {
   iconKey: LeagueIconKey;
   /** The league championship's name (#863), shown after its year: "2026 Derek's Pool Cup". */
   cupName: string;
-  /** The points table every cup and the championship score on (#841). STANDARD at creation. */
-  cupPointsScale: CupPointsScale;
-  /** CUSTOM's points for 1st, 2nd ...; empty for every other scale (a database check holds it). */
-  cupCustomPoints: number[];
+  /** The points profile every open cup and the open championship year score on (#2035). Standard at creation. */
+  platformPointsProfileId: string;
+  /** Which finishes the open championship year counts (#2035). All contests at creation. */
+  platformChampionshipProfileId: string;
   /** Whether the record book shows its Hall of Lame rows (#873). On at creation. */
   hallOfLameVisible: boolean;
   /** What the league may do (#943): ask the plan entitlements service, never compare plans. PREMIUM at creation. */
@@ -364,8 +364,26 @@ export interface ContestCoveredSlot {
 }
 
 /**
- * One sports league's season-long points race in a league (#841): the 2026 PGA Tour Cup. Made
- * with the league's first contest of the season and sports league, never deleted; while OPEN its
+ * A cup a sport league's Seasons can have (#2036): the PGA TOUR's Season Cup or Majors Cup, with
+ * what it covers and which contest types it counts. Seeded by migration.
+ */
+export interface CupDefinition {
+  id: string;
+  sportLeagueId: string;
+  key: string;
+  coverage: CupCoverage;
+  nameKind: CupName;
+  /** The proper part of a NAMED cup's name ("US Open"); null for every other kind. */
+  properName: string | null;
+  /** The slot definitions a LISTED_SLOTS cup covers; empty for ALL_SLOTS. */
+  slotDefinitionIds: string[];
+  /** The contest types it counts: at least one. */
+  contestTypes: ContestType[];
+}
+
+/**
+ * One of a sport league Season's cups in a league (#841, #2036): the 2026 PGA TOUR Season Cup.
+ * Made with the league's first contest its definition counts, never deleted; while OPEN its
  * standings are worked out from its contests' frozen places.
  */
 export interface Cup {
@@ -373,11 +391,13 @@ export interface Cup {
   leagueId: string;
   seasonYear: number;
   sportLeagueId: string;
+  /** Which of the sport league's cups it is. */
+  cupDefinitionId: string;
   status: CupStatus;
-  /** When the commissioner crowned it; null while OPEN. */
+  /** When it crowned, on its own once its season was over (#2036); null while OPEN. */
   crownedAt: Date | null;
-  /** The league's points table as it stood at crowning, which a crowned cup keeps scoring on; null while OPEN. */
-  crownedPointsTable: CupPointsTable | null;
+  /** The league's points profile at crowning, which a crowned cup keeps scoring on (#2035); null while OPEN. */
+  crownedPointsProfileId: string | null;
   createdAt: Date;
 }
 
@@ -411,8 +431,6 @@ export interface ContestSquadFinish {
   /** Entries sharing the place, the squad's own included. */
   tiedCount: number;
   rankedEntryCount: number;
-  /** Tenths of a point. */
-  points: number;
 }
 
 /** A finish as read, with when its contest settled (`Contest.settledAt`), the one completion time. */

@@ -41,6 +41,11 @@ describe('cloudfront spa-rewrite', () => {
     assert.equal(rewrite('/play/football/championship-weekend', WHATSAPP), '/play/football/championship-weekend/index.html');
   });
 
+  it('gives a link-preview crawler the shell at an event page\'s full address, with its sport league', () => {
+    assert.equal(rewrite('/play/football/nfl/championship-weekend', FACEBOOK), '/play/football/nfl/championship-weekend/index.html');
+    assert.equal(rewrite('/play/football/nfl/championship-weekend/', SLACK), '/play/football/nfl/championship-weekend/index.html');
+  });
+
   it('gives a search crawler the app on an event page, so a page with no shell stays indexable', () => {
     assert.equal(rewrite('/play/football/championship-weekend', GOOGLEBOT), '/index.html');
     assert.equal(rewrite('/play/football/championship-weekend', BINGBOT), '/index.html');
@@ -50,6 +55,6 @@ describe('cloudfront spa-rewrite', () => {
   it('gives a crawler the app for any route that is not an event page', () => {
     assert.equal(rewrite('/how-to-play', FACEBOOK), '/index.html');
     assert.equal(rewrite('/play/football', FACEBOOK), '/index.html');
-    assert.equal(rewrite('/play/football/championship-weekend/extra', FACEBOOK), '/index.html');
+    assert.equal(rewrite('/play/football/nfl/championship-weekend/extra', FACEBOOK), '/index.html');
   });
 });

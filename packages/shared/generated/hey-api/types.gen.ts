@@ -832,10 +832,6 @@ export type PlanConfig = {
         /**
          * The first plan that has the feature; every plan above it has it too.
          */
-        CUP_CROWNING: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
-        /**
-         * The first plan that has the feature; every plan above it has it too.
-         */
         CHAMPIONSHIP: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
         /**
          * The first plan that has the feature; every plan above it has it too.
@@ -1746,7 +1742,7 @@ export type PlanEntitlementsDto = {
     /**
      * Every feature the plan has, in `PlanFeature` order. A feature a plan lacks is hidden, never deleted.
      */
-    features: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CUP_CROWNING' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
+    features: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
     /**
      * Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set.
      */
@@ -1761,7 +1757,7 @@ export type PlanFeatureGroupDto = {
     /**
      * The features in the group, in `PlanFeatureOrder` (A to Z by their names).
      */
-    features: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CUP_CROWNING' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
+    features: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
 };
 
 /**
@@ -1792,7 +1788,7 @@ export type LeaguePlanListResponse = {
         /**
          * Every feature the plan has, in `PlanFeature` order. A feature a plan lacks is hidden, never deleted.
          */
-        features: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CUP_CROWNING' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
+        features: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
         /**
          * Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set.
          */
@@ -1806,7 +1802,7 @@ export type LeaguePlanListResponse = {
         /**
          * The features in the group, in `PlanFeatureOrder` (A to Z by their names).
          */
-        features: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CUP_CROWNING' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
+        features: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
     }>;
     /**
      * How many months of Premium every new league is gifted from signup (#986), before it moves to Free.
@@ -2897,6 +2893,762 @@ export type AddSquadMemberRequest = {
 };
 
 /**
+ * What one place earns on a points profile.
+ */
+export type PointsProfilePlaceDto = {
+    /**
+     * The finishing place, 1 best.
+     */
+    place: number;
+    /**
+     * Whole points the place earns.
+     */
+    points: number;
+};
+
+/**
+ * A points profile: a table of what each finishing place earns in cups and the championship. Profiles never change; a league's custom points are a profile of its own, made new on each change.
+ */
+export type PointsProfileDto = {
+    id: string;
+    /**
+     * A platform profile's key, such as STANDARD, which its display strings are keyed by; null for the league's own custom points.
+     */
+    code: string | null;
+    /**
+     * TABLE: each place's points from `places`, then `pointsAfterTable` for every place after them. FIELD_BEATEN: one point per entry finished behind, plus one.
+     */
+    kind: 'TABLE' | 'FIELD_BEATEN';
+    /**
+     * A TABLE profile's points for every place after `places`: 5 on Standard, else 0.
+     */
+    pointsAfterTable: number;
+    /**
+     * A TABLE profile's places, 1st first; empty for FIELD_BEATEN.
+     */
+    places: Array<{
+        /**
+         * The finishing place, 1 best.
+         */
+        place: number;
+        /**
+         * Whole points the place earns.
+         */
+        points: number;
+    }>;
+    /**
+     * What the first places earn, 1st first, in a field of the list's `previewEntryCount`: the settings preview.
+     */
+    preview: Array<{
+        /**
+         * The finishing place, 1 best.
+         */
+        place: number;
+        /**
+         * Whole points the place earns.
+         */
+        points: number;
+    }>;
+};
+
+/**
+ * A championship profile: which finishes the league championship counts. Medals, records and the Hall of Lame count every finish whichever is picked.
+ */
+export type ChampionshipProfileDto = {
+    id: string;
+    /**
+     * The profile's key, such as ALL_CONTESTS, which its display strings are keyed by.
+     */
+    code: string;
+    /**
+     * Which finishes the championship counts: every contest's, or only those of contests that count in a sports league cup.
+     */
+    counting: 'ALL_FINISHES' | 'CUP_CONTESTS';
+    /**
+     * How many of the year's final contests the championship would count under this profile: the "12" of "12 of 15 contests".
+     */
+    countedContestCount: number;
+};
+
+/**
+ * The league's choices for its championship settings: the points profiles and championship profiles it can pick, with what each covers this year, and the bounds custom points must keep.
+ */
+export type ChampionshipProfilesResponse = {
+    /**
+     * What the league can pick: every platform profile, then its own custom points when it is on them.
+     */
+    pointsProfiles: Array<{
+        id: string;
+        /**
+         * A platform profile's key, such as STANDARD, which its display strings are keyed by; null for the league's own custom points.
+         */
+        code: string | null;
+        /**
+         * TABLE: each place's points from `places`, then `pointsAfterTable` for every place after them. FIELD_BEATEN: one point per entry finished behind, plus one.
+         */
+        kind: 'TABLE' | 'FIELD_BEATEN';
+        /**
+         * A TABLE profile's points for every place after `places`: 5 on Standard, else 0.
+         */
+        pointsAfterTable: number;
+        /**
+         * A TABLE profile's places, 1st first; empty for FIELD_BEATEN.
+         */
+        places: Array<{
+            /**
+             * The finishing place, 1 best.
+             */
+            place: number;
+            /**
+             * Whole points the place earns.
+             */
+            points: number;
+        }>;
+        /**
+         * What the first places earn, 1st first, in a field of the list's `previewEntryCount`: the settings preview.
+         */
+        preview: Array<{
+            /**
+             * The finishing place, 1 best.
+             */
+            place: number;
+            /**
+             * Whole points the place earns.
+             */
+            points: number;
+        }>;
+    }>;
+    /**
+     * Every championship profile.
+     */
+    championshipProfiles: Array<{
+        id: string;
+        /**
+         * The profile's key, such as ALL_CONTESTS, which its display strings are keyed by.
+         */
+        code: string;
+        /**
+         * Which finishes the championship counts: every contest's, or only those of contests that count in a sports league cup.
+         */
+        counting: 'ALL_FINISHES' | 'CUP_CONTESTS';
+        /**
+         * How many of the year's final contests the championship would count under this profile: the "12" of "12 of 15 contests".
+         */
+        countedContestCount: number;
+    }>;
+    /**
+     * The year's final contests that can count in the championship (squares never do): the "15" of "12 of 15 contests".
+     */
+    finalContestCount: number;
+    /**
+     * The field each profile's preview is scored in, since FIELD_BEATEN's points depend on how many entered.
+     */
+    previewEntryCount: number;
+    /**
+     * The most places custom points can list (50); a save with more is refused with 400.
+     */
+    customPointsMaxPlaces: number;
+    /**
+     * The most whole points one place can earn on custom points (1000); a save above it is refused with 400.
+     */
+    customPointsMax: number;
+};
+
+/**
+ * A squad named on the championship: a leader, a champion or a tile holder.
+ */
+export type ChampionshipSquadDto = {
+    squadId: string;
+    /**
+     * The squad's current name.
+     */
+    squadName: string;
+    /**
+     * The squad's built-in team icon.
+     */
+    squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
+};
+
+/**
+ * One squad's row in a championship year. Every active squad has one, at 0 until it places.
+ */
+export type ChampionshipStandingRowDto = {
+    squadId: string;
+    /**
+     * The squad's current name.
+     */
+    squadName: string;
+    /**
+     * The squad's built-in team icon.
+     */
+    squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
+    /**
+     * False for an inactive squad, shown because it placed in a counted contest of the year.
+     */
+    squadIsActive: boolean;
+    /**
+     * Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it.
+     */
+    position: number;
+    /**
+     * Whether another squad shares this place.
+     */
+    tied: boolean;
+    /**
+     * The place as shown: "T2" for a shared 2nd.
+     */
+    displayPosition: string;
+    /**
+     * Points in tenths of a point: 725 is 72.5. Show to one decimal.
+     */
+    points: number;
+    /**
+     * The finish matrix row: how many counted contests the squad finished 1st, 2nd ... 10th in; index 0 counts 1sts. Its length is the championship's `matrixPlaces`.
+     */
+    finishes: [
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number
+    ];
+    /**
+     * Counted contests finished 1st, 2nd or 3rd.
+     */
+    podiums: number;
+    /**
+     * Counted contests finished in the top ten.
+     */
+    topTens: number;
+    /**
+     * Counted contests the squad placed in.
+     */
+    played: number;
+    /**
+     * Places gained (positive) or lost (negative) since before the year's latest counted contest went final; null until two contests have counted, and once the year is over.
+     */
+    movement: number | null;
+};
+
+/**
+ * One medal tile.
+ */
+export type ChampionshipTileDto = {
+    /**
+     * Which count the tile leads on: 1sts, 2nds, 3rds, podiums (1st to 3rd), top-ten finishes or contests played.
+     */
+    tile: 'MOST_FIRSTS' | 'MOST_SECONDS' | 'MOST_THIRDS' | 'MOST_PODIUMS' | 'MOST_TOP_TENS' | 'MOST_PLAYED';
+    /**
+     * The most any squad has; 0 while nobody has any.
+     */
+    count: number;
+    /**
+     * Every squad holding the most, in standings order; empty while nobody has any.
+     */
+    squads: Array<{
+        squadId: string;
+        /**
+         * The squad's current name.
+         */
+        squadName: string;
+        /**
+         * The squad's built-in team icon.
+         */
+        squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
+    }>;
+};
+
+/**
+ * One year of the league championship.
+ */
+export type ChampionshipDto = {
+    leagueId: string;
+    /**
+     * The championship year its contests count in: their Seasons' year, however late they went final (#2021).
+     */
+    year: number;
+    /**
+     * The league's cup name, such as "Derek's Pool Cup".
+     */
+    cupName: string;
+    /**
+     * The championship's name: the year and the cup name, "2026 Derek's Pool Cup".
+     */
+    name: string;
+    /**
+     * True once the league's year is closed (#2021): every contest in it final and every Season slot of it played. The standings are then final and 1st is the champion. False while it is open: 1st is the leader.
+     */
+    isOver: boolean;
+    /**
+     * Counted contests that went final in the year.
+     */
+    contestsCounted: number;
+    /**
+     * For the current year, the league's open and live contests that will count once final; 0 for any other year.
+     */
+    contestsToGo: number;
+    /**
+     * How many places the finish matrix has columns for (1st to 10th), the length of each standing's `finishes`.
+     */
+    matrixPlaces: number;
+    /**
+     * Best first; squads sharing a place in name order.
+     */
+    standings: Array<{
+        squadId: string;
+        /**
+         * The squad's current name.
+         */
+        squadName: string;
+        /**
+         * The squad's built-in team icon.
+         */
+        squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
+        /**
+         * False for an inactive squad, shown because it placed in a counted contest of the year.
+         */
+        squadIsActive: boolean;
+        /**
+         * Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it.
+         */
+        position: number;
+        /**
+         * Whether another squad shares this place.
+         */
+        tied: boolean;
+        /**
+         * The place as shown: "T2" for a shared 2nd.
+         */
+        displayPosition: string;
+        /**
+         * Points in tenths of a point: 725 is 72.5. Show to one decimal.
+         */
+        points: number;
+        /**
+         * The finish matrix row: how many counted contests the squad finished 1st, 2nd ... 10th in; index 0 counts 1sts. Its length is the championship's `matrixPlaces`.
+         */
+        finishes: [
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number
+        ];
+        /**
+         * Counted contests finished 1st, 2nd or 3rd.
+         */
+        podiums: number;
+        /**
+         * Counted contests finished in the top ten.
+         */
+        topTens: number;
+        /**
+         * Counted contests the squad placed in.
+         */
+        played: number;
+        /**
+         * Places gained (positive) or lost (negative) since before the year's latest counted contest went final; null until two contests have counted, and once the year is over.
+         */
+        movement: number | null;
+    }>;
+    /**
+     * The medal tiles, in display order: 1sts, 2nds, 3rds, podiums, top tens, played.
+     */
+    tiles: Array<{
+        /**
+         * Which count the tile leads on: 1sts, 2nds, 3rds, podiums (1st to 3rd), top-ten finishes or contests played.
+         */
+        tile: 'MOST_FIRSTS' | 'MOST_SECONDS' | 'MOST_THIRDS' | 'MOST_PODIUMS' | 'MOST_TOP_TENS' | 'MOST_PLAYED';
+        /**
+         * The most any squad has; 0 while nobody has any.
+         */
+        count: number;
+        /**
+         * Every squad holding the most, in standings order; empty while nobody has any.
+         */
+        squads: Array<{
+            squadId: string;
+            /**
+             * The squad's current name.
+             */
+            squadName: string;
+            /**
+             * The squad's built-in team icon.
+             */
+            squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
+        }>;
+    }>;
+};
+
+/**
+ * One championship year.
+ */
+export type ChampionshipResponse = {
+    /**
+     * One year of the league championship.
+     */
+    championship: {
+        leagueId: string;
+        /**
+         * The championship year its contests count in: their Seasons' year, however late they went final (#2021).
+         */
+        year: number;
+        /**
+         * The league's cup name, such as "Derek's Pool Cup".
+         */
+        cupName: string;
+        /**
+         * The championship's name: the year and the cup name, "2026 Derek's Pool Cup".
+         */
+        name: string;
+        /**
+         * True once the league's year is closed (#2021): every contest in it final and every Season slot of it played. The standings are then final and 1st is the champion. False while it is open: 1st is the leader.
+         */
+        isOver: boolean;
+        /**
+         * Counted contests that went final in the year.
+         */
+        contestsCounted: number;
+        /**
+         * For the current year, the league's open and live contests that will count once final; 0 for any other year.
+         */
+        contestsToGo: number;
+        /**
+         * How many places the finish matrix has columns for (1st to 10th), the length of each standing's `finishes`.
+         */
+        matrixPlaces: number;
+        /**
+         * Best first; squads sharing a place in name order.
+         */
+        standings: Array<{
+            squadId: string;
+            /**
+             * The squad's current name.
+             */
+            squadName: string;
+            /**
+             * The squad's built-in team icon.
+             */
+            squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
+            /**
+             * False for an inactive squad, shown because it placed in a counted contest of the year.
+             */
+            squadIsActive: boolean;
+            /**
+             * Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it.
+             */
+            position: number;
+            /**
+             * Whether another squad shares this place.
+             */
+            tied: boolean;
+            /**
+             * The place as shown: "T2" for a shared 2nd.
+             */
+            displayPosition: string;
+            /**
+             * Points in tenths of a point: 725 is 72.5. Show to one decimal.
+             */
+            points: number;
+            /**
+             * The finish matrix row: how many counted contests the squad finished 1st, 2nd ... 10th in; index 0 counts 1sts. Its length is the championship's `matrixPlaces`.
+             */
+            finishes: [
+                number,
+                number,
+                number,
+                number,
+                number,
+                number,
+                number,
+                number,
+                number,
+                number
+            ];
+            /**
+             * Counted contests finished 1st, 2nd or 3rd.
+             */
+            podiums: number;
+            /**
+             * Counted contests finished in the top ten.
+             */
+            topTens: number;
+            /**
+             * Counted contests the squad placed in.
+             */
+            played: number;
+            /**
+             * Places gained (positive) or lost (negative) since before the year's latest counted contest went final; null until two contests have counted, and once the year is over.
+             */
+            movement: number | null;
+        }>;
+        /**
+         * The medal tiles, in display order: 1sts, 2nds, 3rds, podiums, top tens, played.
+         */
+        tiles: Array<{
+            /**
+             * Which count the tile leads on: 1sts, 2nds, 3rds, podiums (1st to 3rd), top-ten finishes or contests played.
+             */
+            tile: 'MOST_FIRSTS' | 'MOST_SECONDS' | 'MOST_THIRDS' | 'MOST_PODIUMS' | 'MOST_TOP_TENS' | 'MOST_PLAYED';
+            /**
+             * The most any squad has; 0 while nobody has any.
+             */
+            count: number;
+            /**
+             * Every squad holding the most, in standings order; empty while nobody has any.
+             */
+            squads: Array<{
+                squadId: string;
+                /**
+                 * The squad's current name.
+                 */
+                squadName: string;
+                /**
+                 * The squad's built-in team icon.
+                 */
+                squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
+            }>;
+        }>;
+    };
+};
+
+/**
+ * One year of the league championship, with who won or leads it.
+ */
+export type ChampionshipYearDto = {
+    year: number;
+    /**
+     * True once the league's year is closed (#2021).
+     */
+    isOver: boolean;
+    /**
+     * The squads in 1st, several on a tie: the champions once the year is over, the leaders before.
+     */
+    leaders: Array<{
+        squadId: string;
+        /**
+         * The squad's current name.
+         */
+        squadName: string;
+        /**
+         * The squad's built-in team icon.
+         */
+        squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
+    }>;
+};
+
+/**
+ * The league championship's years.
+ */
+export type ChampionshipYearListResponse = {
+    /**
+     * Every year with a counted contest, newest first; years with none are left out.
+     */
+    years: Array<{
+        year: number;
+        /**
+         * True once the league's year is closed (#2021).
+         */
+        isOver: boolean;
+        /**
+         * The squads in 1st, several on a tie: the champions once the year is over, the leaders before.
+         */
+        leaders: Array<{
+            squadId: string;
+            /**
+             * The squad's current name.
+             */
+            squadName: string;
+            /**
+             * The squad's built-in team icon.
+             */
+            squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
+        }>;
+    }>;
+};
+
+/**
+ * A sport league's last Season slot of the year still to finish: the year closes after it, once its contests are final.
+ */
+export type ChampionshipClosingSlotDto = {
+    sportLeagueId: string;
+    /**
+     * What screens call the sport league, such as "NFL".
+     */
+    sportLeagueName: string;
+    /**
+     * The slot definition's code in its league, such as FINAL; an identifier nothing parses.
+     */
+    key: string;
+    /**
+     * The league's proper name for the slot, such as "Super Bowl", or a test slot's label; null: screens use the word for its kind.
+     */
+    name: string | null;
+    /**
+     * What kind of slot it is, for the word a screen shows when it has no name.
+     */
+    slotKind: 'WEEK' | 'PLAY_IN' | 'ROUND_OF_64' | 'ROUND_OF_32' | 'ROUND_OF_16' | 'QUARTERFINAL' | 'SEMIFINAL' | 'THIRD_PLACE' | 'FINAL' | 'TOURNAMENT';
+    /**
+     * For a WEEK slot, its week; null otherwise.
+     */
+    weekNumber: number | null;
+    /**
+     * The earliest start of its games; null until the sync has placed one.
+     */
+    startsAt: string | null;
+    /**
+     * The latest end of its games; null until the sync has placed one.
+     */
+    endsAt: string | null;
+};
+
+/**
+ * A contest of the year not yet final.
+ */
+export type ChampionshipCalendarContestDto = {
+    contestId: string;
+    /**
+     * The contest's name.
+     */
+    name: string;
+};
+
+/**
+ * One championship year of the league, open or closed.
+ */
+export type ChampionshipCalendarYearDto = {
+    /**
+     * The championship year, such as 2026.
+     */
+    championshipYear: number;
+    /**
+     * True once the year is closed for good (#2021): every contest in it final and every Season slot of it finished. A closed year never reopens.
+     */
+    isClosed: boolean;
+    /**
+     * What holds an open year open: each sport league's last slot of the year still to finish, earliest first and an undated one last. Empty once closed, and when only contests hold it.
+     */
+    closesAfter: Array<{
+        sportLeagueId: string;
+        /**
+         * What screens call the sport league, such as "NFL".
+         */
+        sportLeagueName: string;
+        /**
+         * The slot definition's code in its league, such as FINAL; an identifier nothing parses.
+         */
+        key: string;
+        /**
+         * The league's proper name for the slot, such as "Super Bowl", or a test slot's label; null: screens use the word for its kind.
+         */
+        name: string | null;
+        /**
+         * What kind of slot it is, for the word a screen shows when it has no name.
+         */
+        slotKind: 'WEEK' | 'PLAY_IN' | 'ROUND_OF_64' | 'ROUND_OF_32' | 'ROUND_OF_16' | 'QUARTERFINAL' | 'SEMIFINAL' | 'THIRD_PLACE' | 'FINAL' | 'TOURNAMENT';
+        /**
+         * For a WEEK slot, its week; null otherwise.
+         */
+        weekNumber: number | null;
+        /**
+         * The earliest start of its games; null until the sync has placed one.
+         */
+        startsAt: string | null;
+        /**
+         * The latest end of its games; null until the sync has placed one.
+         */
+        endsAt: string | null;
+    }>;
+    /**
+     * The year's counted contests not yet final, oldest first; empty once closed.
+     */
+    unfinishedContests: Array<{
+        contestId: string;
+        /**
+         * The contest's name.
+         */
+        name: string;
+    }>;
+};
+
+/**
+ * The league's championship years, open and closed, and the one it is in now (#2021).
+ */
+export type ChampionshipCalendarResponse = {
+    /**
+     * The year the league is in now, which Championships opens on: the earliest open year with a live contest, else its earliest open year, else the earliest current Season year of an active sport league that it has not closed. Never the calendar year. Null only when there is none.
+     */
+    currentYear: number | null;
+    /**
+     * Every year the league has a counted contest in, every closed year and the current year, newest first.
+     */
+    years: Array<{
+        /**
+         * The championship year, such as 2026.
+         */
+        championshipYear: number;
+        /**
+         * True once the year is closed for good (#2021): every contest in it final and every Season slot of it finished. A closed year never reopens.
+         */
+        isClosed: boolean;
+        /**
+         * What holds an open year open: each sport league's last slot of the year still to finish, earliest first and an undated one last. Empty once closed, and when only contests hold it.
+         */
+        closesAfter: Array<{
+            sportLeagueId: string;
+            /**
+             * What screens call the sport league, such as "NFL".
+             */
+            sportLeagueName: string;
+            /**
+             * The slot definition's code in its league, such as FINAL; an identifier nothing parses.
+             */
+            key: string;
+            /**
+             * The league's proper name for the slot, such as "Super Bowl", or a test slot's label; null: screens use the word for its kind.
+             */
+            name: string | null;
+            /**
+             * What kind of slot it is, for the word a screen shows when it has no name.
+             */
+            slotKind: 'WEEK' | 'PLAY_IN' | 'ROUND_OF_64' | 'ROUND_OF_32' | 'ROUND_OF_16' | 'QUARTERFINAL' | 'SEMIFINAL' | 'THIRD_PLACE' | 'FINAL' | 'TOURNAMENT';
+            /**
+             * For a WEEK slot, its week; null otherwise.
+             */
+            weekNumber: number | null;
+            /**
+             * The earliest start of its games; null until the sync has placed one.
+             */
+            startsAt: string | null;
+            /**
+             * The latest end of its games; null until the sync has placed one.
+             */
+            endsAt: string | null;
+        }>;
+        /**
+         * The year's counted contests not yet final, oldest first; empty once closed.
+         */
+        unfinishedContests: Array<{
+            contestId: string;
+            /**
+             * The contest's name.
+             */
+            name: string;
+        }>;
+    }>;
+};
+
+/**
  * Commissioner request payload for creating a new private league.
  */
 export type CreateLeagueRequest = {
@@ -2943,7 +3695,7 @@ export type UpdateLeagueDetailsRequest = {
 };
 
 /**
- * Commissioner request payload for the league's championship settings: its name, points table and whether the Hall of Lame shows, replaced together. Cups score on read, so they follow a new table at once; the championship keeps the points each contest earned when it went final, and scores later contests on the new table.
+ * Commissioner request payload for the league's championship settings: its name, points profile, which finishes count and whether the Hall of Lame shows, replaced together. A new points or championship profile rescores the open championship year and every cup not yet crowned; a closed year and a crowned cup keep the profiles they were frozen on.
  */
 export type UpdateLeagueCupSettingsRequest = {
     /**
@@ -2951,13 +3703,26 @@ export type UpdateLeagueCupSettingsRequest = {
      */
     cupName: string;
     /**
-     * The points table every cup and the championship score on.
+     * The points profile to pick: a platform one, or the league's own custom points, from the championship profiles list. Null when sending `customPoints`. Another league's profile or an unknown id is 422 POINTS_PROFILE_NOT_ALLOWED.
      */
-    cupPointsScale: 'STANDARD' | 'TOP_TEN' | 'FIELD_BEATEN' | 'CUSTOM';
+    platformPointsProfileId: string | null;
     /**
-     * CUSTOM's whole points for 1st, 2nd ... (0 to 1000, at most 50 places). Required, and only allowed, for CUSTOM: 400 CUP_CUSTOM_POINTS_INVALID otherwise. Send [] for every other scale.
+     * The league's own points for 1st, 2nd ... (places 1, 2, 3 with no gap, each 0 to 1000, never more than the place above, at most 50 places), which become a new profile of the league's: a profile is never edited. Null when picking `platformPointsProfileId`. Both or neither, or a list breaking these, is 400 CUP_CUSTOM_POINTS_INVALID.
      */
-    cupCustomPoints: Array<number>;
+    customPoints: Array<{
+        /**
+         * The finishing place, 1 best.
+         */
+        place: number;
+        /**
+         * Whole points the place earns.
+         */
+        points: number;
+    }> | null;
+    /**
+     * Which finishes the championship counts: a championship profile from the list. An unknown id is 422 CHAMPIONSHIP_PROFILE_NOT_FOUND.
+     */
+    platformChampionshipProfileId: string;
     /**
      * Whether the record book shows its Hall of Lame rows, for the whole league.
      */
@@ -3134,21 +3899,13 @@ export type LeagueDto = {
      */
     cupName: string;
     /**
-     * The points table every cup and the championship score on: STANDARD 100, 80, 65 ... and 5 for every place after 20th; TOP_TEN 25, 18, 15 ... 1; FIELD_BEATEN one point per entry finished behind, plus one; CUSTOM the commissioner's list.
+     * The points profile every open cup and the open championship year score on; the championship profiles list describes it. Standard at creation.
      */
-    cupPointsScale: 'STANDARD' | 'TOP_TEN' | 'FIELD_BEATEN' | 'CUSTOM';
+    platformPointsProfileId: string;
     /**
-     * CUSTOM's whole points for 1st, 2nd ...; places past the list score 0. Empty for every other scale.
+     * Which finishes the open championship year counts; the championship profiles list describes it. All contests at creation.
      */
-    cupCustomPoints: Array<number>;
-    /**
-     * The most whole points one place can earn on a CUSTOM table; a save above it is refused with 400.
-     */
-    cupCustomPointsMax: number;
-    /**
-     * The most places a CUSTOM table can list; a save with more is refused with 400.
-     */
-    cupCustomPointsMaxPlaces: number;
+    platformChampionshipProfileId: string;
     /**
      * Whether the record book shows its Hall of Lame rows: most 2nds, 4ths and last places, and the longest drought. On at creation.
      */
@@ -3177,7 +3934,7 @@ export type LeagueDto = {
         /**
          * Every feature the plan has, in `PlanFeature` order. A feature a plan lacks is hidden, never deleted.
          */
-        features: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CUP_CROWNING' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
+        features: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
         /**
          * Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set.
          */
@@ -3466,21 +4223,13 @@ export type LeagueResponse = {
          */
         cupName: string;
         /**
-         * The points table every cup and the championship score on: STANDARD 100, 80, 65 ... and 5 for every place after 20th; TOP_TEN 25, 18, 15 ... 1; FIELD_BEATEN one point per entry finished behind, plus one; CUSTOM the commissioner's list.
+         * The points profile every open cup and the open championship year score on; the championship profiles list describes it. Standard at creation.
          */
-        cupPointsScale: 'STANDARD' | 'TOP_TEN' | 'FIELD_BEATEN' | 'CUSTOM';
+        platformPointsProfileId: string;
         /**
-         * CUSTOM's whole points for 1st, 2nd ...; places past the list score 0. Empty for every other scale.
+         * Which finishes the open championship year counts; the championship profiles list describes it. All contests at creation.
          */
-        cupCustomPoints: Array<number>;
-        /**
-         * The most whole points one place can earn on a CUSTOM table; a save above it is refused with 400.
-         */
-        cupCustomPointsMax: number;
-        /**
-         * The most places a CUSTOM table can list; a save with more is refused with 400.
-         */
-        cupCustomPointsMaxPlaces: number;
+        platformChampionshipProfileId: string;
         /**
          * Whether the record book shows its Hall of Lame rows: most 2nds, 4ths and last places, and the longest drought. On at creation.
          */
@@ -3509,7 +4258,7 @@ export type LeagueResponse = {
             /**
              * Every feature the plan has, in `PlanFeature` order. A feature a plan lacks is hidden, never deleted.
              */
-            features: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CUP_CROWNING' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
+            features: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
             /**
              * Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set.
              */
@@ -3579,21 +4328,13 @@ export type LeagueContextResponse = {
          */
         cupName: string;
         /**
-         * The points table every cup and the championship score on: STANDARD 100, 80, 65 ... and 5 for every place after 20th; TOP_TEN 25, 18, 15 ... 1; FIELD_BEATEN one point per entry finished behind, plus one; CUSTOM the commissioner's list.
+         * The points profile every open cup and the open championship year score on; the championship profiles list describes it. Standard at creation.
          */
-        cupPointsScale: 'STANDARD' | 'TOP_TEN' | 'FIELD_BEATEN' | 'CUSTOM';
+        platformPointsProfileId: string;
         /**
-         * CUSTOM's whole points for 1st, 2nd ...; places past the list score 0. Empty for every other scale.
+         * Which finishes the open championship year counts; the championship profiles list describes it. All contests at creation.
          */
-        cupCustomPoints: Array<number>;
-        /**
-         * The most whole points one place can earn on a CUSTOM table; a save above it is refused with 400.
-         */
-        cupCustomPointsMax: number;
-        /**
-         * The most places a CUSTOM table can list; a save with more is refused with 400.
-         */
-        cupCustomPointsMaxPlaces: number;
+        platformChampionshipProfileId: string;
         /**
          * Whether the record book shows its Hall of Lame rows: most 2nds, 4ths and last places, and the longest drought. On at creation.
          */
@@ -3622,7 +4363,7 @@ export type LeagueContextResponse = {
             /**
              * Every feature the plan has, in `PlanFeature` order. A feature a plan lacks is hidden, never deleted.
              */
-            features: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CUP_CROWNING' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
+            features: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
             /**
              * Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set.
              */
@@ -3881,21 +4622,13 @@ export type LeagueListResponse = {
          */
         cupName: string;
         /**
-         * The points table every cup and the championship score on: STANDARD 100, 80, 65 ... and 5 for every place after 20th; TOP_TEN 25, 18, 15 ... 1; FIELD_BEATEN one point per entry finished behind, plus one; CUSTOM the commissioner's list.
+         * The points profile every open cup and the open championship year score on; the championship profiles list describes it. Standard at creation.
          */
-        cupPointsScale: 'STANDARD' | 'TOP_TEN' | 'FIELD_BEATEN' | 'CUSTOM';
+        platformPointsProfileId: string;
         /**
-         * CUSTOM's whole points for 1st, 2nd ...; places past the list score 0. Empty for every other scale.
+         * Which finishes the open championship year counts; the championship profiles list describes it. All contests at creation.
          */
-        cupCustomPoints: Array<number>;
-        /**
-         * The most whole points one place can earn on a CUSTOM table; a save above it is refused with 400.
-         */
-        cupCustomPointsMax: number;
-        /**
-         * The most places a CUSTOM table can list; a save with more is refused with 400.
-         */
-        cupCustomPointsMaxPlaces: number;
+        platformChampionshipProfileId: string;
         /**
          * Whether the record book shows its Hall of Lame rows: most 2nds, 4ths and last places, and the longest drought. On at creation.
          */
@@ -3924,7 +4657,7 @@ export type LeagueListResponse = {
             /**
              * Every feature the plan has, in `PlanFeature` order. A feature a plan lacks is hidden, never deleted.
              */
-            features: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CUP_CROWNING' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
+            features: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
             /**
              * Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set.
              */
@@ -7242,6 +7975,10 @@ export type SportLeagueDto = {
      */
     platformScoringProfileId: string | null;
     /**
+     * The tier profile the sport league's player sets are laid out by (PlatformTierProfileDto, #2030): the stars a Clutch Card picks from, ordered by rating first. Null for a league that offers no player-pick contest.
+     */
+    playerPlatformTierProfileId: string | null;
+    /**
      * The rating profile the sport league names (PlatformRatingProfileDto): each roster player is rated by it from their team's latest completed Games, and player tiers and prices order by the rating. Null for a league whose players are never rated.
      */
     platformRatingProfileId: string | null;
@@ -7422,6 +8159,10 @@ export type SportLeagueListResponse = {
          */
         platformScoringProfileId: string | null;
         /**
+         * The tier profile the sport league's player sets are laid out by (PlatformTierProfileDto, #2030): the stars a Clutch Card picks from, ordered by rating first. Null for a league that offers no player-pick contest.
+         */
+        playerPlatformTierProfileId: string | null;
+        /**
          * The rating profile the sport league names (PlatformRatingProfileDto): each roster player is rated by it from their team's latest completed Games, and player tiers and prices order by the rating. Null for a league whose players are never rated.
          */
         platformRatingProfileId: string | null;
@@ -7592,6 +8333,10 @@ export type SportLeagueResponse = {
          */
         platformScoringProfileId: string | null;
         /**
+         * The tier profile the sport league's player sets are laid out by (PlatformTierProfileDto, #2030): the stars a Clutch Card picks from, ordered by rating first. Null for a league that offers no player-pick contest.
+         */
+        playerPlatformTierProfileId: string | null;
+        /**
          * The rating profile the sport league names (PlatformRatingProfileDto): each roster player is rated by it from their team's latest completed Games, and player tiers and prices order by the rating. Null for a league whose players are never rated.
          */
         platformRatingProfileId: string | null;
@@ -7652,6 +8397,10 @@ export type UpdateSportLeagueRequest = {
      * Names another scoring profile, or none with null. 404 PLATFORM_SCORING_PROFILE_NOT_FOUND for one that does not exist. Games scored already keep their scores; the next box score write scores by the new profile.
      */
     platformScoringProfileId?: string | null;
+    /**
+     * Names another player tier profile, or none with null. 404 PLATFORM_TIER_PROFILE_NOT_FOUND for one that does not exist; 422 PLAYER_TIER_PROFILE_NOT_BY_RATING for one whose first source is not RATING. A player set built already is kept; the next one is laid out by the new profile.
+     */
+    playerPlatformTierProfileId?: string | null;
     /**
      * Names another rating profile, or none with null. 404 PLATFORM_RATING_PROFILE_NOT_FOUND for one that does not exist. Ratings stored already stay until the next rating run, which the next completed slot or a player field build starts.
      */
@@ -8569,7 +9318,7 @@ export type SportEventOverviewDto = {
         lastInFeedAt: string | null;
     }>;
     /**
-     * The web address of the active event page offering the event's series, /play/<sport URL segment>/<page URL segment>, built by the API from the stored segments; the first by display order when several do. Null when none does.
+     * The web address of the active event page offering the event's series, /play/<sport URL segment>/<sport league URL segment>/<page URL segment>, built by the API from the stored segments; the first by display order when several do. Null when none does.
      */
     eventPagePath: string | null;
 };
@@ -8766,7 +9515,7 @@ export type SportEventOverviewResponse = {
             lastInFeedAt: string | null;
         }>;
         /**
-         * The web address of the active event page offering the event's series, /play/<sport URL segment>/<page URL segment>, built by the API from the stored segments; the first by display order when several do. Null when none does.
+         * The web address of the active event page offering the event's series, /play/<sport URL segment>/<sport league URL segment>/<page URL segment>, built by the API from the stored segments; the first by display order when several do. Null when none does.
          */
         eventPagePath: string | null;
     };
@@ -22333,7 +23082,7 @@ export type SystemEmailDto = {
     /**
      * The plan feature a league needs to get this email, or null for an email every league gets (account, membership and root admin email).
      */
-    planFeature: 'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CUP_CROWNING' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK' | null;
+    planFeature: 'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK' | null;
     /**
      * The lowest plan with planFeature under the current plan settings; every plan above it has it too. Null when planFeature is null.
      */
@@ -22371,7 +23120,7 @@ export type SystemEmailListResponse = {
         /**
          * The plan feature a league needs to get this email, or null for an email every league gets (account, membership and root admin email).
          */
-        planFeature: 'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CUP_CROWNING' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK' | null;
+        planFeature: 'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK' | null;
         /**
          * The lowest plan with planFeature under the current plan settings; every plan above it has it too. Null when planFeature is null.
          */
@@ -23298,10 +24047,6 @@ export type SettingsGroup = {
             /**
              * The first plan that has the feature; every plan above it has it too.
              */
-            CUP_CROWNING: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
-            /**
-             * The first plan that has the feature; every plan above it has it too.
-             */
             CHAMPIONSHIP: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
             /**
              * The first plan that has the feature; every plan above it has it too.
@@ -23432,10 +24177,6 @@ export type SettingsGroup = {
              * The first plan that has the feature; every plan above it has it too.
              */
             CUP_STANDINGS: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
-            /**
-             * The first plan that has the feature; every plan above it has it too.
-             */
-            CUP_CROWNING: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
             /**
              * The first plan that has the feature; every plan above it has it too.
              */
@@ -24589,10 +25330,6 @@ export type SettingsGroupList = {
                 /**
                  * The first plan that has the feature; every plan above it has it too.
                  */
-                CUP_CROWNING: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
-                /**
-                 * The first plan that has the feature; every plan above it has it too.
-                 */
                 CHAMPIONSHIP: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
                 /**
                  * The first plan that has the feature; every plan above it has it too.
@@ -24723,10 +25460,6 @@ export type SettingsGroupList = {
                  * The first plan that has the feature; every plan above it has it too.
                  */
                 CUP_STANDINGS: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
-                /**
-                 * The first plan that has the feature; every plan above it has it too.
-                 */
-                CUP_CROWNING: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
                 /**
                  * The first plan that has the feature; every plan above it has it too.
                  */
@@ -25476,10 +26209,6 @@ export type SettingsGroupUpdateRequest = {
              * The first plan that has the feature; every plan above it has it too.
              */
             CUP_STANDINGS: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
-            /**
-             * The first plan that has the feature; every plan above it has it too.
-             */
-            CUP_CROWNING: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
             /**
              * The first plan that has the feature; every plan above it has it too.
              */
@@ -26452,10 +27181,6 @@ export type SettingsChange = {
             /**
              * The first plan that has the feature; every plan above it has it too.
              */
-            CUP_CROWNING: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
-            /**
-             * The first plan that has the feature; every plan above it has it too.
-             */
             CHAMPIONSHIP: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
             /**
              * The first plan that has the feature; every plan above it has it too.
@@ -26586,10 +27311,6 @@ export type SettingsChange = {
              * The first plan that has the feature; every plan above it has it too.
              */
             CUP_STANDINGS: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
-            /**
-             * The first plan that has the feature; every plan above it has it too.
-             */
-            CUP_CROWNING: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
             /**
              * The first plan that has the feature; every plan above it has it too.
              */
@@ -27699,10 +28420,6 @@ export type SettingsChangeList = {
                 /**
                  * The first plan that has the feature; every plan above it has it too.
                  */
-                CUP_CROWNING: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
-                /**
-                 * The first plan that has the feature; every plan above it has it too.
-                 */
                 CHAMPIONSHIP: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
                 /**
                  * The first plan that has the feature; every plan above it has it too.
@@ -27833,10 +28550,6 @@ export type SettingsChangeList = {
                  * The first plan that has the feature; every plan above it has it too.
                  */
                 CUP_STANDINGS: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
-                /**
-                 * The first plan that has the feature; every plan above it has it too.
-                 */
-                CUP_CROWNING: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
                 /**
                  * The first plan that has the feature; every plan above it has it too.
                  */
@@ -29955,20 +30668,6 @@ export type ListCupsQuery = {
 };
 
 /**
- * Which cup: the league has one per season and sports league.
- */
-export type CupSquadPointsQuery = {
-    /**
-     * The cup's season, such as 2026.
-     */
-    seasonYear: number;
-    /**
-     * The cup's sports league.
-     */
-    sportLeagueId: string;
-};
-
-/**
  * The seasons in which a league has cups.
  */
 export type CupSeasonListResponse = {
@@ -30046,7 +30745,7 @@ export type CupWinnerDto = {
 };
 
 /**
- * One of the league's contests in the cup's season and sports league.
+ * One of the league's contests the cup counts: its Season's, of a contest type the cup lists, on a slot it covers.
  */
 export type CupContestRowDto = {
     contestId: string;
@@ -30057,9 +30756,9 @@ export type CupContestRowDto = {
     status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
     contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
     /**
-     * COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
+     * COUNTED: final with places, which earned points. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
      */
-    count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT' | 'NOT_FINAL' | 'AFTER_CROWNING';
+    count: 'COUNTED' | 'NO_RESULT' | 'NOT_FINAL' | 'AFTER_CROWNING';
     /**
      * When its first event starts (instant).
      */
@@ -30078,7 +30777,7 @@ export type CupContestRowDto = {
 };
 
 /**
- * A sports league cup in a league: one per season and sports league, made with its first contest.
+ * A cup in a league: one per sport league Season and cup definition, made with the league's first contest it counts, crowned on its own once its season is over.
  */
 export type CupDto = {
     id: string;
@@ -30086,21 +30785,53 @@ export type CupDto = {
     seasonYear: number;
     sportLeagueId: string;
     /**
-     * The sports league, such as "PGA Tour".
+     * The sports league, such as "PGA TOUR".
      */
     sportLeagueName: string;
     /**
-     * The cup's name, built from season and sports league: "2026 PGA Tour Cup".
+     * Which of the sports league's cups it is.
+     */
+    cupDefinitionId: string;
+    /**
+     * What the cup is called: its display strings (`cupName.<KIND>`) are its name, its one line and its (?) text. NAMED fills `{{name}}` from `properName`.
+     */
+    nameKind: 'SEASON' | 'CLUTCH' | 'MARGIN' | 'MAJORS' | 'GRAND_SLAM' | 'NAMED';
+    /**
+     * The proper part of a NAMED cup's name ("US Open"), never translated; null for every other kind.
+     */
+    properName: string | null;
+    /**
+     * The cup's full name in the source language: "2026 PGA TOUR Season Cup".
      */
     name: string;
     /**
-     * OPEN while its standings are worked out on read; CROWNED once the commissioner has crowned it, its standings frozen.
+     * OPEN while its standings are worked out on read; CROWNED once it crowned on its own, its standings frozen.
      */
     status: 'OPEN' | 'CROWNED';
     /**
      * When it was crowned (instant); null while open.
      */
     crownedAt: string | null;
+    /**
+     * Whether screens show it: once a contest has counted in it. A cup is made with its first counted contest, before that contest is final.
+     */
+    isShown: boolean;
+    /**
+     * Whether its season is behind it: crowned, or every slot it covers finished (cancelled ones too) and every contest it counts final. The calendar never decides it.
+     */
+    isOver: boolean;
+    /**
+     * When it is expected to crown (instant): the end of the last slot it covers. Null once crowned, and while a covered slot's end is unknown.
+     */
+    expectedCrowningAt: string | null;
+    /**
+     * Crowned within the last week: League Home and the Trophy case say who won it.
+     */
+    isRecentlyCrowned: boolean;
+    /**
+     * The event that plays its last covered slot ("Tour Championship"); null with no expected crowning, or before that event is made.
+     */
+    expectedCrowningEventName: string | null;
     /**
      * Best first; squads sharing a place in name order.
      */
@@ -30160,7 +30891,7 @@ export type CupDto = {
         trophy: 'CHAMPION' | 'RUNNER_UP' | 'THIRD' | null;
     }>;
     /**
-     * Every contest of the season and sports league, drafts left out, by first event start.
+     * Every contest it counts, drafts left out, by first event start.
      */
     contests: Array<{
         contestId: string;
@@ -30171,9 +30902,9 @@ export type CupDto = {
         status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
         contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
         /**
-         * COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
+         * COUNTED: final with places, which earned points. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
          */
-        count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT' | 'NOT_FINAL' | 'AFTER_CROWNING';
+        count: 'COUNTED' | 'NO_RESULT' | 'NOT_FINAL' | 'AFTER_CROWNING';
         /**
          * When its first event starts (instant).
          */
@@ -30197,7 +30928,7 @@ export type CupDto = {
  */
 export type CupListResponse = {
     /**
-     * The season's cups, oldest first.
+     * The season's cups, by sports league and then cup (a Season Cup first).
      */
     cups: Array<{
         id: string;
@@ -30205,21 +30936,53 @@ export type CupListResponse = {
         seasonYear: number;
         sportLeagueId: string;
         /**
-         * The sports league, such as "PGA Tour".
+         * The sports league, such as "PGA TOUR".
          */
         sportLeagueName: string;
         /**
-         * The cup's name, built from season and sports league: "2026 PGA Tour Cup".
+         * Which of the sports league's cups it is.
+         */
+        cupDefinitionId: string;
+        /**
+         * What the cup is called: its display strings (`cupName.<KIND>`) are its name, its one line and its (?) text. NAMED fills `{{name}}` from `properName`.
+         */
+        nameKind: 'SEASON' | 'CLUTCH' | 'MARGIN' | 'MAJORS' | 'GRAND_SLAM' | 'NAMED';
+        /**
+         * The proper part of a NAMED cup's name ("US Open"), never translated; null for every other kind.
+         */
+        properName: string | null;
+        /**
+         * The cup's full name in the source language: "2026 PGA TOUR Season Cup".
          */
         name: string;
         /**
-         * OPEN while its standings are worked out on read; CROWNED once the commissioner has crowned it, its standings frozen.
+         * OPEN while its standings are worked out on read; CROWNED once it crowned on its own, its standings frozen.
          */
         status: 'OPEN' | 'CROWNED';
         /**
          * When it was crowned (instant); null while open.
          */
         crownedAt: string | null;
+        /**
+         * Whether screens show it: once a contest has counted in it. A cup is made with its first counted contest, before that contest is final.
+         */
+        isShown: boolean;
+        /**
+         * Whether its season is behind it: crowned, or every slot it covers finished (cancelled ones too) and every contest it counts final. The calendar never decides it.
+         */
+        isOver: boolean;
+        /**
+         * When it is expected to crown (instant): the end of the last slot it covers. Null once crowned, and while a covered slot's end is unknown.
+         */
+        expectedCrowningAt: string | null;
+        /**
+         * Crowned within the last week: League Home and the Trophy case say who won it.
+         */
+        isRecentlyCrowned: boolean;
+        /**
+         * The event that plays its last covered slot ("Tour Championship"); null with no expected crowning, or before that event is made.
+         */
+        expectedCrowningEventName: string | null;
         /**
          * Best first; squads sharing a place in name order.
          */
@@ -30279,7 +31042,7 @@ export type CupListResponse = {
             trophy: 'CHAMPION' | 'RUNNER_UP' | 'THIRD' | null;
         }>;
         /**
-         * Every contest of the season and sports league, drafts left out, by first event start.
+         * Every contest it counts, drafts left out, by first event start.
          */
         contests: Array<{
             contestId: string;
@@ -30290,9 +31053,9 @@ export type CupListResponse = {
             status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
             contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
             /**
-             * COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
+             * COUNTED: final with places, which earned points. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
              */
-            count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT' | 'NOT_FINAL' | 'AFTER_CROWNING';
+            count: 'COUNTED' | 'NO_RESULT' | 'NOT_FINAL' | 'AFTER_CROWNING';
             /**
              * When its first event starts (instant).
              */
@@ -30317,7 +31080,7 @@ export type CupListResponse = {
  */
 export type CupResponse = {
     /**
-     * A sports league cup in a league: one per season and sports league, made with its first contest.
+     * A cup in a league: one per sport league Season and cup definition, made with the league's first contest it counts, crowned on its own once its season is over.
      */
     cup: {
         id: string;
@@ -30325,21 +31088,53 @@ export type CupResponse = {
         seasonYear: number;
         sportLeagueId: string;
         /**
-         * The sports league, such as "PGA Tour".
+         * The sports league, such as "PGA TOUR".
          */
         sportLeagueName: string;
         /**
-         * The cup's name, built from season and sports league: "2026 PGA Tour Cup".
+         * Which of the sports league's cups it is.
+         */
+        cupDefinitionId: string;
+        /**
+         * What the cup is called: its display strings (`cupName.<KIND>`) are its name, its one line and its (?) text. NAMED fills `{{name}}` from `properName`.
+         */
+        nameKind: 'SEASON' | 'CLUTCH' | 'MARGIN' | 'MAJORS' | 'GRAND_SLAM' | 'NAMED';
+        /**
+         * The proper part of a NAMED cup's name ("US Open"), never translated; null for every other kind.
+         */
+        properName: string | null;
+        /**
+         * The cup's full name in the source language: "2026 PGA TOUR Season Cup".
          */
         name: string;
         /**
-         * OPEN while its standings are worked out on read; CROWNED once the commissioner has crowned it, its standings frozen.
+         * OPEN while its standings are worked out on read; CROWNED once it crowned on its own, its standings frozen.
          */
         status: 'OPEN' | 'CROWNED';
         /**
          * When it was crowned (instant); null while open.
          */
         crownedAt: string | null;
+        /**
+         * Whether screens show it: once a contest has counted in it. A cup is made with its first counted contest, before that contest is final.
+         */
+        isShown: boolean;
+        /**
+         * Whether its season is behind it: crowned, or every slot it covers finished (cancelled ones too) and every contest it counts final. The calendar never decides it.
+         */
+        isOver: boolean;
+        /**
+         * When it is expected to crown (instant): the end of the last slot it covers. Null once crowned, and while a covered slot's end is unknown.
+         */
+        expectedCrowningAt: string | null;
+        /**
+         * Crowned within the last week: League Home and the Trophy case say who won it.
+         */
+        isRecentlyCrowned: boolean;
+        /**
+         * The event that plays its last covered slot ("Tour Championship"); null with no expected crowning, or before that event is made.
+         */
+        expectedCrowningEventName: string | null;
         /**
          * Best first; squads sharing a place in name order.
          */
@@ -30399,7 +31194,7 @@ export type CupResponse = {
             trophy: 'CHAMPION' | 'RUNNER_UP' | 'THIRD' | null;
         }>;
         /**
-         * Every contest of the season and sports league, drafts left out, by first event start.
+         * Every contest it counts, drafts left out, by first event start.
          */
         contests: Array<{
             contestId: string;
@@ -30410,9 +31205,9 @@ export type CupResponse = {
             status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
             contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
             /**
-             * COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
+             * COUNTED: final with places, which earned points. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.
              */
-            count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT' | 'NOT_FINAL' | 'AFTER_CROWNING';
+            count: 'COUNTED' | 'NO_RESULT' | 'NOT_FINAL' | 'AFTER_CROWNING';
             /**
              * When its first event starts (instant).
              */
@@ -30466,7 +31261,7 @@ export type CupSquadContestDto = {
 export type CupSquadPointsDto = {
     cupId: string;
     /**
-     * The cup's name, from its season and sports league: "2026 PGA Tour Cup".
+     * The cup's full name in the source language: "2026 PGA TOUR Season Cup".
      */
     cupName: string;
     squadId: string;
@@ -30514,7 +31309,7 @@ export type CupSquadPointsResponse = {
     squadPoints: {
         cupId: string;
         /**
-         * The cup's name, from its season and sports league: "2026 PGA Tour Cup".
+         * The cup's full name in the source language: "2026 PGA TOUR Season Cup".
          */
         cupName: string;
         squadId: string;
@@ -30683,592 +31478,6 @@ export type CupProjectionResponse = {
             movement: number;
         }>;
     };
-};
-
-/**
- * A squad named on the championship: a leader, a champion or a tile holder.
- */
-export type ChampionshipSquadDto = {
-    squadId: string;
-    /**
-     * The squad's current name.
-     */
-    squadName: string;
-    /**
-     * The squad's built-in team icon.
-     */
-    squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
-};
-
-/**
- * One squad's row in a championship year. Every active squad has one, at 0 until it places.
- */
-export type ChampionshipStandingRowDto = {
-    squadId: string;
-    /**
-     * The squad's current name.
-     */
-    squadName: string;
-    /**
-     * The squad's built-in team icon.
-     */
-    squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
-    /**
-     * False for an inactive squad, shown because it placed in a counted contest of the year.
-     */
-    squadIsActive: boolean;
-    /**
-     * Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it.
-     */
-    position: number;
-    /**
-     * Whether another squad shares this place.
-     */
-    tied: boolean;
-    /**
-     * The place as shown: "T2" for a shared 2nd.
-     */
-    displayPosition: string;
-    /**
-     * Points in tenths of a point: 725 is 72.5. Show to one decimal.
-     */
-    points: number;
-    /**
-     * The finish matrix row: how many counted contests the squad finished 1st, 2nd ... 10th in; index 0 counts 1sts.
-     */
-    finishes: [
-        number,
-        number,
-        number,
-        number,
-        number,
-        number,
-        number,
-        number,
-        number,
-        number
-    ];
-    /**
-     * Counted contests finished 1st, 2nd or 3rd.
-     */
-    podiums: number;
-    /**
-     * Counted contests finished in the top ten.
-     */
-    topTens: number;
-    /**
-     * Counted contests the squad placed in.
-     */
-    played: number;
-    /**
-     * Places gained (positive) or lost (negative) since before the year's latest counted contest went final; null until two contests have counted, and once the year is over.
-     */
-    movement: number | null;
-};
-
-/**
- * One medal tile.
- */
-export type ChampionshipTileDto = {
-    /**
-     * Which count the tile leads on: 1sts, 2nds, 3rds, podiums (1st to 3rd), top-ten finishes or contests played.
-     */
-    tile: 'MOST_FIRSTS' | 'MOST_SECONDS' | 'MOST_THIRDS' | 'MOST_PODIUMS' | 'MOST_TOP_TENS' | 'MOST_PLAYED';
-    /**
-     * The most any squad has; 0 while nobody has any.
-     */
-    count: number;
-    /**
-     * Every squad holding the most, in standings order; empty while nobody has any.
-     */
-    squads: Array<{
-        squadId: string;
-        /**
-         * The squad's current name.
-         */
-        squadName: string;
-        /**
-         * The squad's built-in team icon.
-         */
-        squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
-    }>;
-};
-
-/**
- * One year of the league championship.
- */
-export type ChampionshipDto = {
-    leagueId: string;
-    /**
-     * The championship year its contests count in: their Seasons' year, however late they went final (#2021).
-     */
-    year: number;
-    /**
-     * The league's cup name, such as "Derek's Pool Cup".
-     */
-    cupName: string;
-    /**
-     * The championship's name: the year and the cup name, "2026 Derek's Pool Cup".
-     */
-    name: string;
-    /**
-     * True once the league's year is closed (#2021): every contest in it final and every Season slot of it played. The standings are then final and 1st is the champion. False while it is open: 1st is the leader.
-     */
-    isOver: boolean;
-    /**
-     * Counted contests that went final in the year.
-     */
-    contestsCounted: number;
-    /**
-     * For the current year, the league's open and live contests that will count once final; 0 for any other year.
-     */
-    contestsToGo: number;
-    /**
-     * Best first; squads sharing a place in name order.
-     */
-    standings: Array<{
-        squadId: string;
-        /**
-         * The squad's current name.
-         */
-        squadName: string;
-        /**
-         * The squad's built-in team icon.
-         */
-        squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
-        /**
-         * False for an inactive squad, shown because it placed in a counted contest of the year.
-         */
-        squadIsActive: boolean;
-        /**
-         * Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it.
-         */
-        position: number;
-        /**
-         * Whether another squad shares this place.
-         */
-        tied: boolean;
-        /**
-         * The place as shown: "T2" for a shared 2nd.
-         */
-        displayPosition: string;
-        /**
-         * Points in tenths of a point: 725 is 72.5. Show to one decimal.
-         */
-        points: number;
-        /**
-         * The finish matrix row: how many counted contests the squad finished 1st, 2nd ... 10th in; index 0 counts 1sts.
-         */
-        finishes: [
-            number,
-            number,
-            number,
-            number,
-            number,
-            number,
-            number,
-            number,
-            number,
-            number
-        ];
-        /**
-         * Counted contests finished 1st, 2nd or 3rd.
-         */
-        podiums: number;
-        /**
-         * Counted contests finished in the top ten.
-         */
-        topTens: number;
-        /**
-         * Counted contests the squad placed in.
-         */
-        played: number;
-        /**
-         * Places gained (positive) or lost (negative) since before the year's latest counted contest went final; null until two contests have counted, and once the year is over.
-         */
-        movement: number | null;
-    }>;
-    /**
-     * The medal tiles, in display order: 1sts, 2nds, 3rds, podiums, top tens, played.
-     */
-    tiles: Array<{
-        /**
-         * Which count the tile leads on: 1sts, 2nds, 3rds, podiums (1st to 3rd), top-ten finishes or contests played.
-         */
-        tile: 'MOST_FIRSTS' | 'MOST_SECONDS' | 'MOST_THIRDS' | 'MOST_PODIUMS' | 'MOST_TOP_TENS' | 'MOST_PLAYED';
-        /**
-         * The most any squad has; 0 while nobody has any.
-         */
-        count: number;
-        /**
-         * Every squad holding the most, in standings order; empty while nobody has any.
-         */
-        squads: Array<{
-            squadId: string;
-            /**
-             * The squad's current name.
-             */
-            squadName: string;
-            /**
-             * The squad's built-in team icon.
-             */
-            squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
-        }>;
-    }>;
-};
-
-/**
- * One championship year.
- */
-export type ChampionshipResponse = {
-    /**
-     * One year of the league championship.
-     */
-    championship: {
-        leagueId: string;
-        /**
-         * The championship year its contests count in: their Seasons' year, however late they went final (#2021).
-         */
-        year: number;
-        /**
-         * The league's cup name, such as "Derek's Pool Cup".
-         */
-        cupName: string;
-        /**
-         * The championship's name: the year and the cup name, "2026 Derek's Pool Cup".
-         */
-        name: string;
-        /**
-         * True once the league's year is closed (#2021): every contest in it final and every Season slot of it played. The standings are then final and 1st is the champion. False while it is open: 1st is the leader.
-         */
-        isOver: boolean;
-        /**
-         * Counted contests that went final in the year.
-         */
-        contestsCounted: number;
-        /**
-         * For the current year, the league's open and live contests that will count once final; 0 for any other year.
-         */
-        contestsToGo: number;
-        /**
-         * Best first; squads sharing a place in name order.
-         */
-        standings: Array<{
-            squadId: string;
-            /**
-             * The squad's current name.
-             */
-            squadName: string;
-            /**
-             * The squad's built-in team icon.
-             */
-            squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
-            /**
-             * False for an inactive squad, shown because it placed in a counted contest of the year.
-             */
-            squadIsActive: boolean;
-            /**
-             * Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it.
-             */
-            position: number;
-            /**
-             * Whether another squad shares this place.
-             */
-            tied: boolean;
-            /**
-             * The place as shown: "T2" for a shared 2nd.
-             */
-            displayPosition: string;
-            /**
-             * Points in tenths of a point: 725 is 72.5. Show to one decimal.
-             */
-            points: number;
-            /**
-             * The finish matrix row: how many counted contests the squad finished 1st, 2nd ... 10th in; index 0 counts 1sts.
-             */
-            finishes: [
-                number,
-                number,
-                number,
-                number,
-                number,
-                number,
-                number,
-                number,
-                number,
-                number
-            ];
-            /**
-             * Counted contests finished 1st, 2nd or 3rd.
-             */
-            podiums: number;
-            /**
-             * Counted contests finished in the top ten.
-             */
-            topTens: number;
-            /**
-             * Counted contests the squad placed in.
-             */
-            played: number;
-            /**
-             * Places gained (positive) or lost (negative) since before the year's latest counted contest went final; null until two contests have counted, and once the year is over.
-             */
-            movement: number | null;
-        }>;
-        /**
-         * The medal tiles, in display order: 1sts, 2nds, 3rds, podiums, top tens, played.
-         */
-        tiles: Array<{
-            /**
-             * Which count the tile leads on: 1sts, 2nds, 3rds, podiums (1st to 3rd), top-ten finishes or contests played.
-             */
-            tile: 'MOST_FIRSTS' | 'MOST_SECONDS' | 'MOST_THIRDS' | 'MOST_PODIUMS' | 'MOST_TOP_TENS' | 'MOST_PLAYED';
-            /**
-             * The most any squad has; 0 while nobody has any.
-             */
-            count: number;
-            /**
-             * Every squad holding the most, in standings order; empty while nobody has any.
-             */
-            squads: Array<{
-                squadId: string;
-                /**
-                 * The squad's current name.
-                 */
-                squadName: string;
-                /**
-                 * The squad's built-in team icon.
-                 */
-                squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
-            }>;
-        }>;
-    };
-};
-
-/**
- * One year of the league championship, with who won or leads it.
- */
-export type ChampionshipYearDto = {
-    year: number;
-    /**
-     * True once the league's year is closed (#2021).
-     */
-    isOver: boolean;
-    /**
-     * The squads in 1st, several on a tie: the champions once the year is over, the leaders before.
-     */
-    leaders: Array<{
-        squadId: string;
-        /**
-         * The squad's current name.
-         */
-        squadName: string;
-        /**
-         * The squad's built-in team icon.
-         */
-        squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
-    }>;
-};
-
-/**
- * The league championship's years.
- */
-export type ChampionshipYearListResponse = {
-    /**
-     * Every year with a counted contest, newest first; years with none are left out.
-     */
-    years: Array<{
-        year: number;
-        /**
-         * True once the league's year is closed (#2021).
-         */
-        isOver: boolean;
-        /**
-         * The squads in 1st, several on a tie: the champions once the year is over, the leaders before.
-         */
-        leaders: Array<{
-            squadId: string;
-            /**
-             * The squad's current name.
-             */
-            squadName: string;
-            /**
-             * The squad's built-in team icon.
-             */
-            squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
-        }>;
-    }>;
-};
-
-/**
- * A sport league's last Season slot of the year still to finish: the year closes after it, once its contests are final.
- */
-export type ChampionshipClosingSlotDto = {
-    sportLeagueId: string;
-    /**
-     * What screens call the sport league, such as "NFL".
-     */
-    sportLeagueName: string;
-    /**
-     * The slot definition's code in its league, such as FINAL; an identifier nothing parses.
-     */
-    key: string;
-    /**
-     * The league's proper name for the slot, such as "Super Bowl", or a test slot's label; null: screens use the word for its kind.
-     */
-    name: string | null;
-    /**
-     * What kind of slot it is, for the word a screen shows when it has no name.
-     */
-    slotKind: 'WEEK' | 'PLAY_IN' | 'ROUND_OF_64' | 'ROUND_OF_32' | 'ROUND_OF_16' | 'QUARTERFINAL' | 'SEMIFINAL' | 'THIRD_PLACE' | 'FINAL' | 'TOURNAMENT';
-    /**
-     * For a WEEK slot, its week; null otherwise.
-     */
-    weekNumber: number | null;
-    /**
-     * The earliest start of its games; null until the sync has placed one.
-     */
-    startsAt: string | null;
-    /**
-     * The latest end of its games; null until the sync has placed one.
-     */
-    endsAt: string | null;
-};
-
-/**
- * A contest of the year not yet final.
- */
-export type ChampionshipCalendarContestDto = {
-    contestId: string;
-    /**
-     * The contest's name.
-     */
-    name: string;
-};
-
-/**
- * One championship year of the league, open or closed.
- */
-export type ChampionshipCalendarYearDto = {
-    /**
-     * The championship year, such as 2026.
-     */
-    championshipYear: number;
-    /**
-     * True once the year is closed for good (#2021): every contest in it final and every Season slot of it finished. A closed year never reopens.
-     */
-    isClosed: boolean;
-    /**
-     * What holds an open year open: each sport league's last slot of the year still to finish, earliest first and an undated one last. Empty once closed, and when only contests hold it.
-     */
-    closesAfter: Array<{
-        sportLeagueId: string;
-        /**
-         * What screens call the sport league, such as "NFL".
-         */
-        sportLeagueName: string;
-        /**
-         * The slot definition's code in its league, such as FINAL; an identifier nothing parses.
-         */
-        key: string;
-        /**
-         * The league's proper name for the slot, such as "Super Bowl", or a test slot's label; null: screens use the word for its kind.
-         */
-        name: string | null;
-        /**
-         * What kind of slot it is, for the word a screen shows when it has no name.
-         */
-        slotKind: 'WEEK' | 'PLAY_IN' | 'ROUND_OF_64' | 'ROUND_OF_32' | 'ROUND_OF_16' | 'QUARTERFINAL' | 'SEMIFINAL' | 'THIRD_PLACE' | 'FINAL' | 'TOURNAMENT';
-        /**
-         * For a WEEK slot, its week; null otherwise.
-         */
-        weekNumber: number | null;
-        /**
-         * The earliest start of its games; null until the sync has placed one.
-         */
-        startsAt: string | null;
-        /**
-         * The latest end of its games; null until the sync has placed one.
-         */
-        endsAt: string | null;
-    }>;
-    /**
-     * The year's counted contests not yet final, oldest first; empty once closed.
-     */
-    unfinishedContests: Array<{
-        contestId: string;
-        /**
-         * The contest's name.
-         */
-        name: string;
-    }>;
-};
-
-/**
- * The league's championship years, open and closed, and the one it is in now (#2021).
- */
-export type ChampionshipCalendarResponse = {
-    /**
-     * The year the league is in now, which Championships opens on: the earliest open year with a live contest, else its earliest open year, else the earliest current Season year of an active sport league that it has not closed. Never the calendar year. Null only when there is none.
-     */
-    currentYear: number | null;
-    /**
-     * Every year the league has a counted contest in, every closed year and the current year, newest first.
-     */
-    years: Array<{
-        /**
-         * The championship year, such as 2026.
-         */
-        championshipYear: number;
-        /**
-         * True once the year is closed for good (#2021): every contest in it final and every Season slot of it finished. A closed year never reopens.
-         */
-        isClosed: boolean;
-        /**
-         * What holds an open year open: each sport league's last slot of the year still to finish, earliest first and an undated one last. Empty once closed, and when only contests hold it.
-         */
-        closesAfter: Array<{
-            sportLeagueId: string;
-            /**
-             * What screens call the sport league, such as "NFL".
-             */
-            sportLeagueName: string;
-            /**
-             * The slot definition's code in its league, such as FINAL; an identifier nothing parses.
-             */
-            key: string;
-            /**
-             * The league's proper name for the slot, such as "Super Bowl", or a test slot's label; null: screens use the word for its kind.
-             */
-            name: string | null;
-            /**
-             * What kind of slot it is, for the word a screen shows when it has no name.
-             */
-            slotKind: 'WEEK' | 'PLAY_IN' | 'ROUND_OF_64' | 'ROUND_OF_32' | 'ROUND_OF_16' | 'QUARTERFINAL' | 'SEMIFINAL' | 'THIRD_PLACE' | 'FINAL' | 'TOURNAMENT';
-            /**
-             * For a WEEK slot, its week; null otherwise.
-             */
-            weekNumber: number | null;
-            /**
-             * The earliest start of its games; null until the sync has placed one.
-             */
-            startsAt: string | null;
-            /**
-             * The latest end of its games; null until the sync has placed one.
-             */
-            endsAt: string | null;
-        }>;
-        /**
-         * The year's counted contests not yet final, oldest first; empty once closed.
-         */
-        unfinishedContests: Array<{
-            contestId: string;
-            /**
-             * The contest's name.
-             */
-            name: string;
-        }>;
-    }>;
 };
 
 /**
@@ -31764,11 +31973,15 @@ export type EventPageDto = {
      */
     sportUrlSegment: string;
     /**
-     * The page's URL segment within its sport, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year).
+     * The page's sport league's stored URL segment, such as nfl: the second segment of the page's web address (#2466).
+     */
+    sportLeagueUrlSegment: string;
+    /**
+     * The page's URL segment, unique site-wide, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year).
      */
     urlSegment: string;
     /**
-     * The page's web address, /play/<sportUrlSegment>/<urlSegment>, built by the API from the two stored segments. Link to it as given.
+     * The page's web address, /play/<sportUrlSegment>/<sportLeagueUrlSegment>/<urlSegment>, built by the API from the three stored segments. Link to it as given.
      */
     path: string;
     /**
@@ -31796,11 +32009,15 @@ export type EventPageDto = {
          */
         sportUrlSegment: string;
         /**
-         * The page's URL segment within its sport, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year).
+         * The page's sport league's stored URL segment, such as nfl: the second segment of the page's web address (#2466).
+         */
+        sportLeagueUrlSegment: string;
+        /**
+         * The page's URL segment, unique site-wide, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year).
          */
         urlSegment: string;
         /**
-         * The page's web address, /play/<sportUrlSegment>/<urlSegment>, built by the API from the two stored segments. Link to it as given.
+         * The page's web address, /play/<sportUrlSegment>/<sportLeagueUrlSegment>/<urlSegment>, built by the API from the three stored segments. Link to it as given.
          */
         path: string;
     } | null;
@@ -32284,11 +32501,15 @@ export type EventPageResponse = {
          */
         sportUrlSegment: string;
         /**
-         * The page's URL segment within its sport, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year).
+         * The page's sport league's stored URL segment, such as nfl: the second segment of the page's web address (#2466).
+         */
+        sportLeagueUrlSegment: string;
+        /**
+         * The page's URL segment, unique site-wide, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year).
          */
         urlSegment: string;
         /**
-         * The page's web address, /play/<sportUrlSegment>/<urlSegment>, built by the API from the two stored segments. Link to it as given.
+         * The page's web address, /play/<sportUrlSegment>/<sportLeagueUrlSegment>/<urlSegment>, built by the API from the three stored segments. Link to it as given.
          */
         path: string;
         /**
@@ -32316,11 +32537,15 @@ export type EventPageResponse = {
              */
             sportUrlSegment: string;
             /**
-             * The page's URL segment within its sport, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year).
+             * The page's sport league's stored URL segment, such as nfl: the second segment of the page's web address (#2466).
+             */
+            sportLeagueUrlSegment: string;
+            /**
+             * The page's URL segment, unique site-wide, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year).
              */
             urlSegment: string;
             /**
-             * The page's web address, /play/<sportUrlSegment>/<urlSegment>, built by the API from the two stored segments. Link to it as given.
+             * The page's web address, /play/<sportUrlSegment>/<sportLeagueUrlSegment>/<urlSegment>, built by the API from the three stored segments. Link to it as given.
              */
             path: string;
         } | null;
@@ -32819,11 +33044,15 @@ export type EventPageListResponse = {
          */
         sportUrlSegment: string;
         /**
-         * The page's URL segment within its sport, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year).
+         * The page's sport league's stored URL segment, such as nfl: the second segment of the page's web address (#2466).
+         */
+        sportLeagueUrlSegment: string;
+        /**
+         * The page's URL segment, unique site-wide, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year).
          */
         urlSegment: string;
         /**
-         * The page's web address, /play/<sportUrlSegment>/<urlSegment>, built by the API from the two stored segments. Link to it as given.
+         * The page's web address, /play/<sportUrlSegment>/<sportLeagueUrlSegment>/<urlSegment>, built by the API from the three stored segments. Link to it as given.
          */
         path: string;
         /**
@@ -32851,11 +33080,15 @@ export type EventPageListResponse = {
              */
             sportUrlSegment: string;
             /**
-             * The page's URL segment within its sport, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year).
+             * The page's sport league's stored URL segment, such as nfl: the second segment of the page's web address (#2466).
+             */
+            sportLeagueUrlSegment: string;
+            /**
+             * The page's URL segment, unique site-wide, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year).
              */
             urlSegment: string;
             /**
-             * The page's web address, /play/<sportUrlSegment>/<urlSegment>, built by the API from the two stored segments. Link to it as given.
+             * The page's web address, /play/<sportUrlSegment>/<sportLeagueUrlSegment>/<urlSegment>, built by the API from the three stored segments. Link to it as given.
              */
             path: string;
         } | null;
@@ -33864,7 +34097,7 @@ export type SquadChampionshipDto = {
          */
         points: number;
         /**
-         * The finish matrix row: how many counted contests the squad finished 1st, 2nd ... 10th in; index 0 counts 1sts.
+         * The finish matrix row: how many counted contests the squad finished 1st, 2nd ... 10th in; index 0 counts 1sts. Its length is the championship's `matrixPlaces`.
          */
         finishes: [
             number,
@@ -34048,7 +34281,7 @@ export type SquadYearDto = {
              */
             points: number;
             /**
-             * The finish matrix row: how many counted contests the squad finished 1st, 2nd ... 10th in; index 0 counts 1sts.
+             * The finish matrix row: how many counted contests the squad finished 1st, 2nd ... 10th in; index 0 counts 1sts. Its length is the championship's `matrixPlaces`.
              */
             finishes: [
                 number,
@@ -34236,7 +34469,7 @@ export type SquadYearResponse = {
                  */
                 points: number;
                 /**
-                 * The finish matrix row: how many counted contests the squad finished 1st, 2nd ... 10th in; index 0 counts 1sts.
+                 * The finish matrix row: how many counted contests the squad finished 1st, 2nd ... 10th in; index 0 counts 1sts. Its length is the championship's `matrixPlaces`.
                  */
                 finishes: [
                     number,
@@ -34522,7 +34755,7 @@ export type SquadHistoryDto = {
                  */
                 points: number;
                 /**
-                 * The finish matrix row: how many counted contests the squad finished 1st, 2nd ... 10th in; index 0 counts 1sts.
+                 * The finish matrix row: how many counted contests the squad finished 1st, 2nd ... 10th in; index 0 counts 1sts. Its length is the championship's `matrixPlaces`.
                  */
                 finishes: [
                     number,
@@ -34763,7 +34996,7 @@ export type SquadHistoryResponse = {
                      */
                     points: number;
                     /**
-                     * The finish matrix row: how many counted contests the squad finished 1st, 2nd ... 10th in; index 0 counts 1sts.
+                     * The finish matrix row: how many counted contests the squad finished 1st, 2nd ... 10th in; index 0 counts 1sts. Its length is the championship's `matrixPlaces`.
                      */
                     finishes: [
                         number,
@@ -36560,7 +36793,7 @@ export type ActivityJobDto = {
     /**
      * The job's handler. Its kind follows from it.
      */
-    type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES';
+    type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION';
     /**
      * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
      */
@@ -36689,7 +36922,7 @@ export type ActivityListResponse = {
         /**
          * The job's handler. Its kind follows from it.
          */
-        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES';
+        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION';
         /**
          * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
          */
@@ -36795,7 +37028,7 @@ export type ActivityJobResponse = {
         /**
          * The job's handler. Its kind follows from it.
          */
-        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES';
+        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION';
         /**
          * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
          */
@@ -36897,7 +37130,7 @@ export type ProviderSyncFindingDto = {
     /**
      * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
      */
-    kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'PERIOD_SCORES_DISAGREE';
+    kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST';
     /**
      * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
      */
@@ -36981,6 +37214,28 @@ export type ProviderSyncFindingDto = {
          * For a WEEK slot, its week; null otherwise.
          */
         weekNumber: number | null;
+    } | null;
+    /**
+     * Our own cup it is about: a crowned cup whose contest a Re-settle corrected, or a cup waiting on a contest that never went final; null for every other kind.
+     */
+    cup: {
+        id: string;
+        /**
+         * The name of the league whose cup it is.
+         */
+        leagueName: string;
+        /**
+         * The championship year of the cup's Season.
+         */
+        seasonYear: number;
+        /**
+         * Which name the cup goes by, as the cup screens word it.
+         */
+        nameKind: 'SEASON' | 'CLUTCH' | 'MARGIN' | 'MAJORS' | 'GRAND_SLAM' | 'NAMED';
+        /**
+         * A NAMED cup's own name; null for every other name kind.
+         */
+        properName: string | null;
     } | null;
     /**
      * Why it was waived; set only while WAIVED.
@@ -37096,7 +37351,7 @@ export type ProviderSyncFindingListResponse = {
         /**
          * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
          */
-        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'PERIOD_SCORES_DISAGREE';
+        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST';
         /**
          * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
          */
@@ -37180,6 +37435,28 @@ export type ProviderSyncFindingListResponse = {
              * For a WEEK slot, its week; null otherwise.
              */
             weekNumber: number | null;
+        } | null;
+        /**
+         * Our own cup it is about: a crowned cup whose contest a Re-settle corrected, or a cup waiting on a contest that never went final; null for every other kind.
+         */
+        cup: {
+            id: string;
+            /**
+             * The name of the league whose cup it is.
+             */
+            leagueName: string;
+            /**
+             * The championship year of the cup's Season.
+             */
+            seasonYear: number;
+            /**
+             * Which name the cup goes by, as the cup screens word it.
+             */
+            nameKind: 'SEASON' | 'CLUTCH' | 'MARGIN' | 'MAJORS' | 'GRAND_SLAM' | 'NAMED';
+            /**
+             * A NAMED cup's own name; null for every other name kind.
+             */
+            properName: string | null;
         } | null;
         /**
          * Why it was waived; set only while WAIVED.
@@ -37230,7 +37507,7 @@ export type ProviderSyncFindingResponse = {
         /**
          * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
          */
-        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'PERIOD_SCORES_DISAGREE';
+        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST';
         /**
          * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
          */
@@ -37314,6 +37591,28 @@ export type ProviderSyncFindingResponse = {
              * For a WEEK slot, its week; null otherwise.
              */
             weekNumber: number | null;
+        } | null;
+        /**
+         * Our own cup it is about: a crowned cup whose contest a Re-settle corrected, or a cup waiting on a contest that never went final; null for every other kind.
+         */
+        cup: {
+            id: string;
+            /**
+             * The name of the league whose cup it is.
+             */
+            leagueName: string;
+            /**
+             * The championship year of the cup's Season.
+             */
+            seasonYear: number;
+            /**
+             * Which name the cup goes by, as the cup screens word it.
+             */
+            nameKind: 'SEASON' | 'CLUTCH' | 'MARGIN' | 'MAJORS' | 'GRAND_SLAM' | 'NAMED';
+            /**
+             * A NAMED cup's own name; null for every other name kind.
+             */
+            properName: string | null;
         } | null;
         /**
          * Why it was waived; set only while WAIVED.
@@ -39566,6 +39865,10 @@ export type UpdateLeagueCupSettingsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    422: ErrorEnvelope;
 };
 
 export type UpdateLeagueCupSettingsError = UpdateLeagueCupSettingsErrors[keyof UpdateLeagueCupSettingsErrors];
@@ -41372,7 +41675,7 @@ export type SetContestCoverageErrors = {
      */
     409: ErrorEnvelope;
     /**
-     * SPORT_EVENT_NOT_RELEASED or SPORT_EVENT_FIELD_NOT_LOADED — an event contests cannot be built on yet. CONTEST_FIRST_GAME_STARTED or CONTEST_SQUARES_GAME_STARTED — its cutoff has passed: the event has started, or the squares game has kicked off. CONTEST_EVENTS_LEAGUE_MISMATCH — an event from another sport league. CONTEST_EVENTS_SEASON_MISMATCH — an event of another Season than the contest's, fixed at creation. CONTEST_COVERAGE_NO_LISTED_SLOT, CONTEST_COVERAGE_SLOT_NOT_CHOSEN or CONTEST_COVERAGE_SLOT_NOT_COVERABLE — the events and starting slot do not give the template a slot to cover, as at create. CONTEST_DRAW_SINGLE_EVENT, CONTEST_BRACKET_SINGLE_EVENT or CONTEST_SQUARES_SINGLE_EVENT — a one-event contest given more. CONTEST_TIER_FIELD_OUT_OF_RANGE — the rules do not fit the new event. CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED or CONTEST_EVENT_SPREAD_MISSING — a week that cannot be picked under the pick'em rules.
+     * SPORT_EVENT_NOT_RELEASED or SPORT_EVENT_FIELD_NOT_LOADED — an event contests cannot be built on yet. CONTEST_FIRST_GAME_STARTED or CONTEST_SQUARES_GAME_STARTED — its cutoff has passed: the event has started, or the squares game has kicked off. CONTEST_EVENTS_LEAGUE_MISMATCH — an event from another sport league. CONTEST_EVENTS_SEASON_MISMATCH — an event of another Season than the contest's, fixed at creation. CONTEST_COVERAGE_NO_LISTED_SLOT, CONTEST_COVERAGE_SLOT_NOT_CHOSEN or CONTEST_COVERAGE_SLOT_NOT_COVERABLE — the events and starting slot do not give the template a slot to cover, as at create. CONTEST_DRAW_SINGLE_EVENT, CONTEST_BRACKET_SINGLE_EVENT, CONTEST_SQUARES_SINGLE_EVENT or CONTEST_CLUTCH_CARD_SINGLE_EVENT — a one-event contest given more. CONTEST_TIER_FIELD_OUT_OF_RANGE — the rules do not fit the new event. CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED or CONTEST_EVENT_SPREAD_MISSING — a week that cannot be picked under the pick'em rules.
      */
     422: ErrorEnvelope;
 };
@@ -41934,55 +42237,6 @@ export type ListCupSeasonsResponses = {
 
 export type ListCupSeasonsResponse = ListCupSeasonsResponses[keyof ListCupSeasonsResponses];
 
-export type GetCupSquadPointsData = {
-    body?: never;
-    path: {
-        id: string;
-        squadId: string;
-    };
-    query: {
-        /**
-         * The cup's season, such as 2026.
-         */
-        seasonYear: number;
-        /**
-         * The cup's sports league.
-         */
-        sportLeagueId: string;
-    };
-    url: '/api/v1/leagues/{id}/cups/squads/{squadId}';
-};
-
-export type GetCupSquadPointsErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    400: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    404: ErrorEnvelope;
-};
-
-export type GetCupSquadPointsError = GetCupSquadPointsErrors[keyof GetCupSquadPointsErrors];
-
-export type GetCupSquadPointsResponses = {
-    /**
-     * One squad's cup points.
-     */
-    200: CupSquadPointsResponse;
-};
-
-export type GetCupSquadPointsResponse = GetCupSquadPointsResponses[keyof GetCupSquadPointsResponses];
-
 export type GetCupData = {
     body?: never;
     path: {
@@ -42059,17 +42313,18 @@ export type GetCupProjectionResponses = {
 
 export type GetCupProjectionResponse = GetCupProjectionResponses[keyof GetCupProjectionResponses];
 
-export type CrownCupData = {
+export type GetCupSquadPointsData = {
     body?: never;
     path: {
         id: string;
         cupId: string;
+        squadId: string;
     };
     query?: never;
-    url: '/api/v1/leagues/{id}/cups/{cupId}/crown';
+    url: '/api/v1/leagues/{id}/cups/{cupId}/squads/{squadId}';
 };
 
-export type CrownCupErrors = {
+export type GetCupSquadPointsErrors = {
     /**
      * Standard API error envelope.
      */
@@ -42082,22 +42337,18 @@ export type CrownCupErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    409: ErrorEnvelope;
 };
 
-export type CrownCupError = CrownCupErrors[keyof CrownCupErrors];
+export type GetCupSquadPointsError = GetCupSquadPointsErrors[keyof GetCupSquadPointsErrors];
 
-export type CrownCupResponses = {
+export type GetCupSquadPointsResponses = {
     /**
-     * One cup.
+     * One squad's cup points.
      */
-    200: CupResponse;
+    200: CupSquadPointsResponse;
 };
 
-export type CrownCupResponse = CrownCupResponses[keyof CrownCupResponses];
+export type GetCupSquadPointsResponse = GetCupSquadPointsResponses[keyof GetCupSquadPointsResponses];
 
 export type ListChampionshipYearsData = {
     body?: never;
@@ -42160,6 +42411,50 @@ export type GetChampionshipCalendarResponses = {
 };
 
 export type GetChampionshipCalendarResponse = GetChampionshipCalendarResponses[keyof GetChampionshipCalendarResponses];
+
+export type ListChampionshipProfilesData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query: {
+        /**
+         * The championship year the counts are for: the league's current year, as the championship calendar names it.
+         */
+        year: number;
+    };
+    url: '/api/v1/leagues/{id}/championship/profiles';
+};
+
+export type ListChampionshipProfilesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+};
+
+export type ListChampionshipProfilesError = ListChampionshipProfilesErrors[keyof ListChampionshipProfilesErrors];
+
+export type ListChampionshipProfilesResponses = {
+    /**
+     * The league's choices for its championship settings: the points profiles and championship profiles it can pick, with what each covers this year, and the bounds custom points must keep.
+     */
+    200: ChampionshipProfilesResponse;
+};
+
+export type ListChampionshipProfilesResponse = ListChampionshipProfilesResponses[keyof ListChampionshipProfilesResponses];
 
 export type GetChampionshipData = {
     body?: never;
@@ -45729,12 +46024,16 @@ export type GetEventPageData = {
          */
         sportUrlSegment: string;
         /**
-         * The page's stored URL segment within its sport, such as championship-weekend.
+         * The page's sport league, by its stored URL segment, such as nfl: the second segment of the page's web address (#2466).
+         */
+        sportLeagueUrlSegment: string;
+        /**
+         * The page's stored URL segment, unique site-wide, such as championship-weekend.
          */
         urlSegment: string;
     };
     query?: never;
-    url: '/api/v1/event-pages/{sportUrlSegment}/{urlSegment}';
+    url: '/api/v1/event-pages/{sportUrlSegment}/{sportLeagueUrlSegment}/{urlSegment}';
 };
 
 export type GetEventPageErrors = {
@@ -45754,6 +46053,40 @@ export type GetEventPageResponses = {
 };
 
 export type GetEventPageResponse = GetEventPageResponses[keyof GetEventPageResponses];
+
+export type GetEventPageAtSportAddressData = {
+    body?: never;
+    path: {
+        /**
+         * The page's sport, by the sport's stored URL segment, such as football: the first segment of the page's web address.
+         */
+        sportUrlSegment: string;
+        /**
+         * The page's stored URL segment, unique site-wide, such as championship-weekend.
+         */
+        urlSegment: string;
+    };
+    query?: never;
+    url: '/api/v1/event-pages/{sportUrlSegment}/{urlSegment}';
+};
+
+export type GetEventPageAtSportAddressErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+};
+
+export type GetEventPageAtSportAddressError = GetEventPageAtSportAddressErrors[keyof GetEventPageAtSportAddressErrors];
+
+export type GetEventPageAtSportAddressResponses = {
+    /**
+     * One event page.
+     */
+    200: EventPageResponse;
+};
+
+export type GetEventPageAtSportAddressResponse = GetEventPageAtSportAddressResponses[keyof GetEventPageAtSportAddressResponses];
 
 export type ListParticipantsData = {
     body?: never;

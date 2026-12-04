@@ -107,6 +107,7 @@ export type SharedEnums = {
   TimeFormat: Enums.TimeFormat;
   ColorScheme: Enums.ColorScheme;
   ValuationSource: Enums.ValuationSource;
+  TierSetKind: Enums.TierSetKind;
   FieldValueSetBy: Enums.FieldValueSetBy;
   GolfCategoryKey: Enums.GolfCategoryKey;
   GolfCutRuleType: Enums.GolfCutRuleType;
@@ -140,10 +141,13 @@ export type SharedEnums = {
   EmailSkipReason: Enums.EmailSkipReason;
   EmailSuppressionReason: Enums.EmailSuppressionReason;
   EventEmailDelivery: Enums.EventEmailDelivery;
-  CupPointsScale: Enums.CupPointsScale;
+  PointsProfileKind: Enums.PointsProfileKind;
+  ChampionshipCounting: Enums.ChampionshipCounting;
   CupContestCount: Enums.CupContestCount;
   ContestResultCount: Enums.ContestResultCount;
   CupStatus: Enums.CupStatus;
+  CupCoverage: Enums.CupCoverage;
+  CupName: Enums.CupName;
   CupTrophy: Enums.CupTrophy;
   DigestEventState: Enums.DigestEventState;
   SummaryTile: Enums.SummaryTile;
@@ -199,6 +203,15 @@ export type DisplayStringsModule = {
   readonly scoringProfile: ProfileDisplayStrings;
   /** A rating profile (#2028). */
   readonly ratingProfile: ProfileDisplayStrings;
+  /** A platform points profile (#2035); a league's own custom points have no code and no entry. */
+  readonly pointsProfile: ProfileDisplayStrings;
+  /** A championship profile (#2035): which finishes the championship counts. */
+  readonly championshipProfile: ProfileDisplayStrings;
+  /**
+   * A cup's name and its one line for members (#2036), by its definition's name kind. NAMED fills
+   * `{{name}}` from the definition's proper name, which stays untranslated data.
+   */
+  readonly cupName: { readonly [K in Enums.CupName]: ProfileDisplayEntry };
 };
 
 /** What a profile is called on screen and one line on what it does for a contest, by profile code. */
@@ -208,4 +221,4 @@ export type ProfileDisplayStrings = { readonly [code: string]: ProfileDisplayEnt
 export type ProfileDisplayEntry = { readonly name: string; readonly description: string; readonly help?: string };
 
 /** The module sections keyed by a platform profile's code. */
-export type ProfileDisplaySection = 'tierProfile' | 'pricingProfile' | 'scoringProfile' | 'ratingProfile';
+export type ProfileDisplaySection = 'tierProfile' | 'pricingProfile' | 'scoringProfile' | 'ratingProfile' | 'pointsProfile' | 'championshipProfile';

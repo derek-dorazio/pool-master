@@ -1,52 +1,84 @@
 import {
-  CupPointsScale,
-  cupFinishPoints,
-  cupPlacePoints,
+  CUSTOM_POINTS_MAX,
+  CUSTOM_POINTS_MAX_PLACES,
+  customPointsProblem,
+  pointsOf,
+  pointsProfilePreview,
   rankCupTallies,
   markSharedPlaces,
   squadContestFinishes,
 } from '@poolmaster/shared/domain';
+import { FIELD_BEATEN_PROFILE, STANDARD_PROFILE, TOP_TEN_PROFILE, customProfile, placesOf } from '../../support/points-profiles';
 
-const STANDARD = { scale: CupPointsScale.STANDARD, customPoints: [] };
-const TOP_TEN = { scale: CupPointsScale.TOP_TEN, customPoints: [] };
-const FIELD_BEATEN = { scale: CupPointsScale.FIELD_BEATEN, customPoints: [] };
-const CUSTOM = { scale: CupPointsScale.CUSTOM, customPoints: [50, 30, 10] };
+const CUSTOM = customProfile('custom', 'league', [50, 30, 10]);
 
-describe('cup points for one place (#841)', () => {
-  it('pays the STANDARD table 100 to 27 for 1st to 10th, 25 down by 2 to 7 for 11th to 20th, and 5 for every place after', () => {
-    const places = Array.from({ length: 22 }, (_, index) => cupPlacePoints(STANDARD, index + 1, 40));
-    expect(places).toEqual([100, 80, 65, 55, 48, 42, 37, 33, 30, 27, 25, 23, 21, 19, 17, 15, 13, 11, 9, 7, 5, 5]);
+/** Whole points a lone entry earns in each place, in a field of `field`. */
+function lonePlaces(profile: typeof STANDARD_PROFILE, places: number, field: number): number[] {
+  return Array.from({ length: places }, (_, index) => pointsOf(profile, { place: index + 1, tiedCount: 1, rankedEntryCount: field }) / 10);
+}
+
+describe('points for one place on each profile kind (#2035)', () => {
+  it('pays the Standard table 100 to 27 for 1st to 10th, 25 down by 2 to 7 for 11th to 20th, and its 5 after the table for every place after', () => {
+    expect(lonePlaces(STANDARD_PROFILE, 22, 40)).toEqual([100, 80, 65, 55, 48, 42, 37, 33, 30, 27, 25, 23, 21, 19, 17, 15, 13, 11, 9, 7, 5, 5]);
   });
 
-  it('pays the TOP_TEN table 25 to 1 and nothing after 10th', () => {
-    const places = Array.from({ length: 11 }, (_, index) => cupPlacePoints(TOP_TEN, index + 1, 40));
-    expect(places).toEqual([25, 18, 15, 12, 10, 8, 6, 4, 2, 1, 0]);
+  it('pays the Top ten table 25 to 1 and nothing after 10th', () => {
+    expect(lonePlaces(TOP_TEN_PROFILE, 11, 40)).toEqual([25, 18, 15, 12, 10, 8, 6, 4, 2, 1, 0]);
   });
 
-  it('pays FIELD_BEATEN one point per entry finished behind plus one, so last of eight scores 1', () => {
-    expect([1, 2, 8].map((place) => cupPlacePoints(FIELD_BEATEN, place, 8))).toEqual([8, 7, 1]);
+  it('pays Field beaten one point per entry finished behind plus one, so last of eight scores 1', () => {
+    expect([1, 2, 8].map((place) => pointsOf(FIELD_BEATEN_PROFILE, { place, tiedCount: 1, rankedEntryCount: 8 }) / 10)).toEqual([8, 7, 1]);
   });
 
-  it('pays a CUSTOM table its own list and nothing past its end', () => {
-    expect([1, 2, 3, 4].map((place) => cupPlacePoints(CUSTOM, place, 8))).toEqual([50, 30, 10, 0]);
+  it('pays a league\'s custom points its own places and nothing past its last', () => {
+    expect(lonePlaces(CUSTOM, 4, 8)).toEqual([50, 30, 10, 0]);
   });
 });
 
-describe('cup points for a finish, in tenths (#841)', () => {
+describe('points for a finish, in tenths (#2035)', () => {
   it('pays a lone 1st 100 points as 1000 tenths at x1', () => {
-    expect(cupFinishPoints(STANDARD, { place: 1, tiedCount: 1, rankedEntryCount: 10 })).toBe(1000);
+    expect(pointsOf(STANDARD_PROFILE, { place: 1, tiedCount: 1, rankedEntryCount: 10 })).toBe(1000);
   });
 
   it('splits 2nd and 3rd between two tied for 2nd: (80 + 65) / 2 = 72.5 each', () => {
-    expect(cupFinishPoints(STANDARD, { place: 2, tiedCount: 2, rankedEntryCount: 10 })).toBe(725);
+    expect(pointsOf(STANDARD_PROFILE, { place: 2, tiedCount: 2, rankedEntryCount: 10 })).toBe(725);
   });
 
   it('rounds a three-way split to the tenth: (80 + 65 + 55) / 3 = 66.7', () => {
-    expect(cupFinishPoints(STANDARD, { place: 2, tiedCount: 3, rankedEntryCount: 10 })).toBe(667);
+    expect(pointsOf(STANDARD_PROFILE, { place: 2, tiedCount: 3, rankedEntryCount: 10 })).toBe(667);
   });
 
-  it('splits FIELD_BEATEN points the same way: two tied for last of four share 2 and 1, 1.5 each', () => {
-    expect(cupFinishPoints(FIELD_BEATEN, { place: 3, tiedCount: 2, rankedEntryCount: 4 })).toBe(15);
+  it('splits Field beaten points the same way: two tied for last of four share 2 and 1, 1.5 each', () => {
+    expect(pointsOf(FIELD_BEATEN_PROFILE, { place: 3, tiedCount: 2, rankedEntryCount: 4 })).toBe(15);
+  });
+
+  it('splits a tie running past the table\'s end with the points after it: two tied for 20th on Standard share 7 and 5, 6 each', () => {
+    expect(pointsOf(STANDARD_PROFILE, { place: 20, tiedCount: 2, rankedEntryCount: 30 })).toBe(60);
+  });
+});
+
+describe('a points profile\'s settings preview (#2035)', () => {
+  it('shows the first ten places of a table, and Field beaten scored in a field of twelve', () => {
+    expect(pointsProfilePreview(TOP_TEN_PROFILE).map((row) => row.points)).toEqual([25, 18, 15, 12, 10, 8, 6, 4, 2, 1]);
+    expect(pointsProfilePreview(FIELD_BEATEN_PROFILE)).toEqual(placesOf([12, 11, 10, 9, 8, 7, 6, 5, 4, 3]));
+  });
+});
+
+describe('custom points a league can save (#2035)', () => {
+  it('accepts places 1st, 2nd, 3rd in any order, each no more than the one above', () => {
+    expect(customPointsProblem([{ place: 2, points: 30 }, { place: 1, points: 50 }, { place: 3, points: 30 }])).toBeNull();
+  });
+
+  it.each([
+    ['no places', []],
+    ['a missing place', [{ place: 1, points: 50 }, { place: 3, points: 10 }]],
+    ['a place earning more than the one above', [{ place: 1, points: 10 }, { place: 2, points: 20 }]],
+    ['points over the most', [{ place: 1, points: CUSTOM_POINTS_MAX + 1 }]],
+    ['points that are not whole', [{ place: 1, points: 2.5 }]],
+    ['negative points', [{ place: 1, points: -1 }]],
+    ['more places than allowed', placesOf(Array.from({ length: CUSTOM_POINTS_MAX_PLACES + 1 }, () => 1))],
+  ])('refuses %s', (_label, places) => {
+    expect(customPointsProblem(places)).not.toBeNull();
   });
 });
 

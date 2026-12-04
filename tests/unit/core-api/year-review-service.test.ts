@@ -26,10 +26,12 @@ import {
   YearReviewService,
 } from '../../../packages/core-api/src/modules/history/year-review-service';
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
+import { seasonCupDefinition } from '../../support/in-memory-cups';
 import { fakeLogger } from '../../support/fake-logger';
 import { InMemoryChampionship } from '../../support/in-memory-championship';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
+import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../../support/points-profiles';
 
 /** 2 January 2026, US Eastern: 2025 is over. */
 const NOW = new Date('2026-01-02T15:00:00.000Z');
@@ -74,12 +76,18 @@ function cup(sportLeagueName: string, status: CupStatus, squadCount: number): Cu
       leagueId: 'league',
       seasonYear: 2025,
       sportLeagueId: `sl-${sportLeagueName}`,
+      cupDefinitionId: seasonCupDefinition(`sl-${sportLeagueName}`).id,
       status,
       crownedAt: null,
-      crownedPointsTable: null,
+      crownedPointsProfileId: null,
       createdAt: NOW,
     },
+    definition: seasonCupDefinition(`sl-${sportLeagueName}`),
     sportLeagueName,
+    isShown: true,
+    isOver: status === CupStatus.CROWNED,
+    expectedCrowning: null,
+    isRecentlyCrowned: false,
     standings: Array.from({ length: squadCount }, () => ({}) as CupView['standings'][number]),
     contests: [],
   };
@@ -129,7 +137,7 @@ describe('YearReviewService', () => {
         logger,
       }),
       appBaseUrl: 'https://app.example.test/',
-      closedYears: { findClosedYears: async (leagueId) => (closed.get(leagueId) ?? []).map((championshipYear) => ({ championshipYear, closedAt: NOW })) },
+      closedYears: { findClosedYears: async (leagueId) => (closed.get(leagueId) ?? []).map((championshipYear) => ({ championshipYear, closedAt: NOW, platformPointsProfileId: STANDARD_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id })) },
       logger,
     });
   }
@@ -143,7 +151,6 @@ describe('YearReviewService', () => {
       place: 1,
       tiedCount: 1,
       rankedEntryCount: 4,
-      points: 100,
       settledAt: NOW,
     });
   }
@@ -217,7 +224,7 @@ describe('YearReviewService', () => {
     expect(email?.subject).toBe('Eagles\' 2025 in Office League');
     expect(email?.text).toContain('2025 Office League Cup: 2nd of 12, 612.5 points · Runner-up');
     expect(email?.text).toContain('1sts: 4\n2nds: 2\n3rds: 1\nTop 10s: 7\nContests played: 18');
-    expect(email?.text).toContain('2025 NFL Cup: 1st of 12, 240 points · Champion');
+    expect(email?.text).toContain('2025 NFL Season Cup: 1st of 12, 240 points · Champion');
     // A cup the squad has a 0-point row in is no place of its.
     expect(email?.text).not.toContain('PGA Tour');
     expect(email?.text).toContain('See your 2025: https://app.example.test/league/OFFICE24/team?year=2025');
@@ -277,7 +284,7 @@ describe('YearReviewService', () => {
     await service().send(league.id, 2025, sender.id);
 
     const text = sentTo(cupOnly.userId)?.text ?? '';
-    expect(text).toContain('2025 NFL Cup: 3rd of 4, 90 points');
+    expect(text).toContain('2025 NFL Season Cup: 3rd of 4, 90 points');
     expect(text).not.toContain('Office League Cup');
     expect(text).toContain('1sts: 0\n2nds: 0\n3rds: 0\nTop 10s: 0\nContests played: 0');
   });

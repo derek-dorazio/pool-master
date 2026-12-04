@@ -23,10 +23,8 @@ type LeagueFixture = Pick<
   | 'activeContestCount'
   | 'createdAt'
   | 'cupName'
-  | 'cupPointsScale'
-  | 'cupCustomPoints'
-  | 'cupCustomPointsMax'
-  | 'cupCustomPointsMaxPlaces'
+  | 'platformPointsProfileId'
+  | 'platformChampionshipProfileId'
   | 'hallOfLameVisible'
   | 'planEntitlements'
   | 'planRenewsAt'
@@ -132,10 +130,8 @@ const baseLeague: LeagueFixture = {
   activeContestCount: 1,
   createdAt: '2026-04-15T00:00:00.000Z',
   cupName: 'Big Dawgs Cup',
-  cupPointsScale: 'STANDARD',
-  cupCustomPoints: [],
-  cupCustomPointsMax: 1000,
-  cupCustomPointsMaxPlaces: 50,
+  platformPointsProfileId: 'a0000000-0000-4000-8000-000000000001',
+  platformChampionshipProfileId: 'b0000000-0000-4000-8000-000000000001',
   hallOfLameVisible: true,
   planEntitlements: buildPlanEntitlements(),
   planRenewsAt: '2027-04-24T00:00:00.000Z',

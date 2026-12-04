@@ -95,7 +95,8 @@ describe('The migration to tier and pricing profiles', () => {
         .map(({ code }) => `${section}.${code}`);
     };
 
-    expect(tiers.length).toBe(22);
+    // 23 with the Clutch Card stars (#2030).
+    expect(tiers.length).toBe(23);
     expect(pricing.length).toBe(3);
     expect([...unseeded('tierProfile', tiers), ...unseeded('pricingProfile', pricing)]).toEqual([]);
   });

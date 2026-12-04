@@ -4,22 +4,23 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
-import { EventPage, MovedPage } from './event-page';
+import { EventPage, EventPageAtSportAddress, MovedPage } from './event-page';
 import { championshipWeekendFixture } from './event-page-test-fixtures';
 
-const { authState, getEventPageMock, listEventPagesMock, listLeaguePlansMock, mockLogger } = vi.hoisted(() => {
+const { authState, getEventPageMock, getEventPageAtSportAddressMock, listEventPagesMock, listLeaguePlansMock, mockLogger } = vi.hoisted(() => {
   const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn(), child: vi.fn() };
   logger.child.mockImplementation(() => logger);
   return {
     authState: { isAuthenticated: false, isLoading: false, isRootAdmin: false, user: null },
     getEventPageMock: vi.fn(),
+    getEventPageAtSportAddressMock: vi.fn(),
     listEventPagesMock: vi.fn(),
     listLeaguePlansMock: vi.fn(),
     mockLogger: logger,
   };
 });
 
-bindApiMocks({ getEventPage: getEventPageMock, listEventPages: listEventPagesMock, listLeaguePlans: listLeaguePlansMock });
+bindApiMocks({ getEventPage: getEventPageMock, getEventPageAtSportAddress: getEventPageAtSportAddressMock, listEventPages: listEventPagesMock, listLeaguePlans: listLeaguePlansMock });
 
 vi.mock('@/features/auth/auth-context', () => ({ useAuth: () => authState }));
 
@@ -34,13 +35,14 @@ function LocationProbe() {
   return <p data-testid="location">{location.pathname}</p>;
 }
 
-function renderPage(entry = '/play/football/championship-weekend') {
+function renderPage(entry = '/play/football/nfl/championship-weekend') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[entry]}>
         <Routes>
-          <Route element={<EventPage />} path="/play/:sportUrlSegment/:urlSegment" />
+          <Route element={<EventPage />} path="/play/:sportUrlSegment/:sportLeagueUrlSegment/:urlSegment" />
+          <Route element={<EventPageAtSportAddress />} path="/play/:sportUrlSegment/:urlSegment" />
         </Routes>
         <LocationProbe />
       </MemoryRouter>
@@ -65,7 +67,7 @@ describe('Event page', () => {
     expect(await screen.findByTestId('event-page-name')).toHaveTextContent('Championship Weekend');
     expect(screen.getByTestId('event-page-hook')).toHaveTextContent('Four teams, two games, one Sunday.');
     expect(screen.getByTestId('event-page-when')).toHaveTextContent('Picks close at the first kickoff');
-    expect(getEventPageMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportUrlSegment: 'football', urlSegment: 'championship-weekend' } }));
+    expect(getEventPageMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' } }));
 
     expect(screen.getByTestId('event-page-offer-nfl-bracket-doubling')).toHaveTextContent('Bracket');
     expect(screen.getByTestId('event-page-offer-nfl-bracket-doubling-opens')).toHaveTextContent('Opens when the four teams are set');
@@ -104,7 +106,7 @@ describe('Event page', () => {
     listLeaguePlansMock.mockResolvedValue({ data: { plans: [], previewPeriodMonths: 6, previewPlan: 'PREMIUM', paymentsEnabled: false, expansionPrices: {} } });
     renderPage();
 
-    const start = '/start?sport=football&page=championship-weekend&template=';
+    const start = '/start?sport=football&league=nfl&page=championship-weekend&template=';
     expect(await screen.findByTestId('event-page-start')).toHaveAttribute('href', `${start}template-nfl-bracket-doubling`);
     expect(screen.getByTestId('event-page-offer-nfl-bracket-doubling-start')).toHaveTextContent('Start your league now');
     expect(screen.getByTestId('event-page-offer-nfl-squares-start')).toHaveAttribute('href', `${start}template-nfl-squares`);
@@ -114,7 +116,7 @@ describe('Event page', () => {
     const superBowl = championshipWeekendFixture({
       id: 'page-sb',
       urlSegment: 'super-bowl',
-      path: '/play/football/super-bowl',
+      path: '/play/football/nfl/super-bowl',
       offers: [championshipWeekendFixture().offers[0]].map((offer) => ({ ...offer, nextSlot: { ...offer.nextSlot, startDate: '2027-02-07T23:30:00.000Z' } })),
     });
     getEventPageMock.mockResolvedValue({ data: { eventPage: championshipWeekendFixture() } });
@@ -124,7 +126,7 @@ describe('Event page', () => {
 
     const nextUp = await screen.findByTestId('event-page-next-up');
     expect(nextUp).toHaveTextContent('Super bowl');
-    expect(screen.getByRole('link', { name: 'See ways to play' })).toHaveAttribute('href', '/play/football/super-bowl');
+    expect(screen.getByRole('link', { name: 'See ways to play' })).toHaveAttribute('href', '/play/football/nfl/super-bowl');
     expect(listEventPagesMock).toHaveBeenCalledWith(expect.objectContaining({ query: { sport: 'FOOTBALL', upcoming: 'true' } }));
   });
 
@@ -139,16 +141,47 @@ describe('Event page', () => {
   });
 
   it('sends a retired page with a successor to the successor\'s address', async () => {
-    const retired = championshipWeekendFixture({ id: 'page-old', urlSegment: 'conference-weekend', path: '/play/football/conference-weekend', isActive: false, offers: [], redirectTo: { sport: 'FOOTBALL', sportName: 'Football', sportUrlSegment: 'football', urlSegment: 'championship-weekend', path: '/play/football/championship-weekend' } });
+    const retired = championshipWeekendFixture({ id: 'page-old', urlSegment: 'conference-weekend', path: '/play/football/nfl/conference-weekend', isActive: false, offers: [], redirectTo: { sport: 'FOOTBALL', sportName: 'Football', sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend', path: '/play/football/nfl/championship-weekend' } });
     getEventPageMock.mockImplementation((options: { path?: { urlSegment?: string } }) => ({
       data: { eventPage: options.path?.urlSegment === 'conference-weekend' ? retired : championshipWeekendFixture() },
     }));
     listEventPagesMock.mockResolvedValue({ data: { eventPages: [] } });
     listLeaguePlansMock.mockResolvedValue({ data: { plans: [], previewPeriodMonths: 6, previewPlan: 'PREMIUM', paymentsEnabled: false, expansionPrices: {} } });
-    renderPage('/play/football/conference-weekend');
+    renderPage('/play/football/nfl/conference-weekend');
 
     expect(await screen.findByTestId('event-page-name')).toHaveTextContent('Championship Weekend');
-    expect(screen.getByTestId('location')).toHaveTextContent('/play/football/championship-weekend');
+    expect(screen.getByTestId('location')).toHaveTextContent('/play/football/nfl/championship-weekend');
+  });
+
+  it('moves an address from before the league was in it to the page\'s own path, asking for the page by its sport and page segments', async () => {
+    getEventPageAtSportAddressMock.mockResolvedValue({ data: { eventPage: championshipWeekendFixture() } });
+    getEventPageMock.mockResolvedValue({ data: { eventPage: championshipWeekendFixture() } });
+    listEventPagesMock.mockResolvedValue({ data: { eventPages: [] } });
+    listLeaguePlansMock.mockResolvedValue({ data: { plans: [], previewPeriodMonths: 6, previewPlan: 'PREMIUM', paymentsEnabled: false, expansionPrices: {} } });
+    renderPage('/play/football/championship-weekend');
+
+    expect(await screen.findByTestId('event-page-name')).toHaveTextContent('Championship Weekend');
+    expect(screen.getByTestId('location')).toHaveTextContent('/play/football/nfl/championship-weekend');
+    expect(getEventPageAtSportAddressMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportUrlSegment: 'football', urlSegment: 'championship-weekend' } }));
+  });
+
+  it('says an address from before the league was in it has moved when no page has it, or it could name none, without asking for that one', async () => {
+    getEventPageAtSportAddressMock.mockResolvedValue({ error: { error: { code: 'EVENT_PAGE_NOT_FOUND', message: 'There is no event page at that address.' } }, status: 404 });
+    const { unmount } = renderPage('/play/football/no-such-page');
+    expect(await screen.findByTestId('event-page-moved')).toBeInTheDocument();
+    unmount();
+
+    getEventPageAtSportAddressMock.mockClear();
+    renderPage('/play/American_Football/championship-weekend');
+    expect(screen.getByTestId('event-page-moved')).toBeInTheDocument();
+    expect(getEventPageAtSportAddressMock).not.toHaveBeenCalled();
+  });
+
+  it('shows the error state with a retry when an address from before the league was in it cannot be read', async () => {
+    getEventPageAtSportAddressMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down.' } }, status: 500 });
+    renderPage('/play/football/championship-weekend');
+
+    expect(await screen.findByTestId('event-page-error')).toBeInTheDocument();
   });
 
   it('says a retired page with no successor has moved, linking to How to Play', async () => {
@@ -161,12 +194,12 @@ describe('Event page', () => {
 
   it('says an address with no page has moved, whether the API has no page there or the address could name none, without asking for that one', async () => {
     getEventPageMock.mockResolvedValue({ error: { error: { code: 'EVENT_PAGE_NOT_FOUND', message: 'There is no event page at that address.' } }, status: 404 });
-    const { unmount } = renderPage('/play/football/no-such-page');
+    const { unmount } = renderPage('/play/football/nfl/no-such-page');
     expect(await screen.findByTestId('event-page-moved')).toBeInTheDocument();
     unmount();
 
     getEventPageMock.mockClear();
-    renderPage('/play/American_Football/championship-weekend');
+    renderPage('/play/American_Football/nfl/championship-weekend');
     expect(screen.getByTestId('event-page-moved')).toBeInTheDocument();
     expect(getEventPageMock).not.toHaveBeenCalled();
   });

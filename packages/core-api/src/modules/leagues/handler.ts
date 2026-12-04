@@ -454,7 +454,7 @@ export function createLeagueHandlers(
     const logger = request.contextLogger ?? request.log;
     logger.debug({
       action: 'leagueRoute.updateCupSettings.enter',
-      data: { leagueId: request.params.id, cupPointsScale: request.body.cupPointsScale },
+      data: { leagueId: request.params.id, platformPointsProfileId: request.body.platformPointsProfileId, hasCustomPoints: request.body.customPoints !== null },
     }, 'Handling update league cup settings request');
     try {
       const { features } = await planEntitlements.forLeague(request.params.id);

@@ -898,7 +898,7 @@ Required local pre-push commands:
    (find them by searching `tests/integration` for the changed names). Run them with
    `npm run test:integration -- <files>`. The full integration suite and
    the repository coverage floor (`coverage:floors:check`) are CI's gate: it runs the suite in
-   four shards, which takes about an hour end to end when run serially on one machine
+   shards, which takes about an hour end to end when run serially on one machine
    (`docs/CI-AND-QUALITY-GATES.md` *Repository coverage floor*). Run the whole suite locally
    only when the owner asks.
 7. `npm run test:coverage:poolmaster:unit`

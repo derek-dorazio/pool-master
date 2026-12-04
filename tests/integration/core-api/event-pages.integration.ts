@@ -42,7 +42,7 @@ describe('Seeded event pages', () => {
   it('seeds Championship Weekend with NFL Squares alone, primary, shown with the conference championships slot, since a bracket is picked from the first round', async () => {
     const pages = new PrismaEventPageRepository(getAppPrisma());
 
-    const page = await pages.findByUrlSegments('football', 'championship-weekend');
+    const page = await pages.findByUrlSegments({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' });
     const offers = await pages.findOffers([page?.id ?? '']);
     const definition = await getPrisma().sportLeagueCompetitionSlot.findUnique({ where: { id: page?.sportLeagueCompetitionSlotId ?? '' } });
 
@@ -51,7 +51,7 @@ describe('Seeded event pages', () => {
     expect(offers.map((offer) => [offer.template.templateKey, offer.isPrimary])).toEqual([['nfl-squares', true]]);
   });
 
-  it('gives every page a valid URL segment, a slot definition of its own sport\'s league and exactly one primary offer, and every offer an active template of the page\'s sport league', async () => {
+  it('gives every page a valid URL segment and exactly one primary offer, and every offer an active template of the page\'s sport league', async () => {
     const rows = await getPrisma().eventPage.findMany({
       include: { sportLeague: { include: { sport: true } }, offers: { include: { template: true } } },
     });
@@ -59,7 +59,6 @@ describe('Seeded event pages', () => {
     expect(rows.length).toBeGreaterThan(0);
     const problems = rows.flatMap((page) => [
       ...(isUrlSegment(page.urlSegment) ? [] : [`${page.urlSegment}: not a valid URL segment`]),
-      ...(page.sportLeague.sport.sport === page.sport ? [] : [`${page.urlSegment}: shows another sport's league`]),
       ...(page.offers.filter((offer) => offer.isPrimary).length === 1 ? [] : [`${page.urlSegment}: not exactly one primary offer`]),
       ...page.offers.flatMap((offer) => [
         ...(offer.template.active ? [] : [`${page.urlSegment}: ${offer.template.templateKey} is inactive`]),
@@ -72,8 +71,20 @@ describe('Seeded event pages', () => {
   it('refuses a URL segment that is not lower case words joined by single dashes', async () => {
     const prisma = getPrisma();
 
-    await expect(prisma.eventPage.create({ data: { sport: Sport.GOLF, urlSegment: 'The-Masters', displayOrder: 1, ...(await shownSlot()) } })).rejects.toThrow();
-    await expect(prisma.eventPage.create({ data: { sport: Sport.GOLF, urlSegment: 'the--masters', displayOrder: 1, ...(await shownSlot()) } })).rejects.toThrow();
+    await expect(prisma.eventPage.create({ data: { urlSegment: 'The-Masters', displayOrder: 1, ...(await shownSlot()) } })).rejects.toThrow();
+    await expect(prisma.eventPage.create({ data: { urlSegment: 'the--masters', displayOrder: 1, ...(await shownSlot()) } })).rejects.toThrow();
+  });
+
+  it('refuses a second page with a URL segment another page has, whatever its sport league, so no two pages share an address', async () => {
+    const prisma = getPrisma();
+    const golfSlot = await prisma.sportLeagueCompetitionSlot.findFirstOrThrow({
+      where: { sportLeague: { sport: { sport: Sport.GOLF } } },
+      select: { sportLeagueId: true, id: true },
+    });
+
+    await expect(prisma.eventPage.create({
+      data: { urlSegment: 'championship-weekend', displayOrder: 1, sportLeagueId: golfSlot.sportLeagueId, sportLeagueCompetitionSlotId: golfSlot.id },
+    })).rejects.toThrow();
   });
 });
 
@@ -81,16 +92,23 @@ describe('PrismaEventPageRepository page reads', () => {
   it('reads a retired page with the address it redirects to, and null for an address with no page', async () => {
     const prisma = getPrisma();
     const pages = new PrismaEventPageRepository(getAppPrisma());
-    const target = await prisma.eventPage.create({ data: { sport: Sport.GOLF, urlSegment: `target-${randomUUID()}`, displayOrder: 998, ...(await shownSlot()) } });
+    const target = await prisma.eventPage.create({ data: { urlSegment: `target-${randomUUID()}`, displayOrder: 998, ...(await shownSlot()) } });
     const retired = await prisma.eventPage.create({
-      data: { sport: Sport.GOLF, urlSegment: `retired-${randomUUID()}`, displayOrder: 999, isActive: false, redirectToPageId: target.id, ...(await shownSlot()) },
+      data: { urlSegment: `retired-${randomUUID()}`, displayOrder: 999, isActive: false, redirectToPageId: target.id, ...(await shownSlot()) },
     });
     try {
-      await expect(pages.findByUrlSegments('golf', retired.urlSegment)).resolves.toMatchObject({
+      await expect(pages.findByUrlSegments({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: retired.urlSegment })).resolves.toMatchObject({
         isActive: false,
-        redirectTo: { sport: Sport.GOLF, sportUrlSegment: 'golf', urlSegment: target.urlSegment },
+        redirectTo: { sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: target.urlSegment },
       });
-      await expect(pages.findByUrlSegments('golf', `missing-${randomUUID()}`)).resolves.toBeNull();
+      await expect(pages.findByUrlSegments({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: `missing-${randomUUID()}` })).resolves.toBeNull();
+      // A page's sport is its sport league's: the NFL's page is at no other sport's address.
+      await expect(pages.findByUrlSegments({ sportUrlSegment: 'golf', sportLeagueUrlSegment: 'nfl', urlSegment: retired.urlSegment })).resolves.toBeNull();
+      // Nor at another league's (#2466).
+      await expect(pages.findByUrlSegments({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'ncaaf', urlSegment: retired.urlSegment })).resolves.toBeNull();
+      // The address from before the league was in it finds the page by its unique segment.
+      await expect(pages.findByUrlSegments({ sportUrlSegment: 'football', sportLeagueUrlSegment: null, urlSegment: retired.urlSegment }))
+        .resolves.toMatchObject({ id: retired.id, sportLeagueUrlSegment: 'nfl' });
     } finally {
       await prisma.eventPage.delete({ where: { id: retired.id } });
       await prisma.eventPage.delete({ where: { id: target.id } });
@@ -126,7 +144,7 @@ describe('Event page offers', () => {
       },
     });
     const page = await prisma.eventPage.create({
-      data: { sport: Sport.GOLF, urlSegment: `scratch-${randomUUID()}`, displayOrder: 999, sportLeagueId: seeded.eventPage.sportLeagueId, sportLeagueCompetitionSlotId: seeded.eventPage.sportLeagueCompetitionSlotId },
+      data: { urlSegment: `scratch-${randomUUID()}`, displayOrder: 999, sportLeagueId: seeded.eventPage.sportLeagueId, sportLeagueCompetitionSlotId: seeded.eventPage.sportLeagueCompetitionSlotId },
     });
     const offer = (sortOrder: number, isPrimary: boolean) => prisma.eventPageOffer.create({
       data: { eventPageId: page.id, templateId: copy.id, sortOrder, isPrimary },
@@ -168,7 +186,7 @@ describe('Event page offers', () => {
     const template = await prisma.contestConfigTemplate.findFirstOrThrow({ where: { active: true, sportLeague: { sport: { sport: Sport.GOLF } } } });
     const definitionId = await keyedSlotDefinitionId(prisma, switchedOff.id, 'SCRATCH');
     const page = await prisma.eventPage.create({
-      data: { sport: Sport.GOLF, urlSegment: `switched-off-${randomUUID()}`, displayOrder: 999, sportLeagueId: switchedOff.id, sportLeagueCompetitionSlotId: definitionId },
+      data: { urlSegment: `switched-off-${randomUUID()}`, displayOrder: 999, sportLeagueId: switchedOff.id, sportLeagueCompetitionSlotId: definitionId },
     });
     try {
       await prisma.eventPageOffer.create({ data: { eventPageId: page.id, templateId: template.id, sortOrder: 1, isPrimary: true } });

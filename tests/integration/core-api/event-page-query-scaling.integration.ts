@@ -96,7 +96,7 @@ async function seedPage(offers: number, displayOrder: number, first = 0) {
   const sportLeagueCompetitionSlotId = await keyedSlotDefinitionId(prisma, sportLeagueId, `${SYNCED_SLOT_KEY_PREFIX}SCALING_${suffix}`.toUpperCase(), { squaresEligible: true });
   await putEventInSlot(prisma, event.id, sportLeagueCompetitionSlotId);
   const page = await prisma.eventPage.create({
-    data: { sport: Sport.FOOTBALL, urlSegment: `${URL_SEGMENT_PREFIX}-${suffix}`, displayOrder, sportLeagueId, sportLeagueCompetitionSlotId },
+    data: { urlSegment: `${URL_SEGMENT_PREFIX}-${suffix}`, displayOrder, sportLeagueId, sportLeagueCompetitionSlotId },
   });
   for (let sortOrder = 1; sortOrder <= offers; sortOrder += 1) {
     const { templateId } = kinds[(first + sortOrder - 1) % kinds.length];
@@ -117,6 +117,19 @@ describe('event pages cost the same statements for 2 offers as for 20', () => {
       call: (viewer) => get(`/api/v1/event-pages/?sport=${Sport.FOOTBALL}`, viewer),
       rowsShown: (response) => okBody(response, EventPageListResponseSchema).eventPages
         .filter((page) => page.urlSegment.startsWith(URL_SEGMENT_PREFIX) && page.offers.length === 1).length,
+    });
+  });
+
+  it('GET one event page at its full address, with its sport league: the same statements for 2 offers as for 20', async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/event-pages/{sportUrlSegment}/{sportLeagueUrlSegment}/{urlSegment}',
+      seed: async (offers) => {
+        const page = await seedPage(offers, 1000);
+        const { urlSegment: leagueSegment } = await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: page.sportLeagueId } });
+        return { page, leagueSegment, viewer: await createTestUser() };
+      },
+      call: ({ page, leagueSegment, viewer }) => get(`/api/v1/event-pages/football/${leagueSegment}/${page.urlSegment}`, viewer),
+      rowsShown: (response) => okBody(response, EventPageResponseSchema).eventPage.offers.length,
     });
   });
 

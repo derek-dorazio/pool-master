@@ -4,7 +4,7 @@ import { buildLeagueChampionshipsPath, buildLeagueCupSquadPath } from '@/feature
 import { Button, ErrorState, LoadingState, MetricGrid, MetricTile, SectionBody, SectionCard, SectionRow, SectionRows, useDisplayPreferences } from '@/features/shared/ui';
 import { ChampionshipContestList } from './championship-contest-list';
 import { ChampionshipStandingsGrid } from './championship-standings-grid';
-import { describeContestResultFilter, historyCupsOnShow, type ContestResultFilter } from './championship-view';
+import { describeContestResultFilter, type ContestResultFilter } from './championship-view';
 import { describeMovement } from './cup-view';
 import { SQUAD_MEDAL_TILES, describeSquadChampionship, describeSquadCup } from './squad-year-view';
 import { useChampionshipContestsQuery, useSquadYearQuery } from './use-championship-query';
@@ -35,7 +35,7 @@ export function SquadYearSection({
   const filter = useMemo<ContestResultFilter>(() => ({ squadId: squad.id, place }), [squad.id, place]);
   const contestsQuery = useChampionshipContestsQuery(leagueId, year, filter);
   const championship = squadYearQuery.data?.championship ?? null;
-  const cups = historyCupsOnShow(squadYearQuery.data?.cups ?? []);
+  const cups = squadYearQuery.data?.cups ?? [];
   const isOver = squadYearQuery.data?.isOver ?? false;
 
   return (
@@ -70,6 +70,8 @@ export function SquadYearSection({
                   filter={filter}
                   focusSquadId={mySquadId}
                   onFilter={(next) => setPlace(next.place)}
+                  // The API sends one count per place of the finish matrix.
+                  places={championship.standing.finishes.length}
                   rows={[championship.standing]}
                   searchable={false}
                 />
@@ -86,7 +88,7 @@ export function SquadYearSection({
                     key={cup.cupId}
                     name={cup.name}
                     testId={`squad-year-cup-${cup.cupId}`}
-                    to={buildLeagueCupSquadPath(leagueCode, year, cup.sportLeagueId, squad.id)}
+                    to={buildLeagueCupSquadPath(leagueCode, year, cup.cupId, squad.id)}
                   />
                 ))}
               </SectionRows>

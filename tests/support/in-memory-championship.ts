@@ -5,6 +5,7 @@
  */
 import type { ChampionshipRepository, ClosedChampionshipYear, FinalContest, FinalContestFilter, TrophyContest } from '@poolmaster/shared/db';
 import { ContestType, TemplateCoverageMode, type ContestSquadFinish, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
+import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from './points-profiles';
 
 export class InMemoryChampionship implements ChampionshipRepository {
   readonly finishes: SettledContestSquadFinish[] = [];
@@ -18,6 +19,10 @@ export class InMemoryChampionship implements ChampionshipRepository {
   readonly unfinishedContests = new Map<number, number>();
   /** The league's closed championship years (#2021), each closed at the start of the next calendar year. */
   readonly closedYears = new Set<number>();
+  /** The profiles a closed year froze (#2035), by year; a year not listed froze Standard and All contests. */
+  readonly closedYearProfiles = new Map<number, { platformPointsProfileId: string; platformChampionshipProfileId: string }>();
+  /** The contests that count in a sports league cup (#2035), for a championship on Cup contests. */
+  readonly cupContestIds = new Set<string>();
   readonly finalContests: Array<{ leagueId: string; contest: FinalContest }> = [];
   readonly trophyContests: Array<{ leagueId: string; contest: TrophyContest }> = [];
   /** Every entry in the final contests, by its squad: who entered each one. */
@@ -65,7 +70,15 @@ export class InMemoryChampionship implements ChampionshipRepository {
   /** The closed years, as the closed-years port answers: a test's fake holds one league's. */
   async findClosedYears(): Promise<ClosedChampionshipYear[]> {
     return [...this.closedYears].sort((left, right) => right - left)
-      .map((championshipYear) => ({ championshipYear, closedAt: new Date(Date.UTC(championshipYear + 1, 0, 1)) }));
+      .map((championshipYear) => ({
+        championshipYear,
+        closedAt: new Date(Date.UTC(championshipYear + 1, 0, 1)),
+        ...(this.closedYearProfiles.get(championshipYear) ?? { platformPointsProfileId: STANDARD_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id }),
+      }));
+  }
+
+  async findCupContestIds(): Promise<Set<string>> {
+    return new Set(this.cupContestIds);
   }
 
   async countUnfinishedContestsByYear(): Promise<ReadonlyMap<number, number>> {

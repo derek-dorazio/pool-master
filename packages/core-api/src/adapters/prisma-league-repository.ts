@@ -184,22 +184,7 @@ export class PrismaLeagueRepository implements LeagueRepository {
   }
 
   async update(id: string, updates: LeagueUpdates): Promise<League> {
-    const row = await forgettingReads(ReadMemoKey.league, () => this.prisma.league.update({
-      where: { id },
-      data: {
-        ...(updates.name !== undefined && { name: updates.name }),
-        ...(updates.description !== undefined && { description: updates.description }),
-        ...(updates.isActive !== undefined && { isActive: updates.isActive }),
-        ...(updates.iconKey !== undefined && { iconKey: updates.iconKey }),
-        ...(updates.cupName !== undefined && { cupName: updates.cupName }),
-        ...(updates.cupPointsScale !== undefined && { cupPointsScale: updates.cupPointsScale }),
-        ...(updates.cupCustomPoints !== undefined && { cupCustomPoints: updates.cupCustomPoints }),
-        ...(updates.hallOfLameVisible !== undefined && { hallOfLameVisible: updates.hallOfLameVisible }),
-        ...(updates.mutedSportLeagueIds !== undefined && { mutedSportLeagueIds: updates.mutedSportLeagueIds }),
-        ...(updates.eventEmailDelivery !== undefined && { eventEmailDelivery: updates.eventEmailDelivery }),
-      },
-    }));
-    return mapToLeague(row);
+    return forgettingReads(ReadMemoKey.league, () => updateLeagueRow(this.prisma, id, updates));
   }
 
 }
@@ -213,8 +198,8 @@ function mapToLeague(row: PrismaLeague): League {
     isActive: row.isActive,
     iconKey: row.iconKey,
     cupName: row.cupName,
-    cupPointsScale: row.cupPointsScale,
-    cupCustomPoints: row.cupCustomPoints,
+    platformPointsProfileId: row.platformPointsProfileId,
+    platformChampionshipProfileId: row.platformChampionshipProfileId,
     hallOfLameVisible: row.hallOfLameVisible,
     plan: row.plan,
     planRenewsAt: row.planRenewsAt,
@@ -237,6 +222,26 @@ function leagueSearchWhere(filters: LeagueSearchFilters): Prisma.LeagueWhereInpu
 type NewLeague = Parameters<LeagueRepository['create']>[0];
 
 /** Writes a new league, on the client or inside a transaction (#2405: league creation's own). */
+/** A league row's update, on the client given: the repository's, or a transaction's (#2035). */
+export async function updateLeagueRow(client: PrismaClient | Prisma.TransactionClient, id: string, updates: LeagueUpdates): Promise<League> {
+const row = await client.league.update({
+    where: { id },
+    data: {
+      ...(updates.name !== undefined && { name: updates.name }),
+      ...(updates.description !== undefined && { description: updates.description }),
+      ...(updates.isActive !== undefined && { isActive: updates.isActive }),
+      ...(updates.iconKey !== undefined && { iconKey: updates.iconKey }),
+      ...(updates.cupName !== undefined && { cupName: updates.cupName }),
+      ...(updates.platformPointsProfileId !== undefined && { platformPointsProfileId: updates.platformPointsProfileId }),
+      ...(updates.platformChampionshipProfileId !== undefined && { platformChampionshipProfileId: updates.platformChampionshipProfileId }),
+      ...(updates.hallOfLameVisible !== undefined && { hallOfLameVisible: updates.hallOfLameVisible }),
+      ...(updates.mutedSportLeagueIds !== undefined && { mutedSportLeagueIds: updates.mutedSportLeagueIds }),
+      ...(updates.eventEmailDelivery !== undefined && { eventEmailDelivery: updates.eventEmailDelivery }),
+    },
+});
+return mapToLeague(row);
+}
+
 export async function createLeagueRow(client: PrismaClient | Prisma.TransactionClient, league: NewLeague): Promise<League> {
   const row = await client.league.create({
     data: {

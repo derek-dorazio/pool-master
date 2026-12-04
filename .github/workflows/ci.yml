@@ -264,7 +264,7 @@ jobs:
 
       # #2103 -- the per-file floors in scripts/coverage-floors-merged.json judge the unit and
       # integration runs together, so service-integration-tests downloads this report and merges
-      # it with the four shards'.
+      # it with the six shards'.
       - name: Upload service unit coverage
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
@@ -280,16 +280,17 @@ jobs:
   # `jest --shard` splits by test file; every file must pass alone in either shard, which is
   # the isolation rules/testing-rules.md §9A already requires. `service-integration-tests`
   # below is the single verdict for branch protection and the deploy chain.
-  # 25 minutes since #2430: shard 4 had reached the old 20-minute limit with every suite
-  # passed; rebalancing into a fifth shard is #2441.
+  # Six since #2441, split by recorded file duration (tests/support/duration-sequencer.cjs),
+  # not by Jest's path hash: four hash shards ran 22/22/14/17 min of tests on 2026-12-03, and
+  # balanced six run about 12 each. The weekly CI timing check refreshes the durations.
   service-integration-test-shards:
-    name: service-integration-tests (${{ matrix.shard }}/4)
+    name: service-integration-tests (${{ matrix.shard }}/6)
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     needs: [all-contract-gates, changes]
     # `!cancelled()` is load-bearing, not decoration (#350). A job whose `needs:` did not
     # succeed is skipped by default unless its `if` uses a status function, and `changes`
@@ -338,10 +339,10 @@ jobs:
       # #1483 -- each shard collects Babel coverage (Jest's default provider; V8 slowed this suite
       # enough to time tests out, docs/CI-AND-QUALITY-GATES.md) and uploads its raw report. A
       # shard's own numbers mean nothing per file: it measures every source file but runs a
-      # quarter of the tests. `service-integration-tests` merges the four and checks the floors.
+      # sixth of the tests. `service-integration-tests` merges the six and checks the floors.
       - name: Run service integration tests with coverage
         run: >-
-          npm run test:integration -- --shard=${{ matrix.shard }}/4
+          npm run test:integration -- --shard=$(( ${{ strategy.job-index }} + 1 ))/${{ strategy.job-total }}
           --coverage --coverageDirectory=coverage/service-integration
           --coverageReporters=json --coverageReporters=text-summary
 
@@ -358,7 +359,7 @@ jobs:
   # passing, exactly as the unsharded job did: on a PR with no service change, and when
   # all-contract-gates fails (that required check is already red, so nothing slips through).
   #
-  # #1483 -- it also merges the four shards' coverage and fails when any file under a floor in
+  # #1483 -- it also merges the six shards' coverage and fails when any file under a floor in
   # scripts/coverage-floors.json (repositories: 90% lines, 80% branches) falls short. Only the
   # merged report has true per-file numbers, which is why the check lives here and not in Jest's
   # coverageThreshold.
@@ -390,10 +391,7 @@ jobs:
       - name: Merge shard coverage
         run: >-
           node scripts/merge-service-coverage.mjs --out coverage/service-integration-merged
-          coverage/shards/coverage-service-integration-shard-1/coverage-final.json
-          coverage/shards/coverage-service-integration-shard-2/coverage-final.json
-          coverage/shards/coverage-service-integration-shard-3/coverage-final.json
-          coverage/shards/coverage-service-integration-shard-4/coverage-final.json
+          coverage/shards/coverage-service-integration-shard-*/coverage-final.json
 
       - name: Check per-file coverage floors
         run: node scripts/check-coverage-floors.mjs coverage/service-integration-merged/coverage-final.json
@@ -487,6 +485,8 @@ jobs:
   # Three since 2026-11-12: with two, Jest's path-hash split put the two slowest files
   # (prediction-scenarios, sport-selection-scenarios) in shard 1, at 9.5 min of tests against
   # 5.6 for shard 2. With three they land apart, and the slowest shard ties integration.
+  # Since #2441 the shards split by recorded file duration, like integration's, so the two
+  # heavy files never share a shard: about 7 min of tests each instead of 4 / 7 / 12.
   service-functional-api-test-shards:
     name: service-functional-api-tests (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
@@ -541,7 +541,7 @@ jobs:
         run: npx prisma migrate deploy --schema=packages/core-api/prisma/schema.prisma
 
       - name: Run service functional API tests
-        run: npm run test:service:functional-api -- --shard=${{ matrix.shard }}/3
+        run: npm run test:service:functional-api -- --shard=$(( ${{ strategy.job-index }} + 1 ))/${{ strategy.job-total }}
 
   # The required check and deploy-publish-images' dependency keep this name, as with
   # service-integration-tests above.
@@ -1854,5 +1854,5 @@ jobs:
         run: |
           node scripts/ci-failure-report.mjs \
             --title "CI is failing on main" \
-            --jobs "changes,all-contract-gates,service-lint-typecheck,service-unit-tests,service-integration-tests (1/4),service-integration-tests (2/4),service-integration-tests (3/4),service-integration-tests (4/4),service-integration-tests,service-functional-api-tests (1/3),service-functional-api-tests (2/3),service-functional-api-tests (3/3),service-functional-api-tests,service-build,service-image-smoke,service-mock-provider-build,poolmaster-unit-tests,poolmaster-build,poolmaster-browser-e2e-local" \
+            --jobs "changes,all-contract-gates,service-lint-typecheck,service-unit-tests,service-integration-tests (1/6),service-integration-tests (2/6),service-integration-tests (3/6),service-integration-tests (4/6),service-integration-tests (5/6),service-integration-tests (6/6),service-integration-tests,service-functional-api-tests (1/3),service-functional-api-tests (2/3),service-functional-api-tests (3/3),service-functional-api-tests,service-build,service-image-smoke,service-mock-provider-build,poolmaster-unit-tests,poolmaster-build,poolmaster-browser-e2e-local" \
             --managed-note "This issue is managed by the \`main-ci-health-issue\` CI job: it is commented on, with log excerpts, for every further failed build on main and closed automatically by the next green one."

@@ -19,7 +19,6 @@ function finish(squadId: string, place: number, overrides: Partial<SettledContes
     place,
     tiedCount: 1,
     rankedEntryCount: 10,
-    points: 100,
     settledAt: new Date(Date.UTC(2025, 0, 1) + settled * 60_000),
     ...overrides,
   };

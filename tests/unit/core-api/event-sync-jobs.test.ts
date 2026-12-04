@@ -268,7 +268,7 @@ describe('the tick\'s and a webhook\'s event sync jobs (#2009)', () => {
   });
 
   it('syncs a game league\'s event by where it is in its provider\'s schedule, read when the job runs (#2182)', async () => {
-    const feedScope = { providerLeagueCode: 'nfl', providerSeasonId: '2026', slotPlaces: [{ seasonSlotId: 'slot-REG:12', place: reg(12) }], seasonTypes: [ProviderSeasonType.REGULAR_SEASON], eventGrouping: EventGrouping.EVENT_PER_SLOT };
+    const feedScope = { providerLeagueCode: 'nfl', providerSeasonId: '2026', slotPlaces: [{ seasonSlotId: 'slot-REG:12', place: reg(12) }], seasonTypes: [ProviderSeasonType.REGULAR_SEASON], eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null };
     const { runEventSync, eventSyncJobs } = setup({ feedScope });
 
     await eventSyncJobs.run(ProviderSyncKind.SCORES, { sportEventId: EVENT_ID }, { jobId: 'job-8', attempt: 1, trigger: JobTrigger.SCHEDULE });

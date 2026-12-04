@@ -149,7 +149,7 @@ async function awaitJobs(what: string, where: JobWhere): Promise<void> {
 /**
  * Waits until the jobs an event's write queued for its contests have run: taking them live when it
  * starts (#1952), settling them when a slot of it finishes (18.A), or a decided game's squares contests, and choosing
- * each slot's tiebreaker game after its games change (#2048). The server runs these after the write answers, and the scenarios read the contests
+ * each slot's tiebreaker game after its games change (#2048), then crowning the cups they finish and closing their years (#2036). The server runs these after the write answers, and the scenarios read the contests
  * next, as a member would once the jobs are done.
  */
 async function awaitEventContestJobs(sportEventId: string, since: Date): Promise<void> {
@@ -160,6 +160,9 @@ async function awaitEventContestJobs(sportEventId: string, since: Date): Promise
   });
   // A finished slot's job queues one settle job per contest covering it (18.A), which names no event.
   await awaitJobs(`Event ${sportEventId}'s contest settle jobs`, { type: 'SETTLE_CONTEST', createdAt: { gte: since } });
+  // A contest gone final or a slot finished can crown its cups (#2036), and a crowned cup can close its year.
+  await awaitJobs(`Event ${sportEventId}'s cup crowning jobs`, { type: 'CROWN_DUE_CUPS', createdAt: { gte: since } });
+  await awaitJobs(`Event ${sportEventId}'s championship year jobs`, { type: 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR', createdAt: { gte: since } });
 }
 
 /**

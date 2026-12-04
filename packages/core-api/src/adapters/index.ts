@@ -8,6 +8,7 @@ export { PrismaSquadOwnerInvitationRepository } from './prisma-squad-owner-invit
 export { PrismaInvitationEmailTransaction } from './prisma-invitation-email-transaction';
 export { PrismaMembershipTransaction } from './prisma-membership-transaction';
 export { PrismaLeagueJoinTransaction } from './prisma-league-join-transaction';
+export { PrismaLeagueCupSettingsTransaction } from './prisma-league-cup-settings-transaction';
 export { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, PrismaContestRepository, coversEventWhere, inPlayOrder } from './prisma-contest-repository';
 export { PrismaParticipantRepository } from './prisma-participant-repository';
 export { PrismaParticipantProviderMappingRepository } from './prisma-participant-provider-mapping-repository';
@@ -46,8 +47,10 @@ export { lockMemberRow } from './member-row-lock';
 export { PrismaSquaresRepository } from './prisma-squares-repository';
 export { PrismaCupRepository } from './prisma-cup-repository';
 export { PrismaPlatformPricingProfileRepository, PrismaPlatformTierProfileRepository } from './prisma-profile-repositories';
+export { PrismaChampionshipProfileRepository, PrismaPointsProfileRepository } from './prisma-points-profile-repositories';
 export { PrismaPlatformRatingProfileRepository } from './prisma-platform-rating-profile-repository';
 export { PrismaPlayerRatingRepository } from './prisma-player-rating-repository';
+export { PrismaPlayerTierSetRepository } from './prisma-player-tier-set-repository';
 export { PrismaPlatformScoringProfileRepository } from './prisma-platform-scoring-profile-repository';
 export { PrismaChampionshipRepository } from './prisma-championship-repository';
 export { PrismaEventPageRepository } from './prisma-event-page-repository';

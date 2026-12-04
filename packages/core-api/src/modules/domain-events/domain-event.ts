@@ -113,13 +113,15 @@ export const DomainEventType = {
    * changed. Said by `SlotResettleService` with the contest's `resettledAt`.
    */
   CONTEST_RESULTS_CORRECTED: 'CONTEST_RESULTS_CORRECTED',
+  /** A cup was crowned (#2036), by the crowning job's guarded write: its league's year may close now. */
+  CUP_CROWNED: 'CUP_CROWNED',
 } as const;
 export type DomainEventType = (typeof DomainEventType)[keyof typeof DomainEventType];
 
 export interface SportEventStatusChanged {
   type: typeof DomainEventType.SPORT_EVENT_STATUS_CHANGED;
   /** The event as it stood before the change, so no handler reads it again. */
-  sportEvent: Pick<SportEvent, 'id' | 'startDate'>;
+  sportEvent: Pick<SportEvent, 'id' | 'sportLeagueId' | 'startDate'>;
   from: SportEventStatus;
   to: SportEventStatus;
 }
@@ -329,6 +331,11 @@ export interface PlayerRatingsWritten {
    * league: its box scores are read again from that provider (#2029). Null when nothing is missing.
    */
   missingHistoryProviderCode: ProviderCode | null;
+  /**
+   * The Season slot the ratings are as of (#2028): the league's latest completed slot, or null for
+   * none. The slot right after it is due its player set from them (#2030).
+   */
+  asOfSeasonSlotId: string | null;
 }
 
 /** A Re-settle settled one contest again (18.B). */
@@ -341,7 +348,15 @@ export interface ContestResultsCorrected {
   resettleJobId: string;
 }
 
-export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | SeasonCompetitionStatusChanged | SeasonPhaseStatusChanged | SeasonSlotsRescheduled | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected;
+export interface CupCrowned {
+  type: typeof DomainEventType.CUP_CROWNED;
+  cupId: string;
+  leagueId: string;
+  /** The championship year of the cup's Season. */
+  championshipYear: number;
+}
+
+export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | SeasonCompetitionStatusChanged | SeasonPhaseStatusChanged | SeasonSlotsRescheduled | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | CupCrowned;
 
 /** The member of `DomainEvent` whose type is `T`. */
 export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { type: T }>;

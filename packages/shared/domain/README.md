@@ -50,8 +50,9 @@ are covered by the `sports/` row, not one row each.
 | A participant's current round | `latest-participant-round.ts` | `latestParticipantRound` |
 | Each round's progress | `round-progress.ts` | `roundProgressOf` |
 | The order a field is tiered or priced in | `field-ordering.ts` | `orderField` |
-| Tier profiles and placing a field in tiers | `tier-profiles.ts` | `placeInTiers`, `placeInRanges` |
-| Which contest types read tiers and which slot's tier set | `tier-sets.ts` | `contestTierSetSlot`, `isTierSetEditable` |
+| Tier profiles and placing a field in tiers | `tier-profiles.ts` | `placeByLayout` (the one choice of `placeInTiers` or `placeInRanges`), for team and player sets alike |
+| Which contest types read tiers and which slot's tier set | `tier-sets.ts` | `contestTierSetSlot`, `isTierSetEditable`, `tierSetContestTypes` (which kind of set, FIELD or PLAYER, a contest type picks from) |
+| Which slots hold a player tier set and when each falls due | `tier-sets.ts` | `choosePlayerSetSlots`, `duePlayerSetSlots` |
 | Budget prices on the curve | `budget-pricing.ts` | `priceFieldOnBudgetCurve` |
 | A tiered contest's roster size | `tiered-roster.ts` | `getTieredRosterSize` |
 | Which contest types pick players | `player-picks.ts` | `PLAYER_PICK_CONTEST_TYPES` |
@@ -66,7 +67,8 @@ are covered by the `sports/` row, not one row each.
 | The current covered slot | `current-covered-slot.ts` | `currentCoveredSlot` |
 | Contests on one event (root admin) | `sport-event-contests.ts` | |
 | Squares grid, scoring moments, winners and score lines | `squares.ts` | `squaresScoringMoments`, `squaresWinners`, `squaresScoreLines` |
-| Cup and championship points | `cup-points.ts` | `cupFinishPoints`, `rankCupTallies` |
+| Cup and championship points: a finish's points on a points profile, a profile's preview, and whether custom points are a points table | `cup-points.ts` | `pointsOf`, `pointsProfilePreview`, `customPointsProblem`, `rankCupTallies`; the profile in force is `ChampionshipService.scoringOf` (#2035) |
+| Whether a contest counts in a cup: its setup counts in cups, the cup's definition lists its contest type and covers every slot it covers; and whether a cup was crowned in the last week | `cup-counting.ts` | `contestCountsInCup`, `isCupRecentlyCrowned` (#2036); the cups a contest counts in are `CupService.cupsCountingContest` |
 | Whether a place is shared (`tied`), on a ranked tally or on any board's rows | `cup-points.ts` | `markSharedPlaces`, over every placed row (`rankTallies` marks through it); screens and emails read `tied`, never a "T" in the display position (#2022) |
 | The league championship tally | `championship.ts` | `tallyChampionship` |
 | Medals (1sts, 2nds, 3rds, top tens) over any finishes | `championship.ts` | `medalsOf`; the tally, the squad page and the year review all read it (#2022) |
@@ -110,8 +112,9 @@ A fact the database stores is written by one service; every other caller goes th
 | Box score lines | `GamePlayerStatWriter` (`ingestion/stats/game-player-stat-writer.ts`) |
 | Player game scores | `GamePlayerScoreService` (`player-scores/game-player-score-service.ts`) |
 | Player ratings | `PlayerRatingService` (`player-ratings/player-rating-service.ts`) |
+| Player tier sets (a slot's PLAYER set: the players of the teams still in, by rating, laid out by the league's `playerPlatformTierProfileId`) | `PlayerTierSetService` (`events/player-tier-set-service.ts`), run by the BUILD_PLAYER_TIER_SETS job; written only through `PrismaPlayerTierSetRepository` |
 | Tiers and prices of a field | `SportEventTierService` (`events/sport-event-tier-service.ts`) (called by the field sync through `SyncedFieldValuationService`, `events/synced-field-valuation.ts`) |
 | Sync findings | `ProviderSyncFindingService` (`ingestion/findings/provider-sync-finding-service.ts`) |
 | Contest standings and settlement | `ContestSettlementService` (`contests/contest-settlement-service.ts`) |
-| Cups and the championship | `CupService` (`cups/service.ts`), `ChampionshipService` (`championship/service.ts`), `ChampionshipYearCloseService` (`championship/year-close-service.ts`) |
+| Cups and the championship | `CupService` (`cups/service.ts`: whether a cup is shown, over or due, `crowningOf`, and what holds a finished cup, `crowningHoldOf`), `contestCountsInCup` (`cup-counting.ts`: whether a contest counts in a cup), `CupCrowningService` (`cups/cup-crowning-service.ts`: crowning), `ChampionshipService` (`championship/service.ts`), `ChampionshipYearCloseService` (`championship/year-close-service.ts`) |
 | What a league's plan allows | `PlanEntitlementsService` (`plans/plan-entitlements-service.ts`) |

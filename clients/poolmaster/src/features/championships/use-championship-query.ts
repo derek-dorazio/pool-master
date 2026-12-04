@@ -6,13 +6,16 @@ import {
   getSquadHistory,
   getSquadYear,
   getYearReview,
+  listChampionshipProfiles,
   listChampionshipYears,
   listContestResults,
   listPerpetualTrophies,
   listRecords,
   type ChampionshipCalendarResponse,
   type ChampionshipDto,
+  type ChampionshipProfilesResponse,
   type ChampionshipYearDto,
+  type LeagueDto,
   type ContestResultSummaryDto,
   type HistorySummaryDto,
   type PerpetualTrophyDto,
@@ -24,6 +27,7 @@ import {
 import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 import type { ContestResultFilter } from './championship-view';
+import { championshipProfileWords, pointsProfileWords, profileById } from './cup-settings-view';
 
 /**
  * The league's championship calendar (#2021): its years open and closed, the year it is in now and
@@ -43,6 +47,29 @@ export function useChampionshipCalendarQuery(leagueId: string) {
       return response.data;
     },
     enabled: Boolean(leagueId),
+    retry: false,
+  });
+}
+
+/**
+ * What the league's championship settings pick from (#2035): its points profiles with their
+ * previews, each championship profile with the contests it counts in `year`, and the custom
+ * points bounds. Waits for the year, which the calendar names.
+ */
+export function useChampionshipProfilesQuery(leagueId: string, year: number | null) {
+  return useQuery({
+    queryKey: QueryKeys.championship.profiles(leagueId, year),
+    queryFn: leagueId && year !== null
+      ? async (): Promise<ChampionshipProfilesResponse> => {
+          const response = await listChampionshipProfiles({ path: { id: leagueId }, query: { year } });
+
+          if (!response.data?.pointsProfiles) {
+            throwApiError(response.error, 'Championship profiles response is missing data.');
+          }
+
+          return response.data;
+        }
+      : skipToken,
     retry: false,
   });
 }
@@ -244,4 +271,18 @@ export function usePerpetualTrophiesQuery(leagueId: string) {
     enabled: Boolean(leagueId),
     retry: false,
   });
+}
+
+/**
+ * The names of the points and championship profiles the league is on (#2035), from the profiles
+ * the API lists for `year`; null while they load or when one is not listed.
+ */
+export function useLeagueProfileNames(league: Pick<LeagueDto, 'id' | 'platformPointsProfileId' | 'platformChampionshipProfileId'> | null, year: number | null) {
+  const profiles = useChampionshipProfilesQuery(league?.id ?? '', year).data;
+  const points = league === null ? null : profileById(profiles?.pointsProfiles, league.platformPointsProfileId);
+  const championship = league === null ? null : profileById(profiles?.championshipProfiles, league.platformChampionshipProfileId);
+  return {
+    points: points === null ? null : pointsProfileWords(points).name,
+    championship: championship === null ? null : championshipProfileWords(championship).name,
+  };
 }

@@ -41,17 +41,21 @@ type GameRow = z.infer<typeof gameRow>;
 const gamesIn = (file: string, league = 'ncaab') => z.object({ data: z.array(gameRow) }).parse(readBalldontlieFixture(league, file)).data;
 const tournamentDay = gamesIn('games-tournament-day-2027.json');
 
-/** The games list of the days asked for (`dates[]`), on one page. */
+const conferenceDays = gamesIn('games-conference-tournament-2026.json');
+
+/** The games list of the days asked for (`dates[]`, or from `start_date` to `end_date`), on one page. */
 function gamesRoute(rows: readonly GameRow[]): FakeRoute {
   return ({ query }) => {
     const days = new Set(query.getAll('dates[]'));
-    return { body: { data: rows.filter((row) => days.has(row.date.slice(0, 10))), meta: { per_page: Number(query.get('per_page') ?? '25') } } };
+    const [from, to] = [query.get('start_date'), query.get('end_date')];
+    const asked = (day: string) => days.has(day) || (from !== null && to !== null && day >= from && day <= to);
+    return { body: { data: rows.filter((row) => asked(row.date.slice(0, 10))), meta: { per_page: Number(query.get('per_page') ?? '25') } } };
   };
 }
 
 const defaultRoutes: Record<string, FakeRoute> = {
   '/ncaab/v1/bracket': bracketRoute(brackets),
-  '/ncaab/v1/games': gamesRoute(tournamentDay),
+  '/ncaab/v1/games': gamesRoute([...conferenceDays, ...tournamentDay]),
   '/ncaaw/v1/games': gamesRoute([]),
   '/ncaab/v1/teams': () => ({ body: readBalldontlieFixture('ncaab', 'teams.json') }),
   '/ncaaw/v1/bracket': bracketRoute(womensBrackets),
@@ -256,3 +260,75 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
     ]);
   });
 });
+
+describe('BalldontlieAdapter (NCAA basketball conference tournaments, read by their date windows, #2155)', () => {
+  let restore: (() => void) | undefined;
+  afterEach(() => restore?.());
+
+  /** The Big East's semifinal and final days of March 2026, as the Season's windows span them. */
+  const SPAN = { startsAt: new Date('2026-03-13T10:00:00Z'), endsAt: new Date('2026-03-15T10:00:00Z') };
+
+  it('lists the Season\'s slate with the games list\'s games in its windows\' span as plays naming no place, each with its teams and id, beside the bracket\'s', async () => {
+    const harness = setup();
+    restore = harness.restore;
+
+    const [event] = await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeagueCode: 'ncaab', seasonTypes: mappedSeasonTypes('ncaab'), providerSeasonId: '2025', dateWindow: SPAN });
+
+    expect(event.providerSlots.filter((play) => play.place === null)).toEqual([
+      { place: null, startsAt: new Date('2026-03-13T23:30:00.000Z'), endsAt: new Date('2026-03-13T23:30:00.000Z'), teams: ['3103', '3104'], gameIds: ['9001102'] },
+      { place: null, startsAt: new Date('2026-03-14T23:30:00.000Z'), endsAt: new Date('2026-03-14T23:30:00.000Z'), teams: ['3101', '3103'], gameIds: ['9001103'] },
+    ]);
+    expect(event.providerSlots.some((play) => play.place !== null)).toBe(true);
+    expect(requestLine(harness.api)).toContain('/ncaab/v1/games?start_date=2026-03-13&end_date=2026-03-15&per_page=100');
+  });
+
+  it('lists a Season whose bracket is not out yet by its window\'s games alone, and nothing when it has neither', async () => {
+    const harness = setup({ ...defaultRoutes, '/ncaab/v1/bracket': bracketRoute([]) });
+    restore = harness.restore;
+    const options = { providerLeagueCode: 'ncaab', seasonTypes: mappedSeasonTypes('ncaab'), providerSeasonId: '2025' };
+
+    const [event] = await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { ...options, dateWindow: SPAN });
+    expect([event.startDate, event.endDate]).toEqual([new Date('2026-03-13T23:30:00.000Z'), new Date('2026-03-14T23:30:00.000Z')]);
+
+    await expect(harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, options)).resolves.toEqual([]);
+  });
+
+  it('gives an event playing date-window slots its window\'s games and their teams, never the bracket', async () => {
+    const harness = setup();
+    restore = harness.restore;
+
+    const detail = await harness.adapter.getEventDetails('2025', feedScope('ncaab', '2025', [], undefined, { span: SPAN }));
+
+    expect(detail?.games?.map((game) => [game.games[0].providerGameId, game.homeTeamExternalId, game.awayTeamExternalId, game.slotPlace])).toEqual([
+      ['9001102', '3103', '3104', undefined],
+      ['9001103', '3101', '3103', undefined],
+    ]);
+    expect(detail?.participants.map((team) => team.externalId)).toEqual(['3103', '3104', '3101']);
+    expect(requestLine(harness.api)).toEqual(['/ncaab/v1/games?start_date=2026-03-13&end_date=2026-03-15&per_page=100']);
+  });
+
+  it('reads nothing and gives no event for a date-window event whose windows are not set yet', async () => {
+    const harness = setup();
+    restore = harness.restore;
+
+    await expect(harness.adapter.getEventDetails('2025', feedScope('ncaab', '2025', [], undefined, { span: null }))).resolves.toBeNull();
+    expect(requestLine(harness.api)).toEqual([]);
+  });
+
+  it('gives a date-window event\'s live scores from the day\'s games list, every game, with the halves each says are over, and never reads the bracket', async () => {
+    const harness = setup(defaultRoutes, Date.UTC(2026, 2, 13, 12));
+    restore = harness.restore;
+
+    const result = await harness.adapter.getLiveScores('2025', feedScope('ncaab', '2025', [], undefined, { span: SPAN }));
+
+    const games = result.category === 'GAME' ? result.games : [];
+    expect(games.map((game) => [game.providerGameId, game.state])).toEqual([
+      ['9001101', ProviderGameState.FINAL],
+      ['9001102', ProviderGameState.IN_PROGRESS],
+      ['9001103', ProviderGameState.SCHEDULED],
+    ]);
+    expect(games[0].periodScores?.length).toBe(2);
+    expect(requestLine(harness.api).filter((line) => line.startsWith('/ncaab/v1/bracket'))).toEqual([]);
+  });
+});
+

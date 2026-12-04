@@ -46,6 +46,7 @@ export * from './template-coverage';
 export * from './sports';
 export * from './squares';
 export * from './cup-points';
+export * from './cup-counting';
 export * from './championship';
 export * from './championship-calendar';
 export * from './league-plans';
@@ -130,6 +131,7 @@ export type {
   ContestCoveredSlot,
   ContestSquaresGame,
   Cup,
+  CupDefinition,
   CupStanding,
   ContestSquadFinish,
   SettledContestSquadFinish,
