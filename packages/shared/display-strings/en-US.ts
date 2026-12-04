@@ -2003,6 +2003,7 @@ export const enUS = {
     CLUTCH: {
       name: 'Clutch Cup',
       description: 'A year-long race of Clutch Cards: every single-round Clutch Card adds points.',
+      help: 'Each single-round Clutch Card, such as the conference finals or semifinals and the finals, gives every team points for its best entry\'s place. A Clutch Card over several rounds doesn\'t count. The cup is crowned once the last round it covers is over and every Clutch Card it counts is final.',
     },
     MARGIN: {
       name: 'Margin Cup',
