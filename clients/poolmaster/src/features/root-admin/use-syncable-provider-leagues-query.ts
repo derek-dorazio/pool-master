@@ -12,7 +12,7 @@ export function useSyncableProviderLeaguesQuery(sportLeagueId: string) {
     queryKey: QueryKeys.rootAdmin.syncableProviderLeagues(sportLeagueId),
     queryFn: async (): Promise<SyncableProviderLeagueDto[]> => {
       const response = await listSyncableProviderLeagues({ path: { sportLeagueId } });
-      if (!response.data?.providerLeagues) {
+      if (!response.data) {
         throwApiError(response.error, 'The syncable provider leagues response is missing data.');
       }
       return response.data.providerLeagues;
