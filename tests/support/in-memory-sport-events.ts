@@ -44,7 +44,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
-import { type CompetitionFormat, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, isTestEvent, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isMatchUnplayed, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { type CompetitionFormat, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, isTestEvent, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isMatchUnplayed, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -791,7 +791,8 @@ export class InMemorySportEvents {
         && row.status === SportEventParticipantStatus.ACTIVE
         && !this.valuationRows.some((valuation) => valuation.sportEventSlotId === slot.id && valuation.sportEventParticipantId === row.id && valuation.price !== null)
       )).length])),
-      countTiers: async (ids) => count(ids, (id) => this.tierRows.filter((row) => row.sportEventSlotId === id).length),
+      // The fake keeps team (FIELD) sets only, as its tier reads do.
+      countTiers: async (ids, setKinds) => new Map(setKinds.map((setKind) => [setKind, count(ids, (id) => (setKind === TierSetKind.FIELD ? this.tierRows.filter((row) => row.sportEventSlotId === id).length : 0))] as const)),
       findEmptyTierNumbers: async (ids) => new Map(ids.map((id) => [id, this.tierRows
         .filter((tier) => tier.sportEventSlotId === id && !this.valuationRows.some((valuation) => (
           valuation.sportEventSlotTierId === tier.id
@@ -998,9 +999,10 @@ export class InMemorySportEvents {
         }
         this.tierRows = this.tierRows.filter((row) => !removed.has(row.id));
       },
-      countValuations: async (sportEventSlotIds) => this.tierRows
-        .filter((row) => sportEventSlotIds.includes(row.sportEventSlotId))
-        .map((tier) => ({ sportEventSlotId: tier.sportEventSlotId, sportEventSlotTierId: tier.id, count: this.valuationRows.filter((valuation) => valuation.sportEventSlotTierId === tier.id).length }))
+      // The fake keeps team (FIELD) sets only.
+      countValuations: async (sportEventSlotIds, setKinds) => this.tierRows
+        .filter((row) => setKinds.includes(TierSetKind.FIELD) && sportEventSlotIds.includes(row.sportEventSlotId))
+        .map((tier) => ({ sportEventSlotId: tier.sportEventSlotId, setKind: TierSetKind.FIELD, sportEventSlotTierId: tier.id, count: this.valuationRows.filter((valuation) => valuation.sportEventSlotTierId === tier.id).length }))
         .filter(({ count }) => count > 0),
     };
   }

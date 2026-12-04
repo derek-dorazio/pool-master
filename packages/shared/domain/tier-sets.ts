@@ -149,6 +149,15 @@ export function isTierSetEditable(event: { status: SportEventStatus }, slot: Pic
   return slot.isTierSetSlot ? event.status === SportEventStatus.DRAFT : slot.seasonSlotStatus === SeasonSlotStatus.SCHEDULED;
 }
 
+/**
+ * Whether a slot's set of `setKind` may still change (#2054): a team set by the one lock rule
+ * (`isTierSetEditable`); a player set never, since it is built from the players' ratings and kept
+ * as it is (#2030), with no hand edit.
+ */
+export function isSlotSetEditable(event: { status: SportEventStatus }, slot: Pick<SportEventTierSlot, 'isTierSetSlot' | 'seasonSlotStatus'>, setKind: TierSetKind): boolean {
+  return setKind === TierSetKind.FIELD && isTierSetEditable(event, slot);
+}
+
 /** An event's tier-set slot among its slots as `SportEventTierSlot` reads them (#2044); undefined for an event covering none. */
 export function tierSetSlotOf<Slot extends Pick<SportEventTierSlot, 'isTierSetSlot'>>(slots: readonly Slot[]): Slot | undefined {
   return slots.find((slot) => slot.isTierSetSlot);

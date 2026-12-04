@@ -17,8 +17,8 @@ export const HAS_WEB_ENTRY_SCREEN = {
   [ContestType.SURVIVOR]: true,
   // A squares entry claims boxes on the grid (#711).
   [ContestType.SQUARES]: true,
-  // A Clutch Card's entry screen comes with the contest (#2030); no sport offers it yet.
-  [ContestType.CLUTCH_CARD]: false,
+  // A Clutch Card entry picks one player a tier on the tiered entry screen, from its player set (#2054).
+  [ContestType.CLUTCH_CARD]: true,
 } as const satisfies Record<ContestType, boolean>;
 
 /** The contest types whose entries have a web screen to pick on. */
