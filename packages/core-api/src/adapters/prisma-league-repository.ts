@@ -92,18 +92,22 @@ export class PrismaLeagueRepository implements LeagueRepository {
       if (!league) {
         return null;
       }
-      if (league.planRenewsAt >= change.renewsAt) {
+      // The gift plan comes back to a league below it (#2417), whatever moved it there, even when
+      // its stored date is already later than the one asked for: that later date is kept.
+      const restored = planOnGiftExtended(league.plan, change.giftPlan);
+      const datesLater = change.renewsAt > league.planRenewsAt;
+      if (!datesLater && restored === null) {
         return mapToLeague(league);
       }
-      // The gift plan comes back to a league below it (#2417), whatever moved it there.
-      const restored = planOnGiftExtended(league.plan, change.giftPlan);
       const moved = await tx.league.update({
         where: { id: leagueId },
-        data: { planRenewsAt: change.renewsAt, ...(restored === null ? {} : { plan: restored }) },
+        data: { ...(datesLater ? { planRenewsAt: change.renewsAt } : {}), ...(restored === null ? {} : { plan: restored }) },
       });
-      await tx.leaguePlanRenewalChange.create({
-        data: { leagueId, fromRenewsAt: league.planRenewsAt, toRenewsAt: change.renewsAt, changedById: change.changedById },
-      });
+      if (datesLater) {
+        await tx.leaguePlanRenewalChange.create({
+          data: { leagueId, fromRenewsAt: league.planRenewsAt, toRenewsAt: change.renewsAt, changedById: change.changedById },
+        });
+      }
       if (restored !== null) {
         await tx.leaguePlanChange.create({
           data: { leagueId, fromPlan: league.plan, toPlan: restored, changeReason: LeaguePlanChangeReason.GIFT_RESTORED, changedById: change.changedById },

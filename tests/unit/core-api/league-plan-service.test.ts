@@ -252,6 +252,21 @@ describe('LeaguePlanService', () => {
     expect(updated.plan).toBe(PREVIEW_PLAN);
   });
 
+  it('moves a league its commissioner moved to Free up to the gift plan when its gift is extended to a date sooner than its stored one, keeping the later date and logging no date move', async () => {
+    const { world, service, commissioner, rootAdmin } = setup();
+    const league = world.addLeague({ plan: LeaguePlan.PREMIUM, planRenewsAt: new Date('2027-06-01T00:00:00.000Z') });
+    await service.changePlan(league.id, LeaguePlan.FREE, commissioner);
+
+    const updated = await service.extendRenewal(league.id, 3, rootAdmin.userId);
+
+    expect(updated.plan).toBe(PREVIEW_PLAN);
+    expect(updated.planRenewsAt).toEqual(new Date('2027-06-01T00:00:00.000Z'));
+    expect(world.planRenewalChanges).toEqual([]);
+    expect(world.planChanges.at(-1)).toEqual({
+      leagueId: league.id, fromPlan: LeaguePlan.FREE, toPlan: PREVIEW_PLAN, changeReason: LeaguePlanChangeReason.GIFT_RESTORED, changedById: rootAdmin.userId,
+    });
+  });
+
   it('keeps a league above the gift plan on its own plan when its gift is extended, logging no plan change', async () => {
     const { world, service, rootAdmin } = setup();
     const league = world.addLeague({ plan: LeaguePlan.PLATINUM, planRenewsAt: new Date('2026-10-24T14:00:00.000Z') });

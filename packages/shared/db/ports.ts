@@ -200,10 +200,10 @@ export interface LeagueRepository {
 
   /**
    * Moves the league's renewal date out to `change.renewsAt` and logs who moved it from which
-   * date (#986), in one transaction. A date already at or past `renewsAt` is left alone and
-   * nothing is logged, so an extension never shortens a gift. A league below `giftPlan` also moves
-   * up to it, logged as a GIFT_RESTORED plan change by `changedById` (#1026, #2417); one at or
-   * above it keeps its plan. Returns null for a missing league.
+   * date (#986), in one transaction. A date already at or past `renewsAt` is left alone and no
+   * date move is logged, so an extension never shortens a gift. A league below `giftPlan` moves up
+   * to it either way, logged as a GIFT_RESTORED plan change by `changedById` (#1026, #2417); one at
+   * or above it keeps its plan. Returns null for a missing league.
    */
   extendPlanRenewal(
     leagueId: string,

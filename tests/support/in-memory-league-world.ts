@@ -259,16 +259,18 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       if (!league) {
         return null;
       }
-      if (league.planRenewsAt >= change.renewsAt) {
+      const restored = planOnGiftExtended(league.plan, change.giftPlan);
+      const datesLater = change.renewsAt > league.planRenewsAt;
+      if (!datesLater && restored === null) {
         return league;
       }
-      planRenewalChanges.push({ leagueId, fromRenewsAt: league.planRenewsAt, toRenewsAt: change.renewsAt, changedById: change.changedById });
-      const restored = planOnGiftExtended(league.plan, change.giftPlan);
+      if (datesLater) {
+        planRenewalChanges.push({ leagueId, fromRenewsAt: league.planRenewsAt, toRenewsAt: change.renewsAt, changedById: change.changedById });
+      }
       if (restored !== null) {
         planChanges.push({ leagueId, fromPlan: league.plan, toPlan: restored, changeReason: LeaguePlanChangeReason.GIFT_RESTORED, changedById: change.changedById });
-        return leagues.patch(leagueId, { planRenewsAt: change.renewsAt, plan: restored });
       }
-      return leagues.patch(leagueId, { planRenewsAt: change.renewsAt });
+      return leagues.patch(leagueId, { ...(datesLater ? { planRenewsAt: change.renewsAt } : {}), ...(restored === null ? {} : { plan: restored }) });
     },
     extendRunningPlanRenewals: async (change) => {
       const running = leagues.where((row) => row.planRenewsAt > change.now && row.planRenewsAt < change.renewsAt);

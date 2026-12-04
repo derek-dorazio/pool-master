@@ -300,6 +300,35 @@ describe('League plans', () => {
     expect(parsed.giftEndsAt).toBeNull();
   });
 
+  it('moves a league its commissioner moved to Free up to the gift plan when its gift is extended to a date sooner than its stored one, keeping the later date and logging no date move', async () => {
+    const { commissioner, league } = await createLeague();
+    const rootAdmin = await createTestUser({ displayName: 'Sooner Gift Root Admin', isRootAdmin: true });
+    const storedRenewsAt = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+    await getPrisma().league.update({ where: { id: league.id }, data: { planRenewsAt: storedRenewsAt } });
+    await getApp().inject({
+      method: 'PUT',
+      url: API_ROUTES.leagues.plan(league.id),
+      headers: commissioner.headers,
+      payload: { plan: LeaguePlan.FREE },
+    });
+
+    const res = await getApp().inject({
+      method: 'POST',
+      url: `${API_ROUTES.leagues.detail(league.id)}/plan-renewal/extend`,
+      headers: rootAdmin.headers,
+      payload: { months: 3 },
+    });
+
+    expect(res.statusCode).toBe(200);
+    const parsed = LeagueResponseSchema.parse(res.json()).league;
+    expect(parsed.planEntitlements.plan).toBe(LeaguePlan.PREMIUM);
+    expect(new Date(parsed.planRenewsAt).getTime()).toBe(storedRenewsAt.getTime());
+    expect(await getPrisma().leaguePlanChange.findFirst({ where: { leagueId: league.id }, orderBy: { changedAt: 'desc' } })).toEqual(expect.objectContaining({
+      fromPlan: LeaguePlan.FREE, toPlan: LeaguePlan.PREMIUM, changeReason: LeaguePlanChangeReason.GIFT_RESTORED, changedById: rootAdmin.user.id,
+    }));
+    expect(await getPrisma().leaguePlanRenewalChange.count({ where: { leagueId: league.id } })).toBe(0);
+  });
+
   it('refuses a commissioner extending their own gift with 403, changing and logging nothing', async () => {
     const { commissioner, league } = await createLeague();
     const before = await getPrisma().league.findUniqueOrThrow({ where: { id: league.id } });
