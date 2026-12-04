@@ -1,12 +1,13 @@
 import type { LucideIcon } from 'lucide-react';
 import { z } from 'zod';
-import type { ContestConfigTemplateDto } from '@/lib/api';
+import type { ContestConfigTemplateDto, SportEventDto } from '@/lib/api';
 import type { CreateContestRequest } from '@poolmaster/shared/dto';
 import {
   ContestType,
   Sport,
   type SportNoun,
   ScoringDefinition,
+  TierSetKind,
 } from '@poolmaster/shared/domain';
 import { hasWebEntryScreen, type WebEnterableContestType } from '../contest-entry-screens';
 import { CONTEST_RULES_FORM_SHAPE } from '../contest-rules-form';
@@ -48,6 +49,10 @@ export const FORMAT_CHOICES: Record<CreatableContestType, { describe: (participa
     icon: CONTEST_TYPE_ICONS.SURVIVOR,
     describe: () => 'Pick one team to win each week, never the same team twice. A loss puts the entry out; the last ones standing win. Add the season\'s other weeks once the contest is created.',
   },
+  [ContestType.CLUTCH_CARD]: {
+    icon: CONTEST_TYPE_ICONS.CLUTCH_CARD,
+    describe: () => 'Pick one star from each tier. Each star scores from their real box score, and the card with the most points wins.',
+  },
   [ContestType.SQUARES]: {
     icon: CONTEST_TYPE_ICONS.SQUARES,
     describe: () => 'A 10x10 grid on one game. Members claim boxes, the numbers are drawn when the grid fills or 5 minutes before kickoff, and the box matching each team\'s last digit wins each quarter and the final score.',
@@ -62,6 +67,21 @@ export function formatChoicesFor(contestTypes: readonly ContestType[]) {
   return contestTypes
     .filter(hasWebEntryScreen)
     .map((contestType) => ({ contestType, ...FORMAT_CHOICES[contestType] }));
+}
+
+/**
+ * The tiers a new contest of `contestType` picks from on `event` (#2054): where the event's opening
+ * row for the type says it picks from a player set (`tierSetKind`), the player set the API lists for
+ * the slot it starts at, with that set's picks per tier; any other type's are the event's own
+ * tier-set slot's. None until the set is listed.
+ */
+export function pickSetOf(event: SportEventDto, contestType: ContestType, startingSlotId: string | null): { tierCount: number; tieredRosterChoices: SportEventDto['tieredRosterChoices'] } {
+  const opening = event.contestOpenings.find((row) => row.contestType === contestType);
+  if (opening?.tierSetKind !== TierSetKind.PLAYER) {
+    return { tierCount: event.tierCount, tieredRosterChoices: event.tieredRosterChoices };
+  }
+  const set = event.tierSets.find((each) => each.setKind === TierSetKind.PLAYER && each.seasonSlotId === startingSlotId);
+  return { tierCount: set?.tierCount ?? 0, tieredRosterChoices: set?.tieredRosterChoices ?? [] };
 }
 
 export const creatableContestTypes = Object.values(ContestType).filter(hasWebEntryScreen) as [

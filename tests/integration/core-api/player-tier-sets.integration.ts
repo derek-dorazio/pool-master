@@ -14,7 +14,9 @@ import { createMatchRow } from '../../support/match-rows';
 import { playerPickTemplate } from '../../support/player-pick-template';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { expectSameStatementCount } from '../query-scaling';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationEventLifecycle, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationEventLifecycle, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { mapSportEventToDto } from '../../../packages/core-api/src/mappers/sport-events.mapper';
+import { PrismaSportLeaguePageReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-page-reader';
 import { BuildPlayerTierSetsJobPayloadSchema } from '../../../packages/core-api/src/modules/events/player-tier-sets-job';
 
 beforeAll(() => setupIntegrationTests());
@@ -226,6 +228,43 @@ describe('Player tier sets (#2030)', () => {
     expect(new Set(valued.map((row) => row.entry.id))).toEqual(new Set(playoff.playerRows.map((row) => row.id)));
     expect(valued.every((row) => row.valuation !== null && playerTierIds.has(row.valuation.sportEventSlotTierId ?? ''))).toBe(true);
     expect(unvalued.map((row) => row.valuation)).toEqual(playoff.playerRows.map(() => null));
+  });
+
+  it('lists each slot\'s player set on the event read beside its team set, locked, never the tier-set slot and with its picks per tier, and reads a slot\'s player tiers by the slot route\'s set kind, its team tiers by default (#2054)', async () => {
+    const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 3 });
+    await createPlayerTierSetService(getAppPrisma()).buildDue(playoff.league.id, null);
+    const services = integrationSportEventServices(getAppPrisma());
+
+    const summary = await services.sportEvents.requireSummary(playoff.event.id, { adminCounts: false });
+    const playerSets = summary.tierSets.filter((set) => set.setKind === TierSetKind.PLAYER);
+    const playerTiers = await services.tiers.listTiers(playoff.event.id, { seasonSlotId: playoff.semifinalSeasonSlotId, setKind: TierSetKind.PLAYER });
+    const teamTiers = await services.tiers.listTiers(playoff.event.id, { seasonSlotId: playoff.semifinalSeasonSlotId });
+
+    expect(playerSets.map((set) => [set.slot.id, set.tierCount])).toEqual([[playoff.semifinalSlotId, playerTiers.length], [playoff.finalSlotId, 0]]);
+    expect(playerTiers.length).toBeGreaterThan(0);
+    expect(playerTiers.some((tier) => teamTiers.some((team) => team.id === tier.id))).toBe(false);
+    const dto = mapSportEventToDto(summary);
+    const playerDtos = dto.tierSets.filter((set) => set.setKind === TierSetKind.PLAYER);
+    expect(playerDtos.map((set) => [set.isTierSetSlot, set.tiersLocked])).toEqual([[false, true], [false, true]]);
+    // The built set offers a Clutch Card its picks per tier; the final's, not built yet, offers none.
+    expect(playerDtos.map((set) => (set.tieredRosterChoices ?? []).length > 0)).toEqual([true, false]);
+    expect(dto.tierSets.filter((set) => set.setKind === TierSetKind.FIELD).every((set) => set.tieredRosterChoices === null)).toBe(true);
+  });
+
+  it('gives each player row its tier in the named slot\'s player set on the player field read, and no tier without a slot or in a slot with no set built yet (#2054)', async () => {
+    const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 3 });
+    await createPlayerTierSetService(getAppPrisma()).buildDue(playoff.league.id, null);
+    const reader = new PrismaSportLeaguePageReader(getAppPrisma());
+    const finalSeasonSlot = await getPrisma().sportEventSlot.findUniqueOrThrow({ where: { id: playoff.finalSlotId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+    const set = await playerSetOf(playoff.semifinalSlotId);
+
+    const inSemifinal = await reader.readEventPlayerField(playoff.event.id, playoff.semifinalSeasonSlotId);
+    const noSlot = await reader.readEventPlayerField(playoff.event.id);
+    const inFinal = await reader.readEventPlayerField(playoff.event.id, finalSeasonSlot.sportLeagueSeasonCompetitionSlotId);
+
+    expect(new Map(inSemifinal?.map((row) => [row.sportEventParticipantId, row.tierNumber]))).toEqual(new Map(set.map((row) => [row.sportEventParticipantId, row.tier?.tierNumber ?? null])));
+    expect(inSemifinal?.every((row) => row.tierNumber !== null)).toBe(true);
+    expect([noSlot, inFinal].map((rows) => rows?.every((row) => row.tierNumber === null))).toEqual([true, true]);
   });
 
   it('builds a set in the same statements for 2 teams as for 20', async () => {

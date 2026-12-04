@@ -27,7 +27,7 @@ import type {
   SportLeagueSeasonDetail,
   SportLeagueSlotDefinition,
 } from '@poolmaster/shared/domain';
-import { buildEventPagePath, PLAYER_PICK_CONTEST_TYPES, ProviderSyncRunStatus, seasonsToSync } from '@poolmaster/shared/domain';
+import { buildEventPagePath, PLAYER_PICK_CONTEST_TYPES, ProviderSyncRunStatus, seasonsToSync, TierSetKind } from '@poolmaster/shared/domain';
 import { SYNC_PROVIDER_SELECT, syncProviderIdOf } from './prisma-sync-provider';
 import { SEASON_SLOT_SELECT, toSeasonSlot } from './season-slot-select';
 
@@ -369,7 +369,7 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
     }));
   }
 
-  async readEventPlayerField(sportEventId: string): Promise<SportEventPlayerFieldRow[] | null> {
+  async readEventPlayerField(sportEventId: string, seasonSlotId?: string): Promise<SportEventPlayerFieldRow[] | null> {
     const event = await this.prisma.sportEvent.findUnique({ where: { id: sportEventId }, select: { sportLeagueSeasonId: true } });
     if (event === null) return null;
     const rows = await this.prisma.sportEventParticipant.findMany({
@@ -386,6 +386,12 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
         teamRow: { select: { participant: { select: { name: true } } } },
       },
     });
+    // Each player's tier in the asked slot's player set (#2054): one valuation per slot and row (a unique key), read only when a slot is named.
+    const tiers = seasonSlotId === undefined ? [] : await this.prisma.sportEventSlotParticipantValuation.findMany({
+      where: { sportEventId, setKind: TierSetKind.PLAYER, slot: { sportLeagueSeasonCompetitionSlotId: seasonSlotId } },
+      select: { sportEventParticipantId: true, tier: { select: { tierNumber: true } } },
+    });
+    const tierNumberOf = new Map(tiers.map((valuation) => [valuation.sportEventParticipantId, valuation.tier?.tierNumber ?? null]));
     return rows.flatMap((row) => (row.teamSportEventParticipantId === null || row.teamRow === null ? [] : [{
       sportEventParticipantId: row.id,
       participantId: row.participantId,
@@ -395,6 +401,7 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
       teamName: row.teamRow.participant.name,
       // One roster row per Season and player (a unique key), so at most one here.
       positionCode: row.participant.rosterRows.at(0)?.position.code ?? null,
+      tierNumber: tierNumberOf.get(row.id) ?? null,
     }])).sort((a, b) => a.teamName.localeCompare(b.teamName) || a.name.localeCompare(b.name) || a.sportEventParticipantId.localeCompare(b.sportEventParticipantId));
   }
 
