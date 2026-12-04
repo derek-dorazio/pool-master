@@ -45,7 +45,7 @@ export const EventPageOfferDtoSchema = z.object({
   waitingFor: z.enum(ContestOpeningReason).nullable().describe('What a NOT_YET offer waits for: EVENT_NOT_RELEASED, FIELD_NOT_LOADED or BRACKET_NOT_SET. Null when OPEN.'),
   nextSlot: EventPageNextSlotDtoSchema,
   closesAt: DateTimeSchema.describe('When the offer\'s contest stops taking entries on the next slot: the setup\'s cutoff on its event (for a contest over several slots, its first covered slot\'s), as Create contest decides it (#2507). Show it as given.'),
-  scoringProfile: EventPageOfferScoringProfileDtoSchema.nullable().describe('For an offer whose setup scores players by a composite (a Clutch Card), the composite and its weights; null for every other setup.'),
+  scoringProfile: EventPageOfferScoringProfileDtoSchema.nullable().describe('For an offer whose setup scores players by a composite (a Clutch Card), its sport league\'s current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup.'),
 }).describe('One way to play on an event page: a contest setup on the page\'s slot definition, with its next Season slot. An offer with no Season slot left that can still take the contest is left out.');
 export type EventPageOfferDto = z.infer<typeof EventPageOfferDtoSchema>;
 

@@ -33175,7 +33175,7 @@ export type EventPageOfferDto = {
      */
     closesAt: string;
     /**
-     * For an offer whose setup scores players by a composite (a Clutch Card), the composite and its weights; null for every other setup.
+     * For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup.
      */
     scoringProfile: {
         /**
@@ -33750,7 +33750,7 @@ export type EventPageDto = {
          */
         closesAt: string;
         /**
-         * For an offer whose setup scores players by a composite (a Clutch Card), the composite and its weights; null for every other setup.
+         * For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup.
          */
         scoringProfile: {
             /**
@@ -34330,7 +34330,7 @@ export type EventPageResponse = {
              */
             closesAt: string;
             /**
-             * For an offer whose setup scores players by a composite (a Clutch Card), the composite and its weights; null for every other setup.
+             * For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup.
              */
             scoringProfile: {
                 /**
@@ -34929,7 +34929,7 @@ export type EventPageListResponse = {
              */
             closesAt: string;
             /**
-             * For an offer whose setup scores players by a composite (a Clutch Card), the composite and its weights; null for every other setup.
+             * For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup.
              */
             scoringProfile: {
                 /**

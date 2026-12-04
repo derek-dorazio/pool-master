@@ -28546,7 +28546,7 @@ export interface components {
              * @description When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given.
              */
             closesAt: string;
-            /** @description For an offer whose setup scores players by a composite (a Clutch Card), the composite and its weights; null for every other setup. */
+            /** @description For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup. */
             scoringProfile: {
                 /** @description The scoring profile's code. Its screen words are the display strings keyed by it (scoringProfile.<CODE>.name, .description). */
                 code: string;
@@ -28949,7 +28949,7 @@ export interface components {
                  * @description When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given.
                  */
                 closesAt: string;
-                /** @description For an offer whose setup scores players by a composite (a Clutch Card), the composite and its weights; null for every other setup. */
+                /** @description For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup. */
                 scoringProfile: {
                     /** @description The scoring profile's code. Its screen words are the display strings keyed by it (scoringProfile.<CODE>.name, .description). */
                     code: string;
@@ -29355,7 +29355,7 @@ export interface components {
                      * @description When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given.
                      */
                     closesAt: string;
-                    /** @description For an offer whose setup scores players by a composite (a Clutch Card), the composite and its weights; null for every other setup. */
+                    /** @description For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup. */
                     scoringProfile: {
                         /** @description The scoring profile's code. Its screen words are the display strings keyed by it (scoringProfile.<CODE>.name, .description). */
                         code: string;
@@ -29777,7 +29777,7 @@ export interface components {
                      * @description When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given.
                      */
                     closesAt: string;
-                    /** @description For an offer whose setup scores players by a composite (a Clutch Card), the composite and its weights; null for every other setup. */
+                    /** @description For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup. */
                     scoringProfile: {
                         /** @description The scoring profile's code. Its screen words are the display strings keyed by it (scoringProfile.<CODE>.name, .description). */
                         code: string;

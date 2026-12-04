@@ -151,8 +151,8 @@ export class EventPageService {
   private async offeredOffers(eventPageIds: readonly string[]): Promise<EventPageOffer[]> {
     const offers = await this.pages.findOffers(eventPageIds);
     const templates = offers.map((offer) => offer.template);
-    const offered = new Set(offeredTemplates(templates, await this.clutchCardOffering.findOfferingLeagueIds(playerPickLeagueIds(templates))));
-    return offers.filter((offer) => offered.has(offer.template));
+    const offered = new Set(offeredTemplates(templates, await this.clutchCardOffering.findOfferingLeagueIds(playerPickLeagueIds(templates))).map((template) => template.id));
+    return offers.filter((offer) => offered.has(offer.template.id));
   }
 
   /**

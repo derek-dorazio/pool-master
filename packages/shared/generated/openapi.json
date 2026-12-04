@@ -73874,7 +73874,7 @@
             "description": "When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given."
           },
           "scoringProfile": {
-            "description": "For an offer whose setup scores players by a composite (a Clutch Card), the composite and its weights; null for every other setup.",
+            "description": "For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup.",
             "type": [
               "object",
               "null"
@@ -75150,7 +75150,7 @@
                   "description": "When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given."
                 },
                 "scoringProfile": {
-                  "description": "For an offer whose setup scores players by a composite (a Clutch Card), the composite and its weights; null for every other setup.",
+                  "description": "For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup.",
                   "type": [
                     "object",
                     "null"
@@ -76451,7 +76451,7 @@
                       "description": "When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given."
                     },
                     "scoringProfile": {
-                      "description": "For an offer whose setup scores players by a composite (a Clutch Card), the composite and its weights; null for every other setup.",
+                      "description": "For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup.",
                       "type": [
                         "object",
                         "null"
@@ -77803,7 +77803,7 @@
                         "description": "When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given."
                       },
                       "scoringProfile": {
-                        "description": "For an offer whose setup scores players by a composite (a Clutch Card), the composite and its weights; null for every other setup.",
+                        "description": "For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup.",
                         "type": [
                           "object",
                           "null"
