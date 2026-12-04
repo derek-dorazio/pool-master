@@ -575,8 +575,8 @@ unprefixed.
 ### Full-path names
 
 A table that belongs to another is named by its full owner path, so the name says where it sits
-without reading the schema: `SportLeagueSeasonCompetitionSlot` is a slot of a phase of a Season of a
-sport league, and `SportEventRoundMatchGameSideResult` is a side's result in a game of a match
+without reading the schema: `SportLeagueSeasonCompetitionSlot` is a slot of a competition of a Season
+of a sport league, and `SportEventRoundMatchGameSideResult` is a side's result in a game of a match
 of a round of a sport event. Two tables with the same last word (a slot definition and a
 Season's slot) never need context to tell apart.
 
@@ -585,7 +585,7 @@ Season's slot) never need context to tell apart.
   (`SportEventRound`, `SportEventParticipant`, …) extend its name.
 - **A platform setting a league picks is a `Platform…Profile` table**, and the league's
   column that picks one is `platform…ProfileId` (`PlatformTierProfile` and
-  `SportLeague.platformPlatformTierProfileId`). A profile is defined once, at platform level, and
+  `SportLeague.platformTierProfileId`). A profile is defined once, at platform level, and
   shared; nothing sets it per sport.
 - **A profile or definition row describes itself** (Derek, 2026-11-26). Every top-level
   `Platform…Profile` row and every definition row a league owns (a cup definition) has a unique,
@@ -627,8 +627,8 @@ table set for every variant.
   matches, every family's settled total is the one
   `ContestEntryStanding.totalScore`. A per-sport or per-variant copy of an
   existing shape is the smell; consolidate instead.
-- **Results have one shape for every sport.** The target model
-  (`domain-model-concepts.md` §5 *The Target Model*) records every result the same way:
+- **Results have one shape for every sport.** The model
+  (`domain-model-concepts.md` §1 *The Entity Chain*) records every result the same way:
   - **A Match has two or more sides.** Two teams, two players, or a whole field: a golf
     stroke-play round is one Match with every golfer as a side, and a race is one Match
     with every driver as a side. A best-of series is one Match.
@@ -1038,6 +1038,16 @@ never works one out from other data, however reliable the inference looks.
   the slot. What is not structure is a fact the slot does not record and the feed does not
   send, filled in by our code because it is usually right. "It is on the slot" covers only
   what the slot actually records.
+- **Results and box scores are fed; facts the feed does not state are entered.** A Game's
+  status, scores, period scores, positions and player stats come from the feed (ADR 0013). A
+  root admin writes them only on a test event: the admin result routes refuse a real event
+  (409 `SPORT_EVENT_NOT_TEST_DATA`, #2074), and the test data loader writes them for test
+  events only. The two exceptions on a real event are a one-off remediation of a feed failure
+  that was not foreseen, which is never designed in as a path, and period scores a root admin
+  enters for a real big game (a Super Bowl's quarters, slice 18d); both stand behind a waived
+  finding, so the feed does not overwrite them. A fact the feed does not send at all (playoff
+  seeds, a slot's games the feed names no place for) is not a result: it is entered on real
+  events by a root admin or a skill, as above.
 - **Known violations.** None left for seeds: the BALLDONTLIE adapters' standings ranks
   (`toMlbSeeds`, `toNbaSeedRanks`, `toNhlSeedRanks`) and the bracket built from them were
   deleted by #2182. A seed is always set by a root admin: loaded with one press from a provider
@@ -1126,10 +1136,17 @@ ids; the mapping points at it.
   `externalId` on a table that is not a `…ProviderMapping`; an id prefix that says which
   provider an id came from; a provider code in a constant or a `Record`; a sync that falls
   back to a default when a provider value is unknown.
-- *Status:* today's schema still holds provider keys on rows (`SportEventRoundMatch.externalGameId`
-  and others; `SportLeague.matchKeyword` was replaced by `SportLeagueProviderMapping` in #1997,
-  and `SportEvent.providerId` and `externalId` by `SportEventProviderMapping` in #2004). A change that touches one adds no new reader of it; the league model
-  redesign moves them (ADR 0012).
+- **Each key field says where the key comes from**, in its `Source:` line (§9 *Every model
+  and field says where its facts come from*): `MIGRATION` for a key set with the definition it
+  maps (a league's provider league, a position's code, a slot's season type and place), `FEED`
+  for one the sync records as it reads (an event's id, a Game's, a player's), `ADMIN` for one a
+  root admin confirms (a slot's game the feed names no place for). A mapping table's model is
+  `Definitive for: none, a provider mapping of <Model>`.
+- *Status:* every provider key lives in a mapping table (the league model redesign, ADR 0012,
+  moved the last ones: `SportEvent`'s in #2004, a Game's into
+  `SportEventRoundMatchGameProviderMapping`). The stated exceptions are `Provider` and
+  `ProviderLeague`, which are the provider's own lists, and `ProviderSyncFinding.providerValue`,
+  which is what the feed sent that nothing maps.
 
 ### Proper names are data, generic words are strings
 
@@ -1145,9 +1162,11 @@ stored on a row.
   "Semifinal") from the display strings. Code never copies a generic word into a `name`
   column to have something to show, and never builds a proper name from generic words.
 - **Generic words come from one place**, keyed by enum code, and a sport's own word for a
-  role is a display string keyed by sport code and role, not a column per sport. The display
-  strings' home in the web app is being built (#1956); until it lands, a code's words come
-  from the existing UI label maps, never from a stored column.
+  role is a display string keyed by sport code and role, not a column per sport (read through
+  the typed `sportWord(sport, role)` helper). The display strings' home is
+  `packages/shared/display-strings` (#1956, `rules/ux-rules.md` §16).
+- **A column that held display text and becomes a key holds an enum code**, mapped to a typed
+  display-string key, never a free key string a reader builds or parses.
 - **Smell:** a `label`, `displayName` or `roundNames` column holding words every league
   shares; an array of round labels per league; a `name` filled with "Week 1".."Week 18";
   a proper name hard-coded in a constant or a component.

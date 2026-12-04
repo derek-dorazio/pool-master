@@ -1,7 +1,7 @@
 # League history: what other sites do
 
 > **Superseded (#2024, 20d):** research input only; the design of record is
-> `plans/league-model-redesign.md` §9c.
+> `rules/domain-model-concepts.md` §2 and `docs/DOMAIN-OPERATIONS.md` (*Cup*, *League championship*).
 
 **Tracking issue:** #837
 
