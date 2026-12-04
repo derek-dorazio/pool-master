@@ -14,7 +14,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { readSeatSeeds, seededBySeat } from './seat-seeds';
 import { PLAY_IN_LINK_SELECT, toPlayInLink } from './prisma-bracket-seat-repository';
 import { FIELD_ROWS } from './field-rows';
-import { PLACE_MATCH_TYPES, placeOfMappingRow, seasonTypesOfMappings, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
+import { dateWindowOfMappings, FEED_SCOPE_MATCH_TYPES, placeOfMappingRow, seasonTypesOfMappings, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import type {
   PriceAssignment,
   SportEventCreate,
@@ -384,9 +384,13 @@ export class PrismaSportEventRepository implements SportEventRepository {
           seasonMappings: { where: { season: { sportEvents: { some: { id: sportEventId } } } }, select: { providerSeasonId: true } },
           slotMappings: {
             // Every place the league's mapping names: the event's slots' give its places, and all of
-            // them the season types the league's games are asked for by (#2442).
-            where: { matchType: { in: [...PLACE_MATCH_TYPES] } },
-            select: { ...SLOT_PROVIDER_PLACE_SELECT, slot: { select: { seasonSlots: { where: { eventSlot: { sportEventId } }, select: { id: true } } } } },
+            // them the season types the league's games are asked for by (#2442). Its date window
+            // mappings give the event's slots' windows (#2155).
+            where: { matchType: { in: [...FEED_SCOPE_MATCH_TYPES] } },
+            select: {
+              ...SLOT_PROVIDER_PLACE_SELECT,
+              slot: { select: { seasonSlots: { where: { eventSlot: { sportEventId } }, select: { id: true, windowStartsAt: true, windowEndsAt: true } } } },
+            },
             orderBy: { id: 'asc' },
           },
         } } } } } },
@@ -407,6 +411,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
         return place === null ? [] : mapping.slot.seasonSlots.map((seasonSlot) => ({ seasonSlotId: seasonSlot.id, place }));
       }),
       seasonTypes: seasonTypesOfMappings(league.slotMappings),
+      dateWindow: dateWindowOfMappings(league.slotMappings),
     };
   }
 
