@@ -258,10 +258,15 @@ describe('eventContestOpenings, the event list\'s openings per contest type (#19
 
   it('keeps a knockout under way open to squares alone, closing every other format, a bracket included', () => {
     const rows = byType(eventContestOpenings(facts({ status: SportEventStatus.IN_PROGRESS, startDate: EARLIER }), OFFERED, NOW));
-    expect(rows.BRACKET).toEqual({ contestType: 'BRACKET', opening: 'CLOSED', reason: 'EVENT_STARTED' });
+    expect(rows.BRACKET).toEqual({ contestType: 'BRACKET', opening: 'CLOSED', tierSetKind: null, reason: 'EVENT_STARTED' });
     expect(rows.SQUARES.opening).toBe(ContestOpening.OPEN);
     expect(rows.TIERED.opening).toBe(ContestOpening.CLOSED);
     expect(rows.PICK_EM.opening).toBe(ContestOpening.CLOSED);
+  });
+
+  it('names on each row the set its contest type picks from: a team set for a tiered or budget contest, the player set for a Clutch Card, none for the rest (#2054)', () => {
+    const rows = byType(eventContestOpenings(facts({}), [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.CLUTCH_CARD, ContestType.PICK_EM], NOW));
+    expect([rows.TIERED.tierSetKind, rows.BUDGET_PICK.tierSetKind, rows.CLUTCH_CARD.tierSetKind, rows.PICK_EM.tierSetKind]).toEqual([TierSetKind.FIELD, TierSetKind.FIELD, TierSetKind.PLAYER, null]);
   });
 
   it('closes everything on a finished knockout, on a knockout whose start passed before it moved to in progress, and on a golf event under way', () => {

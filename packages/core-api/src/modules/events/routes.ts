@@ -321,9 +321,11 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
       summary: 'List a sport event\'s player rows',
       description: 'The players of the event\'s field teams (#2025), written by the field sync in a sport league with an active Clutch Card template: each with its team row and its position in the event\'s Season. '
         + 'Active and withdrawn, by team name then player name, never paged; empty for an event with no player rows. The field read (listEventParticipants) and every field check, count, tier and price leave them out. '
+        + 'With seasonSlotId, each row carries its tier in that slot\'s player set (#2054), the set a Clutch Card picks from. '
         + `A fixed number of reads however large the field. Root admin only: 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise. 404 EVENT_NOT_FOUND for an unknown event. More than ${EVENT_ADMIN_READS_PER_MINUTE} reads a minute from one address answer 429 EVENT_ADMIN_RATE_LIMITED.`,
       operationId: 'listEventPlayerField',
       params: EVENT_PARAMS,
+      querystring: schemaRef('SportEventPlayerFieldQuery'),
       response: { 200: schemaRef('SportEventPlayerFieldListResponse'), ...errors(401, 403, 404, 429) },
     },
     config: ADMIN_READ_LIMIT,
@@ -431,6 +433,7 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
       description: `${SLOT_SET} Who is in each tier is on each field row's valuation (listEventSlotParticipants).`,
       operationId: 'listEventSlotTiers',
       params: SLOT_PARAMS,
+      querystring: schemaRef('SportEventSlotTierQuery'),
       response: { 200: schemaRef('SportEventTierListResponse'), ...errors(401, 404) },
     },
     handler: handler.listEventSlotTiers,

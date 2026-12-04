@@ -55,11 +55,12 @@ export function useSportEventFieldQuery(eventId: string) {
 }
 
 /** The field's player rows (#2025): each player of a field team, with their team and position. */
-export function useSportEventPlayerFieldQuery(eventId: string) {
+/** The event's player rows (#2025), each with its tier in the player set of `seasonSlotId` when one is named (#2054). */
+export function useSportEventPlayerFieldQuery(eventId: string, seasonSlotId = '') {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.manageSport.playerField(eventId),
+    queryKey: QueryKeys.rootAdmin.manageSport.playerField(eventId, seasonSlotId),
     queryFn: async (): Promise<SportEventPlayerFieldRowDto[]> => {
-      const response = await listEventPlayerField({ path: { eventId } });
+      const response = await listEventPlayerField({ path: { eventId }, query: seasonSlotId === '' ? {} : { seasonSlotId } });
       if (!response.data?.players) {
         throwApiError(response.error, 'Player field response is missing data.');
       }

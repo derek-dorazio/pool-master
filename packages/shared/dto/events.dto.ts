@@ -20,6 +20,7 @@ import {
   ContestType,
   Sport,
   SportEventStatus,
+  TierSetKind,
   ValuationSource,
 } from '@poolmaster/shared/domain';
 import { SportEventRoundSlotDtoSchema } from './bracket.dto';
@@ -98,6 +99,7 @@ export type SportEventAutoReleaseCheckDto = z.infer<typeof SportEventAutoRelease
 export const SportEventContestOpeningDtoSchema = z.object({
   contestType: z.enum(ContestType).describe('A way to pick that the event\'s sport league offers.'),
   opening: z.enum(ContestOpening).describe('OPEN: Create contest would take a contest of this contest type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this contest type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game\'s kickoff; Create contest checks the chosen game itself.'),
+  tierSetKind: z.enum(TierSetKind).nullable().describe('Which of a slot\'s sets a contest of this type picks from (#2054): FIELD (a tiered or budget contest), PLAYER (a Clutch Card, from tierSets\' player set of the slot it starts at), or null for a type that picks from no set.'),
   reason: z.enum(ContestOpeningReason).nullable().describe('Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page\'s offer reads.'),
 }).describe('Whether one contest type can start a contest on the event now, and why not.');
 export type SportEventContestOpeningDto = z.infer<typeof SportEventContestOpeningDtoSchema>;
@@ -127,12 +129,19 @@ export type TieredRosterChoiceDto = z.infer<typeof TieredRosterChoiceDtoSchema>;
 /** One slot's tier set as the event read lists it (#2044). */
 const SportEventTierSetDtoSchema = z.object({
   seasonSlotId: z.uuid().describe('The Season slot the event plays in this slot: the slot tier routes take it.'),
-  isTierSetSlot: z.boolean().describe('Whether this is the event\'s tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released.'),
-  tiersLocked: z.boolean().describe('Whether its tiers and prices are locked: the tier-set slot\'s at release, another slot\'s once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED.'),
+  setKind: z.enum(TierSetKind).describe('Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query.'),
+  isTierSetSlot: z.boolean().describe('Whether this is the event\'s tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. Always false on a PLAYER set.'),
+  tiersLocked: z.boolean().describe('Whether its tiers and prices are locked: the tier-set slot\'s at release, another slot\'s once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. Always true on a PLAYER set, which is built from the players\' ratings and never edited by hand.'),
   tierCount: z.number().int().describe('Tiers in the set.'),
   pricing: SlotPricingSchema.nullable().describe('The values the set was last priced with, or null until it is priced.'),
   tierLayout: SlotTierLayoutSchema.nullable().describe('The tier layout the set was last auto-tiered with, or null until it first is.'),
-}).describe('A slot\'s tier set (#2044).');
+  tieredRosterChoices: z.array(TieredRosterChoiceDtoSchema).nullable().describe('On a PLAYER set, the picks per tier a Clutch Card starting at this slot may take (#2054): 1 up to its smallest tier\'s size, each with its roster and default scores that count; empty while the set is not built. Null on a FIELD set, whose choices are the event\'s tieredRosterChoices.'),
+}).describe('A slot\'s tier set (#2044), its team set or its player set (#2054).');
+
+const SportEventSlotTierQuerySchema = z.object({
+  setKind: z.enum(TierSetKind).optional().describe('Which of the slot\'s sets to read (#2054): FIELD (the default), its team or individual set, or PLAYER, the players a Clutch Card picks from. A slot holding no set of that kind reads no tiers.'),
+}).describe('Which set of a slot a tier read takes (#2054).');
+export type SportEventSlotTierQuery = z.infer<typeof SportEventSlotTierQuerySchema>;
 
 export const SportEventDtoSchema = z.object({
   id: z.uuid().describe('Sport-event identifier.'),
@@ -479,6 +488,7 @@ registerSchema('SlotPricing', SlotPricingSchema);
 registerSchema('SlotTierLayout', SlotTierLayoutSchema);
 registerSchema('AutoAssignSportEventPricesRequest', AutoAssignSportEventPricesRequestSchema);
 registerSchema('SportEventPricePreviewQuery', SportEventPricePreviewQuerySchema);
+registerSchema('SportEventSlotTierQuery', SportEventSlotTierQuerySchema);
 registerSchema('SportEventPricePreviewResponse', SportEventPricePreviewResponseSchema);
 registerSchema('SportEventParticipantValuationDto', SportEventParticipantValuationDtoSchema);
 registerSchema('SportEventParticipantStandingDto', SportEventParticipantStandingDtoSchema);

@@ -574,8 +574,14 @@ const SportEventPlayerFieldRowDtoSchema = z.object({
   teamSportEventParticipantId: z.uuid().describe('The field row of the team the player is on.'),
   teamName: z.string().describe('That team\'s name.'),
   positionCode: z.string().nullable().describe('The player\'s position\'s code in the league (QB) in the event\'s Season, from their roster row; null when the roster no longer lists them. Screens read its words by this code.'),
+  tierNumber: z.number().int().nullable().describe('The player\'s tier in the player set of the slot the read named (seasonSlotId, #2054), which a Clutch Card picks one player a tier from; null when no slot was named, the slot holds no player set, or the set placed the player in no tier.'),
 }).describe('A player row of an event\'s field (#2025): the player, their team row and their position.');
 export type SportEventPlayerFieldRowDto = z.infer<typeof SportEventPlayerFieldRowDtoSchema>;
+
+const SportEventPlayerFieldQuerySchema = z.object({
+  seasonSlotId: z.uuid().optional().describe('A Season slot the event plays (#2054): each player row then carries its tier in that slot\'s player set. Without it, no row carries a tier.'),
+}).describe('Which slot\'s player tiers a player field read carries (#2054).');
+export type SportEventPlayerFieldQuery = z.infer<typeof SportEventPlayerFieldQuerySchema>;
 
 export const SportEventPlayerFieldListResponseSchema = z.object({
   players: z.array(SportEventPlayerFieldRowDtoSchema).describe('Every player row, active or withdrawn, by team name then player name, never paged. Empty for an event with no player rows.'),
@@ -608,6 +614,7 @@ registerSchema('SportEventOverviewDto', SportEventOverviewDtoSchema);
 registerSchema('SportEventOverviewResponse', SportEventOverviewResponseSchema);
 registerSchema('SportEventPlayerFieldRowDto', SportEventPlayerFieldRowDtoSchema);
 registerSchema('SportEventPlayerFieldListResponse', SportEventPlayerFieldListResponseSchema);
+registerSchema('SportEventPlayerFieldQuery', SportEventPlayerFieldQuerySchema);
 registerSchema('SportLeagueParticipantOverviewDto', SportLeagueParticipantOverviewDtoSchema);
 registerSchema('SportLeagueParticipantOverviewListResponse', SportLeagueParticipantOverviewListResponseSchema);
 registerSchema('SportLeaguePositionProviderCodeDto', SportLeaguePositionProviderCodeDtoSchema);
