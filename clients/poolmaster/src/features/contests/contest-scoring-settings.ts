@@ -173,7 +173,8 @@ const knockoutRoundPointsUi: ScoringSettingsUi = {
 
 /**
  * No settings to show or send: golf's total against par takes its unplayed-round score from the
- * template, and a definition that scores no participant (correct picks, squares) has none.
+ * template, a composite total's weights are the contest's scoring profile, and a definition that
+ * scores no participant (correct picks, squares) has none.
  */
 const noSettingsUi: ScoringSettingsUi = {
   Fields: null,
@@ -191,6 +192,7 @@ export const SCORING_SETTINGS_UI: Readonly<Record<ParticipantScoringDefinitionId
   STROKES_TO_PAR_TOTAL: noSettingsUi,
   FINISH_POSITION_POINTS: finishPositionPointsUi,
   KNOCKOUT_ROUND_POINTS: knockoutRoundPointsUi,
+  COMPOSITE_TOTAL: noSettingsUi,
 };
 
 function isParticipantScoringDefinition(definition: ScoringDefinition): definition is ParticipantScoringDefinitionId {

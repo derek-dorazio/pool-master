@@ -90,6 +90,14 @@ export type ParticipantScoreDetail =
     wins: number;
     upsetBonusPoints: number;
     isAlive: boolean;
+  }
+  | {
+    /**
+     * A composite total (#2030): a player's stored Game scores summed, whatever their sport's family,
+     * so it is keyed by the definition. How many of the covered Games scored them.
+     */
+    scoringDefinition: typeof ScoringDefinition.COMPOSITE_TOTAL;
+    gameCount: number;
   };
 
 /**
@@ -100,8 +108,8 @@ export function participantScoreDetailFor<Family extends ScoringFamily>(
   scoringFamily: Family,
   detail: ParticipantScoreDetail,
 ): Extract<ParticipantScoreDetail, { scoringFamily: Family }> {
-  if (detail.scoringFamily !== scoringFamily) {
-    throw new Error(`Expected ${scoringFamily} score detail, got ${detail.scoringFamily}`);
+  if (!('scoringFamily' in detail) || detail.scoringFamily !== scoringFamily) {
+    throw new Error(`Expected ${scoringFamily} score detail, got ${'scoringFamily' in detail ? detail.scoringFamily : detail.scoringDefinition}`);
   }
   return detail as Extract<ParticipantScoreDetail, { scoringFamily: Family }>;
 }

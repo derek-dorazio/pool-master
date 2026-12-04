@@ -7,7 +7,9 @@ import type { EventFieldReads } from '../../packages/core-api/src/modules/events
 export function fieldReads(
   listEventParticipants: EventFieldReads['listEventParticipants'],
   listCachedEventParticipants: EventFieldReads['listCachedEventParticipants'] = listEventParticipants,
+  // A test's events hold no player rows unless it gives a Clutch Card's (#2030).
+  listEventPlayers: EventFieldReads['listEventPlayers'] = async () => [],
 ): EventFieldReads {
-  const reads: EventFieldReads = { listEventParticipants, listCachedEventParticipants, batchedFieldReads: () => reads };
+  const reads: EventFieldReads = { listEventParticipants, listCachedEventParticipants, listEventPlayers, batchedFieldReads: () => reads };
   return reads;
 }

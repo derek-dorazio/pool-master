@@ -60,6 +60,9 @@ export function mapScoring(row: ScoringConfigurationRow): ContestScoring {
         settings: { pointsPerWin: game.pointsPerWin, roundMultiplier: game.roundMultiplier, upsetBonusPerSeed: game.upsetBonusPerSeed },
       };
     }
+    case ScoringDefinition.COMPOSITE_TOTAL:
+      // No settings: the contest's scoring profile weighs each stat (#2030).
+      return { scoringDefinition: row.scoringDefinition, settings: {} };
     case ScoringDefinition.CORRECT_PICK:
       // A pick'em's row holds its settings; a survivor has none, scoring survival, not points.
       return {
@@ -88,6 +91,8 @@ function settingsCreate(scoring: ContestScoring): Omit<Prisma.ContestScoringConf
     case ScoringDefinition.KNOCKOUT_ROUND_POINTS:
       // A knockout always picks straight up (database check).
       return { gamePoints: { create: { ...scoring.settings, pickBasis: GamePickBasis.STRAIGHT_UP } } };
+    case ScoringDefinition.COMPOSITE_TOTAL:
+      return {};
     case ScoringDefinition.CORRECT_PICK:
       // A correct pick has no round multiplier and no upset bonus (database check).
       return scoring.settings === null

@@ -530,6 +530,14 @@ export interface SportEventParticipantRepository {
    */
   findFieldForEvent(event: FieldReadEvent, seasonSlotId?: string): Promise<SportEventParticipantView[]>;
   /**
+   * The event's player rows as a contest picking players reads them (#2030): each with its
+   * participant and valuations, as `findFieldForEvent` reads a field row. A player row plays no
+   * match of its own, so it has no results. Each row's valuation is in the player set of the first
+   * of `coveredSeasonSlotIds` (the contest's covered slots of the event, in play order) that holds
+   * one, the set the contest picks from; none when no covered slot holds one. In no set order; one read.
+   */
+  findPlayerFieldForEvent(event: FieldReadEvent, coveredSeasonSlotIds: readonly string[]): Promise<SportEventParticipantView[]>;
+  /**
    * `findFieldForEvent` for several events in the same few statements (#1315), each event's
    * participants flagged against its own sport league: in the order of `events`, then in seed order.
    */

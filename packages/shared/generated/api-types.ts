@@ -7922,6 +7922,11 @@ export interface components {
                 /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
                 upsetBonusPerSeed: number;
             };
+        } | {
+            /** @enum {string} */
+            scoringDefinition: "COMPOSITE_TOTAL";
+            /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+            settings: Record<string, never>;
         }) | {
             /** @enum {string} */
             scoringDefinition: "CORRECT_PICK";
@@ -15530,6 +15535,11 @@ export interface components {
                 };
             } | {
                 /** @enum {string} */
+                scoringDefinition: "COMPOSITE_TOTAL";
+                /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                settings: Record<string, never>;
+            } | {
+                /** @enum {string} */
                 scoringDefinition: "CORRECT_PICK";
                 /** @description Pick'em settings: what a correct pick scores and what it names. */
                 settings: {
@@ -15587,6 +15597,11 @@ export interface components {
                     /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
                     upsetBonusPerSeed: number;
                 };
+            } | {
+                /** @enum {string} */
+                scoringDefinition: "COMPOSITE_TOTAL";
+                /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                settings: Record<string, never>;
             } | {
                 /** @enum {string} */
                 scoringDefinition: "CORRECT_PICK";
@@ -15648,6 +15663,11 @@ export interface components {
                 };
             } | {
                 /** @enum {string} */
+                scoringDefinition: "COMPOSITE_TOTAL";
+                /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                settings: Record<string, never>;
+            } | {
+                /** @enum {string} */
                 scoringDefinition: "CORRECT_PICK";
                 /** @description Pick'em settings: what a correct pick scores and what it names. */
                 settings: {
@@ -15705,6 +15725,11 @@ export interface components {
                     /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
                     upsetBonusPerSeed: number;
                 };
+            } | {
+                /** @enum {string} */
+                scoringDefinition: "COMPOSITE_TOTAL";
+                /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                settings: Record<string, never>;
             } | {
                 /** @enum {string} */
                 scoringDefinition: "CORRECT_PICK";
@@ -15767,6 +15792,11 @@ export interface components {
                 };
             } | {
                 /** @enum {string} */
+                scoringDefinition: "COMPOSITE_TOTAL";
+                /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                settings: Record<string, never>;
+            } | {
+                /** @enum {string} */
                 scoringDefinition: "CORRECT_PICK";
                 /** @description Pick'em settings: what a correct pick scores and what it names. */
                 settings: {
@@ -15822,6 +15852,11 @@ export interface components {
                     /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
                     upsetBonusPerSeed: number;
                 };
+            } | {
+                /** @enum {string} */
+                scoringDefinition: "COMPOSITE_TOTAL";
+                /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                settings: Record<string, never>;
             } | {
                 /** @enum {string} */
                 scoringDefinition: "CORRECT_PICK";
@@ -15883,6 +15918,11 @@ export interface components {
                 };
             } | {
                 /** @enum {string} */
+                scoringDefinition: "COMPOSITE_TOTAL";
+                /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                settings: Record<string, never>;
+            } | {
+                /** @enum {string} */
                 scoringDefinition: "CORRECT_PICK";
                 /** @description Pick'em settings: what a correct pick scores and what it names. */
                 settings: {
@@ -15936,6 +15976,11 @@ export interface components {
                     /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
                     upsetBonusPerSeed: number;
                 };
+            } | {
+                /** @enum {string} */
+                scoringDefinition: "COMPOSITE_TOTAL";
+                /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                settings: Record<string, never>;
             } | {
                 /** @enum {string} */
                 scoringDefinition: "CORRECT_PICK";
@@ -16065,6 +16110,11 @@ export interface components {
                     /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
                     upsetBonusPerSeed: number;
                 };
+            } | {
+                /** @enum {string} */
+                scoringDefinition: "COMPOSITE_TOTAL";
+                /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                settings: Record<string, never>;
             }) | {
                 /** @enum {string} */
                 scoringDefinition: "CORRECT_PICK";
@@ -16197,6 +16247,11 @@ export interface components {
                         /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
                         upsetBonusPerSeed: number;
                     };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "COMPOSITE_TOTAL";
+                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                    settings: Record<string, never>;
                 }) | {
                     /** @enum {string} */
                     scoringDefinition: "CORRECT_PICK";
@@ -16478,6 +16533,11 @@ export interface components {
                     /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
                     upsetBonusPerSeed: number;
                 };
+            } | {
+                /** @enum {string} */
+                scoringDefinition: "COMPOSITE_TOTAL";
+                /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                settings: Record<string, never>;
             }) | {
                 /** @enum {string} */
                 scoringDefinition: "CORRECT_PICK";
@@ -16815,6 +16875,11 @@ export interface components {
                     /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
                     upsetBonusPerSeed: number;
                 };
+            } | {
+                /** @enum {string} */
+                scoringDefinition: "COMPOSITE_TOTAL";
+                /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                settings: Record<string, never>;
             }) | {
                 /** @enum {string} */
                 scoringDefinition: "CORRECT_PICK";
@@ -17091,6 +17156,11 @@ export interface components {
                         /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
                         upsetBonusPerSeed: number;
                     };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "COMPOSITE_TOTAL";
+                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                    settings: Record<string, never>;
                 }) | {
                     /** @enum {string} */
                     scoringDefinition: "CORRECT_PICK";
@@ -17404,6 +17474,11 @@ export interface components {
                         /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
                         upsetBonusPerSeed: number;
                     };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "COMPOSITE_TOTAL";
+                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                    settings: Record<string, never>;
                 }) | {
                     /** @enum {string} */
                     scoringDefinition: "CORRECT_PICK";
@@ -17547,6 +17622,11 @@ export interface components {
                     };
                 } | {
                     /** @enum {string} */
+                    scoringDefinition: "COMPOSITE_TOTAL";
+                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                    settings: Record<string, never>;
+                } | {
+                    /** @enum {string} */
                     scoringDefinition: "CORRECT_PICK";
                     /** @description Pick'em settings: what a correct pick scores and what it names. */
                     settings: {
@@ -17604,6 +17684,11 @@ export interface components {
                         /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
                         upsetBonusPerSeed: number;
                     };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "COMPOSITE_TOTAL";
+                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                    settings: Record<string, never>;
                 } | {
                     /** @enum {string} */
                     scoringDefinition: "CORRECT_PICK";
@@ -17665,6 +17750,11 @@ export interface components {
                     };
                 } | {
                     /** @enum {string} */
+                    scoringDefinition: "COMPOSITE_TOTAL";
+                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                    settings: Record<string, never>;
+                } | {
+                    /** @enum {string} */
                     scoringDefinition: "CORRECT_PICK";
                     /** @description Pick'em settings: what a correct pick scores and what it names. */
                     settings: {
@@ -17722,6 +17812,11 @@ export interface components {
                         /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
                         upsetBonusPerSeed: number;
                     };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "COMPOSITE_TOTAL";
+                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                    settings: Record<string, never>;
                 } | {
                     /** @enum {string} */
                     scoringDefinition: "CORRECT_PICK";
@@ -17784,6 +17879,11 @@ export interface components {
                     };
                 } | {
                     /** @enum {string} */
+                    scoringDefinition: "COMPOSITE_TOTAL";
+                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                    settings: Record<string, never>;
+                } | {
+                    /** @enum {string} */
                     scoringDefinition: "CORRECT_PICK";
                     /** @description Pick'em settings: what a correct pick scores and what it names. */
                     settings: {
@@ -17839,6 +17939,11 @@ export interface components {
                         /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
                         upsetBonusPerSeed: number;
                     };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "COMPOSITE_TOTAL";
+                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                    settings: Record<string, never>;
                 } | {
                     /** @enum {string} */
                     scoringDefinition: "CORRECT_PICK";
@@ -17900,6 +18005,11 @@ export interface components {
                     };
                 } | {
                     /** @enum {string} */
+                    scoringDefinition: "COMPOSITE_TOTAL";
+                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                    settings: Record<string, never>;
+                } | {
+                    /** @enum {string} */
                     scoringDefinition: "CORRECT_PICK";
                     /** @description Pick'em settings: what a correct pick scores and what it names. */
                     settings: {
@@ -17953,6 +18063,11 @@ export interface components {
                         /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
                         upsetBonusPerSeed: number;
                     };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "COMPOSITE_TOTAL";
+                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                    settings: Record<string, never>;
                 } | {
                     /** @enum {string} */
                     scoringDefinition: "CORRECT_PICK";
@@ -18173,6 +18288,11 @@ export interface components {
                         /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
                         upsetBonusPerSeed: number;
                     };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "COMPOSITE_TOTAL";
+                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                    settings: Record<string, never>;
                 }) | {
                     /** @enum {string} */
                     scoringDefinition: "CORRECT_PICK";
@@ -18320,6 +18440,11 @@ export interface components {
                     };
                 } | {
                     /** @enum {string} */
+                    scoringDefinition: "COMPOSITE_TOTAL";
+                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                    settings: Record<string, never>;
+                } | {
+                    /** @enum {string} */
                     scoringDefinition: "CORRECT_PICK";
                     /** @description Pick'em settings: what a correct pick scores and what it names. */
                     settings: {
@@ -18377,6 +18502,11 @@ export interface components {
                         /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
                         upsetBonusPerSeed: number;
                     };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "COMPOSITE_TOTAL";
+                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                    settings: Record<string, never>;
                 } | {
                     /** @enum {string} */
                     scoringDefinition: "CORRECT_PICK";
@@ -18438,6 +18568,11 @@ export interface components {
                     };
                 } | {
                     /** @enum {string} */
+                    scoringDefinition: "COMPOSITE_TOTAL";
+                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                    settings: Record<string, never>;
+                } | {
+                    /** @enum {string} */
                     scoringDefinition: "CORRECT_PICK";
                     /** @description Pick'em settings: what a correct pick scores and what it names. */
                     settings: {
@@ -18495,6 +18630,11 @@ export interface components {
                         /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
                         upsetBonusPerSeed: number;
                     };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "COMPOSITE_TOTAL";
+                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                    settings: Record<string, never>;
                 } | {
                     /** @enum {string} */
                     scoringDefinition: "CORRECT_PICK";
@@ -18557,6 +18697,11 @@ export interface components {
                     };
                 } | {
                     /** @enum {string} */
+                    scoringDefinition: "COMPOSITE_TOTAL";
+                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                    settings: Record<string, never>;
+                } | {
+                    /** @enum {string} */
                     scoringDefinition: "CORRECT_PICK";
                     /** @description Pick'em settings: what a correct pick scores and what it names. */
                     settings: {
@@ -18612,6 +18757,11 @@ export interface components {
                         /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
                         upsetBonusPerSeed: number;
                     };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "COMPOSITE_TOTAL";
+                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                    settings: Record<string, never>;
                 } | {
                     /** @enum {string} */
                     scoringDefinition: "CORRECT_PICK";
@@ -18673,6 +18823,11 @@ export interface components {
                     };
                 } | {
                     /** @enum {string} */
+                    scoringDefinition: "COMPOSITE_TOTAL";
+                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                    settings: Record<string, never>;
+                } | {
+                    /** @enum {string} */
                     scoringDefinition: "CORRECT_PICK";
                     /** @description Pick'em settings: what a correct pick scores and what it names. */
                     settings: {
@@ -18726,6 +18881,11 @@ export interface components {
                         /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
                         upsetBonusPerSeed: number;
                     };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "COMPOSITE_TOTAL";
+                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                    settings: Record<string, never>;
                 } | {
                     /** @enum {string} */
                     scoringDefinition: "CORRECT_PICK";
@@ -19170,7 +19330,7 @@ export interface components {
             pickedAt: string;
         };
         /** @enum {string} */
-        ParticipantScoringDefinitionId: "STROKES_TO_PAR_TOTAL" | "FINISH_POSITION_POINTS" | "KNOCKOUT_ROUND_POINTS";
+        ParticipantScoringDefinitionId: "STROKES_TO_PAR_TOTAL" | "FINISH_POSITION_POINTS" | "KNOCKOUT_ROUND_POINTS" | "COMPOSITE_TOTAL";
         /** @description Golf extension of a scored pick: the golfer's contest score and the rounds in it scored as 80 strokes. */
         ScoredContestEntryPickGolfDto: {
             /** @description The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored. */
@@ -19217,6 +19377,13 @@ export interface components {
                 upsetBonusPoints: number;
                 /** @description False once the team has lost a match. */
                 isAlive: boolean;
+            } | null;
+            /** @description Present for a contest scored by composite total (a Clutch Card); null otherwise. */
+            composite: {
+                /** @description The player's points in this contest: their composite scores under the contest's scoring profile, summed over the covered Games their team has played. Null until a covered Game scores them. */
+                points: number | null;
+                /** @description How many of the covered Games have scored them so far. */
+                gameCount: number;
             } | null;
         };
         /** @description One entry's standing in a contest leaderboard: its contest total, its result in each event, and its picks in the shown event. Each pick's score lives in its sport's block. */
@@ -19294,6 +19461,13 @@ export interface components {
                     /** @description False once the team has lost a match. */
                     isAlive: boolean;
                 } | null;
+                /** @description Present for a contest scored by composite total (a Clutch Card); null otherwise. */
+                composite: {
+                    /** @description The player's points in this contest: their composite scores under the contest's scoring profile, summed over the covered Games their team has played. Null until a covered Game scores them. */
+                    points: number | null;
+                    /** @description How many of the covered Games have scored them so far. */
+                    gameCount: number;
+                } | null;
             }[];
         };
         /** @description How an entry's picks combine into its total. */
@@ -19338,7 +19512,7 @@ export interface components {
              * @description The participant scoring definition this leaderboard was ranked by. Positions are already ranked and direction-free; the id keys the client's own PARTICIPANT_SCORING_DEFINITIONS to render scores and rounds.
              * @enum {string}
              */
-            scoringDefinitionId: "STROKES_TO_PAR_TOTAL" | "FINISH_POSITION_POINTS" | "KNOCKOUT_ROUND_POINTS";
+            scoringDefinitionId: "STROKES_TO_PAR_TOTAL" | "FINISH_POSITION_POINTS" | "KNOCKOUT_ROUND_POINTS" | "COMPOSITE_TOTAL";
             /** @description How an entry's picks combine into its total. */
             countingRule: {
                 /**
@@ -19624,6 +19798,13 @@ export interface components {
                         upsetBonusPoints: number;
                         /** @description False once the team has lost a match. */
                         isAlive: boolean;
+                    } | null;
+                    /** @description Present for a contest scored by composite total (a Clutch Card); null otherwise. */
+                    composite: {
+                        /** @description The player's points in this contest: their composite scores under the contest's scoring profile, summed over the covered Games their team has played. Null until a covered Game scores them. */
+                        points: number | null;
+                        /** @description How many of the covered Games have scored them so far. */
+                        gameCount: number;
                     } | null;
                 }[];
             }[];
@@ -27488,6 +27669,11 @@ export interface components {
                         /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
                         upsetBonusPerSeed: number;
                     };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "COMPOSITE_TOTAL";
+                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                    settings: Record<string, never>;
                 }) | {
                     /** @enum {string} */
                     scoringDefinition: "CORRECT_PICK";
@@ -27864,6 +28050,11 @@ export interface components {
                             /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
                             upsetBonusPerSeed: number;
                         };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "COMPOSITE_TOTAL";
+                        /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                        settings: Record<string, never>;
                     }) | {
                         /** @enum {string} */
                         scoringDefinition: "CORRECT_PICK";
@@ -28243,6 +28434,11 @@ export interface components {
                                 /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
                                 upsetBonusPerSeed: number;
                             };
+                        } | {
+                            /** @enum {string} */
+                            scoringDefinition: "COMPOSITE_TOTAL";
+                            /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                            settings: Record<string, never>;
                         }) | {
                             /** @enum {string} */
                             scoringDefinition: "CORRECT_PICK";
@@ -28633,6 +28829,11 @@ export interface components {
                                 /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
                                 upsetBonusPerSeed: number;
                             };
+                        } | {
+                            /** @enum {string} */
+                            scoringDefinition: "COMPOSITE_TOTAL";
+                            /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                            settings: Record<string, never>;
                         }) | {
                             /** @enum {string} */
                             scoringDefinition: "CORRECT_PICK";

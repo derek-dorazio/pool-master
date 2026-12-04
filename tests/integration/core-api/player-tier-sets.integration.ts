@@ -212,6 +212,22 @@ describe('Player tier sets (#2030)', () => {
     expect(new Set(valuations.map((row) => row.sportEventParticipantId))).toEqual(new Set(playoff.playerRows.map((row) => row.id)));
   });
 
+  it('reads a Clutch Card\'s player rows for its leaderboard valued in the set of its first covered slot holding one, and unvalued when none of its slots holds one', async () => {
+    const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 2 });
+    await createPlayerTierSetService(getAppPrisma()).buildDue(playoff.league.id, null);
+    const fieldRows = new PrismaSportEventParticipantRepository(getAppPrisma());
+    const event = { sportEventId: playoff.event.id, sportLeagueId: playoff.league.id, playsField: false };
+    const finalSeasonSlotId = (await getPrisma().sportEventSlot.findUniqueOrThrow({ where: { id: playoff.finalSlotId }, select: { sportLeagueSeasonCompetitionSlotId: true } })).sportLeagueSeasonCompetitionSlotId;
+    const playerTierIds = new Set((await getPrisma().sportEventSlotTier.findMany({ where: { sportEventSlotId: playoff.semifinalSlotId, setKind: TierSetKind.PLAYER }, select: { id: true } })).map((tier) => tier.id));
+
+    const valued = await fieldRows.findPlayerFieldForEvent(event, [finalSeasonSlotId, playoff.semifinalSeasonSlotId]);
+    const unvalued = await fieldRows.findPlayerFieldForEvent(event, [finalSeasonSlotId]);
+
+    expect(new Set(valued.map((row) => row.entry.id))).toEqual(new Set(playoff.playerRows.map((row) => row.id)));
+    expect(valued.every((row) => row.valuation !== null && playerTierIds.has(row.valuation.sportEventSlotTierId ?? ''))).toBe(true);
+    expect(unvalued.map((row) => row.valuation)).toEqual(playoff.playerRows.map(() => null));
+  });
+
   it('builds a set in the same statements for 2 teams as for 20', async () => {
     await expectSameStatementCount({
       seed: async (teams) => clutchPlayoff({ teams: teams % 2 === 0 ? teams : teams + 1, playersPerTeam: 2 }),
