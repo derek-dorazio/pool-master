@@ -1,7 +1,8 @@
 -- #2314: a week event stores no name. Its shown name is worked out when read, from its league's
 -- name and its slot's week number, so the English names the sync stored ("NFL Week 5", "Premier
 -- League Matchweek 11") go. A synced event is a week event by its slot link: a real (not test)
--- Season slot of a WEEK slot definition in an EVENT_PER_SLOT competition. The name text is never read.
+-- Season slot of a nameless WEEK slot definition in an EVENT_PER_SLOT competition (a week slot with
+-- a proper name keeps it). The event's name text is never read.
 ALTER TABLE "sport_events" ALTER COLUMN "name" DROP NOT NULL;
 
 UPDATE "sport_events" AS e
@@ -15,5 +16,9 @@ WHERE EXISTS (
   WHERE es."sport_event_id" = e."id"
     AND ss."is_test_data" = false
     AND d."slot_kind" = 'WEEK'
+    AND d."name" IS NULL
     AND c."event_grouping" = 'EVENT_PER_SLOT'
 );
+
+-- An event search finds a week event by its slot definition's week number (#2314).
+CREATE INDEX "sport_league_competition_slots_week_number_idx" ON "sport_league_competition_slots"("week_number");

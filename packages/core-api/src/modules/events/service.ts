@@ -1400,16 +1400,18 @@ function providerEdition(
 }
 
 /**
- * The name the model gives the event a slot's group makes (#2154, #2182, #2314): none for a WEEK
- * slot of an EVENT_PER_SLOT competition (`isWeekEventSlot`), whose shown name is worked out when
- * read (`eventNameOf`); the slot's proper name for any other slot that is an event of its own (a
- * bowl); its competition's proper name for a ONE_EVENT competition. Undefined where the model gives
+ * The name the model gives the event a slot's group makes (#2154, #2182, #2314): the slot's proper
+ * name for a slot that is an event of its own (a bowl, or a week that has one); none for a nameless
+ * WEEK slot of an EVENT_PER_SLOT competition (`isWeekEventSlot`), whose shown name is worked out when
+ * read (`eventNameOf`); its competition's proper name for a ONE_EVENT competition. Undefined where the model gives
  * none, and the provider event's own name stands (a tournament). The one rule, for a new event and
  * an existing one alike.
  */
 function syncedEventName(slot: SyncSeasonSlot): ModelEventName | undefined {
+  // A slot's proper name comes first, a week's included; only a nameless week stores none.
+  if (slot.eventGrouping === EventGrouping.EVENT_PER_SLOT && slot.slotName !== null) return { name: slot.slotName };
   if (isWeekEventSlot(slot)) return { name: null };
-  const name = slot.eventGrouping === EventGrouping.EVENT_PER_SLOT ? slot.slotName : slot.competitionName;
+  const name = slot.eventGrouping === EventGrouping.EVENT_PER_SLOT ? null : slot.competitionName;
   return name === null ? undefined : { name };
 }
 

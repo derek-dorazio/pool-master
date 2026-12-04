@@ -4918,6 +4918,8 @@ model SportLeagueCompetitionSlot {
   /// The target of a bracket seat's composite key, which keeps the seat's seed group in the slot's
   /// own competition.
   @@unique([sportLeagueCompetitionId, id], map: "sport_league_competition_slots_competition_id_key")
+  /// An event search finds week events by their week number (#2314).
+  @@index([weekNumber])
   @@index([sportLeagueId, sportLeagueCompetitionId])
   @@map("sport_league_competition_slots")
 }

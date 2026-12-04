@@ -267,16 +267,16 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     expect(await linkedIds(league.id)).toEqual([]);
   });
 
-  it('finds a nameless week event in an event search by its league\'s name, which its shown name starts with, and not by a name it does not store (#2314)', async () => {
-    const { league } = await weekLeague();
-    await runSync(buildSync({ events: [seasonSlateEvent('2027', [play(reg(1), '2027-09-10T00:20:00Z', '2027-09-14T00:15:00Z'), play(reg(2), '2027-09-17T00:15:00Z', '2027-09-21T00:15:00Z')])] }), league.id);
+  it('finds a nameless week event in an event search by the name a screen shows for it, its league\'s name and its week number, so week 5 is found and week 15 is not (#2314)', async () => {
+    const { league } = await weekLeague([reg(5), reg(15)]);
+    await runSync(buildSync({ events: [seasonSlateEvent('2027', [play(reg(5), '2027-10-07T00:15:00Z', '2027-10-12T00:15:00Z'), play(reg(15), '2027-12-16T01:15:00Z', '2027-12-21T01:15:00Z')])] }), league.id);
     const events = new PrismaSportEventRepository(getAppPrisma());
+    const weeksFound = async (q: string) => (await events.findAll({ q, sportLeagueId: league.id })).map((event) => event.weekName?.weekNumber);
 
-    const byLeague = await events.findAll({ q: league.name.toUpperCase(), sportLeagueId: league.id });
-    const byWeekWord = await events.findAll({ q: 'NFL Week', sportLeagueId: league.id });
-
-    expect(byLeague.map((event) => event.weekName)).toEqual([{ league: league.name, weekNumber: 1 }, { league: league.name, weekNumber: 2 }]);
-    expect(byWeekWord).toEqual([]);
+    expect(await weeksFound(`${league.name} Week 5`)).toEqual([5]);
+    expect(await weeksFound('week 15')).toEqual([15]);
+    expect(await weeksFound(league.name.toUpperCase())).toEqual([5, 15]);
+    expect(await weeksFound('Other League Week 5')).toEqual([]);
   });
 
   it('finds a week event linked by an old week id by its slot, storing no name for it (#2314), making no second event for it and deleting its old week id, which names nothing (#2182, #2338)', async () => {

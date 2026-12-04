@@ -616,6 +616,17 @@ describe('SportEventService.importProviderSeason', () => {
     expect([...again.eventNames.values()]).toEqual([{ name: null }, { name: null }]);
   });
 
+  it('keeps a week slot\'s proper name on its event, storing a name only for a week that has one (#2314)', async () => {
+    const { store, service, sportLeague } = setup();
+    const id = store.addSyncSlot(sportLeague, reg(1));
+    Object.assign(expectDefined(store.seasonSlots.find((slot) => slot.id === id)), { slotKind: SlotKind.WEEK, name: 'Kickoff Week', weekNumber: 1 });
+    const season = { ...providerEvent('2026', 'NFL 2026 Regular Season', null, slate[0].startDate, slate[0].endDate), providerSlots: [playOf(reg(1), slate[0].startDate, slate[0].endDate)] };
+
+    const made = await service.importProviderSeason(importOf(sportLeague, [season]));
+
+    expect(made.created.map(({ event }) => [event.name, event.weekName])).toEqual([['Kickoff Week', null]]);
+  });
+
   it('names an event-per-slot event that is not a week by its slot\'s proper name over the provider\'s name (#2314)', async () => {
     const { store, service, sportLeague } = setup();
     const id = store.addSyncSlot(sportLeague, reg(1));
