@@ -36,6 +36,8 @@ import {
 
 /** The contest types a roster contest is picked by, read from the one rule that says so. */
 const ROSTER_CONTEST_TYPES = Object.values(ContestType).filter(isRosterContestType);
+/** The roster types that pick teams; a league's Clutch Cards pick players and are checked on their own. */
+const TEAM_ROSTER_CONTEST_TYPES = ROSTER_CONTEST_TYPES.filter((contestType) => !PLAYER_PICK_CONTEST_TYPES.includes(contestType));
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -607,7 +609,7 @@ describe('Seeded soccer competitions and their knockout templates', () => {
 
   it.each(SOCCER_COMPETITIONS)('gives %s its knockout templates (#2164): a tiered and budget pair on a playoff of more than eight teams, Straight up, Escalating and, with seeds, Full random draws and brackets, Full the default where seeded, and no squares', async (name, prefix, roundValues, rosterPicks, seeded, oneEach) => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
-      where: { sportLeague: { sport: { sport: Sport.SOCCER }, name }, slots: { some: { definition: { slotKind: { not: SlotKind.WEEK } } } } },
+      where: { sportLeague: { sport: { sport: Sport.SOCCER }, name }, contestType: { notIn: [...PLAYER_PICK_CONTEST_TYPES] }, slots: { some: { definition: { slotKind: { not: SlotKind.WEEK } } } } },
       orderBy: [{ sortOrder: 'asc' }],
     });
 
@@ -748,7 +750,7 @@ describe('The seeded NFL league and its knockout templates', () => {
   it('seeds the NFL, which reseeds, with Straight up, Escalating and Full random draws, Full the default (#2164), and one pick-3 tiered and one pick-3 budget template (#2160), all on round values 1, 2, 4, 8 but Straight up\'s 1 a round', async () => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
       // The team roster templates; the NFL's Clutch Cards pick players, below.
-      where: { sportLeague: { sport: { sport: Sport.FOOTBALL } }, templateKey: { startsWith: 'nfl-' }, contestType: { in: ROSTER_CONTEST_TYPES.filter((contestType) => !PLAYER_PICK_CONTEST_TYPES.includes(contestType)) } },
+      where: { sportLeague: { sport: { sport: Sport.FOOTBALL } }, templateKey: { startsWith: 'nfl-' }, contestType: { in: TEAM_ROSTER_CONTEST_TYPES } },
       include: { sportLeague: true },
       orderBy: [{ templateKey: 'asc' }],
     });
@@ -876,6 +878,74 @@ describe('The seeded NFL league and its knockout templates', () => {
 // What contest creation holds a template's rules to, checked on every seeded template of every
 // sport rather than sport by sport, so a preset seeded for a new sport or series that no
 // commissioner could create a contest from fails here instead of on the create page.
+/**
+ * The other leagues' Clutch Cards (26.2d, #2030), by playoff shape (docs/CONTEST-TEMPLATE-GUIDELINES.md):
+ * a single-game knockout gets the whole playoff (its default), the final four and the final; a series
+ * knockout, read from its final's BEST_OF series format, the series before the final (its default)
+ * and the final; a single-match tournament (a soccer cup) the semifinals (its default) and the final.
+ */
+const CLUTCH_CARD_SHAPES: readonly { sport: Sport; league: string; cards: readonly (readonly [string, boolean, TemplateCoverageMode, readonly string[]])[] }[] = [
+  { sport: Sport.FOOTBALL, league: 'ncaamf', cards: [
+    ['ncaamf-clutch-card-playoff', true, TemplateCoverageMode.ALL_LISTED, ['FINAL', 'QUARTERFINAL', 'ROUND_OF_16', 'SEMIFINAL']],
+    ['ncaamf-clutch-card-final-four', false, TemplateCoverageMode.ALL_LISTED, ['FINAL', 'SEMIFINAL']],
+    ['ncaamf-clutch-card-championship', false, TemplateCoverageMode.ONE_SLOT, ['FINAL']],
+  ] },
+  ...(['ncaamb', 'ncaawb'] as const).map((league) => ({ sport: Sport.BASKETBALL, league, cards: [
+    [`${league}-clutch-card-tournament`, true, TemplateCoverageMode.ALL_LISTED, ['FINAL', 'QUARTERFINAL', 'ROUND_OF_16', 'ROUND_OF_32', 'ROUND_OF_64', 'SEMIFINAL']],
+    [`${league}-clutch-card-final-four`, false, TemplateCoverageMode.ALL_LISTED, ['FINAL', 'SEMIFINAL']],
+    [`${league}-clutch-card-championship`, false, TemplateCoverageMode.ONE_SLOT, ['FINAL']],
+  ] as const })),
+  ...([
+    [Sport.BASKETBALL, 'nba', 'conference-finals', 'finals'],
+    [Sport.BASKETBALL, 'wnba', 'semifinals', 'finals'],
+    [Sport.HOCKEY, 'nhl', 'conference-finals', 'stanley-cup-final'],
+    [Sport.BASEBALL, 'mlb', 'lcs', 'world-series'],
+    [Sport.SOCCER, 'world-cup', 'semifinals', 'final'],
+    [Sport.SOCCER, 'ucl', 'semifinals', 'final'],
+    [Sport.SOCCER, 'mls', 'conference-finals', 'mls-cup'],
+  ] as const).map(([sport, league, semifinal, final]) => ({ sport, league, cards: [
+    [`${league}-clutch-card-${semifinal}`, true, TemplateCoverageMode.ONE_SLOT, ['SEMIFINAL']],
+    [`${league}-clutch-card-${final}`, false, TemplateCoverageMode.ONE_SLOT, ['FINAL']],
+  ] as const })),
+];
+
+describe('The other leagues\' Clutch Cards (26.2d)', () => {
+  for (const { sport, league, cards } of CLUTCH_CARD_SHAPES) {
+    it(`seeds ${league}'s Clutch Cards for its playoff shape, its widest the default, each 1 player per tier with the best 4 counting, scored by composite total, on a league that names the Clutch Card player tier profile`, async () => {
+      const templates = await getPrisma().contestConfigTemplate.findMany({
+        where: { contestType: ContestType.CLUTCH_CARD, sportLeague: { urlSegment: league, sport: { sport } } },
+        include: { slots: { select: { definition: { select: { key: true, seriesFormat: true } } } }, sportLeague: { include: { playerPlatformTierProfile: true } } },
+        orderBy: { sortOrder: 'asc' },
+      });
+
+      expect(templates.map((template) => [template.templateKey, template.isDefault, template.coverageMode, template.slots.map((slot) => slot.definition.key).sort()])).toEqual(cards);
+      for (const template of templates) {
+        expect(ContestRulesWithEntryLimitSchema.parse(template.configJson)).toEqual({ contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 1 });
+        expect(scoringOf(template.id)).toEqual({ scoringDefinition: ScoringDefinition.COMPOSITE_TOTAL, settings: {} });
+        expect(template.sportLeague.playerPlatformTierProfile?.code).toBe('CLUTCH_CARD_STARS');
+      }
+    });
+  }
+
+  it('gives a series knockout, read from its final\'s BEST_OF series format, single-series cards only, and a single-game playoff a card on its final', async () => {
+    const templates = await getPrisma().contestConfigTemplate.findMany({
+      where: { contestType: ContestType.CLUTCH_CARD },
+      include: { slots: { select: { definition: { select: { key: true, seriesFormat: true } } } } },
+    });
+
+    for (const template of templates) {
+      const formats = new Set(template.slots.map((slot) => slot.definition.seriesFormat));
+      if (formats.has('BEST_OF')) expect(template.coverageMode).toBe(TemplateCoverageMode.ONE_SLOT);
+    }
+    const leaguesWithACard = new Set(templates.map((template) => template.sportLeagueId));
+    for (const sportLeagueId of leaguesWithACard) {
+      const finals = templates.filter((template) => template.sportLeagueId === sportLeagueId && template.coverageMode === TemplateCoverageMode.ONE_SLOT
+        && template.slots.length === 1 && template.slots[0]?.definition.key === 'FINAL');
+      expect(finals).toHaveLength(1);
+    }
+  });
+});
+
 describe('Every seeded contest template, whatever its sport', () => {
   async function activeTemplates() {
     return getPrisma().contestConfigTemplate.findMany({
@@ -1061,7 +1131,7 @@ describe('The seeded NBA and WNBA leagues and their knockout templates', () => {
     { league: 'WNBA', prefix: 'wnba', roundValues: [1, 2, 4], rosterPicks: null },
   ])('gives the $league Straight up, Escalating and Full random draws, Full the default, and a pick-3 tiered and budget pair only on a playoff of more than eight teams (#2164)', async ({ league, prefix, roundValues, rosterPicks }) => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
-      where: { sportLeague: { sport: { sport: Sport.BASKETBALL }, name: league }, contestType: { in: ROSTER_CONTEST_TYPES } },
+      where: { sportLeague: { sport: { sport: Sport.BASKETBALL }, name: league }, contestType: { in: TEAM_ROSTER_CONTEST_TYPES } },
       orderBy: [{ templateKey: 'asc' }],
     });
 
@@ -1101,7 +1171,7 @@ describe('The seeded NCAA Men\'s Football league and its knockout templates', ()
 
   it('gives the College Football Playoff one pick-3 tiered and one pick-3 budget template and Straight up, Escalating and Full random draws, Full the default, on round values 1, 2, 4, 8 but Straight up\'s 1 a round (#2164)', async () => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
-      where: { sportLeague: { urlSegment: 'ncaamf' }, contestType: { in: ROSTER_CONTEST_TYPES }, slots: { some: { definition: { competition: { code: 'CFP' } } } } },
+      where: { sportLeague: { urlSegment: 'ncaamf' }, contestType: { in: TEAM_ROSTER_CONTEST_TYPES }, slots: { some: { definition: { competition: { code: 'CFP' } } } } },
       orderBy: [{ templateKey: 'asc' }],
     });
 
