@@ -4,7 +4,7 @@
  */
 import { ContestStatus } from '@poolmaster/shared/domain';
 import { displayString } from '@poolmaster/shared/display-strings';
-import type { BracketLeaderboardResponse, ContestDto, ContestLeaderboardResponse } from '@/lib/api';
+import type { BracketLeaderboardResponse, ContestDto, ContestLeaderboardResponse, ContestProgressDto } from '@/lib/api';
 import { buildLeaderboardView } from '@/features/contests/contest-leaderboard';
 import { areContestEntriesOpen } from '@/features/contests/contest-status';
 import { bySoonestStart, orderCurrentContests } from '@/features/contests/current-contests';
@@ -44,6 +44,13 @@ export function splitHomeContests(
   };
 }
 
+/** The progress line's words for each unit the contest list counts in, singular and plural. */
+const PROGRESS_LINE = {
+  EVENTS: 'word.contestProgressEvents',
+  GAMES: 'word.contestProgressGames',
+  WEEKS: 'word.contestProgressWeeks',
+} as const satisfies Record<ContestProgressDto['unit'], string>;
+
 /**
  * A live hero's progress line from the contest list's own count (#1782): "9 of 14 games played",
  * "11 of 18 weeks played", "1 of 2 events played". Null where the server gives none: a contest not
@@ -54,7 +61,7 @@ export function describeLiveProgress(contest: Pick<ContestDto, 'progress'>, loca
   if (!progress) {
     return null;
   }
-  return displayString(`word.contestProgress${progress.unit}`, {
+  return displayString(PROGRESS_LINE[progress.unit], {
     count: progress.total,
     played: formatNumber(progress.played, locale),
     total: formatNumber(progress.total, locale),
