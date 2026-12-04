@@ -2494,7 +2494,7 @@ model EventPage {
   /// two pages with one name.
   /// Source: MIGRATION. Write: ONCE.
   urlSegment                   String      @unique @map("url_segment") @db.VarChar(100)
-  /// Where the page sits among its sport's pages wherever they are listed together (How to
+  /// Where the page sits among the pages of its sport league's sport wherever they are listed together (How to
   /// Play's Coming up row). Lower comes first.
   /// Source: MIGRATION. Write: ONCE.
   displayOrder                 Int         @map("display_order")

@@ -55,11 +55,9 @@ export class PrismaEventPageRepository implements EventPageRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async findByUrlSegments(sportUrlSegment: string, urlSegment: string): Promise<EventPage | null> {
-    const row = await this.prisma.eventPage.findFirst({
-      where: { urlSegment, sportLeague: { sport: { urlSegment: sportUrlSegment } } },
-      include: PAGE_INCLUDE,
-    });
-    return row === null ? null : mapEventPage(row);
+    // The page segment is unique site-wide (#2414); the sport segment must also be the page's.
+    const row = await this.prisma.eventPage.findUnique({ where: { urlSegment }, include: PAGE_INCLUDE });
+    return row === null || row.sportLeague.sport.urlSegment !== sportUrlSegment ? null : mapEventPage(row);
   }
 
   async findActive(sport?: Sport): Promise<EventPage[]> {
