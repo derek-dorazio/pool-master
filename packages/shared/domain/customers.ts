@@ -4,8 +4,11 @@
  */
 import type { LeaguePlan, UserStatus } from './enums';
 
-/** The commissioner a Customers league row names as its owner. */
-export interface CustomerLeagueOwner {
+/**
+ * An active commissioner a Customers league row lists (#2416). A league has no owner: every
+ * commissioner has the same powers, so the row lists them all.
+ */
+export interface CustomerCommissioner {
   userId: string;
   firstName: string;
   lastName: string;
@@ -18,11 +21,8 @@ export interface CustomerLeague {
   name: string;
   isActive: boolean;
   plan: LeaguePlan;
-  /**
-   * The league's longest-serving active commissioner: its creator, unless they stepped down.
-   * Null when the league has no active commissioner.
-   */
-  owner: CustomerLeagueOwner | null;
+  /** The league's active commissioners, by last then first name; empty when it has none. */
+  commissioners: CustomerCommissioner[];
   /** Active members. */
   memberCount: number;
   /** Open and live contests; drafts are not counted. */

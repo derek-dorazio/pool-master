@@ -6,6 +6,7 @@ import { explicitOrderValues, LeaguePlanOrder } from '@poolmaster/shared/domain'
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import { extendLeaguePlanRenewal, updateLeaguePlan, type CustomerLeagueDto } from '@/lib/api';
 import { buildLeaguePath } from '@/features/leagues/league-routing';
+import { commissionerNames } from './customer-league-columns';
 import { DateDisplay, DetailEditModal, FormField, LinkButton, Select, showToast } from '@/features/shared/ui';
 import { throwApiError } from '@/lib/errors';
 import { refreshAfterWrite, useInvalidatingMutation } from '@/lib/mutation-hooks';
@@ -89,10 +90,10 @@ export function CustomerLeagueDialog({ league, onClose }: { league: CustomerLeag
         { id: 'code', label: 'Code', value: league.leagueCode, testId: `${testId}-code` },
         { id: 'plan', label: 'Plan', value: enumLabel('LeaguePlan', league.plan), testId: `${testId}-plan` },
         {
-          id: 'owner',
-          label: 'Owner',
-          value: league.owner === null ? 'No active commissioner' : league.owner.name,
-          testId: `${testId}-owner`,
+          id: 'commissioners',
+          label: 'Commissioners',
+          value: commissionerNames(league),
+          testId: `${testId}-commissioners`,
         },
         { id: 'members', label: 'Members', value: league.memberCount, testId: `${testId}-members` },
         { id: 'active-contests', label: 'Active contests', value: league.activeContestCount, testId: `${testId}-active-contests` },

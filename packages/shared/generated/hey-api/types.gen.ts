@@ -37887,19 +37887,6 @@ export type MapProviderSyncFindingParticipantRequest = {
 };
 
 /**
- * The league's longest-serving active commissioner: the one who created it, unless they stepped down.
- */
-export type CustomerLeagueOwnerDto = {
-    userId: string;
-    firstName: string;
-    lastName: string;
-    /**
-     * The commissioner's name to show, worked out by the API.
-     */
-    name: string;
-};
-
-/**
  * One league on the root admin's Customers › Leagues grid.
  */
 export type CustomerLeagueDto = {
@@ -37918,17 +37905,18 @@ export type CustomerLeagueDto = {
      */
     plan: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
     /**
-     * Null when the league has no active commissioner.
+     * The league's active commissioners, each by id and name, by last then first name. A league has no owner: every commissioner has the same powers. Empty when it has none.
      */
-    owner: {
-        userId: string;
-        firstName: string;
-        lastName: string;
+    commissioners: Array<{
         /**
-         * The commissioner's name to show, worked out by the API.
+         * Stable user identifier.
+         */
+        id: string;
+        /**
+         * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
          */
         name: string;
-    } | null;
+    }>;
     /**
      * Active members.
      */
@@ -37970,17 +37958,18 @@ export type CustomerLeagueListResponse = {
          */
         plan: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
         /**
-         * Null when the league has no active commissioner.
+         * The league's active commissioners, each by id and name, by last then first name. A league has no owner: every commissioner has the same powers. Empty when it has none.
          */
-        owner: {
-            userId: string;
-            firstName: string;
-            lastName: string;
+        commissioners: Array<{
             /**
-             * The commissioner's name to show, worked out by the API.
+             * Stable user identifier.
+             */
+            id: string;
+            /**
+             * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
              */
             name: string;
-        } | null;
+        }>;
         /**
          * Active members.
          */
