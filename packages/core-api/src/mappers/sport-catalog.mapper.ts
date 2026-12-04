@@ -321,6 +321,7 @@ export function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail): Spor
         sportEventId: slot.sportEventId,
         takesTestEvent: testEventSlotRefusal(slot, season.isCurrent) === null,
         placedByWindow: slot.placedByWindow,
+        placedByConfirmedGames: slot.placedByConfirmedGames,
         // The one rule (#1924), for the Seasons the sync reads.
         needsDates: season.readBySync && slotNeedsDates(slot),
         bracketSeatCount: slot.bracketSeatCount,

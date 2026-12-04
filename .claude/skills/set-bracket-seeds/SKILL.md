@@ -139,7 +139,9 @@ their games are confirmed. A slot whose event was already released kept its game
    bowls or title-games slot. `confirmable: false` means its provider places it by code or seat,
    so it takes no games here. `games` lists every game of the Season's feed with no code, read from
    the provider now: its `gameId`, start, teams, the slot it is confirmed on, and `proposed` when
-   the slot's window holds its start. A proposal is only a starting point.
+   the slot's window holds its start. A proposal is only a starting point. `findings` lists the
+   open findings these games settle. The root admin Structure tab's Season slots offer the same
+   read and write as Games on each such slot.
 2. **Match each game to the published schedule.** Use the league's own list of that Season's bowls
    or title games. Match a game by its two teams and its date, never by being in the window: drop
    the Army-Navy game from the title games, and every CFP game from the bowls. Show the slot's list

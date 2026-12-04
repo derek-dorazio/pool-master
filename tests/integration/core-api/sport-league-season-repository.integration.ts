@@ -147,6 +147,8 @@ describe('PrismaSportLeagueSeasonRepository test slots (#2004)', () => {
 
 /** The NFL's reference row, seeded by the baseline migration with its Seasons. */
 const NFL_ID = 'f91f2566-1978-4171-a706-ae417c4d601a';
+/** College football: its bowls and conference championships are placed by confirmed games (#2349). */
+const NCAA_FOOTBALL_ID = '37b259d2-b681-4ca5-94d4-894d5e9bcc10';
 
 describe('PrismaSportLeaguePageReader.readSeasons', () => {
   it('gives each of the NFL\'s Seasons its phases, each with its one competition named by the phase (a competition the migration gave no slots an empty list), and BALLDONTLIE\'s id for it by provider', async () => {
@@ -160,6 +162,22 @@ describe('PrismaSportLeaguePageReader.readSeasons', () => {
     expect(competitions.some((competition) => competition.slots.length > 0)).toBe(true);
     expect(competitions.every((competition) => competition.status === 'SCHEDULED' && competition.championParticipantId === null)).toBe(true);
     expect(seasons.flatMap((season) => season.providerMappings).every((mapping) => mapping.providerName.length > 0 && mapping.providerLeagueCode === 'nfl')).toBe(true);
+  });
+
+  it('marks the bowls and the conference championships as placed by confirmed games, and no date-window or seeded slot, by the league\'s selected provider (#2375)', async () => {
+    // The migration maps college football to its feed but leaves the league switched off: select that mapping for the read.
+    const prisma = getPrisma();
+    const { selectedProviderMappingId } = await prisma.sportLeague.findUniqueOrThrow({ where: { id: NCAA_FOOTBALL_ID }, select: { selectedProviderMappingId: true } });
+    const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: NCAA_FOOTBALL_ID }, select: { id: true } });
+    await prisma.sportLeague.update({ where: { id: NCAA_FOOTBALL_ID }, data: { selectedProviderMappingId: mapping.id } });
+    const seasons = await new PrismaSportLeaguePageReader(prisma).readSeasons(NCAA_FOOTBALL_ID)
+      .finally(() => prisma.sportLeague.update({ where: { id: NCAA_FOOTBALL_ID }, data: { selectedProviderMappingId } }));
+    const slots = expectDefinedSeasons(seasons).flatMap((season) => season.phases.flatMap((phase) => phase.competitions.flatMap((competition) => competition.slots)));
+
+    const confirmedKeys = new Set(slots.filter((slot) => slot.placedByConfirmedGames).map((slot) => slot.key));
+    expect([...confirmedKeys].sort()).toEqual(['BOWLS', 'CONFERENCE_CHAMPIONSHIPS']);
+    expect(slots.filter((slot) => slot.placedByConfirmedGames && slot.placedByWindow)).toEqual([]);
+    expect(slots.filter((slot) => !confirmedKeys.has(slot.key)).length).toBeGreaterThan(0);
   });
 
   it('gives a league with no Seasons none, and null for a league that does not exist', async () => {
