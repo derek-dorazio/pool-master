@@ -4,7 +4,13 @@
  */
 import type { PrismaClient } from '@prisma/client';
 import type { ProviderRemapRepository, RemapMissingMapping, RemapProviderMapping } from '@poolmaster/shared/db';
-import { ParticipantType } from '@poolmaster/shared/domain';
+import { ParticipantType, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
+import { toSelectedProviderMapping } from './prisma-sport-catalog-repositories';
+
+function expectMapping(mapping: SportLeagueProviderMapping | null): SportLeagueProviderMapping {
+  if (mapping === null) throw new Error('A provider league mapping read as none');
+  return mapping;
+}
 
 /** The rows of `from` whose subject has none at `to`. */
 function lacking<T>(fromRows: readonly T[], toRows: readonly T[], subjectOf: (row: T) => string): T[] {
@@ -18,10 +24,10 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
   async findMapping(sportLeagueId: string, mappingId: string): Promise<RemapProviderMapping | null> {
     const row = await this.prisma.sportLeagueProviderMapping.findFirst({
       where: { id: mappingId, sportLeagueId },
-      select: { id: true, sportLeagueId: true, providerLeague: { select: { code: true, provider: { select: { id: true, name: true } } } } },
+      select: { id: true, sportLeagueId: true, providerLeague: { select: { id: true, code: true, name: true, provider: { select: { id: true, code: true, name: true } } } } },
     });
     if (row === null) return null;
-    return { id: row.id, sportLeagueId: row.sportLeagueId, providerId: row.providerLeague.provider.id, providerName: row.providerLeague.provider.name, providerLeagueCode: row.providerLeague.code };
+    return { ...expectMapping(toSelectedProviderMapping(row)), sportLeagueId: row.sportLeagueId, providerRowId: row.providerLeague.provider.id };
   }
 
   async findMissingDataMappings(from: RemapProviderMapping, to: RemapProviderMapping): Promise<RemapMissingMapping[]> {
@@ -36,7 +42,7 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
       this.prisma.sportLeagueCompetitionSeedGroupProviderMapping.findMany({ where: { sportLeagueId, sportLeagueProviderMappingId: { in: mappingIds } }, select: { sportLeagueProviderMappingId: true, providerValue: true, seedGroupId: true, seedGroup: { select: { code: true } } } }),
       this.prisma.sportLeagueProviderMappingScoredFormat.findMany({ where: { sportLeagueId, sportLeagueProviderMappingId: { in: mappingIds } }, select: { sportLeagueProviderMappingId: true, format: true } }),
       this.prisma.sportLeagueProviderSessionTypeMapping.findMany({ where: { sportLeagueId, sportLeagueProviderMappingId: { in: mappingIds } }, select: { sportLeagueProviderMappingId: true, providerSessionType: true } }),
-      this.prisma.participantProviderMapping.findMany({ where: { sportLeagueId, participantType: ParticipantType.TEAM, providerId: { in: [from.providerId, to.providerId] } }, select: { providerId: true, externalId: true, participantId: true, participant: { select: { name: true } } } }),
+      this.prisma.participantProviderMapping.findMany({ where: { sportLeagueId, participantType: ParticipantType.TEAM, providerId: { in: [from.providerRowId, to.providerRowId] } }, select: { providerId: true, externalId: true, participantId: true, participant: { select: { name: true } } } }),
     ]);
     const split = <T extends { sportLeagueProviderMappingId: string }>(rows: readonly T[]): [T[], T[]] => [rows.filter((row) => row.sportLeagueProviderMappingId === from.id), rows.filter((row) => row.sportLeagueProviderMappingId === to.id)];
     const missing: RemapMissingMapping[] = [];
@@ -53,8 +59,8 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
     for (const row of lacking(...split(formats), (each) => each.format)) add(row.format, `Scored format ${row.format}`);
     const [fromSessions, toSessions] = split(sessionTypes);
     if (fromSessions.length > 0 && toSessions.length === 0) for (const row of fromSessions) add(row.providerSessionType, `Session type ${row.providerSessionType}`);
-    const fromTeams = teams.filter((row) => row.providerId === from.providerId);
-    const toTeams = teams.filter((row) => row.providerId === to.providerId);
+    const fromTeams = teams.filter((row) => row.providerId === from.providerRowId);
+    const toTeams = teams.filter((row) => row.providerId === to.providerRowId);
     for (const row of lacking(fromTeams, toTeams, (each) => each.participantId)) add(row.externalId, row.participant.name, row.participantId);
     return missing;
   }

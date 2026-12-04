@@ -3,11 +3,11 @@
  * raises. The Prisma reads are the integration suite's.
  */
 import type { RemapMissingMapping, RemapProviderMapping } from '@poolmaster/shared/db';
-import { ProviderSeasonType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type SportLeague } from '@poolmaster/shared/domain';
+import { ProviderCode, ProviderSeasonType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type SportLeague } from '@poolmaster/shared/domain';
 import { ProviderRemapService } from '../../../packages/core-api/src/modules/ingestion/remap/provider-remap-service';
 
-const CURRENT: RemapProviderMapping = { id: 'mapping-old', sportLeagueId: 'nfl', providerId: 'provider-old', providerName: 'Old Feed', providerLeagueCode: 'nfl' };
-const NEXT: RemapProviderMapping = { id: 'mapping-new', sportLeagueId: 'nfl', providerId: 'provider-new', providerName: 'New Feed', providerLeagueCode: 'NFL' };
+const CURRENT: RemapProviderMapping = { id: 'mapping-old', sportLeagueId: 'nfl', providerRowId: 'provider-old', providerId: 'old-feed', providerCode: ProviderCode.BALLDONTLIE, providerName: 'Old Feed', providerLeagueId: 'pl-old', providerLeagueCode: 'nfl', providerLeagueName: 'NFL' };
+const NEXT: RemapProviderMapping = { ...CURRENT, id: 'mapping-new', providerRowId: 'provider-new', providerId: 'new-feed', providerName: 'New Feed', providerLeagueId: 'pl-new', providerLeagueCode: 'NFL' };
 
 function harness(missing: RemapMissingMapping[], selected: string | null = CURRENT.id) {
   const raised: unknown[] = [];

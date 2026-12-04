@@ -1,12 +1,10 @@
-import type { ProviderSeasonPlace } from '../domain';
+import type { ProviderSeasonPlace, SportLeagueProviderMapping } from '../domain';
 
 /** A provider league mapping a re-map reads (#2032): the league's current one, or the one it will switch to. */
-export interface RemapProviderMapping {
-  id: string;
+export interface RemapProviderMapping extends SportLeagueProviderMapping {
   sportLeagueId: string;
-  providerId: string;
-  providerName: string;
-  providerLeagueCode: string;
+  /** Its Provider row, which the mapping tables and findings name. */
+  providerRowId: string;
 }
 
 /**

@@ -41,7 +41,7 @@ export class ProviderRemapService {
       severity: ProviderSyncFindingSeverity.ERROR,
       sportLeagueId: payload.sportLeagueId,
       sportEventId: null,
-      providerId: from.providerId,
+      providerId: from.providerRowId,
       providerValue: value.providerValue,
       providerSeasonPlace: value.providerSeasonPlace,
       providerValueName: `${value.name}: none at ${to.providerName} ${to.providerLeagueCode}`,
@@ -50,7 +50,7 @@ export class ProviderRemapService {
     await this.deps.findings.resolveLeagueValuesOfProvider({
       kind: ProviderSyncFindingKind.REMAP_MAPPING_MISSING,
       sportLeagueId: payload.sportLeagueId,
-      providerId: from.providerId,
+      providerId: from.providerRowId,
       exceptProviderValues: missing.flatMap((value) => (value.providerValue === null ? [] : [value.providerValue])),
     });
     this.deps.logger?.info({ action: 'ingestion.remap.checked', ...payload, missingMappings: missing.length }, 'Checked a provider re-map\'s data mappings');
