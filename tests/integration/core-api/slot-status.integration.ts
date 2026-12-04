@@ -174,6 +174,34 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     expect(await queuedTypes(event.id)).toEqual([]);
   });
 
+  it('cancels a real scheduled slot no event plays once, and refuses a slot an event plays or one already cancelled', async () => {
+    const { seasonSlotId: played } = await week(1);
+    const prisma = getPrisma();
+    const row = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({
+      where: { id: played },
+      select: { sportLeagueId: true, sportLeagueSeasonId: true, sportLeagueSeasonCompetitionId: true, sportLeagueCompetitionSlotId: true, seriesFormat: true, seriesGames: true, pairing: true },
+    });
+    // A second week of the same competition, with a Season slot no event plays.
+    const definition = await prisma.sportLeagueCompetitionSlot.findUniqueOrThrow({
+      where: { id: row.sportLeagueCompetitionSlotId },
+      select: { sportLeagueId: true, sportLeagueCompetitionId: true, slotKind: true, awardsTrophy: true, squaresEligible: true, isNeutralSite: true, seriesFormat: true, seriesGames: true, pairing: true, matchFormat: true, canEndTied: true },
+    });
+    const { id: nextWeek } = await prisma.sportLeagueCompetitionSlot.create({ data: { ...definition, key: `UNPLAYED_${randomUUID().replaceAll('-', '_').toUpperCase()}` }, select: { id: true } });
+    const { id: unplayed } = await prisma.sportLeagueSeasonCompetitionSlot.create({ data: { ...row, sportLeagueCompetitionSlotId: nextWeek, isTestData: false }, select: { id: true } });
+    const slots = new PrismaSlotStatusRepository(getAppPrisma());
+
+    const candidate = await slots.findUnplayedCandidate(unplayed);
+    const cancelled = await slots.cancelUnplayed(unplayed, []);
+    const cancelledAgain = await slots.cancelUnplayed(unplayed, []);
+
+    expect(candidate).toEqual({ seasonSlotId: unplayed, sportLeagueId: row.sportLeagueId, seasonCompetitionId: row.sportLeagueSeasonCompetitionId });
+    expect([cancelled, cancelledAgain]).toEqual([true, false]);
+    expect(await seasonSlotStatus(unplayed)).toBe(SeasonSlotStatus.CANCELLED);
+    expect(await slots.findUnplayedCandidate(played)).toBeNull();
+    expect(await slots.cancelUnplayed(played, [])).toBe(false);
+    expect(await seasonSlotStatus(played)).toBe(SeasonSlotStatus.SCHEDULED);
+  });
+
   it('reads an event\'s slots and Matches in the same statements for 2 games as for 20', async () => {
     const small = await week(2);
     const large = await week(20);
