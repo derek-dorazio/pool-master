@@ -54,7 +54,20 @@ const {
   };
 });
 
-type Row = Record<string, unknown>;
+type Golf = { scoreToPar?: number | null; strokes?: number; scoreToParText?: string | null; scoreText?: string };
+type Board = {
+  scoringDefinitionId?: string;
+  unplayedRoundToPar?: number | null;
+  levelScoreText?: string;
+  unplayedRoundToParText?: string | null;
+  participants?: Array<{ rounds?: Array<{ status?: string | null; golf?: Golf | null }> }>;
+  entries?: Array<{
+    totalScore?: number | null;
+    totalScoreText?: string | null;
+    events?: Array<{ totalScore?: number | null; totalScoreText?: string | null }>;
+    picks?: Array<{ golf?: Golf | null }>;
+  }>;
+};
 
 /** A to-par score as the API states it ("E", "+3", "-2"). */
 const toParText = (score: number): string => (score === 0 ? 'E' : score > 0 ? `+${score}` : String(score));
@@ -64,35 +77,30 @@ const toParText = (score: number): string => (score === 0 ? 'E' : score > 0 ? `+
  * name the numbers and the texts follow. A text a test sets itself is kept.
  */
 function withScoreTexts(read: unknown): unknown {
-  const data = (read as { data?: Row } | undefined)?.data;
+  const data = (read as { data?: Board } | undefined)?.data;
   if (!data || typeof data.scoringDefinitionId !== 'string') return read;
   const format = data.scoringDefinitionId === 'STROKES_TO_PAR_TOTAL' ? toParText : String;
-  const text = (score: unknown) => (typeof score === 'number' ? format(score) : null);
-  const keep = (row: Row, key: string, value: unknown) => (key in row ? row[key] : value);
-  const entries = (data.entries as Row[] | undefined ?? []).map((entry) => ({
-    ...entry,
-    totalScoreText: keep(entry, 'totalScoreText', text(entry.totalScore)),
-    events: (entry.events as Row[] | undefined ?? []).map((event) => ({ ...event, totalScoreText: keep(event, 'totalScoreText', text(event.totalScore)) })),
-    picks: (entry.picks as Row[] | undefined ?? []).map((pick) => {
-      const golf = pick.golf as Row | null | undefined;
-      return golf ? { ...pick, golf: { ...golf, scoreToParText: keep(golf, 'scoreToParText', typeof golf.scoreToPar === 'number' ? toParText(golf.scoreToPar) : null) } } : pick;
-    }),
-  }));
-  const participants = (data.participants as Row[] | undefined ?? []).map((participant) => ({
-    ...participant,
-    rounds: (participant.rounds as Row[] | undefined ?? []).map((round) => {
-      const golf = round.golf as Row | null | undefined;
-      return golf ? { ...round, golf: { ...golf, scoreText: keep(golf, 'scoreText', round.status === 'FINISHED' ? String(golf.strokes) : toParText(golf.scoreToPar as number)) } } : round;
-    }),
-  }));
+  const text = (score: number | null | undefined) => (typeof score === 'number' ? format(score) : null);
+  const toPar = (score: number | null | undefined) => (typeof score === 'number' ? toParText(score) : null);
+  const withGolf = (golf: Golf): Golf => ({ ...golf, scoreToParText: golf.scoreToParText === undefined ? toPar(golf.scoreToPar) : golf.scoreToParText });
   return {
-    ...(read as Row),
+    ...(read as object),
     data: {
       ...data,
-      levelScoreText: keep(data, 'levelScoreText', format(0)),
-      unplayedRoundToParText: keep(data, 'unplayedRoundToParText', typeof data.unplayedRoundToPar === 'number' ? toParText(data.unplayedRoundToPar) : null),
-      participants,
-      entries,
+      levelScoreText: data.levelScoreText ?? format(0),
+      unplayedRoundToParText: data.unplayedRoundToParText === undefined ? toPar(data.unplayedRoundToPar) : data.unplayedRoundToParText,
+      participants: (data.participants ?? []).map((participant) => ({
+        ...participant,
+        rounds: (participant.rounds ?? []).map((round) => (round.golf
+          ? { ...round, golf: { ...round.golf, scoreText: round.golf.scoreText ?? (round.status === 'FINISHED' ? String(round.golf.strokes) : toParText(round.golf.scoreToPar ?? 0)) } }
+          : round)),
+      })),
+      entries: (data.entries ?? []).map((entry) => ({
+        ...entry,
+        totalScoreText: entry.totalScoreText === undefined ? text(entry.totalScore) : entry.totalScoreText,
+        events: (entry.events ?? []).map((event) => ({ ...event, totalScoreText: event.totalScoreText === undefined ? text(event.totalScore) : event.totalScoreText })),
+        picks: (entry.picks ?? []).map((pick) => (pick.golf ? { ...pick, golf: withGolf(pick.golf) } : pick)),
+      })),
     },
   };
 }
@@ -100,7 +108,7 @@ function withScoreTexts(read: unknown): unknown {
 bindApiMocks({
   getContest: getContestMock,
   getUser: getCurrentUserMock,
-  getContestLeaderboard: (...args: unknown[]) => Promise.resolve(getContestLeaderboardMock(...args)).then(withScoreTexts),
+  getContestLeaderboard: vi.fn(async (options: Record<string, unknown>) => withScoreTexts(await getContestLeaderboardMock(options)) as never),
   getEvent: getEventMock,
   getEventBracket: getEventBracketMock,
   getLeague: getLeagueMock,
