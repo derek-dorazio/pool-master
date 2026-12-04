@@ -38,17 +38,19 @@ import {
   type SportLeagueProviderMapping,
   findingSubjectOfPlace,
   samePlace,
+  type ProviderCode,
   type ProviderPlace,
 } from '@poolmaster/shared/domain';
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import { errorMessage } from '../../core/error-message';
-import { SCHEDULE_START } from '../../core/job-start';
+import { SCHEDULE_START, SYSTEM_START } from '../../core/job-start';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import { PermanentBackgroundJobError, type BackgroundJobContext } from '../background-jobs/background-job-runner';
 import { ProviderSeasonScheduleError, type ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import { SportEventError } from './errors';
 import { syncLeagueEventsJob, type SyncLeagueEventsJobPayload } from './league-events-sync-job';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
+import { eventSyncJob } from '../ingestion/event-sync-job-requests';
 import type { IngestionPersistence } from '../ingestion/persistence/ingestion-persistence';
 import type { ProviderParticipant } from '../ingestion/core/provider-interface';
 import type { PlayerRatingService } from '../player-ratings/player-rating-service';
@@ -189,9 +191,11 @@ export class LeagueEventsSync {
       // Each calendar-week competition's first game, once it is played: the slot read below dates
       // its weeks from it (#2142).
       await this.options.firstGames.readFirstGames(sportLeague.id, selected.id);
-      // The newest week a short rating window still needs Games from (#2030, 26.4), one a run: its
-      // event is made now, and the next run names the next week while a window is still short.
-      const ratingWeek = readsCurrent ? await this.newestRatingWeek(sportLeague.id) : undefined;
+      // The weeks a short rating window still needs Games from (#2030, 26.4), newest first: the
+      // newest with no event has it made now, one a run, and the next run names the next week while
+      // a window is still short.
+      const ratingWeeks = readsCurrent ? await this.options.ratingWindow.windowSlotsNeeded(sportLeague.id) : [];
+      const ratingWeek = ratingWeeks.find((week) => week.event === null);
       for (const [index, season] of seasons.entries()) {
         // A Season's reads can wait on the provider's rate limit, so each later Season starts on a
         // fresh lease; a try whose job another task has claimed stops here.
@@ -211,6 +215,7 @@ export class LeagueEventsSync {
       if (ratingWeek !== undefined && ratingSeason?.providerSeasonId != null) {
         synced.push(await this.syncRatingWeek(sportLeague.id, { providerId, sportLeagueProviderMappingId: selected.id }, { ...ratingSeason, providerSeasonId: ratingSeason.providerSeasonId }, ratingWeek));
       }
+      await this.followRatingWeek(ratingWeeks, selected.providerCode);
     } catch (error) {
       await this.failRun(run, startedAt, synced, error);
       this.options.logger?.error({
@@ -388,13 +393,20 @@ export class LeagueEventsSync {
   }
 
   /**
-   * The newest calendar-week slot a short rating window names (#2030, 26.4), of the current or the
-   * previous Season; none while every window is full.
+   * The newest week a short rating window names whose event has not completed its slot yet (26.4d):
+   * its event's field sync is queued while it has no Game, which reads the week's games into it,
+   * and its scores sync once it has, which completes them. The slot is named until it is COMPLETED,
+   * so a run that finds the week again queues the step it is on; a week the feed never finishes (a
+   * postponed game) stays named, and a root admin completes or cancels its slot. Its games have
+   * started long ago, so no scheduled sync reads them: the sync tick reads the next slot's field and
+   * the scores of Games due now.
    */
-  private async newestRatingWeek(sportLeagueId: string): Promise<RatingWeekSlot | undefined> {
-    // windowSlotsNeeded names its slots newest week first, and a run reads one.
-    const named = await this.options.ratingWindow.windowSlotsNeeded(sportLeagueId);
-    return named.at(0);
+  private async followRatingWeek(ratingWeeks: readonly RatingWeekSlot[], providerCode: ProviderCode): Promise<void> {
+    const event = ratingWeeks.find((week) => week.event !== null)?.event;
+    if (event === undefined || event === null) return;
+    const kind = event.hasGames ? ProviderSyncKind.SCORES : ProviderSyncKind.FIELD;
+    // poolmaster-allow-direct-job: the events sync reads a rating window's week, which no schedule reads
+    await this.options.jobs.enqueueAll([eventSyncJob(this.options.jobs, kind, { sportEventId: event.sportEventId }, { start: SYSTEM_START, providerCode })]);
   }
 
   /**

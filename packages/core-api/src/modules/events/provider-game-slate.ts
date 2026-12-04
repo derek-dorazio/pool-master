@@ -30,6 +30,7 @@ import {
   requireProviderCodeOfSourceId,
   matchIsNeutralSite,
   samePlace,
+  type ProviderDateSpan,
   type ProviderPlace,
 } from '@poolmaster/shared/domain';
 import type { ProviderScheduledGame } from '../ingestion/core/provider-interface';
@@ -44,6 +45,8 @@ interface EventRounds {
   roundOfPlace: ReadonlyArray<{ place: ProviderPlace; roundNumber: number }>;
   /** The round of the slot each confirmed game is on (#2349, #2442), by the provider's game id. */
   roundOfGame: ReadonlyMap<string, number>;
+  /** The round each calendar-week slot of the event is, with its week (26.4d): a game starting in the week is in it. */
+  roundOfWeek: ReadonlyArray<{ week: ProviderDateSpan; roundNumber: number }>;
 }
 
 /** What one slate sync did to the event's games, and why when it did nothing. */
@@ -200,16 +203,16 @@ export class ProviderGameSlateService {
    * What the event's rounds tell a slate: those played in a slot whose definition says neutral site
    * (#2154), where a provider game is played by neither side at home, whatever the feed says, so it
    * shows "vs"; where a game names its place, the round of the Season slot each of the event's
-   * places maps to (#2341), read from its feed scope only when a game carries a place; and
-   * where a game names none, the round of the slot a root admin confirmed it on (#2349, #2442),
-   * read only when a game carries no place. A slot that plays several rounds maps no round.
+   * places maps to (#2341), from its feed scope; and where a game names none, the round of the
+   * slot a root admin confirmed it on (#2349, #2442), read only when a game carries no place, else
+   * the round of the calendar-week slot whose week holds its start (26.4d), from its feed scope,
+   * read whenever a game is listed. A slot that plays several rounds maps no round.
    */
   private async eventRounds(sportEventId: string, input: ProviderGameSlateInput): Promise<EventRounds> {
-    const coded = input.games.some((game) => game.slotPlace !== undefined);
     const uncoded = input.games.some((game) => game.slotPlace === undefined);
     const [rounds, scope, placed] = await Promise.all([
       this.deps.rounds.listRounds(sportEventId),
-      coded ? this.deps.sportEvents.findFeedScope(sportEventId, input.providerId) : Promise.resolve(null),
+      input.games.length > 0 ? this.deps.sportEvents.findFeedScope(sportEventId, input.providerId) : Promise.resolve(null),
       uncoded ? this.deps.sportEvents.findPlacedGames(sportEventId, input.providerId) : Promise.resolve([]),
     ]);
     // A Season slot that plays several rounds names no one round, so a game placed in it is left out.
@@ -226,6 +229,10 @@ export class ProviderGameSlateService {
         const roundNumber = roundOfSlot.get(seasonSlotId);
         return roundNumber === undefined ? [] : [[providerGameId, roundNumber] as const];
       })),
+      roundOfWeek: (scope?.weeks ?? []).flatMap(({ seasonSlotId, week }) => {
+        const roundNumber = roundOfSlot.get(seasonSlotId);
+        return roundNumber === undefined ? [] : [{ week, roundNumber }];
+      }),
     };
   }
 
@@ -400,18 +407,26 @@ function confirmedRoundOf(game: ProviderScheduledGame, roundOfGame: ReadonlyMap<
   return game.games.map(({ providerGameId }) => roundOfGame.get(providerGameId)).find((round) => round !== undefined);
 }
 
+/** The round of the calendar-week slot whose week holds a game's start (26.4d), by the week rule's dates. */
+function weekRoundOf(game: ProviderScheduledGame, roundOfWeek: EventRounds['roundOfWeek']): number | undefined {
+  const { scheduledAt } = game;
+  if (scheduledAt === null) return undefined;
+  return roundOfWeek.find(({ week }) => scheduledAt >= week.startsAt && scheduledAt < week.endsAt)?.roundNumber;
+}
+
 /**
  * The provider's games as the event's matches, in round and kickoff order, numbered within each
  * round (#2161). A game whose feed names its place is in the round of the event's slot that place
  * maps to (#2341). A game whose feed names no place is in the round of the slot a root
- * admin confirmed it on (a bowl, a conference title game, #2349, #2442), else (a series playoffs',
- * #2182) the round of the stored match its two teams hold; one neither holds yet is left out until
- * its teams are placed, so no round is worked out from the games.
+ * admin confirmed it on (a bowl, a conference title game, #2349, #2442), else in the round of the
+ * calendar-week slot whose week holds its start (a rating window's week, 26.4d), else (a series
+ * playoffs', #2182) the round of the stored match its two teams hold; one none of these holds yet
+ * is left out until its teams are placed, so no round is worked out from the games.
  */
 function slateOf(
   games: readonly ProviderScheduledGame[],
   fieldRowOf: (teamExternalId: string) => string,
-  { neutralRounds, roundOfPlace, roundOfGame }: EventRounds,
+  { neutralRounds, roundOfPlace, roundOfGame, roundOfWeek }: EventRounds,
   stored: readonly SportEventRoundMatch[],
 ): BracketMatchInput[] {
   const storedRoundOf = new Map(stored.map((match) => [pairKey(match), match.roundNumber]));
@@ -423,6 +438,7 @@ function slateOf(
       const roundNumber = slotPlace !== undefined
         ? roundOfPlace.find(({ place }) => samePlace(place, slotPlace))?.roundNumber
         : confirmedRoundOf(game, roundOfGame)
+        ?? weekRoundOf(game, roundOfWeek)
         ?? storedRoundOf.get(pairKey({ sides: sidesOfProviderGame(fieldRowOf(game.homeTeamExternalId), fieldRowOf(game.awayTeamExternalId), false) }));
       return roundNumber === undefined ? [] : [{ game, roundNumber }];
     })

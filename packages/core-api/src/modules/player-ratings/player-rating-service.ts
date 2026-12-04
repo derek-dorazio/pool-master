@@ -164,12 +164,14 @@ export class PlayerRatingService {
 
   /**
    * The Season slots the league's rating windows still need Games from (#2030, 26.4), newest week
-   * first: while any roster row's window holds fewer Games than the profile counts, each eventless
-   * slot of the current or the previous Season matched by calendar week whose rule week (#2142) has
-   * ended. None once every window is full, and none for a league `rateLeague` would skip. The
-   * events sync makes an unreleased event for the first and asks again once its Games are in, so the
-   * windows fill slot by slot, newest first; a slot needs neither dates nor COMPLETED status to be
-   * named. The windows are the ones `rateLeague` rates by: nothing else works out a team's last Games.
+   * first: while any roster row's window holds fewer Games than the profile counts, each slot of
+   * the current or the previous Season matched by calendar week whose rule week (#2142) has ended
+   * and that is not yet COMPLETED or CANCELLED, with its event where it has one. None once every
+   * window is full, and none for a league `rateLeague` would skip. The events sync makes an
+   * unreleased event for the newest slot with none, and reads the Games and scores of the newest
+   * slot whose event has not completed it, so the windows fill slot by slot, newest first; a slot
+   * needs no dates to be named. The windows are the ones `rateLeague` rates by: nothing else works
+   * out a team's last Games.
    *
    * A row that can never fill its window (a rookie, a player back from a season-long injury) keeps
    * every such slot named, so the list is bounded only by the two Seasons' calendar weeks (about 50
@@ -182,7 +184,7 @@ export class PlayerRatingService {
     const { gamesCounted } = league.ratingProfile;
     const [{ rosterRows, windowByRow }, slots] = await Promise.all([
       this.readWindows({ sportLeagueId, currentSeasonId: league.currentSeasonId, platformScoringProfileId: league.platformScoringProfileId, gamesCounted }),
-      this.deps.ratings.findEventlessWeekSlots(sportLeagueId, league.currentSeasonId),
+      this.deps.ratings.findUnfilledWeekSlots(sportLeagueId, league.currentSeasonId),
     ]);
     if (!rosterRows.some((row) => (windowByRow.get(row.rosterRowId)?.length ?? 0) < gamesCounted)) return [];
     const now = this.now();

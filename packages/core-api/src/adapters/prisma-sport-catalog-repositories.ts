@@ -10,11 +10,11 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import type { Prisma, PrismaClient } from '@prisma/client';
+import { PrismaSlotProviderMatchType, type Prisma, type PrismaClient } from '@prisma/client';
 import { readSeatSeeds, seededBySeat } from './seat-seeds';
 import { PLAY_IN_LINK_SELECT, toPlayInLink } from './prisma-bracket-seat-repository';
 import { FIELD_ROWS } from './field-rows';
-import { dateWindowOfMappings, FEED_SCOPE_MATCH_TYPES, placeOfMappingRow, seasonTypesOfMappings, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
+import { calendarWeekOf, dateWindowOfMappings, FEED_SCOPE_MATCH_TYPES, placeOfMappingRow, seasonTypesOfMappings, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import type {
   PriceAssignment,
   SportEventCreate,
@@ -378,8 +378,18 @@ export class PrismaSportEventRepository implements SportEventRepository {
       where: { id: sportEventId, sportLeagueSeason: { sportLeague: { selectedProviderMapping: { is: { providerLeague: { provider: { code } } } } } } },
       select: {
         // An event never crosses competitions (#2154), so any of its slots names its competition.
-        slots: { take: 1, select: { seasonSlot: { select: { seasonCompetition: { select: { competition: { select: { eventGrouping: true } } } } } } } },
+        // Each slot with what dates it as a calendar week (26.4d): its competition's first game, its
+        // league's time zone and its definition's week and calendar-week mappings.
+        slots: {
+          select: { seasonSlot: { select: {
+            id: true,
+            seasonCompetition: { select: { firstGameAt: true, competition: { select: { eventGrouping: true, sportLeague: { select: { timeZone: true } } } } } },
+            definition: { select: { weekNumber: true, providerMappings: { where: { matchType: PrismaSlotProviderMatchType.CALENDAR_WEEK }, select: { matchType: true, sportLeagueProviderMappingId: true } } } },
+          } } },
+          orderBy: { sportLeagueSeasonCompetitionSlotId: 'asc' },
+        },
         sportLeagueSeason: { select: { sportLeague: { select: { selectedProviderMapping: { select: {
+          id: true,
           providerLeague: { select: { code: true } },
           seasonMappings: { where: { season: { sportEvents: { some: { id: sportEventId } } } }, select: { providerSeasonId: true } },
           slotMappings: {
@@ -412,6 +422,11 @@ export class PrismaSportEventRepository implements SportEventRepository {
       }),
       seasonTypes: seasonTypesOfMappings(league.slotMappings),
       dateWindow: dateWindowOfMappings(league.slotMappings),
+      // Only a week the selected mapping itself matches by calendar week.
+      weeks: (event?.slots ?? []).flatMap(({ seasonSlot }) => {
+        const week = calendarWeekOf({ ...seasonSlot, definition: { ...seasonSlot.definition, providerMappings: seasonSlot.definition.providerMappings.filter((mapping) => mapping.sportLeagueProviderMappingId === league.id) } });
+        return week === null ? [] : [{ seasonSlotId: seasonSlot.id, week }];
+      }),
     };
   }
 

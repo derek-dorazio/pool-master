@@ -312,6 +312,7 @@ describe('LeagueEventsSync', () => {
   describe('a rating window\'s weeks (#2030, 26.4)', () => {
     const week = { weekNumber: 3, startsAt: new Date('2026-11-02T05:00:00Z'), endsAt: new Date('2026-11-09T05:00:00Z') };
     const game: ProviderRegularSeasonGame = { providerGameId: '501', startsAt: new Date('2026-11-04T00:00:00Z'), completed: true, teams: ['10', '20'] };
+    const [EVENT_2, EVENT_3, EVENT_4] = [randomUUID(), randomUUID(), randomUUID()];
     const importInputs = (sportEvents: { importProviderSeason: jest.Mock }) =>
       sportEvents.importProviderSeason.mock.calls.map(([input]) => input as { sportLeagueSeasonId: string; ratingSlotIds?: ReadonlySet<string>; providerEvents: Array<{ externalId: string; providerSlots: unknown[] }> });
 
@@ -320,8 +321,8 @@ describe('LeagueEventsSync', () => {
       const own = seasonsOf();
       const nba = syncedLeague(seasons, { name: 'NBA' }, own);
       const ratingWeeks = [
-        { seasonSlotId: 'week-3', sportLeagueSeasonId: own.current.id, week },
-        { seasonSlotId: 'week-2', sportLeagueSeasonId: own.current.id, week: { ...week, weekNumber: 2 } },
+        { seasonSlotId: 'week-3', sportLeagueSeasonId: own.current.id, week, event: null },
+        { seasonSlotId: 'week-2', sportLeagueSeasonId: own.current.id, week: { ...week, weekNumber: 2 }, event: null },
       ];
       const { sync, seasonSchedule, sportEvents } = build({ leagues: [nba], seasons, ratingWeeks, regularSeasonGames: [game] });
 
@@ -340,7 +341,7 @@ describe('LeagueEventsSync', () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const own = seasonsOf();
       const nba = syncedLeague(seasons, { name: 'NBA' }, own);
-      const previous = build({ leagues: [nba], seasons, ratingWeeks: [{ seasonSlotId: 'old-week', sportLeagueSeasonId: own.last.id, week }], regularSeasonGames: [game] });
+      const previous = build({ leagues: [nba], seasons, ratingWeeks: [{ seasonSlotId: 'old-week', sportLeagueSeasonId: own.last.id, week, event: null }], regularSeasonGames: [game] });
 
       await previous.sync.run({ sportLeagueId: nba.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
 
@@ -356,6 +357,39 @@ describe('LeagueEventsSync', () => {
       await full.sync.run({ sportLeagueId: nba.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
       expect(full.seasonSchedule.listRegularSeasonGames).not.toHaveBeenCalled();
     });
+
+    it('makes the newest week with no event, and queues the field sync of the newest week whose event has no Game yet, which no schedule would read', async () => {
+      const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+      const own = seasonsOf();
+      const nba = syncedLeague(seasons, { name: 'NBA' }, own);
+      const ratingWeeks = [
+        { seasonSlotId: 'week-4', sportLeagueSeasonId: own.current.id, week: { ...week, weekNumber: 4 }, event: { sportEventId: EVENT_4, hasGames: false } },
+        { seasonSlotId: 'week-3', sportLeagueSeasonId: own.current.id, week, event: null },
+        { seasonSlotId: 'week-2', sportLeagueSeasonId: own.current.id, week: { ...week, weekNumber: 2 }, event: { sportEventId: EVENT_2, hasGames: true } },
+      ];
+      const { sync, sportEvents, jobs } = build({ leagues: [nba], seasons, ratingWeeks, regularSeasonGames: [game], wakes: false });
+
+      await sync.run({ sportLeagueId: nba.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+
+      expect([...(importInputs(sportEvents).at(0)?.ratingSlotIds ?? [])]).toEqual(['week-3']);
+      expect(jobs.rows.map((row) => [row.type, row.sportEventId, row.trigger])).toEqual([[BackgroundJobType.SYNC_EVENT_FIELD, EVENT_4, JobTrigger.SYSTEM]]);
+    });
+
+    it('queues the scores sync of the newest named week whose event has its Games, which completes them, and makes no event when every named week has one', async () => {
+      const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+      const own = seasonsOf();
+      const nba = syncedLeague(seasons, { name: 'NBA' }, own);
+      const ratingWeeks = [
+        { seasonSlotId: 'week-3', sportLeagueSeasonId: own.current.id, week, event: { sportEventId: EVENT_3, hasGames: true } },
+        { seasonSlotId: 'week-2', sportLeagueSeasonId: own.current.id, week: { ...week, weekNumber: 2 }, event: { sportEventId: EVENT_2, hasGames: false } },
+      ];
+      const { sync, seasonSchedule, jobs } = build({ leagues: [nba], seasons, ratingWeeks, regularSeasonGames: [game], wakes: false });
+
+      await sync.run({ sportLeagueId: nba.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+
+      expect(seasonSchedule.listRegularSeasonGames).not.toHaveBeenCalled();
+      expect(jobs.rows.map((row) => [row.type, row.sportEventId])).toEqual([[BackgroundJobType.SYNC_EVENT_SCORES, EVENT_3]]);
+    });
   });
 
   describe('a rating window\'s empty week (26.4c)', () => {
@@ -365,7 +399,7 @@ describe('LeagueEventsSync', () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const own = seasonsOf();
       const nba = syncedLeague(seasons, { name: 'NBA' }, own);
-      const { sync, slotStatuses, sportEvents } = build({ leagues: [nba], seasons, ratingWeeks: [{ seasonSlotId: 'week-26', sportLeagueSeasonId: own.current.id, week }], regularSeasonGames: [] });
+      const { sync, slotStatuses, sportEvents } = build({ leagues: [nba], seasons, ratingWeeks: [{ seasonSlotId: 'week-26', sportLeagueSeasonId: own.current.id, week, event: null }], regularSeasonGames: [] });
 
       await sync.run({ sportLeagueId: nba.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
 
