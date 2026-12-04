@@ -6,7 +6,7 @@
  */
 
 import { Prisma, type PrismaClient } from '@prisma/client';
-import { ContestEntryStatus } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   ContestDrawRecordInput,
@@ -16,7 +16,7 @@ import type {
   LockedEntryEvent,
   LockedEntryPick,
 } from './types';
-import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder, lockContestEntryRow, lockContestRow } from '../../adapters';
+import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder, insertBackgroundJobs, lockContestEntryRow, lockContestRow } from '../../adapters';
 import { forgettingReads, ReadMemoKey } from '../../core/request-read-memo';
 
 export class ContestEntryPickEntryMissingError extends Error {
@@ -65,7 +65,7 @@ export class ContestEntryPickService {
    * pick order; the pick table's unique index keeps a participant to one pick per entry.
    */
   async changeEntryPick(input: EntryPickChangeInput): Promise<EntryChangeResult> {
-    const { entryId, sportEventId, contestSeasonSlotId, at, decide, settle } = input;
+    const { entryId, sportEventId, contestSeasonSlotId, at, decide, settle, jobs = [] } = input;
     const result = await this.prisma.$transaction(async (tx) => {
       const locked = await readLockedEntry(tx, entryId, { sportEventId, contestSeasonSlotId });
       const write = decide(locked.picks);
@@ -95,7 +95,7 @@ export class ContestEntryPickService {
         }];
       }
       const picksChanged = write !== null;
-      const settled = await settleStatus(tx, locked, settle({ picks, status: locked.status, picksChanged }), at);
+      const settled = await settleStatus(tx, locked, settle({ picks, status: locked.status, picksChanged }), at, jobs);
       return { ...settled, picksChanged, contestId: locked.contestId, write };
     });
 
@@ -122,10 +122,10 @@ export class ContestEntryPickService {
    * flight finishes first and its lineup is the one judged.
    */
   async settleEntryEvent(input: EntryEventSettleInput): Promise<EntryChangeResult> {
-    const { entryId, sportEventId, contestSeasonSlotId, at, settle } = input;
+    const { entryId, sportEventId, contestSeasonSlotId, at, settle, jobs = [] } = input;
     return this.prisma.$transaction(async (tx) => {
       const locked = await readLockedEntry(tx, entryId, { sportEventId, contestSeasonSlotId });
-      const settled = await settleStatus(tx, locked, settle({ picks: locked.picks, status: locked.status }), at);
+      const settled = await settleStatus(tx, locked, settle({ picks: locked.picks, status: locked.status }), at, jobs);
       return { ...settled, picksChanged: false };
     });
   }
@@ -203,6 +203,8 @@ export class ContestEntryPickService {
         where: { contestEntryId: { in: [...dealtEntryIds] } },
         data: { status: ContestEntryStatus.SUBMITTED, submittedAt: draw.drawnAt },
       });
+      // Every entry is submitted, so the follow-ups of those moves commit with the draw (#1969).
+      await insertBackgroundJobs(tx, input.jobs ?? []);
       return draw.drawnAt;
     }));
 
@@ -267,12 +269,16 @@ async function readEventPicks(tx: Prisma.TransactionClient, entryId: string, spo
   }));
 }
 
-/** Writes the status `settle` chose, when it differs; a SUBMITTED event is stamped `at`. */
+/**
+ * Writes the status `settle` chose, when it differs, with the move's follow-up `jobs` (#1969); a
+ * SUBMITTED event is stamped `at`.
+ */
 async function settleStatus(
   tx: Prisma.TransactionClient,
   locked: LockedEntry,
   next: ContestEntryStatus | null,
   at: Date,
+  jobs: readonly BackgroundJobRequest[],
 ): Promise<Pick<EntryChangeResult, 'status' | 'submittedAt' | 'statusChanged'>> {
   if (next === null || next === locked.status) {
     return { status: locked.status, submittedAt: locked.submittedAt, statusChanged: false };
@@ -283,5 +289,6 @@ async function settleStatus(
     create: { contestEntryId: locked.entryId, contestId: locked.contestId, contestSeasonSlotId: locked.contestSeasonSlotId, status: next, submittedAt },
     update: { status: next, submittedAt },
   });
+  await insertBackgroundJobs(tx, jobs);
   return { status: next, submittedAt, statusChanged: true };
 }

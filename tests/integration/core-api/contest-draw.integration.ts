@@ -10,6 +10,7 @@ import {
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
+  withBackgroundJobsFailing,
 } from '../helpers';
 import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
 import { ParticipantType, ContestType } from '@poolmaster/shared/domain';
@@ -28,6 +29,8 @@ import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { contestOnEvents, contestTemplateId, coverEvents } from '../../support/contest-rows';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { contestRebuildJob } from '../../support/recording-leaderboard-rebuilds';
+import { testDomainEvents } from '../../support/domain-events';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -209,6 +212,30 @@ describe('ContestEntryPickService.recordDraw', () => {
   });
 });
 
+describe('ContestEntryPickService.recordDraw writing the draw\'s follow-ups with it (#1969)', () => {
+  it('writes the contest\'s leaderboard rebuild with the draw that submits every entry', async () => {
+    const fixture = await seedRandomDrawContest();
+    const job = contestRebuildJob(fixture.contestId);
+
+    await new ContestEntryPickService(getAppPrisma()).recordDraw({ ...drawOf(fixture), jobs: [job] });
+
+    await expect(getPrisma().backgroundJob.findMany({ where: { dedupeKey: job.dedupeKey }, select: { type: true, status: true } }))
+      .resolves.toEqual([{ type: 'REBUILD_LEADERBOARDS', status: 'QUEUED' }]);
+  });
+
+  it('records no draw, pick or submission when the rebuild job cannot be written, so the contest can be drawn again', async () => {
+    const prisma = getPrisma();
+    const fixture = await seedRandomDrawContest();
+
+    await expect(withBackgroundJobsFailing('REBUILD_LEADERBOARDS', () => new ContestEntryPickService(getAppPrisma())
+      .recordDraw({ ...drawOf(fixture), jobs: [contestRebuildJob(fixture.contestId)] }))).rejects.toThrow();
+
+    await expect(prisma.contestDraw.count({ where: { contestId: fixture.contestId } })).resolves.toBe(0);
+    await expect(prisma.contestEntryPick.count({ where: { entry: { contestId: fixture.contestId } } })).resolves.toBe(0);
+    expect((await prisma.contestEntrySlot.findMany({ where: { contestId: fixture.contestId } })).map((row) => row.status)).toEqual(['DRAFT', 'DRAFT']);
+  });
+});
+
 describe('a draw racing an entry write', () => {
   it('waits for an entry being created and then refuses the draw as entries changed, leaving no entry submitted without picks', async () => {
     const prisma = getPrisma();
@@ -308,7 +335,7 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     const planEntitlements = integrationPlanEntitlements(prisma);
     const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
     const { email } = createEmailOutbox({ prisma, readConfig, planEntitlements, env: process.env, logger });
-    const options = { email, appBaseUrl: 'https://app.example.test', planEntitlements };
+    const options = { email, appBaseUrl: 'https://app.example.test', planEntitlements, domainEvents: testDomainEvents() };
     return {
       selections: createSelectionService(prisma, logger, options),
       drawReceipts: createDrawReceipts(prisma, logger, options),

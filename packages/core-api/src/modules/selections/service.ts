@@ -110,6 +110,8 @@ import {
   type SelectionTierConfig,
 } from './types';
 import { errorMessage } from '../../core/error-message';
+import type { JobsForWrite } from '../background-jobs/background-job-queue';
+import { DomainEventType, type DomainEvents } from '../domain-events';
 
 export interface SelectionServiceDeps {
   contests: ContestRepository;
@@ -139,6 +141,8 @@ export interface SelectionServiceDeps {
   now?: () => Date;
   /** The seed a random draw shuffles by (#601); a fresh random one per draw unless given. */
   drawSeed?: () => string;
+  /** What follows an entry's status moving (#1969): its contest's leaderboard rebuild, from the domain event map. */
+  domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>;
   logger?: FastifyBaseLogger;
 }
 
@@ -296,12 +300,14 @@ export class SelectionService {
     const { contestId, entryId, sportEventParticipantId } = input;
     // What `decide` placed, read after the write; a field, so the closure's assignment is seen.
     const placed: { lineupSlot: number | null; replacedPickId: string | null } = { lineupSlot: null, replacedPickId: null };
+    const followUps = await this.returnedToDraft(change);
     const result = await this.deps.pickWrites.changeEntryPick({
       entryId,
       sportEventId: context.sportEvent.id,
       contestSeasonSlotId: context.entrySlotId,
       at: this.now(),
       settle: (state) => this.statusAfterPickChange(change, state),
+      jobs: followUps.jobs,
       decide: (picks) => {
         if (picks.some((pick) => pick.sportEventParticipantId === sportEventParticipantId)) return null;
         if (!selectionParticipant.isAvailable) {
@@ -332,7 +338,7 @@ export class SelectionService {
         placed.replacedPickId ? 'Replaced a pick in a full tier' : 'Placed a selection',
       );
     }
-    return this.afterPickChange(change, result);
+    return this.afterPickChange(change, result, followUps);
   }
 
   /**
@@ -348,12 +354,14 @@ export class SelectionService {
     if (refusal) throw rejectionError(refusal, { contestId, entryId, participantId: sportEventParticipantId, rosterSize });
 
     let removedPickId: string | null = null;
+    const followUps = await this.returnedToDraft(change);
     const result = await this.deps.pickWrites.changeEntryPick({
       entryId,
       sportEventId: context.sportEvent.id,
       contestSeasonSlotId: context.entrySlotId,
       at: this.now(),
       settle: (state) => this.statusAfterPickChange(change, state),
+      jobs: followUps.jobs,
       decide: (picks) => {
         removedPickId = picks.find((pick) => pick.sportEventParticipantId === sportEventParticipantId)?.id ?? null;
         return removedPickId ? { removePickId: removedPickId, add: null } : null;
@@ -366,7 +374,7 @@ export class SelectionService {
         'Unselected a participant on the entry',
       );
     }
-    return this.afterPickChange(change, result);
+    return this.afterPickChange(change, result, followUps);
   }
 
   /**
@@ -425,7 +433,8 @@ export class SelectionService {
    * After a pick change: the entry's status as the locked change left it, and its picks read
    * once for the answer.
    */
-  private async afterPickChange(change: PickChange, result: EntryChangeResult): Promise<SelectionPickResult> {
+  private async afterPickChange(change: PickChange, result: EntryChangeResult, followUps: JobsForWrite): Promise<SelectionPickResult> {
+    if (result.statusChanged) followUps.queued();
     const picks = await this.findEventPicks(change.context, [change.entry.id]);
     const context = result.statusChanged
       ? withEntry(change.context, withSlotStatus(change.entry, change.context.entrySlotId, result))
@@ -441,6 +450,25 @@ export class SelectionService {
    * submitted. Only the changed event moves (#713). The status is the one read under the lock,
    * so a submit that committed while the change waited is judged too (#1300).
    */
+  /**
+   * The follow-ups of a pick change sending the entry's submitted lineup back to DRAFT, the one
+   * move a pick change makes, for its write to carry (#1969). Collected on every pick change,
+   * before the write knows whether the entry moves, so the handlers of
+   * `CONTEST_ENTRY_SLOT_STATUS_CHANGED` must stay read-free.
+   */
+  private returnedToDraft(change: PickChange): Promise<JobsForWrite> {
+    return this.entryStatusChanged(change.context.contest.id, change.entry.id, change.context.entrySlotId, ContestEntryStatus.SUBMITTED, ContestEntryStatus.DRAFT);
+  }
+
+  /** The follow-ups of one entry's row for a slot moving `from` → `to`, from the domain event map. */
+  private entryStatusChanged(contestId: string, entryId: string, contestSeasonSlotId: string, from: ContestEntryStatus, to: ContestEntryStatus): Promise<JobsForWrite> {
+    return this.deps.domainEvents.collect(this.entryStatusEvent(contestId, entryId, contestSeasonSlotId, from, to));
+  }
+
+  private entryStatusEvent(contestId: string, contestEntryId: string, contestSeasonSlotId: string, from: ContestEntryStatus, to: ContestEntryStatus) {
+    return { type: DomainEventType.CONTEST_ENTRY_SLOT_STATUS_CHANGED, contestEntrySlot: { contestId, contestEntryId, contestSeasonSlotId }, from, to } as const;
+  }
+
   private statusAfterPickChange(
     change: PickChange,
     state: LockedEntryEvent & { picksChanged: boolean },
@@ -537,6 +565,9 @@ export class SelectionService {
     const rosterSize = engine.rosterSize({ configuration: context.configuration, tiers: context.tiers });
     if (rosterSize <= 0) throw selectionErrors.selectionConfigInvalid(contestId);
 
+    // A submit moves the entry from DRAFT to SUBMITTED, so its follow-ups are collected before the
+    // write and written with it only if the entry moves (#1969).
+    const followUps = await this.entryStatusChanged(contestId, entryId, context.entrySlotId, ContestEntryStatus.DRAFT, ContestEntryStatus.SUBMITTED);
     // The lineup is judged under the entry's lock, so a pick change in flight finishes first and
     // the lineup it leaves is the one judged (#1300).
     const result = await this.deps.pickWrites.settleEntryEvent({
@@ -544,6 +575,7 @@ export class SelectionService {
       sportEventId: context.sportEvent.id,
       contestSeasonSlotId: context.entrySlotId,
       at: this.now(),
+      jobs: followUps.jobs,
       settle: ({ picks: lineup, status }) => {
         const { issues, pickCount } = lineupIssues(context, engine, lineup, rosterSize);
         // An incomplete lineup is the first thing to fix, so it is reported ahead of the budget.
@@ -572,6 +604,7 @@ export class SelectionService {
     const picks = await this.findEventPicks(context, context.entries.map((candidate) => candidate.id));
     let submittedContext = context;
     if (result.statusChanged) {
+      followUps.queued();
       submittedContext = withEntry(context, withSlotStatus(entry, context.entrySlotId, result));
       this.deps.logger?.info(
         { action: 'selection.submitEntry.submitted', data: { contestId, entryId, sportEventId: context.sportEvent.id } },
@@ -637,6 +670,11 @@ export class SelectionService {
       picksPerEntry,
     });
 
+    // The draw submits every entry, so each entry's move to SUBMITTED is written with it (#1969).
+    const followUps = await this.deps.domainEvents.collectAll(context.entries
+      .map((entry) => ({ entryId: entry.id, from: contestEntrySlotStatus(entry, context.entrySlotId) }))
+      .filter(({ from }) => from !== ContestEntryStatus.SUBMITTED)
+      .map(({ entryId, from }) => this.entryStatusEvent(contestId, entryId, context.entrySlotId, from, ContestEntryStatus.SUBMITTED)));
     let drawnAt: Date;
     try {
       ({ drawnAt } = await this.deps.pickWrites.recordDraw({
@@ -647,12 +685,14 @@ export class SelectionService {
         drawnByUserId: actorUserId ?? null,
         sportEventId: context.sportEvent.id,
         entries: deal.entries,
+        jobs: followUps.jobs,
       }));
     } catch (error) {
       if (error instanceof ContestDrawAlreadyRunError) throw selectionErrors.drawAlreadyRun(contestId);
       if (error instanceof ContestDrawEntriesChangedError) throw selectionErrors.drawEntriesChanged(contestId);
       throw error;
     }
+    followUps.queued();
 
     this.deps.logger?.info(
       {

@@ -1,6 +1,6 @@
 /** Internal types for the ContestEntryPick module. */
 
-import type { ContestEntryStatus } from '@poolmaster/shared/domain';
+import type { BackgroundJobRequest, ContestEntryStatus } from '@poolmaster/shared/domain';
 
 /** One of an entry's picks in an event, as a pick change reads it under the entry's lock (#1259). */
 export interface LockedEntryPick {
@@ -47,6 +47,11 @@ export interface EntryPickChangeInput {
   at: Date;
   decide: (picks: readonly LockedEntryPick[]) => EntryPickWrite | null;
   settle: EntryEventSettle<LockedEntryEvent & { picksChanged: boolean }>;
+  /**
+   * The follow-ups of the status move `settle` may make (#1969), collected from the domain event
+   * map before the write: written in its transaction only if the status moves.
+   */
+  jobs?: readonly BackgroundJobRequest[];
 }
 
 /** Settling one entry's status in one event under its lock, with no pick write: a submit (#1300). */
@@ -57,6 +62,11 @@ export interface EntryEventSettleInput {
   contestSeasonSlotId: string;
   at: Date;
   settle: EntryEventSettle;
+  /**
+   * The follow-ups of the status move `settle` may make (#1969), collected from the domain event
+   * map before the write: written in its transaction only if the status moves.
+   */
+  jobs?: readonly BackgroundJobRequest[];
 }
 
 /** What a locked change left: whether picks were written, and the entry's status in the event. */
@@ -82,4 +92,6 @@ export interface ContestDrawRecordInput {
   /** The one event the draw deals (#713), whose receipts the next receipts sweep sends (#1171). */
   sportEventId: string;
   entries: ReadonlyArray<{ entryId: string; sportEventParticipantIds: readonly string[] }>;
+  /** The follow-ups of every entry submitted by the draw (#1969), written in the draw's transaction. */
+  jobs?: readonly BackgroundJobRequest[];
 }

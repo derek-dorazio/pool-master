@@ -750,6 +750,15 @@ describe('CONTEST_ENTRY_SLOT_STATUS_CHANGED handlers', () => {
     // One dedupe key for the contest, so a burst of members submitting waits as one rebuild.
     expect(backToDraft.map((job) => job.dedupeKey)).toEqual(submitted.map((job) => job.dedupeKey));
   });
+
+  it('collects one rebuild for a write that moves several entries of one contest, as a draw submitting every entry does (#1969)', async () => {
+    const { events } = domainEvents();
+    const entryMoved = (contestEntryId: string) => ({ ...weekStatusChanged(ContestEntryStatus.DRAFT, ContestEntryStatus.SUBMITTED), contestEntrySlot: { contestId: 'contest-1', contestEntryId, contestSeasonSlotId: 'contest-slot-1' } });
+
+    const written = await events.collectAll([entryMoved('entry-1'), entryMoved('entry-2'), entryMoved('entry-3')]);
+
+    expect(written.jobs.map((job) => job.dedupeKey)).toEqual(['REBUILD_LEADERBOARDS:CONTEST:contest-1']);
+  });
 });
 
 describe('CONTEST_STATUS_CHANGED handlers', () => {

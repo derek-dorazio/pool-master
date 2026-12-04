@@ -1,11 +1,12 @@
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportEventSlots } from '../../support/sport-play';
-import { ContestEntryStatus, ContestStatus, ContestType, Sport, SportEventParticipantStatus, TierSetKind } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestEntryStatus, ContestStatus, ContestType, Sport, SportEventParticipantStatus, TierSetKind } from '@poolmaster/shared/domain';
 import type {
   Contest,
   ContestConfiguration,
   ContestEntry,
   ContestEntryPick,
+  BackgroundJobRequest,
   LeagueMembership,
   SportEvent,
   SportEventParticipant,
@@ -14,6 +15,9 @@ import type {
 import type { ContestEntryPickRepository, ContestEntryPickWithParticipant } from '@poolmaster/shared/db';
 import { fakeLogger } from '../../support/fake-logger';
 import { mockFn } from '../../support/mock-fn';
+import { testDomainEvents } from '../../support/domain-events';
+import { inMemoryBackgroundJobs, testCurrentJobStart, TEST_JOB_START } from '../../support/in-memory-background-jobs';
+import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { SelectionService } from '../../../packages/core-api/src/modules/selections/service';
 import { dealRandomDraw } from '../../../packages/core-api/src/modules/selections/selection-engines/random-draw';
 import {
@@ -262,25 +266,33 @@ function setup(options: SetupOptions = {}) {
         lineupSlot: row.lineupSlot ?? null,
       })),
   });
-  const settled = (entryId: string, sportEventId: string, contestSeasonSlotId: string, next: ContestEntryStatus | null, at: Date, picksChanged: boolean) => {
+  // The follow-up jobs each write committed with it: a status write's only when the status moved.
+  const writtenJobs: BackgroundJobRequest[] = [];
+  const jobQueue = new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+  const wakes = jest.spyOn(jobQueue, 'queued');
+  const settled = (entryId: string, sportEventId: string, contestSeasonSlotId: string, next: ContestEntryStatus | null, at: Date, picksChanged: boolean, jobs: readonly BackgroundJobRequest[] = []) => {
     const { status } = lockedEvent(entryId, sportEventId, contestSeasonSlotId);
     if (next === null || next === status) {
       return { picksChanged, status, submittedAt: null, statusChanged: false };
     }
     writeStatus(entryId, contestSeasonSlotId, next, at);
+    writtenJobs.push(...jobs);
     return { picksChanged, status: next, submittedAt: next === ContestEntryStatus.SUBMITTED ? at : null, statusChanged: true };
   };
   // Decides and settles on the entry's held picks and status in the event, as the service does under the entry's lock.
-  const changeEntryPick = mockFn<ContestEntryPickService['changeEntryPick']>(async ({ entryId, sportEventId, contestSeasonSlotId, at, decide, settle }) => {
+  const changeEntryPick = mockFn<ContestEntryPickService['changeEntryPick']>(async ({ entryId, sportEventId, contestSeasonSlotId, at, decide, settle, jobs }) => {
     const write = decide(lockedEvent(entryId, sportEventId, contestSeasonSlotId).picks);
     if (write?.removePickId) removePick(write.removePickId);
     if (write?.add) addPick({ entryId, ...write.add });
     const picksChanged = write !== null;
-    return settled(entryId, sportEventId, contestSeasonSlotId, settle({ ...lockedEvent(entryId, sportEventId, contestSeasonSlotId), picksChanged }), at, picksChanged);
+    return settled(entryId, sportEventId, contestSeasonSlotId, settle({ ...lockedEvent(entryId, sportEventId, contestSeasonSlotId), picksChanged }), at, picksChanged, jobs);
   });
-  const settleEntryEvent = mockFn<ContestEntryPickService['settleEntryEvent']>(async ({ entryId, sportEventId, contestSeasonSlotId, at, settle }) =>
-    settled(entryId, sportEventId, contestSeasonSlotId, settle(lockedEvent(entryId, sportEventId, contestSeasonSlotId)), at, false));
-  const recordDraw = jest.fn().mockResolvedValue({ drawnAt: RECORDED_DRAW_AT });
+  const settleEntryEvent = mockFn<ContestEntryPickService['settleEntryEvent']>(async ({ entryId, sportEventId, contestSeasonSlotId, at, settle, jobs }) =>
+    settled(entryId, sportEventId, contestSeasonSlotId, settle(lockedEvent(entryId, sportEventId, contestSeasonSlotId)), at, false, jobs));
+  const recordDraw = mockFn<ContestEntryPickService['recordDraw']>(async (input) => {
+    writtenJobs.push(...(input.jobs ?? []));
+    return { drawnAt: RECORDED_DRAW_AT };
+  });
 
   const deps: SelectionServiceDeps = {
     contests: fakeContestRepo({
@@ -333,9 +345,10 @@ function setup(options: SetupOptions = {}) {
       findByIds: jest.fn().mockResolvedValue([eventStarting(new Date('2099-01-01T00:00:00.000Z'))]),
     },
     drawSeed: () => 'seed-1',
+    domainEvents: testDomainEvents({ queue: jobQueue }),
   };
 
-  return { service: new SelectionService(deps), deps, addPick, removePick, changeEntryPick, writeStatus, statuses, recordDraw };
+  return { service: new SelectionService(deps), deps, addPick, removePick, changeEntryPick, writeStatus, statuses, recordDraw, writtenJobs, wakes };
 }
 
 /** The contest's one golf event, scheduled to start at `startDate`. */
@@ -1333,6 +1346,7 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
       drawnByUserId: 'user-commissioner',
       sportEventId: EVENT_ID,
       entries: expected.entries,
+      jobs: [contestRebuildJob(CONTEST_ID)],
     });
     const dealt = expected.entries.flatMap((drawn) => drawn.sportEventParticipantIds);
     expect(dealt).toHaveLength(4);
@@ -1382,7 +1396,7 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
 
     await service.runDraw(runDraw);
 
-    const [[recorded]] = recordDraw.mock.calls as Array<[{ fieldOrder: string[] }]>;
+    const [[recorded]] = recordDraw.mock.calls;
     expect([...recorded.fieldOrder].sort()).toEqual(['sep-a', 'sep-b', 'sep-c']);
   });
 
@@ -1677,5 +1691,66 @@ describe('SelectionService.previewLineup: a roster setup\'s pick screen before i
     expect(changeEntryPick).not.toHaveBeenCalled();
     expect(recordDraw).not.toHaveBeenCalled();
     expect(writeStatus).not.toHaveBeenCalled();
+  });
+});
+
+/** A contest's leaderboard rebuild, as the domain event map names it for an entry's status move. */
+const contestRebuildJob = (contestId: string) => ({
+  type: BackgroundJobType.REBUILD_LEADERBOARDS,
+  payload: { subject: 'CONTEST', id: contestId },
+  dedupeKey: `${BackgroundJobType.REBUILD_LEADERBOARDS}:CONTEST:${contestId}`,
+  runAt: undefined,
+  start: TEST_JOB_START,
+});
+
+describe('SelectionService — what follows an entry that moves status, from the domain event map (#1969)', () => {
+  const COMPLETE = [pick('pick-a', 'p-a', 'sep-a'), pick('pick-d', 'p-d', 'sep-d')];
+  const ONE_PER_TIER = { configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 } };
+  const submit = { contestId: CONTEST_ID, entryId: ENTRY_ID, contestSeasonSlotId: ENTRY_SLOT_ID, actorUserId: OWNER_USER_ID };
+
+  it('writes the contest\'s leaderboard rebuild with a submitted lineup and wakes the runner once, and writes none when a submit repeats', async () => {
+    const { service, writtenJobs, wakes } = setup({ configuration: ONE_PER_TIER, picks: COMPLETE });
+
+    await service.submitEntry(submit);
+    expect(writtenJobs).toEqual([contestRebuildJob(CONTEST_ID)]);
+    expect(wakes).toHaveBeenCalledTimes(1);
+
+    await service.submitEntry(submit);
+    expect(writtenJobs).toEqual([contestRebuildJob(CONTEST_ID)]);
+    expect(wakes).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes no rebuild and wakes nothing for a submit the lineup refuses', async () => {
+    const { service, writtenJobs, wakes } = setup({ configuration: ONE_PER_TIER, picks: [COMPLETE[0]] });
+
+    await expect(service.submitEntry(submit)).rejects.toMatchObject({ code: 'ENTRY_LINEUP_INCOMPLETE' });
+
+    expect(writtenJobs).toEqual([]);
+    expect(wakes).not.toHaveBeenCalled();
+  });
+
+  it('writes the contest\'s leaderboard rebuild with a pick change that sends a submitted lineup back to draft, and none with one that keeps it submitted', async () => {
+    const kept = setup({ configuration: ONE_PER_TIER, picks: COMPLETE, entries: [entry(ENTRY_ID, SQUAD_ID, 'Entry', 'SUBMITTED')] });
+    await kept.service.selectPick(pickChange({ sportEventParticipantId: 'sep-c' }));
+    expect(kept.writtenJobs).toEqual([]);
+    expect(kept.wakes).not.toHaveBeenCalled();
+
+    const reopened = setup({ configuration: ONE_PER_TIER, picks: COMPLETE, entries: [entry(ENTRY_ID, SQUAD_ID, 'Entry', 'SUBMITTED')] });
+    await reopened.service.unselectPick(pickChange({ sportEventParticipantId: 'sep-a' }));
+    expect(reopened.writtenJobs).toEqual([contestRebuildJob(CONTEST_ID)]);
+    expect(reopened.wakes).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes the contest\'s leaderboard rebuild with a random draw, which submits every entry, and wakes the runner once', async () => {
+    const { service, writtenJobs, wakes } = setup({
+      contest: { contestType: ContestType.RANDOM_DRAW },
+      configuration: { configJson: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 2, countedScores: 1 } },
+      entries: [entry(ENTRY_ID, SQUAD_ID), entry(OTHER_ENTRY_ID, 'squad-2')],
+    });
+
+    await service.runDraw({ contestId: CONTEST_ID, actorUserId: 'user-commissioner' });
+
+    expect(writtenJobs).toEqual([contestRebuildJob(CONTEST_ID)]);
+    expect(wakes).toHaveBeenCalledTimes(1);
   });
 });

@@ -94,9 +94,9 @@ const squaresBoxParams = {
 /** What every squares route answers for a contest it can't serve (#711). */
 const SQUARES_REFUSALS = '404 CONTEST_NOT_FOUND (a draft is shown only to its commissioners); 409 CONTEST_FORMAT_MISMATCH for a contest that is not squares.';
 
-/** What follows a prediction week submitted or sent back to draft (#1946), its board's rebuild among them (#1466). */
+/** What follows an entry's lineup or prediction week submitted or sent back to draft (#1946, #1969), its board's rebuild among them (#1466). */
 export interface SelectionsModuleOptions {
-  domainEvents: Pick<DomainEvents, 'collect'>;
+  domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>;
 }
 
 export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptions & PlanModuleOptions & SelectionsModuleOptions): void {
@@ -105,7 +105,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
   const prisma = getAppPrisma(fastify);
   const mail = { email: opts.email, appBaseUrl: readApplicationBaseUrl(process.env) };
   const handlers = createSelectionHandlers(
-    createSelectionService(prisma, fastify.log, { ...mail, planEntitlements: opts.planEntitlements }),
+    createSelectionService(prisma, fastify.log, { ...mail, planEntitlements: opts.planEntitlements, domainEvents: opts.domainEvents }),
     createPredictionService(prisma, fastify.log, { ...mail, domainEvents: opts.domainEvents }),
   );
   // #291 — the selection room shows every entry's picks, so reading it needs membership of the
