@@ -961,7 +961,7 @@ repository file reaches 90% lines and 80% branches**. The floor lives in
 the query or branch it misses, not a unit test against a mocked Prisma client (§1B). A file may
 sit lower only as a named exception in that config with a reason, which the reviewer accepts.
 
-CI runs the suite in four shards, and a shard measures every file but runs a quarter of the
+CI runs the suite in shards, and a shard measures every file but runs a share of the
 tests, so the check runs on the merged shard reports in the `service-integration-tests` job, not
 in Jest's `coverageThreshold`. Reproduce it locally with one unsharded run, which gives the same
 per-file numbers:

@@ -109,9 +109,9 @@ export function SquadHistorySection({
                       </>
                     )}
                     testId={`squad-history-trophy-${trophy.year}-${trophy.cupId ?? 'championship'}`}
-                    to={trophy.sportLeagueId === null
+                    to={trophy.cupId === null
                       ? buildLeagueChampionshipsPath(leagueCode, trophy.year)
-                      : buildLeaguePointsRacePath(leagueCode, trophy.year, trophy.sportLeagueId)}
+                      : buildLeaguePointsRacePath(leagueCode, trophy.year, trophy.cupId)}
                   />
                 ))}
                 <SquadPerpetualPlates plates={plates} />

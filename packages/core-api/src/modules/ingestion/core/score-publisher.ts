@@ -59,7 +59,7 @@ export interface LiveScorePublisherDeps {
   /** The app's event lifecycle, which a result passing a contest's cutoff puts it live through (#1954). */
   contestActivation: Pick<EventLifecycleService, 'activateContestsPastCutoff'>;
   /** Where a feed participant no participant is mapped to is raised as a finding (#1999). */
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseUnmappedParticipants' | 'raiseOfSource'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseUnmappedParticipants' | 'raiseOfSource' | 'waivedValuesOfSource' | 'resolveOfEventValuesOfSource'>;
 }
 
 export interface LiveScorePersistenceResult {
@@ -77,11 +77,17 @@ export interface LiveScorePersistenceResult {
    * to this event. The publisher raises a finding of the kind on the event for each.
    */
   gameFindings?: readonly LiveScoreGameFinding[];
+  /**
+   * The provider's game ids whose finding of the kind the write found fixed (#2476): a final game
+   * whose periods now fit it. The publisher resolves the event's OPEN finding of the kind for each.
+   */
+  resolvedGameFindings?: readonly LiveScoreGameFinding[];
 }
 
 /** A provider game id the write raises a finding about, with its kind. */
 export interface LiveScoreGameFinding {
-  kind: typeof ProviderSyncFindingKind.GAME_ID_REISSUED | typeof ProviderSyncFindingKind.GAME_MOVED | typeof ProviderSyncFindingKind.GAME_MATCH_AMBIGUOUS;
+  kind: typeof ProviderSyncFindingKind.GAME_ID_REISSUED | typeof ProviderSyncFindingKind.GAME_MOVED | typeof ProviderSyncFindingKind.GAME_MATCH_AMBIGUOUS
+    | typeof ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE;
   /** The provider's game id. */
   providerValue: string;
 }
@@ -212,6 +218,15 @@ export async function publishLiveScoreUpdate(
         sportEventId: sportEvent.id,
         providerValueName: null,
       })));
+      const resolved = written.resolvedGameFindings ?? [];
+      for (const kind of new Set(resolved.map((finding) => finding.kind))) {
+        await deps.findings.resolveOfEventValuesOfSource(deps.providerId, {
+          kind,
+          sportLeagueId: sportEvent.sportLeagueSeason.sportLeague.id,
+          sportEventId: sportEvent.id,
+          providerValues: resolved.filter((finding) => finding.kind === kind).map((finding) => finding.providerValue),
+        });
+      }
     } catch (err) {
       deps.logger?.error(
         { action: 'ingestion.syncFinding.raiseFailed', err, sportEventId: sportEvent.id, providerId: deps.providerId },

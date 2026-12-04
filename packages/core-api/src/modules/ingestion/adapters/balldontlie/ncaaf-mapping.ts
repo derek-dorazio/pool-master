@@ -20,6 +20,7 @@ import type { NcaafGame, NcaafTeam } from './ncaaf-contract';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { teamConference } from './team-conference';
 import { participantFeedId } from './participant-feed-id';
+import { feedPeriodScores } from './period-scores';
 
 /** A field the document leaves optional but without which a row cannot be used. */
 function required<Value>(value: Value | undefined, path: string, row: string, field: string): Value {
@@ -132,6 +133,18 @@ export function toCfpGameScoreUpdates(games: readonly NcaafGame[], path: string)
       state,
       homeScore: started ? game.home_score ?? null : null,
       awayScore: started ? game.away_score ?? null : null,
+      ...feedPeriodScores({
+        state,
+        currentPeriod: game.period,
+        regular: [
+          { home: game.home_score_q1, away: game.away_score_q1 },
+          { home: game.home_score_q2, away: game.away_score_q2 },
+          { home: game.home_score_q3, away: game.away_score_q3 },
+          { home: game.home_score_q4, away: game.away_score_q4 },
+        ],
+        // Every overtime as one total: one overtime period, taken once the period in play passes the fourth quarter.
+        overtime: [{ home: game.home_score_ot, away: game.away_score_ot }],
+      }),
     }];
   });
 }

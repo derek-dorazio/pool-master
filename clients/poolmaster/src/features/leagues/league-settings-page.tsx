@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { LeagueRole, LeagueMembershipStatus, PlanCap, PlanFeature } from '@poolmaster/shared/domain';
 import { enumLabel } from '@poolmaster/shared/display-strings';
-import { formatUserName } from '@/features/account/user-name';
 import {
   formatDateDisplay,
   IconAvatar,
@@ -16,10 +15,11 @@ import {
   SectionRow,
   SectionRows,
   SectionStack,
+  Text,
   useDisplayPreferences,
   WebAddressBox,
 } from '@/features/shared/ui';
-import { describePointsTable } from '@/features/championships/cup-settings-view';
+import { useChampionshipCalendarQuery, useLeagueProfileNames } from '@/features/championships/use-championship-query';
 import { LeaguePaymentsSection } from '@/features/billing/payment-history-sections';
 import { hasPlanFeature, lowestPlanIncluding } from '@/features/plans/plan-features';
 import { useLeaguePlansQuery } from '@/features/plans/use-league-plans-query';
@@ -65,6 +65,9 @@ export function LeagueSettingsPage() {
   const leagueId = league?.id ?? '';
   const { members } = useLeagueMembersQuery(leagueId);
   const sportLeaguesQuery = useSportLeaguesQuery();
+  // The points and championship profiles the league is on, named from the profiles the API lists (#2035).
+  const currentYear = useChampionshipCalendarQuery(leagueId).data?.currentYear ?? null;
+  const profileNames = useLeagueProfileNames(league !== undefined && hasPlanFeature(league, PlanFeature.CUP_SETTINGS) ? league : null, currentYear);
   // Only a locked section names a plan, so the plan list is read only when one shows.
   const hasLockedSection = league !== undefined && (!hasPlanFeature(league, PlanFeature.CUP_SETTINGS) || !hasEventEmails(league));
   const plansQuery = useLeaguePlansQuery({ enabled: hasLockedSection });
@@ -77,7 +80,7 @@ export function LeagueSettingsPage() {
   const commissionerNames = useMemo(() => {
     const names = (members ?? [])
       .filter((member) => member.status === LeagueMembershipStatus.ACTIVE && member.role === LeagueRole.COMMISSIONER)
-      .map((member) => formatUserName(member.user.firstName, member.user.lastName));
+      .map((member) => member.user.name);
     return [...new Set(names)].sort((left, right) => left.localeCompare(right));
   }, [members]);
 
@@ -192,7 +195,7 @@ export function LeagueSettingsPage() {
             name="Commissioners"
             testId="league-settings-commissioners"
             value={!members
-              ? <span className="text-muted-foreground">{LOADING_TEXT}</span>
+              ? <Text variant="meta">{LOADING_TEXT}</Text>
               : commissionerNames.join(', ')}
           />
         </SectionRows>
@@ -211,7 +214,7 @@ export function LeagueSettingsPage() {
               Edit
             </LinkButton>
           )}
-          help="What each finishing place earns toward the championship and every sports league cup."
+          help="What each finishing place earns toward the championship and every sports league cup, and which contests the championship counts."
           testId="league-settings-championships"
           title="Championships"
         >
@@ -224,9 +227,15 @@ export function LeagueSettingsPage() {
             />
             <SectionRow
               layout="setting"
-              name="Points table"
+              name="Points"
               testId="league-settings-points-table"
-              value={describePointsTable({ scale: league.cupPointsScale, customPoints: league.cupCustomPoints })}
+              value={profileNames.points ?? <Text variant="meta">{LOADING_TEXT}</Text>}
+            />
+            <SectionRow
+              layout="setting"
+              name="Contests counted"
+              testId="league-settings-contests-counted"
+              value={profileNames.championship ?? <Text variant="meta">{LOADING_TEXT}</Text>}
             />
             {hasPlanFeature(league, PlanFeature.RECORD_BOOK) ? (
               <SectionRow

@@ -121,7 +121,7 @@ export interface SportEventOverview {
   tierOrderSources: FieldOrderBasis[];
   /** One per field row, active or withdrawn. */
   fieldFeed: SportEventFieldFeedRow[];
-  /** The address of the event page offering its series (`/play/<sport>/<page>`); null when none does. */
+  /** The address of the event page offering its series (`/play/<sport>/<league>/<page>`); null when none does. */
   eventPagePath: string | null;
 }
 

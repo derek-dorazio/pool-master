@@ -1,6 +1,6 @@
 // #1483 -- checks per-file coverage floors against one merged istanbul report. It runs no tests.
 //
-// CI's integration suite runs in four shards. `jest --shard` measures every source file in every
+// CI's integration suite runs in shards. `jest --shard` measures every source file in every
 // shard, so a repository whose tests ran in another shard shows a few percent there, and Jest's
 // own per-file `coverageThreshold` would fail every shard. The true per-file number only exists
 // once the shard reports are merged (scripts/merge-service-coverage.mjs), and this script checks

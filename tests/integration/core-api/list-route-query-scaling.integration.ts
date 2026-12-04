@@ -14,8 +14,10 @@ import {
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
+  ensureSeasonCupDefinition,
 } from '../helpers';
 import {
+  ChampionshipProfilesResponseSchema,
   ChampionshipResponseSchema,
   ChampionshipYearListResponseSchema,
   ContestListResponseSchema,
@@ -155,11 +157,12 @@ async function seedTrophyRoom({ years, contestsPerYear, cupPerContest = false, r
           settledAt: endsAt,
         },
       });
-      if (recurring) {
+      if (recurring || !squares) {
         // A trophy is a template's run (#2024): a recurring contest is made from a one-slot
-        // template, so each slot keeps a trophy of its own.
+        // template, so each slot keeps a trophy of its own. The same setup counts in its Season's
+        // cup (#2036), which a cup shows only once it counts a contest.
         const { id: templateId } = await prisma.contestConfigTemplate.findFirstOrThrow({
-          where: { contestType: ContestType.TIERED, coverageMode: 'ONE_SLOT' },
+          where: { contestType: ContestType.TIERED, coverageMode: 'ONE_SLOT', countsInCups: true },
           orderBy: { id: 'asc' },
           select: { id: true },
         });
@@ -174,13 +177,13 @@ async function seedTrophyRoom({ years, contestsPerYear, cupPerContest = false, r
         await prisma.contestSquadFinish.create({
           data: {
             leagueId: seeded.league.id, championshipYear: year, squadId: squad.id, contestId: contest.id, place: position + 1, tiedCount: 1,
-            rankedEntryCount: seeded.squads.length, points: Math.max(1000 - position * 50, 0),
+            rankedEntryCount: seeded.squads.length,
           },
         });
       }
       if (cupPerContest || index === 0) {
         const { sportLeagueId } = edition;
-        await prisma.cup.create({ data: { leagueId: seeded.league.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeagueId, year), sportLeagueId } });
+        await prisma.cup.create({ data: { leagueId: seeded.league.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeagueId, year), sportLeagueId, cupDefinitionId: await ensureSeasonCupDefinition(sportLeagueId, prisma) } });
       }
     }
   }
@@ -393,13 +396,13 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
 
   it("GET a team's points in a cup: the same statements for 2 counted contests as for 20", async () => {
     await expectConstantQueries({
-      route: 'GET /api/v1/leagues/{id}/cups/squads/{squadId}',
+      route: 'GET /api/v1/leagues/{id}/cups/{cupId}/squads/{squadId}',
       seed: async (contestsPerYear) => {
         const seeded = await seedTrophyRoom({ years: 1, contestsPerYear });
         return { ...seeded, cup: await onlyCup(seeded.league.id) };
       },
       call: ({ league, squads, cup, commissioner }) => get(
-        `/api/v1/leagues/${league.id}/cups/squads/${expectDefined(squads[0]).id}?seasonYear=${String(cup.sportLeagueSeason.championshipYear)}&sportLeagueId=${cup.sportLeagueId}`,
+        `/api/v1/leagues/${league.id}/cups/${cup.id}/squads/${expectDefined(squads[0]).id}`,
         commissioner,
       ),
       rowsShown: (response) => okBody(response, CupSquadPointsResponseSchema).squadPoints.contests.length,
@@ -427,6 +430,15 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
       },
       call: ({ league, cup, commissioner }) => get(`/api/v1/leagues/${league.id}/cups/${cup.id}`, commissioner),
       rowsShown: (response) => okBody(response, CupResponseSchema).cup.standings.length,
+    });
+  });
+
+  it("GET a league's championship profiles: the same statements for 2 final contests counted as for 20", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/championship/profiles',
+      seed: (contestsPerYear) => seedTrophyRoom({ years: 1, contestsPerYear }),
+      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/championship/profiles?year=${String(LAST_SEEDED_YEAR)}`, commissioner),
+      rowsShown: (response) => okBody(response, ChampionshipProfilesResponseSchema).finalContestCount,
     });
   });
 

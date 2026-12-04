@@ -15,12 +15,11 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueRepository } from '@poolmaster/shared/db';
-import { LeaguePlan, PlanCap, type League, type User } from '@poolmaster/shared/domain';
+import { LeaguePlan, PlanCap, type League, type User, formatPersonName } from '@poolmaster/shared/domain';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import {
   emailRecipientOf,
   buildLeaguePlanUrl,
-  formatUserName,
   PLAN_PREVIEW_REMINDER_DAYS,
   type EmailService,
   type PlanPreviewReminderDays,
@@ -114,7 +113,7 @@ export class PlanPreviewNotices implements DueNotifications {
         noticeAbout,
         league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
         data: {
-          userName: formatUserName(user),
+          userName: formatPersonName(user),
           leagueName: league.name,
           daysLeft,
           endsAt: league.planRenewsAt,

@@ -281,6 +281,17 @@ describe('matchProviderSlots in a conference\'s competition (#2052)', () => {
     expect(matchProviderSlots([play(vendor('CONF:ACC'))], [accFinal]).matched.map(({ slot: each }) => each.seasonSlotId)).toEqual(['acc-final']);
   });
 
+  it('leaves out a game in a conference tournament\'s window whose teams hold none of the conferences played here, and keeps unplaced one between a played conference\'s unseated teams (#2155)', () => {
+    const accRound = { ...windowed('acc-second-round', '2027-03-11T10:00:00Z', '2027-03-12T10:00:00Z'), conferenceTeams: new Set(['duke', 'unc', 'virginia']) };
+    const otherConference = game('2027-03-11T18:00:00Z', ['san-diego-state', 'utah-state']);
+    const unseatedAcc = game('2027-03-11T20:00:00Z', ['duke', 'unc']);
+    const outsideEveryWindow = game('2027-03-20T18:00:00Z', ['san-diego-state', 'utah-state']);
+
+    const matches = matchProviderSlots([otherConference, unseatedAcc, outsideEveryWindow], [accRound]);
+
+    expect(matches.unplaced).toEqual([unseatedAcc, outsideEveryWindow]);
+  });
+
   it('places any confirmed game in a competition that names no conference', () => {
     const titleGames = restOf('conference-championships', ...window, ['any']);
 

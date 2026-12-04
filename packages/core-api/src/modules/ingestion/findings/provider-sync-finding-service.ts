@@ -76,6 +76,12 @@ export type GameFindingKind = typeof ProviderSyncFindingKind.GAME_OVERDUE | type
 /**
  * The one list of sync findings: the sync raises them here and the root admin resolves them here.
  */
+/**
+ * The waive note on a synced Game's PERIOD_SCORES_DISAGREE finding a root admin's period entry
+ * waives (#2476): a waive needs a note, and this one is the system's, stored like any admin's note.
+ */
+const PERIODS_HELD_BY_ROOT_ADMIN = 'Periods entered by a root admin: the scores sync leaves them while this finding stays waived.';
+
 export class ProviderSyncFindingService {
   constructor(private readonly deps: ProviderSyncFindingServiceDeps) {}
 
@@ -361,6 +367,14 @@ export class ProviderSyncFindingService {
   }
 
   /**
+   * A cup crowned (#2036): its OPEN findings of the kind no longer hold, in one statement. Returns
+   * how many resolved.
+   */
+  async resolveOfCup(input: { kind: ProviderSyncFindingKind; cupId: string }): Promise<number> {
+    return this.deps.repository.resolveOpen({ kind: input.kind, cupId: input.cupId }, this.now());
+  }
+
+  /**
    * A root admin's Re-settle of a Season slot finished (18.B): every OPEN finding naming the slot
    * that a Re-settle corrects, last seen before the Re-settle was asked for, resolves, one
    * statement per kind. One raised again while it ran stays open for the next Re-settle. Returns
@@ -403,6 +417,58 @@ export class ProviderSyncFindingService {
       ...(input.exceptProviderValues !== undefined && { exceptProviderValues: input.exceptProviderValues }),
       ...(input.exceptSeasonSlotIds !== undefined && { exceptSeasonSlotIds: input.exceptSeasonSlotIds }),
     }, this.now());
+  }
+
+  /**
+   * The provider values of an event's WAIVED findings of the kind against a Provider (named by its
+   * source id), among those given (#2476): none for a source with no Provider row.
+   */
+  async waivedValuesOfSource(providerSourceId: string, input: { kind: ProviderSyncFindingKind; sportEventId: string; providerValues: readonly string[] }): Promise<Set<string>> {
+    const provider = this.providerOfSourceId(providerSourceId);
+    if (provider === undefined) return new Set();
+    return this.deps.repository.findWaivedValues({ ...input, providerId: provider.id });
+  }
+
+  /**
+   * A root admin takes a synced Game's periods over from the feed (#2476): its PERIOD_SCORES_DISAGREE
+   * finding at each Provider that maps the Game is raised and waived in their name, with a note
+   * saying so, and the scores sync leaves the Game's periods as the admin enters them while it stays
+   * waived (`waivedValuesOfSource`). The one-off remediation ADR 0013 allows; reopening or resolving
+   * the finding hands the periods back to the feed. Two statements, and none for no mapping.
+   */
+  async holdGamePeriodsForRootAdmin(input: {
+    sportLeagueId: string;
+    sportEventId: string;
+    mappings: readonly { providerId: string; externalId: string }[];
+    userId: string;
+  }): Promise<void> {
+    if (input.mappings.length === 0) return;
+    const now = this.now();
+    const kind = ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE;
+    await this.deps.repository.raise(input.mappings.map(({ providerId, externalId }) => ({
+      kind,
+      severity: ProviderSyncFindingSeverity.INFO,
+      sportLeagueId: input.sportLeagueId,
+      sportEventId: input.sportEventId,
+      providerId,
+      providerValue: externalId,
+      providerValueName: null,
+    })), now);
+    await this.deps.repository.waiveOpen(
+      { kind, sportEventId: input.sportEventId, providerValues: input.mappings.map((mapping) => mapping.externalId) },
+      { waiveNote: PERIODS_HELD_BY_ROOT_ADMIN, changedByUserId: input.userId, changedAt: now },
+    );
+    this.deps.logger?.info({ action: 'ingestion.syncFinding.periodsHeldByRootAdmin', sportEventId: input.sportEventId, userId: input.userId }, 'A root admin took a synced Game\'s periods over from the feed');
+  }
+
+  /**
+   * An event's OPEN findings of the kind against a Provider (named by its source id) about these
+   * provider values resolve (#2476): the subjects a sync found fixed. Returns how many did.
+   */
+  async resolveOfEventValuesOfSource(providerSourceId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportEventId: string; providerValues: readonly string[] }): Promise<number> {
+    const provider = this.providerOfSourceId(providerSourceId);
+    if (provider === undefined || input.providerValues.length === 0) return 0;
+    return this.deps.repository.resolveOpen({ ...input, providerId: provider.id }, this.now());
   }
 
   /**

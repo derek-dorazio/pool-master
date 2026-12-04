@@ -151,7 +151,11 @@ describe('the tier set migration', () => {
       const events = [bracket.id, noSlot.id];
       const result: Migrated = {
         tiers: await tx.sportEventSlotTier.findMany({ where: { slot: { sportEventId: { in: events } } }, select: { id: true, sportEventSlotId: true, tierKey: true, tierNumber: true }, orderBy: { tierNumber: 'asc' } }),
-        valuations: (await tx.sportEventSlotParticipantValuation.findMany({ where: { sportEventId: { in: events } } }))
+        valuations: (await tx.sportEventSlotParticipantValuation.findMany({
+          where: { sportEventId: { in: events } },
+          // The columns of the schema the migration ran on: a set kind came later (#2030).
+          select: { id: true, sportEventId: true, sportEventSlotId: true, sportEventParticipantId: true, sportEventSlotTierId: true, price: true },
+        }))
           .map((row) => ({ id: row.id, sportEventId: row.sportEventId, sportEventSlotId: row.sportEventSlotId, sportEventParticipantId: row.sportEventParticipantId, sportEventSlotTierId: row.sportEventSlotTierId, price: row.price?.toString() ?? null })),
         slots: await tx.sportEventSlot.findMany({
           where: { sportEventId: bracket.id },

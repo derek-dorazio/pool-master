@@ -1,11 +1,8 @@
 import { enumLabel } from '@poolmaster/shared/display-strings';
-import { CHAMPIONSHIP_MATRIX_PLACES, ContestResultCount, CupStatus } from '@poolmaster/shared/domain';
+import { ContestResultCount, CupStatus } from '@poolmaster/shared/domain';
 import type { ChampionshipDto, ChampionshipStandingRowDto, ContestResultSummaryDto, HistoryCupDto, HistoryYearDto } from '@/lib/api';
 import { formatCupPointsCount, formatOrdinal } from '@/features/shared/ui';
-import { CUP_SHOWN_FROM_COUNTED, joinNames } from './cup-view';
-
-/** How many finishing places the finish matrix counts: 1st to 10th. */
-export const FINISH_MATRIX_PLACES = CHAMPIONSHIP_MATRIX_PLACES;
+import { joinNames } from './cup-view';
 
 /** The squads in 1st, once any contest has counted; nobody leads a championship still at 0. */
 function championshipLeaders(championship: ChampionshipDto): ChampionshipStandingRowDto[] {
@@ -72,15 +69,15 @@ export type ContestResultFilter = { squadId: string; place: number | null };
 
 /**
  * The contest list's filter from the page's search (`?squad=…&place=…`), so a filtered list can be
- * shared. Only a squad in the standings counts, and a place only from 1st to 10th.
+ * shared. Only a squad in the standings counts, and a place only within the API's finish matrix.
  */
-export function parseContestResultFilter(search: URLSearchParams, standings: ChampionshipStandingRowDto[]): ContestResultFilter | null {
+export function parseContestResultFilter(search: URLSearchParams, standings: ChampionshipStandingRowDto[], matrixPlaces: number): ContestResultFilter | null {
   const squadId = search.get('squad');
   if (squadId === null || !standings.some((row) => row.squadId === squadId)) {
     return null;
   }
   const place = Number(search.get('place'));
-  return { squadId, place: Number.isInteger(place) && place >= 1 && place <= FINISH_MATRIX_PLACES ? place : null };
+  return { squadId, place: Number.isInteger(place) && place >= 1 && place <= matrixPlaces ? place : null };
 }
 
 /** The contest list's heading: the year's contests, a squad's, or those it finished in one place. */
@@ -138,18 +135,7 @@ export function describeHistoryCup(cup: HistoryCupDto): string {
   return cup.status === CupStatus.CROWNED ? `Won by ${names}` : `${names} ${cup.winners.length > 1 ? 'lead' : 'leads'}`;
 }
 
-/**
- * The cups a history view shows, on All years and the squad page alike: every crowned cup, since
- * the Most cups tile counts it, and an open cup once enough of its contests have counted, as on
- * the Trophy case.
- */
-export function historyCupsOnShow<T extends Pick<HistoryCupDto, 'status' | 'contestsCounted'>>(cups: T[]): T[] {
-  return cups.filter((cup) => cup.status === CupStatus.CROWNED || cup.contestsCounted >= CUP_SHOWN_FROM_COUNTED);
-}
-
-/** The years All years lists, each with only its cups on show; a year with no champion and no such cup is skipped. */
+/** The years All years lists, with the cups the API shows (#2036); a year with no champion and no cup on show is skipped. */
 export function historyYearsOnShow(years: HistoryYearDto[]): HistoryYearDto[] {
-  return years
-    .map((year) => ({ ...year, cups: historyCupsOnShow(year.cups) }))
-    .filter((year) => year.champions.length > 0 || year.cups.length > 0);
+  return years.filter((year) => year.champions.length > 0 || year.cups.length > 0);
 }

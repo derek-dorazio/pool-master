@@ -29,7 +29,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import { ProviderCode, type ProviderEventScope, type ProviderPlace, type ProviderSeasonType, type ProviderLeagueSettings, type Sport } from '@poolmaster/shared/domain';
+import { ProviderCode, type ProviderDateSpan, type ProviderEventScope, type ProviderPlace, type ProviderSeasonType, type ProviderLeagueSettings, type Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate, LiveScoreResult } from '@poolmaster/shared/dto';
 import { errorMessage } from '../../../../core/error-message';
 import {
@@ -119,9 +119,10 @@ interface LeagueEventReads {
 interface LeagueReader {
   /**
    * The league's events of one Season, by the provider's id for it and the vendor season it names
-   * (#2003), of the season types its slot mappings name (#2442).
+   * (#2003), of the season types its slot mappings name (#2442), and its games no place names in
+   * the Season's date windows (`dateWindow`, #2155).
    */
-  events(providerSeasonId: string, season: number, seasonTypes: readonly ProviderSeasonType[]): Promise<SportEvent[]>;
+  events(providerSeasonId: string, season: number, seasonTypes: readonly ProviderSeasonType[], dateWindow: ProviderDateSpan | null): Promise<SportEvent[]>;
   participants(): Promise<ProviderParticipant[]>;
   /** The league's roster for a season (#2025); absent for a league whose roster is not read. */
   roster?(season: number | undefined): Promise<ProviderRosterPlayer[]>;
@@ -136,9 +137,10 @@ interface LeagueReader {
   event?(eventId: string): LeagueEventReads | null;
   /**
    * The reads of an event that is one whole Season of the league (#2182, 10h.2d), by the vendor's
-   * season; absent for a league whose reader cannot read a Season as one event.
+   * season; absent for a league whose reader cannot read a Season as one event. An event playing
+   * slots placed by date window (#2155) is read by their span (`dateWindow`).
    */
-  seasonReads?(eventId: string, season: number, seasonTypes: readonly ProviderSeasonType[]): LeagueEventReads;
+  seasonReads?(eventId: string, season: number, seasonTypes: readonly ProviderSeasonType[], dateWindow: ProviderEventScope['dateWindow']): LeagueEventReads;
   /**
    * The reads of an event by its Season slots' places (#2182), by the vendor's season; absent for
    * a league whose events are not read by their slots.
@@ -175,9 +177,9 @@ interface EnabledLeague extends Pick<ProviderLeagueSettings, 'code' | 'sport' | 
 
 /** The reads of a league whose every event is one whole Season's slate, read by its Season (10h.3b). */
 interface SeasonSlateSource {
-  seasonEvents(providerSeasonId: string, season: number, seasonTypes: readonly ProviderSeasonType[]): Promise<SportEvent[]>;
-  eventDetails(providerSeasonId: string, season: number, seasonTypes: readonly ProviderSeasonType[]): Promise<SportEventDetail | null>;
-  liveScores(season: number, seasonTypes: readonly ProviderSeasonType[]): Promise<LiveScoreResult>;
+  seasonEvents(providerSeasonId: string, season: number, seasonTypes: readonly ProviderSeasonType[], dateWindow: ProviderDateSpan | null): Promise<SportEvent[]>;
+  eventDetails(providerSeasonId: string, season: number, seasonTypes: readonly ProviderSeasonType[], dateWindow: ProviderEventScope['dateWindow']): Promise<SportEventDetail | null>;
+  liveScores(season: number, seasonTypes: readonly ProviderSeasonType[], dateWindow: ProviderEventScope['dateWindow']): Promise<LiveScoreResult>;
   teams(): Promise<ProviderParticipant[]>;
   playoffSeeds?(season: number): Promise<ProviderPlayoffSeed[]>;
 }
@@ -185,12 +187,12 @@ interface SeasonSlateSource {
 /** A league whose events are each one whole Season's slate: read by the Season, never by an id. */
 function seasonSlateReader(reader: SeasonSlateSource): LeagueReader {
   return {
-    events: (providerSeasonId, season, seasonTypes) => reader.seasonEvents(providerSeasonId, season, seasonTypes),
+    events: (providerSeasonId, season, seasonTypes, dateWindow) => reader.seasonEvents(providerSeasonId, season, seasonTypes, dateWindow),
     participants: () => reader.teams(),
     ...(reader.playoffSeeds !== undefined && { playoffSeeds: reader.playoffSeeds.bind(reader) }),
-    seasonReads: (eventId, season, seasonTypes) => ({
-      details: () => reader.eventDetails(eventId, season, seasonTypes),
-      liveScores: () => reader.liveScores(season, seasonTypes),
+    seasonReads: (eventId, season, seasonTypes, dateWindow) => ({
+      details: () => reader.eventDetails(eventId, season, seasonTypes, dateWindow),
+      liveScores: () => reader.liveScores(season, seasonTypes, dateWindow),
     }),
   };
 }
@@ -278,9 +280,9 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
         };
       },
       // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
-      ncaab: (sport) => seasonSlateReader(new NcaaTournamentReader(this.client, NCAA_MEN, sport)),
+      ncaab: (sport) => seasonSlateReader(new NcaaTournamentReader(this.client, NCAA_MEN, sport, now)),
       // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
-      ncaaw: (sport) => seasonSlateReader(new NcaaTournamentReader(this.client, NCAA_WOMEN, sport)),
+      ncaaw: (sport) => seasonSlateReader(new NcaaTournamentReader(this.client, NCAA_WOMEN, sport, now)),
       // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
       nba: (sport, paths) => seasonSlateReader(new PlayoffsReader(nbaPlayoffsSource(this.client, paths), sport)),
       // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
@@ -387,7 +389,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
     // Every league's schedule is read by a Season (#2003, 10h.3b): no season is worked out from a date.
     if (options.providerSeasonId === undefined) throw new ProviderSeasonNotNamedError(this.providerName, league.name);
     try {
-      const events = await league.reader.events(options.providerSeasonId, seasonOfId(options.providerSeasonId), options.seasonTypes);
+      const events = await league.reader.events(options.providerSeasonId, seasonOfId(options.providerSeasonId), options.seasonTypes, options.dateWindow ?? null);
       return events.map((event) => ({ ...event, providerLeagueCode: league.code }));
     } catch (error) {
       if (isPlanRefusal(error)) throw new ProviderLeagueRefusedError(this.providerName, league.name, error.status, { cause: error });
@@ -510,7 +512,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
     if (providerSeasonId !== null && scope.slotPlaces.length > 0 && league.reader.slotReads !== undefined) {
       return league.reader.slotReads(eventId, seasonOfId(providerSeasonId), scope.slotPlaces.map((slot) => slot.place), scope.seasonTypes);
     }
-    if (providerSeasonId !== null && league.reader.seasonReads !== undefined) return league.reader.seasonReads(eventId, seasonOfId(providerSeasonId), scope.seasonTypes);
+    if (providerSeasonId !== null && league.reader.seasonReads !== undefined) return league.reader.seasonReads(eventId, seasonOfId(providerSeasonId), scope.seasonTypes, scope.dateWindow);
     return league.reader.event?.(eventId) ?? null;
   }
 

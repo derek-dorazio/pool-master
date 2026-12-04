@@ -1,17 +1,23 @@
 import type {
+  BackgroundJobRequest,
   ContestStatus,
   Cup,
-  CupPointsTable,
+  CupCountingContest,
+  CupDefinition,
   CupStanding,
   ContestType,
+  SeasonSlotStatus,
   SquadContestFinish,
 } from '../domain';
 
-/** Which cup: one per league, season and sports league (#841). */
-export type CupKey = Pick<Cup, 'leagueId' | 'seasonYear' | 'sportLeagueId'>;
+/** Which cup: one per league, Season and cup definition (#841, #2036). */
+export type CupKey = Pick<Cup, 'leagueId' | 'seasonYear' | 'sportLeagueId' | 'cupDefinitionId'>;
 
-/** One of the league's contests in a cup's season and sports league, as the cup reads it. */
-export interface CupContest {
+/**
+ * One of the league's contests in a cup's Season, as the cup reads it: with what the counting
+ * rule (`contestCountsInCup`) reads, since a Season's cups each count only some of its contests.
+ */
+export interface CupContest extends CupCountingContest {
   id: string;
   name: string;
   status: ContestStatus;
@@ -22,8 +28,9 @@ export interface CupContest {
   completedAt: Date | null;
 }
 
-/** One of the league's contests, with the cup it counts toward. */
+/** One of the league's contests, with the Season whose cups can count it. */
 export interface LeagueCupContest {
+  leagueId: string;
   seasonYear: number;
   sportLeagueId: string;
   contest: CupContest;
@@ -39,12 +46,39 @@ export interface CupContestFinish extends SquadContestFinish {
   recordedAt: Date;
 }
 
+/**
+ * One real Season slot a cup's definition can cover (#2036): what crowning waits on and when a cup
+ * is expected to crown. Test slots are left out; no cup waits on them.
+ */
+export interface CupSeasonSlot {
+  sportLeagueId: string;
+  seasonYear: number;
+  /** Its slot definition, which a LISTED_SLOTS cup lists. */
+  slotDefinitionId: string;
+  status: SeasonSlotStatus;
+  /** When its last Game ends, else its published window's end; null while neither is known. */
+  endsAt: Date | null;
+  /** The name of the event that plays it ("Tour Championship"); null before one is made. */
+  eventName: string | null;
+}
+
 /** The cups a league has, and what their standings are worked out from (#841). */
 export interface CupRepository {
-  /** The league's cup for the season and sports league, made when it has none: a cup is never set up by hand. */
+  /** The league's cup for the Season and definition, made when it has none: a cup is never set up by hand. */
   ensure(key: CupKey): Promise<Cup>;
+  /** The cups the sport leagues' Seasons can have, each with its listed slots and contest types. */
+  findDefinitions(sportLeagueIds: readonly string[]): Promise<CupDefinition[]>;
+  /**
+   * The real slots of the sport leagues' Seasons, each with its status and end: what a cup's
+   * crowning waits on. Every slot of each Season, which the service narrows to the ones a cup covers.
+   */
+  findSeasonSlots(seasons: ReadonlyArray<Pick<CupKey, 'sportLeagueId' | 'seasonYear'>>): Promise<CupSeasonSlot[]>;
+  /** The open cups, of every league, on the Season slot's Season whose definition covers its slot definition. */
+  findOpenCupsCoveringSlot(seasonSlotId: string): Promise<Cup[]>;
+  /** One contest as a cup reads it, with its league and Season; null when it is gone. */
+  findLeagueContest(contestId: string): Promise<LeagueCupContest | null>;
   findById(id: string): Promise<Cup | null>;
-  /** The league's cup for the season and sports league, or null when it has none (#1202). */
+  /** The league's cup for the Season and definition, or null when it has none (#1202). */
   findByKey(key: CupKey): Promise<Cup | null>;
   /** The league's cups of one season, oldest first. */
   findByLeagueSeason(leagueId: string, seasonYear: number): Promise<Cup[]>;
@@ -52,8 +86,11 @@ export interface CupRepository {
   findByLeague(leagueId: string): Promise<Cup[]>;
   /** The seasons in which the league has a contest a cup lists (drafts left out), newest first. */
   findSeasonYears(leagueId: string): Promise<number[]>;
-  /** The league's contests of the cup's season and sports league, drafts left out, by first event start. */
-  findContests(key: CupKey): Promise<CupContest[]>;
+  /**
+   * The league's contests of the cup's Season, drafts left out, by first event start: every one,
+   * which the service narrows to those the cup's definition counts.
+   */
+  findContests(key: Pick<CupKey, 'leagueId' | 'seasonYear' | 'sportLeagueId'>): Promise<CupContest[]>;
   /**
    * The league's contests of every cup, or of one season's, drafts left out, by first event
    * start: what `findContests` reads for each cup, in one read.
@@ -64,8 +101,13 @@ export interface CupRepository {
   /** The crowned cups' frozen standings, by cup and position; none for an open one. */
   findStandings(cupIds: readonly string[]): Promise<CupStanding[]>;
   /**
-   * Crowns an OPEN cup: freezes its standings and the points table they were scored on. Answers
-   * the crowned cup, or null when it was already crowned, so two crownings never both write.
+   * Crowns an OPEN cup: freezes its standings and the points profile they were scored on, and
+   * writes the crowning's follow-up jobs in the same transaction. Answers the crowned cup, or null
+   * when it was already crowned, so two crownings never both write.
    */
-  crown(cupId: string, crowning: { crownedAt: Date; pointsTable: CupPointsTable; standings: readonly CupStanding[] }): Promise<Cup | null>;
+  crown(
+    cupId: string,
+    crowning: { crownedAt: Date; pointsProfileId: string; standings: readonly CupStanding[] },
+    jobs: readonly BackgroundJobRequest[],
+  ): Promise<Cup | null>;
 }

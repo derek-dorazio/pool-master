@@ -15,10 +15,10 @@ import type {
   PayoutConfig,
   User,
 } from '@poolmaster/shared/domain/types';
+import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../support/points-profiles';
 import {
   ParticipantType,
   ScoringFamily,
-  CupPointsScale,
   LeaguePlan,
   ContestStatus,
   EventEmailDelivery,
@@ -91,6 +91,7 @@ export function buildSportLeague(overrides: Partial<SportLeague> = {}): SportLea
     platformPricingProfileId: '00000000-0000-4000-8000-0000000000b1',
     platformScoringProfileId: null,
     platformRatingProfileId: null,
+    playerPlatformTierProfileId: null,
     noun: null,
     participantType: ParticipantType.INDIVIDUAL,
     scoringFamily: ScoringFamily.STROKE_PLAY,
@@ -107,8 +108,8 @@ export function buildLeague(overrides: Partial<League> = {}): League {
     leagueCode: `LEAGUE${id.slice(-4)}`,
     name: `League ${id}`,
     cupName: `League ${id} Cup`,
-    cupPointsScale: CupPointsScale.STANDARD,
-    cupCustomPoints: [],
+    platformPointsProfileId: STANDARD_PROFILE.id,
+    platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id,
     hallOfLameVisible: true,
     plan: LeaguePlan.PLATINUM,
     planRenewsAt: new Date('2027-04-24T12:00:00.000Z'),

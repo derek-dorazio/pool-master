@@ -130,6 +130,8 @@ function feedScope(providerLeagueCode: string, providerSeasonId: string | null, 
     slotPlaces,
     seasonTypes: seasonType === null ? ALL_SEASON_TYPES : [seasonType],
     eventGrouping: EventGrouping.ONE_EVENT,
+    // The check reads by places or the whole Season, never by a date window (#2155).
+    dateWindow: null,
   };
 }
 

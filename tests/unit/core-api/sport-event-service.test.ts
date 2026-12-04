@@ -22,6 +22,7 @@ import { StrokePlayResultService } from '../../../packages/core-api/src/modules/
 import { IngestionService } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
 import { RaceResultService } from '../../../packages/core-api/src/modules/scoring-families/finish-position/race-result-service';
 import { MatchResultService } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
+import { RootAdminPeriodEntry } from '../../../packages/core-api/src/modules/events/root-admin-period-entry';
 import { SportLeagueService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { asFastifyRequest } from '../../support/fastify-doubles';
 import { stubInstance } from '../../support/stub-instance';
@@ -38,6 +39,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
+import { moveEventStatus } from '../../support/sport-event-status';
 import { post, reg, vendor } from '../../support/provider-places';
 import type { ProviderPlace } from '@poolmaster/shared/domain';
 
@@ -963,7 +965,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     slotsFor(built.store, built.sportLeague, [listed]);
     const { created } = await built.service.importProviderSeason(importOf(built.sportLeague, [listed]));
     const { event } = created[0];
-    if (status) await built.store.sportEventRepo().update(event.id, { status });
+    if (status) await moveEventStatus(built.store.sportEventRepo(), event.id, status);
     return { ...built, eventId: event.id };
   }
 
@@ -1424,7 +1426,7 @@ describe('SportEventService.updateEvent keeps the round schedule in step with th
     const { store, service, sportLeague } = setup(Sport.GOLF, notice);
     const { event: draft } = await slotlessEvent({ store, service, sportLeague });
     const { event: released } = await slotlessEvent({ store, service, sportLeague }, { name: 'Released Open' });
-    await store.sportEventRepo().update(released.id, { status: SportEventStatus.SCHEDULED });
+    await moveEventStatus(store.sportEventRepo(), released.id, SportEventStatus.SCHEDULED);
     const moved = new Date(MANUAL_INPUT.startDate.getTime() + 7 * DAY);
 
     await service.updateEvent(draft.id, { startDate: moved }, TELL);
@@ -1447,7 +1449,7 @@ describe('SportEventService.updateEvent keeps the round schedule in step with th
     const moved = new Date(MANUAL_INPUT.startDate.getTime() + DAY);
     for (const status of [SportEventStatus.IN_PROGRESS, SportEventStatus.COMPLETED, SportEventStatus.CANCELLED]) {
       const { event } = await slotlessEvent({ store, service, sportLeague }, { name: `${status} Open` });
-      await store.sportEventRepo().update(event.id, { status });
+      await moveEventStatus(store.sportEventRepo(), event.id, status);
 
       // poolmaster-allow-query-in-loop: one in-memory edit per status under test
       await service.updateEvent(event.id, { startDate: moved }, TELL);
@@ -1462,7 +1464,7 @@ describe('SportEventService.updateEvent keeps the round schedule in step with th
     notice.sportEventChangedJobs.mockRejectedValueOnce(new Error('database unavailable'));
     const { store, service, sportLeague } = setup(Sport.GOLF, notice);
     const { event: released } = await slotlessEvent({ store, service, sportLeague }, { rounds: 1 });
-    await store.sportEventRepo().update(released.id, { status: SportEventStatus.SCHEDULED });
+    await moveEventStatus(store.sportEventRepo(), released.id, SportEventStatus.SCHEDULED);
 
     await expect(service.updateEvent(released.id, { startDate: new Date(MANUAL_INPUT.startDate.getTime() + 7 * DAY) }, TELL))
       .rejects.toThrow('database unavailable');
@@ -1475,7 +1477,7 @@ describe('SportEventService.updateEvent keeps the round schedule in step with th
     const notice = recordingSportEventChangedNotice();
     const { store, service, sportLeague } = setup(Sport.GOLF, notice);
     const { event: released } = await slotlessEvent({ store, service, sportLeague }, { rounds: 1 });
-    await store.sportEventRepo().update(released.id, { status: SportEventStatus.SCHEDULED });
+    await moveEventStatus(store.sportEventRepo(), released.id, SportEventStatus.SCHEDULED);
     // Noon UTC, the date-only placeholder, filled in with the real first tee time that day.
     const realStart = new Date('2026-06-04T11:45:00.000Z');
 
@@ -1490,7 +1492,7 @@ describe('SportEventService.updateEvent keeps the round schedule in step with th
     const { store, service, sportLeague } = setup(Sport.GOLF, notice);
     const realStart = new Date('2026-06-04T11:45:00.000Z');
     const { event: released } = await slotlessEvent({ store, service, sportLeague }, { startDate: realStart, rounds: 1 });
-    await store.sportEventRepo().update(released.id, { status: SportEventStatus.SCHEDULED });
+    await moveEventStatus(store.sportEventRepo(), released.id, SportEventStatus.SCHEDULED);
 
     await expect(service.updateEvent(released.id, { startDate: new Date(realStart.getTime() + DAY) }, { tellMembers: false }))
       .rejects.toMatchObject({ code: 'SPORT_EVENT_START_NOT_PLACEHOLDER', statusCode: 400 });
@@ -1502,7 +1504,7 @@ describe('SportEventService.updateEvent keeps the round schedule in step with th
   it('has the reminder sweep look again at the event\'s contests when its start moves, even quietly, but not when the start stays (#1170)', async () => {
     const { store, service, sportLeague, reminderRechecks } = setup();
     const { event: released } = await slotlessEvent({ store, service, sportLeague }, { rounds: 1 });
-    await store.sportEventRepo().update(released.id, { status: SportEventStatus.SCHEDULED });
+    await moveEventStatus(store.sportEventRepo(), released.id, SportEventStatus.SCHEDULED);
 
     await service.updateEvent(released.id, { name: 'Renamed', startDate: MANUAL_INPUT.startDate }, TELL);
     expect(reminderRechecks).not.toHaveBeenCalled();
@@ -1540,6 +1542,7 @@ describe('PATCH /events/:eventId handler passes tellMembers on to the event serv
         strokePlayResults: stubInstance(StrokePlayResultService, {}),
         raceResults: stubInstance(RaceResultService, {}),
         matchResults: stubInstance(MatchResultService, {}),
+        periodEntries: stubInstance(RootAdminPeriodEntry, {}),
         sportLeagues: stubInstance(SportLeagueService, {}),
         providerGames: stubInstance(ProviderGameSlateService, {}),
       },
@@ -1555,7 +1558,7 @@ describe('PATCH /events/:eventId handler passes tellMembers on to the event serv
 
   async function releasedPlaceholderEvent({ store, service, sportLeague }: ReturnType<typeof setupHandlers>) {
     const { event } = await slotlessEvent({ store, service, sportLeague });
-    await store.sportEventRepo().update(event.id, { status: SportEventStatus.SCHEDULED });
+    await moveEventStatus(store.sportEventRepo(), event.id, SportEventStatus.SCHEDULED);
     return event;
   }
 
@@ -1613,6 +1616,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
         strokePlayResults: stubInstance(StrokePlayResultService, {}),
         raceResults: stubInstance(RaceResultService, {}),
         matchResults: stubInstance(MatchResultService, {}),
+        periodEntries: stubInstance(RootAdminPeriodEntry, {}),
         sportLeagues: stubInstance(SportLeagueService, {}),
         providerGames: stubInstance(ProviderGameSlateService, {}),
       },
@@ -1694,7 +1698,7 @@ describe('SportEventService — leaderboard rebuild (#1466)', () => {
     const notice = recordingSportEventChangedNotice();
     const { store, service, sportLeague } = setup(Sport.GOLF, notice, domainEvents);
     const { event } = await slotlessEvent({ store, service, sportLeague }, { rounds: 1 });
-    await store.sportEventRepo().update(event.id, { status: SportEventStatus.SCHEDULED });
+    await moveEventStatus(store.sportEventRepo(), event.id, SportEventStatus.SCHEDULED);
 
     await service.updateEvent(event.id, { name: 'Renamed Open' }, TELL);
     await service.updateEvent(event.id, { startDate: new Date(MANUAL_INPUT.startDate.getTime() + 24 * 60 * 60 * 1000) }, TELL);

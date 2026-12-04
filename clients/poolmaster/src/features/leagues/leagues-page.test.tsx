@@ -19,6 +19,7 @@ const {
       id: 'user-1',
       firstName: 'Derek',
       lastName: 'Dorazio',
+      name: 'Derek Dorazio',
     },
   },
   sharedStateCalls: {
@@ -128,6 +129,20 @@ describe('pool-master-rop.23: WelcomePage generated DTO fixtures', () => {
     sharedStateCalls.loading.mockClear();
   });
 
+  it('welcomes with no trailing comma or name while the signed-in user is still loading', async () => {
+    mockApi.listLeagues.mockResolvedValue(apiSuccess(listLeaguesData([])));
+    const signedIn = authState.user;
+    const loadingAuth: { user: typeof signedIn | null } = authState;
+    loadingAuth.user = null;
+    try {
+      renderWelcomePage();
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'Welcome to Primetime Commissioner' })).toBeInTheDocument();
+    } finally {
+      loadingAuth.user = signedIn;
+    }
+  });
+
   it('heads a member with no leagues with the welcome and Create league, over a Your leagues section saying there are none yet', async () => {
     mockApi.listLeagues.mockResolvedValue(apiSuccess(listLeaguesData([])));
 
@@ -149,7 +164,7 @@ describe('pool-master-rop.23: WelcomePage generated DTO fixtures', () => {
     renderWelcomePage();
 
     const card = await screen.findByTestId('welcome-coming-up-championship-weekend');
-    expect(card).toHaveAttribute('href', '/play/football/championship-weekend');
+    expect(card).toHaveAttribute('href', '/play/football/nfl/championship-weekend');
     expect(card).toHaveTextContent('Championship Weekend');
   });
 

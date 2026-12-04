@@ -1,7 +1,7 @@
 // #294 — merges service coverage reports into one, coverage/service-merged/ unless --out names
 // another directory. It runs no tests.
 //
-// CI's service-integration-tests job calls it to merge the four integration shards' coverage
+// CI's service-integration-tests job calls it to merge the integration shards' coverage
 // before the per-file floor check (#1483). Merge reports from one provider only. A missing
 // input is a warning, not an error; only an empty merge (no input found at all) fails.
 //

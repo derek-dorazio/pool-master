@@ -226,6 +226,9 @@ export function placePlaysByBracket(
  * conference in the Season (`conferenceTeams`): a confirmed game, or a placed play that names its
  * teams, with another conference's team is unplaced. A placed play that names no teams (a
  * week of games) is its place's to place.
+ * A game with no place whose start only windows of conference competitions hold, neither of whose
+ * teams holds any of their conferences (another conference's tournament), is left out: neither
+ * placed nor unplaced (#2155).
  */
 export function matchProviderSlots<Slot extends SyncSeasonSlot>(
   plays: readonly ProviderSlotPlay[],
@@ -272,6 +275,9 @@ export function matchProviderSlots<Slot extends SyncSeasonSlot>(
       placeIn(dated, play);
       continue;
     }
+    // A game of conferences no competition here plays (another conference's tournament in the same
+    // days): not this league's to place, so it is left out rather than reported unplaced (#2155).
+    if (dated === undefined && ofNoConferenceHere(play, byDate)) continue;
     // A window holding only other teams' games still places its event on the slot, so its seeds can be placed.
     if (dated !== undefined) placeIn(dated, null);
     matches.unplaced.push(play);
@@ -282,6 +288,17 @@ export function matchProviderSlots<Slot extends SyncSeasonSlot>(
     else if (window !== null) matches.matched.push({ slot, play: { place: null, startsAt: window.startsAt, endsAt: window.endsAt }, fromGames: false, games });
   }
   return matches;
+}
+
+/**
+ * Whether a game with named teams falls only in windows of competitions that each name a conference
+ * neither of its teams holds this Season: some window holds its start, and none takes either team.
+ */
+function ofNoConferenceHere(play: ProviderSlotPlay, byDate: ReadonlyArray<{ slot: SyncSeasonSlot; window: SlotWindow }>): boolean {
+  const teams = play.teams ?? [];
+  if (teams.length === 0) return false;
+  const onDate = byDate.filter(({ window }) => play.startsAt >= window.startsAt && play.startsAt < window.endsAt);
+  return onDate.length > 0 && onDate.every(({ slot }) => slot.conferenceTeams !== null && !teams.some((team) => slot.conferenceTeams?.has(team) === true));
 }
 
 /** Whether the slot takes a game between these teams: any game, unless its competition names a conference. */

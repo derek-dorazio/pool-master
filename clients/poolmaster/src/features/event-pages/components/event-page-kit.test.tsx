@@ -11,11 +11,11 @@ describe('StartButton', () => {
   it('sends the visitor to /start with the event page and the setup they chose', () => {
     render(
       <MemoryRouter>
-        <StartButton request={{ sportUrlSegment: 'football', urlSegment: 'super-bowl', templateId: 'tpl-1' }} testId="start">Start your league</StartButton>
+        <StartButton request={{ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'super-bowl', templateId: 'tpl-1' }} testId="start">Start your league</StartButton>
       </MemoryRouter>,
     );
 
-    expect(screen.getByTestId('start')).toHaveAttribute('href', '/start?sport=football&page=super-bowl&template=tpl-1');
+    expect(screen.getByTestId('start')).toHaveAttribute('href', '/start?sport=football&league=nfl&page=super-bowl&template=tpl-1');
     expect(screen.getByTestId('start')).toHaveTextContent('Start your league');
   });
 });

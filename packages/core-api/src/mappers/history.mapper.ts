@@ -1,6 +1,5 @@
-import { TrophyKind, isHallOfLameRecord } from '@poolmaster/shared/domain';
+import { TrophyKind, isHallOfLameRecord, formatPersonName } from '@poolmaster/shared/domain';
 import type { ContestResultSummaryDto, HistorySummaryDto, PerpetualTrophyDto, RecordDto, RecordStandDto, SquadHistoryDto, SquadYearDto, YearReviewDto } from '@poolmaster/shared/dto';
-import { formatUserName } from '../modules/email/email-content';
 import type { ContestResultView, HistorySummaryView, PerpetualTrophyView, RecordStandView, RecordView, SquadHistoryView, SquadYearView } from '../modules/history/service';
 import type { YearReviewView } from '../modules/history/year-review-service';
 import { championshipName, toChampionshipSquadDto, toChampionshipStandingRowDto } from './championship.mapper';
@@ -36,7 +35,7 @@ export function toHistorySummaryDto(view: HistorySummaryView): HistorySummaryDto
       cups: year.cups.map((cup) => ({
         cupId: cup.view.cup.id,
         sportLeagueId: cup.view.cup.sportLeagueId,
-        name: cupName(cup.view.cup.seasonYear, cup.view.sportLeagueName),
+        name: cupName(cup.view),
         status: cup.view.cup.status,
         contestsCounted: cup.contestsCounted,
         winners: cup.winners.map(toChampionshipSquadDto),
@@ -63,7 +62,7 @@ export function toSquadYearDto(view: SquadYearView): SquadYearDto {
     cups: view.cups.map((cup) => ({
       cupId: cup.view.cup.id,
       sportLeagueId: cup.view.cup.sportLeagueId,
-      name: cupName(cup.view.cup.seasonYear, cup.view.sportLeagueName),
+      name: cupName(cup.view),
       status: cup.view.cup.status,
       contestsCounted: cup.contestsCounted,
       squadCount: cup.view.standings.length,
@@ -82,7 +81,7 @@ export function toSquadHistoryDto(view: SquadHistoryView): SquadHistoryDto {
           kind: trophy.kind,
           year: trophy.year,
           trophy: trophy.trophy,
-          name: cupName(trophy.cup.cup.seasonYear, trophy.cup.sportLeagueName),
+          name: cupName(trophy.cup),
           cupId: trophy.cup.cup.id,
           sportLeagueId: trophy.cup.cup.sportLeagueId,
         })),
@@ -95,7 +94,7 @@ export function toYearReviewDto(view: YearReviewView): YearReviewDto {
     year: view.year,
     status: view.status,
     sentAt: view.sentAt?.toISOString() ?? null,
-    sentByName: view.sentBy === null ? null : formatUserName(view.sentBy),
+    sentByName: view.sentBy === null ? null : formatPersonName(view.sentBy),
   };
 }
 

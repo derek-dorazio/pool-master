@@ -10,6 +10,7 @@ import type {
 import {
   ProviderSyncFindingStatus,
   type ProviderSyncFinding,
+  type ProviderSyncFindingKind,
   type ProviderSyncFindingOpened,
   type ProviderSyncFindingRaise,
   type ProviderSyncFindingSeverity,
@@ -25,6 +26,7 @@ const FINDING_INCLUDE = {
   provider: { select: { id: true, name: true } },
   participant: { select: { id: true, name: true } },
   seasonSlot: { select: { id: true, label: true, definition: { select: { name: true, slotKind: true, weekNumber: true } } } },
+  cup: { select: { id: true, league: { select: { name: true } }, sportLeagueSeason: { select: { championshipYear: true } }, cupDefinition: { select: { nameKind: true, properName: true } } } },
   statusChangedBy: { select: { id: true, firstName: true, lastName: true, username: true, email: true } },
 } as const satisfies Prisma.ProviderSyncFindingInclude;
 
@@ -48,10 +50,27 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     }
   }
 
+  async findWaivedValues({ kind, sportEventId, providerId, providerValues }: { kind: ProviderSyncFindingKind; sportEventId: string; providerId: string; providerValues: readonly string[] }): Promise<Set<string>> {
+    if (providerValues.length === 0) return new Set();
+    const rows = await this.prisma.providerSyncFinding.findMany({
+      where: { kind, sportEventId, providerId, providerValue: { in: [...providerValues] }, status: ProviderSyncFindingStatus.WAIVED },
+      select: { providerValue: true },
+    });
+    return new Set(rows.flatMap((row) => (row.providerValue === null ? [] : [row.providerValue])));
+  }
+
   async resolveOpen(filter: ProviderSyncFindingResolveFilter, resolvedAt: Date): Promise<number> {
     const { count } = await this.prisma.providerSyncFinding.updateMany({
       where: openWhere(filter),
       data: { status: ProviderSyncFindingStatus.RESOLVED, statusChangedAt: resolvedAt, statusChangedByUserId: null },
+    });
+    return count;
+  }
+
+  async waiveOpen(filter: ProviderSyncFindingResolveFilter, change: Omit<ProviderSyncFindingStatusChange, 'status'>): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openWhere(filter),
+      data: { status: ProviderSyncFindingStatus.WAIVED, waiveNote: change.waiveNote, statusChangedAt: change.changedAt, statusChangedByUserId: change.changedByUserId },
     });
     return count;
   }
@@ -130,6 +149,7 @@ function openWhere(filter: ProviderSyncFindingResolveFilter): Prisma.ProviderSyn
     ...(filter.exceptParticipantIds !== undefined && { participantId: { notIn: [...filter.exceptParticipantIds] } }),
     // One slot named (18.B), or every slot but those a check still finds (#2383).
     seasonSlotId: filter.seasonSlotId ?? (filter.exceptSeasonSlotIds !== undefined ? { notIn: [...filter.exceptSeasonSlotIds] } : undefined),
+    cupId: filter.cupId,
     ...(filter.lastSeenBefore !== undefined && { lastSeenAt: { lt: filter.lastSeenBefore } }),
     ...(filter.movedFrom !== undefined && {
       OR: filter.movedFrom.map(({ sportEventId, providerValue, participantId }) => ({
@@ -149,7 +169,7 @@ async function raiseIn(tx: Prisma.TransactionClient, raises: readonly ProviderSy
     where: { OR: raises.map(subjectWhere) },
     select: {
       id: true, kind: true, sportLeagueId: true, sportEventId: true, providerId: true, providerValue: true, providerSeasonType: true, providerPlace: true,
-      syncKind: true, participantId: true, seasonSlotId: true, status: true,
+      syncKind: true, participantId: true, seasonSlotId: true, cupId: true, status: true,
     },
   });
   const existingByKey = new Map(existing.map((row) => [subjectKey({ ...row, providerSeasonPlace: seasonPlaceOfRow(row) }), row]));
@@ -241,8 +261,8 @@ function seasonPlaceOfRow(row: { providerSeasonType: ProviderSeasonType | null; 
 }
 
 /** A subject's own-row columns, null where it names none, as the row stores them. */
-function ownSubjectOf(subject: ProviderSyncFindingSubject): { participantId: string | null; seasonSlotId: string | null } {
-  return { participantId: subject.participantId ?? null, seasonSlotId: subject.seasonSlotId ?? null };
+function ownSubjectOf(subject: ProviderSyncFindingSubject): { participantId: string | null; seasonSlotId: string | null; cupId: string | null } {
+  return { participantId: subject.participantId ?? null, seasonSlotId: subject.seasonSlotId ?? null, cupId: subject.cupId ?? null };
 }
 
 /** A subject's parts in a fixed order, to match raises against rows read back in this call. */
@@ -251,7 +271,7 @@ function subjectKey(subject: ProviderSyncFindingSubject): string {
   return JSON.stringify([
     subject.kind, subject.sportLeagueId, subject.sportEventId, subject.providerId, subject.providerValue,
     subject.providerSeasonPlace?.seasonType ?? null, subject.providerSeasonPlace?.place ?? null, subject.syncKind ?? null,
-    own.participantId, own.seasonSlotId,
+    own.participantId, own.seasonSlotId, own.cupId,
   ]);
 }
 
@@ -278,6 +298,13 @@ function toFinding(row: FindingRow): ProviderSyncFinding {
       name: row.seasonSlot.definition.name ?? row.seasonSlot.label,
       slotKind: row.seasonSlot.definition.slotKind,
       weekNumber: row.seasonSlot.definition.weekNumber,
+    },
+    cup: row.cup === null ? null : {
+      id: row.cup.id,
+      leagueName: row.cup.league.name,
+      seasonYear: row.cup.sportLeagueSeason.championshipYear,
+      nameKind: row.cup.cupDefinition.nameKind,
+      properName: row.cup.cupDefinition.properName,
     },
     waiveNote: row.waiveNote,
     firstSeenAt: row.firstSeenAt,

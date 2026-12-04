@@ -133,7 +133,8 @@ export const QueryKeys = {
   },
   /** The public event pages (#1007): one by its address, and the active ones of a sport or all. */
   eventPages: {
-    detail: (sportUrlSegment: string, urlSegment: string) => ['poolmaster', 'event-pages', sportUrlSegment, urlSegment] as const,
+    detail: (sportUrlSegment: string, sportLeagueUrlSegment: string, urlSegment: string) => ['poolmaster', 'event-pages', sportUrlSegment, sportLeagueUrlSegment, urlSegment] as const,
+    atSportAddress: (sportUrlSegment: string, urlSegment: string) => ['poolmaster', 'event-pages', 'at-sport-address', sportUrlSegment, urlSegment] as const,
     list: (sport: string | null, upcoming: boolean) => ['poolmaster', 'event-pages', 'list', sport, upcoming] as const,
   },
   leagues: {
@@ -177,6 +178,8 @@ export const QueryKeys = {
     years: (leagueId: QueryKeyId) => ['poolmaster', 'championship', leagueId, 'years'] as const,
     /** The league's championship years open and closed, and the one it is in now (#2021). */
     calendar: (leagueId: QueryKeyId) => ['poolmaster', 'championship', leagueId, 'calendar'] as const,
+    /** What the league's championship settings pick from, counted for one year (#2035). */
+    profiles: (leagueId: QueryKeyId, year: number | null) => ['poolmaster', 'championship', leagueId, 'profiles', year] as const,
     summary: (leagueId: QueryKeyId) => ['poolmaster', 'championship', leagueId, 'summary'] as const,
     yearReview: (leagueId: QueryKeyId) => ['poolmaster', 'championship', leagueId, 'year-review'] as const,
     records: (leagueId: QueryKeyId) => ['poolmaster', 'championship', leagueId, 'records'] as const,
@@ -193,9 +196,9 @@ export const QueryKeys = {
     bySeason: (leagueId: QueryKeyId, seasonYear: number) =>
       ['poolmaster', 'cups', leagueId, seasonYear] as const,
     seasons: (leagueId: QueryKeyId) => ['poolmaster', 'cups', leagueId, 'seasons'] as const,
-    /** One squad's points in the season's cup for a sports league (#1202). Under `bySeason`. */
-    squadPoints: (leagueId: QueryKeyId, seasonYear: number, sportLeagueId: QueryKeyId, squadId: QueryKeyId) =>
-      ['poolmaster', 'cups', leagueId, seasonYear, 'squad-points', sportLeagueId, squadId] as const,
+    /** One squad's points in a cup (#2036), by the cup's id. */
+    squadPoints: (leagueId: QueryKeyId, cupId: QueryKeyId, squadId: QueryKeyId) =>
+      ['poolmaster', 'cups', leagueId, 'squad-points', cupId, squadId] as const,
     projection: (leagueId: QueryKeyId, cupId: QueryKeyId) =>
       ['poolmaster', 'cups', leagueId, 'projection', cupId] as const,
   },

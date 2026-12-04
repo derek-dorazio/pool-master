@@ -6,7 +6,6 @@ import {
   ChampionshipTile,
   ContestStatus,
   ContestType,
-  CupPointsScale,
   TeamIconKey,
   type Squad,
 } from '@poolmaster/shared/domain';
@@ -14,6 +13,7 @@ import { ChampionshipService } from '../../../packages/core-api/src/modules/cham
 import { InMemoryChampionship } from '../../support/in-memory-championship';
 import { InMemoryCups } from '../../support/in-memory-cups';
 import { fakeSquadRepo } from '../../support/repo-fakes';
+import { ALL_CONTESTS_PROFILE, CUP_CONTESTS_PROFILE, FIELD_BEATEN_PROFILE, InMemoryChampionshipProfiles, STANDARD_PROFILE, TOP_TEN_PROFILE, customProfile } from '../../support/points-profiles';
 
 const LEAGUE = 'league-1';
 const NOW = new Date('2026-08-01T12:00:00.000Z');
@@ -45,6 +45,8 @@ function build(squads: Squad[] = [EAGLES, BIRDIES, BOGEYS]) {
     leagues: cups.leagues,
     squads: fakeSquadRepo({ findByLeague: jest.fn().mockResolvedValue(squads) }),
     closedYears: finishes,
+    pointsProfiles: cups.pointsProfiles,
+    championshipProfiles: new InMemoryChampionshipProfiles(),
   });
   /** Settles a contest with its ranked entries, as settlement hands it over. */
   const settle = async (
@@ -67,16 +69,19 @@ function build(squads: Squad[] = [EAGLES, BIRDIES, BOGEYS]) {
 }
 
 describe('ChampionshipService (#863)', () => {
-  it('writes each squad once from its best entry, with its place, the tie, the field and its points at x1 at settlement', async () => {
-    const { finishes, settle } = build();
+  it('writes each squad once from its best entry, with its place, the tie and the field, and scores it on read at x1', async () => {
+    const { finishes, service, settle } = build();
 
     const written = await settle('masters', [['eagles', 1], ['birdies', 2], ['bogeys', 2], ['eagles', 4]], new Date('2026-04-13T22:00:00.000Z'));
 
     expect(written).toBe(3);
-    expect(finishes.finishes.map((row) => [row.squadId, row.championshipYear, row.place, row.tiedCount, row.rankedEntryCount, row.points])).toEqual([
-      ['eagles', 2026, 1, 1, 4, 1000],
-      ['birdies', 2026, 2, 2, 4, 725],
-      ['bogeys', 2026, 2, 2, 4, 725],
+    expect(finishes.finishes.map((row) => [row.squadId, row.championshipYear, row.place, row.tiedCount, row.rankedEntryCount])).toEqual([
+      ['eagles', 2026, 1, 1, 4],
+      ['birdies', 2026, 2, 2, 4],
+      ['bogeys', 2026, 2, 2, 4],
+    ]);
+    expect((await service.getYear(LEAGUE, 2026)).standings.map((row) => [row.squad.name, row.points])).toEqual([
+      ['Eagles', 1000], ['Birdies', 725], ['Bogeys', 725],
     ]);
   });
 
@@ -129,14 +134,41 @@ describe('ChampionshipService (#863)', () => {
     expect(finishes.finishes).toEqual([]);
   });
 
-  it('keeps the points earned at settlement when the league\'s points table changes afterwards', async () => {
+  it('rescores an open year at once when the league changes its points profile', async () => {
     const { cups, service, settle } = build();
     await settle('masters', [['eagles', 1]], new Date('2026-04-13T22:00:00.000Z'));
-    cups.addLeague(LEAGUE, { scale: CupPointsScale.TOP_TEN, customPoints: [] });
+    cups.addLeague(LEAGUE, TOP_TEN_PROFILE, 'Derek\'s Pool Cup');
 
     const year = await service.getYear(LEAGUE, 2026);
 
-    expect(year.standings[0]).toMatchObject({ squad: EAGLES, points: 1000 });
+    expect(year.standings.at(0)).toMatchObject({ squad: EAGLES, points: 250 });
+  });
+
+  it('scores a closed year on the profiles it froze at its close, whatever the league picks afterwards', async () => {
+    const { cups, finishes, service, settle } = build();
+    await settle('masters', [['eagles', 1], ['birdies', 2]], new Date('2025-04-13T22:00:00.000Z'));
+    await settle('fun', [['birdies', 1]], new Date('2026-04-13T22:00:00.000Z'));
+    finishes.closedYears.add(2025);
+    finishes.closedYearProfiles.set(2025, { platformPointsProfileId: FIELD_BEATEN_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id });
+    cups.addLeague(LEAGUE, customProfile('own', LEAGUE, [10]), 'Derek\'s Pool Cup');
+
+    const [closed, open] = await Promise.all([service.getYear(LEAGUE, 2025), service.getYear(LEAGUE, 2026)]);
+
+    expect(closed.standings.map((row) => [row.squad.name, row.points])).toEqual([['Eagles', 20], ['Birdies', 10], ['Bogeys', 0]]);
+    expect(open.standings.at(0)).toMatchObject({ squad: BIRDIES, points: 100 });
+  });
+
+  it('counts only the contests that count in a cup when the league\'s championship is on Cup contests', async () => {
+    const { cups, finishes, service, settle } = build();
+    cups.addLeague(LEAGUE, STANDARD_PROFILE, 'Derek\'s Pool Cup', CUP_CONTESTS_PROFILE);
+    finishes.cupContestIds.add('masters');
+    await settle('masters', [['eagles', 1]], new Date('2026-04-13T22:00:00.000Z'));
+    await settle('fun', [['birdies', 1]], new Date('2026-05-13T22:00:00.000Z'));
+
+    const year = await service.getYear(LEAGUE, 2026);
+
+    expect(year.contestsCounted).toBe(1);
+    expect(year.standings.map((row) => [row.squad.name, row.points, row.played])).toEqual([['Eagles', 1000, 1], ['Birdies', 0, 0], ['Bogeys', 0, 0]]);
   });
 
   it('ranks a year on points, then 1sts, then 2nds, with the finish matrix and medal tiles, every contest counting x1', async () => {
@@ -265,5 +297,23 @@ describe('ChampionshipService (#863)', () => {
     const { service } = build();
 
     await expect(service.getYear('league-2', 2026)).rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
+  });
+
+  it('lists what the settings pick from: the platform points profiles and the league\'s own when on it, and each championship profile with the year\'s final contests it counts, squares never', async () => {
+    const { cups, finishes, service } = build();
+    const own = customProfile('own', LEAGUE, [50, 30]);
+    cups.addLeague(LEAGUE, own, 'Derek\'s Pool Cup');
+    const final = (id: string, contestType: ContestType = ContestType.TIERED) => ({
+      leagueId: LEAGUE,
+      contest: { id, name: id, contestType, sportLeagueName: 'PGA Tour', completedAt: NOW, championshipYear: 2026 },
+    });
+    finishes.finalContests.push(final('masters'), final('fun'), final('squares', ContestType.SQUARES));
+    finishes.cupContestIds.add('masters');
+
+    const profiles = await service.listProfiles(LEAGUE, 2026);
+
+    expect(profiles.pointsProfiles.map((profile) => profile.id)).toEqual([FIELD_BEATEN_PROFILE.id, STANDARD_PROFILE.id, TOP_TEN_PROFILE.id, 'own']);
+    expect(profiles.championshipProfiles.map((row) => [row.profile.code, row.countedContestCount])).toEqual([['ALL_CONTESTS', 2], ['CUP_CONTESTS', 1]]);
+    expect(profiles.finalContestCount).toBe(2);
   });
 });

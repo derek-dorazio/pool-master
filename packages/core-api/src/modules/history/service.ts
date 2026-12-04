@@ -12,7 +12,9 @@ import {
   CupTrophy,
   SummaryTile,
   TrophyKind,
+  countsInChampionship,
   medalsOf,
+  pointsOf,
   trophyForPlace,
   type Medals,
   type RecordType,
@@ -21,8 +23,8 @@ import {
   type Squad,
 } from '@poolmaster/shared/domain';
 
-import type { ChampionshipService, ChampionshipStandingView, ChampionshipYearView } from '../championship/service';
-import type { CupService, CupStandingView, CupView } from '../cups/service';
+import { ChampionshipLeagueNotFoundError, type ChampionshipService, type ChampionshipStandingView, type ChampionshipYearView } from '../championship/service';
+import { compareCupViews, type CupService, type CupStandingView, type CupView } from '../cups/service';
 import { buildPerpetualTrophies, type PerpetualPlate, type PerpetualTrophy } from './perpetual-trophies';
 import { rankRecords, type RecordStand } from './records';
 
@@ -191,7 +193,7 @@ export interface HistoryServiceDeps {
   finishes: Pick<ChampionshipRepository, 'findByLeague' | 'findByLeagueYear' | 'findFinalContests' | 'findSquadPlaces' | 'countContestEntries' | 'findEnteredContestIds' | 'findTrophyContests'>;
   squads: Pick<SquadRepository, 'findById' | 'findByLeague'>;
   leagues: Pick<LeagueRepository, 'findById'>;
-  championship: Pick<ChampionshipService, 'getAllYears' | 'getYear' | 'listYears'>;
+  championship: Pick<ChampionshipService, 'getAllYears' | 'getYear' | 'listYears' | 'scoringOf'>;
   cups: Pick<CupService, 'listLeagueSeasons' | 'listSeasonCups'>;
   /** The league's closed years (#2021), which decide whether a year is over. */
   closedYears: Pick<LeagueChampionshipYearRepository, 'findClosedYears'>;
@@ -223,7 +225,9 @@ export class HistoryService {
         year,
         isOver: closed.has(year),
         champions: byName(championsByYear.get(year) ?? []),
+        // A cup shows from its first counted contest (#2036).
         cups: (cupsBySeason.get(year) ?? [])
+          .filter((view) => view.isShown)
           .map((view) => ({
             view,
             contestsCounted: view.contests.filter((contest) => contest.count === CupContestCount.COUNTED).length,
@@ -231,7 +235,7 @@ export class HistoryService {
               ? view.standings.filter((row) => row.trophy === CupTrophy.CHAMPION).map((row) => row.squad)
               : view.standings.filter((row) => row.position === 1 && row.points > 0).map((row) => row.squad)),
           }))
-          .sort((left, right) => left.view.sportLeagueName.localeCompare(right.view.sportLeagueName)),
+          .sort((left, right) => compareCupViews(left.view, right.view)),
       }));
 
     const championships = years.filter((row) => row.isOver).flatMap((row) => row.champions);
@@ -399,14 +403,23 @@ export class HistoryService {
     const { finishedSince } = filter;
     // A contest settles once it is final, so a finish settled before `finishedSince` belongs to a
     // contest that went final before it too.
-    const finishes = await this.deps.finishes.findByLeagueYear(leagueId, year, finishedSince);
+    const [finishes, league] = await Promise.all([
+      this.deps.finishes.findByLeagueYear(leagueId, year, finishedSince),
+      this.deps.leagues.findById(leagueId),
+    ]);
+    // The route has checked membership, so the league is there; the championship's own error if it is gone.
+    if (league === null) throw new ChampionshipLeagueNotFoundError(`League ${leagueId} was not found.`);
+    // The year's profiles (#2035): which contests count, and what a finish earns.
+    const scoring = await this.deps.championship.scoringOf(league, year);
+    const profiles = scoring.profilesOf(year);
+    const counts = (contestId: string): boolean => countsInChampionship(profiles.championship, contestId, scoring.cupContestIds);
     const byContest = new Map<string, SettledContestSquadFinish[]>();
     for (const finish of finishes) {
       byContest.set(finish.contestId, [...(byContest.get(finish.contestId) ?? []), finish]);
     }
     // A squad's list is its counted finishes, as the matrix counts them.
     const squadRows = new Map(finishes
-      .filter((finish) => finish.squadId === squadId && (place === undefined || finish.place === place))
+      .filter((finish) => finish.squadId === squadId && counts(finish.contestId) && (place === undefined || finish.place === place))
       .map((finish) => [finish.contestId, finish]));
     const [contests, squads] = await Promise.all([
       this.deps.finishes.findFinalContests(leagueId, { championshipYear: year, ...(finishedSince === undefined ? {} : { finishedSince }) }),
@@ -460,12 +473,12 @@ export class HistoryService {
         contestType: contest.contestType,
         completedAt,
         rankedEntryCount: rows.at(0)?.rankedEntryCount ?? 0,
-        count: resultCount(rows),
+        count: resultCount(rows, counts(contest.id)),
         winners: rows
           .filter((row) => row.place === 1)
           .flatMap((row) => squadById.get(row.squadId) ?? [])
           .sort((left, right) => left.name.localeCompare(right.name)),
-        squadFinish: squadRow === undefined ? null : { place: squadRow.place, tied: squadRow.tiedCount > 1, points: squadRow.points },
+        squadFinish: squadRow === undefined ? null : { place: squadRow.place, tied: squadRow.tiedCount > 1, points: pointsOf(profiles.points, squadRow) },
         squadEntered: enteredByFinishOf.has(contest.id),
       }];
     }).sort((left, right) => right.completedAt.getTime() - left.completedAt.getTime() || left.name.localeCompare(right.name));
@@ -474,8 +487,9 @@ export class HistoryService {
   }
 }
 
-function resultCount(rows: readonly SettledContestSquadFinish[]): ContestResultCount {
-  return rows.length === 0 ? ContestResultCount.NO_RESULT : ContestResultCount.COUNTED;
+function resultCount(rows: readonly SettledContestSquadFinish[], counted: boolean): ContestResultCount {
+  if (rows.length === 0) return ContestResultCount.NO_RESULT;
+  return counted ? ContestResultCount.COUNTED : ContestResultCount.NOT_COUNTED;
 }
 
 function byName(squads: readonly Squad[]): Squad[] {
@@ -502,6 +516,7 @@ function squadYearFrom(squad: Squad, year: number, championship: ChampionshipYea
   const standing = championship.standings.find((row) => row.squad.id === squadId);
   const leaderPoints = championship.standings.at(0)?.points ?? 0;
   const squadCups = cups
+    .filter((view) => view.isShown)
     .flatMap((view): SquadCupView[] => {
       const row = view.standings.find((candidate) => candidate.squad.id === squadId);
       return row === undefined ? [] : [{
@@ -510,7 +525,7 @@ function squadYearFrom(squad: Squad, year: number, championship: ChampionshipYea
         standing: row,
       }];
     })
-    .sort((left, right) => left.view.sportLeagueName.localeCompare(right.view.sportLeagueName));
+    .sort((left, right) => compareCupViews(left.view, right.view));
   return {
     squad,
     year,

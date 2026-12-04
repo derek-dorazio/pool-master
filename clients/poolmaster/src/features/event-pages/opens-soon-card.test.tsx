@@ -21,7 +21,7 @@ function renderCard(entry: string) {
   );
 }
 
-const BRACKET = '/league/OFFICE?sport=football&page=championship-weekend&template=template-nfl-bracket-doubling';
+const BRACKET = '/league/OFFICE?sport=football&league=nfl&page=championship-weekend&template=template-nfl-bracket-doubling';
 
 afterEach(() => getEventPageMock.mockReset());
 

@@ -17,11 +17,13 @@ import {
   updateLeagueCupSettings,
   updateLeaguePlan,
 } from '@poolmaster/shared/generated/hey-api';
-import { CupPointsScale, LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
+import { LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
+import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../support/points-profiles';
 import { ErrorEnvelopeSchema, SquadYearResponseSchema } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
+import { CLOSED_ON_DEFAULTS } from '../support/points-profiles';
 
 // Hiding features by plan end to end (#948): on Free, every championship, cup and history route
 // answers 403 PLAN_FEATURE_NOT_INCLUDED naming the feature it lacks, while contest results stay
@@ -37,7 +39,6 @@ afterAll(async () => {
 // Any open championship year: the gates follow the league's closed years (#2021), never the clock.
 const YEAR = 2026;
 const UNKNOWN_CUP = '00000000-0000-4000-8000-000000000948';
-const UNKNOWN_SPORT_LEAGUE = '00000000-0000-4000-8000-000000001202';
 
 /** The status of a response, and the feature a 403 names. */
 function outcome(result: { response?: Response; error?: unknown }) {
@@ -59,14 +60,14 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
     const path = { id: league.id };
     const squadId = expectDefined(expectDefined((await listLeagueSquads({ client, path })).data).squads[0]).id;
     // Last year is closed, as the year close job leaves it (#2021): reading it needs PAST_YEARS.
-    await getFunctionalPrisma().leagueChampionshipYear.create({ data: { leagueId: league.id, championshipYear: YEAR - 1, closedAt: new Date() } });
+    await getFunctionalPrisma().leagueChampionshipYear.create({ data: { leagueId: league.id, championshipYear: YEAR - 1, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
     const moveTo = async (plan: LeaguePlan) => {
       expect((await updateLeaguePlan({ client, path, body: { plan } })).response?.status).toBe(200);
     };
     const cupSettings = (hallOfLameVisible: boolean) => updateLeagueCupSettings({
       client,
       path,
-      body: { cupName: 'Gate Cup', cupPointsScale: CupPointsScale.STANDARD, cupCustomPoints: [], hallOfLameVisible },
+      body: { cupName: 'Gate Cup', platformPointsProfileId: STANDARD_PROFILE.id, customPoints: null, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, hallOfLameVisible },
     });
     const views = async (as = client) => ({
       championshipYears: outcome(await listChampionshipYears({ client: as, path })),
@@ -76,10 +77,10 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
       cups: outcome(await listCups({ client: as, path, query: { seasonYear: YEAR } })),
       lastYearsCups: outcome(await listCups({ client: as, path, query: { seasonYear: YEAR - 1 } })),
       cup: outcome(await getCup({ client: as, path: { id: league.id, cupId: UNKNOWN_CUP } })),
-      // A squad's cup points take the season list's gates: CUP_STANDINGS, and PAST_YEARS for an
-      // earlier season (#1202). Past the gates, a sports league with no cup answers 404.
-      squadPoints: outcome(await getCupSquadPoints({ client: as, path: { id: league.id, squadId }, query: { seasonYear: YEAR, sportLeagueId: UNKNOWN_SPORT_LEAGUE } })),
-      lastYearsSquadPoints: outcome(await getCupSquadPoints({ client: as, path: { id: league.id, squadId }, query: { seasonYear: YEAR - 1, sportLeagueId: UNKNOWN_SPORT_LEAGUE } })),
+      // A squad's points in a cup take the cup's gates: CUP_STANDINGS, then PAST_YEARS for a cup of
+      // a closed year (#961, read from the cup's own Season). Past the gates, a cup the league does
+      // not have answers 404.
+      squadPoints: outcome(await getCupSquadPoints({ client: as, path: { id: league.id, cupId: UNKNOWN_CUP, squadId } })),
       trophies: outcome(await listPerpetualTrophies({ client: as, path })),
       squadHistory: outcome(await getSquadHistory({ client: as, path: { id: league.id, squadId } })),
       summary: outcome(await getHistorySummary({ client: as, path })),
@@ -99,7 +100,6 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
       lastYearsCups: locked(PlanFeature.CUP_STANDINGS),
       cup: locked(PlanFeature.CUP_STANDINGS),
       squadPoints: locked(PlanFeature.CUP_STANDINGS),
-      lastYearsSquadPoints: locked(PlanFeature.CUP_STANDINGS),
       trophies: locked(PlanFeature.TROPHY_SHELF),
       squadHistory: locked(PlanFeature.TROPHY_SHELF),
       summary: locked(PlanFeature.ALL_TIME_SUMMARY),
@@ -131,7 +131,6 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
       lastYearsCups: { status: 200 },
       cup: { status: 404 },
       squadPoints: { status: 404 },
-      lastYearsSquadPoints: { status: 404 },
       trophies: { status: 200 },
       squadHistory: { status: 200 },
       summary: locked(PlanFeature.ALL_TIME_SUMMARY),
