@@ -94,7 +94,7 @@ export function createContestHandlers(contestService: ContestService) {
       contestService.countAllEntriesByContest(contestIds),
       eventsRead,
       contestService.findEntryCaps(contests),
-      eventsRead.then((events) => contestService.findLiveProgress(contests, events)),
+      contestService.findLiveProgress(contests),
     ]);
     logger.info({
       leagueId: request.params.id,

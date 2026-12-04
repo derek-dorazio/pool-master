@@ -19367,15 +19367,15 @@ export interface components {
             myEntryIds?: string[];
             /** @description How far a live (ACTIVE) contest has got (#1782); null on any other status, on a one-event roster contest, and on a one-event prediction contest with fewer than two games. List read only. */
             progress?: {
-                /** @description How many have been played: games, weeks or events, as `unit` says. */
+                /** @description How many have been played: games, weeks, rounds or events, as `unit` says. */
                 played: number;
                 /** @description How many there are, cancelled ones left out. */
                 total: number;
                 /**
-                 * @description What is counted: GAMES, the one event's games of a one-event prediction contest; WEEKS, the events of a prediction season (pick'em, survivor); EVENTS, the events of a roster contest of several.
+                 * @description What is counted (#2515): GAMES, the games of the one covered slot of a prediction contest (a week's pick'em); otherwise the contest's covered slots, in the unit their kind gives: WEEKS for WEEK slots, ROUNDS for knockout rounds, EVENTS for TOURNAMENT slots.
                  * @enum {string}
                  */
-                unit: "GAMES" | "WEEKS" | "EVENTS";
+                unit: "GAMES" | "WEEKS" | "ROUNDS" | "EVENTS";
             } | null;
             /** @description The most entries the contest takes, every squad's drafts included: its league plan's cap or its expansion (#987), whichever is higher. Null for no limit. */
             entriesPerContest: number | null;
@@ -19396,17 +19396,17 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
-        /** @description How far a live contest has got (#1782): "9 of 14 games played", "11 of 18 weeks played". */
+        /** @description How far a live contest has got (#1782): "9 of 14 games played", "11 of 18 weeks played", "2 of 4 rounds played". */
         ContestProgressDto: {
-            /** @description How many have been played: games, weeks or events, as `unit` says. */
+            /** @description How many have been played: games, weeks, rounds or events, as `unit` says. */
             played: number;
             /** @description How many there are, cancelled ones left out. */
             total: number;
             /**
-             * @description What is counted: GAMES, the one event's games of a one-event prediction contest; WEEKS, the events of a prediction season (pick'em, survivor); EVENTS, the events of a roster contest of several.
+             * @description What is counted (#2515): GAMES, the games of the one covered slot of a prediction contest (a week's pick'em); otherwise the contest's covered slots, in the unit their kind gives: WEEKS for WEEK slots, ROUNDS for knockout rounds, EVENTS for TOURNAMENT slots.
              * @enum {string}
              */
-            unit: "GAMES" | "WEEKS" | "EVENTS";
+            unit: "GAMES" | "WEEKS" | "ROUNDS" | "EVENTS";
         };
         /** @description A contest entry: the one shape every entry read and write returns (#248 collapsed the summary and detail variants, which differed by `participants`). */
         ContestEntryDto: {
@@ -20143,15 +20143,15 @@ export interface components {
                 myEntryIds?: string[];
                 /** @description How far a live (ACTIVE) contest has got (#1782); null on any other status, on a one-event roster contest, and on a one-event prediction contest with fewer than two games. List read only. */
                 progress?: {
-                    /** @description How many have been played: games, weeks or events, as `unit` says. */
+                    /** @description How many have been played: games, weeks, rounds or events, as `unit` says. */
                     played: number;
                     /** @description How many there are, cancelled ones left out. */
                     total: number;
                     /**
-                     * @description What is counted: GAMES, the one event's games of a one-event prediction contest; WEEKS, the events of a prediction season (pick'em, survivor); EVENTS, the events of a roster contest of several.
+                     * @description What is counted (#2515): GAMES, the games of the one covered slot of a prediction contest (a week's pick'em); otherwise the contest's covered slots, in the unit their kind gives: WEEKS for WEEK slots, ROUNDS for knockout rounds, EVENTS for TOURNAMENT slots.
                      * @enum {string}
                      */
-                    unit: "GAMES" | "WEEKS" | "EVENTS";
+                    unit: "GAMES" | "WEEKS" | "ROUNDS" | "EVENTS";
                 } | null;
                 /** @description The most entries the contest takes, every squad's drafts included: its league plan's cap or its expansion (#987), whichever is higher. Null for no limit. */
                 entriesPerContest: number | null;
@@ -20315,15 +20315,15 @@ export interface components {
                 myEntryIds?: string[];
                 /** @description How far a live (ACTIVE) contest has got (#1782); null on any other status, on a one-event roster contest, and on a one-event prediction contest with fewer than two games. List read only. */
                 progress?: {
-                    /** @description How many have been played: games, weeks or events, as `unit` says. */
+                    /** @description How many have been played: games, weeks, rounds or events, as `unit` says. */
                     played: number;
                     /** @description How many there are, cancelled ones left out. */
                     total: number;
                     /**
-                     * @description What is counted: GAMES, the one event's games of a one-event prediction contest; WEEKS, the events of a prediction season (pick'em, survivor); EVENTS, the events of a roster contest of several.
+                     * @description What is counted (#2515): GAMES, the games of the one covered slot of a prediction contest (a week's pick'em); otherwise the contest's covered slots, in the unit their kind gives: WEEKS for WEEK slots, ROUNDS for knockout rounds, EVENTS for TOURNAMENT slots.
                      * @enum {string}
                      */
-                    unit: "GAMES" | "WEEKS" | "EVENTS";
+                    unit: "GAMES" | "WEEKS" | "ROUNDS" | "EVENTS";
                 } | null;
                 /** @description The most entries the contest takes, every squad's drafts included: its league plan's cap or its expansion (#987), whichever is higher. Null for no limit. */
                 entriesPerContest: number | null;
@@ -26625,7 +26625,7 @@ export interface components {
                 /** @description The name of the league whose cup it is. */
                 leagueName: string;
                 /** @description The championship year of the cup's Season. */
-                seasonYear: number;
+                championshipYear: number;
                 /**
                  * @description Which name the cup goes by, as the cup screens word it.
                  * @enum {string}
@@ -26798,7 +26798,7 @@ export interface components {
                     /** @description The name of the league whose cup it is. */
                     leagueName: string;
                     /** @description The championship year of the cup's Season. */
-                    seasonYear: number;
+                    championshipYear: number;
                     /**
                      * @description Which name the cup goes by, as the cup screens word it.
                      * @enum {string}
@@ -26926,7 +26926,7 @@ export interface components {
                     /** @description The name of the league whose cup it is. */
                     leagueName: string;
                     /** @description The championship year of the cup's Season. */
-                    seasonYear: number;
+                    championshipYear: number;
                     /**
                      * @description Which name the cup goes by, as the cup screens word it.
                      * @enum {string}
@@ -27146,7 +27146,7 @@ export interface components {
                     /** @description The name of the league whose cup it is. */
                     leagueName: string;
                     /** @description The championship year of the cup's Season. */
-                    seasonYear: number;
+                    championshipYear: number;
                     /**
                      * @description Which name the cup goes by, as the cup screens word it.
                      * @enum {string}
@@ -27318,7 +27318,7 @@ export interface components {
                         /** @description The name of the league whose cup it is. */
                         leagueName: string;
                         /** @description The championship year of the cup's Season. */
-                        seasonYear: number;
+                        championshipYear: number;
                         /**
                          * @description Which name the cup goes by, as the cup screens word it.
                          * @enum {string}
@@ -27747,13 +27747,13 @@ export interface components {
         };
         /** @description Which season's cups to list. */
         ListCupsQuery: {
-            /** @description The season whose cups to list, such as 2026. */
-            seasonYear: number;
+            /** @description The championship year whose cups to list, such as 2026: the year a season's title is won, which for a season spanning two years is the later one. */
+            championshipYear: number;
         };
-        /** @description The seasons in which a league has cups. */
+        /** @description The championship years in which a league has cups. */
         CupSeasonListResponse: {
-            /** @description Seasons with a cup to show, newest first; empty before the league has a contest. */
-            seasonYears: number[];
+            /** @description Championship years with a cup to show, newest first; empty before the league has a contest. */
+            championshipYears: number[];
         };
         /** @description One squad's place in a cup. Every active squad has a row, at 0 points until it places; a crowned cup's rows are frozen at crowning. */
         CupStandingRowDto: {
@@ -27838,7 +27838,7 @@ export interface components {
             id: string;
             /** Format: uuid */
             leagueId: string;
-            seasonYear: number;
+            championshipYear: number;
             /** Format: uuid */
             sportLeagueId: string;
             /** @description The sports league, such as "PGA TOUR". */
@@ -27960,7 +27960,7 @@ export interface components {
                 id: string;
                 /** Format: uuid */
                 leagueId: string;
-                seasonYear: number;
+                championshipYear: number;
                 /** Format: uuid */
                 sportLeagueId: string;
                 /** @description The sports league, such as "PGA TOUR". */
@@ -28083,7 +28083,7 @@ export interface components {
                 id: string;
                 /** Format: uuid */
                 leagueId: string;
-                seasonYear: number;
+                championshipYear: number;
                 /** Format: uuid */
                 sportLeagueId: string;
                 /** @description The sports league, such as "PGA TOUR". */
@@ -38336,8 +38336,8 @@ export interface operations {
     listCups: {
         parameters: {
             query: {
-                /** @description The season whose cups to list, such as 2026. */
-                seasonYear: number;
+                /** @description The championship year whose cups to list, such as 2026: the year a season's title is won, which for a season spanning two years is the later one. */
+                championshipYear: number;
             };
             header?: never;
             path: {
@@ -38396,7 +38396,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The seasons in which a league has cups. */
+            /** @description The championship years in which a league has cups. */
             200: {
                 headers: {
                     [name: string]: unknown;

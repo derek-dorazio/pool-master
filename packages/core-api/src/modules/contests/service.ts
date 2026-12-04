@@ -7,7 +7,7 @@
 
 import { tierLabel } from '@poolmaster/shared/display-strings';
 import type { FastifyBaseLogger } from 'fastify';
-import { countsEventGames, describeContestProgress, type ContestProgress } from './contest-progress';
+import { describeContestProgress, slotCountedByGames, type ContestProgress } from './contest-progress';
 import type {
   ContestConfigurationRepository,
   ContestEntryRoundMatchPredictionRepository,
@@ -561,12 +561,12 @@ export class ContestService {
   }
 
   /**
-   * Each live contest's progress (#1782), by contest id, for a list: one read of games for the
-   * one-event prediction contests among them, however many there are. `eventsById` holds the
-   * contests' events, already read.
+   * Each live contest's progress (#1782, #2515), by contest id, for a list: over each contest's
+   * covered slots, with one read of games for the one-slot prediction contests among them,
+   * however many there are.
    */
-  async findLiveProgress(contests: readonly Contest[], eventsById: ReadonlyMap<string, SportEvent>): Promise<Map<string, ContestProgress>> {
-    const gameEventIds = [...new Set(contests.filter(countsEventGames).flatMap((contest) => contest.sportEventIds))];
+  async findLiveProgress(contests: readonly Contest[]): Promise<Map<string, ContestProgress>> {
+    const gameEventIds = [...new Set(contests.flatMap((contest) => slotCountedByGames(contest)?.sportEventId ?? []))];
     const games = gameEventIds.length === 0 ? [] : await this.deps.matches.findBySportEvents(gameEventIds);
     const gamesByEvent = new Map<string, SportEventRoundMatch[]>();
     for (const game of games) {
@@ -575,9 +575,8 @@ export class ContestService {
       else gamesByEvent.set(game.sportEventId, [game]);
     }
     return new Map(contests.flatMap((contest) => {
-      const events = contest.sportEventIds.flatMap((sportEventId) => eventsById.get(sportEventId) ?? []);
-      const ofContest = countsEventGames(contest) ? gamesByEvent.get(contest.sportEventIds[0]) ?? [] : [];
-      const progress = describeContestProgress(contest, events, ofContest);
+      const sportEventId = slotCountedByGames(contest)?.sportEventId;
+      const progress = describeContestProgress(contest, sportEventId ? gamesByEvent.get(sportEventId) ?? [] : []);
       return progress ? [[contest.id, progress] as const] : [];
     }));
   }

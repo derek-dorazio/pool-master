@@ -20153,7 +20153,7 @@ export type ContestDto = {
      */
     progress?: {
         /**
-         * How many have been played: games, weeks or events, as `unit` says.
+         * How many have been played: games, weeks, rounds or events, as `unit` says.
          */
         played: number;
         /**
@@ -20161,9 +20161,9 @@ export type ContestDto = {
          */
         total: number;
         /**
-         * What is counted: GAMES, the one event's games of a one-event prediction contest; WEEKS, the events of a prediction season (pick'em, survivor); EVENTS, the events of a roster contest of several.
+         * What is counted (#2515): GAMES, the games of the one covered slot of a prediction contest (a week's pick'em); otherwise the contest's covered slots, in the unit their kind gives: WEEKS for WEEK slots, ROUNDS for knockout rounds, EVENTS for TOURNAMENT slots.
          */
-        unit: 'GAMES' | 'WEEKS' | 'EVENTS';
+        unit: 'GAMES' | 'WEEKS' | 'ROUNDS' | 'EVENTS';
     } | null;
     /**
      * The most entries the contest takes, every squad's drafts included: its league plan's cap or its expansion (#987), whichever is higher. Null for no limit.
@@ -20183,11 +20183,11 @@ export type ContestDto = {
 };
 
 /**
- * How far a live contest has got (#1782): "9 of 14 games played", "11 of 18 weeks played".
+ * How far a live contest has got (#1782): "9 of 14 games played", "11 of 18 weeks played", "2 of 4 rounds played".
  */
 export type ContestProgressDto = {
     /**
-     * How many have been played: games, weeks or events, as `unit` says.
+     * How many have been played: games, weeks, rounds or events, as `unit` says.
      */
     played: number;
     /**
@@ -20195,9 +20195,9 @@ export type ContestProgressDto = {
      */
     total: number;
     /**
-     * What is counted: GAMES, the one event's games of a one-event prediction contest; WEEKS, the events of a prediction season (pick'em, survivor); EVENTS, the events of a roster contest of several.
+     * What is counted (#2515): GAMES, the games of the one covered slot of a prediction contest (a week's pick'em); otherwise the contest's covered slots, in the unit their kind gives: WEEKS for WEEK slots, ROUNDS for knockout rounds, EVENTS for TOURNAMENT slots.
      */
-    unit: 'GAMES' | 'WEEKS' | 'EVENTS';
+    unit: 'GAMES' | 'WEEKS' | 'ROUNDS' | 'EVENTS';
 };
 
 /**
@@ -21231,7 +21231,7 @@ export type ContestResponse = {
          */
         progress?: {
             /**
-             * How many have been played: games, weeks or events, as `unit` says.
+             * How many have been played: games, weeks, rounds or events, as `unit` says.
              */
             played: number;
             /**
@@ -21239,9 +21239,9 @@ export type ContestResponse = {
              */
             total: number;
             /**
-             * What is counted: GAMES, the one event's games of a one-event prediction contest; WEEKS, the events of a prediction season (pick'em, survivor); EVENTS, the events of a roster contest of several.
+             * What is counted (#2515): GAMES, the games of the one covered slot of a prediction contest (a week's pick'em); otherwise the contest's covered slots, in the unit their kind gives: WEEKS for WEEK slots, ROUNDS for knockout rounds, EVENTS for TOURNAMENT slots.
              */
-            unit: 'GAMES' | 'WEEKS' | 'EVENTS';
+            unit: 'GAMES' | 'WEEKS' | 'ROUNDS' | 'EVENTS';
         } | null;
         /**
          * The most entries the contest takes, every squad's drafts included: its league plan's cap or its expansion (#987), whichever is higher. Null for no limit.
@@ -21423,7 +21423,7 @@ export type ContestListResponse = {
          */
         progress?: {
             /**
-             * How many have been played: games, weeks or events, as `unit` says.
+             * How many have been played: games, weeks, rounds or events, as `unit` says.
              */
             played: number;
             /**
@@ -21431,9 +21431,9 @@ export type ContestListResponse = {
              */
             total: number;
             /**
-             * What is counted: GAMES, the one event's games of a one-event prediction contest; WEEKS, the events of a prediction season (pick'em, survivor); EVENTS, the events of a roster contest of several.
+             * What is counted (#2515): GAMES, the games of the one covered slot of a prediction contest (a week's pick'em); otherwise the contest's covered slots, in the unit their kind gives: WEEKS for WEEK slots, ROUNDS for knockout rounds, EVENTS for TOURNAMENT slots.
              */
-            unit: 'GAMES' | 'WEEKS' | 'EVENTS';
+            unit: 'GAMES' | 'WEEKS' | 'ROUNDS' | 'EVENTS';
         } | null;
         /**
          * The most entries the contest takes, every squad's drafts included: its league plan's cap or its expansion (#987), whichever is higher. Null for no limit.
@@ -30370,7 +30370,7 @@ export type ProviderSyncFindingDto = {
         /**
          * The championship year of the cup's Season.
          */
-        seasonYear: number;
+        championshipYear: number;
         /**
          * Which name the cup goes by, as the cup screens word it.
          */
@@ -30591,7 +30591,7 @@ export type ProviderSyncFindingListResponse = {
             /**
              * The championship year of the cup's Season.
              */
-            seasonYear: number;
+            championshipYear: number;
             /**
              * Which name the cup goes by, as the cup screens word it.
              */
@@ -30747,7 +30747,7 @@ export type ProviderSyncFindingResponse = {
             /**
              * The championship year of the cup's Season.
              */
-            seasonYear: number;
+            championshipYear: number;
             /**
              * Which name the cup goes by, as the cup screens word it.
              */
@@ -31030,7 +31030,7 @@ export type SeasonSlotGamesDto = {
             /**
              * The championship year of the cup's Season.
              */
-            seasonYear: number;
+            championshipYear: number;
             /**
              * Which name the cup goes by, as the cup screens word it.
              */
@@ -31241,7 +31241,7 @@ export type SeasonSlotGamesResponse = {
                 /**
                  * The championship year of the cup's Season.
                  */
-                seasonYear: number;
+                championshipYear: number;
                 /**
                  * Which name the cup goes by, as the cup screens word it.
                  */
@@ -31910,19 +31910,19 @@ export type ClaimSquaresBoxRequest = {
  */
 export type ListCupsQuery = {
     /**
-     * The season whose cups to list, such as 2026.
+     * The championship year whose cups to list, such as 2026: the year a season's title is won, which for a season spanning two years is the later one.
      */
-    seasonYear: number;
+    championshipYear: number;
 };
 
 /**
- * The seasons in which a league has cups.
+ * The championship years in which a league has cups.
  */
 export type CupSeasonListResponse = {
     /**
-     * Seasons with a cup to show, newest first; empty before the league has a contest.
+     * Championship years with a cup to show, newest first; empty before the league has a contest.
      */
-    seasonYears: Array<number>;
+    championshipYears: Array<number>;
 };
 
 /**
@@ -32030,7 +32030,7 @@ export type CupContestRowDto = {
 export type CupDto = {
     id: string;
     leagueId: string;
-    seasonYear: number;
+    championshipYear: number;
     sportLeagueId: string;
     /**
      * The sports league, such as "PGA TOUR".
@@ -32181,7 +32181,7 @@ export type CupListResponse = {
     cups: Array<{
         id: string;
         leagueId: string;
-        seasonYear: number;
+        championshipYear: number;
         sportLeagueId: string;
         /**
          * The sports league, such as "PGA TOUR".
@@ -32333,7 +32333,7 @@ export type CupResponse = {
     cup: {
         id: string;
         leagueId: string;
-        seasonYear: number;
+        championshipYear: number;
         sportLeagueId: string;
         /**
          * The sports league, such as "PGA TOUR".
@@ -43102,9 +43102,9 @@ export type ListCupsData = {
     };
     query: {
         /**
-         * The season whose cups to list, such as 2026.
+         * The championship year whose cups to list, such as 2026: the year a season's title is won, which for a season spanning two years is the later one.
          */
-        seasonYear: number;
+        championshipYear: number;
     };
     url: '/api/v1/leagues/{id}/cups/';
 };
@@ -43159,7 +43159,7 @@ export type ListCupSeasonsError = ListCupSeasonsErrors[keyof ListCupSeasonsError
 
 export type ListCupSeasonsResponses = {
     /**
-     * The seasons in which a league has cups.
+     * The championship years in which a league has cups.
      */
     200: CupSeasonListResponse;
 };

@@ -193,8 +193,8 @@ export const QueryKeys = {
   },
   cups: {
     all: ['poolmaster', 'cups'] as const,
-    bySeason: (leagueId: QueryKeyId, seasonYear: number) =>
-      ['poolmaster', 'cups', leagueId, seasonYear] as const,
+    bySeason: (leagueId: QueryKeyId, championshipYear: number) =>
+      ['poolmaster', 'cups', leagueId, championshipYear] as const,
     seasons: (leagueId: QueryKeyId) => ['poolmaster', 'cups', leagueId, 'seasons'] as const,
     /** One squad's points in a cup (#2036), by the cup's id. */
     squadPoints: (leagueId: QueryKeyId, cupId: QueryKeyId, squadId: QueryKeyId) =>

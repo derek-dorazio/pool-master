@@ -128,7 +128,7 @@ export interface CupView {
 
 /** One season's cups. */
 export interface CupSeasonView {
-  seasonYear: number;
+  championshipYear: number;
   cups: CupView[];
 }
 
@@ -250,20 +250,20 @@ export class CupService {
       .filter((definition) => contestCountsInCup(row.contest, definition));
     for (const definition of definitions) {
       // poolmaster-allow-query-in-loop: a contest counts in at most a few of its Season's cups
-      const cup = await this.deps.cups.ensure({ leagueId: row.leagueId, seasonYear: row.seasonYear, sportLeagueId: row.sportLeagueId, cupDefinitionId: definition.id });
+      const cup = await this.deps.cups.ensure({ leagueId: row.leagueId, championshipYear: row.championshipYear, sportLeagueId: row.sportLeagueId, cupDefinitionId: definition.id });
       this.deps.logger?.debug({ action: 'cup.ensure', data: { contestId, cupId: cup.id, cupDefinitionId: definition.id } }, 'Ensured a cup the contest counts in');
     }
   }
 
   /** The league's cups of one season that count a listed contest, each with its standings and contests, in `compareCupViews` order. */
-  async listSeasonCups(leagueId: string, seasonYear: number): Promise<CupView[]> {
+  async listSeasonCups(leagueId: string, championshipYear: number): Promise<CupView[]> {
     const [cups, squads, contests] = await Promise.all([
-      this.deps.cups.findByLeagueSeason(leagueId, seasonYear),
+      this.deps.cups.findByLeagueSeason(leagueId, championshipYear),
       this.deps.squads.findByLeague(leagueId, true),
-      this.deps.cups.findLeagueContests(leagueId, seasonYear),
+      this.deps.cups.findLeagueContests(leagueId, championshipYear),
     ]);
     const views = (await this.buildCupViews(await this.listCups(cups, contests), squads)).sort(compareCupViews);
-    this.deps.logger?.debug({ action: 'cup.list', data: { leagueId, seasonYear, cupCount: views.length } }, 'Listed a season\'s cups');
+    this.deps.logger?.debug({ action: 'cup.list', data: { leagueId, championshipYear, cupCount: views.length } }, 'Listed a season\'s cups');
     return views;
   }
 
@@ -279,14 +279,14 @@ export class CupService {
       this.deps.cups.findLeagueContests(leagueId),
     ]);
     const views = (await this.buildCupViews(await this.listCups(cups, contests), squads)).sort(compareCupViews);
-    const seasons = [...new Set(views.map((view) => view.cup.seasonYear))].sort((left, right) => right - left);
+    const seasons = [...new Set(views.map((view) => view.cup.championshipYear))].sort((left, right) => right - left);
     this.deps.logger?.debug({ action: 'cup.listLeague', data: { leagueId, seasonCount: seasons.length, cupCount: views.length } }, 'Listed every season\'s cups');
-    return seasons.map((seasonYear) => ({ seasonYear, cups: views.filter((view) => view.cup.seasonYear === seasonYear) }));
+    return seasons.map((championshipYear) => ({ championshipYear, cups: views.filter((view) => view.cup.championshipYear === championshipYear) }));
   }
 
   /** The seasons the league has a cup in, newest first: the Championships year picker's cup years. */
-  async listSeasonYears(leagueId: string): Promise<number[]> {
-    return this.deps.cups.findSeasonYears(leagueId);
+  async listChampionshipYears(leagueId: string): Promise<number[]> {
+    return this.deps.cups.findChampionshipYears(leagueId);
   }
 
   async getCup(leagueId: string, cupId: string): Promise<CupView> {
@@ -368,7 +368,7 @@ export class CupService {
     const row = await this.deps.cups.findLeagueContest(contestId);
     if (row === null) return [];
     const [cups, definitions] = await Promise.all([
-      this.deps.cups.findByLeagueSeason(row.leagueId, row.seasonYear),
+      this.deps.cups.findByLeagueSeason(row.leagueId, row.championshipYear),
       this.deps.cups.findDefinitions([row.sportLeagueId]),
     ]);
     const counting = new Set(definitions.filter((definition) => contestCountsInCup(row.contest, definition)).map((definition) => definition.id));
@@ -450,7 +450,7 @@ export class CupService {
       const definition = definitions.get(cup.cupDefinitionId);
       if (definition === undefined) return [];
       const counted = contests
-        .filter((row) => row.seasonYear === cup.seasonYear && row.sportLeagueId === cup.sportLeagueId && contestCountsInCup(row.contest, definition))
+        .filter((row) => row.championshipYear === cup.championshipYear && row.sportLeagueId === cup.sportLeagueId && contestCountsInCup(row.contest, definition))
         .map((row) => row.contest);
       return counted.length === 0 ? [] : [{ cup, definition, contests: counted }];
     });
@@ -564,7 +564,7 @@ export function compareCupViews(left: Pick<CupView, 'sportLeagueName' | 'definit
 function coveredSlots({ cup, definition }: Pick<ListedCup, 'cup' | 'definition'>, slots: readonly CupSeasonSlot[]): CupSeasonSlot[] {
   const listed = new Set(definition.slotDefinitionIds);
   return slots.filter((slot) => slot.sportLeagueId === cup.sportLeagueId
-    && slot.seasonYear === cup.seasonYear
+    && slot.championshipYear === cup.championshipYear
     && (definition.coverage === CupCoverage.ALL_SLOTS || listed.has(slot.slotDefinitionId)));
 }
 

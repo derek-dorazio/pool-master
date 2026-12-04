@@ -50,7 +50,7 @@ const eagles = squad('squad-eagles', 'Eagles');
 const birdies = squad('squad-birdies', 'Birdies');
 
 const crownedAt = new Date('2026-09-01T00:00:00.000Z');
-const pgaCup = { id: 'cup-pga', leagueId: 'league-1', seasonYear: 2026, sportLeagueId: 'pga', cupDefinitionId: 'pga-season', status: CupStatus.CROWNED, crownedAt, crownedPointsProfileId: null, createdAt: new Date(0) };
+const pgaCup = { id: 'cup-pga', leagueId: 'league-1', championshipYear: 2026, sportLeagueId: 'pga', cupDefinitionId: 'pga-season', status: CupStatus.CROWNED, crownedAt, crownedPointsProfileId: null, createdAt: new Date(0) };
 const pgaSeasonCup: CupDefinition = {
   id: 'pga-season', sportLeagueId: 'pga', key: 'SEASON', coverage: CupCoverage.ALL_SLOTS, nameKind: CupName.SEASON, properName: null, slotDefinitionIds: [], contestTypes: [ContestType.TIERED],
 };
