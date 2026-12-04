@@ -770,6 +770,51 @@ describe('SportEvent core repositories', () => {
       .toEqual({ platformTierProfileId: null, platformPricingProfileId: null });
   });
 
+  it('keeps a released event\'s built tier-set slot, still listed, when a template newly lists an earlier slot: the earlier slot holds no set, and the field keeps its price after the next field sync', async () => {
+    const sport = await golfSport();
+    // Released, so the tier-set slot's set is locked (#431).
+    const event = await createEvent('earlier-listed', { status: 'SCHEDULED' });
+    const [roundOf64SlotId, roundOf32SlotId] = await eventRoundSlots(getPrisma(), event.id, [{ slotKind: 'ROUND_OF_64' }, { slotKind: 'ROUND_OF_32' }]);
+    const definitionOf = async (sportEventSlotId: string) => (await getPrisma().sportEventSlot.findUniqueOrThrow({
+      where: { id: sportEventSlotId }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } },
+    })).seasonSlot.sportLeagueCompetitionSlotId;
+    const [roundOf64Definition, roundOf32Definition] = [await definitionOf(roundOf64SlotId), await definitionOf(roundOf32SlotId)];
+    // The one-slot tiered template listed the round of 32 when the event was released, and its set was built there.
+    const template = await getPrisma().contestConfigTemplate.create({
+      data: {
+        scoringConfigurationId: await newScoringConfigurationId(getPrisma()),
+        sportLeagueId: event.sportLeagueId, coverageMode: 'ONE_SLOT', name: 'Setup', description: 'Setup', sortOrder: 1, configJson: {},
+        contestType: 'TIERED', active: true, templateKey: `earlier-listed-${randomUUID()}`, slots: { create: { sportLeagueCompetitionSlotId: roundOf32Definition } },
+      },
+      select: { id: true },
+    });
+    const row = await getPrisma().sportEventParticipant.create({ data: { sportEventId: event.id, participantId: (await createParticipant(sport.id, 'Kept Golfer')).id, oddsToWin: 5 } });
+    // Every slot has tiers to fill, so a sync that valued the round of 64 would tier and price it.
+    await getPrisma().sportEventSlotTier.createMany({ data: [roundOf64SlotId, roundOf32SlotId].map((sportEventSlotId) => ({ sportEventSlotId, tierKey: 'tier-1', tierNumber: 1 })) });
+    const { id: platformTierProfileId } = await getPrisma().platformTierProfile.findFirstOrThrow({ select: { id: true } });
+    await getPrisma().sportEventSlot.update({ where: { id: roundOf32SlotId }, data: { platformTierProfileId } });
+    await getPrisma().sportEventSlotParticipantValuation.create({ data: { sportEventId: event.id, sportEventSlotId: roundOf32SlotId, sportEventParticipantId: row.id, price: 9000 } });
+    // An admin then has the template list the round of 64 too, before the slot its set was built for.
+    await getPrisma().contestConfigTemplate.update({ where: { id: template.id }, data: { slots: { create: { sportLeagueCompetitionSlotId: roundOf64Definition } } } });
+
+    const read = () => Promise.all([
+      new PrismaSportEventSlotTierRepository(getAppPrisma()).findTierSlots([event.id]).then((slots) => slots.get(event.id) ?? []),
+      new PrismaSportEventParticipantRepository(getAppPrisma()).findFieldForEvent({ sportEventId: event.id, sportLeagueId: event.sportLeagueId, playsField: true }),
+    ]);
+    const [before, after] = await (async () => {
+      const first = await read();
+      await createSportEventTierService(getAppPrisma()).valueSyncedField(expectDefined(await new PrismaSportEventRepository(getAppPrisma()).findById(event.id) ?? undefined, 'event'));
+      return [first, await read()] as const;
+    })().finally(() => getPrisma().contestConfigTemplate.deleteMany({ where: { id: template.id } }));
+
+    for (const [tierSlots, field] of [before, after]) {
+      expect(tierSlots.map((slot) => [slot.id, slot.holdsTierSet, slot.isTierSetSlot])).toEqual([[roundOf64SlotId, false, false], [roundOf32SlotId, true, true]]);
+      expect(field.map((fieldRow) => fieldRow.valuation?.price)).toEqual([9000]);
+    }
+    expect(await getPrisma().sportEventSlot.findUniqueOrThrow({ where: { id: roundOf64SlotId }, select: { platformTierProfileId: true, platformPricingProfileId: true } }))
+      .toEqual({ platformTierProfileId: null, platformPricingProfileId: null });
+  });
+
   it("reads several events' fields in one read, in the order asked, each row's tour membership checked against its own event's tour (#1315)", async () => {
     const sport = await golfSport();
     const [pga, lpga] = [

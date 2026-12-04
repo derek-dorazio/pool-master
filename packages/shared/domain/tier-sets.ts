@@ -102,29 +102,46 @@ export function choosePlayerSetSlots<Slot extends PlayerSetSlotChoice>(slotsInPl
 }
 
 /**
- * The event's tier-set slot, and whether it is a kept one (#2226). The templates choose the first
- * slot they give a set (`listedTierSetSlots`), or the first slot when they list none. A slot
- * whose set was built while a template chose it, and that no template lists now, is kept instead
- * while the chosen slot has no set of its own: an admin switching the template off, or taking the
- * slot off its list, leaves the event its tiers and prices.
+ * Whether an event has been released (#431): any status past DRAFT. Its tier-set slot's set was
+ * released with it, so the set is locked (`isTierSetEditable`) and the slot is kept
+ * (`tierSetChoice`).
  */
-function tierSetChoice<Slot extends TierSetSlotChoice>(slotsInPlayOrder: readonly Slot[]): { slot: Slot | undefined; kept: boolean; listed: Slot[] } {
+function isEventReleased(event: { status: SportEventStatus }): boolean {
+  return event.status !== SportEventStatus.DRAFT;
+}
+
+/**
+ * The event's tier-set slot, and whether it is a kept one (#2226, #2248). The templates choose the
+ * first slot they give a set (`listedTierSetSlots`), or the first slot when they list none. While
+ * the chosen slot has no set of its own, a slot whose set was built is kept instead:
+ * - on any event, a built slot no template lists now: an admin switching the template off, or
+ *   taking the slot off its list, leaves the event its tiers and prices;
+ * - on a released event (any status past DRAFT), the first built slot even while it is still
+ *   listed: its set was released with the event and is locked (`isTierSetEditable`, #431), so an
+ *   admin listing an earlier slot never moves the event to a set nobody released. The earlier slot
+ *   holds no set (`chooseTierSetSlots`). A draft moves to the earlier slot, which the next field
+ *   sync tiers and prices.
+ */
+function tierSetChoice<Slot extends TierSetSlotChoice>(slotsInPlayOrder: readonly Slot[], event: { status: SportEventStatus }): { slot: Slot | undefined; kept: boolean; listed: Slot[] } {
   const listed = listedTierSetSlots(slotsInPlayOrder);
   const chosen = listed.at(0) ?? slotsInPlayOrder.at(0);
-  const kept = chosen?.storesSet === false ? slotsInPlayOrder.find((slot) => slot.storesSet && !listed.includes(slot)) : undefined;
+  const kept = chosen?.storesSet === false
+    ? slotsInPlayOrder.find((slot) => slot.storesSet && (isEventReleased(event) || !listed.includes(slot)))
+    : undefined;
   return kept === undefined ? { slot: chosen, kept: false, listed } : { slot: kept, kept: true, listed };
 }
 
 /**
  * Which of an event's slots, in play order, hold a tier set (#2044): the slots the templates give
  * one (`listedTierSetSlots`), or the first slot alone when they list none. When the event's
- * tier-set slot is a kept one (#2226), it holds the set and no slot before it does: an earlier
- * slot given one would be valued by the next sync and then taken for the tier-set slot, moving
- * the event's set, released or not (#431). Slots after it the templates list keep theirs. None
- * for an event covering no slot. The one rule for which slots hold a set.
+ * tier-set slot is a kept one (#2226, #2248), it holds the set and no slot before it does: an
+ * earlier slot given one would be valued by the next sync and then taken for the tier-set slot,
+ * moving the event's set, released or not (#431). Slots after it the templates list keep theirs.
+ * None for an event covering no slot. The one rule for which slots hold a set; `event` is the
+ * slots' event, whose status the kept rule reads (`tierSetChoice`).
  */
-export function chooseTierSetSlots<Slot extends TierSetSlotChoice>(slotsInPlayOrder: readonly Slot[]): Slot[] {
-  const { slot: tierSetSlot, kept, listed } = tierSetChoice(slotsInPlayOrder);
+export function chooseTierSetSlots<Slot extends TierSetSlotChoice>(slotsInPlayOrder: readonly Slot[], event: { status: SportEventStatus }): Slot[] {
+  const { slot: tierSetSlot, kept, listed } = tierSetChoice(slotsInPlayOrder, event);
   if (tierSetSlot === undefined) return [];
   if (!kept) return listed.length > 0 ? listed : [tierSetSlot];
   const from = slotsInPlayOrder.indexOf(tierSetSlot);
@@ -134,11 +151,11 @@ export function chooseTierSetSlots<Slot extends TierSetSlotChoice>(slotsInPlayOr
 /**
  * Which of an event's slots holds its tier set, the one released with the event (#2044): the first
  * the templates give one, so a league's play-in, which no tiered or budget template covers, is
- * passed over; or a kept built slot no template lists now (`tierSetChoice`, #2226). Undefined for
- * an event covering no slot.
+ * passed over; or a kept built slot (`tierSetChoice`, #2226, #2248). Undefined for an event
+ * covering no slot.
  */
-export function chooseTierSetSlot<Slot extends TierSetSlotChoice>(slotsInPlayOrder: readonly Slot[]): Slot | undefined {
-  return tierSetChoice(slotsInPlayOrder).slot;
+export function chooseTierSetSlot<Slot extends TierSetSlotChoice>(slotsInPlayOrder: readonly Slot[], event: { status: SportEventStatus }): Slot | undefined {
+  return tierSetChoice(slotsInPlayOrder, event).slot;
 }
 
 /**
@@ -146,7 +163,7 @@ export function chooseTierSetSlot<Slot extends TierSetSlotChoice>(slotsInPlayOrd
  * event is a draft, since it is released with it; another slot until that slot starts. The one lock rule.
  */
 export function isTierSetEditable(event: { status: SportEventStatus }, slot: Pick<SportEventTierSlot, 'isTierSetSlot' | 'seasonSlotStatus'>): boolean {
-  return slot.isTierSetSlot ? event.status === SportEventStatus.DRAFT : slot.seasonSlotStatus === SeasonSlotStatus.SCHEDULED;
+  return slot.isTierSetSlot ? !isEventReleased(event) : slot.seasonSlotStatus === SeasonSlotStatus.SCHEDULED;
 }
 
 /**
