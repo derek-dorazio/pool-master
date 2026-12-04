@@ -653,7 +653,7 @@ administration area (root admin included), reusing the same shared components.
 
 ## 13. Event Pages
 
-An event page (`/play/<sport URL segment>/<page URL segment>`) is the public page for one event a fan would name
+An event page (`/play/<sport URL segment>/<sport league URL segment>/<page URL segment>`, #2466) is the public page for one event a fan would name
 (Championship Weekend, the Super Bowl), whatever sport leagues run it. It is the
 landing page that ads, emails and shared links point at.
 
@@ -671,8 +671,8 @@ Play until the Clutch Card returns as a contest type (#2054).
    page's words never claim an offer is open.
 3. **Words live in the web app.** A page's name, eyebrow, hook line, when picks close, the
    league named in its "not affiliated" footer, and each offer's card (contest type, one line,
-   two facts, when it opens) are in `EVENT_PAGE_COPY`, keyed by the sport's and the page's stored
-   URL segments. A page without copy still renders, its name from its URL segment, its hook from its sport's
+   two facts, when it opens) are in `EVENT_PAGE_COPY`, keyed by the sport's, the sport league's
+   and the page's stored URL segments, as the address spells them. A page without copy still renders, its name from its URL segment, its hook from its sport's
    How to Play line and each card from the contest type's name and the template's
    description, but a page ships with copy.
 4. **Real names on our pages, generic names in ads.** Our pages name the real event. Copy
@@ -687,9 +687,11 @@ Play until the Clutch Card returns as a contest type (#2054).
    image, the same file the email about its events uses (`sportHeaderImagePath`), so one photo
    per sport serves both and a new sport's photo arrives with its email header. No other
    in-app page carries these photos: setup and league pages stay compact.
-7. **Addresses are forever.** A sport's or a page's URL segment is never changed or reused, because it lives in emails,
+7. **Addresses are forever.** A sport's, a sport league's or a page's URL segment is never changed or reused, because it lives in emails,
    ads and other people's chats. A page that ends is made inactive, and may redirect to the
-   page that replaces it.
+   page that replaces it. A page's URL segment is unique site-wide, so an address from before
+   the league was in the path (`/play/<sport>/<page>`) still finds its page and moves to the
+   page's own path; its link preview shell is written too.
 
 ## 14. System Email
 
