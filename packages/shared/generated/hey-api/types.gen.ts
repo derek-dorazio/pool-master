@@ -20133,7 +20133,7 @@ export type ContestDto = {
      */
     progress?: {
         /**
-         * How many have been played: games, weeks or events, as `unit` says.
+         * How many have been played: games, weeks, rounds or events, as `unit` says.
          */
         played: number;
         /**
@@ -20141,9 +20141,9 @@ export type ContestDto = {
          */
         total: number;
         /**
-         * What is counted: GAMES, the one event's games of a one-event prediction contest; WEEKS, the events of a prediction season (pick'em, survivor); EVENTS, the events of a roster contest of several.
+         * What is counted (#2515): GAMES, the games of the one covered slot of a prediction contest (a week's pick'em); otherwise the contest's covered slots, in the unit their kind gives: WEEKS for WEEK slots, ROUNDS for knockout rounds, EVENTS for TOURNAMENT slots.
          */
-        unit: 'GAMES' | 'WEEKS' | 'EVENTS';
+        unit: 'GAMES' | 'WEEKS' | 'ROUNDS' | 'EVENTS';
     } | null;
     /**
      * The most entries the contest takes, every squad's drafts included: its league plan's cap or its expansion (#987), whichever is higher. Null for no limit.
@@ -20163,11 +20163,11 @@ export type ContestDto = {
 };
 
 /**
- * How far a live contest has got (#1782): "9 of 14 games played", "11 of 18 weeks played".
+ * How far a live contest has got (#1782): "9 of 14 games played", "11 of 18 weeks played", "2 of 4 rounds played".
  */
 export type ContestProgressDto = {
     /**
-     * How many have been played: games, weeks or events, as `unit` says.
+     * How many have been played: games, weeks, rounds or events, as `unit` says.
      */
     played: number;
     /**
@@ -20175,9 +20175,9 @@ export type ContestProgressDto = {
      */
     total: number;
     /**
-     * What is counted: GAMES, the one event's games of a one-event prediction contest; WEEKS, the events of a prediction season (pick'em, survivor); EVENTS, the events of a roster contest of several.
+     * What is counted (#2515): GAMES, the games of the one covered slot of a prediction contest (a week's pick'em); otherwise the contest's covered slots, in the unit their kind gives: WEEKS for WEEK slots, ROUNDS for knockout rounds, EVENTS for TOURNAMENT slots.
      */
-    unit: 'GAMES' | 'WEEKS' | 'EVENTS';
+    unit: 'GAMES' | 'WEEKS' | 'ROUNDS' | 'EVENTS';
 };
 
 /**
@@ -21211,7 +21211,7 @@ export type ContestResponse = {
          */
         progress?: {
             /**
-             * How many have been played: games, weeks or events, as `unit` says.
+             * How many have been played: games, weeks, rounds or events, as `unit` says.
              */
             played: number;
             /**
@@ -21219,9 +21219,9 @@ export type ContestResponse = {
              */
             total: number;
             /**
-             * What is counted: GAMES, the one event's games of a one-event prediction contest; WEEKS, the events of a prediction season (pick'em, survivor); EVENTS, the events of a roster contest of several.
+             * What is counted (#2515): GAMES, the games of the one covered slot of a prediction contest (a week's pick'em); otherwise the contest's covered slots, in the unit their kind gives: WEEKS for WEEK slots, ROUNDS for knockout rounds, EVENTS for TOURNAMENT slots.
              */
-            unit: 'GAMES' | 'WEEKS' | 'EVENTS';
+            unit: 'GAMES' | 'WEEKS' | 'ROUNDS' | 'EVENTS';
         } | null;
         /**
          * The most entries the contest takes, every squad's drafts included: its league plan's cap or its expansion (#987), whichever is higher. Null for no limit.
@@ -21403,7 +21403,7 @@ export type ContestListResponse = {
          */
         progress?: {
             /**
-             * How many have been played: games, weeks or events, as `unit` says.
+             * How many have been played: games, weeks, rounds or events, as `unit` says.
              */
             played: number;
             /**
@@ -21411,9 +21411,9 @@ export type ContestListResponse = {
              */
             total: number;
             /**
-             * What is counted: GAMES, the one event's games of a one-event prediction contest; WEEKS, the events of a prediction season (pick'em, survivor); EVENTS, the events of a roster contest of several.
+             * What is counted (#2515): GAMES, the games of the one covered slot of a prediction contest (a week's pick'em); otherwise the contest's covered slots, in the unit their kind gives: WEEKS for WEEK slots, ROUNDS for knockout rounds, EVENTS for TOURNAMENT slots.
              */
-            unit: 'GAMES' | 'WEEKS' | 'EVENTS';
+            unit: 'GAMES' | 'WEEKS' | 'ROUNDS' | 'EVENTS';
         } | null;
         /**
          * The most entries the contest takes, every squad's drafts included: its league plan's cap or its expansion (#987), whichever is higher. Null for no limit.

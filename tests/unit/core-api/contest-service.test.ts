@@ -32,6 +32,8 @@ import {
   MatchStatus,
   ContestType,
   Sport,
+  SeasonSlotStatus,
+  SlotKind,
   SportEventStatus,
   SquadMembershipStatus,
   TeamIconKey,
@@ -769,26 +771,25 @@ describe('ContestService', () => {
       expect(entryRepo.countByContests).toHaveBeenCalledTimes(1);
     });
 
-    it('gives each live contest its progress, reading games once for every one-event pick\'em among them and never for a season or a roster contest (#1782)', async () => {
+    it('gives each live contest its progress over its covered slots, reading games once for every one-slot pick\'em among them and never for a season or a roster contest (#1782, #2515)', async () => {
       const findBySportEvents = jest.fn().mockResolvedValue([
-        { sportEventId: 'week-12', status: 'COMPLETED' },
-        { sportEventId: 'week-12', status: 'IN_PROGRESS' },
-        { sportEventId: 'week-12', status: 'CANCELLED' },
-        { sportEventId: 'week-13', status: 'COMPLETED' },
-        { sportEventId: 'week-13', status: 'SCHEDULED' },
+        { sportEventId: 'week-12', status: 'COMPLETED', slot: { seasonSlotId: 'slot-12' } },
+        { sportEventId: 'week-12', status: 'IN_PROGRESS', slot: { seasonSlotId: 'slot-12' } },
+        { sportEventId: 'week-12', status: 'CANCELLED', slot: { seasonSlotId: 'slot-12' } },
+        { sportEventId: 'week-13', status: 'COMPLETED', slot: { seasonSlotId: 'slot-13' } },
+        { sportEventId: 'week-13', status: 'SCHEDULED', slot: { seasonSlotId: 'slot-13' } },
       ]);
       const service = buildService({ matches: { findBySportEvent: jest.fn(), findBySportEvents } });
-      const event = (id: string, status: string) => [id, { id, name: id, startDate: new Date(), status }] as const;
-      const eventsById = new Map([event('week-12', 'IN_PROGRESS'), event('week-13', 'IN_PROGRESS'), event('w1', 'COMPLETED'), event('w2', 'IN_PROGRESS'), event('masters', 'IN_PROGRESS')]);
+      const week = (seasonSlotId: string, sportEventId: string, status: SeasonSlotStatus) => buildCoveredSlot({ seasonSlotId, sportEventId, status, slotKind: SlotKind.WEEK });
       const contests = [
-        buildContest({ id: 'one-week', contestType: 'PICK_EM', status: 'ACTIVE', sportEventIds: ['week-12'] }),
-        buildContest({ id: 'other-week', contestType: 'PICK_EM', status: 'ACTIVE', sportEventIds: ['week-13'] }),
-        buildContest({ id: 'season', contestType: 'PICK_EM', status: 'ACTIVE', sportEventIds: ['w1', 'w2'] }),
-        buildContest({ id: 'golf', status: 'ACTIVE', sportEventIds: ['masters'] }),
-        buildContest({ id: 'open', status: 'OPEN', sportEventIds: ['week-12'] }),
+        buildContest({ id: 'one-week', contestType: 'PICK_EM', status: 'ACTIVE', coveredSlots: [week('slot-12', 'week-12', SeasonSlotStatus.IN_PROGRESS)] }),
+        buildContest({ id: 'other-week', contestType: 'PICK_EM', status: 'ACTIVE', coveredSlots: [week('slot-13', 'week-13', SeasonSlotStatus.IN_PROGRESS)] }),
+        buildContest({ id: 'season', contestType: 'PICK_EM', status: 'ACTIVE', coveredSlots: [week('w1', 'w1', SeasonSlotStatus.COMPLETED), week('w2', 'w2', SeasonSlotStatus.IN_PROGRESS)] }),
+        buildContest({ id: 'golf', status: 'ACTIVE', coveredSlots: [buildCoveredSlot({ sportEventId: 'masters', status: SeasonSlotStatus.IN_PROGRESS })] }),
+        buildContest({ id: 'open', status: 'OPEN', coveredSlots: [week('slot-12', 'week-12', SeasonSlotStatus.SCHEDULED)] }),
       ];
 
-      const progress = await service.findLiveProgress(contests, eventsById as never);
+      const progress = await service.findLiveProgress(contests);
 
       expect(progress).toEqual(new Map([
         ['one-week', { played: 1, total: 2, unit: 'GAMES' }],
@@ -803,7 +804,7 @@ describe('ContestService', () => {
       const findBySportEvents = jest.fn();
       const service = buildService({ matches: { findBySportEvent: jest.fn(), findBySportEvents } });
 
-      await expect(service.findLiveProgress([buildContest({ id: 'open', status: 'OPEN', sportEventIds: ['e1'] })], new Map())).resolves.toEqual(new Map());
+      await expect(service.findLiveProgress([buildContest({ id: 'open', status: 'OPEN', coveredSlots: [buildCoveredSlot({ sportEventId: 'e1' })] })])).resolves.toEqual(new Map());
       expect(findBySportEvents).not.toHaveBeenCalled();
     });
   });
@@ -2758,12 +2759,12 @@ describe('ContestService list reads', () => {
     ]));
   });
 
-  it('gives a live one-event prediction contest whose event has no games yet no progress', async () => {
+  it('gives a live one-slot prediction contest whose slot has no games yet no progress', async () => {
     const matches = { findBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents: jest.fn().mockResolvedValue([]) };
     const service = buildService({ matches });
-    const contest = buildContest({ id: 'contest-1', status: ContestStatus.ACTIVE, contestType: ContestType.PICK_EM, sportEventIds: ['event-1'] });
+    const contest = buildContest({ id: 'contest-1', status: ContestStatus.ACTIVE, contestType: ContestType.PICK_EM, coveredSlots: [buildCoveredSlot({ sportEventId: 'event-1', slotKind: SlotKind.WEEK, status: SeasonSlotStatus.IN_PROGRESS })] });
 
-    const progress = await service.findLiveProgress([contest], new Map([['event-1', STARTED_EVENT]]));
+    const progress = await service.findLiveProgress([contest]);
 
     expect(progress).toEqual(new Map());
     expect(matches.findBySportEvents).toHaveBeenCalledWith(['event-1']);

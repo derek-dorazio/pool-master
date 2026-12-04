@@ -19357,15 +19357,15 @@ export interface components {
             myEntryIds?: string[];
             /** @description How far a live (ACTIVE) contest has got (#1782); null on any other status, on a one-event roster contest, and on a one-event prediction contest with fewer than two games. List read only. */
             progress?: {
-                /** @description How many have been played: games, weeks or events, as `unit` says. */
+                /** @description How many have been played: games, weeks, rounds or events, as `unit` says. */
                 played: number;
                 /** @description How many there are, cancelled ones left out. */
                 total: number;
                 /**
-                 * @description What is counted: GAMES, the one event's games of a one-event prediction contest; WEEKS, the events of a prediction season (pick'em, survivor); EVENTS, the events of a roster contest of several.
+                 * @description What is counted (#2515): GAMES, the games of the one covered slot of a prediction contest (a week's pick'em); otherwise the contest's covered slots, in the unit their kind gives: WEEKS for WEEK slots, ROUNDS for knockout rounds, EVENTS for TOURNAMENT slots.
                  * @enum {string}
                  */
-                unit: "GAMES" | "WEEKS" | "EVENTS";
+                unit: "GAMES" | "WEEKS" | "ROUNDS" | "EVENTS";
             } | null;
             /** @description The most entries the contest takes, every squad's drafts included: its league plan's cap or its expansion (#987), whichever is higher. Null for no limit. */
             entriesPerContest: number | null;
@@ -19386,17 +19386,17 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
-        /** @description How far a live contest has got (#1782): "9 of 14 games played", "11 of 18 weeks played". */
+        /** @description How far a live contest has got (#1782): "9 of 14 games played", "11 of 18 weeks played", "2 of 4 rounds played". */
         ContestProgressDto: {
-            /** @description How many have been played: games, weeks or events, as `unit` says. */
+            /** @description How many have been played: games, weeks, rounds or events, as `unit` says. */
             played: number;
             /** @description How many there are, cancelled ones left out. */
             total: number;
             /**
-             * @description What is counted: GAMES, the one event's games of a one-event prediction contest; WEEKS, the events of a prediction season (pick'em, survivor); EVENTS, the events of a roster contest of several.
+             * @description What is counted (#2515): GAMES, the games of the one covered slot of a prediction contest (a week's pick'em); otherwise the contest's covered slots, in the unit their kind gives: WEEKS for WEEK slots, ROUNDS for knockout rounds, EVENTS for TOURNAMENT slots.
              * @enum {string}
              */
-            unit: "GAMES" | "WEEKS" | "EVENTS";
+            unit: "GAMES" | "WEEKS" | "ROUNDS" | "EVENTS";
         };
         /** @description A contest entry: the one shape every entry read and write returns (#248 collapsed the summary and detail variants, which differed by `participants`). */
         ContestEntryDto: {
@@ -20133,15 +20133,15 @@ export interface components {
                 myEntryIds?: string[];
                 /** @description How far a live (ACTIVE) contest has got (#1782); null on any other status, on a one-event roster contest, and on a one-event prediction contest with fewer than two games. List read only. */
                 progress?: {
-                    /** @description How many have been played: games, weeks or events, as `unit` says. */
+                    /** @description How many have been played: games, weeks, rounds or events, as `unit` says. */
                     played: number;
                     /** @description How many there are, cancelled ones left out. */
                     total: number;
                     /**
-                     * @description What is counted: GAMES, the one event's games of a one-event prediction contest; WEEKS, the events of a prediction season (pick'em, survivor); EVENTS, the events of a roster contest of several.
+                     * @description What is counted (#2515): GAMES, the games of the one covered slot of a prediction contest (a week's pick'em); otherwise the contest's covered slots, in the unit their kind gives: WEEKS for WEEK slots, ROUNDS for knockout rounds, EVENTS for TOURNAMENT slots.
                      * @enum {string}
                      */
-                    unit: "GAMES" | "WEEKS" | "EVENTS";
+                    unit: "GAMES" | "WEEKS" | "ROUNDS" | "EVENTS";
                 } | null;
                 /** @description The most entries the contest takes, every squad's drafts included: its league plan's cap or its expansion (#987), whichever is higher. Null for no limit. */
                 entriesPerContest: number | null;
@@ -20305,15 +20305,15 @@ export interface components {
                 myEntryIds?: string[];
                 /** @description How far a live (ACTIVE) contest has got (#1782); null on any other status, on a one-event roster contest, and on a one-event prediction contest with fewer than two games. List read only. */
                 progress?: {
-                    /** @description How many have been played: games, weeks or events, as `unit` says. */
+                    /** @description How many have been played: games, weeks, rounds or events, as `unit` says. */
                     played: number;
                     /** @description How many there are, cancelled ones left out. */
                     total: number;
                     /**
-                     * @description What is counted: GAMES, the one event's games of a one-event prediction contest; WEEKS, the events of a prediction season (pick'em, survivor); EVENTS, the events of a roster contest of several.
+                     * @description What is counted (#2515): GAMES, the games of the one covered slot of a prediction contest (a week's pick'em); otherwise the contest's covered slots, in the unit their kind gives: WEEKS for WEEK slots, ROUNDS for knockout rounds, EVENTS for TOURNAMENT slots.
                      * @enum {string}
                      */
-                    unit: "GAMES" | "WEEKS" | "EVENTS";
+                    unit: "GAMES" | "WEEKS" | "ROUNDS" | "EVENTS";
                 } | null;
                 /** @description The most entries the contest takes, every squad's drafts included: its league plan's cap or its expansion (#987), whichever is higher. Null for no limit. */
                 entriesPerContest: number | null;

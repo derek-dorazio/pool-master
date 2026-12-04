@@ -98,6 +98,31 @@ async function seedLeagueWithLivePickEms(contests: number) {
   return seeded;
 }
 
+/**
+ * `contests` live contests of two slots each, the first slot COMPLETED and the second under way,
+ * as slot status leaves them, while both events still read IN_PROGRESS: progress counts slots (#2515).
+ */
+async function seedLeagueWithLiveTwoSlotContests(contests: number) {
+  const seeded = await seedLeagueWithTeams(1);
+  const contestRows = new PrismaContestRepository(getAppPrisma());
+  const prisma = getPrisma();
+  for (let index = 0; index < contests; index += 1) {
+    // Its event still reads IN_PROGRESS: progress counts the slot's own status, not the event's.
+    const { event: done } = await seedFootballWeek({ games: 1, startDate: new Date(Date.now() - 2 * HOUR), status: SportEventStatus.IN_PROGRESS, played: 1 });
+    const { event: playing } = await seedFootballWeek({ games: 1, startDate: new Date(Date.now() - HOUR), status: SportEventStatus.IN_PROGRESS });
+    const doneSlot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: done.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: doneSlot.sportLeagueSeasonCompetitionSlotId }, data: { status: 'COMPLETED' } });
+    await createContestRow(prisma, contestRows, {
+      leagueId: seeded.league.id,
+      sportEventIds: [done.id, playing.id],
+      name: `Two slots ${seeded.suffix} ${index}`,
+      status: ContestStatus.ACTIVE,
+      contestType: ContestType.TIERED,
+    });
+  }
+  return seeded;
+}
+
 /** The year the trophy room's seeds end in: last year, so every seeded year is over. */
 const LAST_SEEDED_YEAR = new Date().getUTCFullYear() - 1;
 
@@ -282,6 +307,19 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
       rowsShown: (response) => {
         const { contests } = okBody(response, ContestListResponseSchema);
         expect(contests.map((contest) => contest.progress)).toEqual(contests.map(() => ({ played: 1, total: 3, unit: 'GAMES' })));
+        return contests.length;
+      },
+    });
+  });
+
+  it("GET a league's live contests of two slots: the same statements for 2 as for 20, each counting its covered slots played from their status (#2515)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/contests/',
+      seed: seedLeagueWithLiveTwoSlotContests,
+      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/contests/`, commissioner),
+      rowsShown: (response) => {
+        const { contests } = okBody(response, ContestListResponseSchema);
+        expect(contests.map((contest) => contest.progress)).toEqual(contests.map(() => ({ played: 1, total: 2, unit: 'EVENTS' })));
         return contests.length;
       },
     });
