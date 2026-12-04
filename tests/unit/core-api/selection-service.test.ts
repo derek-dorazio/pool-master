@@ -222,6 +222,8 @@ interface SetupOptions {
   /** The cap of the slot whose set the room reads (#2050); unpriced unless a test prices it. */
   salaryCap?: number | null;
   field?: SportEventParticipant[];
+  /** The event's player rows, which a contest picking players picks from (#2030); none unless a test seats them. */
+  playerField?: SportEventParticipant[];
 }
 
 function setup(options: SetupOptions = {}) {
@@ -306,9 +308,10 @@ function setup(options: SetupOptions = {}) {
     }),
     field: fakeSportEventParticipantRepo({
       findBySportEvent: jest.fn().mockResolvedValue(options.field ?? FIELD),
+      findPlayersBySportEvent: jest.fn().mockResolvedValue(options.playerField ?? []),
       findById: jest
         .fn()
-        .mockImplementation(async (id: string) => (options.field ?? FIELD).find((row) => row.id === id) ?? null),
+        .mockImplementation(async (id: string) => [...(options.field ?? FIELD), ...(options.playerField ?? [])].find((row) => row.id === id) ?? null),
     }),
     participants: fakeParticipantRepo({
       findByIds: jest.fn().mockResolvedValue(PARTICIPANTS),
@@ -1523,14 +1526,17 @@ describe('SelectionService.sendDrawReceipts — the lifecycle sweep sends a draw
   });
 });
 describe('SelectionService Clutch Card rooms (#2030): one player per tier of the player set', () => {
-  const CLUTCH = { contest: { contestType: ContestType.CLUTCH_CARD }, configuration: { configJson: { contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 1 } } } as const;
+  // The event's player rows stand in for its field: a Clutch Card picks from them alone.
+  const CLUTCH = { contest: { contestType: ContestType.CLUTCH_CARD }, configuration: { configJson: { contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 1 } }, field: [], playerField: FIELD } as const;
 
-  it('reads the room from the first covered slot\'s player set, a pick per tier, so its roster is the set\'s tier count', async () => {
+  it('reads the room from the event\'s player rows and the first covered slot\'s player set, a pick per tier, so its roster is the set\'s tier count', async () => {
     const { service, deps } = setup(CLUTCH);
 
     const view = await service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
 
+    expect(deps.field.findBySportEvent).not.toHaveBeenCalled();
     expect(deps.tiers.getEffectiveTiersAndValuations).toHaveBeenCalledWith(EVENT_ID, FIELD, { coveredSlotDefinitionIds: ['def-tournament'], setKind: TierSetKind.PLAYER });
+    expect(view.availableSportEventParticipantIds).toEqual(['sep-a', 'sep-d', 'sep-b', 'sep-c']);
     expect(view.rosterSize).toBe(2);
     expect(view.selectionGroups.map((group) => group.picksFromGroup)).toEqual([1, 1]);
   });

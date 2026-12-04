@@ -48,6 +48,8 @@ import {
   type TieredContestRules,
   currentCoveredSlot,
   contestSetChoice,
+  tierSetKindOf,
+  TierSetKind,
 } from '@poolmaster/shared/domain';
 import type {
   ContestConfigurationRepository,
@@ -751,7 +753,8 @@ export class SelectionService {
     const [configuration, entries, field] = await Promise.all([
       this.deps.configurations.findByContest(contestId),
       this.deps.entries.findByContest(contestId),
-      this.deps.field.findBySportEvent(sportEventId),
+      // A contest picking players picks from the event's player rows, which the field leaves out (#2030).
+      tierSetKindOf(contest.contestType) === TierSetKind.PLAYER ? this.deps.field.findPlayersBySportEvent(sportEventId) : this.deps.field.findBySportEvent(sportEventId),
     ]);
 
     const squadIds = Array.from(new Set(entries.map((entry) => entry.squadId)));

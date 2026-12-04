@@ -7,8 +7,8 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { BackgroundJobType, ContestType, ParticipantType, SeasonSlotStatus, Sport, SportEventStatus, TierSetKind, ValuationSource } from '@poolmaster/shared/domain';
-import { PrismaPlayerTierSetRepository, PrismaSportEventSlotParticipantValuationRepository, PrismaSportEventSlotTierRepository } from '../../../packages/core-api/src/adapters';
-import { createPlayerTierSetService } from '../../../packages/core-api/src/modules/events/wiring';
+import { PrismaPlayerTierSetRepository, PrismaSportEventParticipantRepository, PrismaSportEventSlotParticipantValuationRepository, PrismaSportEventSlotTierRepository } from '../../../packages/core-api/src/adapters';
+import { createPlayerTierSetService, createSportEventTierService } from '../../../packages/core-api/src/modules/events/wiring';
 import { freshEventEdition, eventRoundSlots } from '../../support/event-edition';
 import { createMatchRow } from '../../support/match-rows';
 import { playerPickTemplate } from '../../support/player-pick-template';
@@ -189,6 +189,27 @@ describe('Player tier sets (#2030)', () => {
       where: { sportEventSlotId_sportEventParticipantId: { sportEventSlotId: playoff.semifinalSlotId, sportEventParticipantId: playoff.playerRows[0]?.id ?? '' } },
       data: { sportEventSlotTierId: teamTier.id },
     })).rejects.toThrow();
+  });
+
+  it('gives a Clutch Card\'s pick room the event\'s player rows, which the field leaves out, and its first slot\'s player set to pick them from by tier', async () => {
+    const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 3 });
+    await createPlayerTierSetService(getAppPrisma()).buildDue(playoff.league.id, null);
+    const fieldRows = new PrismaSportEventParticipantRepository(getAppPrisma());
+    const semifinalDefinition = await getPrisma().sportEventSlot.findUniqueOrThrow({
+      where: { id: playoff.semifinalSlotId },
+      select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } },
+    });
+
+    const players = await fieldRows.findPlayersBySportEvent(playoff.event.id);
+    const teams = await fieldRows.findBySportEvent(playoff.event.id);
+    const { tiers, valuations } = await createSportEventTierService(getAppPrisma()).getEffectiveTiersAndValuations(playoff.event.id, players, {
+      coveredSlotDefinitionIds: [semifinalDefinition.seasonSlot.sportLeagueCompetitionSlotId], setKind: TierSetKind.PLAYER,
+    });
+
+    expect(new Set(players.map((row) => row.id))).toEqual(new Set(playoff.playerRows.map((row) => row.id)));
+    expect(teams.some((row) => players.some((player) => player.id === row.id))).toBe(false);
+    expect(tiers).toHaveLength(6);
+    expect(new Set(valuations.map((row) => row.sportEventParticipantId))).toEqual(new Set(playoff.playerRows.map((row) => row.id)));
   });
 
   it('builds a set in the same statements for 2 teams as for 20', async () => {

@@ -513,6 +513,11 @@ export interface SportEventParticipantRepository {
    * 10h.2c.5), as every read of a field row does.
    */
   findBySportEvent(sportEventId: string): Promise<SportEventParticipant[]>;
+  /**
+   * The event's player rows (#2025, #2030): the rows a contest picking players picks from, each
+   * pointing at its team's row. In no set order; one read.
+   */
+  findPlayersBySportEvent(sportEventId: string): Promise<SportEventParticipant[]>;
   /** Whether one of the event's slots has Season seats, so its seeds are its seats' and no field row holds one (10h.2c.5). */
   isSeated(sportEventId: string): Promise<boolean>;
   /** Several events' fields in one read (#1201), each event's ordered by seed, unseeded last. */

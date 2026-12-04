@@ -1204,6 +1204,11 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
     return inSeatSeedOrder(rows, await readSeatSeeds(this.prisma, [sportEventId])).map(toSportEventParticipant);
   }
 
+  async findPlayersBySportEvent(sportEventId: string): Promise<SportEventParticipant[]> {
+    const rows = await this.prisma.sportEventParticipant.findMany({ where: { sportEventId, teamSportEventParticipantId: { not: null } } });
+    return rows.map(toSportEventParticipant);
+  }
+
   async isSeated(sportEventId: string): Promise<boolean> {
     // The field read's own seat read, remembered for the request, answers it.
     return (await readSeatSeeds(this.prisma, [sportEventId])).has(sportEventId);
