@@ -387,22 +387,27 @@ Test a contest on it as for the NFL seed above. Running it again tops it up as a
 
 ## Seeded NBA and WNBA playoffs
 
-`basketball-2025-nba-playoffs-test.json` and `basketball-2025-wnba-playoffs-test.json` are test
-seeds of the 2025 NBA and WNBA playoffs as they went, one file each. A series is one game of the
-bracket: its winner moves on, and its scores are the games each side won (4-2). Seeds, pairings,
-Game 1 tip-offs and series results are real; the odds are made up. They load into the `NBA` and
-`WNBA` sport leagues, which the migrations create with their round names (First Round,
-Conference Semifinals, Conference Finals, NBA Finals; First Round, Semifinals, WNBA Finals).
-Load each with `mode` `apply` like any file. Because their envelopes say `testData`:
+`basketball-2026-nba-playoffs-test.json` and `basketball-2026-wnba-playoffs-test.json` are test
+seeds of the 2026 NBA and WNBA playoffs as they went, one file each. A series is one match of the
+bracket: its winner moves on, its scores are the games each side won (4-2), and it carries every
+Game played as its `games` (tip-off, home side, score), from BALLDONTLIE's postseason games
+(27.2c, #2031). Seeds, pairings, tip-offs and scores are real; the odds are made up. They load
+into the `NBA` and `WNBA` sport leagues, which the migrations create with their round names
+(First Round, Conference Semifinals, Conference Finals, NBA Finals; First Round, Semifinals,
+WNBA Finals). Load each with `mode` `apply` like any file. Because their envelopes say `testData`:
 
 - **Dates rolled from the run** (*A few "Test-" events at a time* above), the tip-offs with them.
 - **Released** with automatic lifecycle off, the field tiered by odds (four tiers) and priced.
-- **The NBA's play-in winners seeded 7 and 8**: Golden State and Orlando the 7 seeds, Memphis
-  and Miami the 8 seeds, in the field from the start. The play-in tournament is not a
+- **The NBA's play-in winners seeded 7 and 8**: Philadelphia and Portland the 7 seeds, Orlando
+  and Phoenix the 8 seeds, in the field from the start. The play-in tournament is not a
   single-elimination round of the playoffs, so the file has no games for it.
-- **Every series result entered as its Game 1 is played**, round by round. The Oklahoma City Thunder beat the
-  Indiana Pacers 4-3 in the NBA Finals; the Las Vegas Aces beat the Phoenix Mercury 4-0 in the
-  WNBA Finals.
+- **Every Game, then the series result, entered as it is played**, round by round. The New York
+  Knicks beat the San Antonio Spurs 4-1 in the NBA Finals; the Golden State Valkyries beat the
+  Atlanta Dream 4-3 in the WNBA Finals.
+- **Box scores** (#2031) for every Game of the NBA's conference finals and Finals and the WNBA's
+  semifinals and Finals: each player's points, rebounds and assists, from ESPN's box scores
+  cross-checked against Basketball-Reference. Each team's points add up to its score. The teams
+  and the box score players (57 NBA, 44 WNBA) carry their BALLDONTLIE ids.
 
 Test a contest on either as for the NFL seed above. Running a file again tops it up as above.
 
@@ -458,12 +463,16 @@ result entered round by round as its game is played.
 
 ## Seeded baseball postseason
 
-`baseball-2025-mlb-postseason-test.json` holds the 2025 MLB postseason as it went, the last one
+`baseball-2026-mlb-postseason-test.json` holds the 2026 MLB postseason as it went, the last one
 finished, in the MLB sport league the migrations create: 12 teams seeded 1 to 6 in each league,
-the top two on byes into the Division Series, every round a series scored in games won. The Los
-Angeles Dodgers beat the Toronto Blue Jays 4-3 in the World Series. Seeds, pairings, series
-scores and each series' Game 1 first pitch are real, and the odds are made up. It loads as the
-hockey seeds do.
+the top two on byes into the Division Series, every round a series scored in games won and
+carrying every Game played (first pitch, home side, score) from MLB's Stats API. The Milwaukee
+Brewers beat the Tampa Bay Rays 4-1 in the World Series. Seeds, pairings, first pitches and
+scores are real, and the odds are made up. The League Championship Series and the World Series
+carry each Game's box score: each player's total bases, runs, RBI, walks and stolen bases, from
+the MLB Stats API cross-checked against ESPN (27.2c, #2031); each side's runs add up to its score.
+Its 12 clubs and 47 box score players carry their BALLDONTLIE ids. It loads as the hockey seeds
+do.
 
 ## Seeded soccer knockouts
 

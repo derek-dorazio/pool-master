@@ -121,21 +121,21 @@ describe('SDK Functional: NBA and WNBA playoffs', () => {
     await promoteToRootAdmin(admin);
     const a = admin.client;
 
-    const file = taggedSeed('basketball-2025-nba-playoffs-test.json', () => `NBA Playoffs ${RUN}`);
+    const file = taggedSeed('basketball-2026-nba-playoffs-test.json', () => `NBA Playoffs ${RUN}`);
     const { sportLeague: nba, event } = await loadPlayoffs(admin, file);
     expect(expectDefined((await listEventRounds({ client: a, path: { eventId: event.id } })).data).rounds.map((round) => round.slot.slotKind)).toEqual(['ROUND_OF_16', 'QUARTERFINAL', 'SEMIFINAL', 'FINAL']);
     expect([event.status, event.roundCount]).toEqual(['SCHEDULED', 4]);
 
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId: event.id } })).data).participants;
     expect(field.filter((row) => (row.seedNumber ?? 0) >= 7).map((row) => [row.participant.name, row.seedNumber]).sort((left, right) => String(left[0]).localeCompare(String(right[0])))).toEqual([
-      ['Golden State Warriors', 7], ['Memphis Grizzlies', 8], ['Miami Heat', 8], ['Orlando Magic', 7],
+      ['Orlando Magic', 8], ['Philadelphia 76ers', 7], ['Phoenix Suns', 8], ['Portland Trail Blazers', 7],
     ]);
     const rowOf = (team: string) => expectDefined(field.find((row) => row.participant.name === team), team).id;
     const bracket = expectDefined((await getEventBracket({ client: a, path: { eventId: event.id } })).data).matches;
     const final = withHomeAwayRead(expectDefined(bracket.find((match) => match.roundNumber === 4)));
-    // The file gives a series its winner but none of its Games, so the series has no score of
-    // Games won (#2046) until the file gives each Game (#2184).
-    expect([final.homeSportEventParticipantId, final.winnerSide, final.homeScore, final.awayScore]).toEqual([rowOf('Oklahoma City Thunder'), 'HOME', null, null]);
+    // The file gives each Game of the series, so the Finals score is the Games won: the Knicks win
+    // four of five, three of them in San Antonio.
+    expect([final.homeSportEventParticipantId, final.winnerSide, final.homeScore, final.awayScore]).toEqual([rowOf('San Antonio Spurs'), 'AWAY', 1, 4]);
 
     // Loading the same file again changes nothing.
     const again = await loadSportData(file, { getClient: () => Promise.resolve(a), now: new Date(), mode: LoadMode.DRY_RUN });
@@ -165,7 +165,7 @@ describe('SDK Functional: NBA and WNBA playoffs', () => {
     expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
 
     // One team from each tier by seed (#2164): the 1 and 2 seeds, the 3 to 5 seeds, and the rest.
-    const lineup = ['Oklahoma City Thunder', 'Indiana Pacers', 'Minnesota Timberwolves'];
+    const lineup = ['San Antonio Spurs', 'New York Knicks', 'Minnesota Timberwolves'];
     const entryId = expectDefined((await enterContest({ client: member.client, path: { contestId } })).data).entry.id;
     for (const team of lineup) {
       expect((await selectContestPick({ client: member.client, path: { contestId, entryId, sportEventParticipantId: rowOf(team) } })).response?.status).toBe(200);
@@ -177,25 +177,25 @@ describe('SDK Functional: NBA and WNBA playoffs', () => {
     const board = expectDefined((await getContestLeaderboard({ client: member.client, path: { contestId } })).data);
     const points = Object.fromEntries(board.entries.flatMap((entry) => entry.picks)
       .map((pick) => [expectDefined(field.find((row) => row.id === pick.sportEventParticipantId)).participant.name, pick.knockout?.points]));
-    // The Thunder win every series, 1 + 2 + 4 + 8; the Pacers lose the Finals, 1 + 2 + 4; the
-    // Timberwolves lose the Conference Finals, 1 + 2.
+    // The Knicks win every series, 1 + 2 + 4 + 8; the Spurs lose the Finals, 1 + 2 + 4; the
+    // Timberwolves lose the conference semifinals, 1.
     expect(points).toEqual({
-      'Oklahoma City Thunder': 15,
-      'Indiana Pacers': 7,
-      'Minnesota Timberwolves': 3,
+      'San Antonio Spurs': 7,
+      'New York Knicks': 15,
+      'Minnesota Timberwolves': 1,
     });
 
     expect((await setEventSlotsStatus(a, event.id, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
     expect(expectDefined((await getContest({ client: member.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
     const settled = await getFunctionalPrisma().contestEntryStanding.findUniqueOrThrow({ where: { contestEntryId: entryId } });
-    expect([settled.totalScore, settled.displayPosition]).toEqual([25, '1']);
+    expect([settled.totalScore, settled.displayPosition]).toEqual([23, '1']);
   });
 
-  it('loads the played WNBA playoffs as three rounds named by the WNBA, Las Vegas beating Phoenix in the Finals', async () => {
+  it('loads the played WNBA playoffs as three rounds named by the WNBA, Golden State beating Atlanta four Games to three in the Finals', async () => {
     const admin = await buildRegisteredUser({ displayName: 'WNBA Director' });
     await promoteToRootAdmin(admin);
 
-    const { event } = await loadPlayoffs(admin, taggedSeed('basketball-2025-wnba-playoffs-test.json', () => `WNBA Playoffs ${RUN}`));
+    const { event } = await loadPlayoffs(admin, taggedSeed('basketball-2026-wnba-playoffs-test.json', () => `WNBA Playoffs ${RUN}`));
 
     expect(expectDefined((await listEventRounds({ client: admin.client, path: { eventId: event.id } })).data).rounds.map((round) => round.slot.slotKind)).toEqual(['QUARTERFINAL', 'SEMIFINAL', 'FINAL']);
     expect([event.status, event.roundCount]).toEqual(['SCHEDULED', 3]);
@@ -204,8 +204,8 @@ describe('SDK Functional: NBA and WNBA playoffs', () => {
     const final = withHomeAwayRead(expectDefined(bracket.find((match) => match.roundNumber === 3)));
     const winnerRowId = final.winnerSide === 'HOME' ? final.homeSportEventParticipantId : final.awaySportEventParticipantId;
     const winner = expectDefined(field.find((row) => row.id === winnerRowId));
-    // A series from the file has its winner but no score of Games won (#2046) until #2184.
-    expect([winner.participant.name, final.homeScore, final.awayScore]).toEqual(['Las Vegas Aces', null, null]);
+    // The file gives each Game, so the Finals score is the Games won; Golden State hosted Game 1.
+    expect([winner.participant.name, final.winnerSide, final.homeScore, final.awayScore]).toEqual(['Golden State Valkyries', 'HOME', 4, 3]);
     expect(bracket.every((match) => match.status === 'COMPLETED')).toBe(true);
   });
 
