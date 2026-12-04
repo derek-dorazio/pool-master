@@ -25,7 +25,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { PlayerRatingRepository, RatingGameScores, RatingPlayerSide, RatingRosterRow, RatingWindowGame, RatingWrite } from '@poolmaster/shared/db';
+import type { PlayerRatingRepository, RatingGameScores, RatingPlayerSide, RatingRosterRow, RatingWeekSlot, RatingWindowGame, RatingWrite } from '@poolmaster/shared/db';
 import {
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
@@ -160,6 +160,35 @@ export class PlayerRatingService {
       }
     }
     return [...missing.values()];
+  }
+
+  /**
+   * The Season slots the league's rating windows still need Games from (#2030, 26.4), newest week
+   * first: while any roster row's window holds fewer Games than the profile counts, each eventless
+   * slot of the current or the previous Season matched by calendar week whose rule week (#2142) has
+   * ended. None once every window is full, and none for a league `rateLeague` would skip. The
+   * events sync makes an unreleased event for the first and asks again once its Games are in, so the
+   * windows fill slot by slot, newest first; a slot needs neither dates nor COMPLETED status to be
+   * named. The windows are the ones `rateLeague` rates by: nothing else works out a team's last Games.
+   *
+   * A row that can never fill its window (a rookie, a player back from a season-long injury) keeps
+   * every such slot named, so the list is bounded only by the two Seasons' calendar weeks (about 50
+   * for the NBA). Its reader bounds the cost: the events sync makes one slot's event a sync, the
+   * newest, and asks again on the next.
+   */
+  async windowSlotsNeeded(sportLeagueId: string): Promise<RatingWeekSlot[]> {
+    const league = await this.deps.ratings.findLeague(sportLeagueId);
+    if (league?.ratingProfile == null || league.currentSeasonId === null || league.platformScoringProfileId === null) return [];
+    const { gamesCounted } = league.ratingProfile;
+    const [{ rosterRows, windowByRow }, slots] = await Promise.all([
+      this.readWindows({ sportLeagueId, currentSeasonId: league.currentSeasonId, platformScoringProfileId: league.platformScoringProfileId, gamesCounted }),
+      this.deps.ratings.findEventlessWeekSlots(sportLeagueId, league.currentSeasonId),
+    ]);
+    if (!rosterRows.some((row) => (windowByRow.get(row.rosterRowId)?.length ?? 0) < gamesCounted)) return [];
+    const now = this.now();
+    return slots
+      .filter((slot) => slot.week.endsAt <= now)
+      .sort((left, right) => right.week.startsAt.getTime() - left.week.startsAt.getTime() || left.seasonSlotId.localeCompare(right.seasonSlotId));
   }
 
   /** Each roster row's window of the current Season and the one before, by row, the Games with stat rows, and the window Games' scores. */

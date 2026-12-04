@@ -16,12 +16,13 @@ import type {
   SportLeagueSeasonRepository,
   SyncedSlotsRecord,
   SyncableSportLeagueSeason,
+  FirstGameCompetition,
   TestSeasonSlotCreate,
   TestSlotCreateResult,
 } from '@poolmaster/shared/db';
-import { calendarWeek, SportEventStatus, type CalendarWeek, type CompetitionFormat, type SlotNamePattern, type SportLeagueSeason, type SyncSeasonSlot } from '@poolmaster/shared/domain';
+import { ratingWindowSeasonIds, SportEventStatus, type CompetitionFormat, type SlotNamePattern, type SportLeagueSeason, type SyncSeasonSlot } from '@poolmaster/shared/domain';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
-import { PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
+import { calendarWeekOf, PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 
@@ -58,6 +59,55 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
     });
     return rows.map(({ providerMappings, ...season }) => ({ ...season, providerSeasonId: providerMappings.at(0)?.providerSeasonId ?? null }));
+  }
+
+  async findCompetitionsAwaitingFirstGame(sportLeagueId: string, sportLeagueProviderMappingId: string): Promise<FirstGameCompetition[]> {
+    const league = await this.prisma.sportLeague.findUnique({
+      where: { id: sportLeagueId },
+      select: { currentSeasonId: true, seasons: { select: { id: true }, orderBy: { championshipYear: 'desc' } } },
+    });
+    const seasonIds = league?.currentSeasonId == null ? [] : ratingWindowSeasonIds(league.seasons, league.currentSeasonId);
+    if (seasonIds.length === 0) return [];
+    const byWeek = { sportLeagueProviderMappingId, matchType: PrismaSlotProviderMatchType.CALENDAR_WEEK };
+    const competitions = await this.prisma.sportLeagueSeasonCompetition.findMany({
+      where: {
+        sportLeagueSeasonId: { in: seasonIds },
+        firstGameAt: null,
+        competition: { slots: { some: { providerMappings: { some: byWeek } } } },
+        season: { providerMappings: { some: { sportLeagueProviderMappingId } } },
+      },
+      select: {
+        id: true,
+        sportLeagueSeasonId: true,
+        season: { select: { startsAt: true, providerMappings: { where: { sportLeagueProviderMappingId }, select: { providerSeasonId: true } } } },
+        // Week 1: the competition's real Season slot of the lowest week a calendar-week mapping matches.
+        slots: {
+          where: { isTestData: false, definition: { weekNumber: { not: null }, providerMappings: { some: byWeek } } },
+          select: { id: true },
+          orderBy: [{ definition: { weekNumber: 'asc' } }, { id: 'asc' }],
+          take: 1,
+        },
+      },
+      orderBy: { id: 'asc' },
+    });
+    return competitions.flatMap((competition) => {
+      const providerSeasonId = competition.season.providerMappings.at(0)?.providerSeasonId;
+      // poolmaster-allow-position: the read's one slot, of the competition's lowest calendar week
+      const weekOne = competition.slots.at(0);
+      return providerSeasonId === undefined || weekOne === undefined ? [] : [{
+        sportLeagueSeasonCompetitionId: competition.id,
+        sportLeagueSeasonId: competition.sportLeagueSeasonId,
+        providerSeasonId,
+        seasonStartsAt: competition.season.startsAt,
+        weekOneSeasonSlotId: weekOne.id,
+      }];
+    });
+  }
+
+  async recordFirstGame(sportLeagueSeasonCompetitionId: string, firstGameAt: Date): Promise<boolean> {
+    // Written once (Write: ONCE): a first game already read stands.
+    const { count } = await this.prisma.sportLeagueSeasonCompetition.updateMany({ where: { id: sportLeagueSeasonCompetitionId, firstGameAt: null }, data: { firstGameAt } });
+    return count > 0;
   }
 
   async findCurrentSeasonFacts(): Promise<SportLeagueCurrentSeasonFacts[]> {
@@ -554,20 +604,4 @@ async function copyPlayInLinks(
     }];
   }));
   if (data.length > 0) await tx.sportLeagueSeasonCompetitionPlayInLink.createMany({ data, skipDuplicates: true });
-}
-
-/**
- * A Season slot's week by the global calendar-week rule (#2142): for a slot its league mapping
- * matches by CALENDAR_WEEK, once its competition's first game is read; null otherwise. The
- * definition's week number says which week; a CALENDAR_WEEK slot with none has no week.
- */
-function calendarWeekOf(row: {
-  seasonCompetition: { firstGameAt: Date | null; competition: { sportLeague: { timeZone: string } } };
-  definition: { weekNumber: number | null; providerMappings: ReadonlyArray<{ matchType: PrismaSlotProviderMatchType }> };
-}): CalendarWeek | null {
-  const { firstGameAt } = row.seasonCompetition;
-  const { weekNumber } = row.definition;
-  if (firstGameAt === null || weekNumber === null) return null;
-  if (!row.definition.providerMappings.some((mapping) => mapping.matchType === PrismaSlotProviderMatchType.CALENDAR_WEEK)) return null;
-  return calendarWeek(firstGameAt, row.seasonCompetition.competition.sportLeague.timeZone, weekNumber);
 }

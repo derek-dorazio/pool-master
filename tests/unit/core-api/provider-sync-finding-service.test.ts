@@ -193,7 +193,7 @@ describe('providerSyncFindingActions for missing rating history', () => {
 });
 
 describe('a finding kind\'s own-row subject columns', () => {
-  it('declares for every kind which of our own rows it names: the rating and roster-team findings their team, the slot findings (the three a Re-settle corrects, the two a FINAL\'s champion raises and the unnamed-event finding among them) their slot, and the cup findings their cup', () => {
+  it('declares for every kind which of our own rows it names: the rating and roster-team findings their team, the slot findings (the three a Re-settle corrects, the two a FINAL\'s champion raises, the unnamed-event finding and the missing first game among them) their slot, and the cup findings their cup', () => {
     // A raise naming none of our rows fits every kind but those that declare one; each of those
     // fits once it names exactly its own columns.
     const columns = ['participantId', 'seasonSlotId', 'cupId'] as const;
@@ -217,6 +217,7 @@ describe('a finding kind\'s own-row subject columns', () => {
       ProviderSyncFindingKind.CHAMPION_CHANGED,
       ProviderSyncFindingKind.CUP_CHANGED_AFTER_CROWNING,
       ProviderSyncFindingKind.CUP_WAITING_ON_CONTEST,
+      ProviderSyncFindingKind.FIRST_GAME_NOT_FOUND,
     ].sort());
     expect(Object.fromEntries(fitting)).toEqual({
       [ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING]: 'participantId',
@@ -231,6 +232,7 @@ describe('a finding kind\'s own-row subject columns', () => {
       [ProviderSyncFindingKind.EVENT_NAME_MISSING]: 'seasonSlotId',
       [ProviderSyncFindingKind.CHAMPION_UNDETERMINED]: 'seasonSlotId',
       [ProviderSyncFindingKind.CHAMPION_CHANGED]: 'seasonSlotId',
+      [ProviderSyncFindingKind.FIRST_GAME_NOT_FOUND]: 'seasonSlotId',
     });
   });
 

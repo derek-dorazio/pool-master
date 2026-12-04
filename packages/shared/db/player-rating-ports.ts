@@ -5,7 +5,7 @@
  * profiles the root admin reads and edits.
  */
 
-import type { BackgroundJobRequest, PlatformRatingProfile, ProviderCode, RatingProfileNumbers } from '../domain';
+import type { BackgroundJobRequest, CalendarWeek, PlatformRatingProfile, ProviderCode, RatingProfileNumbers } from '../domain';
 
 /** A league as the rating job reads it. */
 export interface RatingLeague {
@@ -58,6 +58,18 @@ export interface RatingWindowHistory {
   playerSides: RatingPlayerSide[];
 }
 
+/**
+ * A Season slot of the current or the previous Season that the league's selected provider mapping
+ * matches by calendar week (#2142), with no event on it yet: where a rating window can still find
+ * Games (#2030, 26.4).
+ */
+export interface RatingWeekSlot {
+  seasonSlotId: string;
+  sportLeagueSeasonId: string;
+  /** Its week by the one global calendar-week rule (`calendarWeek`), from its competition's first game. */
+  week: CalendarWeek;
+}
+
 /** The scores of a window's Games under one composite. */
 export interface RatingGameScores {
   /** Games with any score row under the composite. */
@@ -86,6 +98,12 @@ export interface PlayerRatingRepository {
    * and no further, which bounds the read. Three reads, however many players and Games.
    */
   findWindowGames(sportLeagueId: string, sportLeagueSeasonId: string): Promise<RatingWindowHistory>;
+  /**
+   * The league's eventless, non-test Season slots of the current Season and the one before it (the
+   * Seasons `findWindowGames` reads) that its selected provider mapping matches by CALENDAR_WEEK,
+   * once their competition's first game is read, each with its rule week. Two reads, however many.
+   */
+  findEventlessWeekSlots(sportLeagueId: string, sportLeagueSeasonId: string): Promise<RatingWeekSlot[]>;
   /** Which of the Games have score rows under the composite, and the scores. One read. */
   findGameScores(sportEventRoundMatchGameIds: readonly string[], platformScoringProfileId: string): Promise<RatingGameScores>;
   /**
