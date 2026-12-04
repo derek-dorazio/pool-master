@@ -11,6 +11,7 @@ import {
   type ContestOpeningReason,
   EventPageOfferState,
   type EventPage,
+  type EventPageLookup,
   type EventPageNextSlot,
   type EventPageOffer,
   type Sport,
@@ -70,11 +71,11 @@ export class EventPageService {
     this.logger = deps.logger;
   }
 
-  async getPage(sportUrlSegment: string, urlSegment: string): Promise<EventPageView> {
-    this.logger?.debug({ action: 'eventPages.get.enter', sportUrlSegment, urlSegment }, 'Getting event page');
-    const page = await this.pages.findByUrlSegments(sportUrlSegment, urlSegment);
+  async getPage(lookup: EventPageLookup): Promise<EventPageView> {
+    this.logger?.debug({ action: 'eventPages.get.enter', ...lookup }, 'Getting event page');
+    const page = await this.pages.findByUrlSegments(lookup);
     if (page === null) {
-      this.logger?.info({ action: 'eventPages.get.notFound', sportUrlSegment, urlSegment }, 'Event page not found');
+      this.logger?.info({ action: 'eventPages.get.notFound', ...lookup }, 'Event page not found');
       throw new EventPageNotFoundError('There is no event page at that address.');
     }
     if (!page.isActive) {

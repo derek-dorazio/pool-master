@@ -82,7 +82,7 @@ export function buildCreateContestUrl(
 }
 
 /** An event page, where a fan sees every way to play the event. */
-export function buildEventPageUrl(appBaseUrl: string, page: Pick<EventPageAddress, 'sportUrlSegment' | 'urlSegment'>): string {
+export function buildEventPageUrl(appBaseUrl: string, page: Pick<EventPageAddress, 'sportUrlSegment' | 'sportLeagueUrlSegment' | 'urlSegment'>): string {
   return `${appBaseUrl.replace(/\/+$/, '')}${buildEventPagePath(page)}`;
 }
 

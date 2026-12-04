@@ -73,6 +73,10 @@ export const ROUTE_AUTHORIZATION_OPT_OUTS = [
     route: 'GET /api/v1/event-pages/:sportUrlSegment/:urlSegment',
     reason: 'Public by design (auth-guard skips it, #1007): a migration-seeded event page with the next editions of public sport events, identical for every viewer and tied to no league or user.',
   },
+  {
+    route: 'GET /api/v1/event-pages/:sportUrlSegment/:sportLeagueUrlSegment/:urlSegment',
+    reason: 'Public by design, as the two-segment address (#2466): the same event page read at its full address, which also names the sport league.',
+  },
 
   // --- Users: UserService takes the actor and enforces self-or-root-admin itself ---
   ...[
