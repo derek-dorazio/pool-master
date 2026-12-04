@@ -975,6 +975,45 @@ scheduled syncs.
 
 Each return first re-checks BALLDONTLIE's specs before any other provider.
 
+### Switching a league's provider
+
+A league switches its sync to another provider league it is mapped to (#2032): a second vendor's
+league, or another provider league of the same vendor. The provider is the source of truth, so a
+switch never guesses: everything the new provider league cannot be matched to is a finding, and
+the switch waits on it.
+
+1. **Add the new provider league's data by migration.** Its mapping row, and the same data rows the
+   current one has: position, conference, division and seed group codes, Season ids, slot values,
+   scored formats, session types, and each team's id. The re-map checks these and derives none.
+2. **Run re-mapping** (the league's settings, Actions; `POST
+   /api/v1/ingestion/sport-leagues/{id}/provider-remap` with the provider league). It queues one
+   `REMAP_PROVIDER` job that:
+   - raises a `REMAP_MAPPING_MISSING` **ERROR** for each data row the new provider league lacks;
+   - matches each **Game** by its two teams (through the new provider's team ids) and its day in the
+     league's time zone, never by name or game number, and writes the new provider's id for it and
+     its event. None or two candidates (a doubleheader) is a `REMAP_GAME_UNMATCHED` **ERROR**, and
+     an event left with no id at the new provider is a `REMAP_MAPPING_MISSING` ERROR;
+   - matches each **player** only by the id the new provider's player feed states for him at the
+     current provider (a cross-reference field), on his team there. Each new-provider player left
+     over is a `REMAP_PLAYER_UNMATCHED` **WARNING** with "map to"; until it is mapped, resolved or
+     waived, the new provider's roster sync makes no player for him, so mapping never becomes a
+     merge. An unmatched player an open or live contest counts is a `REMAP_MAPPING_MISSING` ERROR;
+   - confirms each game a root admin **confirmed on a slot** for the new provider league, as the
+     same Game found above. One whose Game is not matched is a `REMAP_GAME_UNMATCHED` ERROR naming
+     the slot, to confirm again.
+   Within one vendor the game, event and player ids are the same, so only the data rows and the
+   confirmed slot games are re-mapped. The same Participants are kept; the old provider's rows stay.
+3. **Fix and run again** until no ERROR is left. Each run raises what it still finds and resolves
+   the rest.
+4. **Switch** by picking the provider league in the settings. The Save is refused with 409
+   `PROVIDER_SWITCH_NOT_READY` while **any** ERROR finding of the league is open, the old feed's
+   included, so a root admin resolves or waives those first. On the switch, the old provider's
+   open WARNING and INFO findings for the league close, since nothing syncs that feed for it any
+   more.
+
+A second vendor's Game and player re-map is covered by unit tests until its provider code exists
+(#2517).
+
 ## 7. Reviewing a provider PR
 
 A new league usually touches only these:
