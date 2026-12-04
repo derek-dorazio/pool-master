@@ -844,11 +844,11 @@ const PINNED_CANCEL_COUNTS: Array<[string, number]> = [
   // Each read of an event takes its provider ids, Round rows, slots and Season: the event twice, and
   // the contests' other events once, to tell which contests the cancellation leaves a week to play.
   ['SELECT sport_event_provider_mappings', 3],
-  // The event's slots read once with their Matches' statuses, which the slot route checks the slot against (#2013).
-  ['SELECT sport_event_round_matches', 1],
-  // Those event reads' Round rows. The contests' covered slots are put in play order by their
-  // definitions' places, read with the phases below, not by their rounds (#2287).
-  ['SELECT sport_event_rounds', 3],
+  // Those event reads' Round rows, and the event's slots read once with their rounds' Matches'
+  // statuses in one read (#2013, #2371), which the slot route checks the slot against. The
+  // contests' covered slots are put in play order by their definitions' places, read with the
+  // phases below, not by their rounds (#2287).
+  ['SELECT sport_event_rounds', 4],
   ['SELECT sport_event_slot_participant_valuations', 1], // the event reply's tier sizes, one grouped count (#2107)
   ['SELECT sport_event_slot_tiers', 2],
   // The slot definitions the events play, read with them (#2010), the event's tier slots (#2044), and

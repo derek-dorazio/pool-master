@@ -207,7 +207,8 @@ describe('PrismaBracketSeatRepository', () => {
         return { first, again, secondReadQueries, seated, afterWrite: await seedOf(teamB) };
       }));
 
-      expect(seen).toMatchObject({ first: 1, again: 1, secondReadQueries: 1, seated: true, afterWrite: 1 });
+      // The field rows and their seeds are both remembered for the request (#2371), so the second read costs nothing.
+      expect(seen).toMatchObject({ first: 1, again: 1, secondReadQueries: 0, seated: true, afterWrite: 1 });
     });
 
     it('refuses one Season team in two seats of one competition, on two of its slots', async () => {
