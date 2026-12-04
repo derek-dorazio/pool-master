@@ -37,6 +37,7 @@ import {
   type SportEventTierSlot,
   type SportEventParticipant,
   sideOfParticipant,
+  TierSetKind,
 } from '@poolmaster/shared/domain';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../domain-events';
@@ -264,8 +265,8 @@ export class SportEventParticipantService implements EventFieldReads {
     const moves = updates.filter((update): update is FieldEntryUpdate & { tierKey: string } => update.tierKey !== undefined);
     if (moves.length === 0) return new Map();
     const [tiers, valuations] = await Promise.all([
-      this.deps.tiers.findBySlot(slot.id),
-      this.deps.valuations.findBySlot(slot.id),
+      this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD),
+      this.deps.valuations.findBySlot(slot.id, TierSetKind.FIELD),
     ]);
     const tierIdByKey = new Map(tiers.map((tier) => [tier.tierKey, tier.id]));
     const unknownKeys = [...new Set(moves.map((move) => move.tierKey))].filter((key) => !tierIdByKey.has(key));

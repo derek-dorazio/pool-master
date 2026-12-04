@@ -6,6 +6,7 @@
 
 import type { ProviderSyncFindingOpenCount } from './provider-sync-finding-ports';
 import type {
+  TierSetKind,
   SeasonSlotStartTiming,
   CompetitionFormat,
   AutoReleaseCheck,
@@ -556,10 +557,10 @@ export interface SportEventSlotTierRepository {
    * fixed number of reads however many events.
    */
   findTierSlots(sportEventIds: readonly string[]): Promise<Map<string, SportEventTierSlot[]>>;
-  /** The slot's tiers, ordered by tier number. */
-  findBySlot(sportEventSlotId: string): Promise<SportEventSlotTier[]>;
-  /** Several slots' tiers in one read (#1201), each slot's ordered by tier number. */
-  findBySlots(sportEventSlotIds: readonly string[]): Promise<SportEventSlotTier[]>;
+  /** The tiers of the slot's set of `setKind` (#2030), ordered by tier number. */
+  findBySlot(sportEventSlotId: string, setKind: TierSetKind): Promise<SportEventSlotTier[]>;
+  /** Several slots' tiers of their sets of `setKind` in one read (#1201), each slot's ordered by tier number. */
+  findBySlots(sportEventSlotIds: readonly string[], setKind: TierSetKind): Promise<SportEventSlotTier[]>;
   /** Creates the given tiers, of one slot or several, in one insert (#1253). */
   createMany(tiers: readonly SportEventSlotTierCreate[]): Promise<void>;
   /**
@@ -568,8 +569,8 @@ export interface SportEventSlotTierRepository {
    * is given.
    */
   replace(sportEventSlotId: string, tiers: readonly SportEventSlotTierDefinition[], reassignTo?: string): Promise<void>;
-  /** Valuations placed in each tier of these slots, with the tier's slot, in one grouped read; a tier with none is left out. */
-  countValuations(sportEventSlotIds: readonly string[]): Promise<TierPlacementCount[]>;
+  /** Valuations placed in each tier of these slots' sets of `setKind`, with the tier's slot, in one grouped read; a tier with none is left out. */
+  countValuations(sportEventSlotIds: readonly string[], setKind: TierSetKind): Promise<TierPlacementCount[]>;
 }
 
 export type SportEventSlotTierDefinition = Pick<SportEventSlotTier, 'tierKey' | 'tierNumber'>;
@@ -602,10 +603,10 @@ export interface PriceAssignment {
 export type ValuedSlot = Pick<SportEventTierSlot, 'id' | 'sportEventId'>;
 
 export interface SportEventSlotParticipantValuationRepository {
-  /** Every valuation in the slot's set, with or without a tier. */
-  findBySlot(sportEventSlotId: string): Promise<SportEventSlotParticipantValuation[]>;
-  /** Every valuation in several slots' sets in one read (#1201). */
-  findBySlots(sportEventSlotIds: readonly string[]): Promise<SportEventSlotParticipantValuation[]>;
+  /** Every valuation in the slot's set of `setKind` (#2030), with or without a tier. */
+  findBySlot(sportEventSlotId: string, setKind: TierSetKind): Promise<SportEventSlotParticipantValuation[]>;
+  /** Every valuation in several slots' sets of `setKind` in one read (#1201). */
+  findBySlots(sportEventSlotIds: readonly string[], setKind: TierSetKind): Promise<SportEventSlotParticipantValuation[]>;
   /** Places field rows in the slot's tiers, all or none. Prices are untouched. */
   assignTiers(slot: ValuedSlot, assignments: readonly TierAssignment[]): Promise<void>;
   /**

@@ -11,7 +11,7 @@ import type {
   SportEventSlotTierRepository,
   SportEventRepository,
 } from '@poolmaster/shared/db';
-import { tierSetSlotOf, MatchStatus, SportEventParticipantStatus, eventPlaysMatches, squaresGameChoices, hasSportEventStarted, matchSpread } from '@poolmaster/shared/domain';
+import { tierSetSlotOf, TierSetKind, MatchStatus, SportEventParticipantStatus, eventPlaysMatches, squaresGameChoices, hasSportEventStarted, matchSpread } from '@poolmaster/shared/domain';
 import { findBracketProblem, findKnockoutProblem, knockoutGames } from '../scoring-families/head-to-head/bracket-picks';
 import { ContestCutoffKind, cutoffTiming, isSlotFieldDecided } from '../contests/entry-window';
 import { knockoutSeeds } from '../scoring-families/head-to-head/score-team';
@@ -68,7 +68,7 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
       if (firstSlot === undefined) return [];
       const [entries, eventValuations] = await Promise.all([
         field.findBySportEvent(sportEventId),
-        valuations.findBySlot(firstSlot.id),
+        valuations.findBySlot(firstSlot.id, TierSetKind.FIELD),
       ]);
       const activeEntryIds = new Set(entries.filter((entry) => entry.status === SportEventParticipantStatus.ACTIVE).map((entry) => entry.id));
       return eventValuations.flatMap((valuation) =>

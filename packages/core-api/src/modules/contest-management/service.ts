@@ -103,6 +103,8 @@ import {
   survivorLivesOf,
   hasSportEventStarted,
   tiebreakerKindIsRead,
+  contestSetChoice,
+  TierSetKind,
 } from '@poolmaster/shared/domain';
 import { toEffectiveTierDtoList } from '../../mappers/contest-management.mapper';
 import { eventOpening, type EventOpeningReason } from './contest-opening';
@@ -504,8 +506,8 @@ export class ContestManagementService {
    */
   private async resolveContestSportEvents(contest: Contest): Promise<ContestManagementSportEventDto[]> {
     // The set the contest picks from: the first slot it covers holding one (#2044).
-    const tiersByEvent = contest.contestType === ContestType.TIERED
-      ? await this.sportEventTierService.getEffectiveTiersForSportEvents(contest.sportEventIds, { coveredSlotDefinitionIds: contestRoundCoverage(contest).slotDefinitionIds })
+    const tiersByEvent = contest.contestType === ContestType.TIERED || contest.contestType === ContestType.CLUTCH_CARD
+      ? await this.sportEventTierService.getEffectiveTiersForSportEvents(contest.sportEventIds, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds))
       : new Map<string, SportEventTierGroup[]>();
     return contest.sportEventIds.map((sportEventId) => ({
       sportEventId,
@@ -521,7 +523,7 @@ export class ContestManagementService {
   private async contestSalaryCap(contest: Contest): Promise<number | null> {
     const first = contest.sportEventIds.at(0);
     if (contest.contestType !== ContestType.BUDGET_PICK || first === undefined) return null;
-    const caps = await this.sportEventTierService.salaryCaps([first], { coveredSlotDefinitionIds: contestRoundCoverage(contest).slotDefinitionIds });
+    const caps = await this.sportEventTierService.salaryCaps([first], contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds));
     return caps.get(first) ?? null;
   }
 
@@ -1189,7 +1191,19 @@ export class ContestManagementService {
     }
     switch (rules.contestType) {
       case ContestType.TIERED:
-        await this.assertTieredRulesFitTierCount(sportEvents.map((each) => each.id), rules, coverage);
+        await this.assertTieredRulesFitTierCount(sportEvents.map((each) => each.id), rules, coverage, TierSetKind.FIELD);
+        return {
+          configJson: {
+            contestType: rules.contestType,
+            picksPerTier: rules.picksPerTier,
+            countedScores: rules.countedScores,
+          },
+          scoring,
+        };
+      case ContestType.CLUTCH_CARD:
+        // Checked against the player set it picks from once that set is built (#2030); until
+        // then its tiers are empty, as a tiered contest's are before its field is placed.
+        await this.assertTieredRulesFitTierCount(sportEvents.map((each) => each.id), rules, coverage, TierSetKind.PLAYER);
         return {
           configJson: {
             contestType: rules.contestType,
@@ -1370,7 +1384,7 @@ export class ContestManagementService {
     rules: BudgetContestRules,
     coverage: ContestRoundCoverage,
   ): Promise<BudgetContestRules> {
-    const caps = await this.sportEventTierService.salaryCaps(sportEvents.map(({ id }) => id), { coveredSlotDefinitionIds: coverage.slotDefinitionIds });
+    const caps = await this.sportEventTierService.salaryCaps(sportEvents.map(({ id }) => id), { coveredSlotDefinitionIds: coverage.slotDefinitionIds, setKind: TierSetKind.FIELD });
     const salaryCaps: number[] = [];
     for (const sportEvent of sportEvents) {
       salaryCaps.push(await this.assertBudgetRulesFit(sportEvent, rules, caps.get(sportEvent.id) ?? null));
@@ -1396,11 +1410,12 @@ export class ContestManagementService {
    */
   private async assertTieredRulesFitTierCount(
     sportEventIds: readonly string[],
-    rules: TieredContestRules,
+    rules: TierPickRules,
     coverage: ContestRoundCoverage,
+    setKind: TierSetKind,
   ): Promise<void> {
-    // The tiers of the set the contest will pick from (#2044), and how many each holds.
-    const tierSizes = await this.sportEventTierService.tierSizes(sportEventIds, { coveredSlotDefinitionIds: coverage.slotDefinitionIds });
+    // The tiers of the set the contest will pick from (#2044, #2030), and how many each holds.
+    const tierSizes = await this.sportEventTierService.tierSizes(sportEventIds, { coveredSlotDefinitionIds: coverage.slotDefinitionIds, setKind });
     for (const sizes of tierSizes.values()) {
       if (sizes.length > 0) {
         assertPicksPerTierFitTiers(rules, sizes);
@@ -1488,12 +1503,15 @@ export class ContestManagementError extends Error {
   }
 }
 
+/** The rules of a contest that picks the same number from every tier of its set: tiered, or a Clutch Card (#2030). */
+type TierPickRules = Pick<TieredContestRules, 'picksPerTier' | 'countedScores'>;
+
 /**
  * A tier cannot give an entry more of it than it holds (#2107): picks per tier stop at the
  * smallest tier's size, the last of `tieredRosterChoices`. Tiers some of which are still empty
  * offer no choices, and are not checked until the field is placed.
  */
-function assertPicksPerTierFitTiers(configuration: TieredContestRules, tierSizes: readonly number[]): void {
+function assertPicksPerTierFitTiers(configuration: TierPickRules, tierSizes: readonly number[]): void {
   const choices = tieredRosterChoices(tierSizes);
   const picksPerTierMax = choices.at(-1)?.picksPerTier;
   if (picksPerTierMax !== undefined && configuration.picksPerTier > picksPerTierMax) {
@@ -1510,7 +1528,7 @@ function assertPicksPerTierFitTiers(configuration: TieredContestRules, tierSizes
  * What is left to validate against the event is that countedScores fits that roster.
  */
 function assertCountedScoresFitRoster(
-  configuration: TieredContestRules,
+  configuration: TierPickRules,
   tierCount: number,
 ): void {
   const rosterSize = getTieredRosterSize(tierCount, configuration.picksPerTier);

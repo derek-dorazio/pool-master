@@ -17,6 +17,20 @@ const TIER_SET_KIND_BY_CONTEST_TYPE = {
   [ContestType.CLUTCH_CARD]: TierSetKind.PLAYER,
 } as const satisfies Readonly<Record<ContestType, TierSetKind | null>>;
 
+/** The kind of tier set a contest of `contestType` picks from (`TIER_SET_KIND_BY_CONTEST_TYPE`), or null for one that reads none. */
+export function tierSetKindOf(contestType: ContestType): TierSetKind | null {
+  return TIER_SET_KIND_BY_CONTEST_TYPE[contestType];
+}
+
+/**
+ * The set a contest of `contestType` covering `coveredSlotDefinitionIds` picks from (#2044, #2030):
+ * a Clutch Card's player set, a tiered or budget contest's team set (`tierSetKindOf`). A contest
+ * type that picks from no set reads the team set, the event's own.
+ */
+export function contestSetChoice(contestType: ContestType, coveredSlotDefinitionIds: readonly string[]): { coveredSlotDefinitionIds: readonly string[]; setKind: TierSetKind } {
+  return { coveredSlotDefinitionIds, setKind: tierSetKindOf(contestType) ?? TierSetKind.FIELD };
+}
+
 /** The contest types whose contests pick from a tier set of `kind`, from `TIER_SET_KIND_BY_CONTEST_TYPE`. */
 export function tierSetContestTypes(kind: TierSetKind): ContestType[] {
   return Object.values(ContestType).filter((contestType) => TIER_SET_KIND_BY_CONTEST_TYPE[contestType] === kind);
@@ -152,6 +166,18 @@ export function contestTierSetSlot<Slot extends Pick<SportEventTierSlot, 'holdsT
 ): Slot | undefined {
   return slotsInPlayOrder.find((slot) => slot.holdsTierSet && coveredSlotDefinitionIds.includes(slot.slotDefinitionId))
     ?? tierSetSlotOf(slotsInPlayOrder);
+}
+
+/**
+ * The slot whose player set a contest picks from (#2030): the first slot it covers, in play order,
+ * that holds a player set (`holdsPlayerSet`). Undefined when it covers none: unlike a team set,
+ * there is no fallback slot.
+ */
+export function contestPlayerSetSlot<Slot extends Pick<SportEventTierSlot, 'holdsPlayerSet' | 'slotDefinitionId'>>(
+  slotsInPlayOrder: readonly Slot[],
+  coveredSlotDefinitionIds: readonly string[],
+): Slot | undefined {
+  return slotsInPlayOrder.find((slot) => slot.holdsPlayerSet && coveredSlotDefinitionIds.includes(slot.slotDefinitionId));
 }
 
 /** The event statuses a player set is built in (#2030): released and not over or cancelled. */

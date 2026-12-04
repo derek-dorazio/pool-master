@@ -24,6 +24,7 @@ import {
   SurvivorContestRulesSchema,
   SquaresContestRulesSchema,
   TemplateCoverageMode,
+  ClutchCardContestRulesSchema,
   TieredContestRulesSchema,
 } from '@poolmaster/shared/domain';
 
@@ -215,6 +216,7 @@ export const ContestConfigurationDtoSchema = z.discriminatedUnion('contestType',
   extendRules(TieredContestRulesSchema, persistedConfigurationFields),
   extendRules(BudgetContestRulesSchema, persistedConfigurationFields),
   extendRules(RandomDrawContestRulesSchema, persistedConfigurationFields),
+  extendRules(ClutchCardContestRulesSchema, persistedConfigurationFields),
   extendRules(PickEmContestRulesSchema, persistedConfigurationFields),
   extendRules(SquaresContestRulesSchema, persistedConfigurationFields),
   // Last, with bracket, as in every rules union: see the note above `ContestRulesSchema`.

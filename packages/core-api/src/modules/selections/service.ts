@@ -47,6 +47,7 @@ import {
   type SportEventParticipant,
   type TieredContestRules,
   currentCoveredSlot,
+  contestSetChoice,
 } from '@poolmaster/shared/domain';
 import type {
   ContestConfigurationRepository,
@@ -757,7 +758,7 @@ export class SelectionService {
     const [squadMemberships, { selectionParticipants, tierGroups, valuations, salaryCap }] = await Promise.all([
       this.deps.squadMemberships.findBySquads(squadIds),
       // The set the contest picks from: the first slot it covers holding one (#2044).
-      this.readEventField(sportEvent, field, { coveredSlotDefinitionIds: contestRoundCoverage(contest).slotDefinitionIds }),
+      this.readEventField(sportEvent, field, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds)),
     ]);
 
     return {
