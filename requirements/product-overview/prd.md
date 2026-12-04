@@ -63,8 +63,8 @@ changes.
 - No first-pass commissioner-facing or league-scoped UI for managing contest
   templates; templates remain seeded product data, though root-admin may manage
   the persisted global default values used by future contest create flows.
-- Mock provider infrastructure is valid in QA and other non-production
-  environments, but not as production fallback behavior.
+- No mock provider in any deployed environment: every environment reads the
+  real provider feeds, and only the test suites run a mock.
 
 ## Desired Experience
 

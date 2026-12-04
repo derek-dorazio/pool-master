@@ -10227,6 +10227,10 @@ export type SportLeagueSeasonCompetitionSlotDto = {
      */
     placedByWindow: boolean;
     /**
+     * Whether the league's selected provider places its games by confirmation (REST_OF_PHASE, #2349): a root admin confirms them through getSeasonSlotGames and setSeasonSlotGames (#2375).
+     */
+    placedByConfirmedGames: boolean;
+    /**
      * Whether it still needs its dates (#1924): placed by date window, with no window or only a tentative one, in a Season the sync reads (the current one or a later one).
      */
     needsDates: boolean;
@@ -10451,6 +10455,10 @@ export type SportLeagueSeasonCompetitionDto = {
          */
         placedByWindow: boolean;
         /**
+         * Whether the league's selected provider places its games by confirmation (REST_OF_PHASE, #2349): a root admin confirms them through getSeasonSlotGames and setSeasonSlotGames (#2375).
+         */
+        placedByConfirmedGames: boolean;
+        /**
          * Whether it still needs its dates (#1924): placed by date window, with no window or only a tentative one, in a Season the sync reads (the current one or a later one).
          */
         needsDates: boolean;
@@ -10587,6 +10595,10 @@ export type SportLeagueSeasonPhaseDto = {
              * Whether the league's selected provider places its games by date window (DATE_WINDOW).
              */
             placedByWindow: boolean;
+            /**
+             * Whether the league's selected provider places its games by confirmation (REST_OF_PHASE, #2349): a root admin confirms them through getSeasonSlotGames and setSeasonSlotGames (#2375).
+             */
+            placedByConfirmedGames: boolean;
             /**
              * Whether it still needs its dates (#1924): placed by date window, with no window or only a tentative one, in a Season the sync reads (the current one or a later one).
              */
@@ -10766,6 +10778,10 @@ export type SportLeagueSeasonDto = {
                  * Whether the league's selected provider places its games by date window (DATE_WINDOW).
                  */
                 placedByWindow: boolean;
+                /**
+                 * Whether the league's selected provider places its games by confirmation (REST_OF_PHASE, #2349): a root admin confirms them through getSeasonSlotGames and setSeasonSlotGames (#2375).
+                 */
+                placedByConfirmedGames: boolean;
                 /**
                  * Whether it still needs its dates (#1924): placed by date window, with no window or only a tentative one, in a Season the sync reads (the current one or a later one).
                  */
@@ -10954,6 +10970,10 @@ export type SportLeagueSeasonListResponse = {
                      * Whether the league's selected provider places its games by date window (DATE_WINDOW).
                      */
                     placedByWindow: boolean;
+                    /**
+                     * Whether the league's selected provider places its games by confirmation (REST_OF_PHASE, #2349): a root admin confirms them through getSeasonSlotGames and setSeasonSlotGames (#2375).
+                     */
+                    placedByConfirmedGames: boolean;
                     /**
                      * Whether it still needs its dates (#1924): placed by date window, with no window or only a tentative one, in a Season the sync reads (the current one or a later one).
                      */
@@ -20133,7 +20153,7 @@ export type ContestDto = {
      */
     progress?: {
         /**
-         * How many have been played: games, weeks or events, as `unit` says.
+         * How many have been played: games, weeks, rounds or events, as `unit` says.
          */
         played: number;
         /**
@@ -20141,9 +20161,9 @@ export type ContestDto = {
          */
         total: number;
         /**
-         * What is counted: GAMES, the one event's games of a one-event prediction contest; WEEKS, the events of a prediction season (pick'em, survivor); EVENTS, the events of a roster contest of several.
+         * What is counted (#2515): GAMES, the games of the one covered slot of a prediction contest (a week's pick'em); otherwise the contest's covered slots, in the unit their kind gives: WEEKS for WEEK slots, ROUNDS for knockout rounds, EVENTS for TOURNAMENT slots.
          */
-        unit: 'GAMES' | 'WEEKS' | 'EVENTS';
+        unit: 'GAMES' | 'WEEKS' | 'ROUNDS' | 'EVENTS';
     } | null;
     /**
      * The most entries the contest takes, every squad's drafts included: its league plan's cap or its expansion (#987), whichever is higher. Null for no limit.
@@ -20163,11 +20183,11 @@ export type ContestDto = {
 };
 
 /**
- * How far a live contest has got (#1782): "9 of 14 games played", "11 of 18 weeks played".
+ * How far a live contest has got (#1782): "9 of 14 games played", "11 of 18 weeks played", "2 of 4 rounds played".
  */
 export type ContestProgressDto = {
     /**
-     * How many have been played: games, weeks or events, as `unit` says.
+     * How many have been played: games, weeks, rounds or events, as `unit` says.
      */
     played: number;
     /**
@@ -20175,9 +20195,9 @@ export type ContestProgressDto = {
      */
     total: number;
     /**
-     * What is counted: GAMES, the one event's games of a one-event prediction contest; WEEKS, the events of a prediction season (pick'em, survivor); EVENTS, the events of a roster contest of several.
+     * What is counted (#2515): GAMES, the games of the one covered slot of a prediction contest (a week's pick'em); otherwise the contest's covered slots, in the unit their kind gives: WEEKS for WEEK slots, ROUNDS for knockout rounds, EVENTS for TOURNAMENT slots.
      */
-    unit: 'GAMES' | 'WEEKS' | 'EVENTS';
+    unit: 'GAMES' | 'WEEKS' | 'ROUNDS' | 'EVENTS';
 };
 
 /**
@@ -21211,7 +21231,7 @@ export type ContestResponse = {
          */
         progress?: {
             /**
-             * How many have been played: games, weeks or events, as `unit` says.
+             * How many have been played: games, weeks, rounds or events, as `unit` says.
              */
             played: number;
             /**
@@ -21219,9 +21239,9 @@ export type ContestResponse = {
              */
             total: number;
             /**
-             * What is counted: GAMES, the one event's games of a one-event prediction contest; WEEKS, the events of a prediction season (pick'em, survivor); EVENTS, the events of a roster contest of several.
+             * What is counted (#2515): GAMES, the games of the one covered slot of a prediction contest (a week's pick'em); otherwise the contest's covered slots, in the unit their kind gives: WEEKS for WEEK slots, ROUNDS for knockout rounds, EVENTS for TOURNAMENT slots.
              */
-            unit: 'GAMES' | 'WEEKS' | 'EVENTS';
+            unit: 'GAMES' | 'WEEKS' | 'ROUNDS' | 'EVENTS';
         } | null;
         /**
          * The most entries the contest takes, every squad's drafts included: its league plan's cap or its expansion (#987), whichever is higher. Null for no limit.
@@ -21403,7 +21423,7 @@ export type ContestListResponse = {
          */
         progress?: {
             /**
-             * How many have been played: games, weeks or events, as `unit` says.
+             * How many have been played: games, weeks, rounds or events, as `unit` says.
              */
             played: number;
             /**
@@ -21411,9 +21431,9 @@ export type ContestListResponse = {
              */
             total: number;
             /**
-             * What is counted: GAMES, the one event's games of a one-event prediction contest; WEEKS, the events of a prediction season (pick'em, survivor); EVENTS, the events of a roster contest of several.
+             * What is counted (#2515): GAMES, the games of the one covered slot of a prediction contest (a week's pick'em); otherwise the contest's covered slots, in the unit their kind gives: WEEKS for WEEK slots, ROUNDS for knockout rounds, EVENTS for TOURNAMENT slots.
              */
-            unit: 'GAMES' | 'WEEKS' | 'EVENTS';
+            unit: 'GAMES' | 'WEEKS' | 'ROUNDS' | 'EVENTS';
         } | null;
         /**
          * The most entries the contest takes, every squad's drafts included: its league plan's cap or its expansion (#987), whichever is higher. Null for no limit.
@@ -30246,6 +30266,559 @@ export type SetSeasonSlotPlayInLinksRequest = {
 };
 
 /**
+ * One sync finding: a problem the sync found, one per kind and subject.
+ */
+export type ProviderSyncFindingDto = {
+    id: string;
+    /**
+     * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
+     */
+    kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED';
+    /**
+     * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
+     */
+    severity: 'ERROR' | 'WARNING' | 'INFO';
+    /**
+     * OPEN until it is RESOLVED (an admin fixed it; a missing webhook secret also resolves once it is set) or WAIVED (an admin accepted it, with a note). A waived finding stays waived when the sync sees it again; a resolved one opens again.
+     */
+    status: 'OPEN' | 'RESOLVED' | 'WAIVED';
+    /**
+     * The sport league it is about: every finding has one.
+     */
+    sportLeague: {
+        id: string;
+        name: string;
+        sport: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
+        /**
+         * The URL segment of its sport: what a link to one of its events names the sport by.
+         */
+        sportUrlSegment: string;
+    };
+    /**
+     * The event it is about; null when its kind names none.
+     */
+    sportEvent: {
+        id: string;
+        name: string;
+    } | null;
+    /**
+     * The Provider it is about; null when its kind names none.
+     */
+    provider: {
+        id: string;
+        name: string;
+    } | null;
+    /**
+     * What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none. Never one of our own ids: those are `participant` and `seasonSlot`.
+     */
+    providerValue: string | null;
+    /**
+     * The feed's own name for that value, when it sent one.
+     */
+    providerValueName: string | null;
+    /**
+     * The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`.
+     */
+    providerSeasonPlace: {
+        /**
+         * The part of its season the feed put the games in.
+         */
+        seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+        /**
+         * The feed's own week or round within that season type; null where it places the games by season type alone (a play-in).
+         */
+        place: number | null;
+    } | null;
+    /**
+     * The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.
+     */
+    syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES' | null;
+    /**
+     * Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING or ROSTER_TEAM_NOT_IN_SEASON finding; null for every other kind.
+     */
+    participant: {
+        id: string;
+        name: string;
+    } | null;
+    /**
+     * Our own Season slot it is about, for a kind that names one: a slot or its games changed after it completed, a result or a box score changed after settlement (the slot a Re-settle settles again), or a tiebreaker game replaced; null for every other kind.
+     */
+    seasonSlot: {
+        id: string;
+        /**
+         * The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.
+         */
+        name: string | null;
+        /**
+         * What kind of slot it is, for the word a screen shows when it has no name.
+         */
+        slotKind: 'WEEK' | 'PLAY_IN' | 'ROUND_OF_64' | 'ROUND_OF_32' | 'ROUND_OF_16' | 'QUARTERFINAL' | 'SEMIFINAL' | 'THIRD_PLACE' | 'FINAL' | 'TOURNAMENT';
+        /**
+         * For a WEEK slot, its week; null otherwise.
+         */
+        weekNumber: number | null;
+    } | null;
+    /**
+     * Our own cup it is about: a crowned cup whose contest a Re-settle corrected, or a cup waiting on a contest that never went final; null for every other kind.
+     */
+    cup: {
+        id: string;
+        /**
+         * The name of the league whose cup it is.
+         */
+        leagueName: string;
+        /**
+         * The championship year of the cup's Season.
+         */
+        championshipYear: number;
+        /**
+         * Which name the cup goes by, as the cup screens word it.
+         */
+        nameKind: 'SEASON' | 'CLUTCH' | 'MARGIN' | 'MAJORS' | 'GRAND_SLAM' | 'NAMED';
+        /**
+         * A NAMED cup's own name; null for every other name kind.
+         */
+        properName: string | null;
+    } | null;
+    /**
+     * Why it was waived; set only while WAIVED.
+     */
+    waiveNote: string | null;
+    /**
+     * When the sync first raised it.
+     */
+    firstSeenAt: string;
+    /**
+     * When the sync last raised it.
+     */
+    lastSeenAt: string;
+    /**
+     * How many sync passes have raised it.
+     */
+    seenCount: number;
+    /**
+     * When its status was last set.
+     */
+    statusChangedAt: string;
+    /**
+     * The root admin who last set its status; null when the sync did, or that account was deleted.
+     */
+    statusChangedBy: {
+        id: string;
+        /**
+         * Their name, for display.
+         */
+        displayName: string;
+    } | null;
+    /**
+     * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
+     */
+    actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+};
+
+/**
+ * A slot definition a SLOT_NAME_UNMATCHED finding's tournament can be linked to.
+ */
+export type ProviderSyncFindingSlotChoiceDto = {
+    /**
+     * The slot definition (SportLeagueSlotDefinitionDto.id).
+     */
+    slotDefinitionId: string;
+    /**
+     * Its key in the sport league, such as MASTERS.
+     */
+    key: string;
+    slotKind: 'WEEK' | 'PLAY_IN' | 'ROUND_OF_64' | 'ROUND_OF_32' | 'ROUND_OF_16' | 'QUARTERFINAL' | 'SEMIFINAL' | 'THIRD_PLACE' | 'FINAL' | 'TOURNAMENT';
+    /**
+     * The week's number in its phase; set only on a WEEK slot.
+     */
+    weekNumber: number | null;
+    /**
+     * The league's own name for it (Masters Tournament); null when screens show the word for its kind.
+     */
+    name: string | null;
+    /**
+     * The normalized names that already place a tournament on it, in order.
+     */
+    patterns: Array<string>;
+};
+
+/**
+ * The slots "link to existing" offers.
+ */
+export type ProviderSyncFindingSlotChoiceListResponse = {
+    /**
+     * Every slot definition the finding's sport league matches tournaments to by name through its mapping to the finding's Provider, by key. Never paged.
+     */
+    slots: Array<{
+        /**
+         * The slot definition (SportLeagueSlotDefinitionDto.id).
+         */
+        slotDefinitionId: string;
+        /**
+         * Its key in the sport league, such as MASTERS.
+         */
+        key: string;
+        slotKind: 'WEEK' | 'PLAY_IN' | 'ROUND_OF_64' | 'ROUND_OF_32' | 'ROUND_OF_16' | 'QUARTERFINAL' | 'SEMIFINAL' | 'THIRD_PLACE' | 'FINAL' | 'TOURNAMENT';
+        /**
+         * The week's number in its phase; set only on a WEEK slot.
+         */
+        weekNumber: number | null;
+        /**
+         * The league's own name for it (Masters Tournament); null when screens show the word for its kind.
+         */
+        name: string | null;
+        /**
+         * The normalized names that already place a tournament on it, in order.
+         */
+        patterns: Array<string>;
+    }>;
+};
+
+/**
+ * Adds a SLOT_NAME_UNMATCHED finding's tournament name as a pattern of a slot definition, which resolves it.
+ */
+export type LinkProviderSyncFindingSlotRequest = {
+    /**
+     * One of the slot definitions listProviderSyncFindingSlotChoices offers.
+     */
+    slotDefinitionId: string;
+};
+
+/**
+ * Every finding kept, most recently seen first. Nothing pages it: a resolved finding is deleted 90 days after it was resolved, and open and waived ones are kept.
+ */
+export type ProviderSyncFindingListResponse = {
+    findings: Array<{
+        id: string;
+        /**
+         * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
+         */
+        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED';
+        /**
+         * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
+         */
+        severity: 'ERROR' | 'WARNING' | 'INFO';
+        /**
+         * OPEN until it is RESOLVED (an admin fixed it; a missing webhook secret also resolves once it is set) or WAIVED (an admin accepted it, with a note). A waived finding stays waived when the sync sees it again; a resolved one opens again.
+         */
+        status: 'OPEN' | 'RESOLVED' | 'WAIVED';
+        /**
+         * The sport league it is about: every finding has one.
+         */
+        sportLeague: {
+            id: string;
+            name: string;
+            sport: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
+            /**
+             * The URL segment of its sport: what a link to one of its events names the sport by.
+             */
+            sportUrlSegment: string;
+        };
+        /**
+         * The event it is about; null when its kind names none.
+         */
+        sportEvent: {
+            id: string;
+            name: string;
+        } | null;
+        /**
+         * The Provider it is about; null when its kind names none.
+         */
+        provider: {
+            id: string;
+            name: string;
+        } | null;
+        /**
+         * What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none. Never one of our own ids: those are `participant` and `seasonSlot`.
+         */
+        providerValue: string | null;
+        /**
+         * The feed's own name for that value, when it sent one.
+         */
+        providerValueName: string | null;
+        /**
+         * The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`.
+         */
+        providerSeasonPlace: {
+            /**
+             * The part of its season the feed put the games in.
+             */
+            seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+            /**
+             * The feed's own week or round within that season type; null where it places the games by season type alone (a play-in).
+             */
+            place: number | null;
+        } | null;
+        /**
+         * The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.
+         */
+        syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES' | null;
+        /**
+         * Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING or ROSTER_TEAM_NOT_IN_SEASON finding; null for every other kind.
+         */
+        participant: {
+            id: string;
+            name: string;
+        } | null;
+        /**
+         * Our own Season slot it is about, for a kind that names one: a slot or its games changed after it completed, a result or a box score changed after settlement (the slot a Re-settle settles again), or a tiebreaker game replaced; null for every other kind.
+         */
+        seasonSlot: {
+            id: string;
+            /**
+             * The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.
+             */
+            name: string | null;
+            /**
+             * What kind of slot it is, for the word a screen shows when it has no name.
+             */
+            slotKind: 'WEEK' | 'PLAY_IN' | 'ROUND_OF_64' | 'ROUND_OF_32' | 'ROUND_OF_16' | 'QUARTERFINAL' | 'SEMIFINAL' | 'THIRD_PLACE' | 'FINAL' | 'TOURNAMENT';
+            /**
+             * For a WEEK slot, its week; null otherwise.
+             */
+            weekNumber: number | null;
+        } | null;
+        /**
+         * Our own cup it is about: a crowned cup whose contest a Re-settle corrected, or a cup waiting on a contest that never went final; null for every other kind.
+         */
+        cup: {
+            id: string;
+            /**
+             * The name of the league whose cup it is.
+             */
+            leagueName: string;
+            /**
+             * The championship year of the cup's Season.
+             */
+            championshipYear: number;
+            /**
+             * Which name the cup goes by, as the cup screens word it.
+             */
+            nameKind: 'SEASON' | 'CLUTCH' | 'MARGIN' | 'MAJORS' | 'GRAND_SLAM' | 'NAMED';
+            /**
+             * A NAMED cup's own name; null for every other name kind.
+             */
+            properName: string | null;
+        } | null;
+        /**
+         * Why it was waived; set only while WAIVED.
+         */
+        waiveNote: string | null;
+        /**
+         * When the sync first raised it.
+         */
+        firstSeenAt: string;
+        /**
+         * When the sync last raised it.
+         */
+        lastSeenAt: string;
+        /**
+         * How many sync passes have raised it.
+         */
+        seenCount: number;
+        /**
+         * When its status was last set.
+         */
+        statusChangedAt: string;
+        /**
+         * The root admin who last set its status; null when the sync did, or that account was deleted.
+         */
+        statusChangedBy: {
+            id: string;
+            /**
+             * Their name, for display.
+             */
+            displayName: string;
+        } | null;
+        /**
+         * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
+         */
+        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+    }>;
+};
+
+/**
+ * One sync finding.
+ */
+export type ProviderSyncFindingResponse = {
+    /**
+     * One sync finding: a problem the sync found, one per kind and subject.
+     */
+    finding: {
+        id: string;
+        /**
+         * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
+         */
+        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED';
+        /**
+         * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
+         */
+        severity: 'ERROR' | 'WARNING' | 'INFO';
+        /**
+         * OPEN until it is RESOLVED (an admin fixed it; a missing webhook secret also resolves once it is set) or WAIVED (an admin accepted it, with a note). A waived finding stays waived when the sync sees it again; a resolved one opens again.
+         */
+        status: 'OPEN' | 'RESOLVED' | 'WAIVED';
+        /**
+         * The sport league it is about: every finding has one.
+         */
+        sportLeague: {
+            id: string;
+            name: string;
+            sport: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
+            /**
+             * The URL segment of its sport: what a link to one of its events names the sport by.
+             */
+            sportUrlSegment: string;
+        };
+        /**
+         * The event it is about; null when its kind names none.
+         */
+        sportEvent: {
+            id: string;
+            name: string;
+        } | null;
+        /**
+         * The Provider it is about; null when its kind names none.
+         */
+        provider: {
+            id: string;
+            name: string;
+        } | null;
+        /**
+         * What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none. Never one of our own ids: those are `participant` and `seasonSlot`.
+         */
+        providerValue: string | null;
+        /**
+         * The feed's own name for that value, when it sent one.
+         */
+        providerValueName: string | null;
+        /**
+         * The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`.
+         */
+        providerSeasonPlace: {
+            /**
+             * The part of its season the feed put the games in.
+             */
+            seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+            /**
+             * The feed's own week or round within that season type; null where it places the games by season type alone (a play-in).
+             */
+            place: number | null;
+        } | null;
+        /**
+         * The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.
+         */
+        syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES' | null;
+        /**
+         * Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING or ROSTER_TEAM_NOT_IN_SEASON finding; null for every other kind.
+         */
+        participant: {
+            id: string;
+            name: string;
+        } | null;
+        /**
+         * Our own Season slot it is about, for a kind that names one: a slot or its games changed after it completed, a result or a box score changed after settlement (the slot a Re-settle settles again), or a tiebreaker game replaced; null for every other kind.
+         */
+        seasonSlot: {
+            id: string;
+            /**
+             * The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.
+             */
+            name: string | null;
+            /**
+             * What kind of slot it is, for the word a screen shows when it has no name.
+             */
+            slotKind: 'WEEK' | 'PLAY_IN' | 'ROUND_OF_64' | 'ROUND_OF_32' | 'ROUND_OF_16' | 'QUARTERFINAL' | 'SEMIFINAL' | 'THIRD_PLACE' | 'FINAL' | 'TOURNAMENT';
+            /**
+             * For a WEEK slot, its week; null otherwise.
+             */
+            weekNumber: number | null;
+        } | null;
+        /**
+         * Our own cup it is about: a crowned cup whose contest a Re-settle corrected, or a cup waiting on a contest that never went final; null for every other kind.
+         */
+        cup: {
+            id: string;
+            /**
+             * The name of the league whose cup it is.
+             */
+            leagueName: string;
+            /**
+             * The championship year of the cup's Season.
+             */
+            championshipYear: number;
+            /**
+             * Which name the cup goes by, as the cup screens word it.
+             */
+            nameKind: 'SEASON' | 'CLUTCH' | 'MARGIN' | 'MAJORS' | 'GRAND_SLAM' | 'NAMED';
+            /**
+             * A NAMED cup's own name; null for every other name kind.
+             */
+            properName: string | null;
+        } | null;
+        /**
+         * Why it was waived; set only while WAIVED.
+         */
+        waiveNote: string | null;
+        /**
+         * When the sync first raised it.
+         */
+        firstSeenAt: string;
+        /**
+         * When the sync last raised it.
+         */
+        lastSeenAt: string;
+        /**
+         * How many sync passes have raised it.
+         */
+        seenCount: number;
+        /**
+         * When its status was last set.
+         */
+        statusChangedAt: string;
+        /**
+         * The root admin who last set its status; null when the sync did, or that account was deleted.
+         */
+        statusChangedBy: {
+            id: string;
+            /**
+             * Their name, for display.
+             */
+            displayName: string;
+        } | null;
+        /**
+         * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
+         */
+        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+    };
+};
+
+/**
+ * A root admin resolving, waiving or reopening a finding.
+ */
+export type ChangeProviderSyncFindingStatusRequest = {
+    /**
+     * One of the finding's offered actions: RESOLVE, WAIVE or REOPEN.
+     */
+    action: 'RESOLVE' | 'WAIVE' | 'REOPEN';
+    /**
+     * Why it is waived: required, and not blank, for WAIVE; ignored otherwise.
+     */
+    waiveNote?: string;
+};
+
+/**
+ * Maps an UNMAPPED_PARTICIPANT finding's feed id to a participant, which resolves it.
+ */
+export type MapProviderSyncFindingParticipantRequest = {
+    /**
+     * A participant of the finding's sport league.
+     */
+    participantId: string;
+};
+
+/**
  * One team of a feed game.
  */
 export type SeasonSlotGameTeamDto = {
@@ -30352,6 +30925,156 @@ export type SeasonSlotGamesDto = {
          */
         proposed: boolean;
     }>;
+    /**
+     * The open sync findings these games settle (#2375), as the Findings list has them, most recently seen first: the Season's GAMES_UNPLACED (feed games no slot holds yet) and a GAME_PLACEMENT_CONFLICT on any game listed here (a confirmed game a seat would also take). Empty for a slot that is not confirmable.
+     */
+    findings: Array<{
+        id: string;
+        /**
+         * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
+         */
+        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED';
+        /**
+         * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
+         */
+        severity: 'ERROR' | 'WARNING' | 'INFO';
+        /**
+         * OPEN until it is RESOLVED (an admin fixed it; a missing webhook secret also resolves once it is set) or WAIVED (an admin accepted it, with a note). A waived finding stays waived when the sync sees it again; a resolved one opens again.
+         */
+        status: 'OPEN' | 'RESOLVED' | 'WAIVED';
+        /**
+         * The sport league it is about: every finding has one.
+         */
+        sportLeague: {
+            id: string;
+            name: string;
+            sport: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
+            /**
+             * The URL segment of its sport: what a link to one of its events names the sport by.
+             */
+            sportUrlSegment: string;
+        };
+        /**
+         * The event it is about; null when its kind names none.
+         */
+        sportEvent: {
+            id: string;
+            name: string;
+        } | null;
+        /**
+         * The Provider it is about; null when its kind names none.
+         */
+        provider: {
+            id: string;
+            name: string;
+        } | null;
+        /**
+         * What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none. Never one of our own ids: those are `participant` and `seasonSlot`.
+         */
+        providerValue: string | null;
+        /**
+         * The feed's own name for that value, when it sent one.
+         */
+        providerValueName: string | null;
+        /**
+         * The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`.
+         */
+        providerSeasonPlace: {
+            /**
+             * The part of its season the feed put the games in.
+             */
+            seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+            /**
+             * The feed's own week or round within that season type; null where it places the games by season type alone (a play-in).
+             */
+            place: number | null;
+        } | null;
+        /**
+         * The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.
+         */
+        syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES' | null;
+        /**
+         * Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING or ROSTER_TEAM_NOT_IN_SEASON finding; null for every other kind.
+         */
+        participant: {
+            id: string;
+            name: string;
+        } | null;
+        /**
+         * Our own Season slot it is about, for a kind that names one: a slot or its games changed after it completed, a result or a box score changed after settlement (the slot a Re-settle settles again), or a tiebreaker game replaced; null for every other kind.
+         */
+        seasonSlot: {
+            id: string;
+            /**
+             * The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.
+             */
+            name: string | null;
+            /**
+             * What kind of slot it is, for the word a screen shows when it has no name.
+             */
+            slotKind: 'WEEK' | 'PLAY_IN' | 'ROUND_OF_64' | 'ROUND_OF_32' | 'ROUND_OF_16' | 'QUARTERFINAL' | 'SEMIFINAL' | 'THIRD_PLACE' | 'FINAL' | 'TOURNAMENT';
+            /**
+             * For a WEEK slot, its week; null otherwise.
+             */
+            weekNumber: number | null;
+        } | null;
+        /**
+         * Our own cup it is about: a crowned cup whose contest a Re-settle corrected, or a cup waiting on a contest that never went final; null for every other kind.
+         */
+        cup: {
+            id: string;
+            /**
+             * The name of the league whose cup it is.
+             */
+            leagueName: string;
+            /**
+             * The championship year of the cup's Season.
+             */
+            championshipYear: number;
+            /**
+             * Which name the cup goes by, as the cup screens word it.
+             */
+            nameKind: 'SEASON' | 'CLUTCH' | 'MARGIN' | 'MAJORS' | 'GRAND_SLAM' | 'NAMED';
+            /**
+             * A NAMED cup's own name; null for every other name kind.
+             */
+            properName: string | null;
+        } | null;
+        /**
+         * Why it was waived; set only while WAIVED.
+         */
+        waiveNote: string | null;
+        /**
+         * When the sync first raised it.
+         */
+        firstSeenAt: string;
+        /**
+         * When the sync last raised it.
+         */
+        lastSeenAt: string;
+        /**
+         * How many sync passes have raised it.
+         */
+        seenCount: number;
+        /**
+         * When its status was last set.
+         */
+        statusChangedAt: string;
+        /**
+         * The root admin who last set its status; null when the sync did, or that account was deleted.
+         */
+        statusChangedBy: {
+            id: string;
+            /**
+             * Their name, for display.
+             */
+            displayName: string;
+        } | null;
+        /**
+         * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
+         */
+        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+    }>;
 };
 
 export type SeasonSlotGamesResponse = {
@@ -30412,6 +31135,156 @@ export type SeasonSlotGamesResponse = {
              * Whether the slot's window holds its start: a proposal only, which places nothing.
              */
             proposed: boolean;
+        }>;
+        /**
+         * The open sync findings these games settle (#2375), as the Findings list has them, most recently seen first: the Season's GAMES_UNPLACED (feed games no slot holds yet) and a GAME_PLACEMENT_CONFLICT on any game listed here (a confirmed game a seat would also take). Empty for a slot that is not confirmable.
+         */
+        findings: Array<{
+            id: string;
+            /**
+             * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
+             */
+            kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED';
+            /**
+             * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
+             */
+            severity: 'ERROR' | 'WARNING' | 'INFO';
+            /**
+             * OPEN until it is RESOLVED (an admin fixed it; a missing webhook secret also resolves once it is set) or WAIVED (an admin accepted it, with a note). A waived finding stays waived when the sync sees it again; a resolved one opens again.
+             */
+            status: 'OPEN' | 'RESOLVED' | 'WAIVED';
+            /**
+             * The sport league it is about: every finding has one.
+             */
+            sportLeague: {
+                id: string;
+                name: string;
+                sport: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
+                /**
+                 * The URL segment of its sport: what a link to one of its events names the sport by.
+                 */
+                sportUrlSegment: string;
+            };
+            /**
+             * The event it is about; null when its kind names none.
+             */
+            sportEvent: {
+                id: string;
+                name: string;
+            } | null;
+            /**
+             * The Provider it is about; null when its kind names none.
+             */
+            provider: {
+                id: string;
+                name: string;
+            } | null;
+            /**
+             * What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none. Never one of our own ids: those are `participant` and `seasonSlot`.
+             */
+            providerValue: string | null;
+            /**
+             * The feed's own name for that value, when it sent one.
+             */
+            providerValueName: string | null;
+            /**
+             * The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`.
+             */
+            providerSeasonPlace: {
+                /**
+                 * The part of its season the feed put the games in.
+                 */
+                seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+                /**
+                 * The feed's own week or round within that season type; null where it places the games by season type alone (a play-in).
+                 */
+                place: number | null;
+            } | null;
+            /**
+             * The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.
+             */
+            syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES' | null;
+            /**
+             * Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING or ROSTER_TEAM_NOT_IN_SEASON finding; null for every other kind.
+             */
+            participant: {
+                id: string;
+                name: string;
+            } | null;
+            /**
+             * Our own Season slot it is about, for a kind that names one: a slot or its games changed after it completed, a result or a box score changed after settlement (the slot a Re-settle settles again), or a tiebreaker game replaced; null for every other kind.
+             */
+            seasonSlot: {
+                id: string;
+                /**
+                 * The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.
+                 */
+                name: string | null;
+                /**
+                 * What kind of slot it is, for the word a screen shows when it has no name.
+                 */
+                slotKind: 'WEEK' | 'PLAY_IN' | 'ROUND_OF_64' | 'ROUND_OF_32' | 'ROUND_OF_16' | 'QUARTERFINAL' | 'SEMIFINAL' | 'THIRD_PLACE' | 'FINAL' | 'TOURNAMENT';
+                /**
+                 * For a WEEK slot, its week; null otherwise.
+                 */
+                weekNumber: number | null;
+            } | null;
+            /**
+             * Our own cup it is about: a crowned cup whose contest a Re-settle corrected, or a cup waiting on a contest that never went final; null for every other kind.
+             */
+            cup: {
+                id: string;
+                /**
+                 * The name of the league whose cup it is.
+                 */
+                leagueName: string;
+                /**
+                 * The championship year of the cup's Season.
+                 */
+                championshipYear: number;
+                /**
+                 * Which name the cup goes by, as the cup screens word it.
+                 */
+                nameKind: 'SEASON' | 'CLUTCH' | 'MARGIN' | 'MAJORS' | 'GRAND_SLAM' | 'NAMED';
+                /**
+                 * A NAMED cup's own name; null for every other name kind.
+                 */
+                properName: string | null;
+            } | null;
+            /**
+             * Why it was waived; set only while WAIVED.
+             */
+            waiveNote: string | null;
+            /**
+             * When the sync first raised it.
+             */
+            firstSeenAt: string;
+            /**
+             * When the sync last raised it.
+             */
+            lastSeenAt: string;
+            /**
+             * How many sync passes have raised it.
+             */
+            seenCount: number;
+            /**
+             * When its status was last set.
+             */
+            statusChangedAt: string;
+            /**
+             * The root admin who last set its status; null when the sync did, or that account was deleted.
+             */
+            statusChangedBy: {
+                id: string;
+                /**
+                 * Their name, for display.
+                 */
+                displayName: string;
+            } | null;
+            /**
+             * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
+             */
+            actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
         }>;
     };
 };
@@ -31037,19 +31910,19 @@ export type ClaimSquaresBoxRequest = {
  */
 export type ListCupsQuery = {
     /**
-     * The season whose cups to list, such as 2026.
+     * The championship year whose cups to list, such as 2026: the year a season's title is won, which for a season spanning two years is the later one.
      */
-    seasonYear: number;
+    championshipYear: number;
 };
 
 /**
- * The seasons in which a league has cups.
+ * The championship years in which a league has cups.
  */
 export type CupSeasonListResponse = {
     /**
-     * Seasons with a cup to show, newest first; empty before the league has a contest.
+     * Championship years with a cup to show, newest first; empty before the league has a contest.
      */
-    seasonYears: Array<number>;
+    championshipYears: Array<number>;
 };
 
 /**
@@ -31157,7 +32030,7 @@ export type CupContestRowDto = {
 export type CupDto = {
     id: string;
     leagueId: string;
-    seasonYear: number;
+    championshipYear: number;
     sportLeagueId: string;
     /**
      * The sports league, such as "PGA TOUR".
@@ -31308,7 +32181,7 @@ export type CupListResponse = {
     cups: Array<{
         id: string;
         leagueId: string;
-        seasonYear: number;
+        championshipYear: number;
         sportLeagueId: string;
         /**
          * The sports league, such as "PGA TOUR".
@@ -31460,7 +32333,7 @@ export type CupResponse = {
     cup: {
         id: string;
         leagueId: string;
-        seasonYear: number;
+        championshipYear: number;
         sportLeagueId: string;
         /**
          * The sports league, such as "PGA TOUR".
@@ -38540,559 +39413,6 @@ export type ActivityJobResponse = {
 };
 
 /**
- * One sync finding: a problem the sync found, one per kind and subject.
- */
-export type ProviderSyncFindingDto = {
-    id: string;
-    /**
-     * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
-     */
-    kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED';
-    /**
-     * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
-     */
-    severity: 'ERROR' | 'WARNING' | 'INFO';
-    /**
-     * OPEN until it is RESOLVED (an admin fixed it; a missing webhook secret also resolves once it is set) or WAIVED (an admin accepted it, with a note). A waived finding stays waived when the sync sees it again; a resolved one opens again.
-     */
-    status: 'OPEN' | 'RESOLVED' | 'WAIVED';
-    /**
-     * The sport league it is about: every finding has one.
-     */
-    sportLeague: {
-        id: string;
-        name: string;
-        sport: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
-        /**
-         * The URL segment of its sport: what a link to one of its events names the sport by.
-         */
-        sportUrlSegment: string;
-    };
-    /**
-     * The event it is about; null when its kind names none.
-     */
-    sportEvent: {
-        id: string;
-        name: string;
-    } | null;
-    /**
-     * The Provider it is about; null when its kind names none.
-     */
-    provider: {
-        id: string;
-        name: string;
-    } | null;
-    /**
-     * What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none. Never one of our own ids: those are `participant` and `seasonSlot`.
-     */
-    providerValue: string | null;
-    /**
-     * The feed's own name for that value, when it sent one.
-     */
-    providerValueName: string | null;
-    /**
-     * The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`.
-     */
-    providerSeasonPlace: {
-        /**
-         * The part of its season the feed put the games in.
-         */
-        seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
-        /**
-         * The feed's own week or round within that season type; null where it places the games by season type alone (a play-in).
-         */
-        place: number | null;
-    } | null;
-    /**
-     * The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.
-     */
-    syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES' | null;
-    /**
-     * Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING or ROSTER_TEAM_NOT_IN_SEASON finding; null for every other kind.
-     */
-    participant: {
-        id: string;
-        name: string;
-    } | null;
-    /**
-     * Our own Season slot it is about, for a kind that names one: a slot or its games changed after it completed, a result or a box score changed after settlement (the slot a Re-settle settles again), or a tiebreaker game replaced; null for every other kind.
-     */
-    seasonSlot: {
-        id: string;
-        /**
-         * The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.
-         */
-        name: string | null;
-        /**
-         * What kind of slot it is, for the word a screen shows when it has no name.
-         */
-        slotKind: 'WEEK' | 'PLAY_IN' | 'ROUND_OF_64' | 'ROUND_OF_32' | 'ROUND_OF_16' | 'QUARTERFINAL' | 'SEMIFINAL' | 'THIRD_PLACE' | 'FINAL' | 'TOURNAMENT';
-        /**
-         * For a WEEK slot, its week; null otherwise.
-         */
-        weekNumber: number | null;
-    } | null;
-    /**
-     * Our own cup it is about: a crowned cup whose contest a Re-settle corrected, or a cup waiting on a contest that never went final; null for every other kind.
-     */
-    cup: {
-        id: string;
-        /**
-         * The name of the league whose cup it is.
-         */
-        leagueName: string;
-        /**
-         * The championship year of the cup's Season.
-         */
-        seasonYear: number;
-        /**
-         * Which name the cup goes by, as the cup screens word it.
-         */
-        nameKind: 'SEASON' | 'CLUTCH' | 'MARGIN' | 'MAJORS' | 'GRAND_SLAM' | 'NAMED';
-        /**
-         * A NAMED cup's own name; null for every other name kind.
-         */
-        properName: string | null;
-    } | null;
-    /**
-     * Why it was waived; set only while WAIVED.
-     */
-    waiveNote: string | null;
-    /**
-     * When the sync first raised it.
-     */
-    firstSeenAt: string;
-    /**
-     * When the sync last raised it.
-     */
-    lastSeenAt: string;
-    /**
-     * How many sync passes have raised it.
-     */
-    seenCount: number;
-    /**
-     * When its status was last set.
-     */
-    statusChangedAt: string;
-    /**
-     * The root admin who last set its status; null when the sync did, or that account was deleted.
-     */
-    statusChangedBy: {
-        id: string;
-        /**
-         * Their name, for display.
-         */
-        displayName: string;
-    } | null;
-    /**
-     * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
-     */
-    actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
-};
-
-/**
- * A slot definition a SLOT_NAME_UNMATCHED finding's tournament can be linked to.
- */
-export type ProviderSyncFindingSlotChoiceDto = {
-    /**
-     * The slot definition (SportLeagueSlotDefinitionDto.id).
-     */
-    slotDefinitionId: string;
-    /**
-     * Its key in the sport league, such as MASTERS.
-     */
-    key: string;
-    slotKind: 'WEEK' | 'PLAY_IN' | 'ROUND_OF_64' | 'ROUND_OF_32' | 'ROUND_OF_16' | 'QUARTERFINAL' | 'SEMIFINAL' | 'THIRD_PLACE' | 'FINAL' | 'TOURNAMENT';
-    /**
-     * The week's number in its phase; set only on a WEEK slot.
-     */
-    weekNumber: number | null;
-    /**
-     * The league's own name for it (Masters Tournament); null when screens show the word for its kind.
-     */
-    name: string | null;
-    /**
-     * The normalized names that already place a tournament on it, in order.
-     */
-    patterns: Array<string>;
-};
-
-/**
- * The slots "link to existing" offers.
- */
-export type ProviderSyncFindingSlotChoiceListResponse = {
-    /**
-     * Every slot definition the finding's sport league matches tournaments to by name through its mapping to the finding's Provider, by key. Never paged.
-     */
-    slots: Array<{
-        /**
-         * The slot definition (SportLeagueSlotDefinitionDto.id).
-         */
-        slotDefinitionId: string;
-        /**
-         * Its key in the sport league, such as MASTERS.
-         */
-        key: string;
-        slotKind: 'WEEK' | 'PLAY_IN' | 'ROUND_OF_64' | 'ROUND_OF_32' | 'ROUND_OF_16' | 'QUARTERFINAL' | 'SEMIFINAL' | 'THIRD_PLACE' | 'FINAL' | 'TOURNAMENT';
-        /**
-         * The week's number in its phase; set only on a WEEK slot.
-         */
-        weekNumber: number | null;
-        /**
-         * The league's own name for it (Masters Tournament); null when screens show the word for its kind.
-         */
-        name: string | null;
-        /**
-         * The normalized names that already place a tournament on it, in order.
-         */
-        patterns: Array<string>;
-    }>;
-};
-
-/**
- * Adds a SLOT_NAME_UNMATCHED finding's tournament name as a pattern of a slot definition, which resolves it.
- */
-export type LinkProviderSyncFindingSlotRequest = {
-    /**
-     * One of the slot definitions listProviderSyncFindingSlotChoices offers.
-     */
-    slotDefinitionId: string;
-};
-
-/**
- * Every finding kept, most recently seen first. Nothing pages it: a resolved finding is deleted 90 days after it was resolved, and open and waived ones are kept.
- */
-export type ProviderSyncFindingListResponse = {
-    findings: Array<{
-        id: string;
-        /**
-         * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
-         */
-        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED';
-        /**
-         * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
-         */
-        severity: 'ERROR' | 'WARNING' | 'INFO';
-        /**
-         * OPEN until it is RESOLVED (an admin fixed it; a missing webhook secret also resolves once it is set) or WAIVED (an admin accepted it, with a note). A waived finding stays waived when the sync sees it again; a resolved one opens again.
-         */
-        status: 'OPEN' | 'RESOLVED' | 'WAIVED';
-        /**
-         * The sport league it is about: every finding has one.
-         */
-        sportLeague: {
-            id: string;
-            name: string;
-            sport: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
-            /**
-             * The URL segment of its sport: what a link to one of its events names the sport by.
-             */
-            sportUrlSegment: string;
-        };
-        /**
-         * The event it is about; null when its kind names none.
-         */
-        sportEvent: {
-            id: string;
-            name: string;
-        } | null;
-        /**
-         * The Provider it is about; null when its kind names none.
-         */
-        provider: {
-            id: string;
-            name: string;
-        } | null;
-        /**
-         * What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none. Never one of our own ids: those are `participant` and `seasonSlot`.
-         */
-        providerValue: string | null;
-        /**
-         * The feed's own name for that value, when it sent one.
-         */
-        providerValueName: string | null;
-        /**
-         * The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`.
-         */
-        providerSeasonPlace: {
-            /**
-             * The part of its season the feed put the games in.
-             */
-            seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
-            /**
-             * The feed's own week or round within that season type; null where it places the games by season type alone (a play-in).
-             */
-            place: number | null;
-        } | null;
-        /**
-         * The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.
-         */
-        syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES' | null;
-        /**
-         * Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING or ROSTER_TEAM_NOT_IN_SEASON finding; null for every other kind.
-         */
-        participant: {
-            id: string;
-            name: string;
-        } | null;
-        /**
-         * Our own Season slot it is about, for a kind that names one: a slot or its games changed after it completed, a result or a box score changed after settlement (the slot a Re-settle settles again), or a tiebreaker game replaced; null for every other kind.
-         */
-        seasonSlot: {
-            id: string;
-            /**
-             * The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.
-             */
-            name: string | null;
-            /**
-             * What kind of slot it is, for the word a screen shows when it has no name.
-             */
-            slotKind: 'WEEK' | 'PLAY_IN' | 'ROUND_OF_64' | 'ROUND_OF_32' | 'ROUND_OF_16' | 'QUARTERFINAL' | 'SEMIFINAL' | 'THIRD_PLACE' | 'FINAL' | 'TOURNAMENT';
-            /**
-             * For a WEEK slot, its week; null otherwise.
-             */
-            weekNumber: number | null;
-        } | null;
-        /**
-         * Our own cup it is about: a crowned cup whose contest a Re-settle corrected, or a cup waiting on a contest that never went final; null for every other kind.
-         */
-        cup: {
-            id: string;
-            /**
-             * The name of the league whose cup it is.
-             */
-            leagueName: string;
-            /**
-             * The championship year of the cup's Season.
-             */
-            seasonYear: number;
-            /**
-             * Which name the cup goes by, as the cup screens word it.
-             */
-            nameKind: 'SEASON' | 'CLUTCH' | 'MARGIN' | 'MAJORS' | 'GRAND_SLAM' | 'NAMED';
-            /**
-             * A NAMED cup's own name; null for every other name kind.
-             */
-            properName: string | null;
-        } | null;
-        /**
-         * Why it was waived; set only while WAIVED.
-         */
-        waiveNote: string | null;
-        /**
-         * When the sync first raised it.
-         */
-        firstSeenAt: string;
-        /**
-         * When the sync last raised it.
-         */
-        lastSeenAt: string;
-        /**
-         * How many sync passes have raised it.
-         */
-        seenCount: number;
-        /**
-         * When its status was last set.
-         */
-        statusChangedAt: string;
-        /**
-         * The root admin who last set its status; null when the sync did, or that account was deleted.
-         */
-        statusChangedBy: {
-            id: string;
-            /**
-             * Their name, for display.
-             */
-            displayName: string;
-        } | null;
-        /**
-         * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
-         */
-        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
-    }>;
-};
-
-/**
- * One sync finding.
- */
-export type ProviderSyncFindingResponse = {
-    /**
-     * One sync finding: a problem the sync found, one per kind and subject.
-     */
-    finding: {
-        id: string;
-        /**
-         * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
-         */
-        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED';
-        /**
-         * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
-         */
-        severity: 'ERROR' | 'WARNING' | 'INFO';
-        /**
-         * OPEN until it is RESOLVED (an admin fixed it; a missing webhook secret also resolves once it is set) or WAIVED (an admin accepted it, with a note). A waived finding stays waived when the sync sees it again; a resolved one opens again.
-         */
-        status: 'OPEN' | 'RESOLVED' | 'WAIVED';
-        /**
-         * The sport league it is about: every finding has one.
-         */
-        sportLeague: {
-            id: string;
-            name: string;
-            sport: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
-            /**
-             * The URL segment of its sport: what a link to one of its events names the sport by.
-             */
-            sportUrlSegment: string;
-        };
-        /**
-         * The event it is about; null when its kind names none.
-         */
-        sportEvent: {
-            id: string;
-            name: string;
-        } | null;
-        /**
-         * The Provider it is about; null when its kind names none.
-         */
-        provider: {
-            id: string;
-            name: string;
-        } | null;
-        /**
-         * What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none. Never one of our own ids: those are `participant` and `seasonSlot`.
-         */
-        providerValue: string | null;
-        /**
-         * The feed's own name for that value, when it sent one.
-         */
-        providerValueName: string | null;
-        /**
-         * The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`.
-         */
-        providerSeasonPlace: {
-            /**
-             * The part of its season the feed put the games in.
-             */
-            seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
-            /**
-             * The feed's own week or round within that season type; null where it places the games by season type alone (a play-in).
-             */
-            place: number | null;
-        } | null;
-        /**
-         * The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.
-         */
-        syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES' | null;
-        /**
-         * Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING or ROSTER_TEAM_NOT_IN_SEASON finding; null for every other kind.
-         */
-        participant: {
-            id: string;
-            name: string;
-        } | null;
-        /**
-         * Our own Season slot it is about, for a kind that names one: a slot or its games changed after it completed, a result or a box score changed after settlement (the slot a Re-settle settles again), or a tiebreaker game replaced; null for every other kind.
-         */
-        seasonSlot: {
-            id: string;
-            /**
-             * The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.
-             */
-            name: string | null;
-            /**
-             * What kind of slot it is, for the word a screen shows when it has no name.
-             */
-            slotKind: 'WEEK' | 'PLAY_IN' | 'ROUND_OF_64' | 'ROUND_OF_32' | 'ROUND_OF_16' | 'QUARTERFINAL' | 'SEMIFINAL' | 'THIRD_PLACE' | 'FINAL' | 'TOURNAMENT';
-            /**
-             * For a WEEK slot, its week; null otherwise.
-             */
-            weekNumber: number | null;
-        } | null;
-        /**
-         * Our own cup it is about: a crowned cup whose contest a Re-settle corrected, or a cup waiting on a contest that never went final; null for every other kind.
-         */
-        cup: {
-            id: string;
-            /**
-             * The name of the league whose cup it is.
-             */
-            leagueName: string;
-            /**
-             * The championship year of the cup's Season.
-             */
-            seasonYear: number;
-            /**
-             * Which name the cup goes by, as the cup screens word it.
-             */
-            nameKind: 'SEASON' | 'CLUTCH' | 'MARGIN' | 'MAJORS' | 'GRAND_SLAM' | 'NAMED';
-            /**
-             * A NAMED cup's own name; null for every other name kind.
-             */
-            properName: string | null;
-        } | null;
-        /**
-         * Why it was waived; set only while WAIVED.
-         */
-        waiveNote: string | null;
-        /**
-         * When the sync first raised it.
-         */
-        firstSeenAt: string;
-        /**
-         * When the sync last raised it.
-         */
-        lastSeenAt: string;
-        /**
-         * How many sync passes have raised it.
-         */
-        seenCount: number;
-        /**
-         * When its status was last set.
-         */
-        statusChangedAt: string;
-        /**
-         * The root admin who last set its status; null when the sync did, or that account was deleted.
-         */
-        statusChangedBy: {
-            id: string;
-            /**
-             * Their name, for display.
-             */
-            displayName: string;
-        } | null;
-        /**
-         * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
-         */
-        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
-    };
-};
-
-/**
- * A root admin resolving, waiving or reopening a finding.
- */
-export type ChangeProviderSyncFindingStatusRequest = {
-    /**
-     * One of the finding's offered actions: RESOLVE, WAIVE or REOPEN.
-     */
-    action: 'RESOLVE' | 'WAIVE' | 'REOPEN';
-    /**
-     * Why it is waived: required, and not blank, for WAIVE; ignored otherwise.
-     */
-    waiveNote?: string;
-};
-
-/**
- * Maps an UNMAPPED_PARTICIPANT finding's feed id to a participant, which resolves it.
- */
-export type MapProviderSyncFindingParticipantRequest = {
-    /**
-     * A participant of the finding's sport league.
-     */
-    participantId: string;
-};
-
-/**
  * One league on the root admin's Customers › Leagues grid.
  */
 export type CustomerLeagueDto = {
@@ -42792,9 +43112,9 @@ export type ListCupsData = {
     };
     query: {
         /**
-         * The season whose cups to list, such as 2026.
+         * The championship year whose cups to list, such as 2026: the year a season's title is won, which for a season spanning two years is the later one.
          */
-        seasonYear: number;
+        championshipYear: number;
     };
     url: '/api/v1/leagues/{id}/cups/';
 };
@@ -42849,7 +43169,7 @@ export type ListCupSeasonsError = ListCupSeasonsErrors[keyof ListCupSeasonsError
 
 export type ListCupSeasonsResponses = {
     /**
-     * The seasons in which a league has cups.
+     * The championship years in which a league has cups.
      */
     200: CupSeasonListResponse;
 };

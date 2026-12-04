@@ -5,11 +5,11 @@ import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 
 /** A league's sports league cups of one season, each with its standings and contests (#841). */
-export function useSeasonCupsQuery(leagueId: string, seasonYear: number) {
+export function useSeasonCupsQuery(leagueId: string, championshipYear: number) {
   return useQuery({
-    queryKey: QueryKeys.cups.bySeason(leagueId, seasonYear),
+    queryKey: QueryKeys.cups.bySeason(leagueId, championshipYear),
     queryFn: async (): Promise<CupDto[]> => {
-      const response = await listCups({ path: { id: leagueId }, query: { seasonYear } });
+      const response = await listCups({ path: { id: leagueId }, query: { championshipYear } });
 
       if (!response.data?.cups) {
         throwApiError(response.error, 'Cup list response is missing data.');
@@ -52,11 +52,11 @@ export function useCupSeasonsQuery(leagueId: string) {
     queryFn: async (): Promise<number[]> => {
       const response = await listCupSeasons({ path: { id: leagueId } });
 
-      if (!response.data?.seasonYears) {
+      if (!response.data?.championshipYears) {
         throwApiError(response.error, 'Cup seasons response is missing data.');
       }
 
-      return response.data.seasonYears;
+      return response.data.championshipYears;
     },
     enabled: Boolean(leagueId),
     retry: false,

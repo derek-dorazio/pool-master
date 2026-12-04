@@ -193,8 +193,8 @@ export const QueryKeys = {
   },
   cups: {
     all: ['poolmaster', 'cups'] as const,
-    bySeason: (leagueId: QueryKeyId, seasonYear: number) =>
-      ['poolmaster', 'cups', leagueId, seasonYear] as const,
+    bySeason: (leagueId: QueryKeyId, championshipYear: number) =>
+      ['poolmaster', 'cups', leagueId, championshipYear] as const,
     seasons: (leagueId: QueryKeyId) => ['poolmaster', 'cups', leagueId, 'seasons'] as const,
     /** One squad's points in a cup (#2036), by the cup's id. */
     squadPoints: (leagueId: QueryKeyId, cupId: QueryKeyId, squadId: QueryKeyId) =>
@@ -281,6 +281,8 @@ export const QueryKeys = {
       // A Season slot's bracket seats (#2053), set before or after its event exists.
       seasonSlotBracketSeats: (seasonSlotId: QueryKeyId) =>
         ['poolmaster', 'root-admin', 'manage-sport', 'season-slot', seasonSlotId, 'bracket-seats'] as const,
+      seasonSlotGames: (seasonSlotId: QueryKeyId) =>
+        ['poolmaster', 'root-admin', 'manage-sport', 'season-slot', seasonSlotId, 'games'] as const,
       field: (eventId: QueryKeyId) =>
         ['poolmaster', 'root-admin', 'manage-sport', 'event', eventId, 'field'] as const,
       // The field's player rows (#2025), under the event so any event write refreshes them, each

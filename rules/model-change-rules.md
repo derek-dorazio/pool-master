@@ -308,6 +308,8 @@ the cleanup isn't optional.
 ## Seed Data Rules
 
 - The only acceptable baseline seed target is the minimal bootstrap required to operate the system, currently the root admin user.
+- **Reference data is set by migration, not seed**, so every environment has the same rows: a sport league's definitions (phases, competitions, slot definitions, bracket seats, play-in links, seed groups, positions, conferences and divisions, with their provider mappings), each real Season (named and dated by the migration that adds it, never computed from a clock; a league with no Season to read raises `SEASON_MISSING`), platform profiles, `Provider` and `ProviderLeague` rows, contest templates and their slots, cup definitions and event pages (`domain-model-concepts.md` §2). A migration that seeds a row a later one depends on guards it with a `DO $$ … RAISE` check, so a missing row fails the migration instead of seeding nothing. Tests may read reference data; they create everything else.
+- **Test events live on labelled test slots of the current Season.** Test data is a few re-dated real events on Season slots with a test label (never a synced slot), written through the admin API or a migration (`architecture-rules.md` §6 *Manual-testing seed data goes through the admin API*); only test events take admin-written results, apart from the two real-event exceptions in `domain-model-conventions-rules.md` §17 *Real-world facts are fed or entered, never inferred*.
 - Integration, functional, and E2E tests must create and destroy the data they need rather than relying on ambient seeded contest/member/provider state.
 
 ---

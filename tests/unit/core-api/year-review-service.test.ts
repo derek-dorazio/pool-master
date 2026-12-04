@@ -74,7 +74,7 @@ function cup(sportLeagueName: string, status: CupStatus, squadCount: number): Cu
     cup: {
       id: `cup-${sportLeagueName}`,
       leagueId: 'league',
-      seasonYear: 2025,
+      championshipYear: 2025,
       sportLeagueId: `sl-${sportLeagueName}`,
       cupDefinitionId: seasonCupDefinition(`sl-${sportLeagueName}`).id,
       status,

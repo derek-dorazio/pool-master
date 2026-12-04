@@ -30,7 +30,7 @@ export function cupsModule(fastify: FastifyInstance, opts: YearGatedModuleOption
   // that is not there reads no year, and the handler answers 404.
   const withStandings = requirePlanFeatures(opts.planEntitlements, [PlanFeature.CUP_STANDINGS], {
     year: {
-      yearOf: async (request: FastifyRequest) => (await cups.findById((request.params as { cupId: string }).cupId))?.seasonYear,
+      yearOf: async (request: FastifyRequest) => (await cups.findById((request.params as { cupId: string }).cupId))?.championshipYear,
       closedYears: opts.closedYears,
     },
   });
@@ -52,7 +52,7 @@ export function cupsModule(fastify: FastifyInstance, opts: YearGatedModuleOption
       },
     },
     preHandler: [membersOnly, requirePlanFeatures(opts.planEntitlements, [PlanFeature.CUP_STANDINGS], {
-      year: { yearOf: (request) => (request.query as ListCupsQuery).seasonYear, closedYears: opts.closedYears },
+      year: { yearOf: (request) => (request.query as ListCupsQuery).championshipYear, closedYears: opts.closedYears },
     })],
     handler: handlers.listCups,
   });

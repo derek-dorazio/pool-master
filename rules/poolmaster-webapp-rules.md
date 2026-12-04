@@ -24,6 +24,11 @@ domain types, DTOs, mappers, route names, SDK calls — and never introduce "tea
 contract layer (`domain-model-conventions-rules.md` §12 *Squad, never team, in the contract
 layer*). `features/teams/` is the screen side and calls `*Squad*` SDK operations throughout.
 
+**Slot is never shown either.** A slot is the model's word for one position in a competition
+(`domain-model-concepts.md` §2 *The sport side: definitions*). On screen it is always what it
+is: "Week 14", "the Divisional round", "the semifinals", "the Masters", read from its kind's
+display string or its own proper name. No label, heading, button or email says "slot".
+
 **A sport's teams share the word.** A basketball or football participant (Duke, the Chiefs) is
 shown by its name; where copy needs a generic word for one, the sport vocabulary's word
 ("team") stays when the sentence can only mean a sport team — one picked, playing a game,

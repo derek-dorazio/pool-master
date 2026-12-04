@@ -39,7 +39,7 @@ export function buildCup(overrides: Partial<CupDto> = {}): CupDto {
   return {
     id: 'cup-pga',
     leagueId: 'league-1',
-    seasonYear: 2026,
+    championshipYear: 2026,
     sportLeagueId: 'sport-league-pga',
     sportLeagueName: 'PGA Tour',
     cupDefinitionId: 'cup-definition-pga-season',

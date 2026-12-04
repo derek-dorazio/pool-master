@@ -112,6 +112,16 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     return rows.map(toFinding);
   }
 
+  async findOpen(filters: readonly ProviderSyncFindingResolveFilter[]): Promise<ProviderSyncFinding[]> {
+    if (filters.length === 0) return [];
+    const rows = await this.prisma.providerSyncFinding.findMany({
+      where: { OR: filters.map(openWhere) },
+      include: FINDING_INCLUDE,
+      orderBy: [{ lastSeenAt: 'desc' }, { id: 'asc' }],
+    });
+    return rows.map(toFinding);
+  }
+
   async findById(id: string): Promise<ProviderSyncFinding | null> {
     const row = await this.prisma.providerSyncFinding.findUnique({ where: { id }, include: FINDING_INCLUDE });
     return row === null ? null : toFinding(row);
@@ -323,7 +333,7 @@ function toFinding(row: FindingRow): ProviderSyncFinding {
     cup: row.cup === null ? null : {
       id: row.cup.id,
       leagueName: row.cup.league.name,
-      seasonYear: row.cup.sportLeagueSeason.championshipYear,
+      championshipYear: row.cup.sportLeagueSeason.championshipYear,
       nameKind: row.cup.cupDefinition.nameKind,
       properName: row.cup.cupDefinition.properName,
     },

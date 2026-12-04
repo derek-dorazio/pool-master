@@ -101,7 +101,7 @@ export class CupCrowningService {
       this.deps.logger?.debug({ action: 'cup.crown.notDue', data: { cupId: cup.id } }, 'Cup not due to crown');
       return false;
     }
-    const followUps = await this.deps.domainEvents.collect({ type: DomainEventType.CUP_CROWNED, cupId: cup.id, leagueId: cup.leagueId, championshipYear: cup.seasonYear });
+    const followUps = await this.deps.domainEvents.collect({ type: DomainEventType.CUP_CROWNED, cupId: cup.id, leagueId: cup.leagueId, championshipYear: cup.championshipYear });
     const crowned = await this.deps.cups.crown(cup.id, { crownedAt: this.now(), ...crowning }, followUps.jobs);
     if (crowned === null) return false;
     followUps.queued();

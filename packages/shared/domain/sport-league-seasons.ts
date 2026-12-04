@@ -76,6 +76,11 @@ export interface SportLeagueSeasonCompetitionSlot extends SportLeagueSeasonSlot 
   sportEventId: string | null;
   /** Whether the league's selected provider places its games by date window (DATE_WINDOW). */
   placedByWindow: boolean;
+  /**
+   * Whether the league's selected provider places its games by confirmation (REST_OF_PHASE, #2349):
+   * a bowl or title-game slot, whose games a root admin confirms from the Season's feed (#2375).
+   */
+  placedByConfirmedGames: boolean;
   /** How many bracket seats it has this Season (#2053): a root admin sets them from the Structure tab. */
   bracketSeatCount: number;
 }

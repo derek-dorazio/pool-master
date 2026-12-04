@@ -101,6 +101,7 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
     escalateOpen: async (filter, severity) => { escalated.push({ filter, severity }); return 0; },
     waiveOpen: async (filter, change) => { waived.push({ filter, change }); return 0; },
     findAll: async () => rows,
+    findOpen: async () => rows.filter((row) => row.status === ProviderSyncFindingStatus.OPEN),
     findById: async (id) => rows.find((row) => row.id === id) ?? null,
     setStatus: async (id, change) => {
       const row = rows.find((candidate) => candidate.id === id);

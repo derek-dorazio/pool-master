@@ -37,15 +37,15 @@ async function seedLeague() {
   const squad = (name: string) => prisma.squad.create({ data: { leagueId: league.id, name: `${name} ${suffix}`, createdBy: commissioner.user.id } });
   const squads = { eagles: await squad('Eagles'), birdies: await squad('Birdies') };
 
-  /** A contest of `seasonYear` on a fresh edition of the fixture tour, or of `sportLeagueId` when given. */
+  /** A contest of `championshipYear` on a fresh edition of the fixture tour, or of `sportLeagueId` when given. */
   const contest = async (name: string, options: {
-    seasonYear?: number;
+    championshipYear?: number;
     status?: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
     startDate?: string;
     sportLeagueId?: string;
     places?: Array<[squadId: string, position: number | null]>;
   } = {}) => {
-    const edition = await freshEventEdition(prisma, { championshipYear: options.seasonYear ?? 2026, sportLeagueId: options.sportLeagueId });
+    const edition = await freshEventEdition(prisma, { championshipYear: options.championshipYear ?? 2026, sportLeagueId: options.sportLeagueId });
     const event = await prisma.sportEvent.create({
       data: {
         ...edition,
@@ -78,9 +78,9 @@ async function seedLeague() {
     const covered = await prisma.contestSeasonSlot.findFirstOrThrow({ where: { contestId: row.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
     return { contest: row, event, seasonSlotId: covered.sportLeagueSeasonCompetitionSlotId, sportLeagueId: options.sportLeagueId ?? edition.sportLeagueId };
   };
-  /** The league's Season Cup key of the sports league's `seasonYear`. */
-  const cupKey = async (sportLeagueId: string, seasonYear = 2026, leagueId = league.id) => ({
-    leagueId, seasonYear, sportLeagueId, cupDefinitionId: await ensureSeasonCupDefinition(sportLeagueId, prisma),
+  /** The league's Season Cup key of the sports league's `championshipYear`. */
+  const cupKey = async (sportLeagueId: string, championshipYear = 2026, leagueId = league.id) => ({
+    leagueId, championshipYear, sportLeagueId, cupDefinitionId: await ensureSeasonCupDefinition(sportLeagueId, prisma),
   });
   return { league, squads, contest, cupKey };
 }
@@ -111,7 +111,7 @@ describe('PrismaCupRepository (#841)', () => {
     ]);
     const firstRow = rows.find((row) => row.cupId === first.id);
     await expect(findings.findById(firstRow?.id ?? '')).resolves.toMatchObject({
-      cup: { id: first.id, leagueName: league.name, seasonYear: 2026, nameKind: CupName.SEASON, properName: null },
+      cup: { id: first.id, leagueName: league.name, championshipYear: 2026, nameKind: CupName.SEASON, properName: null },
     });
 
     const otherLeague = await prisma.sportLeague.findFirstOrThrow({ where: { id: { not: sportLeagueId } }, select: { id: true } });
@@ -128,7 +128,7 @@ describe('PrismaCupRepository (#841)', () => {
 
     const first = await repo.ensure(key);
     const again = await repo.ensure(key);
-    await repo.ensure({ ...key, seasonYear: 2027 });
+    await repo.ensure({ ...key, championshipYear: 2027 });
 
     expect(again.id).toBe(first.id);
     expect((await repo.findByLeagueSeason(league.id, 2026)).map((cup) => cup.id)).toEqual([first.id]);
@@ -142,10 +142,10 @@ describe('PrismaCupRepository (#841)', () => {
     const { sportLeagueId } = await contest('Masters');
     const key = await cupKey(sportLeagueId);
     const cup = await repo.ensure(key);
-    await repo.ensure({ ...key, seasonYear: 2027 });
+    await repo.ensure({ ...key, championshipYear: 2027 });
 
     await expect(repo.findByKey(key)).resolves.toMatchObject({ id: cup.id, ...key });
-    await expect(repo.findByKey({ ...key, seasonYear: 2025 })).resolves.toBeNull();
+    await expect(repo.findByKey({ ...key, championshipYear: 2025 })).resolves.toBeNull();
     await expect(repo.findByKey({ ...key, leagueId: other.league.id })).resolves.toBeNull();
   });
 
@@ -156,7 +156,7 @@ describe('PrismaCupRepository (#841)', () => {
     const { sportLeagueId } = await contest('Open', { startDate: '2026-06-18T12:00:00.000Z', status: 'ACTIVE' });
     await contest('Masters', { startDate: '2026-04-09T12:00:00.000Z' });
     await contest('Draft', { status: 'DRAFT' });
-    await contest('Last season', { seasonYear: 2025 });
+    await contest('Last season', { championshipYear: 2025 });
     const sport = await prisma.sport.findUniqueOrThrow({ where: { sport: 'GOLF' } });
     const otherTour = await prisma.sportLeague.upsert({
       where: { sportId_name: { sportId: sport.id, name: 'Fixture Tour B (cups)' } },
@@ -165,7 +165,7 @@ describe('PrismaCupRepository (#841)', () => {
     });
     await contest('Other tour', { sportLeagueId: otherTour.id });
 
-    const contests = await repo.findContests({ leagueId: league.id, seasonYear: 2026, sportLeagueId });
+    const contests = await repo.findContests({ leagueId: league.id, championshipYear: 2026, sportLeagueId });
 
     expect(contests.map((row) => [row.name, row.status, row.completedAt?.toISOString() ?? null])).toEqual([
       ['Masters', 'COMPLETED', '2026-04-12T23:00:00.000Z'],
@@ -180,7 +180,7 @@ describe('PrismaCupRepository (#841)', () => {
     const { sportLeagueId } = await contest('Open', { startDate: '2026-06-18T12:00:00.000Z', status: 'ACTIVE' });
     await contest('Masters', { startDate: '2026-04-09T12:00:00.000Z' });
     await contest('Draft', { status: 'DRAFT' });
-    await contest('Last season', { seasonYear: 2025, startDate: '2025-04-10T12:00:00.000Z' });
+    await contest('Last season', { championshipYear: 2025, startDate: '2025-04-10T12:00:00.000Z' });
     const sport = await prisma.sport.findUniqueOrThrow({ where: { sport: 'GOLF' } });
     const otherTour = await prisma.sportLeague.upsert({
       where: { sportId_name: { sportId: sport.id, name: 'Fixture Tour B (cups)' } },
@@ -192,7 +192,7 @@ describe('PrismaCupRepository (#841)', () => {
     const all = await repo.findLeagueContests(league.id);
     const season = await repo.findLeagueContests(league.id, 2026);
 
-    expect(all.map((row) => [row.contest.name, row.seasonYear, row.sportLeagueId === sportLeagueId ? 'tour' : 'other', row.contest.completedAt?.toISOString() ?? null])).toEqual([
+    expect(all.map((row) => [row.contest.name, row.championshipYear, row.sportLeagueId === sportLeagueId ? 'tour' : 'other', row.contest.completedAt?.toISOString() ?? null])).toEqual([
       ['Last season', 2025, 'tour', '2026-04-12T23:00:00.000Z'],
       ['Masters', 2026, 'tour', '2026-04-12T23:00:00.000Z'],
       ['Other tour', 2026, 'other', '2026-04-12T23:00:00.000Z'],
@@ -200,7 +200,7 @@ describe('PrismaCupRepository (#841)', () => {
     ]);
     expect(season.map((row) => row.contest.name)).toEqual(['Masters', 'Other tour', 'Open']);
     expect(season.find((row) => row.contest.name === 'Masters')?.contest).toEqual(
-      (await repo.findContests({ leagueId: league.id, seasonYear: 2026, sportLeagueId })).find((row) => row.name === 'Masters'),
+      (await repo.findContests({ leagueId: league.id, championshipYear: 2026, sportLeagueId })).find((row) => row.name === 'Masters'),
     );
   });
 
@@ -213,7 +213,7 @@ describe('PrismaCupRepository (#841)', () => {
     const second = await repo.ensure(await cupKey(sportLeagueId, 2026));
     await repo.ensure(await cupKey(sportLeagueId, 2026, other.league.id));
 
-    await expect(repo.findByLeague(league.id)).resolves.toMatchObject([{ id: first.id, seasonYear: 2025 }, { id: second.id, seasonYear: 2026 }]);
+    await expect(repo.findByLeague(league.id)).resolves.toMatchObject([{ id: first.id, championshipYear: 2025 }, { id: second.id, championshipYear: 2026 }]);
   });
 
   it('reads the seasons the league has a listed contest in, newest first and each once, leaving out a season with only a draft', async () => {
@@ -221,15 +221,15 @@ describe('PrismaCupRepository (#841)', () => {
     const { league, contest, cupKey } = await seedLeague();
     const { sportLeagueId } = await contest('Masters');
     await contest('Open', { status: 'ACTIVE' });
-    await contest('Last season', { seasonYear: 2025 });
-    await contest('Next season draft', { seasonYear: 2027, status: 'DRAFT' });
+    await contest('Last season', { championshipYear: 2025 });
+    await contest('Next season draft', { championshipYear: 2027, status: 'DRAFT' });
     // A cup is made with a contest it counts: each of these Seasons has the league's cup.
     for (const year of [2026, 2025, 2027]) {
       // poolmaster-allow-query-in-loop: a fixture's three cups
       await repo.ensure(await cupKey(sportLeagueId, year));
     }
 
-    await expect(repo.findSeasonYears(league.id)).resolves.toEqual([2026, 2025]);
+    await expect(repo.findChampionshipYears(league.id)).resolves.toEqual([2026, 2025]);
   });
 
   it('reads each squad\'s settled finish in the contests, and when it was written', async () => {
@@ -343,7 +343,7 @@ describe('PrismaCupRepository (#841)', () => {
     const row = await repo.findLeagueContest(masters.id);
 
     // A contest with no configuration has no template to count in cups.
-    expect(row).toMatchObject({ leagueId: league.id, seasonYear: 2026, sportLeagueId, contest: { id: masters.id, countsInCups: false, slotDefinitionIds: [sportLeagueCompetitionSlotId] } });
+    expect(row).toMatchObject({ leagueId: league.id, championshipYear: 2026, sportLeagueId, contest: { id: masters.id, countsInCups: false, slotDefinitionIds: [sportLeagueCompetitionSlotId] } });
     await expect(repo.findLeagueContest(randomUUID())).resolves.toBeNull();
   });
 
@@ -353,17 +353,17 @@ describe('PrismaCupRepository (#841)', () => {
     const { contest } = await seedLeague();
     const masters = await contest('Masters');
     const open = await contest('Open');
-    const lastSeason = await contest('Last season', { seasonYear: 2025 });
+    const lastSeason = await contest('Last season', { championshipYear: 2025 });
     await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: masters.seasonSlotId }, data: { status: 'COMPLETED', endsAt: new Date('2026-04-12T23:00:00.000Z'), windowStartsAt: new Date('2026-04-09T00:00:00.000Z'), windowEndsAt: new Date('2026-04-13T00:00:00.000Z'), windowStatus: 'CONFIRMED' } });
     await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: open.seasonSlotId }, data: { startsAt: null, endsAt: null, windowStartsAt: new Date('2026-07-16T00:00:00.000Z'), windowEndsAt: new Date('2026-07-20T00:00:00.000Z'), windowStatus: 'CONFIRMED', isTestData: true, label: 'QA run' } });
 
-    const slots = await repo.findSeasonSlots([{ sportLeagueId: masters.sportLeagueId, seasonYear: 2026 }]);
+    const slots = await repo.findSeasonSlots([{ sportLeagueId: masters.sportLeagueId, championshipYear: 2026 }]);
 
     const mastersSlot = slots.find((slot) => slot.eventName === masters.event.name);
-    expect(mastersSlot).toMatchObject({ sportLeagueId: masters.sportLeagueId, seasonYear: 2026, status: SeasonSlotStatus.COMPLETED, endsAt: new Date('2026-04-12T23:00:00.000Z') });
+    expect(mastersSlot).toMatchObject({ sportLeagueId: masters.sportLeagueId, championshipYear: 2026, status: SeasonSlotStatus.COMPLETED, endsAt: new Date('2026-04-12T23:00:00.000Z') });
     expect(slots.some((slot) => slot.eventName === open.event.name || slot.eventName === lastSeason.event.name)).toBe(false);
     await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: open.seasonSlotId }, data: { isTestData: false, label: null } });
-    expect((await repo.findSeasonSlots([{ sportLeagueId: masters.sportLeagueId, seasonYear: 2026 }])).find((slot) => slot.eventName === open.event.name))
+    expect((await repo.findSeasonSlots([{ sportLeagueId: masters.sportLeagueId, championshipYear: 2026 }])).find((slot) => slot.eventName === open.event.name))
       .toMatchObject({ endsAt: new Date('2026-07-20T00:00:00.000Z') });
     await expect(repo.findSeasonSlots([])).resolves.toEqual([]);
   });

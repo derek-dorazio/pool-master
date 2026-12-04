@@ -1,6 +1,7 @@
 /** Season slot games mapper (#2349): a Season slot's confirmed games and the feed games it can take, to their DTO. */
 import type { SeasonSlotGamesDto } from '@poolmaster/shared/dto';
 import type { SeasonSlotGames } from '../modules/events/season-slot-games-service';
+import { toProviderSyncFindingDto } from './sync-findings.mapper';
 
 export function toSeasonSlotGamesDto(slot: SeasonSlotGames): SeasonSlotGamesDto {
   return {
@@ -16,5 +17,6 @@ export function toSeasonSlotGamesDto(slot: SeasonSlotGames): SeasonSlotGamesDto 
       seasonSlotId: game.seasonSlotId,
       proposed: game.proposed,
     })),
+    findings: slot.findings.map(toProviderSyncFindingDto),
   };
 }

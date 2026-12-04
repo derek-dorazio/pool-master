@@ -89,6 +89,11 @@ export interface ProviderSyncFindingRepository {
   escalateOpen(filter: ProviderSyncFindingResolveFilter, severity: ProviderSyncFindingSeverity, seenAt: Date): Promise<number>;
   /** Every finding kept, with its league, event, Provider and changer, most recently seen first. */
   findAll(): Promise<ProviderSyncFinding[]>;
+  /**
+   * The OPEN findings any of the filters names, as `findAll` gives them, most recently seen first
+   * (#2375): one read however many filters; none for none.
+   */
+  findOpen(filters: readonly ProviderSyncFindingResolveFilter[]): Promise<ProviderSyncFinding[]>;
   findById(id: string): Promise<ProviderSyncFinding | null>;
   /** Sets one finding's status as a root admin; null when there is no such finding. */
   setStatus(id: string, change: ProviderSyncFindingStatusChange): Promise<ProviderSyncFinding | null>;

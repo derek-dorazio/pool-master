@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
+import { ProviderSyncFindingDtoSchema } from './sync-findings.dto';
 
 const SeasonSlotGameTeamDtoSchema = z.object({
   feedId: z.string().describe('The provider\'s id for the team.'),
@@ -26,6 +27,7 @@ const SeasonSlotGamesDtoSchema = z.object({
   windowStartsAt: z.iso.datetime().nullable().describe('The start of the slot\'s window, which proposes games; null while it has none.'),
   windowEndsAt: z.iso.datetime().nullable().describe('The end of the slot\'s window, exclusive; null while it has none.'),
   games: z.array(SeasonSlotGameDtoSchema).describe('The Season\'s feed games with no place of their own, by start, read from the provider now; empty for a slot that is not confirmable.'),
+  findings: z.array(ProviderSyncFindingDtoSchema).describe('The open sync findings these games settle (#2375), as the Findings list has them, most recently seen first: the Season\'s GAMES_UNPLACED (feed games no slot holds yet) and a GAME_PLACEMENT_CONFLICT on any game listed here (a confirmed game a seat would also take). Empty for a slot that is not confirmable.'),
 }).describe('A Season slot\'s confirmed games and the feed games it can take.');
 export type SeasonSlotGamesDto = z.infer<typeof SeasonSlotGamesDtoSchema>;
 

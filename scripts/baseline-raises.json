@@ -3,6 +3,18 @@
   "raises": [
     {
       "file": "scripts/retired-names.json",
+      "key": "listSeasonYears",
+      "now": 0,
+      "reason": "retired by #2516"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findSeasonYears",
+      "now": 0,
+      "reason": "retired by #2516"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "crownCup",
       "now": 0,
       "reason": "retired by #2036"
