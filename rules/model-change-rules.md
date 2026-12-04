@@ -209,9 +209,10 @@ columns the history had built as `varchar(255)`.
 ## Squashing The Migration History
 
 The history was squashed on 2026-11-04 (#1429), 217 migrations into two baselines; again on
-2026-11-11, folding the 12 migrations added since; again on 2026-11-12, folding 17; and again on
-2026-11-19, folding the 23 added since into `20271217000000_baseline_schema` and
-`20271217000100_baseline_reference_data`, before a QA reset the owner asked for. A squash is only free
+2026-11-11, folding the 12 migrations added since; again on 2026-11-12, folding 17; again on
+2026-11-19, folding 23; and again on 2026-12-04 (#2033), folding the 166 added since into
+`20271219000000_baseline_schema` and `20271219000100_baseline_reference_data`, before the QA
+rebuild the redesign epic ends with. A squash is only free
 while no environment holds data worth keeping, so each one has gone with a QA reset the owner
 approved. Once QA holds data the owner wants kept, a squash instead means marking the baseline
 applied there (`prisma migrate resolve --applied`) after proving its schema matches, and the QA
@@ -223,24 +224,31 @@ reset must never be pointed at it.
 - **The schema migration is generated, then completed by hand from the old database.**
   `prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script`
   builds everything the schema declares. It does not build what the schema cannot say: the
-  `pg_trgm` extension, CHECK constraints, partial unique indexes, and NOT NULL on scalar lists
-  (Prisma never emits it for them). Take those from the database the old history builds, and
+  `pg_trgm` extension, CHECK constraints, partial unique indexes, unique indexes that treat nulls
+  as equal (`NULLS NOT DISTINCT`), and NOT NULL on scalar lists (Prisma never emits it for them). Take those from the database the old history builds, and
   append them in a section of their own. Prisma also writes each enum's labels in the order
   `schema.prisma` lists them; keep the order the history added them in.
 - **Reference rows are dumped, never copied from the old `INSERT`s.** Later migrations update and
   delete rows earlier ones inserted. `pg_dump --data-only --column-inserts` of an empty database
   after the whole old history is the truth, and every row there is reference data because test
-  data never goes in a migration. Literal build-time timestamps become `now()`.
+  data never goes in a migration, and so is a job row the history queued (it runs once on a new
+  database). Literal build-time timestamps become `now()`. pg_dump orders tables by their foreign
+  keys but cannot break a cycle: insert a column that names a row inserted later as NULL, and set
+  it with an `UPDATE` once that row exists.
 - **Prove it.** Build one scratch database from the old history and one from the baseline.
   Compare, per table, each column's type, nullability and default, every constraint
   (`pg_get_constraintdef`), index (`pg_indexes`), enum (in label order), extension, trigger and
   function; and every row as `to_jsonb(row) - 'created_at' - 'updated_at'`. Column order, `now()`
   against `CURRENT_TIMESTAMP`, and a UNIQUE constraint against a unique index of the same name
   are equivalent; nothing else may differ. Then `npm run db:drift:check` and the full gate set.
-- **Roll it out on QA with a reset.** QA records the old names, so the deploy's migrate step
-  stops and names the Reset QA database workflow (`run-migrations.mjs`). The order after merge:
-  Reset QA database (the owner's approval), deploy QA (`docs/CI-AND-QUALITY-GATES.md` *Deploying
-  QA*), turn on the league syncs, Load test data.
+- **Roll it out on QA with a reset, deploy first.** QA records the old names, so the deploy's
+  migrate step stops and names the Reset QA database workflow (`run-migrations.mjs`). The reset
+  runs the latest registered migrate image, so the deploy that registers the new one comes
+  before it. The order after merge, each step the owner's or on the owner's word: apply any
+  Terraform that pairs with the deploy (the `apply-terraform` skill); deploy QA
+  (`docs/CI-AND-QUALITY-GATES.md` *Deploying QA*), whose migrate step stops as expected; Reset QA
+  database (the owner's approval); re-run the deploy's failed jobs; turn on the league syncs one
+  league at a time; Load test data.
 - **Tests that replayed a deleted migration go with it.** A test that reads an old
   `migration.sql` to check its one-time backfill has nothing left to test.
 

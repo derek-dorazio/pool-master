@@ -1,5 +1,5 @@
 /**
- * A Season's teams (#2052, #2336, plans/league-model-redesign.md §4), written from a team payload:
+ * A Season's teams (#2052, #2336), written from a team payload:
  * the league's own team list, read by each events sync (#2182, 10h.2c.3), and the teams an event's
  * field sync reads. Every listed team of every league gets its Season row; where the league has
  * conferences, the feed's conference and division codes place the team through the league's

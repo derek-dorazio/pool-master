@@ -3788,7 +3788,7 @@ model SportEventRoundMatchGameProviderMapping {
   @@map("sport_event_round_match_game_provider_mappings")
 }
 
-/// A player's stat in one Game (#2026, plans/league-model-redesign.md §5): the raw box score, one
+/// A player's stat in one Game (#2026): the raw box score, one
 /// row per Game, player and `SportStat` code, written only by the box score writer. The side is the
 /// side the player played for in that Game: the player's own where the player is a side (a golfer,
 /// a driver), else the side of the team the feed's line names on the player's first line, kept on
@@ -4077,7 +4077,7 @@ enum PrismaProviderPlayoffSeeds {
   NOT_SENT
 }
 
-/// One data provider (#1997, plans/league-model-redesign.md §4), with the settings each
+/// One data provider (#1997), with the settings each
 /// environment gives it: QA's free-tier rate and production's paid rate are row values, edited on
 /// the Providers page. Seeded by migration. The API key and webhook secret stay in Secrets
 /// Manager. Provider and ProviderLeague are the provider's own lists, so they are the stated
@@ -4206,7 +4206,7 @@ model SportLeagueProviderMapping {
   @@map("sport_league_provider_mappings")
 }
 
-/// One of a sport league's playing positions (#2001, plans/league-model-redesign.md §1): the NFL's
+/// One of a sport league's playing positions (#2001): the NFL's
 /// QB or K, the NBA's G. Timeless, one set per league, set by migration. Only a field-eligible position's
 /// players are kept on a Season's roster; the roster sync drops the rest while reading.
 /// Definitive for: a sport league's playing position, whether it can be picked, and its baseline rating.
@@ -4271,7 +4271,7 @@ model SportLeaguePositionProviderMapping {
   @@map("sport_league_position_provider_mappings")
 }
 
-/// One of a sport league's conferences (#2052, plans/league-model-redesign.md §4): the NFL's AFC,
+/// One of a sport league's conferences (#2052): the NFL's AFC,
 /// MLB's American League, NCAA's Big Ten. Timeless, one set per league, set by migration. A league
 /// with none (soccer, golf) has no rows. Each Season's team rows say which teams are in it.
 /// Definitive for: a sport league's conference.
@@ -4454,7 +4454,7 @@ model SportLeagueProviderSessionTypeMapping {
   @@map("sport_league_provider_session_type_mappings")
 }
 
-/// The three phases a sport league's Season can have (#2002, plans/league-model-redesign.md §1).
+/// The three phases a sport league's Season can have (#2002).
 /// The order they are declared in is the phases' only order. Mirrors the domain `LeaguePhase`.
 enum PrismaLeaguePhase {
   PRESEASON

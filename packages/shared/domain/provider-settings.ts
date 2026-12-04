@@ -1,5 +1,5 @@
 /**
- * A data provider's settings and its own leagues (#1997, plans/league-model-redesign.md §4): one
+ * A data provider's settings and its own leagues (#1997): one
  * Provider row per provider and one ProviderLeague row per league it serves, seeded by migration
  * and edited on the Providers page. Each environment's database holds its own values; the API key
  * and webhook secret stay in Secrets Manager.

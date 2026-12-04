@@ -1,5 +1,5 @@
 /**
- * The box score backfill of player rating windows (#2029, plans/league-model-redesign.md §5): the
+ * The box score backfill of player rating windows (#2029): the
  * BACKFILL_RATING_BOX_SCORES job. A rating run that finds window Games with no stat rows queues it;
  * each run reads one event's missing Games through `GameBoxScoreSync`, and queues the next run one
  * BOX_SCORES interval later while Games remain. The last run rates the league again when the

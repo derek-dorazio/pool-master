@@ -1,5 +1,5 @@
 /**
- * A league's box score read for some of its Games (#2026, plans/league-model-redesign.md §5): the
+ * A league's box score read for some of its Games (#2026): the
  * Games' provider ids at the league's selected provider, that provider's box scores for them, and
  * the box score writer.
  *

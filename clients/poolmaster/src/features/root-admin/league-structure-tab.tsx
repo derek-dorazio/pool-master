@@ -11,7 +11,7 @@ import { useSportLeagueSeasonsQuery } from '@/features/contests/use-sport-league
 import { useSportLeagueConferencesQuery, useSportLeaguePositionsQuery, useSportLeagueStructureQuery } from './use-sport-league-page';
 
 /**
- * The League page's Structure tab (#2002, plans/league-model-redesign.md §9d): the league's
+ * The League page's Structure tab (#2002): the league's
  * phases and slot definitions with their provider mappings, its playing positions with their
  * provider codes (#2001), its conferences with their divisions (#2052), then its Seasons and
  * their slots (#2003), read only, since migrations own them.

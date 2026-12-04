@@ -956,7 +956,9 @@ leaving a wipe armed behind a stale notification.
 A reset is the recovery path for every refused migration; there are no per-migration repair
 scripts. `run-migrations.mjs` (the migrate task) also stops before deploying when the database
 records applied migrations the image does not carry, as QA does right after a history squash
-(#1429), and its error names this workflow. Any other failure of `prisma migrate deploy` fails
+(#1429), and its error names this workflow. The reset runs the latest registered migrate image,
+so after a squash the deploy that registers the new image comes first and the reset second
+(`rules/model-change-rules.md` *Squashing The Migration History*). Any other failure of `prisma migrate deploy` fails
 the migrate job loudly, and the reset above is the answer.
 
 ## Test suites

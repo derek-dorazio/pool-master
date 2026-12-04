@@ -1,5 +1,5 @@
 /**
- * A player's rating (#2028, plans/league-model-redesign.md §5): what player tiers and prices order
+ * A player's rating (#2028): what player tiers and prices order
  * players by. The one place it is computed; every reader takes the value stored on the roster row.
  */
 

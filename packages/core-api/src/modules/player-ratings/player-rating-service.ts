@@ -1,5 +1,5 @@
 /**
- * The player rating job (#2028, plans/league-model-redesign.md §5): rates every roster player of a
+ * The player rating job (#2028): rates every roster player of a
  * sport league's current Season from their own latest completed Games (`playerRating`), and
  * stores each rating on the roster row with the Season slot it is as of. Every reader takes the
  * stored value; nothing else computes a rating.
