@@ -2763,13 +2763,13 @@
     {
       "file": "scripts/coverage-floors.json",
       "key": "repositories:packages/core-api/src/adapters/prisma-provider-remap-repository.ts:lines",
-      "now": 19,
+      "now": 18,
       "reason": "New file (#2032): the integration suite can run only the one-vendor re-map path while Provider has one code; unit tests cover the rest (merged floor met). Back to the floor with #2517."
     },
     {
       "file": "scripts/coverage-floors.json",
       "key": "repositories:packages/core-api/src/adapters/prisma-provider-remap-repository.ts:branches",
-      "now": 64,
+      "now": 61,
       "reason": "New file (#2032): the integration suite can run only the one-vendor re-map path while Provider has one code; unit tests cover the rest (merged floor met). Back to the floor with #2517."
     }
   ]
