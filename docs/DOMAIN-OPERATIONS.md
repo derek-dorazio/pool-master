@@ -695,7 +695,7 @@ rows summed: under the contest's own `platformScoringProfileId`, over every Game
 the Season slots it covers, read for the whole field in one statement
 (`GamePlayerScoreRepository.findCompositeTotals`). A player no covered Game has scored yet is
 unscored. The live leaderboard and settlement both score here (`scoreContestField`), and the
-leaderboard's pick block for it is `composite`: the player's points and the Games counted. Its
+leaderboard's pick block for it is `composite`: the player's points and the Games counted. Its board is laid out `FIELD` whatever the event's family, since it ranks players, not the event's teams. Its
 field is the event's player rows, valued in the player set of its first covered slot holding one,
 so its lineup size counts that set's tiers.
 
@@ -907,6 +907,16 @@ event is not played in, 409 `SLOT_HOLDS_NO_TIER_SET` for one holding no set. The
 set locks when the event is released; a later slot's stays editable until that slot starts, and
 covers the field still in going into it: everyone but the losers of decided matches in earlier
 slots (`knockedOutBefore`), so a team with a bye is in.
+
+A slot can also hold a player set (`setKind` PLAYER, a Clutch Card's, #2030), built from ratings
+and never edited by hand. The event read lists it in `tierSets` beside the slot's team set, with
+`setKind`, always locked, never the tier-set slot, and with its own `tieredRosterChoices` (null
+on a team set, whose choices are the event's). `listEventSlotTiers` reads a slot's player tiers
+with `?setKind=PLAYER` (team tiers by default); `listEventPlayerField` takes `?seasonSlotId=` and
+gives each player row its `tierNumber` in that slot's player set (null without a slot, or before
+the set is built). Each contest opening names the set its type picks from (`tierSetKind`, null
+for a type picking from no tiers), and the managed contest detail says whether it picks by tier
+(`picksByTier`), so the web reads both rather than deriving them (#2054).
 
 **One valuation per field row, shared by every contest on the event — deliberate (#249).**
 The row is keyed by the slot and `sportEventParticipantId` and tiers by `(sportEventSlotId,
