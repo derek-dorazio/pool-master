@@ -759,6 +759,17 @@ describe('CONTEST_ENTRY_SLOT_STATUS_CHANGED handlers', () => {
 
     expect(written.jobs.map((job) => job.dedupeKey)).toEqual(['REBUILD_LEADERBOARDS:CONTEST:contest-1']);
   });
+
+  it('keeps every job that has no dedupe key when one write collects several events, since the queue holds no key to merge them by (#1969)', async () => {
+    const queue = watchedQueue();
+    const unkeyed: typeof queue.request = (type, payload, options) => ({ ...queue.request(type, payload, options), dedupeKey: undefined });
+    const { events } = domainEvents({ queue: { request: unkeyed, queued: () => queue.queued() } });
+    const entryMoved = (contestEntryId: string) => ({ ...weekStatusChanged(ContestEntryStatus.DRAFT, ContestEntryStatus.SUBMITTED), contestEntrySlot: { contestId: 'contest-1', contestEntryId, contestSeasonSlotId: 'contest-slot-1' } });
+
+    const written = await events.collectAll([entryMoved('entry-1'), entryMoved('entry-2')]);
+
+    expect(typesOf(written.jobs)).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.REBUILD_LEADERBOARDS]);
+  });
 });
 
 describe('CONTEST_STATUS_CHANGED handlers', () => {
