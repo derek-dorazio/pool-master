@@ -1,6 +1,6 @@
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportEventSlots } from '../../support/sport-play';
-import { ContestEntryStatus, ContestStatus, ContestType, Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType, Sport, SportEventParticipantStatus, TierSetKind } from '@poolmaster/shared/domain';
 import type {
   Contest,
   ContestConfiguration,
@@ -1522,6 +1522,28 @@ describe('SelectionService.sendDrawReceipts — the lifecycle sweep sends a draw
     await expect(service.sendDrawReceipts({ contestId: CONTEST_ID, sportEventId: EVENT_ID })).rejects.toThrow('database unavailable');
   });
 });
+describe('SelectionService Clutch Card rooms (#2030): one player per tier of the player set', () => {
+  const CLUTCH = { contest: { contestType: ContestType.CLUTCH_CARD }, configuration: { configJson: { contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 1 } } } as const;
+
+  it('reads the room from the first covered slot\'s player set, a pick per tier, so its roster is the set\'s tier count', async () => {
+    const { service, deps } = setup(CLUTCH);
+
+    const view = await service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
+
+    expect(deps.tiers.getEffectiveTiersAndValuations).toHaveBeenCalledWith(EVENT_ID, FIELD, { coveredSlotDefinitionIds: ['def-tournament'], setKind: TierSetKind.PLAYER });
+    expect(view.rosterSize).toBe(2);
+    expect(view.selectionGroups.map((group) => group.picksFromGroup)).toEqual([1, 1]);
+  });
+
+  it('takes a second pick from a tier as a swap for the first, never a second star of that tier', async () => {
+    const { service, removePick } = setup({ ...CLUTCH, picks: [pick('pick-a', 'p-a', 'sep-a', { lineupSlot: 1 })] });
+
+    await service.selectPick(pickChange({ sportEventParticipantId: 'sep-b' }));
+
+    expect(removePick).toHaveBeenCalledWith('pick-a');
+  });
+});
+
 describe('SelectionService — what one pick reads (#1196)', () => {
   it('reads the event\'s field once per pick, and hands it to the one read of the tiers and valuations', async () => {
     const { service, deps } = setup();
@@ -1530,7 +1552,7 @@ describe('SelectionService — what one pick reads (#1196)', () => {
 
     expect(deps.field.findBySportEvent).toHaveBeenCalledTimes(1);
     expect(deps.tiers.getEffectiveTiersAndValuations).toHaveBeenCalledTimes(1);
-    expect(deps.tiers.getEffectiveTiersAndValuations).toHaveBeenCalledWith(EVENT_ID, FIELD, { coveredSlotDefinitionIds: ['def-tournament'] });
+    expect(deps.tiers.getEffectiveTiersAndValuations).toHaveBeenCalledWith(EVENT_ID, FIELD, { coveredSlotDefinitionIds: ['def-tournament'], setKind: TierSetKind.FIELD });
   });
 
   it('asks for only the event\'s picks on every pick read, so other events\' picks are filtered in the query', async () => {

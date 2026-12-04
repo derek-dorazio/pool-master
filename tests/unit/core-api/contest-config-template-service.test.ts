@@ -51,7 +51,7 @@ function template(overrides: Partial<ContestConfigTemplate>): ContestConfigTempl
  * other template of its sport league and contest type, and replaces the slots it is given.
  * `definitions` are the slot definitions each sport league has.
  */
-function templateStore(rows: ContestConfigTemplate[], definitions: Record<string, ContestTemplateSlot[]> = {}) {
+function templateStore(rows: ContestConfigTemplate[], definitions: Record<string, ContestTemplateSlot[]> = {}, clutchCardLeagueIds?: readonly string[]) {
   const store = new Map(rows.map((row) => [row.id, row]));
   const repository: ContestConfigTemplateRepository = {
     findById: async (id) => store.get(id) ?? null,
@@ -82,7 +82,9 @@ function templateStore(rows: ContestConfigTemplate[], definitions: Record<string
     },
     findSlotDefinitions: async (sportLeagueId, ids) => (definitions[sportLeagueId] ?? []).filter((definition) => ids.includes(definition.id)),
   };
-  return { store, service: new ContestConfigTemplateService(repository, { findOfferingLeagueIds: async (ids) => new Set(ids) }) };
+  return { store, service: new ContestConfigTemplateService(repository, {
+    findOfferingLeagueIds: async (ids) => new Set(ids.filter((id) => clutchCardLeagueIds === undefined || clutchCardLeagueIds.includes(id))),
+  }) };
 }
 
 describe('ContestConfigTemplateService.listTemplates', () => {
@@ -113,6 +115,21 @@ describe('ContestConfigTemplateService.listTemplates by sport league (#624)', ()
     const listed = await service.listTemplates({ sportLeagueId: 'lpga-league' });
 
     expect(listed.map((row) => [row.id, row.sportLeagueId])).toEqual([['lpga', 'lpga-league']]);
+  });
+});
+
+describe('ContestConfigTemplateService.listTemplates of player picks (#2030)', () => {
+  it('lists a Clutch Card template only on a sport league that offers it, and every team-pick template of any league', async () => {
+    const clutch = { contestType: ContestType.CLUTCH_CARD, configJson: { contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 4 } } as const;
+    const { service } = templateStore([
+      template({ id: 'nfl-clutch', sportLeagueId: 'nfl-league', sortOrder: 1, ...clutch }),
+      template({ id: 'mls-clutch', sportLeagueId: 'mls-league', sortOrder: 2, ...clutch }),
+      template({ id: 'mls-tiered', sportLeagueId: 'mls-league', sortOrder: 3 }),
+    ], {}, ['nfl-league']);
+
+    const listed = await service.listTemplates({});
+
+    expect(listed.map((row) => row.id)).toEqual(['nfl-clutch', 'mls-tiered']);
   });
 });
 

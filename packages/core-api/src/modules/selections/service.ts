@@ -1005,13 +1005,15 @@ function buildSelectionGroups(
 }
 
 /**
- * The event's tiers as a tiered contest picks from them: each tier in play with its picks. Any
- * other rules, and a configuration without typed settings, take no picks per tier: the roster is
- * 0, and the room refuses picks with SELECTION_CONFIG_INVALID rather than guessing a number.
+ * The set's tiers as a contest picking by tier takes them (a tiered contest from its field set, a
+ * Clutch Card from its player set, #2030): each tier in play with its picks. Any other rules, and
+ * a configuration without typed settings, take no picks per tier: the roster is 0, and the room
+ * refuses picks with SELECTION_CONFIG_INVALID rather than guessing a number.
  */
 function selectionTiersOf(configuration: EngineRules, tierGroups: readonly SportEventTierGroup[]): SelectionTierConfig[] {
-  return configuration?.configJson?.contestType === ContestType.TIERED
-    ? buildSelectionTiers(tierGroups, configuration.configJson.picksPerTier)
+  const rules = configuration?.configJson;
+  return rules?.contestType === ContestType.TIERED || rules?.contestType === ContestType.CLUTCH_CARD
+    ? buildSelectionTiers(tierGroups, rules.picksPerTier)
     : buildSelectionTiers(tierGroups, 0);
 }
 

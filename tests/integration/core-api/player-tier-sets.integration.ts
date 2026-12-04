@@ -183,7 +183,8 @@ describe('Player tier sets (#2030)', () => {
       tiers.findBySlot(playoff.semifinalSlotId, TierSetKind.PLAYER),
       valuations.findBySlot(playoff.semifinalSlotId, TierSetKind.PLAYER),
     ]);
-    expect([teamTiers.map((tier) => tier.tierNumber), teamValuations.length, playerTiers.length, playerValuations.length]).toEqual([[1, 2], 0, 1, 4]);
+    // The player set holds the profile's six tiers, its four players all in the first.
+    expect([teamTiers.map((tier) => tier.tierNumber), teamValuations.length, playerTiers.length, playerValuations.length]).toEqual([[1, 2], 0, 6, 4]);
     await expect(getPrisma().sportEventSlotParticipantValuation.update({
       where: { sportEventSlotId_sportEventParticipantId: { sportEventSlotId: playoff.semifinalSlotId, sportEventParticipantId: playoff.playerRows[0]?.id ?? '' } },
       data: { sportEventSlotTierId: teamTier.id },

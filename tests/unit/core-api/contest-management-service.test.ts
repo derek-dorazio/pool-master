@@ -568,6 +568,37 @@ describe('ContestManagementService', () => {
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
   });
 
+  it('creates a Clutch Card checking its rules against the player tier set, not the field set, storing picksPerTier and countedScores (#2030)', async () => {
+    const contestConfigurationRepo = createContestConfigurationRepo();
+    const tiers = createSportEventTierServiceStub(0);
+    const service = new ContestManagementService({
+      domainEvents: testDomainEvents(),
+      clutchCardOffering: offeringLeagues(),
+      contests: createContestRepo(),
+      configTemplates: createContestConfigTemplateRepo(),
+      configurations: contestConfigurationRepo,
+      tiers,
+      seasons: coverableSeasons(),
+      sportEventReader: createSportEventReader(),
+      cups: createCupKeeper(),
+      planEntitlements: platinumEntitlements(),
+      championshipYears: noClosedYears,
+    });
+
+    await expect(service.createContest({ leagueId: 'league-1' }, {
+      templateId: templateIdFor(ContestType.CLUTCH_CARD),
+      name: 'Clutch',
+      sportEventIds: ['11111111-1111-1111-1111-111111111111'],
+      contestType: ContestType.CLUTCH_CARD,
+      configuration: { contestType: ContestType.CLUTCH_CARD, maxEntriesPerSquad: 1, picksPerTier: 1, countedScores: 3 },
+    })).resolves.toBe('contest-1');
+    expect(tiers.tierSizes).toHaveBeenCalledWith(['11111111-1111-1111-1111-111111111111'], expect.objectContaining({ setKind: TierSetKind.PLAYER }));
+    expect(contestConfigurationRepo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ configJson: { contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 3 } }),
+      null,
+    );
+  });
+
   it('creates a tiered contest whose countedScores equals the event\'s tier count times picksPerTier, storing picksPerTier and no roster size', async () => {
     const contestCoreRepo = createContestRepo();
     const contestConfigurationRepo = createContestConfigurationRepo();
@@ -914,6 +945,31 @@ describe('ContestManagementService', () => {
       });
 
       await expect(service.getContest('contest-1')).resolves.toMatchObject({ openBlockedBy: 'FIELD_NOT_DECIDED' });
+    });
+
+    it('tells the manage page a Clutch Card draft waits for its first slot\'s player tiers, with openBlockedBy PICKS_NOT_TIERED, and Open refuses it with 409 CONTEST_PICKS_NOT_TIERED (#2030)', async () => {
+      const reader = createSportEventReader({ playerSetBuilt: false, slotDefinitionIds: PLAYOFF_SLOT_DEFINITIONS });
+      const { service, contestCoreRepo } = buildService({
+        contestType: ContestType.CLUTCH_CARD,
+        reader,
+        coveredSlots: [{ seasonSlotId: 'wild-card-2027', slotDefinitionId: 'wild-card', sportEventId: '11111111-1111-1111-1111-111111111111', status: SeasonSlotStatus.SCHEDULED, startsAt: new Date('2027-01-10T18:00:00.000Z'), isTestData: false }],
+      });
+
+      await expect(service.getContest('contest-1')).resolves.toMatchObject({ openBlockedBy: 'PICKS_NOT_TIERED' });
+      await expect(service.openContest('league-1', 'contest-1')).rejects.toMatchObject({ code: 'CONTEST_PICKS_NOT_TIERED', statusCode: 409 });
+      expect(reader.isPlayerSetBuilt).toHaveBeenCalledWith('11111111-1111-1111-1111-111111111111', 'wild-card-2027');
+      expect(contestCoreRepo.transitionStatus).not.toHaveBeenCalled();
+    });
+
+    it('never asks whether a player set is built for a contest picking teams, which picks from the field set (#2030)', async () => {
+      const reader = createSportEventReader({ playerSetBuilt: false, slotDefinitionIds: PLAYOFF_SLOT_DEFINITIONS });
+      const { service } = buildService({
+        reader,
+        coveredSlots: [{ seasonSlotId: 'wild-card-2027', slotDefinitionId: 'wild-card', sportEventId: '11111111-1111-1111-1111-111111111111', status: SeasonSlotStatus.SCHEDULED, startsAt: new Date('2027-01-10T18:00:00.000Z'), isTestData: false }],
+      });
+
+      await expect(service.getContest('contest-1')).resolves.toMatchObject({ openBlockedBy: null });
+      expect(reader.isPlayerSetBuilt).not.toHaveBeenCalled();
     });
 
     it('reads nothing for openBlockedBy once a contest is open, which has nothing left to open', async () => {
@@ -2328,6 +2384,7 @@ describe('ContestManagementService — a contest of several events', () => {
     salaryCaps?: Readonly<Record<string, number | null>>;
     configTemplates?: ContestManagementServiceDeps['configTemplates'];
     seasons?: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots' | 'findEventSlotTeams'>;
+    clutchCardOffering?: ClutchCardOfferingReader;
   } = {}) {
     const contestRepo = createContestRepo();
     const cupsAsked: CupKey[] = [];
@@ -2370,7 +2427,7 @@ describe('ContestManagementService — a contest of several events', () => {
     }
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
-      clutchCardOffering: offeringLeagues(),
+      clutchCardOffering: options.clutchCardOffering ?? offeringLeagues(),
       contests: contestRepo,
       configTemplates: options.configTemplates ?? allListedTemplates(),
       configurations: configurationRepo,
@@ -2449,6 +2506,19 @@ describe('ContestManagementService — a contest of several events', () => {
       contestType: ContestType.RANDOM_DRAW,
       configuration: { contestType: ContestType.RANDOM_DRAW, maxEntriesPerSquad: 1, picksPerEntry: 1, countedScores: 1 },
     })).rejects.toMatchObject({ code: 'CONTEST_DRAW_SINGLE_EVENT' });
+    expect(contestRepo.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses a Clutch Card on a sport league that cannot score or tier players with 422 CONTEST_CLUTCH_CARD_NOT_OFFERED, creating nothing (#2030)', async () => {
+    const { service, contestRepo } = build({ clutchCardOffering: offeringLeagues(false) });
+
+    await expect(service.createContest({ leagueId: 'league-1' }, {
+      templateId: templateIdFor(ContestType.CLUTCH_CARD),
+      name: 'Clutch',
+      sportEventIds: [MASTERS],
+      contestType: ContestType.CLUTCH_CARD,
+      configuration: { contestType: ContestType.CLUTCH_CARD, maxEntriesPerSquad: 1, picksPerTier: 1, countedScores: 1 },
+    })).rejects.toMatchObject({ code: 'CONTEST_CLUTCH_CARD_NOT_OFFERED', statusCode: 422 });
     expect(contestRepo.create).not.toHaveBeenCalled();
   });
 
