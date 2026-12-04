@@ -24,6 +24,7 @@ import {
   toNcaaTeamParticipant,
   toNcaaTournamentEvent,
 } from './ncaa-tournament-mapping';
+import { weekEventDetail } from './week-event-detail';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -106,13 +107,42 @@ export class NcaaTournamentReader {
    * the paid key (#2029) confirms November's lists hold none.
    */
   async regularSeasonGames(season: number, span: ProviderDateSpan): Promise<ProviderRegularSeasonGame[]> {
-    const games = await this.gamesIn(span);
-    return games.flatMap((game) => (game.date === undefined || (game.season !== undefined && game.season !== season) ? [] : [{
+    const games = await this.seasonGamesIn(season, span);
+    return games.flatMap((game) => (game.date === undefined ? [] : [{
       providerGameId: listedGameId(this.league, game),
       startsAt: new Date(game.date),
       completed: game.status_state === CompetitionStatusState.FINAL,
       teams: listedTeamIds(this.league, game),
     }]));
+  }
+
+  /**
+   * A rating window's week event (26.4d): its weeks' games of the season (`regularSeasonGames`),
+   * each a one-game match with no place, and their teams as its field; null for weeks with no game.
+   */
+  async weekDetails(providerSeasonId: string, season: number, weeks: readonly ProviderDateSpan[]): Promise<SportEventDetail | null> {
+    const games = await this.weekGames(season, weeks);
+    return weekEventDetail({
+      providerSeasonId,
+      sport: this.sport,
+      participants: toNcaaListedParticipants(this.league, this.sport, games),
+      games: toNcaaListedScheduledGames(this.league, games),
+    });
+  }
+
+  /** The scores of a rating window's week event's games (26.4d): every game of its weeks. */
+  async weekScores(season: number, weeks: readonly ProviderDateSpan[]): Promise<LiveScoreResult> {
+    return { category: 'GAME', games: toNcaaListedGameScoreUpdates(this.league, await this.weekGames(season, weeks)) };
+  }
+
+  /** The games of some weeks of a season, one read a week. */
+  private async weekGames(season: number, weeks: readonly ProviderDateSpan[]): Promise<NcaaGame[]> {
+    return (await Promise.all(weeks.map((week) => this.seasonGamesIn(season, week)))).flat();
+  }
+
+  /** The games list's games of a season in a span: a game the vendor names another season for is not one of its. */
+  private async seasonGamesIn(season: number, span: ProviderDateSpan): Promise<NcaaGame[]> {
+    return (await this.gamesIn(span)).filter((game) => game.season === undefined || game.season === season);
   }
 
   /** The games list's games in a span, by its first and last calendar day (UTC); none for no span. */

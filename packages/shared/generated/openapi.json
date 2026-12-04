@@ -86185,33 +86185,6 @@
         "additionalProperties": false,
         "description": "Maps an UNMAPPED_PARTICIPANT finding's feed id to a participant, which resolves it."
       },
-      "CustomerLeagueOwnerDto": {
-        "type": "object",
-        "properties": {
-          "userId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "firstName": {
-            "type": "string"
-          },
-          "lastName": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string",
-            "description": "The commissioner's name to show, worked out by the API."
-          }
-        },
-        "required": [
-          "userId",
-          "firstName",
-          "lastName",
-          "name"
-        ],
-        "additionalProperties": false,
-        "description": "The league's longest-serving active commissioner: the one who created it, unless they stepped down."
-      },
       "CustomerLeagueDto": {
         "type": "object",
         "properties": {
@@ -86240,35 +86213,28 @@
             ],
             "description": "The league's plan: FREE, PRO, PREMIUM or PLATINUM."
           },
-          "owner": {
-            "description": "Null when the league has no active commissioner.",
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "userId": {
-                "type": "string",
-                "format": "uuid"
+          "commissioners": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Stable user identifier."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName."
+                }
               },
-              "firstName": {
-                "type": "string"
-              },
-              "lastName": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string",
-                "description": "The commissioner's name to show, worked out by the API."
-              }
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false,
+              "description": "Another member of a league or team: id and the name to show, and nothing from their account."
             },
-            "required": [
-              "userId",
-              "firstName",
-              "lastName",
-              "name"
-            ],
-            "additionalProperties": false
+            "description": "The league's active commissioners, each by id and name, by last then first name. A league has no owner: every commissioner has the same powers. Empty when it has none."
           },
           "memberCount": {
             "type": "integer",
@@ -86302,7 +86268,7 @@
           "name",
           "isActive",
           "plan",
-          "owner",
+          "commissioners",
           "memberCount",
           "activeContestCount",
           "previewEndsAt",
@@ -86344,35 +86310,28 @@
                   ],
                   "description": "The league's plan: FREE, PRO, PREMIUM or PLATINUM."
                 },
-                "owner": {
-                  "description": "Null when the league has no active commissioner.",
-                  "type": [
-                    "object",
-                    "null"
-                  ],
-                  "properties": {
-                    "userId": {
-                      "type": "string",
-                      "format": "uuid"
+                "commissioners": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "Stable user identifier."
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName."
+                      }
                     },
-                    "firstName": {
-                      "type": "string"
-                    },
-                    "lastName": {
-                      "type": "string"
-                    },
-                    "name": {
-                      "type": "string",
-                      "description": "The commissioner's name to show, worked out by the API."
-                    }
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Another member of a league or team: id and the name to show, and nothing from their account."
                   },
-                  "required": [
-                    "userId",
-                    "firstName",
-                    "lastName",
-                    "name"
-                  ],
-                  "additionalProperties": false
+                  "description": "The league's active commissioners, each by id and name, by last then first name. A league has no owner: every commissioner has the same powers. Empty when it has none."
                 },
                 "memberCount": {
                   "type": "integer",
@@ -86406,7 +86365,7 @@
                 "name",
                 "isActive",
                 "plan",
-                "owner",
+                "commissioners",
                 "memberCount",
                 "activeContestCount",
                 "previewEndsAt",

@@ -4,7 +4,7 @@
  */
 import type { CustomerUser, LeaguePlan } from '@poolmaster/shared/domain';
 
-/** One league as the Customers read finds it, before its owner and preview are worked out. */
+/** One league as the Customers read finds it, before its preview is worked out. */
 export interface CustomerLeagueRecord {
   id: string;
   leagueCode: string;
@@ -16,19 +16,18 @@ export interface CustomerLeagueRecord {
   createdAt: Date;
 }
 
-/** An active commissioner of a league, with when they joined it. */
+/** An active commissioner of a league. */
 export interface CustomerLeagueCommissioner {
   leagueId: string;
   userId: string;
   firstName: string;
   lastName: string;
-  joinedAt: Date;
 }
 
 /** Everything the Customers › Leagues rows are computed from. */
 export interface CustomerLeagueFacts {
   leagues: CustomerLeagueRecord[];
-  /** Every league's active commissioners. */
+  /** Every league's active commissioners, by last then first name and then user id. */
   commissioners: CustomerLeagueCommissioner[];
   /** Active members per league id; a league with none is absent. */
   memberCounts: Map<string, number>;

@@ -1,7 +1,8 @@
 /**
  * The Season slots a league's rating windows still need (#2030, slice 26.4), against real
- * Postgres: the rating store reads the eventless calendar-week slots of the current and the
- * previous Season, each dated by the one global week rule from its competition's fed first game,
+ * Postgres: the rating store reads the calendar-week slots of the current and the previous Season
+ * not yet completed or cancelled, each with its event and dated by the one global week rule from its
+ * competition's fed first game,
  * in the same statements however many; and the rating service names them newest week first while
  * a roster row's window is short. No mocks.
  */
@@ -29,19 +30,21 @@ async function eventOn(sportLeagueId: string, sportLeagueSeasonId: string, seaso
   const edition = await freshEventEdition(prisma, { sport: Sport.BASKETBALL, sportLeagueId, championshipYear: 2027 });
   const event = await prisma.sportEvent.create({ data: { ...edition, sportLeagueSeasonId, name: `Week ${randomUUID().slice(0, 8)}`, startDate: OPENER_2027, status: 'SCHEDULED' } });
   await prisma.sportEventSlot.create({ data: { sportEventId: event.id, sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: seasonSlotId } });
+  return event.id;
 }
 
-describe('the rating store\'s eventless calendar-week slots', () => {
-  it('reads the current and previous Season\'s eventless weeks a calendar-week mapping matches, each dated by the global rule, leaving out a week with an event and an unmapped week', async () => {
+describe('the rating store\'s unfilled calendar-week slots', () => {
+  it('reads the current and previous Season\'s weeks a calendar-week mapping matches that are not completed, each dated by the global rule and with its event, leaving out a completed week and an unmapped week', async () => {
     const { league, current, weeks } = await weeklyLeague(getPrisma(), { weeks: 3 });
-    await eventOn(league.id, current, weeks[2027].get(1) ?? '');
+    const sportEventId = await eventOn(league.id, current, weeks[2027].get(1) ?? '');
+    await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: weeks[2026].get(2) }, data: { status: 'COMPLETED' } });
 
-    const slots = await new PrismaPlayerRatingRepository(getAppPrisma()).findEventlessWeekSlots(league.id, current);
+    const slots = await new PrismaPlayerRatingRepository(getAppPrisma()).findUnfilledWeekSlots(league.id, current);
 
     expect(slots.sort((left, right) => left.week.startsAt.getTime() - right.week.startsAt.getTime())).toEqual([
-      { seasonSlotId: weeks[2026].get(1), sportLeagueSeasonId: expect.any(String), week: calendarWeek(OPENER_2026, TIME_ZONE, 1) },
-      { seasonSlotId: weeks[2026].get(2), sportLeagueSeasonId: expect.any(String), week: calendarWeek(OPENER_2026, TIME_ZONE, 2) },
-      { seasonSlotId: weeks[2027].get(2), sportLeagueSeasonId: current, week: calendarWeek(OPENER_2027, TIME_ZONE, 2) },
+      { seasonSlotId: weeks[2026].get(1), sportLeagueSeasonId: expect.any(String), week: calendarWeek(OPENER_2026, TIME_ZONE, 1), event: null },
+      { seasonSlotId: weeks[2027].get(1), sportLeagueSeasonId: current, week: calendarWeek(OPENER_2027, TIME_ZONE, 1), event: { sportEventId, hasGames: false } },
+      { seasonSlotId: weeks[2027].get(2), sportLeagueSeasonId: current, week: calendarWeek(OPENER_2027, TIME_ZONE, 2), event: null },
     ]);
     // Week 1 of 2027 holds its opening night: Monday 2026-10-19, midnight Eastern.
     expect(calendarWeek(OPENER_2027, TIME_ZONE, 1).startsAt).toEqual(new Date('2026-10-19T04:00:00Z'));
@@ -52,8 +55,8 @@ describe('the rating store\'s eventless calendar-week slots', () => {
     const unsynced = await weeklyLeague(getPrisma(), { weeks: 2, synced: false });
     const repository = new PrismaPlayerRatingRepository(getAppPrisma());
 
-    await expect(repository.findEventlessWeekSlots(unread.league.id, unread.current)).resolves.toEqual([]);
-    await expect(repository.findEventlessWeekSlots(unsynced.league.id, unsynced.current)).resolves.toEqual([]);
+    await expect(repository.findUnfilledWeekSlots(unread.league.id, unread.current)).resolves.toEqual([]);
+    await expect(repository.findUnfilledWeekSlots(unsynced.league.id, unsynced.current)).resolves.toEqual([]);
   });
 
   it('reads in the same statements for 2 weeks as for 20', async () => {
@@ -61,8 +64,8 @@ describe('the rating store\'s eventless calendar-week slots', () => {
     const small = await weeklyLeague(getPrisma(), { weeks: 3 });
     const large = await weeklyLeague(getPrisma(), { weeks: 21 });
 
-    const few = await recordStatements(() => repository.findEventlessWeekSlots(small.league.id, small.current));
-    const many = await recordStatements(() => repository.findEventlessWeekSlots(large.league.id, large.current));
+    const few = await recordStatements(() => repository.findUnfilledWeekSlots(small.league.id, small.current));
+    const many = await recordStatements(() => repository.findUnfilledWeekSlots(large.league.id, large.current));
 
     expect([few.result.length, many.result.length]).toEqual([4, 40]);
     expect(many.statements.length).toBe(few.statements.length);

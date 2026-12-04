@@ -79,7 +79,7 @@ function ratingStore(input: {
     },
     writeRatings: async (write) => { written.push(write); },
     findFieldRatings: async () => new Map(),
-    findEventlessWeekSlots: async () => input.weekSlots ?? [],
+    findUnfilledWeekSlots: async () => input.weekSlots ?? [],
   };
   const raised: ProviderSyncFindingRaise[] = [];
   const resolved: { kind: string; sportLeagueId: string; exceptParticipantIds: readonly string[] }[] = [];
@@ -329,10 +329,11 @@ describe('PlayerRatingService.windowSlotsNeeded', () => {
     seasonSlotId,
     sportLeagueSeasonId,
     week: { weekNumber: 1, startsAt: new Date(NOW.getTime() - (daysBeforeNow + 7) * DAY), endsAt: new Date(NOW.getTime() - daysBeforeNow * DAY) },
+    event: null,
   });
   const fourGames = [game('g4', ['team-a', 'team-x']), game('g3', ['team-a', 'team-y']), game('g2', ['team-a', 'team-x']), game('g1', ['team-a', 'team-y'])];
 
-  it('names every eventless week slot whose week has ended, newest week first and the previous Season\'s after, while a window is short', async () => {
+  it('names every unfilled week slot whose week has ended, newest week first and the previous Season\'s after, while a window is short', async () => {
     const store = ratingStore({
       roster: [rosterRow('p1', 'team-a'), rosterRow('p2', 'team-b')],
       games: fourGames,
@@ -344,7 +345,7 @@ describe('PlayerRatingService.windowSlotsNeeded', () => {
     expect((await store.service.windowSlotsNeeded('league-1')).map((slot) => slot.seasonSlotId)).toEqual(['week-3', 'week-2', 'last-season-week']);
   });
 
-  it('names every ended eventless week of the two Seasons, and no more, for one row whose window never fills (a rookie on a team with no Games yet), newest first', async () => {
+  it('names every ended unfilled week of the two Seasons, and no more, for one row whose window never fills (a rookie on a team with no Games yet), newest first', async () => {
     const twoSeasons = [
       ...Array.from({ length: 20 }, (_, index) => weekSlot(`last-${String(index + 1)}`, 400 - index * 7, 'season-0')),
       ...Array.from({ length: 20 }, (_, index) => weekSlot(`this-${String(index + 1)}`, 140 - index * 7)),
