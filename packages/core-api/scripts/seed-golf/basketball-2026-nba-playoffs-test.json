@@ -1,0 +1,5534 @@
+{
+  "schemaVersion": 1,
+  "scope": {
+    "sport": "BASKETBALL",
+    "season": 2026,
+    "sportLeagues": [
+      "NBA"
+    ],
+    "participantType": "TEAM",
+    "scoringFamily": "HEAD_TO_HEAD",
+    "contents": [
+      "SCHEDULE",
+      "PLAYERS",
+      "FIELDS",
+      "BRACKET",
+      "RESULTS",
+      "BOX_SCORES"
+    ]
+  },
+  "testData": true,
+  "provenance": {
+    "gatheredAt": "2026-12-04",
+    "gatheredBy": "load-sport-data, the 2026 NBA playoffs as played (the New York Knicks beat the San Antonio Spurs 4-1 in the Finals): seeds and each team's regular-season record from Wikipedia's 2026 NBA playoffs page; every game of every series, its tip-off, home side and score, from BALLDONTLIE's postseason games, which agree with Wikipedia's bracket on every series result. A series is one match, its score the games each side won, carrying every Game; Game 1's tip-off is the match's. Ranking is seed order, the better record first in each pair; odds to win are made up. The play-in tournament is not in the file. Box scores (#2031) for the conference finals and the Finals: each player's points, rebounds and assists from ESPN, cross-checked player by player against Basketball-Reference, which agree on every line (ESPN has no box score for the East's Game 3, taken from Basketball-Reference and cross-checked against CBS Sports); each team's points add up to BALLDONTLIE's score of every game. Only a player with a counted stat has a line. Feed ids: each team's and box-score player's BALLDONTLIE id, read from the BALLDONTLIE NBA teams and players endpoints on 2026-12-04 and matched by name; eleven players who have since changed teams were found by name search.",
+    "sources": [
+      {
+        "name": "Wikipedia, 2026 NBA playoffs",
+        "url": "https://en.wikipedia.org/wiki/2026_NBA_playoffs"
+      },
+      {
+        "name": "BALLDONTLIE NBA postseason games, 2025-26",
+        "url": "https://api.balldontlie.io/v1/games?seasons[]=2025&postseason=true"
+      },
+      {
+        "name": "BALLDONTLIE NBA players",
+        "url": "https://api.balldontlie.io/v1/players"
+      },
+      {
+        "name": "ESPN NBA, Western Conference Finals Game 1 box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401873197"
+      },
+      {
+        "name": "Basketball-Reference, Western Conference Finals Game 1 box score",
+        "url": "https://www.basketball-reference.com/boxscores/202605180OKC.html"
+      },
+      {
+        "name": "ESPN NBA, Western Conference Finals Game 2 box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401873198"
+      },
+      {
+        "name": "Basketball-Reference, Western Conference Finals Game 2 box score",
+        "url": "https://www.basketball-reference.com/boxscores/202605200OKC.html"
+      },
+      {
+        "name": "ESPN NBA, Western Conference Finals Game 3 box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401873199"
+      },
+      {
+        "name": "Basketball-Reference, Western Conference Finals Game 3 box score",
+        "url": "https://www.basketball-reference.com/boxscores/202605220SAS.html"
+      },
+      {
+        "name": "ESPN NBA, Western Conference Finals Game 4 box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401873200"
+      },
+      {
+        "name": "Basketball-Reference, Western Conference Finals Game 4 box score",
+        "url": "https://www.basketball-reference.com/boxscores/202605240SAS.html"
+      },
+      {
+        "name": "ESPN NBA, Western Conference Finals Game 5 box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401873201"
+      },
+      {
+        "name": "Basketball-Reference, Western Conference Finals Game 5 box score",
+        "url": "https://www.basketball-reference.com/boxscores/202605260OKC.html"
+      },
+      {
+        "name": "ESPN NBA, Western Conference Finals Game 6 box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401873202"
+      },
+      {
+        "name": "Basketball-Reference, Western Conference Finals Game 6 box score",
+        "url": "https://www.basketball-reference.com/boxscores/202605280SAS.html"
+      },
+      {
+        "name": "ESPN NBA, Western Conference Finals Game 7 box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401873203"
+      },
+      {
+        "name": "Basketball-Reference, Western Conference Finals Game 7 box score",
+        "url": "https://www.basketball-reference.com/boxscores/202605300OKC.html"
+      },
+      {
+        "name": "ESPN NBA, Eastern Conference Finals Game 1 box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401873341"
+      },
+      {
+        "name": "Basketball-Reference, Eastern Conference Finals Game 1 box score",
+        "url": "https://www.basketball-reference.com/boxscores/202605190NYK.html"
+      },
+      {
+        "name": "ESPN NBA, Eastern Conference Finals Game 2 box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401873342"
+      },
+      {
+        "name": "Basketball-Reference, Eastern Conference Finals Game 2 box score",
+        "url": "https://www.basketball-reference.com/boxscores/202605210NYK.html"
+      },
+      {
+        "name": "Basketball-Reference, Eastern Conference Finals Game 3 box score",
+        "url": "https://www.basketball-reference.com/boxscores/202605230CLE.html"
+      },
+      {
+        "name": "ESPN NBA, Eastern Conference Finals Game 4 box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401873344"
+      },
+      {
+        "name": "Basketball-Reference, Eastern Conference Finals Game 4 box score",
+        "url": "https://www.basketball-reference.com/boxscores/202605250CLE.html"
+      },
+      {
+        "name": "CBS Sports, Eastern Conference Finals Game 3 box score",
+        "url": "https://www.cbssports.com/nba/gametracker/boxscore/NBA_20260523_NY@CLE/"
+      },
+      {
+        "name": "Basketball-Reference, Knicks 2025-26 roster and stats",
+        "url": "https://www.basketball-reference.com/teams/NYK/2026.html"
+      },
+      {
+        "name": "Basketball-Reference, Cavaliers 2025-26 roster and stats",
+        "url": "https://www.basketball-reference.com/teams/CLE/2026.html"
+      },
+      {
+        "name": "Basketball-Reference, Spurs 2025-26 roster and stats",
+        "url": "https://www.basketball-reference.com/teams/SAS/2026.html"
+      },
+      {
+        "name": "Basketball-Reference, Thunder 2025-26 roster and stats",
+        "url": "https://www.basketball-reference.com/teams/OKC/2026.html"
+      },
+      {
+        "name": "ESPN NBA, Finals Game 1 box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401859963"
+      },
+      {
+        "name": "ESPN NBA, Finals Game 2 box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401859964"
+      },
+      {
+        "name": "ESPN NBA, Finals Game 3 box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401859965"
+      },
+      {
+        "name": "ESPN NBA, Finals Game 4 box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401859966"
+      },
+      {
+        "name": "ESPN NBA, Finals Game 5 box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401859967"
+      },
+      {
+        "name": "Basketball-Reference, Finals Game 1 box score",
+        "url": "https://www.basketball-reference.com/boxscores/202606030SAS.html"
+      },
+      {
+        "name": "Basketball-Reference, Finals Game 2 box score",
+        "url": "https://www.basketball-reference.com/boxscores/202606050SAS.html"
+      },
+      {
+        "name": "Basketball-Reference, Finals Game 3 box score",
+        "url": "https://www.basketball-reference.com/boxscores/202606080NYK.html"
+      },
+      {
+        "name": "Basketball-Reference, Finals Game 4 box score",
+        "url": "https://www.basketball-reference.com/boxscores/202606100NYK.html"
+      },
+      {
+        "name": "Basketball-Reference, Finals Game 5 box score",
+        "url": "https://www.basketball-reference.com/boxscores/202606130SAS.html"
+      },
+      {
+        "name": "Basketball-Reference, Knicks 2025-26 roster and stats",
+        "url": "https://www.basketball-reference.com/teams/NYK/2026.html"
+      },
+      {
+        "name": "Basketball-Reference, Spurs 2025-26 roster and stats",
+        "url": "https://www.basketball-reference.com/teams/SAS/2026.html"
+      }
+    ]
+  },
+  "sportLeagues": [
+    {
+      "name": "NBA",
+      "players": [
+        {
+          "key": "nba-oklahoma-city-thunder",
+          "feedIds": {
+            "BALLDONTLIE": "21"
+          },
+          "name": "Oklahoma City Thunder",
+          "countryCode": "US",
+          "conference": "WEST",
+          "ranking": 1
+        },
+        {
+          "key": "nba-detroit-pistons",
+          "feedIds": {
+            "BALLDONTLIE": "9"
+          },
+          "name": "Detroit Pistons",
+          "countryCode": "US",
+          "conference": "EAST",
+          "ranking": 2
+        },
+        {
+          "key": "nba-san-antonio-spurs",
+          "feedIds": {
+            "BALLDONTLIE": "27"
+          },
+          "name": "San Antonio Spurs",
+          "countryCode": "US",
+          "conference": "WEST",
+          "ranking": 3
+        },
+        {
+          "key": "nba-boston-celtics",
+          "feedIds": {
+            "BALLDONTLIE": "2"
+          },
+          "name": "Boston Celtics",
+          "countryCode": "US",
+          "conference": "EAST",
+          "ranking": 4
+        },
+        {
+          "key": "nba-denver-nuggets",
+          "feedIds": {
+            "BALLDONTLIE": "8"
+          },
+          "name": "Denver Nuggets",
+          "countryCode": "US",
+          "conference": "WEST",
+          "ranking": 5
+        },
+        {
+          "key": "nba-new-york-knicks",
+          "feedIds": {
+            "BALLDONTLIE": "20"
+          },
+          "name": "New York Knicks",
+          "countryCode": "US",
+          "conference": "EAST",
+          "ranking": 6
+        },
+        {
+          "key": "nba-los-angeles-lakers",
+          "feedIds": {
+            "BALLDONTLIE": "14"
+          },
+          "name": "Los Angeles Lakers",
+          "countryCode": "US",
+          "conference": "WEST",
+          "ranking": 7
+        },
+        {
+          "key": "nba-cleveland-cavaliers",
+          "feedIds": {
+            "BALLDONTLIE": "6"
+          },
+          "name": "Cleveland Cavaliers",
+          "countryCode": "US",
+          "conference": "EAST",
+          "ranking": 8
+        },
+        {
+          "key": "nba-houston-rockets",
+          "feedIds": {
+            "BALLDONTLIE": "11"
+          },
+          "name": "Houston Rockets",
+          "countryCode": "US",
+          "conference": "WEST",
+          "ranking": 9
+        },
+        {
+          "key": "nba-toronto-raptors",
+          "feedIds": {
+            "BALLDONTLIE": "28"
+          },
+          "name": "Toronto Raptors",
+          "countryCode": "CA",
+          "conference": "EAST",
+          "ranking": 10
+        },
+        {
+          "key": "nba-minnesota-timberwolves",
+          "feedIds": {
+            "BALLDONTLIE": "18"
+          },
+          "name": "Minnesota Timberwolves",
+          "countryCode": "US",
+          "conference": "WEST",
+          "ranking": 11
+        },
+        {
+          "key": "nba-atlanta-hawks",
+          "feedIds": {
+            "BALLDONTLIE": "1"
+          },
+          "name": "Atlanta Hawks",
+          "countryCode": "US",
+          "conference": "EAST",
+          "ranking": 12
+        },
+        {
+          "key": "nba-philadelphia-76ers",
+          "feedIds": {
+            "BALLDONTLIE": "23"
+          },
+          "name": "Philadelphia 76ers",
+          "countryCode": "US",
+          "conference": "EAST",
+          "ranking": 13
+        },
+        {
+          "key": "nba-portland-trail-blazers",
+          "feedIds": {
+            "BALLDONTLIE": "25"
+          },
+          "name": "Portland Trail Blazers",
+          "countryCode": "US",
+          "conference": "WEST",
+          "ranking": 14
+        },
+        {
+          "key": "nba-orlando-magic",
+          "feedIds": {
+            "BALLDONTLIE": "22"
+          },
+          "name": "Orlando Magic",
+          "countryCode": "US",
+          "conference": "EAST",
+          "ranking": 15
+        },
+        {
+          "key": "nba-phoenix-suns",
+          "feedIds": {
+            "BALLDONTLIE": "24"
+          },
+          "name": "Phoenix Suns",
+          "countryCode": "US",
+          "conference": "WEST",
+          "ranking": 16
+        }
+      ],
+      "rosterPlayers": [
+        {
+          "key": "nba-aaron-wiggins",
+          "feedIds": {
+            "BALLDONTLIE": "17896078"
+          },
+          "name": "Aaron Wiggins",
+          "countryCode": "US",
+          "team": "nba-oklahoma-city-thunder"
+        },
+        {
+          "key": "nba-ajay-mitchell",
+          "feedIds": {
+            "BALLDONTLIE": "1028037477"
+          },
+          "name": "Ajay Mitchell",
+          "countryCode": "BE",
+          "team": "nba-oklahoma-city-thunder"
+        },
+        {
+          "key": "nba-alex-caruso",
+          "feedIds": {
+            "BALLDONTLIE": "89"
+          },
+          "name": "Alex Caruso",
+          "countryCode": "US",
+          "team": "nba-oklahoma-city-thunder"
+        },
+        {
+          "key": "nba-ariel-hukporti",
+          "feedIds": {
+            "BALLDONTLIE": "1028046422"
+          },
+          "name": "Ariel Hukporti",
+          "countryCode": "DE",
+          "team": "nba-new-york-knicks"
+        },
+        {
+          "key": "nba-bismack-biyombo",
+          "feedIds": {
+            "BALLDONTLIE": "48"
+          },
+          "name": "Bismack Biyombo",
+          "countryCode": "CD",
+          "team": "nba-san-antonio-spurs"
+        },
+        {
+          "key": "nba-carter-bryant",
+          "feedIds": {
+            "BALLDONTLIE": "1057271360"
+          },
+          "name": "Carter Bryant",
+          "countryCode": "US",
+          "team": "nba-san-antonio-spurs"
+        },
+        {
+          "key": "nba-cason-wallace",
+          "feedIds": {
+            "BALLDONTLIE": "56677833"
+          },
+          "name": "Cason Wallace",
+          "countryCode": "US",
+          "team": "nba-oklahoma-city-thunder"
+        },
+        {
+          "key": "nba-chet-holmgren",
+          "feedIds": {
+            "BALLDONTLIE": "38017685"
+          },
+          "name": "Chet Holmgren",
+          "countryCode": "US",
+          "team": "nba-oklahoma-city-thunder"
+        },
+        {
+          "key": "nba-craig-porter-jr",
+          "feedIds": {
+            "BALLDONTLIE": "56677872"
+          },
+          "name": "Craig Porter Jr.",
+          "countryCode": "US",
+          "team": "nba-cleveland-cavaliers"
+        },
+        {
+          "key": "nba-de-aaron-fox",
+          "feedIds": {
+            "BALLDONTLIE": "161"
+          },
+          "name": "De'Aaron Fox",
+          "countryCode": "US",
+          "team": "nba-san-antonio-spurs"
+        },
+        {
+          "key": "nba-dean-wade",
+          "feedIds": {
+            "BALLDONTLIE": "666940"
+          },
+          "name": "Dean Wade",
+          "countryCode": "US",
+          "team": "nba-cleveland-cavaliers"
+        },
+        {
+          "key": "nba-dennis-schroder",
+          "feedIds": {
+            "BALLDONTLIE": "409"
+          },
+          "name": "Dennis Schröder",
+          "countryCode": "DE",
+          "team": "nba-cleveland-cavaliers"
+        },
+        {
+          "key": "nba-devin-vassell",
+          "feedIds": {
+            "BALLDONTLIE": "3547246"
+          },
+          "name": "Devin Vassell",
+          "countryCode": "US",
+          "team": "nba-san-antonio-spurs"
+        },
+        {
+          "key": "nba-donovan-mitchell",
+          "feedIds": {
+            "BALLDONTLIE": "322"
+          },
+          "name": "Donovan Mitchell",
+          "countryCode": "US",
+          "team": "nba-cleveland-cavaliers"
+        },
+        {
+          "key": "nba-dylan-harper",
+          "feedIds": {
+            "BALLDONTLIE": "1057262518"
+          },
+          "name": "Dylan Harper",
+          "countryCode": "US",
+          "team": "nba-san-antonio-spurs"
+        },
+        {
+          "key": "nba-evan-mobley",
+          "feedIds": {
+            "BALLDONTLIE": "17896076"
+          },
+          "name": "Evan Mobley",
+          "countryCode": "US",
+          "team": "nba-cleveland-cavaliers"
+        },
+        {
+          "key": "nba-harrison-barnes",
+          "feedIds": {
+            "BALLDONTLIE": "30"
+          },
+          "name": "Harrison Barnes",
+          "countryCode": "US",
+          "team": "nba-san-antonio-spurs"
+        },
+        {
+          "key": "nba-isaiah-hartenstein",
+          "feedIds": {
+            "BALLDONTLIE": "201"
+          },
+          "name": "Isaiah Hartenstein",
+          "countryCode": "US",
+          "team": "nba-oklahoma-city-thunder"
+        },
+        {
+          "key": "nba-isaiah-joe",
+          "feedIds": {
+            "BALLDONTLIE": "3547272"
+          },
+          "name": "Isaiah Joe",
+          "countryCode": "US",
+          "team": "nba-oklahoma-city-thunder"
+        },
+        {
+          "key": "nba-jalen-brunson",
+          "feedIds": {
+            "BALLDONTLIE": "73"
+          },
+          "name": "Jalen Brunson",
+          "countryCode": "US",
+          "team": "nba-new-york-knicks"
+        },
+        {
+          "key": "nba-jalen-williams",
+          "feedIds": {
+            "BALLDONTLIE": "38017703"
+          },
+          "name": "Jalen Williams",
+          "countryCode": "US",
+          "team": "nba-oklahoma-city-thunder"
+        },
+        {
+          "key": "nba-james-harden",
+          "feedIds": {
+            "BALLDONTLIE": "192"
+          },
+          "name": "James Harden",
+          "countryCode": "US",
+          "team": "nba-cleveland-cavaliers"
+        },
+        {
+          "key": "nba-jared-mccain",
+          "feedIds": {
+            "BALLDONTLIE": "1028027372"
+          },
+          "name": "Jared McCain",
+          "countryCode": "US",
+          "team": "nba-oklahoma-city-thunder"
+        },
+        {
+          "key": "nba-jarrett-allen",
+          "feedIds": {
+            "BALLDONTLIE": "9"
+          },
+          "name": "Jarrett Allen",
+          "countryCode": "US",
+          "team": "nba-cleveland-cavaliers"
+        },
+        {
+          "key": "nba-jaylin-williams",
+          "feedIds": {
+            "BALLDONTLIE": "38017706"
+          },
+          "name": "Jaylin Williams",
+          "countryCode": "US",
+          "team": "nba-oklahoma-city-thunder"
+        },
+        {
+          "key": "nba-jaylon-tyson",
+          "feedIds": {
+            "BALLDONTLIE": "1028028993"
+          },
+          "name": "Jaylon Tyson",
+          "countryCode": "US",
+          "team": "nba-cleveland-cavaliers"
+        },
+        {
+          "key": "nba-jordan-clarkson",
+          "feedIds": {
+            "BALLDONTLIE": "100"
+          },
+          "name": "Jordan Clarkson",
+          "countryCode": "US",
+          "team": "nba-new-york-knicks"
+        },
+        {
+          "key": "nba-jordan-mclaughlin",
+          "feedIds": {
+            "BALLDONTLIE": "666767"
+          },
+          "name": "Jordan McLaughlin",
+          "countryCode": "US",
+          "team": "nba-san-antonio-spurs"
+        },
+        {
+          "key": "nba-jose-alvarado",
+          "feedIds": {
+            "BALLDONTLIE": "17896097"
+          },
+          "name": "Jose Alvarado",
+          "countryCode": "US",
+          "team": "nba-new-york-knicks"
+        },
+        {
+          "key": "nba-josh-hart",
+          "feedIds": {
+            "BALLDONTLIE": "202"
+          },
+          "name": "Josh Hart",
+          "countryCode": "US",
+          "team": "nba-new-york-knicks"
+        },
+        {
+          "key": "nba-julian-champagnie",
+          "feedIds": {
+            "BALLDONTLIE": "38017649"
+          },
+          "name": "Julian Champagnie",
+          "countryCode": "US",
+          "team": "nba-san-antonio-spurs"
+        },
+        {
+          "key": "nba-karl-anthony-towns",
+          "feedIds": {
+            "BALLDONTLIE": "447"
+          },
+          "name": "Karl-Anthony Towns",
+          "countryCode": "US",
+          "team": "nba-new-york-knicks"
+        },
+        {
+          "key": "nba-keldon-johnson",
+          "feedIds": {
+            "BALLDONTLIE": "666682"
+          },
+          "name": "Keldon Johnson",
+          "countryCode": "US",
+          "team": "nba-san-antonio-spurs"
+        },
+        {
+          "key": "nba-kelly-olynyk",
+          "feedIds": {
+            "BALLDONTLIE": "358"
+          },
+          "name": "Kelly Olynyk",
+          "countryCode": "CA",
+          "team": "nba-san-antonio-spurs"
+        },
+        {
+          "key": "nba-kenrich-williams",
+          "feedIds": {
+            "BALLDONTLIE": "480"
+          },
+          "name": "Kenrich Williams",
+          "countryCode": "US",
+          "team": "nba-oklahoma-city-thunder"
+        },
+        {
+          "key": "nba-keon-ellis",
+          "feedIds": {
+            "BALLDONTLIE": "38017714"
+          },
+          "name": "Keon Ellis",
+          "countryCode": "US",
+          "team": "nba-cleveland-cavaliers"
+        },
+        {
+          "key": "nba-landry-shamet",
+          "feedIds": {
+            "BALLDONTLIE": "414"
+          },
+          "name": "Landry Shamet",
+          "countryCode": "US",
+          "team": "nba-new-york-knicks"
+        },
+        {
+          "key": "nba-lindy-waters-iii",
+          "feedIds": {
+            "BALLDONTLIE": "27924547"
+          },
+          "name": "Lindy Waters III",
+          "countryCode": "US",
+          "team": "nba-san-antonio-spurs"
+        },
+        {
+          "key": "nba-luguentz-dort",
+          "feedIds": {
+            "BALLDONTLIE": "666541"
+          },
+          "name": "Luguentz Dort",
+          "countryCode": "CA",
+          "team": "nba-oklahoma-city-thunder"
+        },
+        {
+          "key": "nba-luke-kornet",
+          "feedIds": {
+            "BALLDONTLIE": "261"
+          },
+          "name": "Luke Kornet",
+          "countryCode": "US",
+          "team": "nba-san-antonio-spurs"
+        },
+        {
+          "key": "nba-mason-plumlee",
+          "feedIds": {
+            "BALLDONTLIE": "371"
+          },
+          "name": "Mason Plumlee",
+          "countryCode": "US",
+          "team": "nba-san-antonio-spurs"
+        },
+        {
+          "key": "nba-max-strus",
+          "feedIds": {
+            "BALLDONTLIE": "666908"
+          },
+          "name": "Max Strus",
+          "countryCode": "US",
+          "team": "nba-cleveland-cavaliers"
+        },
+        {
+          "key": "nba-mikal-bridges",
+          "feedIds": {
+            "BALLDONTLIE": "61"
+          },
+          "name": "Mikal Bridges",
+          "countryCode": "US",
+          "team": "nba-new-york-knicks"
+        },
+        {
+          "key": "nba-miles-mcbride",
+          "feedIds": {
+            "BALLDONTLIE": "17896033"
+          },
+          "name": "Miles McBride",
+          "countryCode": "US",
+          "team": "nba-new-york-knicks"
+        },
+        {
+          "key": "nba-mitchell-robinson",
+          "feedIds": {
+            "BALLDONTLIE": "399"
+          },
+          "name": "Mitchell Robinson",
+          "countryCode": "US",
+          "team": "nba-new-york-knicks"
+        },
+        {
+          "key": "nba-mohamed-diawara",
+          "feedIds": {
+            "BALLDONTLIE": "1057393207"
+          },
+          "name": "Mohamed Diawara",
+          "countryCode": "FR",
+          "team": "nba-new-york-knicks"
+        },
+        {
+          "key": "nba-nae-qwan-tomlin",
+          "feedIds": {
+            "BALLDONTLIE": "1042560902"
+          },
+          "name": "Nae'Qwan Tomlin",
+          "countryCode": "US",
+          "team": "nba-cleveland-cavaliers"
+        },
+        {
+          "key": "nba-nikola-topic",
+          "feedIds": {
+            "BALLDONTLIE": "1028028932"
+          },
+          "name": "Nikola Topić",
+          "countryCode": "RS",
+          "team": "nba-oklahoma-city-thunder"
+        },
+        {
+          "key": "nba-og-anunoby",
+          "feedIds": {
+            "BALLDONTLIE": "18"
+          },
+          "name": "OG Anunoby",
+          "countryCode": "GB",
+          "team": "nba-new-york-knicks"
+        },
+        {
+          "key": "nba-pacome-dadiet",
+          "feedIds": {
+            "BALLDONTLIE": "1028025498"
+          },
+          "name": "Pacôme Dadiet",
+          "countryCode": "FR",
+          "team": "nba-new-york-knicks"
+        },
+        {
+          "key": "nba-sam-merrill",
+          "feedIds": {
+            "BALLDONTLIE": "3547299"
+          },
+          "name": "Sam Merrill",
+          "countryCode": "US",
+          "team": "nba-cleveland-cavaliers"
+        },
+        {
+          "key": "nba-shai-gilgeous-alexander",
+          "feedIds": {
+            "BALLDONTLIE": "175"
+          },
+          "name": "Shai Gilgeous-Alexander",
+          "countryCode": "CA",
+          "team": "nba-oklahoma-city-thunder"
+        },
+        {
+          "key": "nba-stephon-castle",
+          "feedIds": {
+            "BALLDONTLIE": "1028025261"
+          },
+          "name": "Stephon Castle",
+          "countryCode": "US",
+          "team": "nba-san-antonio-spurs"
+        },
+        {
+          "key": "nba-thomas-bryant",
+          "feedIds": {
+            "BALLDONTLIE": "74"
+          },
+          "name": "Thomas Bryant",
+          "countryCode": "US",
+          "team": "nba-cleveland-cavaliers"
+        },
+        {
+          "key": "nba-tyler-kolek",
+          "feedIds": {
+            "BALLDONTLIE": "1028036898"
+          },
+          "name": "Tyler Kolek",
+          "countryCode": "US",
+          "team": "nba-new-york-knicks"
+        },
+        {
+          "key": "nba-tyrese-proctor",
+          "feedIds": {
+            "BALLDONTLIE": "1057395754"
+          },
+          "name": "Tyrese Proctor",
+          "countryCode": "AU",
+          "team": "nba-cleveland-cavaliers"
+        },
+        {
+          "key": "nba-victor-wembanyama",
+          "feedIds": {
+            "BALLDONTLIE": "56677822"
+          },
+          "name": "Victor Wembanyama",
+          "countryCode": "FR",
+          "team": "nba-san-antonio-spurs"
+        }
+      ],
+      "events": [
+        {
+          "key": "nba-playoffs-2026",
+          "roundSlotKeys": ["ROUND_OF_16", "QUARTERFINAL", "SEMIFINAL", "FINAL"],
+          "name": "NBA Playoffs",
+          "startDate": "2026-04-18",
+          "endDate": "2026-06-13",
+          "venue": null,
+          "location": "United States and Canada",
+          "rounds": 4,
+          "roundsPar": null,
+          "field": [
+            {
+              "player": "nba-oklahoma-city-thunder",
+              "ranking": 1,
+              "seed": 1,
+              "oddsToWin": 3.0
+            },
+            {
+              "player": "nba-detroit-pistons",
+              "ranking": 2,
+              "seed": 1,
+              "oddsToWin": 5.0
+            },
+            {
+              "player": "nba-san-antonio-spurs",
+              "ranking": 3,
+              "seed": 2,
+              "oddsToWin": 6.0
+            },
+            {
+              "player": "nba-boston-celtics",
+              "ranking": 4,
+              "seed": 2,
+              "oddsToWin": 9.0
+            },
+            {
+              "player": "nba-denver-nuggets",
+              "ranking": 5,
+              "seed": 3,
+              "oddsToWin": 12.0
+            },
+            {
+              "player": "nba-new-york-knicks",
+              "ranking": 6,
+              "seed": 3,
+              "oddsToWin": 15.0
+            },
+            {
+              "player": "nba-los-angeles-lakers",
+              "ranking": 7,
+              "seed": 4,
+              "oddsToWin": 18.0
+            },
+            {
+              "player": "nba-cleveland-cavaliers",
+              "ranking": 8,
+              "seed": 4,
+              "oddsToWin": 20.0
+            },
+            {
+              "player": "nba-houston-rockets",
+              "ranking": 9,
+              "seed": 5,
+              "oddsToWin": 25.0
+            },
+            {
+              "player": "nba-toronto-raptors",
+              "ranking": 10,
+              "seed": 5,
+              "oddsToWin": 30.0
+            },
+            {
+              "player": "nba-minnesota-timberwolves",
+              "ranking": 11,
+              "seed": 6,
+              "oddsToWin": 35.0
+            },
+            {
+              "player": "nba-atlanta-hawks",
+              "ranking": 12,
+              "seed": 6,
+              "oddsToWin": 40.0
+            },
+            {
+              "player": "nba-philadelphia-76ers",
+              "ranking": 13,
+              "seed": 7,
+              "oddsToWin": 50.0
+            },
+            {
+              "player": "nba-portland-trail-blazers",
+              "ranking": 14,
+              "seed": 7,
+              "oddsToWin": 60.0
+            },
+            {
+              "player": "nba-orlando-magic",
+              "ranking": 15,
+              "seed": 8,
+              "oddsToWin": 80.0
+            },
+            {
+              "player": "nba-phoenix-suns",
+              "ranking": 16,
+              "seed": 8,
+              "oddsToWin": 100.0
+            }
+          ],
+          "matches": [
+            {
+              "matchNumber": 1,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "nba-phoenix-suns",
+                  "homeAway": "AWAY"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "nba-oklahoma-city-thunder",
+                  "homeAway": "HOME"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-04-19T19:30:00Z",
+              "advancesTo": {
+                "roundNumber": 2,
+                "matchNumber": 1,
+                "sideNumber": 2
+              },
+              "seedGroup": "WEST",
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 4
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-04-19T19:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 84,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 119,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-04-23T01:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 107,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 120,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-04-25T19:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 109,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 121,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 4,
+                  "scheduledAt": "2026-04-28T01:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 122,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 131,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 2,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "nba-houston-rockets",
+                  "homeAway": "AWAY"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "nba-los-angeles-lakers",
+                  "homeAway": "HOME"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-04-19T00:30:00Z",
+              "advancesTo": {
+                "roundNumber": 2,
+                "matchNumber": 1,
+                "sideNumber": 1
+              },
+              "seedGroup": "WEST",
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 4
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-04-19T00:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 98,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 107,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-04-22T02:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 94,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 101,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-04-25T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 108,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 112,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 4,
+                  "scheduledAt": "2026-04-27T01:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 115,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 96,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 5,
+                  "scheduledAt": "2026-04-30T02:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 99,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 93,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 6,
+                  "scheduledAt": "2026-05-02T01:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 78,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 98,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 3,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "nba-minnesota-timberwolves",
+                  "homeAway": "AWAY"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "nba-denver-nuggets",
+                  "homeAway": "HOME"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-04-18T19:30:00Z",
+              "advancesTo": {
+                "roundNumber": 2,
+                "matchNumber": 2,
+                "sideNumber": 2
+              },
+              "seedGroup": "WEST",
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 4
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 2
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-04-18T19:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 105,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 116,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-04-21T02:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 119,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 114,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-04-24T01:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 113,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 96,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 4,
+                  "scheduledAt": "2026-04-26T00:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 112,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 96,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 5,
+                  "scheduledAt": "2026-04-28T02:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 113,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 125,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 6,
+                  "scheduledAt": "2026-05-01T01:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 110,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 98,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 4,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "nba-portland-trail-blazers",
+                  "homeAway": "AWAY"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "nba-san-antonio-spurs",
+                  "homeAway": "HOME"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-04-20T01:00:00Z",
+              "advancesTo": {
+                "roundNumber": 2,
+                "matchNumber": 2,
+                "sideNumber": 1
+              },
+              "seedGroup": "WEST",
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 1
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 4
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-04-20T01:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 98,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 111,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-04-22T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 106,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 103,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-04-25T02:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 108,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 120,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 4,
+                  "scheduledAt": "2026-04-26T19:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 93,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 114,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 5,
+                  "scheduledAt": "2026-04-29T01:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 95,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 114,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 5,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "nba-orlando-magic",
+                  "homeAway": "AWAY"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "nba-detroit-pistons",
+                  "homeAway": "HOME"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-04-19T22:30:00Z",
+              "advancesTo": {
+                "roundNumber": 2,
+                "matchNumber": 3,
+                "sideNumber": 2
+              },
+              "seedGroup": "EAST",
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 3
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 4
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-04-19T22:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 112,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 101,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-04-22T23:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 83,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 98,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-04-25T17:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 113,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 105,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 4,
+                  "scheduledAt": "2026-04-28T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 94,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 88,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 5,
+                  "scheduledAt": "2026-04-29T23:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 109,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 116,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 6,
+                  "scheduledAt": "2026-05-01T23:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 79,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 93,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 7,
+                  "scheduledAt": "2026-05-03T19:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 94,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 116,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 6,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "nba-toronto-raptors",
+                  "homeAway": "AWAY"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "nba-cleveland-cavaliers",
+                  "homeAway": "HOME"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-04-18T17:00:00Z",
+              "advancesTo": {
+                "roundNumber": 2,
+                "matchNumber": 3,
+                "sideNumber": 1
+              },
+              "seedGroup": "EAST",
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 3
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 4
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-04-18T17:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 113,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 126,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-04-20T23:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 105,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 115,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-04-24T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 126,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 104,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 4,
+                  "scheduledAt": "2026-04-26T17:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 93,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 89,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 5,
+                  "scheduledAt": "2026-04-29T23:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 120,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 125,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 6,
+                  "scheduledAt": "2026-05-01T23:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 112,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 110,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 7,
+                  "scheduledAt": "2026-05-03T23:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 102,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 114,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 7,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "nba-atlanta-hawks",
+                  "homeAway": "AWAY"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "nba-new-york-knicks",
+                  "homeAway": "HOME"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-04-18T22:00:00Z",
+              "advancesTo": {
+                "roundNumber": 2,
+                "matchNumber": 4,
+                "sideNumber": 1
+              },
+              "seedGroup": "EAST",
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 4
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-04-18T22:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 102,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 113,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-04-21T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 107,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 106,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-04-23T23:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 109,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 108,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 4,
+                  "scheduledAt": "2026-04-25T22:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 98,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 114,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 5,
+                  "scheduledAt": "2026-04-29T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 97,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 126,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 6,
+                  "scheduledAt": "2026-04-30T23:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 89,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 140,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 8,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "nba-philadelphia-76ers",
+                  "homeAway": "AWAY"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "nba-boston-celtics",
+                  "homeAway": "HOME"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-04-19T17:00:00Z",
+              "advancesTo": {
+                "roundNumber": 2,
+                "matchNumber": 4,
+                "sideNumber": 2
+              },
+              "seedGroup": "EAST",
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 4
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 3
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-04-19T17:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 91,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 123,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-04-21T23:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 111,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 97,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-04-24T23:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 100,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 108,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 4,
+                  "scheduledAt": "2026-04-26T23:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 96,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 128,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 5,
+                  "scheduledAt": "2026-04-28T23:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 113,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 97,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 6,
+                  "scheduledAt": "2026-05-01T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 106,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 93,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 7,
+                  "scheduledAt": "2026-05-02T23:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 109,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 100,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 1,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": null,
+                  "homeAway": "AWAY"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": null,
+                  "homeAway": "HOME"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-05-06T00:30:00Z",
+              "advancesTo": {
+                "roundNumber": 3,
+                "matchNumber": 1,
+                "sideNumber": 2
+              },
+              "seedGroup": "WEST",
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 4
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-05-06T00:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 90,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 108,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-05-08T01:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 107,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 125,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-05-10T00:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 108,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 131,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 4,
+                  "scheduledAt": "2026-05-12T02:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 110,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 115,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 2,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": null,
+                  "homeAway": "HOME"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": null,
+                  "homeAway": "AWAY"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-05-05T01:30:00Z",
+              "advancesTo": {
+                "roundNumber": 3,
+                "matchNumber": 1,
+                "sideNumber": 1
+              },
+              "seedGroup": "WEST",
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 4
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 2
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-05-05T01:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 102,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 104,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-05-07T01:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 133,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 95,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-05-09T01:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 115,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 108,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 4,
+                  "scheduledAt": "2026-05-10T23:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 109,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 114,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 5,
+                  "scheduledAt": "2026-05-13T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 126,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 97,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 6,
+                  "scheduledAt": "2026-05-16T01:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 139,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 109,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 3,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": null,
+                  "homeAway": "AWAY"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": null,
+                  "homeAway": "HOME"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-05-05T23:00:00Z",
+              "advancesTo": {
+                "roundNumber": 3,
+                "matchNumber": 2,
+                "sideNumber": 1
+              },
+              "seedGroup": "EAST",
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 4
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 3
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-05-05T23:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 101,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 111,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-05-07T23:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 97,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 107,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-05-09T19:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 116,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 109,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 4,
+                  "scheduledAt": "2026-05-12T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 112,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 103,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 5,
+                  "scheduledAt": "2026-05-14T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 117,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 113,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 6,
+                  "scheduledAt": "2026-05-15T23:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 94,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 115,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 7,
+                  "scheduledAt": "2026-05-18T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 125,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 94,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 4,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": null,
+                  "homeAway": "HOME"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": null,
+                  "homeAway": "AWAY"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-05-05T00:00:00Z",
+              "advancesTo": {
+                "roundNumber": 3,
+                "matchNumber": 2,
+                "sideNumber": 2
+              },
+              "seedGroup": "EAST",
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 4
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-05-05T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 137,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 98,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-05-06T23:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 108,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 102,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-05-08T23:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 108,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 94,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 4,
+                  "scheduledAt": "2026-05-10T19:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 144,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 114,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 1,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": null,
+                  "homeAway": "AWAY"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": null,
+                  "homeAway": "HOME"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-05-19T00:30:00Z",
+              "advancesTo": {
+                "roundNumber": 4,
+                "matchNumber": 1,
+                "sideNumber": 2
+              },
+              "seedGroup": "WEST",
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 4
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 3
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-05-19T00:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 122,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 115,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-05-21T00:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 113,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 122,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-05-23T00:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 108,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 123,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 4,
+                  "scheduledAt": "2026-05-25T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 103,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 82,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 5,
+                  "scheduledAt": "2026-05-27T00:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 114,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 127,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 6,
+                  "scheduledAt": "2026-05-29T00:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 118,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 91,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 7,
+                  "scheduledAt": "2026-05-31T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 111,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 103,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 2,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": null,
+                  "homeAway": "AWAY"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": null,
+                  "homeAway": "HOME"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-05-20T00:00:00Z",
+              "advancesTo": {
+                "roundNumber": 4,
+                "matchNumber": 1,
+                "sideNumber": 1
+              },
+              "seedGroup": "EAST",
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 4
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-05-20T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 104,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 115,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-05-22T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 93,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 109,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-05-24T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 108,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 121,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 4,
+                  "scheduledAt": "2026-05-26T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 93,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 130,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 1,
+              "roundNumber": 4,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": null,
+                  "homeAway": "AWAY"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": null,
+                  "homeAway": "HOME"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-06-04T00:30:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 4
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-06-04T00:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 105,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 95,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-06-06T00:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 105,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 104,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-06-09T00:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 111,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 115,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 4,
+                  "scheduledAt": "2026-06-11T00:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 107,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 106,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 5,
+                  "scheduledAt": "2026-06-14T00:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 94,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 90,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "boxScores": [
+            {
+              "roundNumber": 3,
+              "matchNumber": 1,
+              "gameNumber": 1,
+              "lines": [
+                {
+                  "player": "nba-ajay-mitchell",
+                  "stats": {
+                    "POINTS": 4,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 5
+                  }
+                },
+                {
+                  "player": "nba-alex-caruso",
+                  "stats": {
+                    "POINTS": 31,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-carter-bryant",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-cason-wallace",
+                  "stats": {
+                    "POINTS": 8,
+                    "REBOUNDS": 6
+                  }
+                },
+                {
+                  "player": "nba-chet-holmgren",
+                  "stats": {
+                    "POINTS": 8,
+                    "REBOUNDS": 8
+                  }
+                },
+                {
+                  "player": "nba-devin-vassell",
+                  "stats": {
+                    "POINTS": 13,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-dylan-harper",
+                  "stats": {
+                    "POINTS": 24,
+                    "REBOUNDS": 11,
+                    "ASSISTS": 6
+                  }
+                },
+                {
+                  "player": "nba-isaiah-hartenstein",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-jalen-williams",
+                  "stats": {
+                    "POINTS": 26,
+                    "REBOUNDS": 7,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-jared-mccain",
+                  "stats": {
+                    "POINTS": 7,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-jaylin-williams",
+                  "stats": {
+                    "REBOUNDS": 3
+                  }
+                },
+                {
+                  "player": "nba-julian-champagnie",
+                  "stats": {
+                    "POINTS": 11,
+                    "REBOUNDS": 9,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-keldon-johnson",
+                  "stats": {
+                    "POINTS": 13
+                  }
+                },
+                {
+                  "player": "nba-luguentz-dort",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-luke-kornet",
+                  "stats": {
+                    "REBOUNDS": 3,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-shai-gilgeous-alexander",
+                  "stats": {
+                    "POINTS": 24,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 12
+                  }
+                },
+                {
+                  "player": "nba-stephon-castle",
+                  "stats": {
+                    "POINTS": 17,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 11
+                  }
+                },
+                {
+                  "player": "nba-victor-wembanyama",
+                  "stats": {
+                    "POINTS": 41,
+                    "REBOUNDS": 24,
+                    "ASSISTS": 3
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 1,
+              "gameNumber": 2,
+              "lines": [
+                {
+                  "player": "nba-ajay-mitchell",
+                  "stats": {
+                    "POINTS": 10,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-alex-caruso",
+                  "stats": {
+                    "POINTS": 17,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 5
+                  }
+                },
+                {
+                  "player": "nba-carter-bryant",
+                  "stats": {
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "nba-cason-wallace",
+                  "stats": {
+                    "POINTS": 12,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "nba-chet-holmgren",
+                  "stats": {
+                    "POINTS": 13,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-devin-vassell",
+                  "stats": {
+                    "POINTS": 22,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-dylan-harper",
+                  "stats": {
+                    "POINTS": 12,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-harrison-barnes",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 3
+                  }
+                },
+                {
+                  "player": "nba-isaiah-hartenstein",
+                  "stats": {
+                    "POINTS": 10,
+                    "REBOUNDS": 13,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-isaiah-joe",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-jalen-williams",
+                  "stats": {
+                    "POINTS": 4,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "nba-jared-mccain",
+                  "stats": {
+                    "POINTS": 12,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-jaylin-williams",
+                  "stats": {
+                    "POINTS": 6,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-jordan-mclaughlin",
+                  "stats": {
+                    "POINTS": 6,
+                    "REBOUNDS": 1,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-julian-champagnie",
+                  "stats": {
+                    "POINTS": 8,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-keldon-johnson",
+                  "stats": {
+                    "POINTS": 10,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-luguentz-dort",
+                  "stats": {
+                    "POINTS": 8,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-luke-kornet",
+                  "stats": {
+                    "POINTS": 4,
+                    "REBOUNDS": 2
+                  }
+                },
+                {
+                  "player": "nba-shai-gilgeous-alexander",
+                  "stats": {
+                    "POINTS": 30,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 9
+                  }
+                },
+                {
+                  "player": "nba-stephon-castle",
+                  "stats": {
+                    "POINTS": 25,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 8
+                  }
+                },
+                {
+                  "player": "nba-victor-wembanyama",
+                  "stats": {
+                    "POINTS": 21,
+                    "REBOUNDS": 17,
+                    "ASSISTS": 6
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 1,
+              "gameNumber": 3,
+              "lines": [
+                {
+                  "player": "nba-ajay-mitchell",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-alex-caruso",
+                  "stats": {
+                    "POINTS": 15,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-carter-bryant",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 1,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-cason-wallace",
+                  "stats": {
+                    "POINTS": 11,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "nba-chet-holmgren",
+                  "stats": {
+                    "POINTS": 14,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-de-aaron-fox",
+                  "stats": {
+                    "POINTS": 15,
+                    "REBOUNDS": 7,
+                    "ASSISTS": 6
+                  }
+                },
+                {
+                  "player": "nba-devin-vassell",
+                  "stats": {
+                    "POINTS": 20,
+                    "REBOUNDS": 7,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-dylan-harper",
+                  "stats": {
+                    "POINTS": 6,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-isaiah-hartenstein",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 8,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "nba-isaiah-joe",
+                  "stats": {
+                    "POINTS": 3,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-jared-mccain",
+                  "stats": {
+                    "POINTS": 24,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-jaylin-williams",
+                  "stats": {
+                    "POINTS": 18,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-jordan-mclaughlin",
+                  "stats": {
+                    "REBOUNDS": 1,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-julian-champagnie",
+                  "stats": {
+                    "POINTS": 10,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-keldon-johnson",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 2
+                  }
+                },
+                {
+                  "player": "nba-kelly-olynyk",
+                  "stats": {
+                    "POINTS": 3
+                  }
+                },
+                {
+                  "player": "nba-kenrich-williams",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "nba-luguentz-dort",
+                  "stats": {
+                    "REBOUNDS": 5,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-luke-kornet",
+                  "stats": {
+                    "POINTS": 4,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-mason-plumlee",
+                  "stats": {
+                    "POINTS": 2,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-shai-gilgeous-alexander",
+                  "stats": {
+                    "POINTS": 26,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 12
+                  }
+                },
+                {
+                  "player": "nba-stephon-castle",
+                  "stats": {
+                    "POINTS": 14,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 7
+                  }
+                },
+                {
+                  "player": "nba-victor-wembanyama",
+                  "stats": {
+                    "POINTS": 26,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 3
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 1,
+              "gameNumber": 4,
+              "lines": [
+                {
+                  "player": "nba-aaron-wiggins",
+                  "stats": {
+                    "POINTS": 4,
+                    "REBOUNDS": 2
+                  }
+                },
+                {
+                  "player": "nba-alex-caruso",
+                  "stats": {
+                    "REBOUNDS": 2,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-carter-bryant",
+                  "stats": {
+                    "REBOUNDS": 1,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-cason-wallace",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-chet-holmgren",
+                  "stats": {
+                    "POINTS": 10,
+                    "REBOUNDS": 9,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-de-aaron-fox",
+                  "stats": {
+                    "POINTS": 12,
+                    "REBOUNDS": 10,
+                    "ASSISTS": 5
+                  }
+                },
+                {
+                  "player": "nba-devin-vassell",
+                  "stats": {
+                    "POINTS": 13,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-dylan-harper",
+                  "stats": {
+                    "POINTS": 7,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-harrison-barnes",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 3
+                  }
+                },
+                {
+                  "player": "nba-isaiah-hartenstein",
+                  "stats": {
+                    "POINTS": 12,
+                    "REBOUNDS": 7,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-isaiah-joe",
+                  "stats": {
+                    "POINTS": 11,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-jared-mccain",
+                  "stats": {
+                    "POINTS": 4,
+                    "REBOUNDS": 2
+                  }
+                },
+                {
+                  "player": "nba-jaylin-williams",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-jordan-mclaughlin",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "nba-julian-champagnie",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-keldon-johnson",
+                  "stats": {
+                    "POINTS": 6,
+                    "REBOUNDS": 3
+                  }
+                },
+                {
+                  "player": "nba-kelly-olynyk",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "nba-kenrich-williams",
+                  "stats": {
+                    "POINTS": 10,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-lindy-waters-iii",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-luguentz-dort",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 4
+                  }
+                },
+                {
+                  "player": "nba-luke-kornet",
+                  "stats": {
+                    "POINTS": 6,
+                    "REBOUNDS": 7
+                  }
+                },
+                {
+                  "player": "nba-nikola-topic",
+                  "stats": {
+                    "POINTS": 2,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-shai-gilgeous-alexander",
+                  "stats": {
+                    "POINTS": 19,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 7
+                  }
+                },
+                {
+                  "player": "nba-stephon-castle",
+                  "stats": {
+                    "POINTS": 13,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 6
+                  }
+                },
+                {
+                  "player": "nba-victor-wembanyama",
+                  "stats": {
+                    "POINTS": 33,
+                    "REBOUNDS": 8,
+                    "ASSISTS": 5
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 1,
+              "gameNumber": 5,
+              "lines": [
+                {
+                  "player": "nba-alex-caruso",
+                  "stats": {
+                    "POINTS": 22,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 6
+                  }
+                },
+                {
+                  "player": "nba-bismack-biyombo",
+                  "stats": {
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "nba-carter-bryant",
+                  "stats": {
+                    "POINTS": 7,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "nba-cason-wallace",
+                  "stats": {
+                    "POINTS": 7,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 5
+                  }
+                },
+                {
+                  "player": "nba-chet-holmgren",
+                  "stats": {
+                    "POINTS": 16,
+                    "REBOUNDS": 11,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-de-aaron-fox",
+                  "stats": {
+                    "POINTS": 9,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 8
+                  }
+                },
+                {
+                  "player": "nba-devin-vassell",
+                  "stats": {
+                    "POINTS": 6,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "nba-dylan-harper",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-isaiah-hartenstein",
+                  "stats": {
+                    "POINTS": 12,
+                    "REBOUNDS": 15,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "nba-jared-mccain",
+                  "stats": {
+                    "POINTS": 20,
+                    "REBOUNDS": 3
+                  }
+                },
+                {
+                  "player": "nba-jaylin-williams",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-jordan-mclaughlin",
+                  "stats": {
+                    "POINTS": 4
+                  }
+                },
+                {
+                  "player": "nba-julian-champagnie",
+                  "stats": {
+                    "POINTS": 22,
+                    "REBOUNDS": 8,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-keldon-johnson",
+                  "stats": {
+                    "POINTS": 15,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-kelly-olynyk",
+                  "stats": {
+                    "POINTS": 2
+                  }
+                },
+                {
+                  "player": "nba-kenrich-williams",
+                  "stats": {
+                    "POINTS": 8,
+                    "REBOUNDS": 3
+                  }
+                },
+                {
+                  "player": "nba-luguentz-dort",
+                  "stats": {
+                    "POINTS": 7,
+                    "REBOUNDS": 4
+                  }
+                },
+                {
+                  "player": "nba-luke-kornet",
+                  "stats": {
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "nba-mason-plumlee",
+                  "stats": {
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "nba-shai-gilgeous-alexander",
+                  "stats": {
+                    "POINTS": 32,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 9
+                  }
+                },
+                {
+                  "player": "nba-stephon-castle",
+                  "stats": {
+                    "POINTS": 24,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 6
+                  }
+                },
+                {
+                  "player": "nba-victor-wembanyama",
+                  "stats": {
+                    "POINTS": 20,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 1
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 1,
+              "gameNumber": 6,
+              "lines": [
+                {
+                  "player": "nba-aaron-wiggins",
+                  "stats": {
+                    "POINTS": 5
+                  }
+                },
+                {
+                  "player": "nba-alex-caruso",
+                  "stats": {
+                    "POINTS": 7
+                  }
+                },
+                {
+                  "player": "nba-carter-bryant",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 4
+                  }
+                },
+                {
+                  "player": "nba-cason-wallace",
+                  "stats": {
+                    "POINTS": 11,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-chet-holmgren",
+                  "stats": {
+                    "POINTS": 10,
+                    "REBOUNDS": 11,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-de-aaron-fox",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 7
+                  }
+                },
+                {
+                  "player": "nba-devin-vassell",
+                  "stats": {
+                    "POINTS": 12,
+                    "REBOUNDS": 1,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-dylan-harper",
+                  "stats": {
+                    "POINTS": 18,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "nba-harrison-barnes",
+                  "stats": {
+                    "POINTS": 6,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "nba-isaiah-hartenstein",
+                  "stats": {
+                    "POINTS": 10,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-isaiah-joe",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-jalen-williams",
+                  "stats": {
+                    "POINTS": 1,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-jared-mccain",
+                  "stats": {
+                    "POINTS": 13,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 6
+                  }
+                },
+                {
+                  "player": "nba-jaylin-williams",
+                  "stats": {
+                    "POINTS": 4,
+                    "REBOUNDS": 9,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-jordan-mclaughlin",
+                  "stats": {
+                    "REBOUNDS": 4,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-julian-champagnie",
+                  "stats": {
+                    "POINTS": 10,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-keldon-johnson",
+                  "stats": {
+                    "POINTS": 9,
+                    "REBOUNDS": 3
+                  }
+                },
+                {
+                  "player": "nba-kelly-olynyk",
+                  "stats": {
+                    "POINTS": 6,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "nba-kenrich-williams",
+                  "stats": {
+                    "POINTS": 7,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-lindy-waters-iii",
+                  "stats": {
+                    "POINTS": 2,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-luguentz-dort",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "nba-luke-kornet",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-mason-plumlee",
+                  "stats": {
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "nba-shai-gilgeous-alexander",
+                  "stats": {
+                    "POINTS": 15,
+                    "REBOUNDS": 1,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "nba-stephon-castle",
+                  "stats": {
+                    "POINTS": 17,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 9
+                  }
+                },
+                {
+                  "player": "nba-victor-wembanyama",
+                  "stats": {
+                    "POINTS": 28,
+                    "REBOUNDS": 10,
+                    "ASSISTS": 2
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 1,
+              "gameNumber": 7,
+              "lines": [
+                {
+                  "player": "nba-alex-caruso",
+                  "stats": {
+                    "POINTS": 12,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "nba-carter-bryant",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "nba-cason-wallace",
+                  "stats": {
+                    "POINTS": 17,
+                    "REBOUNDS": 7,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "nba-chet-holmgren",
+                  "stats": {
+                    "POINTS": 4,
+                    "REBOUNDS": 4
+                  }
+                },
+                {
+                  "player": "nba-de-aaron-fox",
+                  "stats": {
+                    "POINTS": 15,
+                    "ASSISTS": 5
+                  }
+                },
+                {
+                  "player": "nba-devin-vassell",
+                  "stats": {
+                    "POINTS": 11,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-dylan-harper",
+                  "stats": {
+                    "POINTS": 12,
+                    "REBOUNDS": 7,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-isaiah-hartenstein",
+                  "stats": {
+                    "POINTS": 7,
+                    "REBOUNDS": 5
+                  }
+                },
+                {
+                  "player": "nba-jared-mccain",
+                  "stats": {
+                    "POINTS": 12,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "nba-jaylin-williams",
+                  "stats": {
+                    "POINTS": 11,
+                    "REBOUNDS": 10,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "nba-julian-champagnie",
+                  "stats": {
+                    "POINTS": 20,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-keldon-johnson",
+                  "stats": {
+                    "POINTS": 11,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-kenrich-williams",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "nba-luguentz-dort",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 1,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-luke-kornet",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 4
+                  }
+                },
+                {
+                  "player": "nba-shai-gilgeous-alexander",
+                  "stats": {
+                    "POINTS": 35,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 9
+                  }
+                },
+                {
+                  "player": "nba-stephon-castle",
+                  "stats": {
+                    "POINTS": 16,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 6
+                  }
+                },
+                {
+                  "player": "nba-victor-wembanyama",
+                  "stats": {
+                    "POINTS": 22,
+                    "REBOUNDS": 7,
+                    "ASSISTS": 2
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 2,
+              "gameNumber": 1,
+              "lines": [
+                {
+                  "player": "nba-dean-wade",
+                  "stats": {
+                    "POINTS": 10,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-dennis-schroder",
+                  "stats": {
+                    "POINTS": 3,
+                    "ASSISTS": 5
+                  }
+                },
+                {
+                  "player": "nba-donovan-mitchell",
+                  "stats": {
+                    "POINTS": 29,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-evan-mobley",
+                  "stats": {
+                    "POINTS": 15,
+                    "REBOUNDS": 14,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-jalen-brunson",
+                  "stats": {
+                    "POINTS": 38,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 6
+                  }
+                },
+                {
+                  "player": "nba-james-harden",
+                  "stats": {
+                    "POINTS": 15,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-jarrett-allen",
+                  "stats": {
+                    "POINTS": 10,
+                    "REBOUNDS": 7,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-jordan-clarkson",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 2
+                  }
+                },
+                {
+                  "player": "nba-jose-alvarado",
+                  "stats": {
+                    "POINTS": 4,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "nba-josh-hart",
+                  "stats": {
+                    "POINTS": 13,
+                    "REBOUNDS": 7,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "nba-karl-anthony-towns",
+                  "stats": {
+                    "POINTS": 13,
+                    "REBOUNDS": 13,
+                    "ASSISTS": 5
+                  }
+                },
+                {
+                  "player": "nba-keon-ellis",
+                  "stats": {
+                    "POINTS": 2
+                  }
+                },
+                {
+                  "player": "nba-landry-shamet",
+                  "stats": {
+                    "POINTS": 9,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "nba-max-strus",
+                  "stats": {
+                    "POINTS": 8,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-mikal-bridges",
+                  "stats": {
+                    "POINTS": 18,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-miles-mcbride",
+                  "stats": {
+                    "REBOUNDS": 2,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-mitchell-robinson",
+                  "stats": {
+                    "POINTS": 4,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-og-anunoby",
+                  "stats": {
+                    "POINTS": 13,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-sam-merrill",
+                  "stats": {
+                    "POINTS": 12,
+                    "REBOUNDS": 1,
+                    "ASSISTS": 2
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 2,
+              "gameNumber": 2,
+              "lines": [
+                {
+                  "player": "nba-dean-wade",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-dennis-schroder",
+                  "stats": {
+                    "POINTS": 4,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-donovan-mitchell",
+                  "stats": {
+                    "POINTS": 26,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-evan-mobley",
+                  "stats": {
+                    "POINTS": 14,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-jalen-brunson",
+                  "stats": {
+                    "POINTS": 19,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 14
+                  }
+                },
+                {
+                  "player": "nba-james-harden",
+                  "stats": {
+                    "POINTS": 18,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-jarrett-allen",
+                  "stats": {
+                    "POINTS": 13,
+                    "REBOUNDS": 10
+                  }
+                },
+                {
+                  "player": "nba-jaylon-tyson",
+                  "stats": {
+                    "POINTS": 4,
+                    "REBOUNDS": 3
+                  }
+                },
+                {
+                  "player": "nba-jordan-clarkson",
+                  "stats": {
+                    "POINTS": 4
+                  }
+                },
+                {
+                  "player": "nba-jose-alvarado",
+                  "stats": {
+                    "REBOUNDS": 1,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-josh-hart",
+                  "stats": {
+                    "POINTS": 26,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 7
+                  }
+                },
+                {
+                  "player": "nba-karl-anthony-towns",
+                  "stats": {
+                    "POINTS": 18,
+                    "REBOUNDS": 13,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-landry-shamet",
+                  "stats": {
+                    "REBOUNDS": 4
+                  }
+                },
+                {
+                  "player": "nba-max-strus",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-mikal-bridges",
+                  "stats": {
+                    "POINTS": 19,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-miles-mcbride",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-mitchell-robinson",
+                  "stats": {
+                    "POINTS": 4,
+                    "REBOUNDS": 4
+                  }
+                },
+                {
+                  "player": "nba-nae-qwan-tomlin",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "nba-og-anunoby",
+                  "stats": {
+                    "POINTS": 14,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-sam-merrill",
+                  "stats": {
+                    "POINTS": 4
+                  }
+                },
+                {
+                  "player": "nba-thomas-bryant",
+                  "stats": {
+                    "REBOUNDS": 1
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 2,
+              "gameNumber": 3,
+              "lines": [
+                {
+                  "player": "nba-dean-wade",
+                  "stats": {
+                    "REBOUNDS": 2,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-dennis-schroder",
+                  "stats": {
+                    "POINTS": 3,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-donovan-mitchell",
+                  "stats": {
+                    "POINTS": 23,
+                    "REBOUNDS": 1,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "nba-evan-mobley",
+                  "stats": {
+                    "POINTS": 24,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-jalen-brunson",
+                  "stats": {
+                    "POINTS": 30,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 6
+                  }
+                },
+                {
+                  "player": "nba-james-harden",
+                  "stats": {
+                    "POINTS": 19,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 5
+                  }
+                },
+                {
+                  "player": "nba-jarrett-allen",
+                  "stats": {
+                    "POINTS": 17,
+                    "REBOUNDS": 7
+                  }
+                },
+                {
+                  "player": "nba-jaylon-tyson",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-jose-alvarado",
+                  "stats": {
+                    "POINTS": 2
+                  }
+                },
+                {
+                  "player": "nba-josh-hart",
+                  "stats": {
+                    "POINTS": 12,
+                    "REBOUNDS": 9,
+                    "ASSISTS": 5
+                  }
+                },
+                {
+                  "player": "nba-karl-anthony-towns",
+                  "stats": {
+                    "POINTS": 13,
+                    "REBOUNDS": 8,
+                    "ASSISTS": 7
+                  }
+                },
+                {
+                  "player": "nba-landry-shamet",
+                  "stats": {
+                    "POINTS": 14,
+                    "REBOUNDS": 1,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-max-strus",
+                  "stats": {
+                    "POINTS": 13,
+                    "REBOUNDS": 7,
+                    "ASSISTS": 6
+                  }
+                },
+                {
+                  "player": "nba-mikal-bridges",
+                  "stats": {
+                    "POINTS": 22,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-miles-mcbride",
+                  "stats": {
+                    "POINTS": 5
+                  }
+                },
+                {
+                  "player": "nba-mitchell-robinson",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 3
+                  }
+                },
+                {
+                  "player": "nba-og-anunoby",
+                  "stats": {
+                    "POINTS": 21,
+                    "REBOUNDS": 7,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "nba-sam-merrill",
+                  "stats": {
+                    "POINTS": 6,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 1
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 2,
+              "gameNumber": 4,
+              "lines": [
+                {
+                  "player": "nba-ariel-hukporti",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-craig-porter-jr",
+                  "stats": {
+                    "REBOUNDS": 1,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-dean-wade",
+                  "stats": {
+                    "REBOUNDS": 1,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-donovan-mitchell",
+                  "stats": {
+                    "POINTS": 31,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-evan-mobley",
+                  "stats": {
+                    "POINTS": 15,
+                    "REBOUNDS": 7,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "nba-jalen-brunson",
+                  "stats": {
+                    "POINTS": 15,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 5
+                  }
+                },
+                {
+                  "player": "nba-james-harden",
+                  "stats": {
+                    "POINTS": 12,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-jarrett-allen",
+                  "stats": {
+                    "POINTS": 6,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-jaylon-tyson",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-jordan-clarkson",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "nba-jose-alvarado",
+                  "stats": {
+                    "POINTS": 4,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-josh-hart",
+                  "stats": {
+                    "POINTS": 6,
+                    "REBOUNDS": 11,
+                    "ASSISTS": 6
+                  }
+                },
+                {
+                  "player": "nba-karl-anthony-towns",
+                  "stats": {
+                    "POINTS": 19,
+                    "REBOUNDS": 14,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-keon-ellis",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-landry-shamet",
+                  "stats": {
+                    "POINTS": 16,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-max-strus",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-mikal-bridges",
+                  "stats": {
+                    "POINTS": 15,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 5
+                  }
+                },
+                {
+                  "player": "nba-miles-mcbride",
+                  "stats": {
+                    "POINTS": 11,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-mitchell-robinson",
+                  "stats": {
+                    "POINTS": 8,
+                    "REBOUNDS": 10
+                  }
+                },
+                {
+                  "player": "nba-mohamed-diawara",
+                  "stats": {
+                    "REBOUNDS": 3,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-nae-qwan-tomlin",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 1,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-og-anunoby",
+                  "stats": {
+                    "POINTS": 17,
+                    "REBOUNDS": 7,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "nba-pacome-dadiet",
+                  "stats": {
+                    "POINTS": 6,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "nba-sam-merrill",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 1,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-thomas-bryant",
+                  "stats": {
+                    "POINTS": 10,
+                    "REBOUNDS": 3
+                  }
+                },
+                {
+                  "player": "nba-tyler-kolek",
+                  "stats": {
+                    "POINTS": 8,
+                    "REBOUNDS": 1,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-tyrese-proctor",
+                  "stats": {
+                    "REBOUNDS": 1,
+                    "ASSISTS": 2
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 4,
+              "matchNumber": 1,
+              "gameNumber": 1,
+              "lines": [
+                {
+                  "player": "nba-carter-bryant",
+                  "stats": {
+                    "POINTS": 1
+                  }
+                },
+                {
+                  "player": "nba-de-aaron-fox",
+                  "stats": {
+                    "POINTS": 7,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 5
+                  }
+                },
+                {
+                  "player": "nba-devin-vassell",
+                  "stats": {
+                    "POINTS": 9,
+                    "REBOUNDS": 9,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-dylan-harper",
+                  "stats": {
+                    "POINTS": 16,
+                    "REBOUNDS": 8,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-harrison-barnes",
+                  "stats": {
+                    "REBOUNDS": 2,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-jalen-brunson",
+                  "stats": {
+                    "POINTS": 30,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-jordan-clarkson",
+                  "stats": {
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "nba-jose-alvarado",
+                  "stats": {
+                    "POINTS": 7,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-josh-hart",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 15,
+                    "ASSISTS": 6
+                  }
+                },
+                {
+                  "player": "nba-julian-champagnie",
+                  "stats": {
+                    "POINTS": 16,
+                    "REBOUNDS": 10,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-karl-anthony-towns",
+                  "stats": {
+                    "POINTS": 18,
+                    "REBOUNDS": 12,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "nba-keldon-johnson",
+                  "stats": {
+                    "POINTS": 3
+                  }
+                },
+                {
+                  "player": "nba-landry-shamet",
+                  "stats": {
+                    "POINTS": 13,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "nba-luke-kornet",
+                  "stats": {
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "nba-mikal-bridges",
+                  "stats": {
+                    "POINTS": 9,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-miles-mcbride",
+                  "stats": {
+                    "POINTS": 6,
+                    "REBOUNDS": 1,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "nba-mitchell-robinson",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 6
+                  }
+                },
+                {
+                  "player": "nba-og-anunoby",
+                  "stats": {
+                    "POINTS": 17,
+                    "REBOUNDS": 3
+                  }
+                },
+                {
+                  "player": "nba-stephon-castle",
+                  "stats": {
+                    "POINTS": 17,
+                    "REBOUNDS": 8,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-victor-wembanyama",
+                  "stats": {
+                    "POINTS": 26,
+                    "REBOUNDS": 12,
+                    "ASSISTS": 2
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 4,
+              "matchNumber": 1,
+              "gameNumber": 2,
+              "lines": [
+                {
+                  "player": "nba-de-aaron-fox",
+                  "stats": {
+                    "POINTS": 20,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 5
+                  }
+                },
+                {
+                  "player": "nba-devin-vassell",
+                  "stats": {
+                    "POINTS": 14,
+                    "REBOUNDS": 9,
+                    "ASSISTS": 5
+                  }
+                },
+                {
+                  "player": "nba-dylan-harper",
+                  "stats": {
+                    "POINTS": 15,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-jalen-brunson",
+                  "stats": {
+                    "POINTS": 20,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 6
+                  }
+                },
+                {
+                  "player": "nba-jose-alvarado",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-josh-hart",
+                  "stats": {
+                    "REBOUNDS": 6,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "nba-julian-champagnie",
+                  "stats": {
+                    "POINTS": 8,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-karl-anthony-towns",
+                  "stats": {
+                    "POINTS": 21,
+                    "REBOUNDS": 13,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "nba-keldon-johnson",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-landry-shamet",
+                  "stats": {
+                    "POINTS": 13,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-luke-kornet",
+                  "stats": {
+                    "POINTS": 1,
+                    "REBOUNDS": 3
+                  }
+                },
+                {
+                  "player": "nba-mikal-bridges",
+                  "stats": {
+                    "POINTS": 20,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 6
+                  }
+                },
+                {
+                  "player": "nba-miles-mcbride",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-mitchell-robinson",
+                  "stats": {
+                    "POINTS": 7,
+                    "REBOUNDS": 3
+                  }
+                },
+                {
+                  "player": "nba-og-anunoby",
+                  "stats": {
+                    "POINTS": 17,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-stephon-castle",
+                  "stats": {
+                    "POINTS": 14,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "nba-victor-wembanyama",
+                  "stats": {
+                    "POINTS": 29,
+                    "REBOUNDS": 9,
+                    "ASSISTS": 2
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 4,
+              "matchNumber": 1,
+              "gameNumber": 3,
+              "lines": [
+                {
+                  "player": "nba-carter-bryant",
+                  "stats": {
+                    "POINTS": 3
+                  }
+                },
+                {
+                  "player": "nba-de-aaron-fox",
+                  "stats": {
+                    "POINTS": 12,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 8
+                  }
+                },
+                {
+                  "player": "nba-devin-vassell",
+                  "stats": {
+                    "POINTS": 11,
+                    "REBOUNDS": 4
+                  }
+                },
+                {
+                  "player": "nba-dylan-harper",
+                  "stats": {
+                    "POINTS": 13,
+                    "REBOUNDS": 9,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "nba-jalen-brunson",
+                  "stats": {
+                    "POINTS": 32,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 5
+                  }
+                },
+                {
+                  "player": "nba-jordan-clarkson",
+                  "stats": {
+                    "POINTS": 10,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-jose-alvarado",
+                  "stats": {
+                    "POINTS": 4,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-josh-hart",
+                  "stats": {
+                    "POINTS": 16,
+                    "REBOUNDS": 9,
+                    "ASSISTS": 5
+                  }
+                },
+                {
+                  "player": "nba-julian-champagnie",
+                  "stats": {
+                    "POINTS": 12,
+                    "REBOUNDS": 1,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-karl-anthony-towns",
+                  "stats": {
+                    "POINTS": 11,
+                    "REBOUNDS": 8,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-keldon-johnson",
+                  "stats": {
+                    "POINTS": 7,
+                    "REBOUNDS": 2
+                  }
+                },
+                {
+                  "player": "nba-landry-shamet",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-luke-kornet",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-mikal-bridges",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-mitchell-robinson",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 4
+                  }
+                },
+                {
+                  "player": "nba-og-anunoby",
+                  "stats": {
+                    "POINTS": 28,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-stephon-castle",
+                  "stats": {
+                    "POINTS": 23,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 5
+                  }
+                },
+                {
+                  "player": "nba-victor-wembanyama",
+                  "stats": {
+                    "POINTS": 32,
+                    "REBOUNDS": 8,
+                    "ASSISTS": 6
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 4,
+              "matchNumber": 1,
+              "gameNumber": 4,
+              "lines": [
+                {
+                  "player": "nba-carter-bryant",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "nba-de-aaron-fox",
+                  "stats": {
+                    "POINTS": 18,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 7
+                  }
+                },
+                {
+                  "player": "nba-devin-vassell",
+                  "stats": {
+                    "POINTS": 18,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "nba-dylan-harper",
+                  "stats": {
+                    "POINTS": 21,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-jalen-brunson",
+                  "stats": {
+                    "POINTS": 36,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 7
+                  }
+                },
+                {
+                  "player": "nba-jordan-clarkson",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "nba-jose-alvarado",
+                  "stats": {
+                    "POINTS": 8,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-josh-hart",
+                  "stats": {
+                    "POINTS": 6,
+                    "REBOUNDS": 8,
+                    "ASSISTS": 6
+                  }
+                },
+                {
+                  "player": "nba-julian-champagnie",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-karl-anthony-towns",
+                  "stats": {
+                    "POINTS": 13,
+                    "REBOUNDS": 10,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-keldon-johnson",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-landry-shamet",
+                  "stats": {
+                    "REBOUNDS": 2,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-mikal-bridges",
+                  "stats": {
+                    "POINTS": 7,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-mitchell-robinson",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-og-anunoby",
+                  "stats": {
+                    "POINTS": 33,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-stephon-castle",
+                  "stats": {
+                    "POINTS": 13,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 5
+                  }
+                },
+                {
+                  "player": "nba-victor-wembanyama",
+                  "stats": {
+                    "POINTS": 24,
+                    "REBOUNDS": 13,
+                    "ASSISTS": 1
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 4,
+              "matchNumber": 1,
+              "gameNumber": 5,
+              "lines": [
+                {
+                  "player": "nba-ariel-hukporti",
+                  "stats": {
+                    "REBOUNDS": 1,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-carter-bryant",
+                  "stats": {
+                    "REBOUNDS": 2
+                  }
+                },
+                {
+                  "player": "nba-de-aaron-fox",
+                  "stats": {
+                    "POINTS": 7,
+                    "ASSISTS": 5
+                  }
+                },
+                {
+                  "player": "nba-devin-vassell",
+                  "stats": {
+                    "POINTS": 12,
+                    "REBOUNDS": 7,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-dylan-harper",
+                  "stats": {
+                    "POINTS": 25,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "nba-jalen-brunson",
+                  "stats": {
+                    "POINTS": 45,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nba-jordan-clarkson",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "nba-jose-alvarado",
+                  "stats": {
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "nba-josh-hart",
+                  "stats": {
+                    "POINTS": 13,
+                    "REBOUNDS": 11,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-julian-champagnie",
+                  "stats": {
+                    "POINTS": 14,
+                    "REBOUNDS": 7,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-karl-anthony-towns",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 10,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-keldon-johnson",
+                  "stats": {
+                    "POINTS": 7,
+                    "REBOUNDS": 5
+                  }
+                },
+                {
+                  "player": "nba-landry-shamet",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "nba-luke-kornet",
+                  "stats": {
+                    "REBOUNDS": 2
+                  }
+                },
+                {
+                  "player": "nba-mikal-bridges",
+                  "stats": {
+                    "POINTS": 14,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "nba-miles-mcbride",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nba-mitchell-robinson",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 10,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nba-og-anunoby",
+                  "stats": {
+                    "POINTS": 11,
+                    "REBOUNDS": 8
+                  }
+                },
+                {
+                  "player": "nba-stephon-castle",
+                  "stats": {
+                    "POINTS": 6,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "nba-victor-wembanyama",
+                  "stats": {
+                    "POINTS": 19,
+                    "REBOUNDS": 14,
+                    "ASSISTS": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
