@@ -1020,7 +1020,9 @@ class Loader {
    * start on, and each winner's seat is the main-round seat of its seed in its group, which the
    * seating above has left empty. Links already right are not written again. A seat takes one link
    * in its Season competition, so a free test slot of the same play-in definition (its event gone,
-   * kept for the next copy) has its leftover links cleared first.
+   * kept for the next copy) has its leftover links cleared first. Such a slot can still link into a
+   * seat this copy uses because deleting a test copy frees its slots and keeps their rows, seats and
+   * links for reuse: the next copy can take the old round-of-64 slot with a fresh play-in slot.
    */
   private async linkPlayIns(client: Client, sportLeagueId: string, event: FieldSource, starts: readonly { matchNumber: number; sideNumber: number }[], links: NonNullable<SportDataEvent['playInLinks']>, seatSlots: readonly SeasonSlotBracketSeatsDto[]): Promise<void> {
     const playInSlots = seatSlots.filter((slot) => slot.seats.some((seat) => seat.seed === null && starts.some((start) => start.matchNumber === seat.matchNumber && start.sideNumber === seat.startingSideNumber)));

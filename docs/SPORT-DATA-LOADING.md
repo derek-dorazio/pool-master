@@ -401,7 +401,8 @@ women's tournaments as they went, one event each in the `NCAA Men's Basketball` 
 Basketball` sport leagues that the migrations create. Each is the First Four's four games, then six
 rounds of 63 games over 64 places, seeded 1 to 16 in four regions (East, South, West and Midwest for the men; Fort Worth 1 and 3 and
 Sacramento 2 and 4 for the women). Seeds, pairings, tip-offs and scores are real; the odds are made
-up by seed. Load it with `mode` `apply` like any file. Because its envelope says `testData`:
+up by seed, and the four First Four losers, who have no seed line, are ranked 65 to 68 with made-up
+odds of 2001 to 2004 on purpose. Load it with `mode` `apply` like any file. Because its envelope says `testData`:
 
 - **Dates rolled from the run** (*A few "Test-" events at a time* above), the tip-offs with them.
 - **Released** with automatic lifecycle off, the field tiered by odds and priced.
