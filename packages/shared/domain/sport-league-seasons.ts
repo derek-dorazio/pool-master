@@ -159,12 +159,18 @@ export function currentSeasonOf(seasons: readonly CurrentSeasonCandidate[], now:
   return (last ?? next)?.id ?? null;
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 /**
- * Whether a league is in season for its syncs (#2009): IN_SEASON while one of its Seasons' spans
- * holds `now`, else OFFSEASON. Each sync kind runs on its interval for the state.
+ * Whether a league is in season for its syncs (#2009): IN_SEASON from `leadDays` before one of its
+ * Seasons starts until that Season ends, else OFFSEASON. Each sync kind runs on its interval for
+ * the state. The lead is the ingestion schedule's `seasonLeadDays` (#2259), so the opening slot's
+ * field (odds and spreads) syncs at the in-season interval before the first game, however close to
+ * it a Season's `startsAt` lies.
  */
-export function syncSeasonStateOf(seasons: ReadonlyArray<Pick<SportLeagueSeason, 'startsAt' | 'endsAt'>>, now: Date): SyncSeasonState {
-  return seasons.some((season) => season.startsAt <= now && now <= season.endsAt) ? SyncSeasonState.IN_SEASON : SyncSeasonState.OFFSEASON;
+export function syncSeasonStateOf(seasons: ReadonlyArray<Pick<SportLeagueSeason, 'startsAt' | 'endsAt'>>, now: Date, leadDays: number): SyncSeasonState {
+  const leadMs = leadDays * DAY_MS;
+  return seasons.some((season) => season.startsAt.getTime() - leadMs <= now.getTime() && now <= season.endsAt) ? SyncSeasonState.IN_SEASON : SyncSeasonState.OFFSEASON;
 }
 
 /**

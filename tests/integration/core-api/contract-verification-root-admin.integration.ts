@@ -727,6 +727,21 @@ describe('Contract verification (root admin)', () => {
     expect(IngestionScheduleSchema.safeParse(ingestionUpdateRes.json()).success).toBe(true);
     expect(ingestionUpdateRes.json<IngestionSchedule>().SCORES.intervals.IN_SEASON.intervalSeconds).toBe(45);
 
+    // The Season lead (#2259): a change of the lead alone saves, and a lead past its cap is refused.
+    expect(read.seasonLeadDays).toBe(14);
+    const leadOnly = (seasonLeadDays: number) => getApp().inject({
+      method: 'PUT',
+      url: '/api/v1/platform/ingestion-schedule',
+      headers: rootAdmin.headers,
+      payload: { seasonLeadDays },
+    });
+    const leadRes = await leadOnly(21);
+    expect(leadRes.statusCode).toBe(200);
+    expect(IngestionScheduleSchema.safeParse(leadRes.json()).success).toBe(true);
+    expect(leadRes.json<IngestionSchedule>()).toEqual(expect.objectContaining({ seasonLeadDays: 21, SCORES: expect.objectContaining({ intervals: expect.objectContaining({ IN_SEASON: { intervalSeconds: 45 } }) }) }));
+    expect([(await leadOnly(61)).statusCode, (await leadOnly(-1)).statusCode]).toEqual([400, 400]);
+    expect((await leadOnly(14)).statusCode).toBe(200);
+
     const templateListRes = await getApp().inject({
       method: 'GET',
       url: '/api/v1/contest-config-templates/?sport=GOLF',

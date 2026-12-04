@@ -10,6 +10,7 @@ describe('toIngestionScheduleDto', () => {
       SCORES: { enabled: true, intervals: intervals({ intervalSeconds: 300 }, { intervalSeconds: 300 }) },
       ROSTER: { intervals: intervals({ intervalMinutes: 1440 }, { intervalMinutes: 1440 }) },
       BOX_SCORES: { enabled: false, intervals: intervals({ intervalSeconds: 600 }, { intervalSeconds: 600 }) },
+      seasonLeadDays: 14,
     });
 
     expect(read).toEqual({
@@ -18,6 +19,7 @@ describe('toIngestionScheduleDto', () => {
       SCORES: { enabled: true, intervals: intervals({ intervalSeconds: 300 }, { intervalSeconds: 300 }), runs: true, switchable: true },
       ROSTER: { intervals: intervals({ intervalMinutes: 1440 }, { intervalMinutes: 1440 }), runs: true, switchable: false },
       BOX_SCORES: { enabled: false, intervals: intervals({ intervalSeconds: 600 }, { intervalSeconds: 600 }), runs: false, switchable: true },
+      seasonLeadDays: 14,
     });
   });
 });

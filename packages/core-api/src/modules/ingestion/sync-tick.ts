@@ -41,7 +41,8 @@
  * stops syncing keeps its open ones until it syncs again; that is by design, not a leak.
  *
  * Each kind's interval is the one for its league's Season state (`syncSeasonStateOf`): in season
- * while one of the league's Seasons' spans holds now, off season otherwise.
+ * from the schedule's `seasonLeadDays` before one of the league's Seasons starts until it ends,
+ * off season otherwise (#2259).
  *
  * A league is synced while it is active and its selected mapping names a provider running here.
  */
@@ -201,7 +202,7 @@ export class SyncTick {
     const config = await this.options.schedule.getConfig();
     const synced = this.syncedLeagues(await this.options.sportLeagues.findEventSynced());
     if (synced.length === 0) return 0;
-    const leagues = await this.withSeasonStates(synced, now);
+    const leagues = await this.withSeasonStates(synced, now, config.seasonLeadDays);
     const [events, field, scores, rosters, boxScores] = await Promise.all([
       config.EVENTS.enabled ? this.eventsJobs(leagues, intervalFor(config.EVENTS), now) : [],
       this.fieldJobs(leagues, intervalFor(config.FIELD), now),
@@ -220,12 +221,12 @@ export class SyncTick {
     return queued;
   }
 
-  /** Each league with its Season state, from one read of the Seasons not yet ended. */
-  private async withSeasonStates(leagues: ReadonlyArray<Omit<TickLeague, 'seasonState'>>, now: Date): Promise<TickLeague[]> {
+  /** Each league with its Season state, from one read of the Seasons not yet ended, under the schedule's Season lead. */
+  private async withSeasonStates(leagues: ReadonlyArray<Omit<TickLeague, 'seasonState'>>, now: Date, leadDays: number): Promise<TickLeague[]> {
     const spans = await this.options.dueWork.findSeasonSpans({ leagues, now });
     return leagues.map((league) => ({
       ...league,
-      seasonState: syncSeasonStateOf(spans.filter((span) => span.sportLeagueId === league.sportLeagueId), now),
+      seasonState: syncSeasonStateOf(spans.filter((span) => span.sportLeagueId === league.sportLeagueId), now, leadDays),
     }));
   }
 

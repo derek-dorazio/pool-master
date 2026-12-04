@@ -369,7 +369,8 @@ describe('platform config services on the settings registry', () => {
     expect(config.EVENTS).toEqual({ enabled: true, intervals: seasonal({ intervalMinutes: 360 }, { intervalMinutes: 1440 }) });
     expect(config.ROSTER).toEqual({ intervals: seasonal({ intervalMinutes: 1440 }, { intervalMinutes: 1440 }) });
     expect(config.BOX_SCORES).toEqual({ enabled: true, intervals: seasonal({ intervalSeconds: 600 }, { intervalSeconds: 600 }) });
-    expect(Object.keys(config).sort()).toEqual(['BOX_SCORES', 'EVENTS', 'FIELD', 'ROSTER', 'SCORES']);
+    expect(config.seasonLeadDays).toBe(14);
+    expect(Object.keys(config).sort()).toEqual(['BOX_SCORES', 'EVENTS', 'FIELD', 'ROSTER', 'SCORES', 'seasonLeadDays']);
     await expect(service.resetDefaults('admin-1')).resolves.toEqual(expect.objectContaining({
       FIELD: { intervals: seasonal({ intervalMinutes: 360 }, { intervalMinutes: 1440 }) },
     }));
@@ -391,6 +392,7 @@ describe('platform config services on the settings registry', () => {
       FIELD: { intervals: seasonal({ intervalMinutes: 360 }, { intervalMinutes: 1440 }) },
       ROSTER: { intervals: seasonal({ intervalMinutes: 1440 }, { intervalMinutes: 1440 }) },
       BOX_SCORES: { enabled: false, intervals: seasonal({ intervalSeconds: 600 }, { intervalSeconds: 600 }) },
+      seasonLeadDays: 14,
     });
     await expect(service.resetDefaults('admin-1')).resolves.toEqual(
       expect.objectContaining({
@@ -398,6 +400,18 @@ describe('platform config services on the settings registry', () => {
         SCORES: expect.objectContaining({ intervals: seasonal({ intervalSeconds: 300 }, { intervalSeconds: 300 }) }),
       }),
     );
+  });
+
+  it('a partial update naming only the Season lead changes the lead and leaves every sync\'s intervals as saved', async () => {
+    const { settings } = await loaded();
+    const service = new IngestionConfigService(settings, fakeLogger());
+    await service.updateConfig({ SCORES: { intervals: { IN_SEASON: { intervalSeconds: 45 } } } }, 'admin-1');
+
+    const updated = await service.updateConfig({ seasonLeadDays: 21 }, 'admin-1');
+
+    expect(updated.seasonLeadDays).toBe(21);
+    expect(updated.SCORES).toEqual({ enabled: true, intervals: seasonal({ intervalSeconds: 45 }, { intervalSeconds: 300 }) });
+    await expect(service.resetDefaults('admin-1')).resolves.toEqual(expect.objectContaining({ seasonLeadDays: 14 }));
   });
 
   it('refuses a partial update that empties a Season state\'s interval, keeping the saved schedule, so no sync is set to run every minute', async () => {
@@ -445,6 +459,7 @@ describe('platform config services on the settings registry', () => {
       SCORES: { enabled: true, intervals: seasonal({ intervalSeconds: 45 }, { intervalSeconds: 600 }) },
       ROSTER: { intervals: seasonal({ intervalMinutes: 1440 }, { intervalMinutes: 1440 }) },
       BOX_SCORES: { enabled: true, intervals: seasonal({ intervalSeconds: 600 }, { intervalSeconds: 600 }) },
+      seasonLeadDays: 14,
     });
     expect(repository.history).toHaveLength(0);
   });

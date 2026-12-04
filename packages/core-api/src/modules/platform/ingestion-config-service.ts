@@ -60,6 +60,9 @@ export const INGESTION_SCHEDULE_SETTINGS = defineSettingsGroup<IngestionSchedule
         [SyncSeasonState.OFFSEASON]: { intervalSeconds: 600 },
       },
     },
+    // A league goes in season two weeks before a Season starts (#2259), so its opening slot's field
+    // (odds, spreads) syncs at the in-season interval before the first game.
+    seasonLeadDays: 14,
   }),
 });
 
@@ -146,6 +149,7 @@ function applyPatch(
     [ProviderSyncKind.SCORES]: mergePolicy(config.SCORES, patch.SCORES),
     [ProviderSyncKind.ROSTER]: mergePolicy(config.ROSTER, patch.ROSTER),
     [ProviderSyncKind.BOX_SCORES]: mergePolicy(config.BOX_SCORES, patch.BOX_SCORES),
+    seasonLeadDays: patch.seasonLeadDays ?? config.seasonLeadDays,
   };
 }
 
