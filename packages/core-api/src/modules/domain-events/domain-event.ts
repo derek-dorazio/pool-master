@@ -119,7 +119,7 @@ export type DomainEventType = (typeof DomainEventType)[keyof typeof DomainEventT
 export interface SportEventStatusChanged {
   type: typeof DomainEventType.SPORT_EVENT_STATUS_CHANGED;
   /** The event as it stood before the change, so no handler reads it again. */
-  sportEvent: Pick<SportEvent, 'id' | 'startDate'>;
+  sportEvent: Pick<SportEvent, 'id' | 'sportLeagueId' | 'startDate'>;
   from: SportEventStatus;
   to: SportEventStatus;
 }
@@ -329,6 +329,11 @@ export interface PlayerRatingsWritten {
    * league: its box scores are read again from that provider (#2029). Null when nothing is missing.
    */
   missingHistoryProviderCode: ProviderCode | null;
+  /**
+   * The Season slot the ratings are as of (#2028): the league's latest completed slot, or null for
+   * none. The slot right after it is due its player set from them (#2030).
+   */
+  asOfSeasonSlotId: string | null;
 }
 
 /** A Re-settle settled one contest again (18.B). */

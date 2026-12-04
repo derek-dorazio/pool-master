@@ -107,6 +107,7 @@ export type SharedEnums = {
   TimeFormat: Enums.TimeFormat;
   ColorScheme: Enums.ColorScheme;
   ValuationSource: Enums.ValuationSource;
+  TierSetKind: Enums.TierSetKind;
   FieldValueSetBy: Enums.FieldValueSetBy;
   GolfCategoryKey: Enums.GolfCategoryKey;
   GolfCutRuleType: Enums.GolfCutRuleType;

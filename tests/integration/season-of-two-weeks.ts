@@ -87,10 +87,11 @@ export async function seedSeasonOfTwoWeeks() {
       status: SportEventStatus.SCHEDULED,
     },
   });
-  // The one event plays both weeks: a Season slot each, in play order.
+  // The one event plays both weeks: a Season slot each, in play order, of the NFL's own seeded
+  // week definitions, so the seed adds no definition to the league that outlives the test.
   const eventSlotIds = await eventRoundSlots(prisma, event.id, [
-    { slotKind: 'WEEK', weekNumber: 1, key: 'REGULAR_WEEK_1', name: 'Week 1' },
-    { slotKind: 'WEEK', weekNumber: 2, key: 'REGULAR_WEEK_2', name: 'Week 2' },
+    { slotKind: 'WEEK', weekNumber: 1, key: 'WEEK_1', name: 'Week 1' },
+    { slotKind: 'WEEK', weekNumber: 2, key: 'WEEK_2', name: 'Week 2' },
   ]);
   const weeks = [];
   for (const [index, sportEventSlotId] of eventSlotIds.entries()) {

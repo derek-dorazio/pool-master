@@ -28,6 +28,7 @@ function sportLeague(overrides: Partial<SportLeague> = {}): SportLeague {
     platformPricingProfileId: 'pricing-profile-1',
     platformScoringProfileId: null,
     platformRatingProfileId: null,
+    playerPlatformTierProfileId: null,
     ...sportPlay(Sport.GOLF),
     noun: null,
     displayOrder: null,
@@ -190,6 +191,37 @@ describe('SportLeagueService — tier and pricing profiles', () => {
 
     expect(deps.platformTierProfiles.findBySportLeague).not.toHaveBeenCalled();
     expect(deps.platformPricingProfiles.findBySportLeague).not.toHaveBeenCalled();
+  });
+});
+
+describe('SportLeagueService — the player tier profile a league lays its player sets out by (#2030)', () => {
+  const byRating = { id: 'clutch-card-stars', name: '6 tiers of 5, by rating', sources: [FieldOrderBasis.RATING] };
+
+  it('names a player tier profile that orders by rating first, leaving the team tier profile as it was', async () => {
+    const { service, deps } = buildService({ platformTierProfiles: { findById: jest.fn().mockResolvedValue(byRating) } });
+
+    await service.updateSportLeague('sl-pga', { playerPlatformTierProfileId: 'clutch-card-stars' });
+
+    expect(deps.sportLeagues.update).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ playerPlatformTierProfileId: 'clutch-card-stars', platformTierProfileId: undefined }));
+  });
+
+  it('refuses (422 PLAYER_TIER_PROFILE_NOT_BY_RATING) a player tier profile that orders by odds first, updating nothing', async () => {
+    const { service, deps } = buildService({ platformTierProfiles: { findById: jest.fn().mockResolvedValue({ id: 'odds-first', name: 'By odds', sources: [FieldOrderBasis.ODDS, FieldOrderBasis.RATING] }) } });
+
+    await expect(service.updateSportLeague('sl-pga', { playerPlatformTierProfileId: 'odds-first' }))
+      .rejects.toMatchObject({ code: 'PLAYER_TIER_PROFILE_NOT_BY_RATING', statusCode: 422 });
+    expect(deps.sportLeagues.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses an unknown player tier profile with 404 PLATFORM_TIER_PROFILE_NOT_FOUND, and clears one with null without reading any', async () => {
+    const { service, deps } = buildService({ platformTierProfiles: { findById: jest.fn().mockResolvedValue(null) } });
+
+    await expect(service.updateSportLeague('sl-pga', { playerPlatformTierProfileId: 'profile-gone' }))
+      .rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_NOT_FOUND', statusCode: 404 });
+    await service.updateSportLeague('sl-pga', { playerPlatformTierProfileId: null });
+
+    expect(deps.platformTierProfiles.findById).toHaveBeenCalledTimes(1);
+    expect(deps.sportLeagues.update).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ playerPlatformTierProfileId: null }));
   });
 });
 
