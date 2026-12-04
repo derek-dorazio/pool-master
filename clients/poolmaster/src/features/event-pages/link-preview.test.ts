@@ -1,5 +1,7 @@
+import { statSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { eventPageLinkPreviews, withLinkPreview } from './link-preview';
+import { clutchCardLinkPreview, eventPageLinkPreviews, linkPreviews, withLinkPreview } from './link-preview';
 
 // The images committed in `public/og/`, by file name.
 const committedImages = Object.keys(import.meta.glob('../../../public/og/*.jpg')).map((file) => file.split('/').pop());
@@ -31,8 +33,25 @@ describe('Event page link previews', () => {
     });
   });
 
-  it('has a committed preview image for every event page, so the build can link one', () => {
-    const missing = eventPageLinkPreviews()
+  it('gives the Clutch Card page a preview of its own at its address, with its tagline and no older address to shell', () => {
+    expect(clutchCardLinkPreview()).toMatchObject({
+      path: '/play/clutch-card',
+      sportAddressPath: null,
+      title: 'Clutch Card',
+      description: 'The biggest stars on the biggest stage. Who will come in clutch?',
+      imageFile: 'clutch-card.jpg',
+    });
+    expect(linkPreviews().map((preview) => preview.path)).toContain('/play/clutch-card');
+  });
+
+  it('keeps every committed preview image under 300 KB, which WhatsApp needs to show it', () => {
+    const sizes = linkPreviews().map((preview) => statSync(path.resolve(import.meta.dirname, '../../../public/og', preview.imageFile)).size);
+
+    expect(sizes.filter((size) => size > 300 * 1024)).toEqual([]);
+  });
+
+  it('has a committed preview image for every page with a preview, so the build can link one', () => {
+    const missing = linkPreviews()
       .map((preview) => preview.imageFile)
       .filter((file) => !committedImages.includes(file));
     expect(missing).toEqual([]);

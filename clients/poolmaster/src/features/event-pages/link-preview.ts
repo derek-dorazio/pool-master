@@ -1,5 +1,9 @@
 import { buildEventPagePath, PRODUCT_NAME, type EventPageAddress } from '@poolmaster/shared/domain';
+import { CLUTCH_CARD_COPY } from '@/features/clutch-card/clutch-card-copy';
 import { EVENT_PAGE_COPY, type EventPageCopy } from './event-page-copy';
+
+/** The Clutch Card page's address (#2507): a contest-type page, a route of the app's own. */
+export const CLUTCH_CARD_PAGE_PATH = '/play/clutch-card';
 
 /** Where the preview images sit in `public/`, and so in each release. */
 export const LINK_PREVIEW_IMAGE_DIR = 'og';
@@ -10,9 +14,10 @@ export interface LinkPreview {
   path: string;
   /**
    * The page's address from before its league was in it (#2466), `/play/football/championship-weekend`.
-   * Links already shared carry it, so its shell is written too, naming the page's own path.
+   * Links already shared carry it, so its shell is written too, naming the page's own path. Null
+   * for a page that never had one, such as the Clutch Card page.
    */
-  sportAddressPath: string;
+  sportAddressPath: string | null;
   title: string;
   description: string;
   /** The image's file name in `public/og/`. */
@@ -52,6 +57,24 @@ export function eventPageLinkPreviews(): LinkPreview[] {
   return Object.entries(EVENT_PAGE_COPY).flatMap(([sportUrlSegment, leagues]) =>
     Object.entries(leagues).flatMap(([sportLeagueUrlSegment, pages]) =>
       Object.entries(pages).map(([urlSegment, copy]) => linkPreview({ sportUrlSegment, sportLeagueUrlSegment, urlSegment }, copy))));
+}
+
+/** The Clutch Card page's preview (#1076, #2507): its tagline over the page's lede. */
+export function clutchCardLinkPreview(): LinkPreview {
+  return {
+    path: CLUTCH_CARD_PAGE_PATH,
+    sportAddressPath: null,
+    title: 'Clutch Card',
+    description: `${CLUTCH_CARD_COPY.tagline} ${CLUTCH_CARD_COPY.taglineQuestion}`,
+    imageFile: linkPreviewImageFile(CLUTCH_CARD_PAGE_PATH),
+    eyebrow: CLUTCH_CARD_COPY.eyebrow,
+    contestTypes: [],
+  };
+}
+
+/** Every page with a link preview: each event page with copy, and the Clutch Card page. */
+export function linkPreviews(): LinkPreview[] {
+  return [...eventPageLinkPreviews(), clutchCardLinkPreview()];
 }
 
 function escapeHtml(text: string): string {
