@@ -816,7 +816,7 @@ describe('The seeded NFL league and its knockout templates', () => {
     expect(cups.map((cup) => cup.sportLeagueId).sort()).toEqual(counted.filter((league) => league._count._all >= 2).map((league) => league.sportLeagueId).sort());
     expect(cups.filter((cup) => cup.key !== 'CLUTCH' || cup.coverage !== 'ALL_SLOTS' || cup.slots.length > 0 || JSON.stringify(cup.contestTypes) !== JSON.stringify([{ contestType: ContestType.CLUTCH_CARD }]))).toEqual([]);
     // Each league with a semifinals (or conference finals) card and a final card (#2030).
-    expect(cups.map((cup) => cup.sportLeague.urlSegment).sort()).toEqual(['mlb', 'mls', 'ncaamb', 'ncaamf', 'ncaawb', 'nba', 'nfl', 'nhl', 'ucl', 'wnba', 'world-cup']);
+    expect(cups.map((cup) => cup.sportLeague.urlSegment).sort()).toEqual(['mlb', 'mls', 'nba', 'ncaamb', 'ncaamf', 'ncaawb', 'nfl', 'nhl', 'ucl', 'wnba', 'world-cup']);
   });
 
   it('counts a single-round Clutch Card in its league\'s Clutch Cup, and neither a Clutch Card over more than one round nor any other contest type of the league', async () => {
