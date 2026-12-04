@@ -2157,10 +2157,16 @@
             },
             "additionalProperties": false,
             "description": "Partial scheduling update for a sync kind with a switch."
+          },
+          "seasonLeadDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60,
+            "description": "How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60."
           }
         },
         "additionalProperties": false,
-        "description": "Partial ingestion schedule update: only the sync kinds, states and properties it names change."
+        "description": "Partial ingestion schedule update: only the sync kinds, states and properties it names, and the Season lead when given, change."
       },
       "IngestionScheduleConfig": {
         "type": "object",
@@ -2474,6 +2480,12 @@
             ],
             "additionalProperties": false,
             "description": "The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest."
+          },
+          "seasonLeadDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60,
+            "description": "How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60."
           }
         },
         "required": [
@@ -2481,10 +2493,11 @@
           "FIELD",
           "SCORES",
           "ROSTER",
-          "BOX_SCORES"
+          "BOX_SCORES",
+          "seasonLeadDays"
         ],
         "additionalProperties": false,
-        "description": "Feed-aware ingestion scheduling configuration, one schedule for every sport league, keyed by sync kind."
+        "description": "Feed-aware ingestion scheduling configuration, one schedule for every sport league: each sync kind's policy, and how long before a Season starts its league goes in season."
       },
       "IngestionSyncSchedule": {
         "type": "object",
@@ -2926,6 +2939,12 @@
             ],
             "additionalProperties": false,
             "description": "One sync kind's schedule as the read answers it: its intervals per Season state, whether it runs, and whether it has a switch."
+          },
+          "seasonLeadDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60,
+            "description": "How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60."
           }
         },
         "required": [
@@ -2933,10 +2952,11 @@
           "FIELD",
           "SCORES",
           "ROSTER",
-          "BOX_SCORES"
+          "BOX_SCORES",
+          "seasonLeadDays"
         ],
         "additionalProperties": false,
-        "description": "The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch."
+        "description": "The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch; and the Season lead."
       },
       "PlanCapsDto": {
         "type": "object",
@@ -54381,6 +54401,12 @@
                     ],
                     "additionalProperties": false,
                     "description": "The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest."
+                  },
+                  "seasonLeadDays": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 60,
+                    "description": "How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60."
                   }
                 },
                 "required": [
@@ -54388,7 +54414,8 @@
                   "FIELD",
                   "SCORES",
                   "ROSTER",
-                  "BOX_SCORES"
+                  "BOX_SCORES",
+                  "seasonLeadDays"
                 ],
                 "additionalProperties": false,
                 "description": "The value in use."
@@ -54705,6 +54732,12 @@
                     ],
                     "additionalProperties": false,
                     "description": "The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest."
+                  },
+                  "seasonLeadDays": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 60,
+                    "description": "How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60."
                   }
                 },
                 "required": [
@@ -54712,7 +54745,8 @@
                   "FIELD",
                   "SCORES",
                   "ROSTER",
-                  "BOX_SCORES"
+                  "BOX_SCORES",
+                  "seasonLeadDays"
                 ],
                 "additionalProperties": false,
                 "description": "The value a reset would store."
@@ -56849,6 +56883,12 @@
                           ],
                           "additionalProperties": false,
                           "description": "The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest."
+                        },
+                        "seasonLeadDays": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 60,
+                          "description": "How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60."
                         }
                       },
                       "required": [
@@ -56856,7 +56896,8 @@
                         "FIELD",
                         "SCORES",
                         "ROSTER",
-                        "BOX_SCORES"
+                        "BOX_SCORES",
+                        "seasonLeadDays"
                       ],
                       "additionalProperties": false,
                       "description": "The value in use."
@@ -57173,6 +57214,12 @@
                           ],
                           "additionalProperties": false,
                           "description": "The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest."
+                        },
+                        "seasonLeadDays": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 60,
+                          "description": "How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60."
                         }
                       },
                       "required": [
@@ -57180,7 +57227,8 @@
                         "FIELD",
                         "SCORES",
                         "ROSTER",
-                        "BOX_SCORES"
+                        "BOX_SCORES",
+                        "seasonLeadDays"
                       ],
                       "additionalProperties": false,
                       "description": "The value a reset would store."
@@ -59274,6 +59322,12 @@
                     ],
                     "additionalProperties": false,
                     "description": "The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest."
+                  },
+                  "seasonLeadDays": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 60,
+                    "description": "How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60."
                   }
                 },
                 "required": [
@@ -59281,7 +59335,8 @@
                   "FIELD",
                   "SCORES",
                   "ROSTER",
-                  "BOX_SCORES"
+                  "BOX_SCORES",
+                  "seasonLeadDays"
                 ],
                 "additionalProperties": false,
                 "description": "The whole new value."
@@ -60506,6 +60561,12 @@
                     ],
                     "additionalProperties": false,
                     "description": "The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest."
+                  },
+                  "seasonLeadDays": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 60,
+                    "description": "How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60."
                   }
                 },
                 "required": [
@@ -60513,7 +60574,8 @@
                   "FIELD",
                   "SCORES",
                   "ROSTER",
-                  "BOX_SCORES"
+                  "BOX_SCORES",
+                  "seasonLeadDays"
                 ],
                 "additionalProperties": false
               },
@@ -60829,6 +60891,12 @@
                     ],
                     "additionalProperties": false,
                     "description": "The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest."
+                  },
+                  "seasonLeadDays": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 60,
+                    "description": "How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60."
                   }
                 },
                 "required": [
@@ -60836,7 +60904,8 @@
                   "FIELD",
                   "SCORES",
                   "ROSTER",
-                  "BOX_SCORES"
+                  "BOX_SCORES",
+                  "seasonLeadDays"
                 ],
                 "additionalProperties": false,
                 "description": "The value the save stored."
@@ -62918,6 +62987,12 @@
                           ],
                           "additionalProperties": false,
                           "description": "The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest."
+                        },
+                        "seasonLeadDays": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 60,
+                          "description": "How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60."
                         }
                       },
                       "required": [
@@ -62925,7 +63000,8 @@
                         "FIELD",
                         "SCORES",
                         "ROSTER",
-                        "BOX_SCORES"
+                        "BOX_SCORES",
+                        "seasonLeadDays"
                       ],
                       "additionalProperties": false
                     },
@@ -63241,6 +63317,12 @@
                           ],
                           "additionalProperties": false,
                           "description": "The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest."
+                        },
+                        "seasonLeadDays": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 60,
+                          "description": "How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60."
                         }
                       },
                       "required": [
@@ -63248,7 +63330,8 @@
                         "FIELD",
                         "SCORES",
                         "ROSTER",
-                        "BOX_SCORES"
+                        "BOX_SCORES",
+                        "seasonLeadDays"
                       ],
                       "additionalProperties": false,
                       "description": "The value the save stored."
@@ -107453,7 +107536,7 @@
         "description": "Returns the global ingestion scheduling configuration used by operational jobs and root-admin system configuration tools, with whether each sync kind runs and whether it has a switch.",
         "responses": {
           "200": {
-            "description": "The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch.",
+            "description": "The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch; and the Season lead.",
             "content": {
               "application/json": {
                 "schema": {
@@ -107503,7 +107586,7 @@
         },
         "responses": {
           "200": {
-            "description": "The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch.",
+            "description": "The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch; and the Season lead.",
             "content": {
               "application/json": {
                 "schema": {
@@ -107545,7 +107628,7 @@
         "description": "Resets ingestion scheduling back to the platform defaults.",
         "responses": {
           "200": {
-            "description": "The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch.",
+            "description": "The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch; and the Season lead.",
             "content": {
               "application/json": {
                 "schema": {

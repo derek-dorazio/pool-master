@@ -127,9 +127,17 @@ so the job is deferred rather than syncing a partial list (*Rate limit and retri
 (`platform/ingestion-config-service.ts`), edited on the root admin's Providers page. One schedule
 serves every sport league; there are no per-sport or per-league overrides, and every sport a
 registered provider covers is scheduled. Its keys are the sync kinds, `ProviderSyncKind` (#1999),
-and each kind has an interval per Season state, `SyncSeasonState` (#2009): `IN_SEASON` while one
-of the league's Seasons' spans holds now, `OFFSEASON` otherwise (`syncSeasonStateOf`, read from
-the league's Seasons on every tick).
+and each kind has an interval per Season state, `SyncSeasonState` (#2009): `IN_SEASON` from
+`seasonLeadDays` before one of the league's Seasons starts until it ends, `OFFSEASON` otherwise
+(`syncSeasonStateOf`, read from the league's Seasons on every tick and by the box-score backfill).
+
+**The season lead** (`seasonLeadDays`, #2259) is one value for every league and every sync kind:
+an integer from 0 to 60, default 14, edited on the Providers page above the Sync schedules table.
+It exists so a league's Field and Events syncs run at their in-season intervals while week-1 lines
+settle and preseason rosters change, rather than daily until the first game. Its anchor is the
+Season's `startsAt`, a migration row dated at a month boundary, not the first game: the lead
+before kickoff is `seasonLeadDays` plus whatever gap the Season row leaves. A Season dated after
+its first game would leave that game's run-up off season; #2537 raises a WARNING for that case.
 
 | Policy | In season | Off season | Runs |
 |---|---|---|---|
