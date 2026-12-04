@@ -60,6 +60,7 @@ export function countParticipants(count: number, participant: SportNoun) {
 
 type TieredRules = Extract<ContestRules, { contestType: typeof ContestType.TIERED }>;
 type BudgetRules = Extract<ContestRules, { contestType: typeof ContestType.BUDGET_PICK }>;
+type ClutchCardRules = Extract<ContestRules, { contestType: typeof ContestType.CLUTCH_CARD }>;
 type RandomDrawRules = Extract<ContestRules, { contestType: typeof ContestType.RANDOM_DRAW }>;
 
 /** "Every score counts.", "The best score counts." or "The best 4 scores count." */
@@ -80,6 +81,14 @@ function formatTieredRules({ countedScores, picksPerTier }: TieredRules, tierCou
       : `Pick ${golfers} from each of ${tierCount} tiers.`;
   const rosterSize = tierCount > 0 ? getTieredRosterSize(tierCount, picksPerTier) : null;
   return `${pick} ${formatCountedScores(countedScores, rosterSize)}`;
+}
+
+/**
+ * A Clutch Card's rules (#2030): tiered rules over the event's player tier set, whose members are
+ * players whatever the sport calls its competitors, so it words them as players.
+ */
+function formatClutchCardRules({ countedScores, picksPerTier }: ClutchCardRules, tierCount: number) {
+  return formatTieredRules({ contestType: ContestType.TIERED, countedScores, picksPerTier }, tierCount, { one: 'player', many: 'players' });
 }
 
 function formatBudgetRules({ countedScores, rosterSize }: BudgetRules, salaryCap: number | null, participant: SportNoun) {
@@ -164,6 +173,8 @@ export function formatContestRules(
       return formatBudgetRules(configuration, salaryCap, participant);
     case ContestType.RANDOM_DRAW:
       return formatRandomDrawRules(configuration, participant);
+    case ContestType.CLUTCH_CARD:
+      return formatClutchCardRules(configuration, tierCount);
     case ContestType.PICK_EM:
       return describePickEmRules(configuration.mode, scoring === null ? GamePickBasis.STRAIGHT_UP : contestPickBasis(scoring));
     case ContestType.BRACKET:

@@ -117,6 +117,7 @@ import {
   PrismaParticipantProviderMappingRepository,
   PrismaParticipantRepository,
   PrismaLeagueChampionshipYearRepository,
+  PrismaCupRepository,
   PrismaPlatformRuntimeConfigRepository,
   PrismaProviderSyncRunRepository,
   PrismaSportEventRepository,
@@ -125,11 +126,14 @@ import {
   PrismaUserRepository,
 } from '../../packages/core-api/src/adapters';
 import { ChampionshipYearCloseService } from '../../packages/core-api/src/modules/championship/year-close-service';
+import { SeasonFirstGameRead } from '../../packages/core-api/src/modules/events/season-first-game-read';
 import { LeagueEventsSync } from '../../packages/core-api/src/modules/events/league-events-sync';
 import { ProviderSeasonScheduleReader } from '../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { createSportEventServices } from '../../packages/core-api/src/modules/events/wiring';
 import { activityModule } from '../../packages/core-api/src/modules/activity/routes';
 import { syncFindingsModule } from '../../packages/core-api/src/modules/ingestion/findings/routes';
+import { CupCrowningService } from '../../packages/core-api/src/modules/cups/cup-crowning-service';
+import { createCupService } from '../../packages/core-api/src/modules/cups/wiring';
 import { ProviderSyncFindingService } from '../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { IngestionPersistence } from '../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
 import { resolveMappedParticipantFindingsJobHandler } from '../../packages/core-api/src/modules/ingestion/findings/mapped-participant-findings-job';
@@ -479,6 +483,11 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     seasonSchedule: new ProviderSeasonScheduleReader(prisma, providerRegistry),
+    firstGames: new SeasonFirstGameRead({
+      seasons: new PrismaSportLeagueSeasonRepository(prisma),
+      schedule: new ProviderSeasonScheduleReader(prisma, providerRegistry),
+      findings: integrationSyncFindings(prisma, providerSettings),
+    }),
     sportEvents: createSportEventServices(prisma, testApp.log, eventLifecycleService, domainEvents, integrationSyncFindings(prisma, providerSettings), providers).sportEvents,
     findings: integrationSyncFindings(prisma, providerSettings),
     seasonTeams: integrationSeasonTeams(prisma, integrationSyncFindings(prisma, providerSettings)),
@@ -487,6 +496,14 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   });
   // The championship year close (#2021), as index.ts wires it.
   const championshipYears = new ChampionshipYearCloseService({ years: new PrismaLeagueChampionshipYearRepository(prisma), logger: testApp.log });
+  // Cups crowning on their own (#2036), and a correction to a crowned cup's contest raising a finding, as index.ts wires them.
+  const cupCrowning = new CupCrowningService({
+    cups: new PrismaCupRepository(prisma),
+    standings: createCupService(prisma, testApp.log, planEntitlements),
+    domainEvents,
+    findings: integrationSyncFindings(prisma, providerSettings),
+    logger: testApp.log,
+  });
   // A root admin's slot action (#2013) over the app's own lifecycle and follow-ups, as index.ts wires it.
   const slotStatuses = integrationSlotStatuses(prisma, { eventLifecycle: eventLifecycleService, domainEvents });
   // A root admin's Re-settle of a slot (18.B) and its two jobs, through the one settlement, as index.ts wires it.
@@ -509,7 +526,9 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     SETTLE_GAME_CONTESTS: (payload) => eventLifecycleService.settleFinishedGameContests(payload),
     REBUILD_LEADERBOARDS: async (payload) => ({ changedCount: await leaderboardRebuilder.rebuildLeaderboardSnapshots(leaderboardChangesOf(payload)) }),
     RESOLVE_MAPPED_PARTICIPANT_FINDINGS: resolveMappedParticipantFindingsJobHandler(integrationSyncFindings(prisma)),
-    CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeContestYear(payload.contestId),
+    CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeJobYear(payload),
+    CROWN_DUE_CUPS: (payload) => cupCrowning.crownDueCups(payload),
+    FLAG_CROWNED_CUP_CORRECTION: (payload) => cupCrowning.flagCrownedCupCorrection(payload),
     REFRESH_SEASON_COMPETITION_STATUS: (payload) => seasonCompetitionStatuses.refreshCompetitions(payload),
     REFRESH_SEASON_PHASE_STATUS: (payload) => seasonCompetitionStatuses.refreshPhase(payload.seasonPhaseId),
     CLOSE_SEASON_CHAMPIONSHIP_YEARS: (payload) => championshipYears.closeSeasonYears(payload.sportLeagueSeasonId),
@@ -1155,6 +1174,10 @@ export async function cleanupTestData(): Promise<void> {
   // A synced event's copy of a seeded league's test definition (`testSlotIdIn`, isTestData false)
   // goes too, with its synced Season slot, so the seeded league keeps only its own definitions.
   const copiedDefinitionIds = (await prisma.sportLeagueCompetitionSlot.findMany({ where: { key: { startsWith: SYNCED_SLOT_KEY_PREFIX } }, select: { id: true } })).map(({ id }) => id);
+  // A test's cup definition listing a slot definition restricts its delete (#2036): the listing goes first.
+  await prisma.sportLeagueCupDefinitionSlot.deleteMany({
+    where: { OR: [{ sportLeagueId: { in: testLeagueIds } }, { sportLeagueCompetitionSlotId: { in: copiedDefinitionIds } }] },
+  });
   await prisma.sportLeagueSeasonCompetitionSlot.deleteMany({
     where: { OR: [{ isTestData: true }, { sportLeagueId: { in: testLeagueIds } }, { sportLeagueCompetitionSlotId: { in: copiedDefinitionIds } }] },
   });
@@ -1177,4 +1200,24 @@ export async function cleanupTestData(): Promise<void> {
       where: { id: { in: userIds } },
     }).catch(() => {});
   }
+}
+
+/**
+ * The sport league's Season Cup definition (#2036), made when it has none: every slot, tiered and
+ * budget contests. A test sport league has no definitions until a test asks for one.
+ */
+export async function ensureSeasonCupDefinition(sportLeagueId: string, prisma: PrismaClient = getAppPrisma()): Promise<string> {
+  const definition = await prisma.sportLeagueCupDefinition.upsert({
+    where: { sportLeagueId_key: { sportLeagueId, key: 'SEASON' } },
+    update: {},
+    create: {
+      sportLeagueId,
+      key: 'SEASON',
+      coverage: 'ALL_SLOTS',
+      nameKind: 'SEASON',
+      description: 'Every tiered and budget contest of the season.',
+      contestTypes: { create: [{ contestType: 'TIERED' }, { contestType: 'BUDGET_PICK' }] },
+    },
+  });
+  return definition.id;
 }

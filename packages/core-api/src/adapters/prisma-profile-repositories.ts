@@ -82,7 +82,7 @@ function sourceRows(sources: readonly FieldOrderBasis[]): Array<{ orderIndex: nu
  * Asking first would leave a window for a league to name the profile between the count and the
  * delete; the foreign key closes it.
  */
-async function deleteUnlessUsed(remove: () => Promise<unknown>, countUses: () => Promise<number>): Promise<number | null> {
+export async function deleteUnlessUsed(remove: () => Promise<unknown>, countUses: () => Promise<number>): Promise<number | null> {
   try {
     await remove();
     return 0;

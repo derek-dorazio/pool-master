@@ -4,7 +4,7 @@
 
 import type { PrismaClient } from '@prisma/client';
 import type { ChampionshipRepository, FinalContest, FinalContestFilter, TrophyContest } from '@poolmaster/shared/db';
-import { compareCoveredSlots, ContestStatus, type ContestSquadFinish, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
+import { compareCoveredSlots, contestCountsInCup, ContestStatus, type ContestSquadFinish, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 
 /** A slot definition with what puts it in play order. */
@@ -18,7 +18,6 @@ const FINISH_SELECT = {
   place: true,
   tiedCount: true,
   rankedEntryCount: true,
-  points: true,
   // The contest's settled time is the finish's (#2022): it is not copied onto the row.
   contest: { select: { settledAt: true } },
 } as const;
@@ -51,6 +50,48 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
       const result = await tx.contestSquadFinish.createMany({ data: [...finishes] });
       return result.count;
     });
+  }
+
+  async findCupContestIds(leagueId: string, championshipYear: number | null): Promise<Set<string>> {
+    // A contest is a cup contest when one of the league's cups on its Season counts it (#2036):
+    // `contestCountsInCup` over the cup's definition, the one counting rule.
+    const rows = await this.prisma.contest.findMany({
+      where: { leagueId, ...(championshipYear === null ? {} : { championshipYear }), sportLeagueSeason: { cups: { some: { leagueId } } } },
+      select: {
+        id: true,
+        contestType: true,
+        configuration: { select: { template: { select: { countsInCups: true } } } },
+        seasonSlots: { select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } },
+        sportLeagueSeason: {
+          select: {
+            cups: {
+              where: { leagueId },
+              select: {
+                cupDefinition: {
+                  select: {
+                    coverage: true,
+                    slots: { select: { sportLeagueCompetitionSlotId: true } },
+                    contestTypes: { select: { contestType: true } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    return new Set(rows.filter((row) => {
+      const contest = {
+        contestType: row.contestType,
+        countsInCups: row.configuration?.template.countsInCups ?? false,
+        slotDefinitionIds: row.seasonSlots.map((covered) => covered.seasonSlot.sportLeagueCompetitionSlotId),
+      };
+      return row.sportLeagueSeason.cups.some(({ cupDefinition }) => contestCountsInCup(contest, {
+        coverage: cupDefinition.coverage,
+        slotDefinitionIds: cupDefinition.slots.map((slot) => slot.sportLeagueCompetitionSlotId),
+        contestTypes: cupDefinition.contestTypes.map((type) => type.contestType),
+      }));
+    }).map((row) => row.id));
   }
 
   async findByLeague(leagueId: string): Promise<SettledContestSquadFinish[]> {

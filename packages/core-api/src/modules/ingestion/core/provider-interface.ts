@@ -10,7 +10,7 @@
  * result with Zod and persists it through the event's scoring family.
  */
 
-import type { CompetitionFormat, ProviderCode, ProviderEventIdKind, ProviderEventScope, ProviderPlace, ProviderSeasonType, SportEventParticipantStatus, ProviderSlotPlay, ProviderSession, Sport, SportStat } from '@poolmaster/shared/domain';
+import type { CompetitionFormat, ProviderCode, ProviderDateSpan, ProviderEventIdKind, ProviderEventScope, ProviderPlace, ProviderSeasonType, SportEventParticipantStatus, ProviderSlotPlay, ProviderSession, Sport, SportStat } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import { JobErrorType } from '@poolmaster/shared/domain';
 
@@ -81,6 +81,15 @@ export interface SportDataProvider {
    * `ProviderLeagueRefusedError`, as the events read does.
    */
   getRoster?(sport: Sport, options: Omit<ProviderEventListOptions, 'seasonTypes'>): Promise<ProviderRosterPlayer[]>;
+
+  /**
+   * One provider league's regular-season games starting in a span of one of its seasons (#2142,
+   * slice 26.4): each game's start and whether it is completed, asked for by the regular season's
+   * season type alone, so a play-in or postseason game is never among them. The league and season
+   * are named as for `getRoster`; a league whose reader reads no regular season answers none, as a
+   * provider with no `getRegularSeasonGames` does. Errors as the events read.
+   */
+  getRegularSeasonGames?(sport: Sport, span: ProviderDateSpan, options: Required<Pick<ProviderEventListOptions, 'providerLeagueCode' | 'providerSeasonId'>>): Promise<ProviderGameStart[]>;
 
   /**
    * One provider league's box scores for some of its games (#2026): each player's line in each
@@ -160,6 +169,12 @@ export interface ProviderEventListOptions {
    * mappings name none (one placed by name or by window), whose reads take no season type.
    */
   seasonTypes: readonly ProviderSeasonType[];
+  /**
+   * The span of the Season's date windows the league's slot mappings place games by (#2155): a
+   * provider whose feed names no place for those games reads them in this span alone. Null or
+   * absent for a Season with none, or none set yet.
+   */
+  dateWindow?: ProviderDateSpan | null;
 }
 
 /**
@@ -238,6 +253,12 @@ export interface ProviderOwnEvent extends SportEventCommon {
 }
 
 /** A provider event that is a Season's slate of games: the feed names none of our events by it. */
+/** A game as a first-game read sees it (#2142): when it starts, and whether it is completed. */
+export interface ProviderGameStart {
+  startsAt: Date;
+  completed: boolean;
+}
+
 export interface ProviderSeasonSlate extends SportEventCommon {
   idKind: typeof ProviderEventIdKind.SEASON_SLATE;
   name?: never;

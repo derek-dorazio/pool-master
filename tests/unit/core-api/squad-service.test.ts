@@ -314,7 +314,7 @@ describe('SquadService', () => {
         ['squad-2', 1, ['user-3']],
         ['squad-3', 0, []],
       ]);
-      expect(result[0]?.members[0]?.user.lastName).toBe('user-1');
+      expect(result[0]?.members[0]?.user).toEqual({ id: 'user-1', name: 'Owner user-1' });
     });
 
     it('carries each owner\'s league role onto the team, null for an owner with no membership in the league (#1202)', async () => {

@@ -280,7 +280,7 @@ describe('MemberDirectoryService — the league roster', () => {
 
     const roster = await new MemberDirectoryService(world.memberships, world.users).listMembers(league.id);
 
-    expect(roster.map((entry) => entry.user.firstName)).toEqual(['Early', 'Late']);
+    expect(roster.map((entry) => entry.user.id)).toEqual([early.id, late.id]);
     expect(roster[0]).toMatchObject({
       leagueId: league.id,
       userId: early.id,

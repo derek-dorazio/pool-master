@@ -12,6 +12,8 @@ import {
   isRosterContestType,
   ContestType,
   SportEventStatus,
+  TierSetKind,
+  tierSetKindOf,
   type SportLeagueEvent,
   type SportEvent,
 } from '@poolmaster/shared/domain';
@@ -26,7 +28,7 @@ export interface ContestOpeningSetup {
   startSlot?: { seasonSlotId: string; slotDefinitionId: string };
 }
 
-export interface ContestOpeningReader extends Pick<ContestCreateSportEventReader, 'findById' | 'findBracketProblem' | 'isSlotFieldDecided'> {
+export interface ContestOpeningReader extends Pick<ContestCreateSportEventReader, 'findById' | 'findBracketProblem' | 'isSlotFieldDecided' | 'isPlayerSetBuilt'> {
   /**
    * The soonest kickoff of the event's games that could still take a squares contest (not
    * cancelled, in a round of single games, not kicked off), or null when none is left.
@@ -142,6 +144,12 @@ export async function contestOpening(
     && slotWaitsForFeedingGames(sportEvent, setup.startSlot.slotDefinitionId)
     && !await reader.isSlotFieldDecided(sportEvent.id, setup.startSlot.seasonSlotId)) {
     return { opening: ContestOpening.NOT_YET, reason: ContestOpeningReason.FIELD_NOT_DECIDED, closesAt };
+  }
+  // A contest picking players waits for the player tier set of the slot it starts at (#2030); with
+  // no start slot it has no set to pick from yet.
+  if (tierSetKindOf(setup.contestType) === TierSetKind.PLAYER
+    && (setup.startSlot === undefined || !await reader.isPlayerSetBuilt(sportEvent.id, setup.startSlot.seasonSlotId))) {
+    return { opening: ContestOpening.NOT_YET, reason: ContestOpeningReason.PICKS_NOT_TIERED, closesAt };
   }
   if (setup.contestType === ContestType.BRACKET && await reader.findBracketProblem(sportEvent.id) !== null) {
     return { opening: ContestOpening.NOT_YET, reason: ContestOpeningReason.BRACKET_NOT_SET, closesAt };

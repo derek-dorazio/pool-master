@@ -509,18 +509,18 @@ test.describe('the member journey, acts 1-3', { tag: '@smoke' }, () => {
     });
 
     await test.step('set the championship points table to Top ten', async () => {
-      // League settings › Championships holds the table every cup and the championship score on.
+      // League settings › Championships holds the points profile every cup and the championship score on.
       await page.goto(`/league/${run.leagueCode}/admin`);
       await page.getByTestId('league-settings-championships-edit').click();
-      await page.getByTestId('edit-championships-scale-TOP_TEN').click();
+      await page.getByTestId('edit-championships-points-TOP_TEN').click();
       await expect(page.getByTestId('championship-points-preview-1st')).toContainText('25');
-      const settings = await submitAndRead<{ league: { cupPointsScale: string } }>(
+      const settings = await submitAndRead<{ league: { platformPointsProfileId: string } }>(
         page,
         'edit-championships-save',
         'PUT',
         `/api/v1/leagues/${state.leagueId}/cup-settings`,
       );
-      expect(settings.league.cupPointsScale).toBe('TOP_TEN');
+      expect(settings.league.platformPointsProfileId).toEqual(expect.any(String));
       await expect(page.getByTestId('league-settings-points-table')).toContainText('Top ten');
     });
 

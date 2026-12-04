@@ -1,7 +1,7 @@
 import { type CupTrophy, TrophyKind } from '@poolmaster/shared/domain';
 import { displayString, enumLabel, type DisplayStringKey } from '@poolmaster/shared/display-strings';
 import type { ChampionshipStandingRowDto, SquadChampionshipDto, SquadCupDto, SquadTrophyDto, SquadYearDto } from '@/lib/api';
-import { historyCupsOnShow, historyYearTitle } from './championship-view';
+import { historyYearTitle } from './championship-view';
 import { formatCupPoints, formatCupPointsCount, formatPlace } from '@/features/shared/ui';
 
 /** The squad's own counts, as the Championship tab's tiles count them for every squad. */
@@ -47,9 +47,9 @@ export function isChampionshipTrophy(trophy: SquadTrophyDto): boolean {
   return trophy.kind === TrophyKind.CHAMPIONSHIP;
 }
 
-/** The cups on show that the squad placed in: every active squad has a 0-point row, which the strip leaves out. */
+/** The cups the squad placed in, of those the API shows: every active squad has a 0-point row, which the strip leaves out. */
 function cupsPlacedOnShow(cups: SquadCupDto[]): SquadCupDto[] {
-  return historyCupsOnShow(cups).filter((cup) => cup.standing.contestsCounted > 0);
+  return cups.filter((cup) => cup.standing.contestsCounted > 0);
 }
 
 /** The years the squad's All years strip lists: each one it placed in the championship or in a cup on show. */

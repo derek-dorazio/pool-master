@@ -40,7 +40,7 @@
  * instead, because removing it would break that entry.
  */
 
-import { describeMatchPlace, findSportRow, isAtPlace, MatchPlaceMap, matchPlaceOf, MatchStatus, type ProviderCode, ScoringFamily, type MatchPlace, type Sport, SportEventStatus, type SportLeagueDefinition, sportLeagueDefinitionOf } from '@poolmaster/shared/domain';
+import { describeMatchPlace, findSportRow, isAtPlace, MatchPlaceMap, matchPlaceOf, MatchStatus, ParticipantType, type ProviderCode, ScoringFamily, type MatchPlace, type Sport, SportEventStatus, type SportLeagueDefinition, sportLeagueDefinitionOf } from '@poolmaster/shared/domain';
 import type { Client } from '@poolmaster/shared/generated/hey-api/client';
 import type {
   AutoAssignSportEventPricesRequest,
@@ -72,6 +72,7 @@ import {
   getEvent,
   getEventBracket,
   listEventParticipants,
+  listEventPlayerField,
   listEvents,
   listParticipants,
   listSportLeagueConferences,
@@ -96,10 +97,13 @@ import {
   updateEvent,
   updateEventBracketMatch,
   updateEventParticipants,
+  writeEventGameBoxScore,
 } from '@poolmaster/shared/generated/hey-api';
 import { LoadAction, LoadMode, LoadSubject, type LoadRow } from './load-report';
 import {
+  boxScoreWrites,
   dueResultMatches,
+  unpickableRosterPlayers,
   golferRoundScore,
   seedDateOffsetDays,
   selectTestSeedEvents,
@@ -122,6 +126,7 @@ import {
   type SportDataLeague,
   type SportDataMatch,
   type SportDataPlayer,
+  type SportDataRosterPlayer,
 } from './sport-data-file';
 
 export interface LoadSportDataOptions {
@@ -184,6 +189,67 @@ function found<T>(value: T | undefined, what: string): T {
 /** A provider identity as one key: the provider's id and its feed id for the participant. */
 function feedKey(providerCode: ProviderCode, externalId: string): string {
   return `${providerCode}:${externalId}`;
+}
+
+/** A player the loader finds or makes a participant for: a league's team (or golfer), or one of its roster players. */
+type LoadedPlayer = SportDataPlayer | SportDataRosterPlayer;
+
+/** What the site already has of a league's players: by name, by feed id, its test participants, and each named provider's row. */
+interface PlayersOnSite {
+  byName: ReadonlyMap<string, string>;
+  byFeedId: Map<string, string>;
+  testIds: ReadonlySet<string>;
+  providerIds: ReadonlyMap<ProviderCode, string>;
+}
+
+/**
+ * Reads what the site has of a league's players: its participants by name, its test participants
+ * (#2096), and the participant each provider the players name maps each feed id to, keyed by
+ * `feedKey`. One read of the providers and one per provider named, none when no player names a
+ * feed id. An unknown provider code stops the load.
+ */
+async function playersOnSite(client: Client, leagueName: string, players: ReadonlyArray<LoadedPlayer>, sportLeagueId: string): Promise<PlayersOnSite> {
+  const { participants } = await must(listParticipants({ client, query: { sportLeagueId } }), `List ${leagueName} players`);
+  const byName = new Map(participants.map((p) => [p.name.toLowerCase(), p.id]));
+  // The league's test participants (#2096), which take no feed id: a re-run finds them by name above.
+  const testIds = new Set((await must(
+    listSportLeagueParticipants({ client, path: { sportLeagueId }, query: { testData: true } }),
+    `List ${leagueName} test players`,
+  )).participants.map((p) => p.id));
+  const codes = new Set(players.flatMap((player) => Object.keys(player.feedIds ?? {}) as ProviderCode[]));
+  const providerIds = new Map<ProviderCode, string>();
+  const byFeedId = new Map<string, string>();
+  if (codes.size > 0) {
+    const { providers } = await must(listProviders({ client }), 'List providers');
+    // Only the providers the players name, so the feed id read below asks no other.
+    for (const { settings } of providers) if (settings !== null && codes.has(settings.code)) providerIds.set(settings.code, settings.id);
+    for (const code of codes) found(providerIds.get(code), `${leagueName}: provider ${code}'s Provider row`);
+    for (const [providerCode, providerId] of providerIds) {
+      const { providerMappings } = await must(listSportLeagueProviderMappings({ client, query: { providerId, sportLeagueId } }), `List ${providerCode} feed ids`);
+      for (const mapping of providerMappings) byFeedId.set(feedKey(providerCode, mapping.externalId), mapping.participantId);
+    }
+  }
+  return { byName, byFeedId, testIds, providerIds };
+}
+
+/** The player's participant on the site: by a feed id, else by name; null for none. Two feed ids on two participants stop the load. */
+function existingParticipantId(leagueName: string, player: LoadedPlayer, onSite: PlayersOnSite): string | null {
+  const feedIds = Object.entries(player.feedIds ?? {}) as Array<[ProviderCode, string]>;
+  const mapped = feedIds.flatMap(([providerCode, externalId]) => {
+    const participantId = onSite.byFeedId.get(feedKey(providerCode, externalId));
+    return participantId === undefined ? [] : [participantId];
+  });
+  if (new Set(mapped).size > 1) {
+    throw new Error(`${leagueName}: ${player.name}'s feed ids are mapped to ${new Set(mapped).size} different participants; merge them on the site first.`);
+  }
+  return mapped.at(0) ?? onSite.byName.get(player.name.toLowerCase()) ?? null;
+}
+
+/** The participant of each of a league's players and roster players already on the site, by key, for a later run that writes none. */
+async function participantIdsOnSite(client: Client, league: SportDataLeague, sportLeagueId: string): Promise<Map<string, string | null>> {
+  const players: LoadedPlayer[] = [...league.players, ...(league.rosterPlayers ?? [])];
+  const onSite = await playersOnSite(client, league.name, players, sportLeagueId);
+  return new Map(players.map((player) => [player.key, existingParticipantId(league.name, player, onSite)]));
 }
 
 function splitName(name: string): { firstName: string; lastName: string } {
@@ -413,35 +479,33 @@ class Loader {
    * that participant rather than creating a second. A player already in the league keeps the
    * ranking it has.
    */
-  private async ensurePlayers(client: Client, league: SportDataLeague, siteLeague: SportLeagueDto): Promise<Map<string, string | null>> {
+  /**
+   * The participant of each of the players, by key: found by a feed id, else by name, else made
+   * (with the sync provider's feed id, or as a test participant), and every other feed id bound.
+   * A league's teams take its own participant type; its roster players (BOX_SCORES) are
+   * individuals, whatever the league's type.
+   */
+  private async ensurePlayers(
+    client: Client,
+    league: SportDataLeague,
+    siteLeague: SportLeagueDto,
+    players: ReadonlyArray<LoadedPlayer>,
+    participantType: ParticipantType,
+  ): Promise<Map<string, string | null>> {
     const sportLeagueId = siteLeague.id;
     const syncProviderCode = siteLeague.selectedProviderMapping?.providerCode ?? null;
-    const { participants } = await must(listParticipants({ client, query: { sportLeagueId } }), `List ${league.name} players`);
-    const byName = new Map(participants.map((p) => [p.name.toLowerCase(), p.id]));
-    // The league's test participants (#2096), which take no feed id: a re-run finds them by name above.
-    const testIds = new Set((await must(
-      listSportLeagueParticipants({ client, path: { sportLeagueId }, query: { testData: true } }),
-      `List ${league.name} test players`,
-    )).participants.map((p) => p.id));
-    const providerIds = await this.providerIdsByCode(client, league);
-    const byFeedId = await this.feedIdsOnSite(client, providerIds, sportLeagueId);
+    const onSite = await playersOnSite(client, league.name, players, sportLeagueId);
+    const { byFeedId, testIds, providerIds } = onSite;
 
     const ids = new Map<string, string | null>();
-    const binds: Array<{ participantId: string | null; player: SportDataPlayer; providerCode: ProviderCode; externalId: string }> = [];
-    for (const player of league.players) {
+    const binds: Array<{ participantId: string | null; player: LoadedPlayer; providerCode: ProviderCode; externalId: string }> = [];
+    for (const player of players) {
       const feedIds = Object.entries(player.feedIds ?? {}) as Array<[ProviderCode, string]>;
-      const mapped = feedIds.flatMap(([providerCode, externalId]) => {
-        const participantId = byFeedId.get(feedKey(providerCode, externalId));
-        return participantId === undefined ? [] : [participantId];
-      });
-      let id = mapped.at(0) ?? byName.get(player.name.toLowerCase()) ?? null;
+      let id = existingParticipantId(league.name, player, onSite);
       // A test participant, made here or by an earlier run, never takes a feed id (#2096).
       let isTestParticipant = id !== null && testIds.has(id);
-      if (new Set(mapped).size > 1) {
-        throw new Error(`${league.name}: ${player.name}'s feed ids are mapped to ${new Set(mapped).size} different participants; merge them on the site first.`);
-      }
       if (id === null) {
-        this.report({ sportLeague: league.name, subject: LoadSubject.PLAYER, action: LoadAction.ADD, name: player.name, detail: `ranked ${player.ranking}` });
+        this.report({ sportLeague: league.name, subject: LoadSubject.PLAYER, action: LoadAction.ADD, name: player.name, detail: 'ranking' in player ? `ranked ${player.ranking}` : `on ${player.team}` });
         if (this.apply) {
           const feedId = syncProviderCode === null ? undefined : player.feedIds?.[syncProviderCode];
           isTestParticipant = syncProviderCode !== null && feedId === undefined;
@@ -449,8 +513,8 @@ class Loader {
             client,
             body: {
               sportLeagueId,
-              ranking: player.ranking,
-              participantType: this.definitionOf(league).participantType,
+              ...('ranking' in player && { ranking: player.ranking }),
+              participantType,
               name: player.name,
               nationality: player.countryCode,
               ...splitName(player.name),
@@ -483,40 +547,18 @@ class Loader {
     return ids;
   }
 
-  /**
-   * The Provider row of each provider the league's players name a feed id of, by its code (#2040):
-   * one read of the providers, none when no player names a feed id. An unknown code stops the load.
-   */
-  private async providerIdsByCode(client: Client, league: SportDataLeague): Promise<Map<ProviderCode, string>> {
-    const codes = new Set(league.players.flatMap((player) => Object.keys(player.feedIds ?? {}) as ProviderCode[]));
-    if (codes.size === 0) return new Map();
-    const { providers } = await must(listProviders({ client }), 'List providers');
-    // Only the providers the players name, so the feed id read below asks no other.
-    const ids = new Map(providers.flatMap(({ settings }) => (settings === null || !codes.has(settings.code) ? [] : [[settings.code, settings.id] as const])));
-    for (const code of codes) found(ids.get(code), `${league.name}: provider ${code}'s Provider row`);
-    return ids;
-  }
-
-  /**
-   * The participant each provider maps a feed id to, among the sport league's participants, keyed
-   * by `feedKey`: one read per provider the league's players name a feed id of, none when none does.
-   */
-  private async feedIdsOnSite(client: Client, providerIds: ReadonlyMap<ProviderCode, string>, sportLeagueId: string): Promise<Map<string, string>> {
-    const byFeedId = new Map<string, string>();
-    for (const [providerCode, providerId] of providerIds) {
-      const { providerMappings } = await must(listSportLeagueProviderMappings({ client, query: { providerId, sportLeagueId } }), `List ${providerCode} feed ids`);
-      for (const mapping of providerMappings) byFeedId.set(feedKey(providerCode, mapping.externalId), mapping.participantId);
-    }
-    return byFeedId;
-  }
-
   private async loadLeague(league: SportDataLeague): Promise<void> {
     const client = await this.options.getClient();
     const siteLeague = await this.ensureLeague(client, league);
     const sportLeagueId = siteLeague.id;
     const participantIds = this.contents.has(SportDataContent.PLAYERS)
-      ? await this.ensurePlayers(client, league, siteLeague)
+      ? await this.ensurePlayers(client, league, siteLeague, league.players, this.definitionOf(league).participantType)
       : new Map<string, string | null>();
+    // A box score's players are individuals of a team league (#2031); their keys never repeat a team's.
+    if (this.contents.has(SportDataContent.BOX_SCORES) && (league.rosterPlayers ?? []).length > 0) {
+      const rosterIds = await this.ensurePlayers(client, league, siteLeague, league.rosterPlayers ?? [], ParticipantType.INDIVIDUAL);
+      for (const [key, id] of rosterIds) participantIds.set(key, id);
+    }
 
     const stored = await currentSeasonEvents(client, siteLeague);
     const matches = this.matchEvents(league, stored);
@@ -730,7 +772,7 @@ class Loader {
       }), `Create ${event.name}`);
       if (loadsField) await this.writeField(client, created.event.id, league, event, participantIds, []);
       if (loadsBracket) await this.writeBracket(client, created.event.id, event, participantIds, []);
-      await this.finishTestEvent(client, created.event, event, participantIds);
+      await this.finishTestEvent(client, created.event, league, event, participantIds);
       return;
     }
 
@@ -796,7 +838,7 @@ class Loader {
         await this.writeBracket(client, stored.id, event, participantIds, storedBracket);
       }
     }
-    if (finishesDraft) await this.finishTestEvent(client, stored, event, participantIds);
+    if (finishesDraft) await this.finishTestEvent(client, stored, league, event, participantIds);
   }
 
   /** The Standard pricing profile, read on first use and kept for the rest of the run. */
@@ -984,7 +1026,7 @@ class Loader {
     const stored = editable[0];
 
     this.report({ sportLeague: league.name, subject: LoadSubject.SPORT_LEAGUE, action: LoadAction.SKIP, name: league.name, detail: null });
-    const participantIds = await this.ensurePlayers(client, league, sportLeague);
+    const participantIds = await this.ensurePlayers(client, league, sportLeague, league.players, this.definitionOf(league).participantType);
     const slate: FieldSource = {
       name: stored.name,
       field: league.players.map((player): SportDataFieldEntry => ({ player: player.key, ranking: player.ranking })),
@@ -1000,12 +1042,38 @@ class Loader {
   }
 
   /**
+   * The roster players who cannot be picked in this test event (#2031): pick lists follow the
+   * league's current roster, as in production, so a player with no roster row, or on a team other
+   * than the file's, has no row on their file team. One report row each, so a tester knows why they
+   * are missing; one row in all when the event has no player rows, which is a league with no active
+   * player-pick template or a Season the roster sync has not filled.
+   */
+  private async reportUnpickable(client: Client, eventId: string, league: SportDataLeague, event: SportDataEvent, participantIds: ReadonlyMap<string, string | null>): Promise<void> {
+    const named = new Set((event.boxScores ?? []).flatMap((box) => box.lines.map((line) => line.player)));
+    const rosterPlayers = (league.rosterPlayers ?? []).filter((player) => named.has(player.key));
+    const [{ players }, { participants: field }] = await Promise.all([
+      must(listEventPlayerField({ client, path: { eventId } }), `Read the player rows of ${event.name}`),
+      must(listEventParticipants({ client, path: { eventId } }), `Read the field of ${event.name}`),
+    ]);
+    if (players.length === 0) {
+      this.report({ sportLeague: league.name, subject: LoadSubject.PLAYER, action: LoadAction.CONFLICT, name: event.name, detail: 'no player rows: the league has no active player-pick template, or the roster sync has not filled its Season, so no player is pickable' });
+      return;
+    }
+    const teamRowOf = new Map(field.map((row) => [row.participantId, row.id]));
+    for (const player of unpickableRosterPlayers(rosterPlayers, participantIds, teamRowOf, players)) {
+      this.report({ sportLeague: league.name, subject: LoadSubject.PLAYER, action: LoadAction.CONFLICT, name: player.name, detail: `not pickable in ${event.name}: ${player.reason}` });
+    }
+  }
+
+  /**
    * The made-up parts of a test seed: tiers by odds, default prices, stored scores or results,
    * release. An event the run holds back stays a draft with what goes in before release; a bracket
    * event's play-in winners, cancellations and results go in on a later run, after its release.
    */
-  private async finishTestEvent(client: Client, stored: Pick<SportEventDto, 'id' | 'playsMatches'>, event: SportDataEvent, participantIds: ReadonlyMap<string, string | null>): Promise<void> {
+  private async finishTestEvent(client: Client, stored: Pick<SportEventDto, 'id' | 'playsMatches'>, league: SportDataLeague, event: SportDataEvent, participantIds: ReadonlyMap<string, string | null>): Promise<void> {
     const eventId = stored.id;
+    const boxScores = this.contents.has(SportDataContent.BOX_SCORES) && (event.boxScores ?? []).length > 0;
+    if (boxScores) await this.reportUnpickable(client, eventId, league, event, participantIds);
     const path = { eventId };
     const release = async (): Promise<void> => {
       if (this.releaseTestEvents) await must(releaseEvent({ client, path }), `Release ${event.name}`);
@@ -1023,6 +1091,10 @@ class Loader {
       await release();
       await cancelPostponedGamesFor(client, eventId, event);
       await enterBracketResultsFor(client, eventId, event, this.options.resultsThrough ?? this.options.now, new Date(shiftedEventDates(event, this.offsetDays).startDate));
+      if (boxScores) {
+        const written = await enterBoxScoresFor(client, eventId, event, league.rosterPlayers ?? [], participantIds);
+        this.report({ sportLeague: league.name, subject: LoadSubject.BOX_SCORE, action: LoadAction.ADD, name: event.name, detail: `${written} of ${(event.boxScores ?? []).length} Games' box scores` });
+      }
       return;
     }
     if (this.resultsEnteredByHand) {
@@ -1054,6 +1126,34 @@ async function enterRaceResultsFor(client: Client, eventId: string, event: Sport
     startPosition: raceResult.startPosition ?? null,
   }]));
   await must(applyEventRaceResults({ client, path: { eventId }, body: { isOfficial: true, rows } }), `Enter the finishing order of ${event.name}`);
+}
+
+/**
+ * A test seed's box scores for its decided Games (#2031), each through the test box score route as
+ * a root admin enters one. Every line is checked against the site's Games first, so a bad line
+ * writes no box score. Rewriting a box score already in changes nothing, so a later run enters the
+ * Games decided since. Returns how many Games took their box score.
+ */
+async function enterBoxScoresFor(client: Client, eventId: string, event: SportDataEvent, rosterPlayers: readonly SportDataRosterPlayer[], participantIds: ReadonlyMap<string, string | null>): Promise<number> {
+  const [{ matches }, { participants: field }] = await Promise.all([
+    must(getEventBracket({ client, path: { eventId } }), `Read the bracket of ${event.name}`),
+    must(listEventParticipants({ client, path: { eventId } }), `Read the field of ${event.name}`),
+  ]);
+  const participantOfRow = new Map(field.map((row) => [row.id, row.participantId]));
+  const games = matches.flatMap((match) => match.games.map((game) => ({
+    roundNumber: match.roundNumber,
+    matchNumber: match.matchNumber,
+    gameNumber: game.gameNumber,
+    sportEventRoundMatchGameId: game.id,
+    isFinal: game.isFinal,
+    sideParticipantIds: match.sides.map((side) => (side.sportEventParticipantId === null ? null : participantOfRow.get(side.sportEventParticipantId) ?? null)),
+  })));
+  const { writes, problems } = boxScoreWrites(event, rosterPlayers, participantIds, games);
+  if (problems.length > 0) throw new Error(`${event.name}'s box scores cannot be loaded:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`);
+  for (const write of writes) {
+    await must(writeEventGameBoxScore({ client, path: { eventId, gameId: write.sportEventRoundMatchGameId }, body: write.body }), `Enter the box score of ${describeMatchPlace(write.place)} of ${event.name}`);
+  }
+  return writes.length;
 }
 
 /**
@@ -1147,6 +1247,10 @@ export async function catchUpTestEvents(
         if (due.length > 0) {
           if (apply) await enterBracketResultsFor(client, stored.id, { ...fileEvent, name: stored.name }, through, eventStart);
           details.push(`${due.length} ${due.length === 1 ? 'result' : 'results'} entered`);
+          if (file.scope.contents.includes(SportDataContent.BOX_SCORES) && (fileEvent.boxScores ?? []).length > 0) {
+            const written = apply ? await enterBoxScoresFor(client, stored.id, { ...fileEvent, name: stored.name }, league.rosterPlayers ?? [], await participantIdsOnSite(client, league, siteLeague.id)) : 0;
+            if (apply && written > 0) details.push(`${written} box ${written === 1 ? 'score' : 'scores'} entered`);
+          }
         }
       }
       let action: LoadAction = LoadAction.UPDATE;

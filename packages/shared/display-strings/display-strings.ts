@@ -8,7 +8,7 @@
  * module, or a key a module lacks, falls back to `en-US`.
  */
 import { createInstance, type i18n } from 'i18next';
-import type { Sport } from '../domain/enums';
+import type { CupName, Sport } from '../domain/enums';
 import type { ApiErrorCode } from '../dto/api-error-codes';
 import type {
   DisplayEntry,
@@ -132,6 +132,11 @@ export function flattenDisplayStrings(module: DisplayStringsModule): Record<stri
       flat[`${section}.${code}.description`] = entry.description;
     }
   }
+  for (const [kind, entry] of Object.entries(module.cupName)) {
+    flat[`cupName.${kind}.name`] = entry.name;
+    flat[`cupName.${kind}.description`] = entry.description;
+    if (entry.help !== undefined) flat[`cupName.${kind}.help`] = entry.help;
+  }
   return flat;
 }
 
@@ -144,9 +149,16 @@ export type DisplayStrings = {
   readonly hasDisplayString: (key: string, locale?: string | null) => boolean;
   readonly sportWord: SportWordLookup;
   readonly profileWords: (section: ProfileDisplaySection, profile: ProfileIdentity, locale?: string | null) => ProfileWords;
+  readonly cupWords: (cup: CupNameIdentity, locale?: string | null) => CupWords;
 };
 
-const PROFILE_SECTIONS: readonly ProfileDisplaySection[] = ['tierProfile', 'pricingProfile', 'scoringProfile', 'ratingProfile'];
+/** What a cup is called by (#2036): its definition's name kind, and a NAMED cup's proper name. */
+export type CupNameIdentity = { readonly nameKind: CupName; readonly properName: string | null };
+
+/** A cup's words on screen: its name ("Majors Cup"), its one line, and its (?) text where it has one. */
+export type CupWords = { readonly name: string; readonly description: string; readonly help: string | null };
+
+const PROFILE_SECTIONS: readonly ProfileDisplaySection[] = ['tierProfile', 'pricingProfile', 'scoringProfile', 'ratingProfile', 'pointsProfile', 'championshipProfile'];
 
 /** What a profile lookup needs from the row: its code, and the root admin's name to fall back to. */
 export type ProfileIdentity = { readonly code: string; readonly name: string };
@@ -228,6 +240,17 @@ export function createDisplayStrings(modules: Readonly<Record<string, DisplayStr
       if (!instance.exists(`${key}.name`, { lng })) return { name: profile.name, description: null };
       return { name: instance.t(`${key}.name`, { lng }), description: instance.t(`${key}.description`, { lng }) };
     },
+    cupWords: (cup, locale) => {
+      const lng = moduleLocaleFor(locale);
+      const key = `cupName.${cup.nameKind}`;
+      // The proper part of a NAMED cup's name is data, never translated (#2036).
+      const values = { name: cup.properName ?? '', lng };
+      return {
+        name: instance.t(`${key}.name`, values),
+        description: instance.t(`${key}.description`, values),
+        help: holds(lng, `${key}.help`) || holds(SOURCE_LOCALE, `${key}.help`) ? instance.t(`${key}.help`, values) : null,
+      };
+    },
   };
 }
 
@@ -265,6 +288,14 @@ export function enumLabel<E extends SharedEnumName>(enumName: E, code: SharedEnu
  */
 export function hasDisplayString(key: string, locale?: string | null): boolean {
   return appDisplayStrings.hasDisplayString(key, locale);
+}
+
+/**
+ * A cup's name, one line and (?) text in the reader's language (#2036), by its definition's name
+ * kind: `cupWords({ nameKind: CupName.NAMED, properName: 'US Open' })` is "US Open Cup".
+ */
+export function cupWords(cup: CupNameIdentity, locale?: string | null): CupWords {
+  return appDisplayStrings.cupWords(cup, locale);
 }
 
 /**

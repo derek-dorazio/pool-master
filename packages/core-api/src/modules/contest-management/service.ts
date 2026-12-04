@@ -6,6 +6,7 @@ import type {
   ContestYearLimits,
   LeagueChampionshipYearRepository,
   SportLeagueSeasonRepository,
+  ClutchCardOfferingReader,
 } from '@poolmaster/shared/db';
 import type { SportEventTierGroup, SportEventTierService } from '../events/sport-event-tier-service';
 import type { ContestOpenedNotice } from '../notifications/contest-notices';
@@ -28,6 +29,8 @@ import {
   CONTEST_BUDGET_SALARY_CAP_MISMATCH,
   CONTEST_DRAW_FIELD_OUT_OF_RANGE,
   CONTEST_BRACKET_SINGLE_EVENT,
+  CONTEST_CLUTCH_CARD_SINGLE_EVENT,
+  CONTEST_CLUTCH_CARD_NOT_OFFERED,
   CONTEST_DRAW_SINGLE_EVENT,
   CONTEST_EVENTS_LEAGUE_MISMATCH,
   CONTEST_EVENTS_LOCKED,
@@ -102,6 +105,11 @@ import {
   survivorLivesOf,
   hasSportEventStarted,
   tiebreakerKindIsRead,
+  contestSetChoice,
+  TierSetKind,
+  PLAYER_PICK_CONTEST_TYPES,
+  tierSetKindOf,
+  picksByTier,
 } from '@poolmaster/shared/domain';
 import { toEffectiveTierDtoList } from '../../mappers/contest-management.mapper';
 import { eventOpening, type EventOpeningReason } from './contest-opening';
@@ -164,6 +172,8 @@ export interface ContestCreateSportEventReader {
    * #2015): no side of a game of it, cancelled ones left out, still waits for the game feeding it.
    */
   isSlotFieldDecided(sportEventId: string, seasonSlotId: string): Promise<boolean>;
+  /** Whether the event's slot played in the Season slot holds its player tier set yet (#2030): a contest picking players opens once it does. */
+  isPlayerSetBuilt(sportEventId: string, seasonSlotId: string): Promise<boolean>;
   /** Why knockout round points cannot score the event (no knockout round, or knockout games forming no bracket nor a slate of one-off games), or null when they can (#2225, #2241). */
   findKnockoutProblem(sportEventId: string): Promise<string | null>;
   /** The Games a squares contest can be played on at `now` (`squaresGameChoices`, #2050), default first. */
@@ -198,9 +208,11 @@ export interface ContestManagementServiceDeps {
   /** The Season slots a new contest's coverage is resolved from (#2014), and a league's offerings (#2020). */
   seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots' | 'findEventSlotTeams'>;
   /** Makes the cup a new contest counts toward, when its league has none yet (#841). */
-  cups: Pick<CupService, 'ensureCup'>;
+  cups: Pick<CupService, 'ensureCups'>;
   /** The league's plan caps (#947): how many sports leagues a year its contests may use. */
   planEntitlements: Pick<PlanEntitlementsService, 'forLeague'>;
+  /** Which sport leagues offer the Clutch Card (#2030): a player-pick contest is made only on one. */
+  clutchCardOffering: ClutchCardOfferingReader;
   /** The league's closed championship years (#2021): no contest is created into one. */
   championshipYears: Pick<LeagueChampionshipYearRepository, 'isClosed' | 'findClosedYears'>;
   logger?: LifecycleLogger;
@@ -258,8 +270,8 @@ const NOT_OPEN_REFUSALS: Readonly<Record<Exclude<EventOpeningReason, 'EVENT_STAR
   },
 };
 
-/** Why a draft does not open now (#2015): its cutoff has passed, or its first slot's teams are still to be decided. */
-type ContestOpenRefusal = typeof ContestOpeningReason.EVENT_STARTED | typeof ContestOpeningReason.FIELD_NOT_DECIDED;
+/** Why a draft does not open now (#2015): its cutoff has passed, its first slot's teams are still to be decided, or its first slot's players are not in tiers yet (#2030). */
+type ContestOpenRefusal = typeof ContestOpeningReason.EVENT_STARTED | typeof ContestOpeningReason.FIELD_NOT_DECIDED | typeof ContestOpeningReason.PICKS_NOT_TIERED;
 
 /** What the server says when "Open to league" is refused, one code per reason. */
 const OPEN_REFUSALS: Readonly<Record<ContestOpenRefusal, { message: string; code: ApiErrorCode }>> = {
@@ -270,6 +282,10 @@ const OPEN_REFUSALS: Readonly<Record<ContestOpenRefusal, { message: string; code
   [ContestOpeningReason.FIELD_NOT_DECIDED]: {
     message: 'This contest picks from its first round\'s teams, and the games deciding some of them have not finished.',
     code: 'CONTEST_FIELD_NOT_DECIDED',
+  },
+  [ContestOpeningReason.PICKS_NOT_TIERED]: {
+    message: 'This contest picks from its first round\'s players by tier, and they are not in tiers yet.',
+    code: 'CONTEST_PICKS_NOT_TIERED',
   },
 };
 
@@ -286,6 +302,10 @@ const ONE_EVENT_REFUSALS: Readonly<Record<OneEventContestType, { message: string
   [ContestType.SQUARES]: {
     message: 'A squares contest covers one event: it is played on one of its games.',
     code: CONTEST_SQUARES_SINGLE_EVENT,
+  },
+  [ContestType.CLUTCH_CARD]: {
+    message: 'A Clutch Card covers one event: its stars are the players of one playoff.',
+    code: CONTEST_CLUTCH_CARD_SINGLE_EVENT,
   },
 };
 
@@ -308,9 +328,10 @@ export class ContestManagementService {
   private readonly sportEventTierService: SportEventTierService;
   private readonly sportEventReader: ContestCreateSportEventReader;
   private readonly seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots' | 'findEventSlotTeams'>;
-  private readonly cups: Pick<CupService, 'ensureCup'>;
+  private readonly cups: Pick<CupService, 'ensureCups'>;
   private readonly planEntitlements: Pick<PlanEntitlementsService, 'forLeague'>;
   private readonly championshipYears: Pick<LeagueChampionshipYearRepository, 'isClosed' | 'findClosedYears'>;
+  private readonly clutchCardOffering: ClutchCardOfferingReader;
   private readonly logger: LifecycleLogger;
   private readonly contestOpened?: ContestOpenedNotice;
   /** The one writer of a contest's status (#1949). */
@@ -329,11 +350,12 @@ export class ContestManagementService {
     this.cups = deps.cups;
     this.planEntitlements = deps.planEntitlements;
     this.championshipYears = deps.championshipYears;
+    this.clutchCardOffering = deps.clutchCardOffering;
     this.logger = deps.logger ?? createNoopLogger();
     this.contestOpened = deps.contestOpened;
     this.contestLifecycle = new ContestLifecycle(deps.contests, deps.domainEvents);
     this.now = deps.now ?? (() => new Date());
-    this.offeringsReader = new ContestOfferingsReader({ templates: deps.configTemplates, seasons: deps.seasons, sportEvents: deps.sportEventReader, now: this.now });
+    this.offeringsReader = new ContestOfferingsReader({ templates: deps.configTemplates, seasons: deps.seasons, sportEvents: deps.sportEventReader, clutchCardOffering: deps.clutchCardOffering, now: this.now });
   }
 
   /**
@@ -392,6 +414,11 @@ export class ContestManagementService {
         'That template is another sport league\'s preset; it is offered only for that league\'s events.',
         CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH,
       );
+    }
+    // A contest picking players needs a league that can score and tier them (#2030).
+    if (PLAYER_PICK_CONTEST_TYPES.includes(input.contestType) && !(await this.clutchCardOffering.findOfferingLeagueIds([sportEvent.sportLeagueId])).has(sportEvent.sportLeagueId)) {
+      this.logger.warn({ sportLeagueId: sportEvent.sportLeagueId, contestType: input.contestType }, 'contest management create contest refused on a league that does not offer player picks');
+      throw new ContestManagementError('This sport league does not offer the Clutch Card: its provider sends no player stats, or it names no scoring or player tier profile.', CONTEST_CLUTCH_CARD_NOT_OFFERED);
     }
     // A tiebreaker the contest's ranking cannot read would leave every tie shared without a word
     // (#2018). Templates are seeded by migration, so one is a data defect: refused, never copied.
@@ -475,7 +502,8 @@ export class ContestManagementService {
       maxEntriesPerSquad: resolvedConfiguration.configuration.maxEntriesPerSquad,
       scoring,
     }, template.tiebreaker);
-    await this.cups.ensureCup({ leagueId: context.leagueId, seasonYear: championshipYear, sportLeagueId: sportEvent.sportLeagueId });
+    // The cups its Season has that count it are made with it (#2036): a contest no cup counts makes none.
+    await this.cups.ensureCups(contest.id);
 
     this.logger.info({
       contestId: contest.id,
@@ -499,8 +527,8 @@ export class ContestManagementService {
    */
   private async resolveContestSportEvents(contest: Contest): Promise<ContestManagementSportEventDto[]> {
     // The set the contest picks from: the first slot it covers holding one (#2044).
-    const tiersByEvent = contest.contestType === ContestType.TIERED
-      ? await this.sportEventTierService.getEffectiveTiersForSportEvents(contest.sportEventIds, { coveredSlotDefinitionIds: contestRoundCoverage(contest).slotDefinitionIds })
+    const tiersByEvent = picksByTier(contest.contestType)
+      ? await this.sportEventTierService.getEffectiveTiersForSportEvents(contest.sportEventIds, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds))
       : new Map<string, SportEventTierGroup[]>();
     return contest.sportEventIds.map((sportEventId) => ({
       sportEventId,
@@ -516,7 +544,7 @@ export class ContestManagementService {
   private async contestSalaryCap(contest: Contest): Promise<number | null> {
     const first = contest.sportEventIds.at(0);
     if (contest.contestType !== ContestType.BUDGET_PICK || first === undefined) return null;
-    const caps = await this.sportEventTierService.salaryCaps([first], { coveredSlotDefinitionIds: contestRoundCoverage(contest).slotDefinitionIds });
+    const caps = await this.sportEventTierService.salaryCaps([first], contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds));
     return caps.get(first) ?? null;
   }
 
@@ -878,9 +906,15 @@ export class ContestManagementService {
     // start slot on that event is the one the event plays first.
     const sportEvent = sportEvents.find((each) => each.id === contest.coveredSlots.at(0)?.sportEventId);
     const firstSlot = sportEvent === undefined ? undefined : contestStartSlot(contest.coveredSlots, sportEvent);
-    if (!isRosterContestType(contest.contestType) || firstSlot === undefined || sportEvent === undefined
-      || !slotWaitsForFeedingGames(sportEvent, firstSlot.slotDefinitionId)) return null;
-    return await this.sportEventReader.isSlotFieldDecided(sportEvent.id, firstSlot.seasonSlotId) ? null : ContestOpeningReason.FIELD_NOT_DECIDED;
+    // A contest picking players with no start slot has no set to pick from yet.
+    if (tierSetKindOf(contest.contestType) === TierSetKind.PLAYER && sportEvent !== undefined && firstSlot === undefined) return ContestOpeningReason.PICKS_NOT_TIERED;
+    if (!isRosterContestType(contest.contestType) || firstSlot === undefined || sportEvent === undefined) return null;
+    if (slotWaitsForFeedingGames(sportEvent, firstSlot.slotDefinitionId)
+      && !await this.sportEventReader.isSlotFieldDecided(sportEvent.id, firstSlot.seasonSlotId)) return ContestOpeningReason.FIELD_NOT_DECIDED;
+    // A contest picking players picks from its first slot's player tier set, built once that slot's teams are known (#2030).
+    if (tierSetKindOf(contest.contestType) === TierSetKind.PLAYER
+      && !await this.sportEventReader.isPlayerSetBuilt(sportEvent.id, firstSlot.seasonSlotId)) return ContestOpeningReason.PICKS_NOT_TIERED;
+    return null;
   }
 
   /**
@@ -1184,7 +1218,19 @@ export class ContestManagementService {
     }
     switch (rules.contestType) {
       case ContestType.TIERED:
-        await this.assertTieredRulesFitTierCount(sportEvents.map((each) => each.id), rules, coverage);
+        await this.assertTieredRulesFitTierCount(sportEvents.map((each) => each.id), rules, coverage, TierSetKind.FIELD);
+        return {
+          configJson: {
+            contestType: rules.contestType,
+            picksPerTier: rules.picksPerTier,
+            countedScores: rules.countedScores,
+          },
+          scoring,
+        };
+      case ContestType.CLUTCH_CARD:
+        // Checked against the player set it picks from once that set is built (#2030); until
+        // then its tiers are empty, as a tiered contest's are before its field is placed.
+        await this.assertTieredRulesFitTierCount(sportEvents.map((each) => each.id), rules, coverage, TierSetKind.PLAYER);
         return {
           configJson: {
             contestType: rules.contestType,
@@ -1365,7 +1411,7 @@ export class ContestManagementService {
     rules: BudgetContestRules,
     coverage: ContestRoundCoverage,
   ): Promise<BudgetContestRules> {
-    const caps = await this.sportEventTierService.salaryCaps(sportEvents.map(({ id }) => id), { coveredSlotDefinitionIds: coverage.slotDefinitionIds });
+    const caps = await this.sportEventTierService.salaryCaps(sportEvents.map(({ id }) => id), { coveredSlotDefinitionIds: coverage.slotDefinitionIds, setKind: TierSetKind.FIELD });
     const salaryCaps: number[] = [];
     for (const sportEvent of sportEvents) {
       salaryCaps.push(await this.assertBudgetRulesFit(sportEvent, rules, caps.get(sportEvent.id) ?? null));
@@ -1391,11 +1437,12 @@ export class ContestManagementService {
    */
   private async assertTieredRulesFitTierCount(
     sportEventIds: readonly string[],
-    rules: TieredContestRules,
+    rules: TierPickRules,
     coverage: ContestRoundCoverage,
+    setKind: TierSetKind,
   ): Promise<void> {
-    // The tiers of the set the contest will pick from (#2044), and how many each holds.
-    const tierSizes = await this.sportEventTierService.tierSizes(sportEventIds, { coveredSlotDefinitionIds: coverage.slotDefinitionIds });
+    // The tiers of the set the contest will pick from (#2044, #2030), and how many each holds.
+    const tierSizes = await this.sportEventTierService.tierSizes(sportEventIds, { coveredSlotDefinitionIds: coverage.slotDefinitionIds, setKind });
     for (const sizes of tierSizes.values()) {
       if (sizes.length > 0) {
         assertPicksPerTierFitTiers(rules, sizes);
@@ -1483,12 +1530,15 @@ export class ContestManagementError extends Error {
   }
 }
 
+/** The rules of a contest that picks the same number from every tier of its set: tiered, or a Clutch Card (#2030). */
+type TierPickRules = Pick<TieredContestRules, 'picksPerTier' | 'countedScores'>;
+
 /**
  * A tier cannot give an entry more of it than it holds (#2107): picks per tier stop at the
  * smallest tier's size, the last of `tieredRosterChoices`. Tiers some of which are still empty
  * offer no choices, and are not checked until the field is placed.
  */
-function assertPicksPerTierFitTiers(configuration: TieredContestRules, tierSizes: readonly number[]): void {
+function assertPicksPerTierFitTiers(configuration: TierPickRules, tierSizes: readonly number[]): void {
   const choices = tieredRosterChoices(tierSizes);
   const picksPerTierMax = choices.at(-1)?.picksPerTier;
   if (picksPerTierMax !== undefined && configuration.picksPerTier > picksPerTierMax) {
@@ -1505,7 +1555,7 @@ function assertPicksPerTierFitTiers(configuration: TieredContestRules, tierSizes
  * What is left to validate against the event is that countedScores fits that roster.
  */
 function assertCountedScoresFitRoster(
-  configuration: TieredContestRules,
+  configuration: TierPickRules,
   tierCount: number,
 ): void {
   const rosterSize = getTieredRosterSize(tierCount, configuration.picksPerTier);

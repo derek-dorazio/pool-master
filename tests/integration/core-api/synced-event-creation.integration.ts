@@ -80,6 +80,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; dropped?: bool
   const leagueEventsSync = new LeagueEventsSync({
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     seasonSchedule: { listSeasonEvents, listLeagueTeams: async () => [] },
+    firstGames: { readFirstGames: async () => [] },
     seasonTeams: integrationSeasonTeams(prisma),
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     findings: integrationSyncFindings(prisma),

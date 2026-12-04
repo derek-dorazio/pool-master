@@ -154,7 +154,7 @@ function teamName(run: JourneyRun, seed: number): string {
   return `${run.playerNamePrefix} ${TEAMS[seed - 1].name}`;
 }
 
-test('act 1: the root admin builds the 2025 WNBA playoffs — league, eight teams, the tournament, its seeded field, tiers and prices — loads the bracket, completes its open pairing through the API, and releases it', async ({ page }) => {
+test('act 1: the root admin builds a knockout tournament from the 2025 WNBA playoffs on the men\'s college basketball league — league, eight teams, the tournament, its seeded field, tiers and prices — loads the bracket, completes its open pairing through the API, and releases it', async ({ page }) => {
   test.setTimeout(180_000);
   const credentials = readAdminCredentials();
   admin = credentials;
@@ -203,11 +203,12 @@ test('act 1: the root admin builds the 2025 WNBA playoffs — league, eight team
     return id;
   });
 
-  await test.step('the league scores and rates its players by no profile until one is picked, and the Profiles page lists the scoring and rating profiles read only', async () => {
-    // A migration names a composite and a rating profile only for a league that takes players (one
-    // with playing positions, #2027, #2028); this one has none, so both pickers offer None.
+  await test.step('the league scores its players by its sport\'s composite and rates them by no profile until one is picked, and the Profiles page lists the scoring and rating profiles read only', async () => {
+    // A migration names a composite for each league that takes players (one with playing positions,
+    // #2027, #2030), as every basketball league now does; a rating profile follows its first
+    // player-pick template (#2028), which this league has none of, so that picker offers None.
     await page.getByTestId(`root-admin-sports-settings-${leagueId}`).click();
-    await expect(page.getByTestId('root-admin-sport-league-settings-scoring-profile')).toContainText('None');
+    await expect(page.getByTestId('root-admin-sport-league-settings-scoring-profile')).toContainText('Triple Threat');
     await expect(page.getByTestId('root-admin-sport-league-settings-rating-profile')).toContainText('None');
     await page.getByTestId('root-admin-sport-league-settings').getByRole('button', { name: 'Close', exact: true }).click();
     await page.getByTestId('root-admin-sports-tab-profiles').click();
@@ -229,6 +230,8 @@ test('act 1: the root admin builds the 2025 WNBA playoffs — league, eight team
     // Eight teams start at the quarterfinals: three series, a round in each slot (#2008).
     const created = await createTestEventThroughApi(page.request, { 'x-csrf-token': await readCsrfToken(page) }, {
       sportLeagueId: leagueId,
+      // The NCAA tournament's rounds, not a conference tournament's of the same kinds (#2155).
+      competitionCode: 'POSTSEASON',
       slotKind: 'QUARTERFINAL',
       laterSlotKinds: ['SEMIFINAL', 'FINAL'],
       slotLabel: run.tournamentName,

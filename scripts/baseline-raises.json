@@ -2,6 +2,60 @@
   "$comment": "The one sanctioned way to raise a rule-scanner baseline, for a PR that makes a scanner stricter: one entry per raised baseline entry, { file, key, now, reason }. rules:check:baseline-ratchet lets that exact count through, and the reviewer sees it in the diff. Delete the entry once the baseline is back at or below its base. See rules/react-ui-rules.md §5 Shared-Component and Helper Adoption Gate.",
   "raises": [
     {
+      "file": "scripts/retired-names.json",
+      "key": "crownCup",
+      "now": 0,
+      "reason": "retired by #2036"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CrownCupResponse",
+      "now": 0,
+      "reason": "retired by #2036"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CUP_CROWNING",
+      "now": 0,
+      "reason": "retired by #2036"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CUP_SHOWN_FROM_COUNTED",
+      "now": 0,
+      "reason": "retired by #2036"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "isReadyToCrown",
+      "now": 0,
+      "reason": "retired by #2036"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "cupProgress",
+      "now": 0,
+      "reason": "retired by #2036"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "historyCupsOnShow",
+      "now": 0,
+      "reason": "retired by #2036"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CupSquadPointsQuery",
+      "now": 0,
+      "reason": "retired by #2036"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ensureCup",
+      "now": 0,
+      "reason": "retired by #2036"
+    },
+    {
       "file": "eslint-rules/raw-sql-baseline.json",
       "key": "packages/core-api/src/adapters/prisma-league-membership-repository.ts",
       "now": 1,
@@ -2573,6 +2627,120 @@
       "key": "regulationPeriodScores",
       "now": 0,
       "reason": "retired by #2019"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CupPointsScale",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "STANDARD_POINTS",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "TOP_TEN_POINTS",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "cupCustomPoints",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "crownedPointsScale",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "crownedCustomPoints",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "leaguePointsTable",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "cupPlacePoints",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "cupFinishPoints",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CUP_CUSTOM_POINTS_MAX",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CUP_CUSTOM_POINTS_MAX_PLACES",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "POINTS_PREVIEW_FIELD",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CUP_POINTS_SCALES",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CUP_POINTS_SCALE_COPY",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "describePointsTable",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "previewPoints",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "FINISH_MATRIX_PLACES",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/dead-exports.json",
+      "key": "own:packages/shared/dto/championship.dto.ts",
+      "now": 6,
+      "reason": "#2035: ChampionshipProfilesResponseSchema is exported for the profiles query-scaling test, as the file's other response schemas are"
+    },
+    {
+      "file": "scripts/dead-exports.json",
+      "key": "own:packages/shared/dto/game-box-score.dto.ts",
+      "now": 1,
+      "reason": "#2031: GameBoxScoreResponseSchema is exported for the test box score contract verification, as other files' response schemas are"
     }
   ]
 }

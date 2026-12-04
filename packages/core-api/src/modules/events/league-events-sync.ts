@@ -51,6 +51,7 @@ import { syncLeagueEventsJob, type SyncLeagueEventsJobPayload } from './league-e
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type { IngestionPersistence } from '../ingestion/persistence/ingestion-persistence';
 import type { ProviderParticipant } from '../ingestion/core/provider-interface';
+import type { SeasonFirstGameRead } from './season-first-game-read';
 import type { CoveredEventUnlisted, ProviderSeasonImport, SportEventService } from './service';
 
 /**
@@ -71,6 +72,8 @@ export interface LeagueEventsSyncOptions {
   sportLeagues: Pick<SportLeagueRepository, 'findById' | 'findEventSynced'>;
   seasons: Pick<SportLeagueSeasonRepository, 'findForSync'>;
   seasonSchedule: Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams'>;
+  /** The first games its calendar-week competitions date their weeks from (#2142), read before its Seasons. */
+  firstGames: Pick<SeasonFirstGameRead, 'readFirstGames'>;
   /** Each read Season's team list, from the league's teams (#2182, 10h.2c.3). */
   seasonTeams: Pick<IngestionPersistence, 'persistSeasonTeams'>;
   sportEvents: Pick<SportEventService, 'importProviderSeason' | 'keepProviderEventsCurrent' | 'findCoveredEventsUnlisted'>;
@@ -176,6 +179,9 @@ export class LeagueEventsSync {
       // current Season's team list alone, never a past or next Season's.
       const readsCurrent = seasons.some((season) => season.id === sportLeague.currentSeasonId);
       const teams = readsCurrent ? await this.options.seasonSchedule.listLeagueTeams(sportLeague.id) : [];
+      // Each calendar-week competition's first game, once it is played: the slot read below dates
+      // its weeks from it (#2142).
+      await this.options.firstGames.readFirstGames(sportLeague.id, selected.id);
       for (const [index, season] of seasons.entries()) {
         // A Season's reads can wait on the provider's rate limit, so each later Season starts on a
         // fresh lease; a try whose job another task has claimed stops here.

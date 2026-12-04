@@ -17,7 +17,8 @@ import {
   knockoutRoundPoints,
   ScoringDefinition,
   getTieredRosterSize,
-  placeInRanges,
+  placeByLayout,
+  TierProfileType,
   templateCoverageProblem,
   type ContestRoundCoverage,
   type ContestScoring,
@@ -48,9 +49,10 @@ import { legacyMatch } from '../../support/match-sides';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 
 /** A seeded league's knockout slot definitions, in play order: each one's name (null for its kind's word), kind and pairing (#2006). */
+/** A league's postseason knockout rounds: its conference tournaments (a POSTSEASON_CONFERENCE phase) are read elsewhere. */
 async function knockoutDefinitions(sportLeagueName: string): Promise<Array<[string | null, string, string]>> {
   const definitions = await getPrisma().sportLeagueCompetitionSlot.findMany({
-    where: { sportLeague: { name: sportLeagueName }, slotKind: { notIn: ['WEEK', 'TOURNAMENT', 'THIRD_PLACE'] } },
+    where: { sportLeague: { name: sportLeagueName }, slotKind: { notIn: ['WEEK', 'TOURNAMENT', 'THIRD_PLACE'] }, competition: { leaguePhase: { not: 'POSTSEASON_CONFERENCE' } } },
     select: { name: true, slotKind: true, pairing: true },
     orderBy: { slotKind: 'asc' },
   });
@@ -204,6 +206,7 @@ describe('Seeded contest templates and their sport leagues', () => {
       const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
       switch (rules.contestType) {
         case ContestType.TIERED:
+        case ContestType.CLUTCH_CARD:
           return [template.templateKey, rules.picksPerTier, rules.countedScores];
         case ContestType.BUDGET_PICK:
           return [template.templateKey, rules.rosterSize, rules.countedScores];
@@ -371,6 +374,7 @@ describe('Seeded cycling tours and their Top 10 templates', () => {
       const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
       switch (rules.contestType) {
         case ContestType.TIERED:
+        case ContestType.CLUTCH_CARD:
           return [template.templateKey, rules.picksPerTier, rules.countedScores];
         case ContestType.BUDGET_PICK:
           return [template.templateKey, rules.rosterSize, rules.countedScores];
@@ -455,6 +459,7 @@ describe('Seeded running series and their Top 10 templates', () => {
       const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
       switch (rules.contestType) {
         case ContestType.TIERED:
+        case ContestType.CLUTCH_CARD:
           return [template.templateKey, rules.picksPerTier, rules.countedScores];
         case ContestType.BUDGET_PICK:
           return [template.templateKey, rules.rosterSize, rules.countedScores];
@@ -852,7 +857,7 @@ describe('Every seeded contest template, whatever its sport', () => {
     return getPrisma().contestConfigTemplate.findMany({
       where: { active: true },
       include: {
-        sportLeague: { include: { platformTierProfile: { include: { _count: { select: { ranges: true } } } }, sport: true } },
+        sportLeague: { include: { platformTierProfile: { include: { _count: { select: { ranges: true } } } }, playerPlatformTierProfile: true, sport: true } },
         slots: { select: { sportLeagueCompetitionSlotId: true } },
       },
       orderBy: [{ sportLeague: { sport: { sport: 'asc' } } }, { templateKey: 'asc' }],
@@ -892,6 +897,9 @@ describe('Every seeded contest template, whatever its sport', () => {
       const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
       const held = (() => {
         switch (rules.contestType) {
+          // A Clutch Card picks from its league's player tier set (#2030); a league offering it names a RATING-first profile of equal groups.
+          case ContestType.CLUTCH_CARD:
+            return getTieredRosterSize(template.sportLeague.playerPlatformTierProfile?.tierCount ?? 0, rules.picksPerTier);
           case ContestType.TIERED:
             return getTieredRosterSize(
               // A RANGES profile has one tier per range and no tier count (#2160).
@@ -1313,7 +1321,7 @@ describe('Seeded knockout templates follow the template review (#2164)', () => {
       where: { contestType: { in: [ContestType.RANDOM_DRAW, ContestType.BRACKET] } },
       include: {
         sportLeague: { select: { urlSegment: true, platformTierProfile: { select: { sources: { select: { basis: true } } } } } },
-        slots: { select: { definition: { select: { slotKind: true, sportLeagueCompetitionId: true, competition: { select: { eventGrouping: true } } } } } },
+        slots: { select: { definition: { select: { slotKind: true, sportLeagueCompetitionId: true, competition: { select: { eventGrouping: true, leaguePhase: true } } } } } },
       },
       orderBy: [{ sportLeague: { urlSegment: 'asc' } }, { sortOrder: 'asc' }],
     });
@@ -1350,7 +1358,9 @@ describe('Seeded knockout templates follow the template review (#2164)', () => {
       const expected: KnockoutVariant[] = slate ? ['STRAIGHT_UP'] : oneEach
         ? [template.contestType === ContestType.RANDOM_DRAW ? 'FULL' : 'ESCALATING']
         : seeded ? ['STRAIGHT_UP', 'ESCALATING', 'FULL'] : ['STRAIGHT_UP', 'ESCALATING'];
-      const expectedDefaults: KnockoutVariant[] = slate ? [] : [oneEach ? expected[0] : seeded ? 'FULL' : 'ESCALATING'];
+      // A league holds one default per contest type: a conference tournament (#2155) leaves it on the league's postseason.
+      const conferencePostseason = template.slots.every((slot) => slot.definition.competition.leaguePhase === LeaguePhase.POSTSEASON_CONFERENCE);
+      const expectedDefaults: KnockoutVariant[] = slate || conferencePostseason ? [] : [oneEach ? expected[0] : seeded ? 'FULL' : 'ESCALATING'];
       const variants = group.map((entry) => entry.variant);
       const defaults = group.filter((entry) => entry.template.isDefault).map((entry) => entry.variant);
       return [
@@ -1440,7 +1450,7 @@ describe('Seeded knockout templates follow the template review (#2164)', () => {
     const seeds = Array.from({ length: seedCount }, (_, index) => index + 1);
 
     expect([profile.type, profile.sources.map((source) => source.basis)]).toEqual(['RANGES', ['SEED', 'ODDS', 'RANKING']]);
-    expect(placeInRanges(profile.ranges, profile.ranges.length, seeds).map((index) => (index === null ? null : index + 1))).toEqual(tiers);
+    expect(placeByLayout({ type: TierProfileType.RANGES, ranges: profile.ranges }, profile.ranges.length, seeds).tierIndexes.map((index) => (index === null ? null : index + 1))).toEqual(tiers);
   });
 
   it('names no template "Quick pick": random draw is Sweepstakes on screen (#2174)', async () => {

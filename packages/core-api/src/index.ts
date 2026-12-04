@@ -49,6 +49,8 @@ import { SeasonCompetitionStatusService } from './modules/events/season-competit
 import { PrismaContestResettleRepository } from './adapters/prisma-contest-resettle-repository';
 import { SlotResettleService } from './modules/events/slot-resettle-service';
 import { ChampionshipYearCloseService } from './modules/championship/year-close-service';
+import { CupCrowningService } from './modules/cups/cup-crowning-service';
+import { createCupService } from './modules/cups/wiring';
 import { PrismaLeagueChampionshipYearRepository } from './adapters/prisma-league-championship-year-repository';
 import { sportsModule } from './modules/sports/routes';
 import { sportLeaguesModule } from './modules/sport-leagues/routes';
@@ -97,6 +99,7 @@ import {
   PrismaSportEventRoundMatchGameRepository,
   PrismaSportLeagueRepository,
   PrismaSquaresRepository,
+  PrismaCupRepository,
 } from './adapters';
 import { clientLogsModule } from './modules/client-logs/routes';
 import { versionModule } from './modules/version/routes';
@@ -111,7 +114,7 @@ import { ProviderRegistry, EventFeedSync, publishLiveScoreUpdate } from './modul
 import type { IngestionCallbacks, SportEventDetail } from './modules/ingestion/core';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import { IngestionPersistence } from './modules/ingestion/persistence/ingestion-persistence';
-import { createEventLifecycleService, createSportEventServices, eventFieldCache } from './modules/events/wiring';
+import { createEventLifecycleService, createPlayerTierSetService, createSportEventServices, eventFieldCache } from './modules/events/wiring';
 import { DomainEvents } from './modules/domain-events';
 import { EventLifecycleScheduler } from './modules/events/event-lifecycle-scheduler';
 import { SquaresAutoDrawScheduler } from './modules/selections/squares-auto-draw-scheduler';
@@ -122,6 +125,7 @@ import { ProviderSeasonScheduleReader } from './modules/events/provider-season-s
 import { SyncTick } from './modules/ingestion/sync-tick';
 import { EventSyncJobs } from './modules/ingestion/event-sync-jobs';
 import { PrismaSyncDueWorkReader } from './adapters/prisma-sync-due-work-reader';
+import { SeasonFirstGameRead } from './modules/events/season-first-game-read';
 import { LeagueEventsSync } from './modules/events/league-events-sync';
 import { LeagueRosterSync } from './modules/ingestion/roster/league-roster-sync';
 import { EventBoxScoreSync } from './modules/ingestion/stats/event-box-score-sync';
@@ -308,6 +312,14 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   // A league's championship year closes once nothing in it is unfinished (#2021), on the close jobs' handlers.
   const championshipYears = new ChampionshipYearCloseService({ years: new PrismaLeagueChampionshipYearRepository(prisma), logger: app.log });
+  // Cups crown on their own (#2036), and a correction to a crowned cup's contest is a finding.
+  const cupCrowning = new CupCrowningService({
+    cups: new PrismaCupRepository(prisma),
+    standings: createCupService(prisma, app.log, planEntitlements),
+    domainEvents,
+    findings: syncFindings,
+    logger: app.log,
+  });
   // One set of event services for the admin routes, the synced event creation sweep and the draft event notices.
   const sportEventServices = createSportEventServices(prisma, app.log.child({ module: 'events.service' }), eventLifecycleService, domainEvents, syncFindings, providers, new ProviderSeasonScheduleReader(prisma, registry));
   const memberJoined = createMemberJoinedNotices(prisma, { email, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log });
@@ -446,10 +458,12 @@ export function buildApp(options: BuildAppOptions = {}) {
     findings: syncFindings,
   });
   // A sport league's events sync (#1819): the schedule and an admin's Sync now queue the same job.
+  const seasonSchedule = new ProviderSeasonScheduleReader(prisma, registry);
   const leagueEventsSync = new LeagueEventsSync({
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
-    seasonSchedule: new ProviderSeasonScheduleReader(prisma, registry),
+    seasonSchedule,
+    firstGames: new SeasonFirstGameRead({ seasons: new PrismaSportLeagueSeasonRepository(prisma), schedule: seasonSchedule, findings: syncFindings, logger: app.log }),
     seasonTeams: ingestionPersistence,
     sportEvents: sportEventServices.sportEvents,
     findings: syncFindings,
@@ -537,6 +551,8 @@ export function buildApp(options: BuildAppOptions = {}) {
     findings: syncFindings,
     logger: app.log,
   });
+  // A league's player tier sets, built as each slot falls due (#2030).
+  const playerTierSets = createPlayerTierSetService(prisma, app.log);
   // The box scores a league's rating windows are missing (#2029), queued by a rating run that finds them.
   const ratingBoxScoreBackfill = new RatingBoxScoreBackfill({
     sportLeagues: new PrismaSportLeagueRepository(prisma),
@@ -579,7 +595,9 @@ export function buildApp(options: BuildAppOptions = {}) {
       REFRESH_EVENT_STATUS: (payload) => slotStatuses.refreshEvent(payload.sportEventId),
       REFRESH_SEASON_COMPETITION_STATUS: (payload) => seasonCompetitionStatuses.refreshCompetitions(payload),
       REFRESH_SEASON_PHASE_STATUS: (payload) => seasonCompetitionStatuses.refreshPhase(payload.seasonPhaseId),
-      CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeContestYear(payload.contestId),
+      CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeJobYear(payload),
+      CROWN_DUE_CUPS: (payload) => cupCrowning.crownDueCups(payload),
+      FLAG_CROWNED_CUP_CORRECTION: (payload) => cupCrowning.flagCrownedCupCorrection(payload),
       CLOSE_SEASON_CHAMPIONSHIP_YEARS: (payload) => championshipYears.closeSeasonYears(payload.sportLeagueSeasonId),
       REOPEN_EVENT_CONTESTS: (payload) => eventLifecycleService.reopenEventContests(payload),
       SCORE_GAME_PLAYERS: async (payload) => {
@@ -591,6 +609,10 @@ export function buildApp(options: BuildAppOptions = {}) {
         return { changedCount: result.ratingsChanged, result: { ...result } };
       },
       BACKFILL_RATING_BOX_SCORES: (payload, context) => ratingBoxScoreBackfill.run(payload, context),
+      BUILD_PLAYER_TIER_SETS: async (payload) => {
+        const built = await playerTierSets.buildDue(payload.sportLeagueId, payload.ratedAsOfSeasonSlotId);
+        return { changedCount: built.sportEventSlotIds.length, result: { ...built } };
+      },
     },
     pollMs: readBackgroundJobPollMs(process.env),
     logger: app.log,

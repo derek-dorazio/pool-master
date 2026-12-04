@@ -5,7 +5,7 @@
  * player-ratings.integration.ts.
  */
 import { expect } from '@jest/globals';
-import type { PlayerRatingRepository, RatingGameScores, RatingLeague, RatingPlayerSide, RatingRosterRow, RatingWindowGame, RatingWrite } from '@poolmaster/shared/db';
+import type { PlayerRatingRepository, RatingGameScores, RatingLeague, RatingPlayerSide, RatingRosterRow, RatingWeekSlot, RatingWindowGame, RatingWrite } from '@poolmaster/shared/db';
 import { BackgroundJobType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
 import { PlayerRatingService } from '../../../packages/core-api/src/modules/player-ratings/player-rating-service';
 import { testDomainEvents } from '../../support/domain-events';
@@ -43,6 +43,8 @@ function ratingStore(input: {
    * played for their roster team.
    */
   played?: Record<string, Record<string, string>>;
+  /** The league's eventless calendar-week slots, as the store reads them. */
+  weekSlots?: RatingWeekSlot[];
 }) {
   const written: { writes: readonly RatingWrite[]; ratingAsOfSeasonSlotId: string | null; ratedAt: Date; jobs: readonly BackgroundJobRequest[] }[] = [];
   const scoresAsked: string[][] = [];
@@ -77,6 +79,7 @@ function ratingStore(input: {
     },
     writeRatings: async (write) => { written.push(write); },
     findFieldRatings: async () => new Map(),
+    findEventlessWeekSlots: async () => input.weekSlots ?? [],
   };
   const raised: ProviderSyncFindingRaise[] = [];
   const resolved: { kind: string; sportLeagueId: string; exceptParticipantIds: readonly string[] }[] = [];
@@ -113,7 +116,7 @@ describe('PlayerRatingService.rateLeague over a player\'s window', () => {
 
     await expect(store.service.rateLeague('league-1')).resolves.toEqual({ playersRated: 1, ratingsChanged: 1, teamsMissingHistory: 0, gamesQueuedForScoring: 0 });
     // Window g5..g2 is 10, 20, 0, 30; the 0 is dropped: (10 + 20 + 30) / 3.
-    expect(store.written).toEqual([{ writes: [{ rosterRowId: 'row-p1', rating: 20 }], ratingAsOfSeasonSlotId: 'slot-5', ratedAt: NOW, jobs: [] }]);
+    expect(store.written).toEqual([{ writes: [{ rosterRowId: 'row-p1', rating: 20 }], ratingAsOfSeasonSlotId: 'slot-5', ratedAt: NOW, jobs: [expect.objectContaining({ type: BackgroundJobType.BUILD_PLAYER_TIER_SETS, payload: { sportLeagueId: 'league-1', ratedAsOfSeasonSlotId: 'slot-5' } })] }]);
     expect(store.scoresAsked).toEqual([['g5', 'g4', 'g3', 'g2']]);
   });
 
@@ -258,7 +261,7 @@ describe('PlayerRatingService.rateLeague over Games it can\'t score', () => {
     expect(store.written[0]?.jobs).toEqual([expect.objectContaining({
       type: BackgroundJobType.SCORE_GAME_PLAYERS,
       payload: { sportLeagueId: 'league-1', sportEventId: 'event-2', sportEventRoundMatchGameIds: ['g2', 'g3'] },
-    })]);
+    }), expect.objectContaining({ type: BackgroundJobType.BUILD_PLAYER_TIER_SETS, payload: expect.objectContaining({ sportLeagueId: 'league-1' }) })]);
   });
 
   it('writes a backfill of the missing box scores from the league\'s provider with the ratings when a window Game has no stats', async () => {
@@ -270,7 +273,7 @@ describe('PlayerRatingService.rateLeague over Games it can\'t score', () => {
       type: BackgroundJobType.BACKFILL_RATING_BOX_SCORES,
       payload: { sportLeagueId: 'league-1', askedGameIds: [], rowsWritten: 0 },
       dedupeKey: `${BackgroundJobType.BACKFILL_RATING_BOX_SCORES}:league-1`,
-    })]);
+    }), expect.objectContaining({ type: BackgroundJobType.BUILD_PLAYER_TIER_SETS, payload: expect.objectContaining({ sportLeagueId: 'league-1' }) })]);
   });
 
   it('writes no backfill when nothing is missing, or when no provider syncs the league', async () => {
@@ -280,8 +283,8 @@ describe('PlayerRatingService.rateLeague over Games it can\'t score', () => {
     await complete.service.rateLeague('league-1');
     await unsynced.service.rateLeague('league-1');
 
-    expect(complete.written[0]?.jobs).toEqual([]);
-    expect(unsynced.written[0]?.jobs).toEqual([]);
+    // The ratings' one other follow-up, the league's due player sets (#2030), and no backfill.
+    expect([complete.written[0]?.jobs, unsynced.written[0]?.jobs].map((jobs) => jobs.map((job) => job.type))).toEqual([[BackgroundJobType.BUILD_PLAYER_TIER_SETS], [BackgroundJobType.BUILD_PLAYER_TIER_SETS]]);
     expect(unsynced.raised).toHaveLength(1);
   });
 
@@ -316,5 +319,63 @@ describe('PlayerRatingService.findMissingWindowGames', () => {
     const store = ratingStore({ league, roster: [rosterRow('p1', 'team-a')], games: [game('g1', ['team-a', 'team-x'])] });
 
     await expect(store.service.findMissingWindowGames('league-1')).resolves.toEqual([]);
+  });
+});
+
+describe('PlayerRatingService.windowSlotsNeeded', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  /** A week slot whose rule week ends `daysBeforeNow` days before NOW (negative: after it). */
+  const weekSlot = (seasonSlotId: string, daysBeforeNow: number, sportLeagueSeasonId = 'season-1'): RatingWeekSlot => ({
+    seasonSlotId,
+    sportLeagueSeasonId,
+    week: { startsAt: new Date(NOW.getTime() - (daysBeforeNow + 7) * DAY), endsAt: new Date(NOW.getTime() - daysBeforeNow * DAY) },
+  });
+  const fourGames = [game('g4', ['team-a', 'team-x']), game('g3', ['team-a', 'team-y']), game('g2', ['team-a', 'team-x']), game('g1', ['team-a', 'team-y'])];
+
+  it('names every eventless week slot whose week has ended, newest week first and the previous Season\'s after, while a window is short', async () => {
+    const store = ratingStore({
+      roster: [rosterRow('p1', 'team-a'), rosterRow('p2', 'team-b')],
+      games: fourGames,
+      scored: { g4: { p1: 1 }, g3: { p1: 1 }, g2: { p1: 1 }, g1: { p1: 1 } },
+      weekSlots: [weekSlot('last-season-week', 200, 'season-0'), weekSlot('week-2', 14), weekSlot('this-week', -3), weekSlot('week-3', 0)],
+    });
+
+    // p2's team has played none of the four Games, so their window is empty.
+    expect((await store.service.windowSlotsNeeded('league-1')).map((slot) => slot.seasonSlotId)).toEqual(['week-3', 'week-2', 'last-season-week']);
+  });
+
+  it('names every ended eventless week of the two Seasons, and no more, for one row whose window never fills (a rookie on a team with no Games yet), newest first', async () => {
+    const twoSeasons = [
+      ...Array.from({ length: 20 }, (_, index) => weekSlot(`last-${String(index + 1)}`, 400 - index * 7, 'season-0')),
+      ...Array.from({ length: 20 }, (_, index) => weekSlot(`this-${String(index + 1)}`, 140 - index * 7)),
+    ];
+    const store = ratingStore({ roster: [rosterRow('rookie', 'team-new')], games: fourGames, weekSlots: twoSeasons });
+
+    const named = await store.service.windowSlotsNeeded('league-1');
+
+    // The read gives the current and previous Season's weeks alone, so the list stops there; the events sync takes one a run.
+    expect(named.map((slot) => slot.seasonSlotId)).toEqual([...twoSeasons].reverse().map((slot) => slot.seasonSlotId));
+  });
+
+  it('names none once every roster row\'s window holds the Games the profile counts', async () => {
+    const store = ratingStore({
+      roster: [rosterRow('p1', 'team-a')],
+      games: fourGames,
+      scored: { g4: { p1: 1 }, g3: { p1: 1 }, g2: { p1: 1 }, g1: { p1: 1 } },
+      weekSlots: [weekSlot('week-2', 14)],
+    });
+
+    await expect(store.service.windowSlotsNeeded('league-1')).resolves.toEqual([]);
+  });
+
+  it.each([
+    ['no such league', null],
+    ['a league with no rating profile', { ...LEAGUE, ratingProfile: null }],
+    ['a league with no current Season', { ...LEAGUE, currentSeasonId: null }],
+    ['a league with no scoring profile', { ...LEAGUE, platformScoringProfileId: null }],
+  ] as const)('names none for %s, which is never rated', async (_case, league) => {
+    const store = ratingStore({ league, roster: [rosterRow('p1', 'team-a')], weekSlots: [weekSlot('week-2', 14)] });
+
+    await expect(store.service.windowSlotsNeeded('league-1')).resolves.toEqual([]);
   });
 });

@@ -60,6 +60,7 @@ export function isMlbClub(team: MlbTeam): boolean {
 export function mlbPostseasonSource(client: BalldontlieClient, paths: SeriesLeaguePaths): PlayoffsSource {
   return {
     seasonTypeRequest: POSTSEASON_FLAG_REQUEST,
+    dateRequest: { kind: 'DATES', param: 'dates[]' },
     async games(season, filter) {
       const games = await client.getAllPages(paths.games, { 'seasons[]': [season], ...filter }, mlbGameListSchema);
       return games.map((game) => toMlbPlayoffGame(game, paths.games));

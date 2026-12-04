@@ -188,7 +188,7 @@ export interface LeagueRepository {
    * The points table starts STANDARD, the plan PREMIUM renewing six months from now, no sport
    * league muted and event emails per event, from the database defaults.
    */
-  create(league: Omit<League, 'id' | 'createdAt' | 'updatedAt' | 'cupPointsScale' | 'cupCustomPoints' | 'hallOfLameVisible' | 'plan' | 'planRenewsAt' | 'mutedSportLeagueIds' | 'eventEmailDelivery'>): Promise<League>;
+  create(league: Omit<League, 'id' | 'createdAt' | 'updatedAt' | 'platformPointsProfileId' | 'platformChampionshipProfileId' | 'hallOfLameVisible' | 'plan' | 'planRenewsAt' | 'mutedSportLeagueIds' | 'eventEmailDelivery'>): Promise<League>;
   update(id: string, updates: LeagueUpdates): Promise<League>;
 
   /**

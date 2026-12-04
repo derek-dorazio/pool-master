@@ -152,6 +152,10 @@ export type {
   SportEventSlotTierDefinition,
   TierPlacementCount,
   SportEventSlotTierRepository,
+  PlayerTierSetRepository,
+  ClutchCardOfferingReader,
+  PlayerSetRow,
+  PlayerSetPlacement,
   SportEventStatusTransition,
   SportEventUpdate,
   SportLeagueFilters,
@@ -167,6 +171,7 @@ export type {
   SportLeaguePageRun,
   SportLeagueSyncFacts,
   SyncableSportLeagueSeason,
+  FirstGameCompetition,
   SportLeagueCurrentSeasonFacts,
   SportLeagueSeasonRepository,
   SeasonSlotWithEvent,
@@ -228,8 +233,9 @@ export type {
   CupContestFinish,
   CupKey,
   CupRepository,
+  CupSeasonSlot,
 } from './cup-ports';
-export type { ChampionshipRepository, ChampionshipYearState, ClosedChampionshipYear, FinalContest, FinalContestFilter, LeagueChampionshipYearKey, LeagueChampionshipYearRepository, LeagueYearReviewRepository, TrophyContest, TrophySlotDefinition } from './championship-ports';
+export type { ChampionshipProfileRepository, ChampionshipRepository, ChampionshipYearState, ClosedChampionshipYear, FinalContest, FinalContestFilter, LeagueChampionshipYearKey, LeagueChampionshipYearRepository, LeagueCupSettingsRepositories, LeagueCupSettingsTransaction, LeagueYearReviewRepository, PointsProfileRepository, TrophyContest, TrophySlotDefinition } from './championship-ports';
 export type { EventPageRepository } from './event-page-ports';
 export type {
   ContestExpansionRepository,
@@ -259,6 +265,7 @@ export type {
   RatingLeague,
   RatingPlayerSide,
   RatingRosterRow,
+  RatingWeekSlot,
   RatingWindowGame,
   RatingWindowHistory,
   RatingWindowSide,

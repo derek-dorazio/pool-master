@@ -26,7 +26,7 @@ import {
 } from '@/features/shared/ui';
 import { EVENT_PAGE_ACTIONS, eventPageCopy, eventPageOfferCopy } from './event-page-copy';
 import { buildStartDestination, parseStartRequest, type StartRequest } from './start-path';
-import { useEventPageQuery } from './use-event-pages-query';
+import { useEventPageAtAnyAddressQuery } from './use-event-pages-query';
 
 /**
  * What a league can do with the offer: start it, open the contest it already has, or not this
@@ -104,7 +104,7 @@ function ShareWithCommissionerButton({ page }: { page: EventPageDto }) {
 function StartForUser({ request }: { request: StartRequest }) {
   const navigate = useNavigate();
   const logger = useMemo(() => getLogger().child({ feature: 'start-page' }), []);
-  const pageQuery = useEventPageQuery(request.sportUrlSegment, request.urlSegment);
+  const pageQuery = useEventPageAtAnyAddressQuery(request);
   const { query: leaguesQuery, leagues, commissionerLeagueIds } = useLeaguesQuery();
   const [isCreating, setIsCreating] = useState<boolean | null>(null);
 

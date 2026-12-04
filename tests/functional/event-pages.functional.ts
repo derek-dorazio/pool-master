@@ -1,4 +1,4 @@
-import { getEventPage, listEventPages, listSportLeagues } from '@poolmaster/shared/generated/hey-api';
+import { getEventPage, getEventPageAtSportAddress, listEventPages, listSportLeagues } from '@poolmaster/shared/generated/hey-api';
 import type { Client } from '@poolmaster/shared/generated/hey-api/client';
 import { EventPageOfferState, Sport } from '@poolmaster/shared/domain';
 import { EventPageListResponseSchema, EventPageResponseSchema } from '@poolmaster/shared/dto';
@@ -35,7 +35,7 @@ afterAll(async () => {
 });
 
 async function readPage(client: Client) {
-  const response = await getEventPage({ client, path: { sportUrlSegment: 'football', urlSegment: 'championship-weekend' } });
+  const response = await getEventPage({ client, path: { sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' } });
   expect(response.response?.status).toBe(200);
   return EventPageResponseSchema.parse(response.data).eventPage;
 }
@@ -89,16 +89,32 @@ describe('SDK Functional: event pages (#1007)', () => {
   });
 
   it('answers 404 EVENT_PAGE_NOT_FOUND at the sport\'s old long address, now that football\'s pages live under /play/football', async () => {
-    const response = await getEventPage({ client: getSdkClient(), path: { sportUrlSegment: 'american-football', urlSegment: 'championship-weekend' } });
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- the old address is the case under test.
+    const response = await getEventPageAtSportAddress({ client: getSdkClient(), path: { sportUrlSegment: 'american-football', urlSegment: 'championship-weekend' } });
 
     expect(response.response?.status).toBe(404);
     expect(response.error?.error.code).toBe('EVENT_PAGE_NOT_FOUND');
   });
 
   it('answers 404 EVENT_PAGE_NOT_FOUND for an address no page has', async () => {
-    const response = await getEventPage({ client: getSdkClient(), path: { sportUrlSegment: 'basketball', urlSegment: 'championship-weekend' } });
+    const response = await getEventPage({ client: getSdkClient(), path: { sportUrlSegment: 'basketball', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' } });
 
     expect(response.response?.status).toBe(404);
     expect(response.error?.error.code).toBe('EVENT_PAGE_NOT_FOUND');
+  });
+
+  it('answers 404 EVENT_PAGE_NOT_FOUND at an address naming another league than the page\'s', async () => {
+    const response = await getEventPage({ client: getSdkClient(), path: { sportUrlSegment: 'football', sportLeagueUrlSegment: 'ncaaf', urlSegment: 'championship-weekend' } });
+
+    expect(response.response?.status).toBe(404);
+    expect(response.error?.error.code).toBe('EVENT_PAGE_NOT_FOUND');
+  });
+
+  it('answers the page at its address from before the league was in it, with its own path to move to', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- the old address is the case under test.
+    const response = await getEventPageAtSportAddress({ client: getSdkClient(), path: { sportUrlSegment: 'football', urlSegment: 'championship-weekend' } });
+
+    expect(response.response?.status).toBe(200);
+    expect(EventPageResponseSchema.parse(response.data).eventPage.path).toBe('/play/football/nfl/championship-weekend');
   });
 });

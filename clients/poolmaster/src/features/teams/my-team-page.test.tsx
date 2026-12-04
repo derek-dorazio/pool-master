@@ -13,6 +13,7 @@ import {
   buildLeagueMembership,
   buildLeagueSquad,
   buildLeagueSquadMember,
+  buildMemberUser,
   getLeagueByCodeData,
   getLeagueSquadFrom,
   updateLeagueSquadData,
@@ -100,7 +101,7 @@ function renderTeamRoutes(path = '/league/BIGDAWGS/team') {
 const coOwner = buildLeagueSquadMember({
   id: 'team-membership-2',
   userId: 'user-2',
-  user: buildCurrentUser({ id: 'user-2', firstName: 'Jordan', lastName: 'Rivers' }),
+  user: buildMemberUser({ id: 'user-2', name: 'Jordan Rivers' }),
 });
 
 const rivalTeam = buildLeagueSquad({
@@ -110,7 +111,7 @@ const rivalTeam = buildLeagueSquad({
     id: 'team-membership-3',
     squadId: 'team-2',
     userId: 'user-3',
-    user: buildCurrentUser({ id: 'user-3', firstName: 'Riley', lastName: 'Rival' }),
+    user: buildMemberUser({ id: 'user-3', name: 'Riley Rival' }),
     leagueRole: 'COMMISSIONER',
   })],
 });
@@ -459,14 +460,13 @@ describe('My team › Past contests', () => {
 describe('My team › This year', () => {
   const YEAR = buildChampionshipCalendar().currentYear;
 
-  it('shows the squad\'s championship place of N, its gap and movement, its own medal counts and matrix row, its cups on show and its counted contests', async () => {
+  it('shows the squad\'s championship place of N, its gap and movement, its own medal counts and matrix row, the cups the API sends and its counted contests', async () => {
     primeTeam();
     getSquadYearMock.mockResolvedValue(apiSuccess({
       squadYear: buildSquadYear({
         cups: [
           buildSquadCup(),
           buildSquadCup({ cupId: 'cup-2', sportLeagueId: 'nfl', name: '2026 NFL Cup', status: 'CROWNED', contestsCounted: 1 }, { trophy: 'CHAMPION' }),
-          buildSquadCup({ cupId: 'cup-3', sportLeagueId: 'nba', name: '2026 NBA Cup', contestsCounted: 1 }),
         ],
       }),
     }));
@@ -485,11 +485,10 @@ describe('My team › This year', () => {
     expect(screen.getByTestId('squad-year-tile-played')).toHaveTextContent('2');
     expect(screen.getByTestId('championship-standing-team-1')).toBeInTheDocument();
     expect(screen.queryByTestId('championship-standings-search')).not.toBeInTheDocument();
-    // A crowned cup always shows; an open one only once two of its contests have counted.
+    // The API sends only the cups on show; the strip lists those the squad has points in, by cup id.
     expect(screen.getByTestId('squad-year-cup-cup-1')).toHaveTextContent('1st of 3 · 160 points');
-    expect(screen.getByTestId('squad-year-cup-cup-1')).toHaveAttribute('href', `/league/BIGDAWGS/championships/${YEAR}/race/pga-tour/squads/team-1`);
+    expect(screen.getByTestId('squad-year-cup-cup-1')).toHaveAttribute('href', `/league/BIGDAWGS/championships/${YEAR}/race/cups/cup-1/squads/team-1`);
     expect(screen.getByTestId('squad-year-cup-cup-2')).toHaveTextContent('Champion');
-    expect(screen.queryByTestId('squad-year-cup-cup-3')).not.toBeInTheDocument();
     expect(await screen.findByTestId('squad-year-contest-contest-1')).toHaveTextContent('2 · 80 pts');
     expect(screen.getByTestId('squad-year-contests-heading')).toHaveTextContent(`Contests Casey Crushers played in ${YEAR}`);
     expect(listContestResultsMock).toHaveBeenCalledWith(expect.objectContaining({ query: { year: YEAR, squadId: 'team-1' } }));
@@ -605,7 +604,7 @@ describe('My team › Trophies and past years', () => {
     expect(championship).toHaveAttribute('href', '/league/BIGDAWGS/championships/2025');
     const cup = screen.getByTestId('squad-history-trophy-2025-cup-nfl');
     expect(cup).toHaveTextContent('2025 NFL Cup · Champion');
-    expect(cup).toHaveAttribute('href', '/league/BIGDAWGS/championships/2025/race/nfl');
+    expect(cup).toHaveAttribute('href', '/league/BIGDAWGS/championships/2025/race/cups/cup-nfl');
   });
 
   it('says the shelf is empty rather than showing nothing when the squad has won no trophy', async () => {

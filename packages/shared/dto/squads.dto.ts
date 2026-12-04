@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 import { LeagueRole, TeamIconKey as TeamIconKeyEnum, type TeamIconKey } from '@poolmaster/shared/domain';
 import { DateTimeSchema } from './common.dto';
-import { UserDtoSchema } from './users.dto';
+import { MemberUserDtoSchema } from './users.dto';
 
 const TeamIconKeyValues = Object.values(TeamIconKeyEnum) as [TeamIconKey, ...TeamIconKey[]];
 
@@ -26,16 +26,16 @@ export type AddSquadMemberRequest = z.infer<typeof AddSquadMemberRequestSchema>;
 /**
  * The User↔Squad edge (#202 step 3.4).
  *
- * It embeds the canonical `UserDto`, replacing the two loose `firstName`/`lastName` columns
- * flattened onto it — which were optional, so every consumer had to handle a member whose
- * name was missing, and which could not answer anything else about the member.
+ * It embeds the member as a `MemberUserDto`, their id and the name to show. It once embedded
+ * the whole `UserDto`, which sent every member's email and account settings to every other
+ * member; a member list needs only the name.
  */
 export const SquadMembershipDtoSchema = z.object({
   id: z.uuid(),
   squadId: z.uuid(),
   leagueId: z.uuid(),
   userId: z.uuid(),
-  user: UserDtoSchema.describe('The member, as the canonical UserDto.'),
+  user: MemberUserDtoSchema.describe('The member, by id and name only.'),
   status: z.enum(['ACTIVE', 'INACTIVE']).describe('Squad membership status.'),
   joinedAt: DateTimeSchema.describe('When the user joined the squad.'),
   createdAt: DateTimeSchema.describe('When the squad membership record was created.'),

@@ -24,6 +24,7 @@ import {
   SurvivorContestRulesSchema,
   SquaresContestRulesSchema,
   TemplateCoverageMode,
+  ClutchCardContestRulesSchema,
   TieredContestRulesSchema,
 } from '@poolmaster/shared/domain';
 
@@ -193,6 +194,15 @@ export const CONTEST_SQUARES_GAME_REQUIRED = 'CONTEST_SQUARES_GAME_REQUIRED';
  */
 export const CONTEST_SQUARES_GAME_INVALID = 'CONTEST_SQUARES_GAME_INVALID';
 
+/** Error code for a Clutch Card given more than one event: its stars are one playoff's players (#2030). */
+export const CONTEST_CLUTCH_CARD_SINGLE_EVENT = 'CONTEST_CLUTCH_CARD_SINGLE_EVENT';
+
+/**
+ * Error code for a Clutch Card on a sport league that does not offer it (#2030, `offersClutchCard`):
+ * its provider sends no player stats, or it names no scoring or player tier profile.
+ */
+export const CONTEST_CLUTCH_CARD_NOT_OFFERED = 'CONTEST_CLUTCH_CARD_NOT_OFFERED';
+
 /** Error code for a squares contest given more than one event: it is played on one game (#711). */
 export const CONTEST_SQUARES_SINGLE_EVENT = 'CONTEST_SQUARES_SINGLE_EVENT';
 
@@ -212,6 +222,7 @@ export const ContestConfigurationDtoSchema = z.discriminatedUnion('contestType',
   extendRules(TieredContestRulesSchema, persistedConfigurationFields),
   extendRules(BudgetContestRulesSchema, persistedConfigurationFields),
   extendRules(RandomDrawContestRulesSchema, persistedConfigurationFields),
+  extendRules(ClutchCardContestRulesSchema, persistedConfigurationFields),
   extendRules(PickEmContestRulesSchema, persistedConfigurationFields),
   extendRules(SquaresContestRulesSchema, persistedConfigurationFields),
   // Last, with bracket, as in every rules union: see the note above `ContestRulesSchema`.
@@ -354,7 +365,7 @@ export const ContestManagementDetailDtoSchema = z.object({
   scoring: ContestScoringDtoSchema.describe('How the contest scores (#2018), copied from its template; its settings change with the rules while it is a draft.'),
   scoringBounds: ContestScoringBoundsDtoSchema.describe('The bounds of each scoring setting the commissioner may set on the contest (#2018).'),
   salaryCap: z.number().int().nullable().describe("A budget contest's salary cap in whole dollars: the pricing of the first slot it covers holding a set (#2050), read there and never copied into the rules. Null for any other contest type, and for a budget contest whose slot is not priced yet."),
-  openBlockedBy: z.enum([ContestOpeningReason.EVENT_STARTED, ContestOpeningReason.FIELD_NOT_DECIDED]).nullable().describe('Why "Open to league" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest\'s cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide. Null when Open would succeed, and for a contest that is no longer a draft.'),
+  openBlockedBy: z.enum([ContestOpeningReason.EVENT_STARTED, ContestOpeningReason.FIELD_NOT_DECIDED, ContestOpeningReason.PICKS_NOT_TIERED]).nullable().describe('Why "Open to league" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest\'s cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks players and its first slot\'s player tier set is not built yet (#2030). Null when Open would succeed, and for a contest that is no longer a draft.'),
   createdAt: z.iso.datetime().describe('When the contest was created.'),
   updatedAt: z.iso.datetime().describe('When the contest was last updated.'),
   templateId: z.uuid().nullable().optional().describe('Seeded template chosen when the contest was created, if any.'),

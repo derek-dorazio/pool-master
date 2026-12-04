@@ -192,10 +192,11 @@ describe('field row mappers', () => {
 describe('league membership and invitation mappers', () => {
   const user = buildUser({ id: 'user-1', email: 'riley@example.test', username: 'riley', firstName: 'Riley', lastName: 'Quinn', createdAt: created });
 
-  it('shows a membership with its dates and the member as a user', () => {
+  it('shows a membership with its dates and the member by id and name only, with no email or account settings', () => {
     const dto = mapLeagueMembershipToDto(buildMembership({ id: 'm-1', joinedAt: created, createdAt: created, updatedAt: updated }), user);
 
-    expect(dto).toMatchObject({ id: 'm-1', role: 'MEMBER', joinedAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-02-01T00:00:00.000Z', user: { id: 'user-1', isRootAdmin: false } });
+    expect(dto).toMatchObject({ id: 'm-1', role: 'MEMBER', joinedAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-02-01T00:00:00.000Z' });
+    expect(dto.user).toEqual({ id: 'user-1', name: 'Riley Quinn' });
   });
 
   const joinLink = buildInvitation({

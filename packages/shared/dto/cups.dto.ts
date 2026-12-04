@@ -1,13 +1,15 @@
 /**
- * Sports league cups (#841): a league's season-long points race per sports league ("2026 PGA Tour
- * Cup"). Every finishing place in a contest earns points from the league's points table, and a
- * squad scores from its best entry. Standings are worked out from the contests' frozen places on
- * every read.
+ * Sports league cups (#841, #2036): a sport league Season's cups in a league, one per cup
+ * definition ("2026 PGA TOUR Season Cup", "2026 PGA TOUR Majors Cup"). Every finishing place in a
+ * contest the cup counts earns points from the league's points profile, and a squad scores from
+ * its best entry. Standings are worked out from the contests' frozen places on every read, until
+ * the cup crowns on its own once its season is over.
  */
 import { z } from 'zod';
 import {
   ContestStatus,
   CupContestCount,
+  CupName,
   CupStatus,
   CupTrophy,
   ContestType,
@@ -25,12 +27,6 @@ export const ListCupsQuerySchema = z.object({
   seasonYear: z.number().int().describe('The season whose cups to list, such as 2026.'),
 }).describe('Which season\'s cups to list.');
 export type ListCupsQuery = z.infer<typeof ListCupsQuerySchema>;
-
-export const CupSquadPointsQuerySchema = z.object({
-  seasonYear: z.number().int().describe('The cup\'s season, such as 2026.'),
-  sportLeagueId: z.uuid().describe('The cup\'s sports league.'),
-}).describe('Which cup: the league has one per season and sports league.');
-export type CupSquadPointsQuery = z.infer<typeof CupSquadPointsQuerySchema>;
 
 export const CupSeasonListResponseSchema = z.object({
   seasonYears: z.array(z.number().int()).describe('Seasons with a cup to show, newest first; empty before the league has a contest.'),
@@ -66,11 +62,11 @@ export const CupContestRowDtoSchema = z.object({
   name: z.string(),
   status: z.enum(ContestStatus).describe('The contest\'s status; drafts are never listed.'),
   contestType: z.enum(ContestType),
-  count: z.enum(CupContestCount).describe('COUNTED: final with places, which earned points. NOT_COUNTED: no longer written since cup weights went (#2023). NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.'),
+  count: z.enum(CupContestCount).describe('COUNTED: final with places, which earned points. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.'),
   firstEventStartsAt: DateTimeSchema.describe('When its first event starts (instant).'),
   completedAt: DateTimeSchema.nullable().describe('When it went final (instant); null before.'),
   winners: z.array(CupWinnerDtoSchema).describe('The squads that won it; empty unless it counted.'),
-}).describe('One of the league\'s contests in the cup\'s season and sports league.');
+}).describe('One of the league\'s contests the cup counts: its Season\'s, of a contest type the cup lists, on a slot it covers.');
 export type CupContestRowDto = z.infer<typeof CupContestRowDtoSchema>;
 
 export const CupDtoSchema = z.object({
@@ -78,17 +74,25 @@ export const CupDtoSchema = z.object({
   leagueId: z.uuid(),
   seasonYear: z.number().int(),
   sportLeagueId: z.uuid(),
-  sportLeagueName: z.string().describe('The sports league, such as "PGA Tour".'),
-  name: z.string().describe('The cup\'s name, built from season and sports league: "2026 PGA Tour Cup".'),
-  status: z.enum(CupStatus).describe('OPEN while its standings are worked out on read; CROWNED once the commissioner has crowned it, its standings frozen.'),
+  sportLeagueName: z.string().describe('The sports league, such as "PGA TOUR".'),
+  cupDefinitionId: z.uuid().describe('Which of the sports league\'s cups it is.'),
+  nameKind: z.enum(CupName).describe('What the cup is called: its display strings (`cupName.<KIND>`) are its name, its one line and its (?) text. NAMED fills `{{name}}` from `properName`.'),
+  properName: z.string().nullable().describe('The proper part of a NAMED cup\'s name ("US Open"), never translated; null for every other kind.'),
+  name: z.string().describe('The cup\'s full name in the source language: "2026 PGA TOUR Season Cup".'),
+  status: z.enum(CupStatus).describe('OPEN while its standings are worked out on read; CROWNED once it crowned on its own, its standings frozen.'),
   crownedAt: DateTimeSchema.nullable().describe('When it was crowned (instant); null while open.'),
+  isShown: z.boolean().describe('Whether screens show it: once a contest has counted in it. A cup is made with its first counted contest, before that contest is final.'),
+  isOver: z.boolean().describe('Whether its season is behind it: crowned, or every slot it covers finished (cancelled ones too) and every contest it counts final. The calendar never decides it.'),
+  expectedCrowningAt: DateTimeSchema.nullable().describe('When it is expected to crown (instant): the end of the last slot it covers. Null once crowned, and while a covered slot\'s end is unknown.'),
+  isRecentlyCrowned: z.boolean().describe('Crowned within the last week: League Home and the Trophy case say who won it.'),
+  expectedCrowningEventName: z.string().nullable().describe('The event that plays its last covered slot ("Tour Championship"); null with no expected crowning, or before that event is made.'),
   standings: z.array(CupStandingRowDtoSchema).describe('Best first; squads sharing a place in name order.'),
-  contests: z.array(CupContestRowDtoSchema).describe('Every contest of the season and sports league, drafts left out, by first event start.'),
-}).describe('A sports league cup in a league: one per season and sports league, made with its first contest.');
+  contests: z.array(CupContestRowDtoSchema).describe('Every contest it counts, drafts left out, by first event start.'),
+}).describe('A cup in a league: one per sport league Season and cup definition, made with the league\'s first contest it counts, crowned on its own once its season is over.');
 export type CupDto = z.infer<typeof CupDtoSchema>;
 
 export const CupListResponseSchema = z.object({
-  cups: z.array(CupDtoSchema).describe('The season\'s cups, oldest first.'),
+  cups: z.array(CupDtoSchema).describe('The season\'s cups, by sports league and then cup (a Season Cup first).'),
 }).describe('A season\'s cups.');
 export type CupListResponse = z.infer<typeof CupListResponseSchema>;
 
@@ -110,7 +114,7 @@ export type CupSquadContestDto = z.infer<typeof CupSquadContestDtoSchema>;
 
 export const CupSquadPointsDtoSchema = z.object({
   cupId: z.uuid(),
-  cupName: z.string().describe('The cup\'s name, from its season and sports league: "2026 PGA Tour Cup".'),
+  cupName: z.string().describe('The cup\'s full name in the source language: "2026 PGA TOUR Season Cup".'),
   squadId: z.uuid(),
   squadName: z.string(),
   points: PointsSchema,
@@ -153,7 +157,6 @@ export const CupProjectionResponseSchema = z.object({
 export type CupProjectionResponse = z.infer<typeof CupProjectionResponseSchema>;
 
 registerSchema('ListCupsQuery', ListCupsQuerySchema);
-registerSchema('CupSquadPointsQuery', CupSquadPointsQuerySchema);
 registerSchema('CupSeasonListResponse', CupSeasonListResponseSchema);
 registerSchema('CupStandingRowDto', CupStandingRowDtoSchema);
 registerSchema('CupWinnerDto', CupWinnerDtoSchema);

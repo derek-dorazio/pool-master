@@ -1,4 +1,4 @@
-import { playerRating, type RatingProfileNumbers } from '../../../packages/shared/domain/player-rating';
+import { playerRating, ratingWindowSeasonIds, type RatingProfileNumbers } from '../../../packages/shared/domain/player-rating';
 
 /** The seeded profile's numbers: the last 4 Games, the lowest 1 dropped, a short history filled at the full baseline. */
 const STANDARD: RatingProfileNumbers = { gamesCounted: 4, lowestDropped: 1, baselineFillPercent: 100 };
@@ -40,5 +40,21 @@ describe('playerRating', () => {
   it('keeps a rating to two decimal places, so the stored value reads back equal and an unchanged rating is not written again', () => {
     expect(playerRating({ scores: [0, 12, 10, 10], baselineRating: 10, profile: STANDARD })).toBe(10.67);
     expect(playerRating({ scores: [1, 1, 2, 3], baselineRating: 10, profile: STANDARD })).toBe(2);
+  });
+});
+
+describe('ratingWindowSeasonIds', () => {
+  const seasons = [{ id: '2028' }, { id: '2027' }, { id: '2026' }, { id: '2025' }];
+
+  it('reaches the current Season and the one before it, never a later Season or one further back', () => {
+    expect(ratingWindowSeasonIds(seasons, '2027')).toEqual(['2027', '2026']);
+  });
+
+  it('reaches the current Season alone when the league has none before it', () => {
+    expect(ratingWindowSeasonIds(seasons, '2025')).toEqual(['2025']);
+  });
+
+  it('reaches no Season when the current one is not among the league\'s', () => {
+    expect(ratingWindowSeasonIds(seasons, 'other')).toEqual([]);
   });
 });

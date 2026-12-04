@@ -1,9 +1,10 @@
+import { cupWords } from '@poolmaster/shared/display-strings';
 import type { CupDto, CupProjectionDto, CupSquadPointsDto, CupStandingRowDto } from '@poolmaster/shared/dto';
 import type { CupProjectionView, CupSquadPointsView, CupStandingView, CupView } from '../modules/cups/service';
 
-/** The cup's name, built from its season and sports league: "2026 PGA Tour Cup". */
-export function cupName(seasonYear: number, sportLeagueName: string): string {
-  return `${seasonYear} ${sportLeagueName} Cup`;
+/** The cup's full name in the source language: its Season, its sports league and its definition's name, "2026 PGA TOUR Season Cup". */
+export function cupName({ cup, definition, sportLeagueName }: Pick<CupView, 'cup' | 'definition' | 'sportLeagueName'>): string {
+  return `${String(cup.seasonYear)} ${sportLeagueName} ${cupWords(definition).name}`;
 }
 
 export function toCupStandingRowDto(row: CupStandingView): CupStandingRowDto {
@@ -32,9 +33,17 @@ export function toCupDto(view: CupView): CupDto {
     seasonYear: view.cup.seasonYear,
     sportLeagueId: view.cup.sportLeagueId,
     sportLeagueName: view.sportLeagueName,
-    name: cupName(view.cup.seasonYear, view.sportLeagueName),
+    cupDefinitionId: view.cup.cupDefinitionId,
+    nameKind: view.definition.nameKind,
+    properName: view.definition.properName,
+    name: cupName(view),
     status: view.cup.status,
     crownedAt: view.cup.crownedAt?.toISOString() ?? null,
+    isShown: view.isShown,
+    isOver: view.isOver,
+    expectedCrowningAt: view.expectedCrowning?.at.toISOString() ?? null,
+    expectedCrowningEventName: view.expectedCrowning?.eventName ?? null,
+    isRecentlyCrowned: view.isRecentlyCrowned,
     standings: view.standings.map(toCupStandingRowDto),
     contests: view.contests.map((row) => ({
       contestId: row.contest.id,
@@ -52,7 +61,7 @@ export function toCupDto(view: CupView): CupDto {
 export function toCupSquadPointsDto(view: CupSquadPointsView): CupSquadPointsDto {
   return {
     cupId: view.cup.id,
-    cupName: cupName(view.cup.seasonYear, view.sportLeagueName),
+    cupName: cupName(view),
     squadId: view.squad.id,
     squadName: view.squad.name,
     points: view.points,

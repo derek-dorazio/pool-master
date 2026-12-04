@@ -18,8 +18,7 @@ const ENGINE_BY_CONTEST_TYPE: Readonly<Record<RosterContestType, SelectionEngine
   [ContestType.TIERED]: tieredSelectionEngine,
   [ContestType.BUDGET_PICK]: budgetPickSelectionEngine,
   [ContestType.RANDOM_DRAW]: randomDrawSelectionEngine,
-  // A Clutch Card picks from tiers (#2030); no sport offers it yet, so no contest reaches this engine
-  // until #2030 builds the contest and settles its rules.
+  // A Clutch Card picks one player per tier of its player set, by the tiered rules (#2030).
   [ContestType.CLUTCH_CARD]: tieredSelectionEngine,
 };
 

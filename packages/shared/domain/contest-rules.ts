@@ -11,6 +11,9 @@ import { ContestScoringRequestSchema } from './contest-scoring';
  * - **Budget:** the entry picks `rosterSize` golfers whose prices fit under the salary cap. The
  *   cap is the event's (its field was priced against it), copied onto the contest when it is
  *   created or its rules change; the commissioner never sets it.
+ * - **Clutch Card:** the entry picks `picksPerTier` players from each tier of the first covered
+ *   slot's player tier set (#2030), the stars of the teams still in, and scores their box-score
+ *   stats in every covered game their team plays.
  * - **Random draw:** nobody picks. The commissioner's draw deals each entry `picksPerEntry`
  *   members of the field at random (#601).
  *
@@ -49,6 +52,15 @@ export const BudgetContestRulesSchema = z.object({
   countedScores: countedScoresSchema,
 }).describe("Budget rules: pick a roster of golfers whose prices fit under the event's salary cap.");
 export type BudgetContestRules = z.infer<typeof BudgetContestRulesSchema>;
+
+export const ClutchCardContestRulesSchema = z.object({
+  contestType: z.literal(ContestType.CLUTCH_CARD),
+  picksPerTier: z.number().int().min(1)
+    .describe("How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this."),
+  countedScores: z.number().int().min(1)
+    .describe('How many player scores count toward the entry total, best first. At most the entry\'s total picks.'),
+}).describe("Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game.");
+export type ClutchCardContestRules = z.infer<typeof ClutchCardContestRulesSchema>;
 
 /** The most field members a draw deals one entry: the budget roster's ceiling. */
 const RANDOM_DRAW_PICKS_PER_ENTRY_MAX = BUDGET_ROSTER_SIZE_MAX;
@@ -136,6 +148,7 @@ export const ContestRulesSchema = z.discriminatedUnion('contestType', [
   TieredContestRulesSchema,
   BudgetContestRulesSchema,
   RandomDrawContestRulesSchema,
+  ClutchCardContestRulesSchema,
   PickEmContestRulesSchema,
   SquaresContestRulesSchema,
   // Last, with bracket: see the note above.
@@ -143,6 +156,19 @@ export const ContestRulesSchema = z.discriminatedUnion('contestType', [
   BracketContestRulesSchema,
 ]);
 export type ContestRules = z.infer<typeof ContestRulesSchema>;
+
+/** The contest types whose entries pick `picksPerTier` from every tier of their set: a tiered roster and a Clutch Card (#2030). */
+const PICKS_BY_TIER_CONTEST_TYPES: readonly ContestType[] = [ContestType.TIERED, ContestType.CLUTCH_CARD];
+
+/** Whether a contest of `contestType` picks by tier (`PICKS_BY_TIER_CONTEST_TYPES`), so reads its set's tiers. */
+export function picksByTier(contestType: ContestType): boolean {
+  return PICKS_BY_TIER_CONTEST_TYPES.includes(contestType);
+}
+
+/** Whether `rules` are a contest's that picks by tier (`picksByTier`), so name its picks per tier. */
+export function isPicksByTierRules(rules: ContestRules): rules is TieredContestRules | ClutchCardContestRules {
+  return picksByTier(rules.contestType);
+}
 
 /**
  * A contest's survivor lives from its rules (#1754): 1 when they name none, as every contest
@@ -165,6 +191,7 @@ export const ContestRulesWithEntryLimitSchema = z.discriminatedUnion('contestTyp
   extendRules(TieredContestRulesSchema, withEntryLimit),
   extendRules(BudgetContestRulesSchema, withEntryLimit),
   extendRules(RandomDrawContestRulesSchema, withEntryLimit),
+  extendRules(ClutchCardContestRulesSchema, withEntryLimit),
   extendRules(PickEmContestRulesSchema, withEntryLimit),
   extendRules(SquaresContestRulesSchema, withEntryLimit),
   // Last, with bracket: see the note above `ContestRulesSchema`.
@@ -187,6 +214,7 @@ export const ContestRulesRequestSchema = z.discriminatedUnion('contestType', [
   extendRules(TieredContestRulesSchema, withEntryLimitAndScoring),
   extendRules(BudgetContestRulesSchema, withEntryLimitAndScoring),
   extendRules(RandomDrawContestRulesSchema, withEntryLimitAndScoring),
+  extendRules(ClutchCardContestRulesSchema, withEntryLimitAndScoring),
   extendRules(PickEmContestRulesSchema, withEntryLimitAndScoring),
   extendRules(SquaresContestRulesSchema, withEntryLimitAndScoring),
   // Last, with bracket: see the note above `ContestRulesSchema`.

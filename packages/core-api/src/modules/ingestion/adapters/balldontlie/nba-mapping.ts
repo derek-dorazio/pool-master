@@ -11,11 +11,13 @@ import {
   NBA_CONFERENCES,
   NBA_PLAY_IN_SEASON_TYPE,
   NBA_PLAYOFFS_SEASON_TYPE,
+  NBA_REGULAR_SEASON_TYPE,
   nbaGameListSchema,
   nbaTeamListSchema,
   type NbaGame,
   type NbaTeam,
 } from './nba-contract';
+import { START_END_DATE_REQUEST } from './provider-slot-places';
 import { type PlayoffGame, type PlayoffTeam } from './series-playoffs';
 import type { PlayoffsSource, SeriesLeaguePaths } from './series-playoffs-reader';
 import { teamConference } from './team-conference';
@@ -72,8 +74,13 @@ export function nbaPlayoffsSource(client: BalldontlieClient, paths: SeriesLeague
     seasonTypeRequest: {
       param: 'season_type',
       list: false,
-      spellings: [{ seasonType: ProviderSeasonType.POSTSEASON, value: NBA_PLAYOFFS_SEASON_TYPE }, { seasonType: ProviderSeasonType.PLAY_IN, value: NBA_PLAY_IN_SEASON_TYPE }],
+      spellings: [
+        { seasonType: ProviderSeasonType.REGULAR_SEASON, value: NBA_REGULAR_SEASON_TYPE },
+        { seasonType: ProviderSeasonType.POSTSEASON, value: NBA_PLAYOFFS_SEASON_TYPE },
+        { seasonType: ProviderSeasonType.PLAY_IN, value: NBA_PLAY_IN_SEASON_TYPE },
+      ],
     },
+    dateRequest: START_END_DATE_REQUEST,
     games: async (season, filter) => (await client.getAllPages(paths.games, { 'seasons[]': [season], ...filter }, nbaGameListSchema)).map((game) => toNbaPlayoffGame(game, paths.games)),
     async teams() {
       const page = await client.get(paths.teams, {}, nbaTeamListSchema);

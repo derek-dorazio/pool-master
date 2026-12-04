@@ -1,6 +1,6 @@
-import { ContestStatus, CupContestCount, CupStatus } from '@poolmaster/shared/domain';
+import { ContestStatus, CupContestCount, CupName, CupStatus } from '@poolmaster/shared/domain';
 import type { CupContestRowDto, CupDto, CupProjectedStandingDto, CupProjectionDto, CupStandingRowDto } from '@/lib/api';
-import { formatCupPoints, formatPlace } from '@/features/shared/ui';
+import { formatCupPoints, formatDateDisplay, formatPlace, type DisplayPreferences } from '@/features/shared/ui';
 
 /** How many squads the race chart draws. */
 export const RACE_CHART_SQUADS = 5;
@@ -56,8 +56,6 @@ export function describeCupContest(contest: CupContestRowDto): CupContestState {
   switch (contest.count) {
     case CupContestCount.COUNTED:
       return { label: 'Final', tone: 'final', note: `Won by ${joinNames(contest.winners.map((winner) => winner.squadName))}` };
-    case CupContestCount.NOT_COUNTED:
-      return { label: 'Not counted', tone: 'neutral', note: 'It does not count toward the cup' };
     case CupContestCount.NO_RESULT:
       return { label: 'No result', tone: 'neutral', note: 'Every event was cancelled, so nobody placed' };
     case CupContestCount.NOT_FINAL:
@@ -69,41 +67,42 @@ export function describeCupContest(contest: CupContestRowDto): CupContestState {
   }
 }
 
-/**
- * Whether the commissioner can crown a cup now: it is open, at least one contest has counted, and
- * none it counts is still open or live.
- */
-export function isReadyToCrown(cup: CupDto): boolean {
-  return cup.status === CupStatus.OPEN
-    && cup.contests.some((contest) => contest.count === CupContestCount.COUNTED)
-    && !cup.contests.some((contest) => contest.count === CupContestCount.NOT_FINAL);
-}
-
-/**
- * Whether a cup's season is behind it: its championship year closed (#2021, as the calendar says)
- * and no contest of it still open or live. Its live parts (movement, progress, the next contest to
- * count) are gone; the clock never ends it, so an NFL season into February stays live.
- */
-export function isCupSeasonOver(cup: CupDto, isYearClosed: boolean): boolean {
-  return isYearClosed && !cup.contests.some((contest) => contest.count === CupContestCount.NOT_FINAL);
-}
-
-/** How many counted contests a cup needs before it is shown, so one side contest doesn't make a cup. */
-export const CUP_SHOWN_FROM_COUNTED = 2;
-
-/** The cups to show: those with enough counted contests (plans/season-cups.md §2, *Created, never set up*). */
+/** The cups to show: each the API says is shown, from its first counted contest (#2036). */
 export function cupsOnShow(cups: CupDto[]): CupDto[] {
-  return cups.filter(
-    (cup) => cup.contests.filter((contest) => contest.count === CupContestCount.COUNTED).length >= CUP_SHOWN_FROM_COUNTED,
-  );
+  return cups.filter((cup) => cup.isShown);
 }
 
-/** How far through its contests a cup is: how many are final, out of how many listed. */
-export function cupProgress(cup: CupDto): { final: number; total: number } {
-  return {
-    final: cup.contests.filter((contest) => contest.status === ContestStatus.COMPLETED).length,
-    total: cup.contests.length,
-  };
+/** The cups crowned in the last few days, as the API says: League Home and the Trophy case say who won each. */
+export function recentlyCrownedCups(cups: CupDto[]): CupDto[] {
+  return cups.filter((cup) => cup.isRecentlyCrowned);
+}
+
+/**
+ * The cup an old Points race link named by its sports league opens (#2036): that sports league's
+ * Season Cup, else its first cup. Links now name the cup itself.
+ */
+export function cupOfOldLink(cups: CupDto[], sportLeagueId: string): CupDto | undefined {
+  const ofLeague = cups.filter((cup) => cup.sportLeagueId === sportLeagueId);
+  return ofLeague.find((cup) => cup.nameKind === CupName.SEASON) ?? ofLeague.at(0);
+}
+
+/**
+ * When a cup crowns, as its row says it: "Crowned Aug 24" once crowned; "Crowned after the Tour
+ * Championship (Aug 24)" while open, from the API's expected crowning; "Crowning now" once its
+ * season is over and the crowning job has yet to run; null while its last event's end is unknown.
+ */
+export function describeCupCrowning(cup: CupDto, preferences: DisplayPreferences): string | null {
+  if (cup.crownedAt) {
+    return `Crowned ${formatDateDisplay(cup.crownedAt, preferences)}`;
+  }
+  if (cup.isOver) {
+    return 'Crowning now';
+  }
+  if (!cup.expectedCrowningAt) {
+    return null;
+  }
+  const date = formatDateDisplay(cup.expectedCrowningAt, preferences);
+  return cup.expectedCrowningEventName ? `Crowned after the ${cup.expectedCrowningEventName} (${date})` : `Crowned ${date}`;
 }
 
 /** The squads in 1st, once any contest has counted; nobody leads a cup still at 0. */

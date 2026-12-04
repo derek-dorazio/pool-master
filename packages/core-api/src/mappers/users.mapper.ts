@@ -11,7 +11,7 @@
  * `AuthService` read through `UserRepository`.
  */
 import { formatPersonName, type User } from '@poolmaster/shared/domain';
-import type { UserDto } from '@poolmaster/shared/dto';
+import type { MemberUserDto, UserDto } from '@poolmaster/shared/dto';
 
 export function toUserDto(user: User): UserDto {
   return {
@@ -32,4 +32,12 @@ export function toUserDto(user: User): UserDto {
     colorScheme: user.colorScheme,
     createdAt: user.createdAt.toISOString(),
   };
+}
+
+/**
+ * Another member, as a league or team member list shows them: the id and the API's one person
+ * name, and nothing else from their account (no email, username or settings).
+ */
+export function toMemberUserDto(user: User): MemberUserDto {
+  return { id: user.id, name: formatPersonName(user) };
 }

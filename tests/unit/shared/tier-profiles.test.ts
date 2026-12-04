@@ -8,8 +8,7 @@ import {
   PlatformTierProfileLastTier,
   TierProfileType,
   findTierLayoutProblem,
-  placeInRanges,
-  placeInTiers,
+  placeByLayout,
   tierCountOf,
   type EqualGroupsLayout,
   type TierProfileValues,
@@ -39,22 +38,29 @@ const SEED_RANGES = {
   ranges: [range(1, 1, 1), range(2, 2, 4), range(3, 5, null)],
 } satisfies TierProfileValues;
 
+/** A field of `size` places with no first-source value: an equal-groups layout places by order alone. */
+const unvalued = (size: number) => Array.from({ length: size }, () => null);
+
+/** Each value's tier in a RANGES layout of `ranges` (`placeByLayout`). */
+const inRanges = (ranges: TierRange[], tierCount: number, values: ReadonlyArray<number | null | undefined>) =>
+  placeByLayout({ type: TierProfileType.RANGES, ranges }, tierCount, values).tierIndexes;
+
 /** How many places land in each of `tierCount` tiers, and how many in none. */
 function sizes(tierIndexes: ReadonlyArray<number | null>, tierCount: number) {
   const inTier = Array.from({ length: tierCount }, (_, tier) => tierIndexes.filter((index) => index === tier).length);
   return { inTier, inNone: tierIndexes.filter((index) => index === null).length };
 }
 
-describe('placeInTiers — a field in its league\'s tier layout', () => {
+describe('placeByLayout, equal groups — a field in its league\'s tier layout', () => {
   it('fills each tier but the last with the profile\'s size and puts everyone left in the last when it takes all remaining: 72 golfers is 10 ×5 and 22', () => {
-    const { tierIndexes, spread, tierSize } = placeInTiers(SIX_OF_TEN, 6, 72);
+    const { tierIndexes, spread, tierSize } = placeByLayout(SIX_OF_TEN, 6, unvalued(72));
 
     expect(sizes(tierIndexes, 6)).toEqual({ inTier: [10, 10, 10, 10, 10, 22], inNone: 0 });
     expect([spread, tierSize]).toEqual(['FIXED_SIZE', 10]);
   });
 
   it('stops a capped last tier at its maximum and leaves everyone beyond it in no tier: 72 golfers capped at 15 is 10 ×5, 15 and 7 unplaced', () => {
-    const { tierIndexes } = placeInTiers(SIX_OF_TEN_CAPPED, 6, 72);
+    const { tierIndexes } = placeByLayout(SIX_OF_TEN_CAPPED, 6, unvalued(72));
 
     expect(sizes(tierIndexes, 6)).toEqual({ inTier: [10, 10, 10, 10, 10, 15], inNone: 7 });
     // The field's order holds: the unplaced are the last seven, not a scattering.
@@ -63,12 +69,12 @@ describe('placeInTiers — a field in its league\'s tier layout', () => {
   });
 
   it('leaves no one out of a capped last tier the field doesn\'t reach its cap of: 60 golfers capped at 15 is 10 each', () => {
-    expect(sizes(placeInTiers(SIX_OF_TEN_CAPPED, 6, 60).tierIndexes, 6)).toEqual({ inTier: [10, 10, 10, 10, 10, 10], inNone: 0 });
+    expect(sizes(placeByLayout(SIX_OF_TEN_CAPPED, 6, unvalued(60)).tierIndexes, 6)).toEqual({ inTier: [10, 10, 10, 10, 10, 10], inNone: 0 });
   });
 
   it('spreads a field too small to reach the last tier evenly, larger tiers first, whatever the last tier takes: 33 golfers is 6,6,6,5,5,5', () => {
     for (const layout of [SIX_OF_TEN, SIX_OF_TEN_CAPPED]) {
-      const { tierIndexes, spread, tierSize } = placeInTiers(layout, 6, 33);
+      const { tierIndexes, spread, tierSize } = placeByLayout(layout, 6, unvalued(33));
 
       expect(sizes(tierIndexes, 6)).toEqual({ inTier: [6, 6, 6, 5, 5, 5], inNone: 0 });
       expect([spread, tierSize]).toEqual(['EVEN', null]);
@@ -76,28 +82,28 @@ describe('placeInTiers — a field in its league\'s tier layout', () => {
   });
 
   it('keeps the fixed layout for a field of one more than the tiers before the last hold: 51 golfers is 10 ×5 and 1', () => {
-    expect(sizes(placeInTiers(SIX_OF_TEN, 6, 51).tierIndexes, 6).inTier).toEqual([10, 10, 10, 10, 10, 1]);
-    expect(placeInTiers(SIX_OF_TEN, 6, 50).spread).toBe('EVEN');
+    expect(sizes(placeByLayout(SIX_OF_TEN, 6, unvalued(51)).tierIndexes, 6).inTier).toEqual([10, 10, 10, 10, 10, 1]);
+    expect(placeByLayout(SIX_OF_TEN, 6, unvalued(50)).spread).toBe('EVEN');
   });
 
   it('spreads evenly over an event whose tier count an admin changed from the profile\'s: 72 golfers on four tiers is 18 each', () => {
-    const { tierIndexes, spread } = placeInTiers(SIX_OF_TEN, 4, 72);
+    const { tierIndexes, spread } = placeByLayout(SIX_OF_TEN, 4, unvalued(72));
 
     expect(sizes(tierIndexes, 4).inTier).toEqual([18, 18, 18, 18]);
     expect(spread).toBe('EVEN');
   });
 
   it('fills the tier size an admin sends instead of the profile\'s, even on a changed tier count, the cap still holding the last tier', () => {
-    expect(sizes(placeInTiers(SIX_OF_TEN, 4, 22, 8).tierIndexes, 4).inTier).toEqual([8, 8, 6, 0]);
-    const capped = placeInTiers(SIX_OF_TEN_CAPPED, 6, 72, 5);
+    expect(sizes(placeByLayout(SIX_OF_TEN, 4, unvalued(22), 8).tierIndexes, 4).inTier).toEqual([8, 8, 6, 0]);
+    const capped = placeByLayout(SIX_OF_TEN_CAPPED, 6, unvalued(72), 5);
 
     expect(sizes(capped.tierIndexes, 6)).toEqual({ inTier: [5, 5, 5, 5, 5, 15], inNone: 32 });
     expect([capped.spread, capped.tierSize]).toEqual(['FIXED_SIZE', 5]);
   });
 
   it('places no one for an empty field, and leaves trailing tiers empty for a field smaller than the tier count', () => {
-    expect(placeInTiers(SIX_OF_TEN, 6, 0).tierIndexes).toEqual([]);
-    expect(sizes(placeInTiers(SIX_OF_TEN, 6, 4).tierIndexes, 6).inTier).toEqual([1, 1, 1, 1, 0, 0]);
+    expect(placeByLayout(SIX_OF_TEN, 6, unvalued(0)).tierIndexes).toEqual([]);
+    expect(sizes(placeByLayout(SIX_OF_TEN, 6, unvalued(4)).tierIndexes, 6).inTier).toEqual([1, 1, 1, 1, 0, 0]);
   });
 });
 
@@ -125,28 +131,28 @@ describe('findTierLayoutProblem — a tier layout\'s values agree', () => {
   });
 });
 
-describe('placeInRanges — each participant in the tier whose range holds its value, not its place in the order', () => {
+describe('placeByLayout, ranges — each participant in the tier whose range holds its value, not its place in the order', () => {
   it('puts a 14-team, two-conference playoff field in seed tiers: both 1 seeds in tier 1, six in tier 2, six in tier 3', () => {
     // Each conference seeds 1 to 7, so each seed is held by two teams.
     const seeds = [1, 2, 3, 4, 5, 6, 7].flatMap((seed) => [seed, seed]);
 
-    const tiers = placeInRanges(SEED_RANGES.ranges, 3, seeds);
+    const tiers = inRanges(SEED_RANGES.ranges, 3, seeds);
 
     expect(sizes(tiers, 3)).toEqual({ inTier: [2, 6, 6], inNone: 0 });
   });
 
   it('places by value whatever the order: two 1 seeds both land in tier 1 though one is listed last', () => {
-    expect(placeInRanges(SEED_RANGES.ranges, 3, [1, 2, 5, 1])).toEqual([0, 1, 2, 0]);
+    expect(inRanges(SEED_RANGES.ranges, 3, [1, 2, 5, 1])).toEqual([0, 1, 2, 0]);
   });
 
   it('leaves a participant with no value, or a value no range holds, in no tier', () => {
     const fromTwo = [range(1, 2, 4), range(2, 5, null)];
 
-    expect(placeInRanges(fromTwo, 2, [null, 1, undefined, 3])).toEqual([null, null, null, 0]);
+    expect(inRanges(fromTwo, 2, [null, 1, undefined, 3])).toEqual([null, null, null, 0]);
   });
 
   it('puts a range beyond an event\'s tier count in its last tier, when an admin left the event fewer tiers', () => {
-    expect(placeInRanges(SEED_RANGES.ranges, 2, [1, 3, 7])).toEqual([0, 1, 1]);
+    expect(inRanges(SEED_RANGES.ranges, 2, [1, 3, 7])).toEqual([0, 1, 1]);
   });
 
   it('counts a ranges layout\'s tiers by its ranges and an equal-groups layout\'s by its tier count', () => {
@@ -194,5 +200,23 @@ describe('slotTierLayoutOf', () => {
     const profile: PlatformTierProfile = { id: PROFILE_ID, ...stamps, name: 'Seeds', type: TierProfileType.RANGES, ranges: SEED_RANGES.ranges };
 
     expect(slotTierLayoutOf(profile, null)).toEqual({ platformTierProfileId: PROFILE_ID, type: TierProfileType.RANGES, ranges: SEED_RANGES.ranges });
+  });
+});
+
+describe('placeByLayout — the one choice between a ranges and an equal-groups layout', () => {
+  it('places a ranges layout by each place\'s first-source value, with no tier size of its own', () => {
+    expect(placeByLayout(SEED_RANGES, 3, [1, 1, 2, 5])).toEqual({ tierIndexes: [0, 0, 1, 2], spread: 'FIXED_SIZE', tierSize: null });
+  });
+
+  it('places an equal-groups layout by order alone, whatever the values', () => {
+    const values = Array.from({ length: 40 }, (_, index) => 40 - index);
+
+    expect(placeByLayout(SIX_OF_TEN, 6, values)).toEqual(placeByLayout(SIX_OF_TEN, 6, unvalued(40)));
+  });
+
+  it('lays 32 players out as a Clutch Card\'s stars: five in each of tiers 1 to 5 and the seven left in tier 6', () => {
+    const stars: EqualGroupsLayout = { type: TierProfileType.EQUAL_GROUPS, tierCount: 6, tierSize: 5, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null };
+
+    expect(sizes(placeByLayout(stars, 6, unvalued(32)).tierIndexes, 6)).toEqual({ inTier: [5, 5, 5, 5, 5, 7], inNone: 0 });
   });
 });

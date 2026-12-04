@@ -9,6 +9,7 @@ import { YearReviewResponseSchema } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
+import { CLOSED_ON_DEFAULTS } from '../support/points-profiles';
 
 // The year in review (#872 slice 4) through the real routes: the league's latest closed
 // championship year (#2021). A new league has none, so nothing to send; a closed year with
@@ -33,7 +34,7 @@ describe('SDK Functional: the year in review (#872)', () => {
     expect(notClosed.error?.error.code).toBe('YEAR_REVIEW_NOT_OPEN');
 
     // The league's 2098 year closed, as the year close job leaves it (#2021), with nothing counted in it.
-    await getFunctionalPrisma().leagueChampionshipYear.create({ data: { leagueId: league.id, championshipYear: 2098, closedAt: new Date() } });
+    await getFunctionalPrisma().leagueChampionshipYear.create({ data: { leagueId: league.id, championshipYear: 2098, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
     expect(await review()).toEqual({ year: 2098, status: YearReviewStatus.NOTHING_TO_SEND, sentAt: null, sentByName: null });
     const nothing = await sendYearReview({ client: commissioner.client, path: { id: league.id, year: 2098 } });
     expect(nothing.response?.status).toBe(409);

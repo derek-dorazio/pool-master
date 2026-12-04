@@ -15,6 +15,7 @@ export * from './budget-pricing';
 export * from './tier-profiles';
 export * from './tier-sets';
 export * from './player-picks';
+export * from './clutch-card';
 export * from './player-rating';
 export * from './contest-rules';
 export * from './contest-rules-text';
@@ -46,12 +47,14 @@ export * from './template-coverage';
 export * from './sports';
 export * from './squares';
 export * from './cup-points';
+export * from './cup-counting';
 export * from './championship';
 export * from './championship-calendar';
 export * from './league-plans';
 export * from './event-pages';
 export * from './url-segment';
 export * from './time-zones';
+export * from './calendar-weeks';
 export * from './brand';
 export * from './game-overdue';
 export * from './release-checks';
@@ -130,6 +133,7 @@ export type {
   ContestCoveredSlot,
   ContestSquaresGame,
   Cup,
+  CupDefinition,
   CupStanding,
   ContestSquadFinish,
   SettledContestSquadFinish,

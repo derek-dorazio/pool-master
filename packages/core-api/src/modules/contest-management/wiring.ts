@@ -8,6 +8,8 @@ import type { DomainEvents } from '../domain-events';
 import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import {
+  PrismaClutchCardOfferingReader,
+  PrismaPlayerTierSetRepository,
   PrismaContestConfigTemplateRepository,
   PrismaContestConfigurationRepository,
   PrismaContestRepository,
@@ -52,12 +54,14 @@ export function createContestManagementService(
       field: new PrismaSportEventParticipantRepository(prisma),
       tiers: new PrismaSportEventSlotTierRepository(prisma),
       valuations: new PrismaSportEventSlotParticipantValuationRepository(prisma),
+      playerSets: new PrismaPlayerTierSetRepository(prisma),
       matches: new PrismaSportEventRoundMatchRepository(prisma),
       rounds: new PrismaSportEventRoundRepository(prisma),
     }),
     cups: createCupService(prisma, logger, planEntitlements),
     planEntitlements,
     championshipYears: new PrismaLeagueChampionshipYearRepository(prisma),
+    clutchCardOffering: new PrismaClutchCardOfferingReader(prisma),
     contestOpened: options.contestOpened,
     domainEvents: options.domainEvents,
   });
@@ -75,6 +79,7 @@ export function createContestOpeningReader(prisma: PrismaClient): ContestOpening
     field: new PrismaSportEventParticipantRepository(prisma),
     tiers: new PrismaSportEventSlotTierRepository(prisma),
     valuations: new PrismaSportEventSlotParticipantValuationRepository(prisma),
+    playerSets: new PrismaPlayerTierSetRepository(prisma),
     matches: new PrismaSportEventRoundMatchRepository(prisma),
     rounds: new PrismaSportEventRoundRepository(prisma),
   });
@@ -93,8 +98,10 @@ export function createContestOfferingsReader(prisma: PrismaClient): ContestOffer
       field: new PrismaSportEventParticipantRepository(prisma),
       tiers: new PrismaSportEventSlotTierRepository(prisma),
       valuations: new PrismaSportEventSlotParticipantValuationRepository(prisma),
+      playerSets: new PrismaPlayerTierSetRepository(prisma),
       matches: new PrismaSportEventRoundMatchRepository(prisma),
       rounds: new PrismaSportEventRoundRepository(prisma),
     }),
+    clutchCardOffering: new PrismaClutchCardOfferingReader(prisma),
   });
 }

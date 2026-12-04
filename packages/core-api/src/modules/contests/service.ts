@@ -52,7 +52,8 @@ import {
   formatPersonName,
   contestRoundCoverage,
   isActiveAccount,
-  TIER_SET_CONTEST_TYPES,
+  contestSetChoice,
+  tierSetKindOf,
   ContestFormat,
   contestFormatForContestType,
   ContestStatus,
@@ -413,8 +414,8 @@ export class ContestService {
    * contest of another contest type, which picks from no set.
    */
   async findTierSetSeasonSlots(contest: Contest): Promise<Map<string, string>> {
-    if (!TIER_SET_CONTEST_TYPES.includes(contest.contestType)) return new Map();
-    const slots = await this.deps.tiers.tierSetSlots(contest.sportEventIds, { coveredSlotDefinitionIds: contestRoundCoverage(contest).slotDefinitionIds });
+    if (tierSetKindOf(contest.contestType) === null) return new Map();
+    const slots = await this.deps.tiers.tierSetSlots(contest.sportEventIds, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds));
     return new Map([...slots].map(([sportEventId, slot]) => [sportEventId, slot.seasonSlotId]));
   }
 

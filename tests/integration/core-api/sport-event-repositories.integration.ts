@@ -2,7 +2,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { expect } from '@jest/globals';
 import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, CompetitionFormat, GameSideStatus, MatchStatus, ParticipantStandingStatus, SportEventParticipantStatus, ProviderCode, SeasonSlotStatus, Sport } from '@poolmaster/shared/domain';
+import { BackgroundJobType, CompetitionFormat, GameSideStatus, MatchStatus, ParticipantStandingStatus, SportEventParticipantStatus, ProviderCode, SeasonSlotStatus, Sport, SportEventStatus, TierSetKind } from '@poolmaster/shared/domain';
 import type { FieldSideWrite, FieldStandingWrite } from '@poolmaster/shared/db';
 import {
   PrismaFieldGameRepository,
@@ -43,6 +43,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
 import { contestOnEvents, entrySlotsCreate } from '../../support/contest-rows';
 import { newScoringConfigurationId, newScoringConfigurationIds } from '../../support/scoring-configuration';
+import { moveEventStatus } from '../../support/sport-event-status';
 
 // The event-core write ports and the FIELD Game port (#236, #2008) against real Postgres:
 // what each write leaves in the tables, that "all or none" is all or none, and that
@@ -130,7 +131,7 @@ async function createPopulatedEvent() {
   await createTierRows(tiers, (await slotOf(event)).id, TIERS);
   await field.createMany(event.id, [{ participantId: golfer.id, seedNumber: 1 }]);
   const [entry] = await field.findBySportEvent(event.id);
-  const [tier] = await tiers.findBySlot((await slotOf(event)).id);
+  const [tier] = await tiers.findBySlot((await slotOf(event)).id, TierSetKind.FIELD);
   await valuations.assignTiers(await slotOf(event), [{ sportEventParticipantId: entry.id, sportEventSlotTierId: tier.id, tierOrderIndex: 1, source: 'MANUAL' }]);
   await fieldGames.applyResults(event.id, {
     games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: ROUND_1_DONE, sides: [golferSide(entry.id, 70, -2)] }],
@@ -215,7 +216,7 @@ describe('SportEventRepository — writes', () => {
     await field.createMany(event.id, [{ participantId: active.id }, { participantId: withdrawn.id }]);
     await getPrisma().sportEventParticipant.updateMany({ where: { participantId: withdrawn.id }, data: { status: 'WITHDRAWN' } });
     const entries = await field.findBySportEvent(event.id);
-    const [tier1, tier2] = await tiers.findBySlot((await slotOf(event)).id);
+    const [tier1, tier2] = await tiers.findBySlot((await slotOf(event)).id, TierSetKind.FIELD);
     await valuations.assignTiers(await slotOf(event), entries.map((entry) => ({
       sportEventParticipantId: entry.id,
       sportEventSlotTierId: entry.participantId === active.id ? tier1.id : tier2.id,
@@ -231,9 +232,9 @@ describe('SportEventRepository — writes', () => {
     const { events } = repos();
     const scheduled = await createEvent('Scheduled');
     const inProgress = await createEvent('In Progress');
-    await events.update(inProgress.id, { status: 'IN_PROGRESS' });
+    await moveEventStatus(events, inProgress.id, SportEventStatus.IN_PROGRESS);
     const completed = await createEvent('Completed');
-    await events.update(completed.id, { status: 'COMPLETED' });
+    await moveEventStatus(events, completed.id, SportEventStatus.COMPLETED);
     const manualOverride = await createEvent('Manual Override');
     await events.update(manualOverride.id, { autoLifecycleEnabled: false });
     const linked = await createEvent('Linked');
@@ -427,7 +428,7 @@ describe('SportEventParticipantRepository — the field', () => {
 
     const [after] = await field.findBySportEvent(event.id);
     expect(after).toMatchObject({ ranking: undefined, oddsToWin: 12.5, seedNumber: 1 });
-    const [valuation] = await valuations.findBySlot((await slotOf(event)).id);
+    const [valuation] = await valuations.findBySlot((await slotOf(event)).id, TierSetKind.FIELD);
     expect(valuation).toMatchObject({ price: 9.5, priceAssignedSource: 'MANUAL', sportEventSlotTierId: null });
   });
 
@@ -469,7 +470,7 @@ describe('SportEventSlotTierRepository and valuations', () => {
     await createTierRows(tiers, (await slotOf(event)).id, [...TIERS, { tierKey: 'tier-3', tierNumber: 3 }]);
     await field.createMany(event.id, [{ participantId: ana.id }]);
     const [entry] = await field.findBySportEvent(event.id);
-    const tier3 = (await tiers.findBySlot((await slotOf(event)).id))[2];
+    const tier3 = (await tiers.findBySlot((await slotOf(event)).id, TierSetKind.FIELD))[2];
     await valuations.assignTiers(await slotOf(event), [{ sportEventParticipantId: entry.id, sportEventSlotTierId: tier3.id, tierOrderIndex: 4, source: 'AUTO_ODDS' }]);
 
     await tiers.replace((await slotOf(event)).id, [
@@ -477,11 +478,11 @@ describe('SportEventSlotTierRepository and valuations', () => {
       { tierKey: 'tier-2', tierNumber: 1 },
     ], 'tier-2');
 
-    const after = await tiers.findBySlot((await slotOf(event)).id);
+    const after = await tiers.findBySlot((await slotOf(event)).id, TierSetKind.FIELD);
     expect(after.map((tier) => [tier.tierKey, tier.tierNumber])).toEqual([['tier-2', 1], ['tier-1', 2]]);
-    const [valuation] = await valuations.findBySlot((await slotOf(event)).id);
+    const [valuation] = await valuations.findBySlot((await slotOf(event)).id, TierSetKind.FIELD);
     expect(valuation).toMatchObject({ sportEventSlotTierId: after[0].id, tierOrderIndex: null });
-    expect(await tiers.countValuations([(await slotOf(event)).id])).toEqual([{ sportEventSlotId: (await slotOf(event)).id, sportEventSlotTierId: after[0].id, count: 1 }]);
+    expect(await tiers.countValuations([(await slotOf(event)).id], TierSetKind.FIELD)).toEqual([{ sportEventSlotId: (await slotOf(event)).id, sportEventSlotTierId: after[0].id, count: 1 }]);
   });
 
   it('moves a removed tier\'s valuations to a tier added in the same save', async () => {
@@ -491,14 +492,14 @@ describe('SportEventSlotTierRepository and valuations', () => {
     await createTierRows(tiers, (await slotOf(event)).id, TIERS);
     await field.createMany(event.id, [{ participantId: ana.id }]);
     const [entry] = await field.findBySportEvent(event.id);
-    const [, tier2] = await tiers.findBySlot((await slotOf(event)).id);
+    const [, tier2] = await tiers.findBySlot((await slotOf(event)).id, TierSetKind.FIELD);
     await valuations.assignTiers(await slotOf(event), [{ sportEventParticipantId: entry.id, sportEventSlotTierId: tier2.id, tierOrderIndex: 1, source: 'MANUAL' }]);
 
     await tiers.replace((await slotOf(event)).id, [TIERS[0], { tierKey: 'tier-late', tierNumber: 2 }], 'tier-late');
 
-    const after = await tiers.findBySlot((await slotOf(event)).id);
+    const after = await tiers.findBySlot((await slotOf(event)).id, TierSetKind.FIELD);
     expect(after.map((tier) => [tier.tierKey, tier.tierNumber])).toEqual([['tier-1', 1], ['tier-late', 2]]);
-    await expect(valuations.findBySlot((await slotOf(event)).id)).resolves.toEqual([expect.objectContaining({ sportEventSlotTierId: after[1].id, tierOrderIndex: null })]);
+    await expect(valuations.findBySlot((await slotOf(event)).id, TierSetKind.FIELD)).resolves.toEqual([expect.objectContaining({ sportEventSlotTierId: after[1].id, tierOrderIndex: null })]);
   });
 
   it('leaves a removed tier\'s valuations without a tier or a tier source when no target is named, so release counts them untiered', async () => {
@@ -508,12 +509,12 @@ describe('SportEventSlotTierRepository and valuations', () => {
     await createTierRows(tiers, (await slotOf(event)).id, TIERS);
     await field.createMany(event.id, [{ participantId: ana.id }]);
     const [entry] = await field.findBySportEvent(event.id);
-    const [, tier2] = await tiers.findBySlot((await slotOf(event)).id);
+    const [, tier2] = await tiers.findBySlot((await slotOf(event)).id, TierSetKind.FIELD);
     await valuations.assignTiers(await slotOf(event), [{ sportEventParticipantId: entry.id, sportEventSlotTierId: tier2.id, tierOrderIndex: 1, source: 'MANUAL' }]);
 
     await tiers.replace((await slotOf(event)).id, [TIERS[0]]);
 
-    await expect(valuations.findBySlot((await slotOf(event)).id)).resolves.toEqual([expect.objectContaining({ sportEventSlotTierId: null, tierAssignedSource: null })]);
+    await expect(valuations.findBySlot((await slotOf(event)).id, TierSetKind.FIELD)).resolves.toEqual([expect.objectContaining({ sportEventSlotTierId: null, tierAssignedSource: null })]);
     await expect(repos().events.countUntieredActiveParticipants([await slotOf(event)])).resolves.toEqual(new Map([[(await slotOf(event)).id, 1]]));
   });
 
@@ -524,8 +525,8 @@ describe('SportEventSlotTierRepository and valuations', () => {
     for (const created of [event, other]) await createTierRows(tiers, (await slotOf(created)).id, TIERS);
     await field.createMany(event.id, [{ participantId: ana.id }, { participantId: ben.id }]);
     await field.createMany(other.id, [{ participantId: cal.id }]);
-    const [tier1] = await tiers.findBySlot((await slotOf(event)).id);
-    const [otherTier1] = await tiers.findBySlot((await slotOf(other)).id);
+    const [tier1] = await tiers.findBySlot((await slotOf(event)).id, TierSetKind.FIELD);
+    const [otherTier1] = await tiers.findBySlot((await slotOf(other)).id, TierSetKind.FIELD);
     const [anaRow, benRow] = await field.findBySportEvent(event.id);
     const [calRow] = await field.findBySportEvent(other.id);
     await valuations.assignTiers(await slotOf(event), [
@@ -537,15 +538,15 @@ describe('SportEventSlotTierRepository and valuations', () => {
     ]);
 
     const countedSlot = await slotOf(event);
-    const { result, statements } = await recordStatements(() => tiers.countValuations([countedSlot.id]));
+    const { result, statements } = await recordStatements(() => tiers.countValuations([countedSlot.id], TierSetKind.FIELD));
 
     expect(result).toEqual([{ sportEventSlotId: countedSlot.id, sportEventSlotTierId: tier1.id, count: 2 }]);
     const otherSlot = await slotOf(other);
-    await expect(tiers.countValuations([countedSlot.id, otherSlot.id])).resolves.toEqual(expect.arrayContaining([
+    await expect(tiers.countValuations([countedSlot.id, otherSlot.id], TierSetKind.FIELD)).resolves.toEqual(expect.arrayContaining([
       { sportEventSlotId: countedSlot.id, sportEventSlotTierId: tier1.id, count: 2 },
       { sportEventSlotId: otherSlot.id, sportEventSlotTierId: otherTier1.id, count: 1 },
     ]));
-    await expect(tiers.countValuations([])).resolves.toEqual([]);
+    await expect(tiers.countValuations([], TierSetKind.FIELD)).resolves.toEqual([]);
     expect(statements).toHaveLength(1);
     expect(statements.map((statement) => statementShape(statement.sql)).join('\n'))
       .not.toContain('FROM "public"."sport_event_slot_participant_valuations" WHERE 1=1');
@@ -563,7 +564,7 @@ describe('SportEventSlotTierRepository and valuations', () => {
     const assign = async (event: { id: string }) => {
       const slot = await slotOf(event);
       const [entry] = await field.findBySportEvent(event.id);
-      const [tier] = await tiers.findBySlot(slot.id);
+      const [tier] = await tiers.findBySlot(slot.id, TierSetKind.FIELD);
       await valuations.assignTiers(slot, [{ sportEventParticipantId: entry.id, sportEventSlotTierId: tier.id, tierOrderIndex: 1, source: 'MANUAL' }]);
       return entry;
     };
@@ -571,15 +572,15 @@ describe('SportEventSlotTierRepository and valuations', () => {
     await assign(other);
     const slotIds = [(await slotOf(first)).id, (await slotOf(second)).id];
 
-    const read = await tiers.findBySlots(slotIds);
+    const read = await tiers.findBySlots(slotIds, TierSetKind.FIELD);
     for (const slotId of slotIds) {
       expect(read.filter((tier) => tier.sportEventSlotId === slotId).map((tier) => tier.tierNumber)).toEqual([1, 2]);
     }
     expect(read).toHaveLength(4);
-    expect((await valuations.findBySlots(slotIds)).map((row) => row.sportEventParticipantId).sort())
+    expect((await valuations.findBySlots(slotIds, TierSetKind.FIELD)).map((row) => row.sportEventParticipantId).sort())
       .toEqual([anaRow.id, benRow.id].sort());
-    expect(await tiers.findBySlots([])).toEqual([]);
-    expect(await valuations.findBySlots([])).toEqual([]);
+    expect(await tiers.findBySlots([], TierSetKind.FIELD)).toEqual([]);
+    expect(await valuations.findBySlots([], TierSetKind.FIELD)).toEqual([]);
   });
 
   it('sets tier and price independently, each leaving the other in place', async () => {
@@ -589,7 +590,7 @@ describe('SportEventSlotTierRepository and valuations', () => {
     await createTierRows(tiers, (await slotOf(event)).id, TIERS);
     await field.createMany(event.id, [{ participantId: ana.id }]);
     const [entry] = await field.findBySportEvent(event.id);
-    const [tier1] = await tiers.findBySlot((await slotOf(event)).id);
+    const [tier1] = await tiers.findBySlot((await slotOf(event)).id, TierSetKind.FIELD);
 
     await valuations.assignTiers(await slotOf(event), [{ sportEventParticipantId: entry.id, sportEventSlotTierId: tier1.id, tierOrderIndex: 1, source: 'AUTO_RANKING' }]);
     await valuations.assignSlotPrices({
@@ -598,7 +599,7 @@ describe('SportEventSlotTierRepository and valuations', () => {
       assignments: [{ sportEventParticipantId: entry.id, price: 15, source: 'AUTO_ODDS' }],
     });
 
-    await expect(valuations.findBySlot((await slotOf(event)).id)).resolves.toEqual([expect.objectContaining({
+    await expect(valuations.findBySlot((await slotOf(event)).id, TierSetKind.FIELD)).resolves.toEqual([expect.objectContaining({
       sportEventSlotTierId: tier1.id, tierAssignedSource: 'AUTO_RANKING', price: 15, priceAssignedSource: 'AUTO_ODDS',
     })]);
   });
@@ -610,7 +611,7 @@ describe('SportEventSlotTierRepository and valuations', () => {
     await createTierRows(tiers, (await slotOf(event)).id, TIERS);
     await field.createMany(event.id, [{ participantId: ana.id }, { participantId: ben.id }]);
     const [first, second] = await field.findBySportEvent(event.id);
-    const [tier1] = await tiers.findBySlot((await slotOf(event)).id);
+    const [tier1] = await tiers.findBySlot((await slotOf(event)).id, TierSetKind.FIELD);
     const profile = await getPrisma().platformTierProfile.findFirstOrThrow({ where: { type: 'EQUAL_GROUPS' }, orderBy: { code: 'asc' } });
 
     await valuations.assignSlotTiers({
@@ -624,7 +625,7 @@ describe('SportEventSlotTierRepository and valuations', () => {
 
     const [read] = expectDefined((await tiers.findTierSlots([event.id])).get(event.id), 'the event\'s slots');
     expect(read.tierLayout).toMatchObject({ platformTierProfileId: profile.id, type: 'EQUAL_GROUPS', tierSize: 1 });
-    await expect(valuations.findBySlot((await slotOf(event)).id)).resolves.toEqual(expect.arrayContaining([
+    await expect(valuations.findBySlot((await slotOf(event)).id, TierSetKind.FIELD)).resolves.toEqual(expect.arrayContaining([
       expect.objectContaining({ sportEventParticipantId: first.id, sportEventSlotTierId: tier1.id }),
       expect.objectContaining({ sportEventParticipantId: second.id, sportEventSlotTierId: null, tierAssignedSource: 'AUTO_ODDS' }),
     ]));
@@ -643,7 +644,7 @@ describe('SportEventSlotTierRepository and valuations', () => {
     ]);
     const rows = await field.findBySportEvent(event.id);
     const entryOf = (participantId: string) => expectDefined(rows.find((row) => row.participantId === participantId)).id;
-    const [tier1] = await tiers.findBySlot((await slotOf(event)).id);
+    const [tier1] = await tiers.findBySlot((await slotOf(event)).id, TierSetKind.FIELD);
     await valuations.assignTiers(await slotOf(event), [
       { sportEventParticipantId: entryOf(ana.id), sportEventSlotTierId: tier1.id, tierOrderIndex: 1, source: 'AUTO_ODDS' },
       { sportEventParticipantId: entryOf(ben.id), sportEventSlotTierId: null, tierOrderIndex: 2, source: 'AUTO_ODDS' },
@@ -672,7 +673,7 @@ describe('Budget pricing on the event slot (#93, #2044)', () => {
 
     const [read] = expectDefined((await tiers.findTierSlots([event.id])).get(event.id), 'the event\'s slots');
     expect(read.pricing).toEqual(await standardPricingIn(getPrisma()));
-    expect((await valuations.findBySlot((await slotOf(event)).id)).map((row) => row.price)).toEqual(expect.arrayContaining([12000, 6000]));
+    expect((await valuations.findBySlot((await slotOf(event)).id, TierSetKind.FIELD)).map((row) => row.price)).toEqual(expect.arrayContaining([12000, 6000]));
   });
 
   it('writes neither the prices nor the slot\'s pricing values when one price fails', async () => {
@@ -693,7 +694,7 @@ describe('Budget pricing on the event slot (#93, #2044)', () => {
 
     const [read] = expectDefined((await tiers.findTierSlots([event.id])).get(event.id), 'the event\'s slots');
     expect(read.pricing).toBeNull();
-    await expect(valuations.findBySlot((await slotOf(event)).id)).resolves.toEqual([]);
+    await expect(valuations.findBySlot((await slotOf(event)).id, TierSetKind.FIELD)).resolves.toEqual([]);
   });
 
   it('counts the active golfers with no price, skipping withdrawn ones and ones priced manually', async () => {

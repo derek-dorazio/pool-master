@@ -26,6 +26,7 @@ import { expectDefined } from '../support/expect-defined';
 import { standardPricingFor } from './standard-pricing';
 import { setFieldRows } from './field-rows';
 import { tierSetSlotPath } from './tier-set-slot';
+import { CLOSED_ON_DEFAULTS } from '../support/points-profiles';
 
 // A plan's caps end to end (#947). With Free's sports leagues a year saved as one, a league's 2099
 // contests may be in one sports league: its first men's Majors contest is made, a women's one is
@@ -174,7 +175,7 @@ describe('SDK Functional: plan caps (#947)', () => {
 
       // Once the league's 2099 championship year is closed, as the year close job leaves it (#2021),
       // no contest can be added to it, even in the sports league it already uses.
-      await getFunctionalPrisma().leagueChampionshipYear.create({ data: { leagueId: league.id, championshipYear: SEASON, closedAt: new Date() } });
+      await getFunctionalPrisma().leagueChampionshipYear.create({ data: { leagueId: league.id, championshipYear: SEASON, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
       const late = await releaseRace(majorsMen.id, 'Late Marathon', `${SEASON}-11-01T13:30:00.000Z`);
       const closed = await create('Late Picks', late, menTemplate);
       expect(closed.response?.status).toBe(409);

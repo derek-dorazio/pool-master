@@ -1,6 +1,6 @@
 ---
 name: add-event-page
-description: Adding an event page (/play/<sport URL segment>/<page URL segment>) and its link preview tile — choose the page and its offers, seed them by migration, write the page's copy, draw its preview image, test, and check it on QA. Use when someone wants a landing page for an event such as the Super Bowl or the Final Four.
+description: Adding an event page (/play/<sport URL segment>/<sport league URL segment>/<page URL segment>) and its link preview tile — choose the page and its offers, seed them by migration, write the page's copy, draw its preview image, test, and check it on QA. Use when someone wants a landing page for an event such as the Super Bowl or the Final Four.
 user-invocable: true
 allowed-tools: [Read, Grep, Glob, Edit, Write, Bash]
 ---
@@ -65,7 +65,7 @@ round, so a league or template the joins did not find (and so silently seeded no
 ## Step 4 — the copy
 
 Add the page to `EVENT_PAGE_COPY` in `clients/poolmaster/src/features/event-pages/event-page-copy.ts`,
-under its sport's URL segment and its own (`'football'`, then `'championship-weekend'`), with every offer's card keyed by its template key. Write the cards in
+under its sport's URL segment, its sport league's and its own (`'football'`, `'nfl'`, then `'championship-weekend'`), with every offer's card keyed by its template key. Write the cards in
 the offers' `sort_order`: the preview image's chips follow the copy's order, so the image and
 the page then agree. Follow
 `rules/ux-rules.md` §13 *Event Pages* items 3 and 4 for what the words may say. Read the
@@ -92,7 +92,7 @@ Run the `release-check` skill. A merge does not deploy QA: after it, run CI by h
 That deploy writes the page's shell on its own; no Terraform apply is needed. Then check:
 
 ```bash
-curl -s -A "facebookexternalhit/1.1" https://qa.ultimateofficepoolmanager.com/play/<sport-url-segment>/<url-segment> | grep og:title
+curl -s -A "facebookexternalhit/1.1" https://qa.ultimateofficepoolmanager.com/play/<sport-url-segment>/<league-url-segment>/<url-segment> | grep og:title
 ```
 
 and paste the link into Slack or iMessage. An offer shows only while its page's slot definition has a

@@ -67,6 +67,7 @@ export function isNhlFranchise(team: NhlTeam): boolean {
 export function nhlPlayoffsSource(client: BalldontlieClient, paths: SeriesLeaguePaths): PlayoffsSource {
   return {
     seasonTypeRequest: POSTSEASON_FLAG_REQUEST,
+    dateRequest: { kind: 'DATES', param: 'dates' },
     async games(season, filter) {
       const games = await client.getAllPages(paths.games, { seasons: [season], ...filter }, nhlGameListSchema);
       return games.map((game) => toNhlPlayoffGame(game, paths.games));

@@ -43,8 +43,8 @@ describe('toCustomerLeagueDto', () => {
     expect(dto).toEqual({
       ...league,
       commissioners: [
-        { userId: '6a0f9f1e-2a7c-4c4e-9c1e-3f0a3b1d2c02', name: 'Ana Ruiz' },
-        { userId: '6a0f9f1e-2a7c-4c4e-9c1e-3f0a3b1d2c03', name: 'Unknown User' },
+        { id: '6a0f9f1e-2a7c-4c4e-9c1e-3f0a3b1d2c02', name: 'Ana Ruiz' },
+        { id: '6a0f9f1e-2a7c-4c4e-9c1e-3f0a3b1d2c03', name: 'Unknown User' },
       ],
       previewEndsAt: '2027-03-01T00:00:00.000Z',
       createdAt: '2026-09-01T00:00:00.000Z',

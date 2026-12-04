@@ -15,5 +15,7 @@ export async function deleteRunParticipants(db: PrismaClient, participantIds: re
   const ids = gone.map((row) => row.id);
   if (ids.length === 0) return;
   await db.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { seasonTeam: { participantId: { in: ids } } }, data: { seasonTeamId: null } });
+  // A participant loaded with a feed id (#2031) keeps its provider mapping, which restricts its delete.
+  await db.participantProviderMapping.deleteMany({ where: { participantId: { in: ids } } });
   await db.participant.deleteMany({ where: { id: { in: ids } } });
 }
