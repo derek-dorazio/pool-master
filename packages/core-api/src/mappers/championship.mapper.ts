@@ -1,6 +1,15 @@
-import type { ChampionshipCalendarResponse, ChampionshipDto, ChampionshipSquadDto, ChampionshipStandingRowDto, ChampionshipYearDto } from '@poolmaster/shared/dto';
-import type { ChampionshipCalendar, Squad } from '@poolmaster/shared/domain';
-import type { ChampionshipStandingView, ChampionshipYearSummaryView, ChampionshipYearView } from '../modules/championship/service';
+import type { ChampionshipCalendarResponse, ChampionshipDto, ChampionshipProfilesResponse, PointsProfileDto, ChampionshipSquadDto, ChampionshipStandingRowDto, ChampionshipYearDto } from '@poolmaster/shared/dto';
+import {
+  CHAMPIONSHIP_MATRIX_PLACES,
+  CUSTOM_POINTS_MAX,
+  CUSTOM_POINTS_MAX_PLACES,
+  POINTS_PREVIEW_ENTRY_COUNT,
+  pointsProfilePreview,
+  type ChampionshipCalendar,
+  type PointsProfile,
+  type Squad,
+} from '@poolmaster/shared/domain';
+import type { ChampionshipProfilesView, ChampionshipStandingView, ChampionshipYearSummaryView, ChampionshipYearView } from '../modules/championship/service';
 
 /** The championship's name: the year and the league's cup name, "2026 Derek's Pool Cup". */
 export function championshipName(year: number, cupName: string): string {
@@ -38,6 +47,7 @@ export function toChampionshipDto(view: ChampionshipYearView): ChampionshipDto {
     isOver: view.isOver,
     contestsCounted: view.contestsCounted,
     contestsToGo: view.contestsToGo,
+    matrixPlaces: CHAMPIONSHIP_MATRIX_PLACES,
     standings: view.standings.map(toChampionshipStandingRowDto),
     tiles: view.tiles.map((tile) => ({
       tile: tile.tile,
@@ -70,5 +80,34 @@ export function toChampionshipCalendarResponse(calendar: ChampionshipCalendar): 
       })),
       unfinishedContests: year.unfinishedContests.map((contest) => ({ contestId: contest.id, name: contest.name })),
     })),
+  };
+}
+
+/** A points profile with its settings preview (#2035). */
+function toPointsProfileDto(profile: PointsProfile): PointsProfileDto {
+  return {
+    id: profile.id,
+    code: profile.code,
+    kind: profile.kind,
+    pointsAfterTable: profile.pointsAfterTable,
+    places: profile.places.map((row) => ({ place: row.place, points: row.points })),
+    preview: pointsProfilePreview(profile),
+  };
+}
+
+/** What the championship settings pick from, with the bounds the custom points form reads (#2035). */
+export function toChampionshipProfilesResponse(view: ChampionshipProfilesView): ChampionshipProfilesResponse {
+  return {
+    pointsProfiles: view.pointsProfiles.map(toPointsProfileDto),
+    championshipProfiles: view.championshipProfiles.map(({ profile, countedContestCount }) => ({
+      id: profile.id,
+      code: profile.code,
+      counting: profile.counting,
+      countedContestCount,
+    })),
+    finalContestCount: view.finalContestCount,
+    previewEntryCount: POINTS_PREVIEW_ENTRY_COUNT,
+    customPointsMaxPlaces: CUSTOM_POINTS_MAX_PLACES,
+    customPointsMax: CUSTOM_POINTS_MAX,
   };
 }

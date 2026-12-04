@@ -17,6 +17,7 @@ import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPri
 import { get } from '../list-route-seeds';
 import { expectConstantQueries } from '../query-scaling';
 import { GAMES_PER_WEEK, matchResults, seasonPlayed, seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
+import { CLOSED_ON_DEFAULTS } from '../../support/points-profiles';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -154,7 +155,7 @@ describe('a root admin re-settles a completed slot whose result changed (18.B)',
     const corrected = await weekOneCorrected();
     const prisma = getPrisma();
     const contest = await prisma.contest.findUniqueOrThrow({ where: { id: corrected.contest.id }, select: { leagueId: true, championshipYear: true } });
-    await prisma.leagueChampionshipYear.create({ data: { leagueId: contest.leagueId, championshipYear: contest.championshipYear, closedAt: new Date() } });
+    await prisma.leagueChampionshipYear.create({ data: { leagueId: contest.leagueId, championshipYear: contest.championshipYear, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
     const before = await corrected.settled();
 
     const res = await corrected.resettle();

@@ -33,6 +33,7 @@ export const UserDtoSchema = z.object({
   firstName: z.string().describe('First name shown in account and member-management surfaces.'),
   lastName: z.string().describe('Last name shown in account and member-management surfaces.'),
   status: UserStatusSchema,
+  name: z.string().describe('The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.'),
   isRootAdmin: z.boolean().describe('Whether the user has platform-level root-admin access.'),
   authProvider: z
     .enum([AuthProvider.EMAIL, AuthProvider.GOOGLE, AuthProvider.APPLE])

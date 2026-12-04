@@ -33,6 +33,7 @@ function customer(overrides: Partial<CustomerUserDto> = {}): CustomerUserDto {
     username: 'target-user',
     firstName: 'Target',
     lastName: 'User',
+    name: 'Target User',
     isRootAdmin: false,
     status: 'ACTIVE',
     leagues: [
@@ -52,6 +53,7 @@ const SIGNED_IN_ADMIN: UserDto = {
   firstName: 'Root',
   lastName: 'Admin',
   status: 'ACTIVE',
+  name: 'Root Admin',
   isRootAdmin: true,
   authProvider: 'email',
   timezone: 'America/New_York',
@@ -97,7 +99,7 @@ describe('RootAdminCustomerUsersPage', () => {
   });
 
   it('lists every user with name, email, role, status, league count and joined date, under the Customers tabs with Users lit', async () => {
-    seed([customer(), customer({ id: 'user-3', email: 'gone@example.com', firstName: 'Gone', lastName: 'Away', status: 'INACTIVE', isRootAdmin: true, leagues: [] })]);
+    seed([customer(), customer({ id: 'user-3', email: 'gone@example.com', firstName: 'Gone', lastName: 'Away', name: 'Gone Away', status: 'INACTIVE', isRootAdmin: true, leagues: [] })]);
     renderPage();
 
     const target = within(await screen.findByTestId('root-admin-customer-user-user-2'));
@@ -474,7 +476,7 @@ describe('RootAdminCustomerUsersPage', () => {
   });
 
   it('gives a root admin\'s own row a link to My account instead of the account actions, and locks their own role', async () => {
-    seed([customer({ id: 'admin-1', email: 'admin@example.com', firstName: 'Root', lastName: 'Admin', isRootAdmin: true })]);
+    seed([customer({ id: 'admin-1', email: 'admin@example.com', firstName: 'Root', lastName: 'Admin', name: 'Root Admin', isRootAdmin: true })]);
     renderPage();
 
     await openUser('admin-1');

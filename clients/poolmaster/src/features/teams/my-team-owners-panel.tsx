@@ -3,7 +3,6 @@ import { enumLabel } from '@poolmaster/shared/display-strings';
 import type { SquadDto, TeamOwnerInvitationDto } from '@/lib/api';
 import { Notice, Button, Heading, Input, StatusBadge, Text, Tile } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
-import { formatUserName } from '@/features/account/user-name';
 import { TeamOwnerActionMenu } from './team-owner-action-menu';
 import { type TeamMember, TEAM_PAGE_FALLBACK_ERROR } from './my-team-shared';
 import type { MyTeamOwners } from './use-my-team-owners';
@@ -92,7 +91,7 @@ export function MyTeamOwnersPanel({
               <div>
                 <div className="flex flex-wrap items-center gap-3">
                   <Text data-testid={`my-team-member-name-${member.userId}`} size="inherit" variant="strong">
-                    {formatUserName(member.user.firstName, member.user.lastName)}
+                    {member.user.name}
                   </Text>
                   <StatusBadge>Active owner</StatusBadge>
                   {member.leagueRole ? (
@@ -108,7 +107,7 @@ export function MyTeamOwnersPanel({
                   canManageLeagueRole={canManageAnyTeam}
                   leagueCode={leagueCode}
                   leagueId={leagueId}
-                  ownerName={formatUserName(member.user.firstName, member.user.lastName)}
+                  ownerName={member.user.name}
                   ownerRole={member.leagueRole}
                   ownerUserId={member.userId}
                   teamId={selectedTeam.id}

@@ -1,8 +1,6 @@
-export function formatUserFullName(firstName?: string | null, lastName?: string | null): string {
-  const fullName = [firstName?.trim(), lastName?.trim()].filter(Boolean).join(' ').trim();
-  return fullName || 'Unknown User';
-}
+import { formatPersonName } from '@poolmaster/shared/domain';
 
+/** A new team is named after its owner, by the one person-name rule (#2413). */
 export function buildDefaultSquadName(firstName?: string | null, lastName?: string | null): string {
-  return formatUserFullName(firstName, lastName);
+  return formatPersonName({ firstName, lastName });
 }
