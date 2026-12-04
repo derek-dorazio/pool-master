@@ -157,6 +157,19 @@ export const ContestRulesSchema = z.discriminatedUnion('contestType', [
 ]);
 export type ContestRules = z.infer<typeof ContestRulesSchema>;
 
+/** The contest types whose entries pick `picksPerTier` from every tier of their set: a tiered roster and a Clutch Card (#2030). */
+const PICKS_BY_TIER_CONTEST_TYPES: readonly ContestType[] = [ContestType.TIERED, ContestType.CLUTCH_CARD];
+
+/** Whether a contest of `contestType` picks by tier (`PICKS_BY_TIER_CONTEST_TYPES`), so reads its set's tiers. */
+export function picksByTier(contestType: ContestType): boolean {
+  return PICKS_BY_TIER_CONTEST_TYPES.includes(contestType);
+}
+
+/** Whether `rules` are a contest's that picks by tier (`picksByTier`), so name its picks per tier. */
+export function isPicksByTierRules(rules: ContestRules): rules is TieredContestRules | ClutchCardContestRules {
+  return picksByTier(rules.contestType);
+}
+
 /**
  * A contest's survivor lives from its rules (#1754): 1 when they name none, as every contest
  * before lives did, and for rules of any other contest type.

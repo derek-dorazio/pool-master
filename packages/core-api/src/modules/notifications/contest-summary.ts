@@ -23,6 +23,7 @@ import {
   type SportEventRoundMatch,
   sportVocabulary,
   contestSetChoice,
+  picksByTier,
 } from '@poolmaster/shared/domain';
 import { ContestCutoffKind, contestCutoff, cutoffTiming } from '../contests/entry-window';
 import { readEventMatchesOnce, readEventsOnce, readOncePerKey, readTiersOnce } from '../events/event-reads';
@@ -93,7 +94,7 @@ export async function summarizeContest(deps: ContestSummaryDeps, contest: Contes
     sportLeagueName: sportLeague?.name ?? '',
     rules: formatContestRules(
       rules,
-      rules.contestType === ContestType.TIERED || rules.contestType === ContestType.CLUTCH_CARD
+      picksByTier(rules.contestType)
         // The set the contest picks from: the first slot it covers holding one (#2044, #2030).
         ? (await deps.tiers.getEffectiveTiersForSportEvent(first.id, contestSetChoice(rules.contestType, contestRoundCoverage(contest).slotDefinitionIds))).length
         : 0,

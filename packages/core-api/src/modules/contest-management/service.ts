@@ -109,6 +109,7 @@ import {
   TierSetKind,
   PLAYER_PICK_CONTEST_TYPES,
   tierSetKindOf,
+  picksByTier,
 } from '@poolmaster/shared/domain';
 import { toEffectiveTierDtoList } from '../../mappers/contest-management.mapper';
 import { eventOpening, type EventOpeningReason } from './contest-opening';
@@ -526,7 +527,7 @@ export class ContestManagementService {
    */
   private async resolveContestSportEvents(contest: Contest): Promise<ContestManagementSportEventDto[]> {
     // The set the contest picks from: the first slot it covers holding one (#2044).
-    const tiersByEvent = contest.contestType === ContestType.TIERED || contest.contestType === ContestType.CLUTCH_CARD
+    const tiersByEvent = picksByTier(contest.contestType)
       ? await this.sportEventTierService.getEffectiveTiersForSportEvents(contest.sportEventIds, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds))
       : new Map<string, SportEventTierGroup[]>();
     return contest.sportEventIds.map((sportEventId) => ({
@@ -905,6 +906,8 @@ export class ContestManagementService {
     // start slot on that event is the one the event plays first.
     const sportEvent = sportEvents.find((each) => each.id === contest.coveredSlots.at(0)?.sportEventId);
     const firstSlot = sportEvent === undefined ? undefined : contestStartSlot(contest.coveredSlots, sportEvent);
+    // A contest picking players with no start slot has no set to pick from yet.
+    if (tierSetKindOf(contest.contestType) === TierSetKind.PLAYER && sportEvent !== undefined && firstSlot === undefined) return ContestOpeningReason.PICKS_NOT_TIERED;
     if (!isRosterContestType(contest.contestType) || firstSlot === undefined || sportEvent === undefined) return null;
     if (slotWaitsForFeedingGames(sportEvent, firstSlot.slotDefinitionId)
       && !await this.sportEventReader.isSlotFieldDecided(sportEvent.id, firstSlot.seasonSlotId)) return ContestOpeningReason.FIELD_NOT_DECIDED;

@@ -145,9 +145,10 @@ export async function contestOpening(
     && !await reader.isSlotFieldDecided(sportEvent.id, setup.startSlot.seasonSlotId)) {
     return { opening: ContestOpening.NOT_YET, reason: ContestOpeningReason.FIELD_NOT_DECIDED, closesAt };
   }
-  // A contest picking players waits for the player tier set of the slot it starts at (#2030).
-  if (tierSetKindOf(setup.contestType) === TierSetKind.PLAYER && setup.startSlot !== undefined
-    && !await reader.isPlayerSetBuilt(sportEvent.id, setup.startSlot.seasonSlotId)) {
+  // A contest picking players waits for the player tier set of the slot it starts at (#2030); with
+  // no start slot it has no set to pick from yet.
+  if (tierSetKindOf(setup.contestType) === TierSetKind.PLAYER
+    && (setup.startSlot === undefined || !await reader.isPlayerSetBuilt(sportEvent.id, setup.startSlot.seasonSlotId))) {
     return { opening: ContestOpening.NOT_YET, reason: ContestOpeningReason.PICKS_NOT_TIERED, closesAt };
   }
   if (setup.contestType === ContestType.BRACKET && await reader.findBracketProblem(sportEvent.id) !== null) {

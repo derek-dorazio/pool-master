@@ -960,6 +960,18 @@ describe('ContestManagementService', () => {
       expect(contestCoreRepo.transitionStatus).not.toHaveBeenCalled();
     });
 
+    it('tells the manage page a Clutch Card draft with no slot of its event to start at waits for player tiers, asking about no slot', async () => {
+      const reader = createSportEventReader({ playerSetBuilt: true, slotDefinitionIds: PLAYOFF_SLOT_DEFINITIONS });
+      const { service } = buildService({
+        contestType: ContestType.CLUTCH_CARD,
+        reader,
+        coveredSlots: [{ seasonSlotId: 'other-2027', slotDefinitionId: 'not-on-the-event', sportEventId: '11111111-1111-1111-1111-111111111111', status: SeasonSlotStatus.SCHEDULED, startsAt: new Date('2027-01-10T18:00:00.000Z'), isTestData: false }],
+      });
+
+      await expect(service.getContest('contest-1')).resolves.toMatchObject({ openBlockedBy: 'PICKS_NOT_TIERED' });
+      expect(reader.isPlayerSetBuilt).not.toHaveBeenCalled();
+    });
+
     it('never asks whether a player set is built for a contest picking teams, which picks from the field set (#2030)', async () => {
       const reader = createSportEventReader({ playerSetBuilt: false, slotDefinitionIds: PLAYOFF_SLOT_DEFINITIONS });
       const { service } = buildService({

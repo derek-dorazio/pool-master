@@ -50,6 +50,7 @@ import {
   contestSetChoice,
   tierSetKindOf,
   TierSetKind,
+  isPicksByTierRules,
 } from '@poolmaster/shared/domain';
 import type {
   ContestConfigurationRepository,
@@ -1015,7 +1016,7 @@ function buildSelectionGroups(
  */
 function selectionTiersOf(configuration: EngineRules, tierGroups: readonly SportEventTierGroup[]): SelectionTierConfig[] {
   const rules = configuration?.configJson;
-  return rules?.contestType === ContestType.TIERED || rules?.contestType === ContestType.CLUTCH_CARD
+  return rules != null && isPicksByTierRules(rules)
     ? buildSelectionTiers(tierGroups, rules.picksPerTier)
     : buildSelectionTiers(tierGroups, 0);
 }
