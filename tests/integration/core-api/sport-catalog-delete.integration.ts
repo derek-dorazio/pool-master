@@ -16,6 +16,7 @@ import {
   teardownIntegrationTests,
   type TestUserResult,
   withoutJsonBodyHeaders,
+  ensureSeasonCupDefinition,
 } from '../helpers';
 import { recordStatements } from '../statement-log';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -181,7 +182,7 @@ describe('deleting a sport league or a participant costs fixed statements (#1400
     const suffix = randomUUID().slice(0, 8).toUpperCase();
     const league = await prisma.league.create({ data: { name: `Cup League ${suffix}`, leagueCode: `CUPDEL${suffix}`, cupName: 'Delete Guard Cup' } });
     made.leagueIds.add(league.id);
-    const cup = await prisma.cup.create({ data: { leagueId: league.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeagueId, 2026), sportLeagueId } });
+    const cup = await prisma.cup.create({ data: { leagueId: league.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeagueId, 2026), sportLeagueId, cupDefinitionId: await ensureSeasonCupDefinition(sportLeagueId, prisma) } });
 
     const response = await remove(`/api/v1/sport-leagues/${sportLeagueId}`, admin);
 

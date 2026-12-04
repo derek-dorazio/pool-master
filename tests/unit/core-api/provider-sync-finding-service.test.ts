@@ -211,12 +211,14 @@ describe('a finding kind\'s own-row subject columns', () => {
       ProviderSyncFindingKind.EVENT_NAME_MISSING,
       ProviderSyncFindingKind.CHAMPION_UNDETERMINED,
       ProviderSyncFindingKind.CHAMPION_CHANGED,
+      ProviderSyncFindingKind.CUP_CHANGED_AFTER_CROWNING,
     ].sort());
     expect(Object.fromEntries(fitting)).toEqual({
       [ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING]: 'participantId',
       [ProviderSyncFindingKind.ROSTER_TEAM_NOT_IN_SEASON]: 'participantId',
       [ProviderSyncFindingKind.TIEBREAKER_GAME_REPLACED]: 'seasonSlotId',
       [ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED]: 'seasonSlotId',
+      [ProviderSyncFindingKind.CUP_CHANGED_AFTER_CROWNING]: 'seasonSlotId',
       [ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT]: 'seasonSlotId',
       [ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT]: 'seasonSlotId',
       [ProviderSyncFindingKind.SLOT_HAS_NO_GAMES]: 'seasonSlotId',

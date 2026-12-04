@@ -2,19 +2,17 @@ import { PlanFeature } from '@poolmaster/shared/domain';
 import { buildLeaguePointsRacePath } from '@/features/leagues/league-routing';
 import { hasPlanFeature } from '@/features/plans/plan-features';
 import { PlanLockedNotice } from '@/features/plans/plan-locked-notice';
-import { ErrorState, LoadingState, SectionCard, SectionEmpty, SectionRow, SectionRows, formatNumber, useDisplayPreferences } from '@/features/shared/ui';
-import { CrownCupBanner } from './crown-cup-banner';
+import { ErrorState, LoadingState, SectionCard, SectionEmpty, SectionRow, SectionRows, useDisplayPreferences } from '@/features/shared/ui';
+import { CrownedCupBanners } from './crowned-cup-banners';
+import { CUPS_HELP, NO_CUPS_YET } from './cup-copy';
 import { PerpetualTrophies } from './perpetual-trophies';
 import { useChampionshipsRoute } from './use-championships-route';
-import { cupProgress, cupsOnShow, describeCupStanding, isCupSeasonOver, isReadyToCrown } from './cup-view';
+import { cupsOnShow, describeCupCrowning, describeCupStanding } from './cup-view';
 import { useSeasonCupsQuery } from './use-cups-query';
 
-/** Which contests count, as the Trophy case explains it. Page sentences. */
-const TROPHY_CASE_HELP = 'Every sports league the league runs contests in gets its own cup, shown here once two of its contests have counted. Every contest that goes final with places counts toward its cup, each the same.';
-
 /**
- * Trophy case: a row per sports league cup of the year, with its leader or champion, the
- * viewer's place and, until its season is over, how many of its contests are final. The commissioner sees "Ready to crown" above for each cup that can be crowned.
+ * Trophy case: a row per cup of the year on show, with its leader or champion, the viewer's place
+ * and when it crowns. A cup crowned in the last few days is announced above (#2036).
  * Below them, every year, the league's perpetual trophies (#874). Each part the league's plan
  * lacks shows the locked note instead (#948).
  */
@@ -33,8 +31,8 @@ export function TrophyCasePage() {
 }
 
 function SeasonCups() {
-  const { isYearClosed, league, leagueCode, leagueId, viewer, year } = useChampionshipsRoute();
-  const { locale } = useDisplayPreferences();
+  const { leagueCode, leagueId, viewer, year } = useChampionshipsRoute();
+  const displayPreferences = useDisplayPreferences();
   const cupsQuery = useSeasonCupsQuery(leagueId, year);
 
   if (cupsQuery.isLoading) {
@@ -47,31 +45,26 @@ function SeasonCups() {
   const title = `${year} cups`;
   if (!cups.length) {
     return (
-      <SectionCard help={TROPHY_CASE_HELP} title={title}>
-        <SectionEmpty testId="trophy-case-empty">No cups yet.</SectionEmpty>
+      <SectionCard help={CUPS_HELP} title={title}>
+        <SectionEmpty testId="trophy-case-empty">{NO_CUPS_YET}</SectionEmpty>
       </SectionCard>
     );
   }
   return (
     <div className="space-y-4" data-testid="trophy-case">
-      {viewer.isCommissioner && hasPlanFeature(league, PlanFeature.CUP_CROWNING)
-        ? cups.filter(isReadyToCrown).map((cup) => <CrownCupBanner cup={cup} key={`crown-${cup.id}`} leagueId={leagueId} />)
-        : null}
-      <SectionCard help={TROPHY_CASE_HELP} title={title}>
+      <CrownedCupBanners cups={cups} />
+      <SectionCard help={CUPS_HELP} title={title}>
         <SectionRows>
-          {cups.map((cup) => {
-            const progress = cupProgress(cup);
-            return (
-              <SectionRow
-                facts={describeCupStanding(cup, { squadId: viewer.mySquadId, isViewer: true })}
-                key={cup.id}
-                name={cup.name}
-                note={isCupSeasonOver(cup, isYearClosed) ? undefined : `${formatNumber(progress.final, locale)} of ${formatNumber(progress.total, locale)} contests final`}
-                testId={`cup-card-${cup.id}`}
-                to={buildLeaguePointsRacePath(leagueCode, year, cup.sportLeagueId)}
-              />
-            );
-          })}
+          {cups.map((cup) => (
+            <SectionRow
+              facts={describeCupStanding(cup, { squadId: viewer.mySquadId, isViewer: true })}
+              key={cup.id}
+              name={cup.name}
+              note={describeCupCrowning(cup, displayPreferences) ?? undefined}
+              testId={`cup-card-${cup.id}`}
+              to={buildLeaguePointsRacePath(leagueCode, year, cup.id)}
+            />
+          ))}
         </SectionRows>
       </SectionCard>
     </div>

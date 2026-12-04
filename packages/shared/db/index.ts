@@ -229,6 +229,7 @@ export type {
   CupContestFinish,
   CupKey,
   CupRepository,
+  CupSeasonSlot,
 } from './cup-ports';
 export type { ChampionshipProfileRepository, ChampionshipRepository, ChampionshipYearState, ClosedChampionshipYear, FinalContest, FinalContestFilter, LeagueChampionshipYearKey, LeagueChampionshipYearRepository, LeagueCupSettingsRepositories, LeagueCupSettingsTransaction, LeagueYearReviewRepository, PointsProfileRepository, TrophyContest, TrophySlotDefinition } from './championship-ports';
 export type { EventPageRepository } from './event-page-ports';

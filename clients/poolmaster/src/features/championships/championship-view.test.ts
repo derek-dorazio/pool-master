@@ -6,7 +6,6 @@ import {
   describeContestResultFilter,
   describeHistoryChampions,
   describeHistoryCup,
-  historyCupsOnShow,
   historyYearsOnShow,
   historyYearTitle,
   parseContestResultFilter,
@@ -144,30 +143,11 @@ describe('All years lines', () => {
     expect(describeHistoryCup({ ...cup, status: 'OPEN', winners: [] })).toBe('Nobody leads yet');
   });
 
-  it('shows a cup once two of its contests have counted, as the Trophy case does', () => {
-    const open = { ...cup, status: 'OPEN' as const };
-    expect(historyCupsOnShow([open, { ...open, cupId: 'cup-2', contestsCounted: 1 }]).map((row) => row.cupId)).toEqual(['cup-1']);
-  });
-
-  it('always shows a crowned cup, even one crowned after a single counted contest, so the Most cups tile matches the list', () => {
-    expect(historyCupsOnShow([{ ...cup, contestsCounted: 1 }]).map((row) => row.cupId)).toEqual(['cup-1']);
-  });
-
-  it('applies the same show rule to a squad page\'s cup rows', () => {
-    const rows = [
-      { cupId: 'open-1', status: 'OPEN' as const, contestsCounted: 1 },
-      { cupId: 'open-2', status: 'OPEN' as const, contestsCounted: 2 },
-      { cupId: 'crowned-1', status: 'CROWNED' as const, contestsCounted: 1 },
-    ];
-    expect(historyCupsOnShow(rows).map((row) => row.cupId)).toEqual(['open-2', 'crowned-1']);
-  });
-
-  it('skips a year with no champion and no cup on show, and keeps the others with only their cups on show', () => {
-    const quietCup = { ...cup, cupId: 'cup-2', status: 'OPEN' as const, contestsCounted: 1, winners: [] };
+  it('skips a year with no champion and no cup the API shows, and keeps every other year as the API sent it', () => {
     const years = historyYearsOnShow([
-      { year: 2027, isOver: false, champions: [], cups: [quietCup] },
-      { year: 2026, isOver: false, champions: [bandits], cups: [quietCup] },
-      { year: 2025, isOver: true, champions: [], cups: [cup, quietCup] },
+      { year: 2027, isOver: false, champions: [], cups: [] },
+      { year: 2026, isOver: false, champions: [bandits], cups: [] },
+      { year: 2025, isOver: true, champions: [], cups: [cup] },
     ]);
     expect(years.map((row) => [row.year, row.cups.map((shown) => shown.cupId)])).toEqual([[2026, []], [2025, ['cup-1']]]);
   });

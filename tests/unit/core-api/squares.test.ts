@@ -941,6 +941,12 @@ describe('ContestSettlementService settling a squares contest with its game', ()
       start: TEST_JOB_START,
       dedupeKey: `REBUILD_LEADERBOARDS:CONTEST:${context.contest.id}`,
     }, {
+      type: BackgroundJobType.CROWN_DUE_CUPS,
+      payload: { of: 'CONTEST', contestId: context.contest.id },
+      runAt: undefined,
+      start: TEST_JOB_START,
+      dedupeKey: `CROWN_DUE_CUPS:CONTEST:${context.contest.id}`,
+    }, {
       type: BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR,
       payload: { contestId: context.contest.id },
       runAt: undefined,

@@ -195,9 +195,9 @@ export const QueryKeys = {
     bySeason: (leagueId: QueryKeyId, seasonYear: number) =>
       ['poolmaster', 'cups', leagueId, seasonYear] as const,
     seasons: (leagueId: QueryKeyId) => ['poolmaster', 'cups', leagueId, 'seasons'] as const,
-    /** One squad's points in the season's cup for a sports league (#1202). Under `bySeason`. */
-    squadPoints: (leagueId: QueryKeyId, seasonYear: number, sportLeagueId: QueryKeyId, squadId: QueryKeyId) =>
-      ['poolmaster', 'cups', leagueId, seasonYear, 'squad-points', sportLeagueId, squadId] as const,
+    /** One squad's points in a cup (#2036), by the cup's id. */
+    squadPoints: (leagueId: QueryKeyId, cupId: QueryKeyId, squadId: QueryKeyId) =>
+      ['poolmaster', 'cups', leagueId, 'squad-points', cupId, squadId] as const,
     projection: (leagueId: QueryKeyId, cupId: QueryKeyId) =>
       ['poolmaster', 'cups', leagueId, 'projection', cupId] as const,
   },

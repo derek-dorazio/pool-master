@@ -26,8 +26,8 @@ describe('squad year lines', () => {
     expect(buildSquadHistory().trophies.map(describeSquadTrophy)).toEqual(['2025 Derek\'s Pool Cup · Runner-up', '2025 NFL Cup · Champion']);
   });
 
-  it('lists only the years the squad placed in or has a cup on show in, each with its championship place and cup finishes', () => {
-    const empty = buildSquadYear({ year: 2027, championship: buildSquadChampionship({}, { played: 0 }), cups: [buildSquadCup({ contestsCounted: 1 })] });
+  it('lists only the years the squad placed in the championship or a cup the API sends, each with its championship place and cup finishes', () => {
+    const empty = buildSquadYear({ year: 2027, championship: buildSquadChampionship({}, { played: 0 }), cups: [] });
     const cupOnly = buildSquadYear({ year: 2026, championship: null, cups: [buildSquadCup({}, { position: 2, tied: true, displayPosition: 'T2' })] });
     const past = buildSquadYear({
       year: 2025,

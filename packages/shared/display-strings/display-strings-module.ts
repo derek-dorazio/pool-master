@@ -145,6 +145,8 @@ export type SharedEnums = {
   CupContestCount: Enums.CupContestCount;
   ContestResultCount: Enums.ContestResultCount;
   CupStatus: Enums.CupStatus;
+  CupCoverage: Enums.CupCoverage;
+  CupName: Enums.CupName;
   CupTrophy: Enums.CupTrophy;
   DigestEventState: Enums.DigestEventState;
   SummaryTile: Enums.SummaryTile;
@@ -204,6 +206,11 @@ export type DisplayStringsModule = {
   readonly pointsProfile: ProfileDisplayStrings;
   /** A championship profile (#2035): which finishes the championship counts. */
   readonly championshipProfile: ProfileDisplayStrings;
+  /**
+   * A cup's name and its one line for members (#2036), by its definition's name kind. NAMED fills
+   * `{{name}}` from the definition's proper name, which stays untranslated data.
+   */
+  readonly cupName: { readonly [K in Enums.CupName]: ProfileDisplayEntry };
 };
 
 /** What a profile is called on screen and one line on what it does for a contest, by profile code. */

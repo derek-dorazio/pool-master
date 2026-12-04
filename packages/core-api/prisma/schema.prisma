@@ -263,6 +263,8 @@ enum PrismaBackgroundJobType {
   RESETTLE_CONTEST
   CLOSE_RESETTLED_SLOT_FINDINGS
   CONTEST_RESULTS_CORRECTED_EMAILS
+  CROWN_DUE_CUPS
+  FLAG_CROWNED_CUP_CORRECTION
 }
 
 enum PrismaBackgroundJobStatus {
@@ -559,6 +561,25 @@ enum PrismaCupStatus {
   CROWNED
 }
 
+/// Which slots of its Season a cup covers (#2036). Mirrors the domain `CupCoverage`.
+enum PrismaCupCoverage {
+  /// Every slot of the Season.
+  ALL_SLOTS
+  /// Only the slot definitions listed in `SportLeagueCupDefinitionSlot`.
+  LISTED_SLOTS
+}
+
+/// What a cup is called (#2036): its display string is the name ("Season Cup"); NAMED fills
+/// "{{name}} Cup" from the definition's `properName`. Mirrors the domain `CupName`.
+enum PrismaCupName {
+  SEASON
+  CLUTCH
+  MARGIN
+  MAJORS
+  GRAND_SLAM
+  NAMED
+}
+
 /// The trophy a squad takes from a crowned cup (#841). Mirrors the domain `CupTrophy`.
 enum PrismaCupTrophy {
   CHAMPION
@@ -654,6 +675,7 @@ enum PrismaProviderSyncFindingKind {
   EVENT_NAME_MISSING
   ROSTER_TEAM_NOT_IN_SEASON
   PERIOD_SCORES_DISAGREE
+  CUP_CHANGED_AFTER_CROWNING
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -1512,6 +1534,7 @@ model SportLeague {
   sportEvents                 SportEvent[]
   contestConfigTemplates      ContestConfigTemplate[]
   cups                        Cup[]
+  cupDefinitions              SportLeagueCupDefinition[]
   eventPages                  EventPage[]
   sportLeagueProviderMappings SportLeagueProviderMapping[] @relation("SportLeagueProviderMappings")
   phases                      SportLeaguePhase[]
@@ -2178,11 +2201,87 @@ model Contest {
   @@map("contests")
 }
 
-/// One sports league's season-long points race in a league (#841): "2026 PGA Tour Cup". Made when
-/// the league's first contest of that season and sports league is created, and never deleted. Which
-/// contests count is worked out on read: the league's contests of the season and sports league,
-/// not NOT_COUNTED. Its name is built from the season and the sports league; there is no column.
-/// Definitive for: a league's cup for one sport league Season, and its crowning.
+/// A cup a sport league's Seasons can have (#2036): the PGA TOUR's Season Cup and Majors Cup. Seeded
+/// by migration only where a single-slot setup can fill it. A league has the cup once one of its
+/// contests counts in it (`contestCountsInCup`): its template counts in cups, its contest type is
+/// listed here, and the coverage holds its slot. Database check: `properName` exactly when
+/// `nameKind` is NAMED.
+/// Definitive for: which cups a sport league's Seasons have, what each covers and counts, and its name.
+model SportLeagueCupDefinition {
+  id            String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
+  sportLeagueId String            @map("sport_league_id") @db.Uuid
+  /// Stable key, unique in the sport league ("SEASON", "MAJORS").
+  /// Source: MIGRATION. Write: ONCE.
+  key           String            @db.VarChar(64)
+  /// Source: MIGRATION. Write: ONCE.
+  coverage      PrismaCupCoverage
+  /// Source: MIGRATION. Write: ONCE.
+  nameKind      PrismaCupName     @map("name_kind")
+  /// The proper part of a NAMED cup's name ("US Open" in "US Open Cup"): data, never translated.
+  /// Source: MIGRATION. Write: ONCE.
+  properName    String?           @map("proper_name") @db.VarChar(100)
+  /// What the cup is and why it exists, in plain English for agents and root admins. Never shown
+  /// to members; their copy is the display string keyed by `nameKind`.
+  /// Source: MIGRATION. Write: ONCE.
+  description   String            @db.VarChar(500)
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz
+
+  sportLeague  SportLeague                           @relation(fields: [sportLeagueId], references: [id], onDelete: Cascade)
+  slots        SportLeagueCupDefinitionSlot[]
+  contestTypes SportLeagueCupDefinitionContestType[]
+  cups         Cup[]
+
+  @@unique([sportLeagueId, key])
+  /// The scoped target of its slots' and cups' keys (#2335): holds no data of its own.
+  @@unique([sportLeagueId, id])
+  @@map("sport_league_cup_definitions")
+}
+
+/// A slot definition a LISTED_SLOTS cup covers (#2036): the Masters in the Majors Cup. The composite
+/// keys keep the slot definition in the cup definition's own sport league.
+/// Definitive for: which slot definitions a LISTED_SLOTS cup covers.
+model SportLeagueCupDefinitionSlot {
+  id                           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
+  sportLeagueId                String   @map("sport_league_id") @db.Uuid
+  /// Source: FK (SportLeagueCupDefinition). Write: ONCE.
+  cupDefinitionId              String   @map("cup_definition_id") @db.Uuid
+  /// Source: FK (SportLeagueCompetitionSlot; MIGRATION). Write: ONCE.
+  sportLeagueCompetitionSlotId String   @map("sport_league_competition_slot_id") @db.Uuid
+  createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  cupDefinition  SportLeagueCupDefinition   @relation(fields: [sportLeagueId, cupDefinitionId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_cup_definition_slots_definition_fkey")
+  slotDefinition SportLeagueCompetitionSlot @relation(fields: [sportLeagueId, sportLeagueCompetitionSlotId], references: [sportLeagueId, id], onDelete: Restrict, map: "sport_league_cup_definition_slots_slot_fkey")
+
+  @@unique([cupDefinitionId, sportLeagueCompetitionSlotId])
+  @@index([sportLeagueId, cupDefinitionId])
+  @@index([sportLeagueId, sportLeagueCompetitionSlotId])
+  @@map("sport_league_cup_definition_slots")
+}
+
+/// A contest type a cup counts (#2036): golf's Season Cup counts tiered and budget contests, a Clutch
+/// Cup only Clutch Cards. At least one per definition (reference-data test).
+/// Definitive for: which contest types a cup counts.
+model SportLeagueCupDefinitionContestType {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeagueCupDefinition). Write: ONCE.
+  cupDefinitionId String            @map("cup_definition_id") @db.Uuid
+  /// Source: MIGRATION. Write: ONCE.
+  contestType     PrismaContestType @map("contest_type")
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz
+
+  cupDefinition SportLeagueCupDefinition @relation(fields: [cupDefinitionId], references: [id], onDelete: Cascade)
+
+  @@unique([cupDefinitionId, contestType])
+  @@map("sport_league_cup_definition_contest_types")
+}
+
+/// One of a sport league Season's cups in a league (#841, #2036): "2026 PGA TOUR Season Cup". Made
+/// with the league's first contest that counts in its definition, and never deleted. Which contests
+/// count is worked out on read: the league's contests of the Season that `contestCountsInCup`
+/// says its definition counts. Its name is its definition's; there is no column.
+/// Definitive for: a league's cup for one cup definition in one sport league Season, and its crowning.
 model Cup {
   id                     String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (League). Write: ONCE.
@@ -2192,6 +2291,10 @@ model Cup {
   /// The sport league Season it adds up (#2014); the composite key keeps it the sport league's own.
   /// Source: FK (SportLeagueSeason). Write: ONCE.
   sportLeagueSeasonId    String          @map("sport_league_season_id") @db.Uuid
+  /// Which of the sport league's cups it is (#2036); the composite key keeps the definition the
+  /// sport league's own.
+  /// Source: FK (SportLeagueCupDefinition). Write: ONCE.
+  cupDefinitionId        String          @map("cup_definition_id") @db.Uuid
   /// Source: SYSTEM (OPEN at creation) | MEMBER (commissioner crowns it). Write: UPDATED.
   status                 PrismaCupStatus @default(OPEN)
   /// Set with CROWNED (database check), like the points profile frozen with it.
@@ -2204,13 +2307,16 @@ model Cup {
   createdAt              DateTime        @default(now()) @map("created_at") @db.Timestamptz
 
   // A cup is the league's, so it goes with the league; nothing else deletes one.
-  league               League                 @relation(fields: [leagueId], references: [id], onDelete: Cascade)
-  sportLeague          SportLeague            @relation(fields: [sportLeagueId], references: [id], onDelete: Cascade)
-  sportLeagueSeason    SportLeagueSeason      @relation(fields: [sportLeagueId, sportLeagueSeasonId], references: [sportLeagueId, id], onDelete: Restrict, map: "cups_season_fkey")
-  crownedPointsProfile PlatformPointsProfile? @relation(fields: [crownedPointsProfileId], references: [id], onDelete: NoAction)
+  league               League                   @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  sportLeague          SportLeague              @relation(fields: [sportLeagueId], references: [id], onDelete: Cascade)
+  sportLeagueSeason    SportLeagueSeason        @relation(fields: [sportLeagueId, sportLeagueSeasonId], references: [sportLeagueId, id], onDelete: Restrict, map: "cups_season_fkey")
+  cupDefinition        SportLeagueCupDefinition @relation(fields: [sportLeagueId, cupDefinitionId], references: [sportLeagueId, id], onDelete: Restrict, map: "cups_definition_fkey")
+  crownedPointsProfile PlatformPointsProfile?   @relation(fields: [crownedPointsProfileId], references: [id], onDelete: NoAction)
   standings            CupStanding[]
 
-  @@unique([leagueId, sportLeagueSeasonId])
+  @@unique([leagueId, sportLeagueSeasonId, cupDefinitionId])
+  @@index([sportLeagueId, cupDefinitionId])
+  @@index([sportLeagueSeasonId, status])
   @@index([sportLeagueId])
   @@index([crownedPointsProfileId])
   @@map("cups")
@@ -2440,6 +2546,11 @@ model ContestConfigTemplate {
   /// The template's scoring (#2018): a contest made from it copies the row.
   /// Source: FK (ContestScoringConfiguration; MIGRATION). Write: ONCE.
   scoringConfigurationId String                     @unique @map("scoring_configuration_id") @db.Uuid
+  /// Whether a contest made from it can count in a cup (#2036): true only on ONE_SLOT ranked setups
+  /// (tiered, budget, a single-round Clutch Card). A contest reads it through its configuration's
+  /// template; the cup's definition then says which contest types and slots it counts.
+  /// Source: MIGRATION. Write: ONCE.
+  countsInCups           Boolean                    @default(false) @map("counts_in_cups")
   createdAt              DateTime                   @default(now()) @map("created_at") @db.Timestamptz
   updatedAt              DateTime                   @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -4753,6 +4864,7 @@ model SportLeagueCompetitionSlot {
   providerMappings SportLeagueCompetitionSlotProviderMapping[]
   seasonSlots      SportLeagueSeasonCompetitionSlot[]
   templateSlots    ContestConfigTemplateSlot[]
+  cupSlots         SportLeagueCupDefinitionSlot[]
   eventPages       EventPage[]
   bracketSeats     SportLeagueCompetitionSlotBracketSeat[]
   /// The play-in links of a PLAY_IN definition slot (#2369).

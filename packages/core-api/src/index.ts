@@ -49,6 +49,8 @@ import { SeasonCompetitionStatusService } from './modules/events/season-competit
 import { PrismaContestResettleRepository } from './adapters/prisma-contest-resettle-repository';
 import { SlotResettleService } from './modules/events/slot-resettle-service';
 import { ChampionshipYearCloseService } from './modules/championship/year-close-service';
+import { CupCrowningService } from './modules/cups/cup-crowning-service';
+import { createCupService } from './modules/cups/wiring';
 import { PrismaLeagueChampionshipYearRepository } from './adapters/prisma-league-championship-year-repository';
 import { sportsModule } from './modules/sports/routes';
 import { sportLeaguesModule } from './modules/sport-leagues/routes';
@@ -97,6 +99,7 @@ import {
   PrismaSportEventRoundMatchGameRepository,
   PrismaSportLeagueRepository,
   PrismaSquaresRepository,
+  PrismaCupRepository,
 } from './adapters';
 import { clientLogsModule } from './modules/client-logs/routes';
 import { versionModule } from './modules/version/routes';
@@ -308,6 +311,14 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   // A league's championship year closes once nothing in it is unfinished (#2021), on the close jobs' handlers.
   const championshipYears = new ChampionshipYearCloseService({ years: new PrismaLeagueChampionshipYearRepository(prisma), logger: app.log });
+  // Cups crown on their own (#2036), and a correction to a crowned cup's contest is a finding.
+  const cupCrowning = new CupCrowningService({
+    cups: new PrismaCupRepository(prisma),
+    standings: createCupService(prisma, app.log, planEntitlements),
+    domainEvents,
+    findings: syncFindings,
+    logger: app.log,
+  });
   // One set of event services for the admin routes, the synced event creation sweep and the draft event notices.
   const sportEventServices = createSportEventServices(prisma, app.log.child({ module: 'events.service' }), eventLifecycleService, domainEvents, syncFindings, providers, new ProviderSeasonScheduleReader(prisma, registry));
   const memberJoined = createMemberJoinedNotices(prisma, { email, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log });
@@ -579,7 +590,9 @@ export function buildApp(options: BuildAppOptions = {}) {
       REFRESH_EVENT_STATUS: (payload) => slotStatuses.refreshEvent(payload.sportEventId),
       REFRESH_SEASON_COMPETITION_STATUS: (payload) => seasonCompetitionStatuses.refreshCompetitions(payload),
       REFRESH_SEASON_PHASE_STATUS: (payload) => seasonCompetitionStatuses.refreshPhase(payload.seasonPhaseId),
-      CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeContestYear(payload.contestId),
+      CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeJobYear(payload),
+      CROWN_DUE_CUPS: (payload) => cupCrowning.crownDueCups(payload),
+      FLAG_CROWNED_CUP_CORRECTION: (payload) => cupCrowning.flagCrownedCupCorrection(payload),
       CLOSE_SEASON_CHAMPIONSHIP_YEARS: (payload) => championshipYears.closeSeasonYears(payload.sportLeagueSeasonId),
       REOPEN_EVENT_CONTESTS: (payload) => eventLifecycleService.reopenEventContests(payload),
       SCORE_GAME_PLAYERS: async (payload) => {

@@ -163,6 +163,7 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.EVENT_NAME_MISSING]: [],
   [ProviderSyncFindingKind.ROSTER_TEAM_NOT_IN_SEASON]: [],
   [ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE]: [],
+  [ProviderSyncFindingKind.CUP_CHANGED_AFTER_CROWNING]: [],
 };
 
 /** A subject column that names one of our own rows (#2347), as opposed to what the feed sent. */
@@ -225,6 +226,7 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.ROSTER_TEAM_NOT_IN_SEASON]: ['participantId'],
   // The provider's game id, in providerValue.
   [ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE]: [],
+  [ProviderSyncFindingKind.CUP_CHANGED_AFTER_CROWNING]: ['seasonSlotId'],
 };
 
 /**

@@ -1,9 +1,10 @@
 import { ContestStatus, CupStatus, PlanFeature } from '@poolmaster/shared/domain';
+import { cupWords } from '@poolmaster/shared/display-strings';
 import { useCallback, useMemo } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import type { CupDto } from '@/lib/api';
-import { buildLeagueCupSquadPath, buildLeaguePointsRacePath, buildLeagueTrophyCasePath } from '@/features/leagues/league-routing';
-import { Chip, ErrorState, formatCupPoints, formatDateDisplay, formatNumber, formatPlace, LoadingState, MetricGrid, MetricTile, SectionCard, SectionEmpty, useDisplayPreferences } from '@/features/shared/ui';
+import { buildLeagueCupSquadPath, buildLeaguePointsRaceIndexPath, buildLeaguePointsRacePath, buildLeagueTrophyCasePath } from '@/features/leagues/league-routing';
+import { Chip, ErrorState, formatCupPoints, formatDateDisplay, formatPlace, LoadingState, MetricGrid, MetricTile, SectionCard, SectionEmpty, useDisplayPreferences } from '@/features/shared/ui';
 import { hasPlanFeature } from '@/features/plans/plan-features';
 import { PlanLockedNotice } from '@/features/plans/plan-locked-notice';
 import { buildPodium } from './championship-view';
@@ -13,32 +14,33 @@ import { CupStandingsGrid } from './cup-standings-grid';
 import {
   buildRaceSeries,
   cupLeaders,
-  cupProgress,
+  cupOfOldLink,
   cupsOnShow,
+  describeCupCrowning,
   describeProjection,
   hasLiveContest,
-  isCupSeasonOver,
   nextContestToCount,
 } from './cup-view';
+import { CUPS_HELP, NO_CUPS_YET } from './cup-copy';
 import { Podium } from './podium';
 import { useChampionshipsRoute } from './use-championships-route';
 import { useCupProjectionQuery, useSeasonCupsQuery } from './use-cups-query';
 
-/** The year's cups as chips, one per sports league, scrolling sideways when there are many. */
+/** The year's cups as chips, one per cup, scrolling sideways when there are many. */
 function CupChips({ cups, leagueCode, selectedId, year }: { cups: CupDto[]; leagueCode: string; selectedId: string; year: number }) {
   return (
     <nav aria-label="Sports league cups" className="flex gap-2 overflow-x-auto pb-1">
       {cups.map((cup) => {
-        const isSelected = cup.sportLeagueId === selectedId;
+        const isSelected = cup.id === selectedId;
         return (
           <Link
             aria-current={isSelected ? 'page' : undefined}
             className="shrink-0"
-            data-testid={`cup-chip-${cup.sportLeagueId}`}
+            data-testid={`cup-chip-${cup.id}`}
             key={cup.id}
-            to={buildLeaguePointsRacePath(leagueCode, year, cup.sportLeagueId)}
+            to={buildLeaguePointsRacePath(leagueCode, year, cup.id)}
           >
-            <Chip tone={isSelected ? 'final' : 'neutral'}>{cup.sportLeagueName}</Chip>
+            <Chip tone={isSelected ? 'final' : 'neutral'}>{`${cup.sportLeagueName} ${cupWords(cup).name}`}</Chip>
           </Link>
         );
       })}
@@ -85,25 +87,44 @@ function CupStatTiles({ cup, isSeasonOver, mySquadId }: { cup: CupDto; isSeasonO
 }
 
 /**
- * Points race: one sports league cup's standings, how the top squads got there, and every contest
- * in it; a crowned cup's podium above its frozen standings, and "Not crowned" for a past season's
- * cup that never was, which drops the live parts. While a contest it counts is live, the
- * standings carry a greyed "If it ended now" column. A squad opens its points contest by contest;
- * a contest opens its leaderboard. On a plan without cups, the locked note instead, and without
- * crowning no podium (#948).
+ * An old Points race link, which named a cup by its sports league (#2036): opens that sports
+ * league's Season Cup of the year by its id, or the Points race when the year has none (or the
+ * plan has no cups, where the Points race shows its locked note).
+ */
+export function PointsRaceOldLinkRedirect() {
+  const { sportLeagueId = '', squadId } = useParams<{ sportLeagueId: string; squadId?: string }>();
+  const { league, leagueCode, leagueId, year } = useChampionshipsRoute();
+  const isInPlan = hasPlanFeature(league, PlanFeature.CUP_STANDINGS);
+  const cupsQuery = useSeasonCupsQuery(isInPlan ? leagueId : '', year);
+  if (isInPlan && cupsQuery.isLoading) {
+    return <LoadingState body="Loading the points race..." />;
+  }
+  const cup = cupOfOldLink(cupsQuery.data ?? [], sportLeagueId);
+  if (!cup) {
+    return <Navigate replace to={buildLeaguePointsRaceIndexPath(leagueCode, year)} />;
+  }
+  return <Navigate replace to={squadId ? buildLeagueCupSquadPath(leagueCode, year, cup.id, squadId) : buildLeaguePointsRacePath(leagueCode, year, cup.id)} />;
+}
+
+/**
+ * Points race: one cup's standings, how the top squads got there, and every contest it counts; a
+ * crowned cup's podium above its frozen standings. Cups crown on their own once every event they
+ * cover is over and every contest they count is final (#2036). While a contest it counts is live,
+ * the standings carry a greyed "If it ended now" column. A squad opens its points contest by
+ * contest; a contest opens its leaderboard. On a plan without cups, the locked note instead (#948).
  */
 export function PointsRacePage() {
   const displayPreferences = useDisplayPreferences();
-  const { sportLeagueId } = useParams<{ sportLeagueId: string }>();
-  const { isYearClosed, league, leagueCode, leagueId, viewer, year } = useChampionshipsRoute();
+  const { cupId } = useParams<{ cupId: string }>();
+  const { league, leagueCode, leagueId, viewer, year } = useChampionshipsRoute();
   const isInPlan = hasPlanFeature(league, PlanFeature.CUP_STANDINGS);
   const cupsQuery = useSeasonCupsQuery(isInPlan ? leagueId : '', year);
   const squadPath = useCallback(
-    (squadId: string) => buildLeagueCupSquadPath(leagueCode, year, sportLeagueId ?? '', squadId),
-    [leagueCode, sportLeagueId, year],
+    (squadId: string) => buildLeagueCupSquadPath(leagueCode, year, cupId ?? '', squadId),
+    [leagueCode, cupId, year],
   );
-  // poolmaster-allow-list-lookup: a league's cups for one year, one per sport league
-  const cup = cupsQuery.data?.find((candidate) => candidate.sportLeagueId === sportLeagueId);
+  // poolmaster-allow-list-lookup: a league's cups for one year, a few per sport league
+  const cup = cupsQuery.data?.find((candidate) => candidate.id === cupId);
   const projectionQuery = useCupProjectionQuery(leagueId, cup?.id ?? '', cup !== undefined && hasLiveContest(cup));
   const projection = projectionQuery.data;
   const projectedBySquad = useMemo(
@@ -124,12 +145,12 @@ export function PointsRacePage() {
   const allCups = cupsQuery.data ?? [];
   const cups = cupsOnShow(allCups);
   const firstCup = cups.at(0);
-  if (!sportLeagueId) {
+  if (!cupId) {
     return firstCup
-      ? <Navigate replace to={buildLeaguePointsRacePath(leagueCode, year, firstCup.sportLeagueId)} />
+      ? <Navigate replace to={buildLeaguePointsRacePath(leagueCode, year, firstCup.id)} />
       : (
-        <SectionCard testId="points-race-empty" title="No cups yet">
-          <SectionEmpty>{`No sports league has two counted contests in ${year} yet.`}</SectionEmpty>
+        <SectionCard help={CUPS_HELP} testId="points-race-empty" title="No cups yet">
+          <SectionEmpty>{NO_CUPS_YET}</SectionEmpty>
         </SectionCard>
       );
   }
@@ -140,34 +161,31 @@ export function PointsRacePage() {
         testId="points-race-no-cup"
         title="Cup not found"
       >
-        <SectionEmpty>{`This league has no cup for that sports league in ${year}.`}</SectionEmpty>
+        <SectionEmpty>{`This league has no such cup in ${year}.`}</SectionEmpty>
       </SectionCard>
     );
   }
-  const progress = cupProgress(cup);
-  const isSeasonOver = isCupSeasonOver(cup, isYearClosed);
+  const isSeasonOver = cup.isOver;
   const isCrowned = cup.status === CupStatus.CROWNED;
+  const words = cupWords(cup);
+  const crowning = describeCupCrowning(cup, displayPreferences);
 
   return (
     <div className="space-y-6" data-testid="points-race">
-      <CupChips cups={cups.includes(cup) ? cups : [...cups, cup]} leagueCode={leagueCode} selectedId={cup.sportLeagueId} year={year} />
+      <CupChips cups={cups.includes(cup) ? cups : [...cups, cup]} leagueCode={leagueCode} selectedId={cup.id} year={year} />
       <SectionCard
-        help={isSeasonOver && !isCrowned
-          ? 'This cup hasn\'t been crowned, so it has no trophies yet. These are its final standings.'
-          // How to read the greyed projected column, while contests are live.
-          : projection && projectedBySquad ? describeProjection(projection) : undefined}
+        // How to read the greyed projected column while contests are live; else what the cup is.
+        help={projection && projectedBySquad ? describeProjection(projection) : words.help ?? words.description}
         padded
         title={cup.name}
         titleTestId="points-race-cup-title"
         trailing={(
           <span data-testid="points-race-summary">
-            {cup.sportLeagueName} · {cup.crownedAt
-              ? `Crowned ${formatDateDisplay(cup.crownedAt, displayPreferences)}`
-              : isSeasonOver ? 'Not crowned' : `${formatNumber(progress.final, displayPreferences.locale)} of ${formatNumber(progress.total, displayPreferences.locale)} contests final`}
+            {crowning ? `${cup.sportLeagueName} · ${crowning}` : cup.sportLeagueName}
           </span>
         )}
       >
-        {isCrowned && hasPlanFeature(league, PlanFeature.CUP_CROWNING)
+        {isCrowned
           ? <Podium focusSquadId={viewer.mySquadId} steps={buildPodium(cup.standings)} testId="cup-podium" />
           : null}
         <CupStatTiles cup={cup} isSeasonOver={isSeasonOver} mySquadId={viewer.mySquadId} />
