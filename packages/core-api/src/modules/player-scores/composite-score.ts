@@ -34,6 +34,15 @@ export function compositeScore(weights: readonly ScoringWeight[], stats: PlayerG
   return Math.floor(numerator / denominator);
 }
 
+/**
+ * The points a stat earns over a player's Games under one weight, unrounded: a Clutch Card's stat
+ * line shows where a player's points came from. A Game's score rounds down once per Game, so a
+ * line can sum to a little more than the player's points.
+ */
+export function weightedStatPoints(weight: ScoringWeight, value: number): number {
+  return (value * weight.points) / weight.perUnits;
+}
+
 /** One player's score in one Game. */
 export interface PlayerGameScore {
   participantId: string;

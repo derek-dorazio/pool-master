@@ -20361,6 +20361,23 @@ export type ScoredContestEntryPickDto = {
          * How many of the covered Games have scored them so far.
          */
         gameCount: number;
+        /**
+         * The player's stat line over the covered Games played so far: each stat the contest's scoring profile counts, from the stored box scores the points come from, in the profile's order. A stat the profile does not count is left out. Empty until a covered Game is played.
+         */
+        stats: Array<{
+            /**
+             * The stat, as the league's box scores count it.
+             */
+            stat: 'PASSING_TOUCHDOWNS' | 'RUSHING_TOUCHDOWNS' | 'RECEIVING_TOUCHDOWNS' | 'RECEPTIONS' | 'PASSING_YARDS' | 'RUSHING_YARDS' | 'RECEIVING_YARDS' | 'POINTS' | 'REBOUNDS' | 'ASSISTS' | 'GOALS' | 'SHOTS_ON_GOAL' | 'SHOTS_ON_TARGET' | 'TOTAL_BASES' | 'RUNS' | 'RUNS_BATTED_IN' | 'WALKS' | 'STOLEN_BASES';
+            /**
+             * Its stored values summed over the covered Games played so far.
+             */
+            value: number;
+            /**
+             * The points those values earn under the contest's scoring profile, unrounded. Each Game's score rounds down once, so the line can sum to a little more than `points`.
+             */
+            points: number;
+        }>;
     } | null;
 };
 
@@ -20516,6 +20533,23 @@ export type ContestEntryStandingDto = {
              * How many of the covered Games have scored them so far.
              */
             gameCount: number;
+            /**
+             * The player's stat line over the covered Games played so far: each stat the contest's scoring profile counts, from the stored box scores the points come from, in the profile's order. A stat the profile does not count is left out. Empty until a covered Game is played.
+             */
+            stats: Array<{
+                /**
+                 * The stat, as the league's box scores count it.
+                 */
+                stat: 'PASSING_TOUCHDOWNS' | 'RUSHING_TOUCHDOWNS' | 'RECEIVING_TOUCHDOWNS' | 'RECEPTIONS' | 'PASSING_YARDS' | 'RUSHING_YARDS' | 'RECEIVING_YARDS' | 'POINTS' | 'REBOUNDS' | 'ASSISTS' | 'GOALS' | 'SHOTS_ON_GOAL' | 'SHOTS_ON_TARGET' | 'TOTAL_BASES' | 'RUNS' | 'RUNS_BATTED_IN' | 'WALKS' | 'STOLEN_BASES';
+                /**
+                 * Its stored values summed over the covered Games played so far.
+                 */
+                value: number;
+                /**
+                 * The points those values earn under the contest's scoring profile, unrounded. Each Game's score rounds down once, so the line can sum to a little more than `points`.
+                 */
+                points: number;
+            }>;
         } | null;
     }>;
 };
@@ -20986,6 +21020,23 @@ export type ContestLeaderboardResponse = {
                  * How many of the covered Games have scored them so far.
                  */
                 gameCount: number;
+                /**
+                 * The player's stat line over the covered Games played so far: each stat the contest's scoring profile counts, from the stored box scores the points come from, in the profile's order. A stat the profile does not count is left out. Empty until a covered Game is played.
+                 */
+                stats: Array<{
+                    /**
+                     * The stat, as the league's box scores count it.
+                     */
+                    stat: 'PASSING_TOUCHDOWNS' | 'RUSHING_TOUCHDOWNS' | 'RECEIVING_TOUCHDOWNS' | 'RECEPTIONS' | 'PASSING_YARDS' | 'RUSHING_YARDS' | 'RECEIVING_YARDS' | 'POINTS' | 'REBOUNDS' | 'ASSISTS' | 'GOALS' | 'SHOTS_ON_GOAL' | 'SHOTS_ON_TARGET' | 'TOTAL_BASES' | 'RUNS' | 'RUNS_BATTED_IN' | 'WALKS' | 'STOLEN_BASES';
+                    /**
+                     * Its stored values summed over the covered Games played so far.
+                     */
+                    value: number;
+                    /**
+                     * The points those values earn under the contest's scoring profile, unrounded. Each Game's score rounds down once, so the line can sum to a little more than `points`.
+                     */
+                    points: number;
+                }>;
             } | null;
         }>;
     }>;
