@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Sport } from '@poolmaster/shared/domain';
-import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, ensureSeasonCupDefinition, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { fixtureSeasonId, keyedSlotDefinitionId, putEventInSlot } from '../../support/event-edition';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
@@ -129,7 +129,7 @@ async function seedLeague() {
   const templateless = await contest('No template', [listedSlotId]);
   const eventless = await contest('No event', []);
   await prisma.contestDraw.create({ data: { contestId: onEvent, seed: 'seed', fieldOrder: [], entryOrder: [] } });
-  const cup = await prisma.cup.create({ data: { leagueId: league.id, sportLeagueId: sportLeague.id, sportLeagueSeasonId } });
+  const cup = await prisma.cup.create({ data: { leagueId: league.id, sportLeagueId: sportLeague.id, sportLeagueSeasonId, cupDefinitionId: await ensureSeasonCupDefinition(sportLeague.id, prisma) } });
   return { sportLeagueSeasonId, templateId: template.id, event, listedSlotId, contests: { onEvent, templateless, eventless }, cupId: cup.id };
 }
 

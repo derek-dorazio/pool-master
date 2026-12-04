@@ -13,7 +13,7 @@ import { AllYearsPage } from '@/features/championships/all-years-page';
 import { ChampionshipPage } from '@/features/championships/championship-page';
 import { ChampionshipsLayout, ChampionshipsRedirect } from '@/features/championships/championships-layout';
 import { CupSquadPointsPage } from '@/features/championships/cup-squad-points-page';
-import { PointsRacePage } from '@/features/championships/points-race-page';
+import { PointsRaceOldLinkRedirect, PointsRacePage } from '@/features/championships/points-race-page';
 import { TrophyCasePage } from '@/features/championships/trophy-case-page';
 import { HowToPlayPage } from '@/features/contest-types/how-to-play-page';
 import { EventPage, EventPageAtSportAddress, MovedPage } from '@/features/event-pages/event-page';
@@ -305,12 +305,21 @@ export const router = createBrowserRouter([
                 element: <PointsRacePage />,
               },
               {
-                path: 'race/:sportLeagueId',
+                path: 'race/cups/:cupId',
                 element: <PointsRacePage />,
               },
               {
-                path: 'race/:sportLeagueId/squads/:squadId',
+                path: 'race/cups/:cupId/squads/:squadId',
                 element: <CupSquadPointsPage />,
+              },
+              // Links from before cups had ids of their own named the sports league (#2036).
+              {
+                path: 'race/:sportLeagueId',
+                element: <PointsRaceOldLinkRedirect />,
+              },
+              {
+                path: 'race/:sportLeagueId/squads/:squadId',
+                element: <PointsRaceOldLinkRedirect />,
               },
             ],
           },

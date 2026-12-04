@@ -1,9 +1,9 @@
 /**
  * The jobs that close a league's championship year (#2021, plan §9c): their payloads, the
- * requests, and the handlers that collect them. A year closes once every contest in it is final
- * and every Season of it, in the sport leagues the league ran contests in, has completed every phase
- * it plays (#2158); so a contest going final and a Season phase completing are the two writes that
- * can close one. Each job reads the year as it stands when it runs and closes it at most once. The
+ * requests, and the handlers that collect them. A year closes once every contest in it is final,
+ * every Season of it, in the sport leagues the league ran contests in, has completed every phase
+ * it plays (#2158), and every cup of it is crowned (#2036); so a contest going final, a Season
+ * phase completing and a cup crowned are the writes that can close one. Each job reads the year as it stands when it runs and closes it at most once. The
  * dedupe key holds one job waiting per contest and per Season.
  */
 
@@ -12,9 +12,12 @@ import { BackgroundJobType, ContestStatus, SeasonCompetitionStatus } from '@pool
 import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
 
-export const CloseLeagueChampionshipYearJobPayloadSchema = z.object({
-  contestId: z.string().min(1),
-});
+/** A contest's year, after it went final; or a league's year by its key, after one of its cups was crowned (#2036). */
+export const CloseLeagueChampionshipYearJobPayloadSchema = z.union([
+  z.object({ contestId: z.string().min(1) }),
+  z.object({ leagueId: z.string().min(1), championshipYear: z.number().int() }),
+]);
+export type CloseLeagueChampionshipYearJobPayload = z.infer<typeof CloseLeagueChampionshipYearJobPayloadSchema>;
 
 export const CloseSeasonChampionshipYearsJobPayloadSchema = z.object({
   sportLeagueId: z.string().min(1),
@@ -28,6 +31,15 @@ export const closeLeagueChampionshipYearHandler: DomainEventHandler<typeof Domai
   when: (event) => event.to === ContestStatus.COMPLETED,
   jobs: (event, { queue }) => [queue.request(BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR, { contestId: event.contest.id }, {
     dedupeKey: `${BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR}:${event.contest.id}`,
+  })],
+};
+
+/** A cup crowned can be the last thing its league's year waits on. */
+export const closeCrownedCupYearHandler: DomainEventHandler<typeof DomainEventType.CUP_CROWNED> = {
+  key: 'close-crowned-cup-year',
+  queues: [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR],
+  jobs: (event, { queue }) => [queue.request(BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR, { leagueId: event.leagueId, championshipYear: event.championshipYear }, {
+    dedupeKey: `${BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR}:${event.leagueId}:${String(event.championshipYear)}`,
   })],
 };
 

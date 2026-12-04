@@ -78,7 +78,7 @@ export interface ChampionshipRepository {
   /**
    * The league's contests that count in a sports league cup (#2035: a championship on Cup contests
    * counts only these), of one championship year or, with null, every year. The one answer to
-   * "Cup contests"; 20f (#2036) narrows it to the contests whose setup counts in cups.
+   * "Cup contests": a contest one of the league's cups on its Season counts (`contestCountsInCup`, #2036).
    */
   findCupContestIds(leagueId: string, championshipYear: number | null): Promise<Set<string>>;
   /** The league's open and live contests, which count once final, by their championship year (#2021). */
@@ -123,6 +123,11 @@ export interface ChampionshipYearState {
    * never holds a year open; a contest covering one holds it until the contest is final.
    */
   unfinishedSeasonPhaseCount: number;
+  /**
+   * The league's OPEN cups of the year (#2036): the crowning job crowns each once every slot it
+   * covers is finished and every contest it counts is final, and the year waits for it.
+   */
+  uncrownedCupCount: number;
 }
 
 /** A league and one of its championship years. */
