@@ -6,7 +6,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { cleanupTestData, createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, ensureSeasonCupDefinition, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { PROFILES_AS_BEFORE, migrationStatements, uncachedStatement } from '../../support/put-back-sql';
 import { anySeason } from '../../support/contest-rows';
 import { ALL_CONTESTS_PROFILE, FIELD_BEATEN_PROFILE, STANDARD_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
@@ -52,13 +52,15 @@ interface Migrated {
 /** Writes the old rows on the put-back schema, runs the migration, and answers what it left, rolled back. */
 async function migrate(leagues: readonly League[], cups: readonly OldCup[], closedLeagueIds: readonly string[]): Promise<Migrated> {
   const prisma = getPrisma();
-  const seasons = new Map<number, { sportLeagueSeasonId: string; sportLeagueId: string }>();
+  const seasons = new Map<number, { sportLeagueSeasonId: string; sportLeagueId: string; cupDefinitionId: string }>();
   for (const year of new Set(cups.map((cup) => cup.year))) {
     // poolmaster-allow-query-in-loop: a fixture's few Seasons, one per crowned cup's year
     const season = await anySeason(prisma, year);
     // poolmaster-allow-query-in-loop: as above
     const { sportLeagueId } = await prisma.sportLeagueSeason.findUniqueOrThrow({ where: { id: season.sportLeagueSeasonId }, select: { sportLeagueId: true } });
-    seasons.set(year, { sportLeagueSeasonId: season.sportLeagueSeasonId, sportLeagueId });
+    // A cup is its sports league's cup definition's since #2036: the Season Cup.
+    // poolmaster-allow-query-in-loop: as above
+    seasons.set(year, { sportLeagueSeasonId: season.sportLeagueSeasonId, sportLeagueId, cupDefinitionId: await ensureSeasonCupDefinition(sportLeagueId, prisma) });
   }
   const leagueIds = leagues.map((row) => row.id);
   return prisma.$transaction(async (tx) => {
@@ -77,8 +79,8 @@ async function migrate(leagues: readonly League[], cups: readonly OldCup[], clos
       const season = seasons.get(cup.year);
       if (season === undefined) throw new Error(`No Season for ${String(cup.year)}`);
       // poolmaster-allow-query-in-loop: a fixture's few crowned cups
-      await tx.$executeRaw`${uncachedStatement()} INSERT INTO "cups" ("league_id", "sport_league_id", "sport_league_season_id", "status", "crowned_at", "crowned_points_scale", "crowned_custom_points")
-        VALUES (${cup.leagueId}::uuid, ${season.sportLeagueId}::uuid, ${season.sportLeagueSeasonId}::uuid, 'CROWNED', ${new Date(`${String(cup.year)}-10-01T00:00:00.000Z`)}, ${cup.scale}::"PrismaCupPointsScale", ${cup.customPoints}::int[])`;
+      await tx.$executeRaw`${uncachedStatement()} INSERT INTO "cups" ("league_id", "sport_league_id", "sport_league_season_id", "cup_definition_id", "status", "crowned_at", "crowned_points_scale", "crowned_custom_points")
+        VALUES (${cup.leagueId}::uuid, ${season.sportLeagueId}::uuid, ${season.sportLeagueSeasonId}::uuid, ${season.cupDefinitionId}::uuid, 'CROWNED', ${new Date(`${String(cup.year)}-10-01T00:00:00.000Z`)}, ${cup.scale}::"PrismaCupPointsScale", ${cup.customPoints}::int[])`;
     }
     for (const leagueId of closedLeagueIds) {
       // poolmaster-allow-query-in-loop: a fixture's closed years

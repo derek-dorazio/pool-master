@@ -7,7 +7,6 @@ import {
   autoAssignEventSlotPrices,
   autoAssignEventSlotTiers,
   createContest,
-  crownCup,
   createEvent,
   createTestSlot,
   createParticipant,
@@ -237,7 +236,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     })).data));
     expect(afterOne.cups).toHaveLength(1);
     const cupId = expectDefined(afterOne.cups[0]).id;
-    expect(afterOne.cups[0]?.name).toBe(`${SEASON} World Marathon Majors (men) Cup`);
+    expect(afterOne.cups[0]?.name).toBe(`${SEASON} World Marathon Majors (men) Season Cup`);
     expect(afterOne.cups[0]?.standings.map((row) => [row.displayPosition, row.points, row.wins, row.movement])).toEqual([
       ['1', 1000, 1, null],
       ['2', 800, 0, null],
@@ -269,21 +268,19 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
 
     const breakdown = CupSquadPointsResponseSchema.parse(expectDefined((await getCupSquadPoints({
       client: commissioner.client,
-      path: { id: league.id, squadId: memberSquadId },
-      query: { seasonYear: SEASON, sportLeagueId: majorsMen.id },
+      path: { id: league.id, cupId, squadId: memberSquadId },
     })).data)).squadPoints;
     expect(breakdown.cupId).toBe(cupId);
-    expect(breakdown.cupName).toBe(`${String(SEASON)} World Marathon Majors (men) Cup`);
+    expect(breakdown.cupName).toBe(`${String(SEASON)} World Marathon Majors (men) Season Cup`);
     expect(breakdown.points).toBe(1800);
     expect(breakdown.contests.map((row) => [row.contestId, row.displayPlace, row.points])).toEqual([
       [harbourContest, '1', 1000],
       [valleyContest, '2', 800],
     ]);
-    // A season the league has no cup in answers CUP_NOT_FOUND rather than an empty breakdown.
+    // A cup the league does not have answers CUP_NOT_FOUND rather than an empty breakdown.
     const noCup = await getCupSquadPoints({
       client: member.client,
-      path: { id: league.id, squadId: memberSquadId },
-      query: { seasonYear: SEASON + 1, sportLeagueId: majorsMen.id },
+      path: { id: league.id, cupId: randomUUID(), squadId: memberSquadId },
     });
     expect(noCup.response?.status).toBe(404);
     expect(noCup.error?.error.code).toBe('CUP_NOT_FOUND');
@@ -386,28 +383,20 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       ['commissioner', '2', 200, 50, -1],
     ]);
 
-    // --- Crowning: only the commissioner, and not while the counted Coast contest is live ------
-    const crown = (client: typeof member.client) => crownCup({ client, path: { id: league.id, cupId } });
-    expect((await crown(member.client)).response?.status).toBe(403);
-    const early = await crown(commissioner.client);
-    expect(early.response?.status).toBe(409);
-    expect(early.error?.error).toMatchObject({
-      code: 'CUP_HAS_UNFINISHED_CONTESTS',
-      details: { contests: [{ contestId: coastContest, name: `Coast Picks ${RUN}`, status: 'ACTIVE' }] },
-    });
-    // The Coast race goes final, and every contest the cup counts is final.
+    // --- Crowning (#2036): no one crowns a cup. It crowns on its own once every contest it counts
+    // is final and its Season's slots are over: the live Coast contest holds it open ---
+    expect(CupResponseSchema.parse(expectDefined((await getCup({ client: member.client, path: { id: league.id, cupId } })).data)).cup.status).toBe(CupStatus.OPEN);
+    expect((await commissioner.client.post({ url: `/api/v1/leagues/${league.id}/cups/${cupId}/crown` })).response?.status).toBe(404);
+    // The Coast race goes final, and every contest the cup counts is final: the crowning job runs.
     expect((await setEventSlotsStatus(a, coast, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
 
-    const crowned = CupResponseSchema.parse(expectDefined((await crown(commissioner.client)).data)).cup;
+    const crowned = CupResponseSchema.parse(expectDefined((await getCup({ client: member.client, path: { id: league.id, cupId } })).data)).cup;
     expect(crowned.status).toBe(CupStatus.CROWNED);
     expect(crowned.crownedAt).not.toBeNull();
     expect(crowned.standings.map((row) => [row.displayPosition, row.points, row.trophy, row.movement])).toEqual([
       ['1', 250, CupTrophy.CHAMPION, null],
       ['2', 200, CupTrophy.RUNNER_UP, null],
     ]);
-    const twice = await crown(commissioner.client);
-    expect(twice.response?.status).toBe(409);
-    expect(twice.error?.error.code).toBe('CUP_CROWNED');
     // A crowned cup's standings are final, so it has no projection.
     const crownedProjection = await getCupProjection({ client: member.client, path: { id: league.id, cupId } });
     expect(crownedProjection.response?.status).toBe(409);
@@ -426,7 +415,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     // --- All years: the 2099 year, over now every contest is final, its champion beside its crowned cup ---
     const summary = HistorySummaryResponseSchema.parse(expectDefined((await getHistorySummary({ client: member.client, path: { id: league.id } })).data)).summary;
     expect(summary.years.map((row) => [row.year, row.isOver, row.champions.length, row.cups.map((cup) => [cup.name, cup.status, cup.contestsCounted, cup.winners.length])])).toEqual([
-      [SEASON, true, 1, [[`${SEASON} World Marathon Majors (men) Cup`, CupStatus.CROWNED, 3, 1]]],
+      [SEASON, true, 1, [[`${SEASON} World Marathon Majors (men) Season Cup`, CupStatus.CROWNED, 3, 1]]],
     ]);
     expect(summary.tiles.map((tile) => [tile.tile, tile.count, tile.squads.length])).toEqual([
       [SummaryTile.MOST_CHAMPIONSHIPS, 1, 1],
@@ -486,7 +475,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       standing: { squadId: memberSquadId, displayPosition: '1', points: 250, movement: null, played: 3 },
     });
     expect(thisYear.cups.map((row) => [row.name, row.status, row.standing.displayPosition, row.squadCount, row.standing.points, row.standing.trophy])).toEqual([
-      [`${SEASON} World Marathon Majors (men) Cup`, CupStatus.CROWNED, '1', 2, 250, CupTrophy.CHAMPION],
+      [`${SEASON} World Marathon Majors (men) Season Cup`, CupStatus.CROWNED, '1', 2, 250, CupTrophy.CHAMPION],
     ]);
     const history = SquadHistoryResponseSchema.parse(expectDefined((await getSquadHistory({
       client: member.client,
@@ -497,7 +486,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     // The year's championship and the crowned cup are both on the shelf.
     expect(history.trophies.map((row) => [row.kind, row.year, row.trophy, row.name])).toEqual([
       [TrophyKind.CHAMPIONSHIP, SEASON, CupTrophy.CHAMPION, `${SEASON} Harriers Shield`],
-      [TrophyKind.CUP, SEASON, CupTrophy.CHAMPION, `${SEASON} World Marathon Majors (men) Cup`],
+      [TrophyKind.CUP, SEASON, CupTrophy.CHAMPION, `${SEASON} World Marathon Majors (men) Season Cup`],
     ]);
     const unknownSquad = await getSquadYear({ client: member.client, path: { id: league.id, squadId: randomUUID() }, query: { year } });
     expect(unknownSquad.response?.status).toBe(404);

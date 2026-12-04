@@ -4,15 +4,13 @@
  * not own reaches the global error handler unchanged.
  */
 import { expect } from '@jest/globals';
-import { ContestStatus, CupStatus, PlanFeature, ProviderCode, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, FieldOrderBasis, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
+import { CupCoverage, CupName, CupStatus, ContestType, PlanFeature, ProviderCode, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, FieldOrderBasis, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 import type { SportLeagueListResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import { createCupHandlers } from '../../../packages/core-api/src/modules/cups/handler';
 import {
   CupCrownedError,
-  CupHasUnfinishedContestsError,
   CupNotFoundError,
-  CupNothingCountedError,
   CupSquadNotFoundError,
   type CupService,
 } from '../../../packages/core-api/src/modules/cups/service';
@@ -32,11 +30,20 @@ import { buildSportLeagueHandlers } from '../../../packages/core-api/src/modules
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 
 const boom = new Error('database down');
+const definition = {
+  id: 'pga-season-cup', sportLeagueId: 'pga', key: 'SEASON', coverage: CupCoverage.ALL_SLOTS, nameKind: CupName.SEASON,
+  properName: null, slotDefinitionIds: [], contestTypes: [ContestType.TIERED],
+};
 const cupView = {
-  cup: { id: 'cup-1', leagueId: 'league-1', seasonYear: 2026, sportLeagueId: 'pga', status: CupStatus.OPEN, crownedAt: null },
+  cup: { id: 'cup-1', leagueId: 'league-1', seasonYear: 2026, sportLeagueId: 'pga', cupDefinitionId: definition.id, status: CupStatus.OPEN, crownedAt: null },
+  definition,
   sportLeagueName: 'PGA Tour',
   standings: [],
   contests: [],
+  isShown: true,
+  isOver: false,
+  expectedCrowning: { at: new Date('2026-08-30T23:00:00.000Z'), eventName: 'Tour Championship' },
+  isRecentlyCrowned: false,
 };
 
 describe('cup handlers', () => {
@@ -44,9 +51,8 @@ describe('cup handlers', () => {
     listSeasonCups: jest.fn((..._args: unknown[]) => Promise.resolve([cupView])),
     listSeasonYears: jest.fn((..._args: unknown[]) => Promise.resolve([2026, 2025])),
     getCup: jest.fn((..._args: unknown[]) => Promise.resolve(cupView)),
-    getSquadPoints: jest.fn((..._args: unknown[]) => Promise.resolve({ cup: cupView.cup, sportLeagueName: 'PGA Tour', squad: { id: 's1', name: 'Eagles' }, points: 12, contests: [] })),
+    getSquadPoints: jest.fn((..._args: unknown[]) => Promise.resolve({ cup: cupView.cup, definition, sportLeagueName: 'PGA Tour', squad: { id: 's1', name: 'Eagles' }, points: 12, contests: [] })),
     getProjection: jest.fn((..._args: unknown[]) => Promise.resolve({ cup: cupView.cup, contests: [], standings: [] })),
-    crown: jest.fn((..._args: unknown[]) => Promise.resolve({ ...cupView, cup: { ...cupView.cup, status: CupStatus.CROWNED } })),
   };
   const handlers = createCupHandlers(service as unknown as CupService);
   const cupParams = { id: 'league-1', cupId: 'cup-1' };
@@ -55,52 +61,35 @@ describe('cup handlers', () => {
     const cups = await callHandler(handlers.listCups, stubRequest({ params: { id: 'league-1' }, query: { seasonYear: 2026 } }));
     const seasons = await callHandler(handlers.listCupSeasons, stubRequest({ params: { id: 'league-1' } }));
 
-    expect(cups.body).toMatchObject({ cups: [{ id: 'cup-1', name: '2026 PGA Tour Cup' }] });
+    expect(cups.body).toMatchObject({ cups: [{
+      id: 'cup-1', name: '2026 PGA Tour Season Cup', nameKind: CupName.SEASON, isShown: true,
+      expectedCrowningAt: '2026-08-30T23:00:00.000Z', expectedCrowningEventName: 'Tour Championship',
+    }] });
     expect(service.listSeasonCups).toHaveBeenCalledWith('league-1', 2026);
     expect(seasons.body).toEqual({ seasonYears: [2026, 2025] });
   });
 
-  it('answers a cup, a squad\'s points, a projection and a crowning with each', async () => {
+  it('answers a cup, a squad\'s points by cup id and a projection with each', async () => {
     const cup = await callHandler(handlers.getCup, stubRequest({ params: cupParams }));
-    const points = await callHandler(handlers.getCupSquadPoints, stubRequest({
-      params: { id: 'league-1', squadId: 's1' }, query: { seasonYear: 2026, sportLeagueId: 'pga' },
-    }));
+    const points = await callHandler(handlers.getCupSquadPoints, stubRequest({ params: { ...cupParams, squadId: 's1' } }));
     const projection = await callHandler(handlers.getCupProjection, stubRequest({ params: cupParams }));
-    const crowned = await callHandler(handlers.crownCup, stubRequest({ params: cupParams }));
 
     expect(cup.body).toMatchObject({ cup: { id: 'cup-1' } });
-    expect(service.getSquadPoints).toHaveBeenCalledWith({ leagueId: 'league-1', seasonYear: 2026, sportLeagueId: 'pga' }, 's1');
-    expect(points.body).toMatchObject({ squadPoints: { squadId: 's1', points: 12 } });
+    expect(service.getSquadPoints).toHaveBeenCalledWith('league-1', 'cup-1', 's1');
+    expect(points.body).toMatchObject({ squadPoints: { cupId: 'cup-1', cupName: '2026 PGA Tour Season Cup', squadId: 's1', points: 12 } });
     expect(projection.body).toEqual({ projection: { cupId: 'cup-1', contests: [], standings: [] } });
-    expect(crowned.body).toMatchObject({ cup: { status: CupStatus.CROWNED } });
   });
-
-  const unfinished = new CupHasUnfinishedContestsError('Contests still running', [
-    { id: 'c1', name: 'Masters', status: ContestStatus.ACTIVE } as never,
-  ]);
 
   it.each([
     ['a missing cup with 404', 'getCup', 'getCup', new CupNotFoundError('No cup'), 404],
     ['a missing squad with 404', 'getCupSquadPoints', 'getSquadPoints', new CupSquadNotFoundError('No squad'), 404],
     ['a projection of a crowned cup with 409', 'getCupProjection', 'getProjection', new CupCrownedError('Crowned'), 409],
-    ['crowning a cup with nothing counted with 409', 'crownCup', 'crown', new CupNothingCountedError('Nothing counted'), 409],
   ] as const)('answers %s and the error\'s own code', async (_label, handler, method, error, status) => {
     const failing = createCupHandlers({ [method]: () => Promise.reject(error) } as unknown as CupService);
 
     const reply = await callHandler(failing[handler], stubRequest({ params: { ...cupParams, squadId: 's1' }, query: {} }));
 
     expect(reply).toMatchObject({ statusCode: status, body: { error: { code: error.code } } });
-  });
-
-  it('answers crowning a cup whose contests are still running with 409 and each such contest', async () => {
-    const failing = createCupHandlers({ crown: () => Promise.reject(unfinished) } as unknown as CupService);
-
-    const reply = await callHandler(failing.crownCup, stubRequest({ params: cupParams }));
-
-    expect(reply).toMatchObject({
-      statusCode: 409,
-      body: { error: { code: unfinished.code, details: { contests: [{ contestId: 'c1', name: 'Masters', status: ContestStatus.ACTIVE }] } } },
-    });
   });
 
   it('passes an unexpected cup failure on to the global error handler', async () => {

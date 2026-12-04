@@ -33,30 +33,32 @@ export const EVENT_PAGE_ACTIONS = {
 } as const;
 
 /**
- * Every event page's copy, by its sport's URL segment then its own, as the page's address spells
- * them. A page with no entry falls back to its sport's How to Play line, and an offer with none
+ * Every event page's copy, by its sport's URL segment, its sport league's, then its own, as the
+ * page's address spells them (#2466). A page with no entry falls back to its sport's How to Play line, and an offer with none
  * to its template's own name and description.
  */
-export const EVENT_PAGE_COPY: Readonly<Record<string, Readonly<Record<string, EventPageCopy>>>> = {
+export const EVENT_PAGE_COPY: Readonly<Record<string, Readonly<Record<string, Readonly<Record<string, EventPageCopy>>>>>> = {
   football: {
-    'championship-weekend': {
-      name: 'Championship Weekend',
-      eyebrow: 'NFL conference championships',
-      hook: 'Four teams, two games, one Sunday. Run a pool for your office, family or group chat, and everyone picks before the first kickoff.',
-      picksClose: 'Picks close at the first kickoff',
-      leagueName: 'the NFL',
-      offers: {
-        'nfl-bracket-doubling': {
-          contestTypeName: 'Bracket',
-          line: 'Call the last three games: both conference winners and the champion. Later rounds are worth more.',
-          facts: ['Three picks, done in a minute', 'Runs through the Super Bowl'],
-          opensWhen: 'when the four teams are set',
-        },
-        'nfl-squares': {
-          contestTypeName: 'Squares',
-          line: 'Claim boxes on a 10 by 10 grid for one of the two games. The digits are drawn, and each quarter\'s score picks a winner.',
-          facts: ['You choose the game', 'No football knowledge needed'],
-          opensWhen: 'when the games are scheduled',
+    nfl: {
+      'championship-weekend': {
+        name: 'Championship Weekend',
+        eyebrow: 'NFL conference championships',
+        hook: 'Four teams, two games, one Sunday. Run a pool for your office, family or group chat, and everyone picks before the first kickoff.',
+        picksClose: 'Picks close at the first kickoff',
+        leagueName: 'the NFL',
+        offers: {
+          'nfl-bracket-doubling': {
+            contestTypeName: 'Bracket',
+            line: 'Call the last three games: both conference winners and the champion. Later rounds are worth more.',
+            facts: ['Three picks, done in a minute', 'Runs through the Super Bowl'],
+            opensWhen: 'when the four teams are set',
+          },
+          'nfl-squares': {
+            contestTypeName: 'Squares',
+            line: 'Claim boxes on a 10 by 10 grid for one of the two games. The digits are drawn, and each quarter\'s score picks a winner.',
+            facts: ['You choose the game', 'No football knowledge needed'],
+            opensWhen: 'when the games are scheduled',
+          },
         },
       },
     },
@@ -69,10 +71,15 @@ function nameFromUrlSegment(urlSegment: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+/**
+ * The copy for a page at a sport and page URL segment. The page's segment is unique site-wide
+ * (#2414), so it is found under whichever of the sport's leagues holds it: a `/start` query
+ * names no league.
+ */
 function copyEntryAt(address: Pick<EventPageAddress, 'sportUrlSegment' | 'urlSegment'>): EventPageCopy | undefined {
   if (!Object.hasOwn(EVENT_PAGE_COPY, address.sportUrlSegment)) return undefined;
-  const sportPages = EVENT_PAGE_COPY[address.sportUrlSegment];
-  return Object.hasOwn(sportPages, address.urlSegment) ? sportPages[address.urlSegment] : undefined;
+  return Object.values(EVENT_PAGE_COPY[address.sportUrlSegment])
+    .find((leaguePages) => Object.hasOwn(leaguePages, address.urlSegment))?.[address.urlSegment];
 }
 
 /** What a page at an address is called, before the page itself is read: sign-up's banner. */

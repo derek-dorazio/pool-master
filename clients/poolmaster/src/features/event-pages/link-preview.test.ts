@@ -15,16 +15,17 @@ const INDEX_HTML = `<!doctype html>
 </html>`;
 
 const championshipWeekend = () => {
-  const preview = eventPageLinkPreviews().find((candidate) => candidate.path === '/play/football/championship-weekend');
+  const preview = eventPageLinkPreviews().find((candidate) => candidate.path === '/play/football/nfl/championship-weekend');
   if (!preview) throw new Error('Championship Weekend has no link preview');
   return preview;
 };
 
 describe('Event page link previews', () => {
-  it('gives every event page with copy its own preview, named for its address', () => {
+  it('gives every event page with copy its own preview, named for its address, with its address from before the league was in it for a shell of its own', () => {
     expect(championshipWeekend()).toMatchObject({
       title: 'Championship Weekend',
-      imageFile: 'football-championship-weekend.jpg',
+      sportAddressPath: '/play/football/championship-weekend',
+      imageFile: 'football-nfl-championship-weekend.jpg',
       eyebrow: 'NFL conference championships',
       contestTypes: ['Bracket', 'Squares'],
     });
@@ -42,8 +43,8 @@ describe('Event page link previews', () => {
 
     expect(shell).toContain('<title>Championship Weekend | Primetime Commissioner</title>');
     expect(shell).toContain('<meta property="og:title" content="Championship Weekend" />');
-    expect(shell).toContain('<meta property="og:url" content="https://qa.example.com/play/football/championship-weekend" />');
-    expect(shell).toContain('<meta property="og:image" content="https://qa.example.com/releases/abc/og/football-championship-weekend.jpg" />');
+    expect(shell).toContain('<meta property="og:url" content="https://qa.example.com/play/football/nfl/championship-weekend" />');
+    expect(shell).toContain('<meta property="og:image" content="https://qa.example.com/releases/abc/og/football-nfl-championship-weekend.jpg" />');
     expect(shell).toContain('<meta name="twitter:card" content="summary_large_image" />');
     expect(shell).toContain('src="/releases/abc/assets/index-1.js"');
   });

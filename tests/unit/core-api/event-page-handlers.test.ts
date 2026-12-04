@@ -6,6 +6,7 @@
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { EventPageRepository } from '@poolmaster/shared/db';
+import type { EventPageResponse } from '@poolmaster/shared/dto';
 import { ContestOpening, ContestType, Sport, type EventPage, type EventPageOffer, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import type { ContestOpeningWindow } from '../../../packages/core-api/src/modules/contest-management/contest-opening';
 import { createEventPageHandlers } from '../../../packages/core-api/src/modules/event-pages/handler';
@@ -15,7 +16,7 @@ import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import { etagPlugin } from '../../../packages/core-api/src/plugins/etag-support';
 
 const STAMP = new Date('2026-10-01T00:00:00.000Z');
-const PAGE: EventPage = { id: 'page-cw', sport: Sport.FOOTBALL, sportUrlSegment: 'football', urlSegment: 'championship-weekend', displayOrder: 20, isActive: true, redirectTo: null, sportLeagueId: 'cw', sportLeagueName: 'Championship Weekend', sportLeagueCompetitionSlotId: 'conference-championships' };
+const PAGE: EventPage = { id: 'page-cw', sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend', displayOrder: 20, isActive: true, redirectTo: null, sportLeagueId: 'cw', sportLeagueName: 'Championship Weekend', sportLeagueCompetitionSlotId: 'conference-championships' };
 const OFFER: EventPageOffer = {
   id: 'tiered',
   eventPageId: PAGE.id,
@@ -67,7 +68,8 @@ async function appClosingAt(cutoffs: Array<() => Date>): Promise<{ app: FastifyI
   await app.register(etagPlugin);
   await app.register((scope) => {
     scope.get('/', handlers.listEventPages);
-    scope.get('/:sportUrlSegment/:urlSegment', handlers.getEventPage);
+    scope.get('/:sportUrlSegment/:sportLeagueUrlSegment/:urlSegment', handlers.getEventPage);
+    scope.get('/:sportUrlSegment/:urlSegment', handlers.getEventPageAtSportAddress);
   }, { prefix: '/api/v1/event-pages' });
   await app.ready();
   return { app, computed: () => computed };
@@ -79,7 +81,7 @@ describe('event page routes (#1181)', () => {
   it('lets a page whose offer closes in 10 minutes be kept 5 minutes in the browser and 10 at CloudFront, no longer', async () => {
     const { app } = await appClosingAt([inSeconds(600)]);
 
-    const page = await app.inject({ method: 'GET', url: '/api/v1/event-pages/football/championship-weekend' });
+    const page = await app.inject({ method: 'GET', url: '/api/v1/event-pages/football/nfl/championship-weekend' });
     const list = await app.inject({ method: 'GET', url: '/api/v1/event-pages' });
 
     expect(page.headers['cache-control']).toBe('public, max-age=300, s-maxage=600');
@@ -90,17 +92,26 @@ describe('event page routes (#1181)', () => {
   it('keeps a page whose offers close more than an hour away for the full hour', async () => {
     const { app } = await appClosingAt([inSeconds(7200)]);
 
-    const page = await app.inject({ method: 'GET', url: '/api/v1/event-pages/football/championship-weekend' });
+    const page = await app.inject({ method: 'GET', url: '/api/v1/event-pages/football/nfl/championship-weekend' });
 
     expect(page.headers['cache-control']).toBe(PUBLIC_CACHE_CONTROL);
+    await app.close();
+  });
+
+  it('answers the address from before the league was in it with the page and its own three-part path, to move to', async () => {
+    const { app } = await appClosingAt([inSeconds(7200)]);
+
+    const old = await app.inject({ method: 'GET', url: '/api/v1/event-pages/football/championship-weekend' });
+
+    expect([old.statusCode, old.json<EventPageResponse>().eventPage.path]).toEqual([200, '/play/football/nfl/championship-weekend']);
     await app.close();
   });
 
   it('reads a page afresh, rather than answering from this task\'s copy, once an offer in the copy has closed', async () => {
     const { app, computed } = await appClosingAt([inSeconds(-5), inSeconds(7200)]);
 
-    const page = await app.inject({ method: 'GET', url: '/api/v1/event-pages/football/championship-weekend' });
-    const again = await app.inject({ method: 'GET', url: '/api/v1/event-pages/football/championship-weekend' });
+    const page = await app.inject({ method: 'GET', url: '/api/v1/event-pages/football/nfl/championship-weekend' });
+    const again = await app.inject({ method: 'GET', url: '/api/v1/event-pages/football/nfl/championship-weekend' });
 
     expect(computed()).toBe(2);
     expect(page.headers['cache-control']).toBe(PUBLIC_CACHE_CONTROL);
