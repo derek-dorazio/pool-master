@@ -248,6 +248,7 @@ export type {
   PaymentPayer,
 } from './billing-ports';
 export type { ProviderSettingsRepository } from './provider-ports';
+export type { ProviderRemapRepository, RemapMissingMapping, RemapProviderMapping } from './provider-remap-ports';
 export type {
   ProviderSyncFindingOpenCount,
   ProviderSyncFindingRepository,
