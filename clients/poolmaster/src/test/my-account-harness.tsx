@@ -19,13 +19,15 @@ export function buildCurrentUser(overrides: Partial<AuthSessionUser> = {}): Auth
     username: 'ddorazio',
     firstName: 'Derek',
     lastName: 'Dorazio',
-    isActive: true,
+    status: 'ACTIVE',
     isRootAdmin: false,
     timezone: 'America/New_York',
     locale: 'en-US',
     timeFormat: '12H',
     createdAt: '2026-04-13T12:00:00.000Z',
     ...overrides,
+    // As the API would name the user from the first and last name given.
+    name: overrides.name ?? `${overrides.firstName ?? 'Derek'} ${overrides.lastName ?? 'Dorazio'}`.trim(),
   };
 }
 

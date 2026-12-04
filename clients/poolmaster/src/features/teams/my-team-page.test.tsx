@@ -326,20 +326,27 @@ describe('My team › Past contests', () => {
     squadFinish: { place: index, tied: false, displayPlace: String(index), points: 100 },
   });
 
-  it('shows the latest three contests the team finished with its place, leaving out ones it was not in, and an All link', async () => {
+  it('shows the latest three contests the team entered, with its place where it placed and none for a squares contest, leaving out ones it was not in, and an All link', async () => {
     primeTeam();
     listContestFinishedYearsMock.mockResolvedValue(apiSuccess({ years: [2026] }));
     listContestResultsMock.mockResolvedValue(apiSuccess({
-      contests: [finished(1), buildContestResult({ contestId: 'not-in', name: 'Masters Tiers' }), finished(2), finished(3), finished(4)],
+      contests: [
+        finished(1),
+        buildContestResult({ contestId: 'not-in', name: 'Masters Tiers' }),
+        buildContestResult({ contestId: 'squares', name: 'Big Game Squares', contestType: 'SQUARES', count: 'NOT_IN_CHAMPIONSHIP', winners: [], squadEntered: true }),
+        finished(2),
+        finished(3),
+      ],
     }));
 
     renderTeamRoutes();
 
     const section = within(await screen.findByTestId('my-team-past-contests'));
     expect(await section.findByTestId('my-team-past-contest-past-1')).toHaveAttribute('href', '/league/BIGDAWGS/contests/past-1');
+    expect(section.getByTestId('my-team-past-contest-squares')).toHaveAttribute('href', '/league/BIGDAWGS/contests/squares');
+    expect(section.queryByTestId('my-team-past-contest-squares-trailing')).not.toBeInTheDocument();
     expect(section.getByTestId('my-team-past-contest-past-2-trailing')).toHaveTextContent('2nd');
-    expect(section.getByTestId('my-team-past-contest-past-3')).toBeInTheDocument();
-    expect(section.queryByTestId('my-team-past-contest-past-4')).not.toBeInTheDocument();
+    expect(section.queryByTestId('my-team-past-contest-past-3')).not.toBeInTheDocument();
     expect(section.queryByTestId('my-team-past-contest-not-in')).not.toBeInTheDocument();
     expect(section.getByTestId('my-team-past-contests-all')).toHaveAttribute('href', '/league/BIGDAWGS/team?past=all');
     expect(listContestResultsMock).toHaveBeenCalledWith(expect.objectContaining({
@@ -380,6 +387,52 @@ describe('My team › Past contests', () => {
     expect(listContestResultsMock).toHaveBeenCalledWith(expect.objectContaining({
       query: expect.objectContaining({ year: 2025 }) as unknown,
     }));
+  });
+
+  it('reads another year when one is picked in the full list, dropping the contest it was focused on', async () => {
+    primeTeam();
+    listContestFinishedYearsMock.mockResolvedValue(apiSuccess({ years: [2026, 2025] }));
+    listContestResultsMock.mockImplementation(({ query }: { query: { year: number } }) => apiSuccess({
+      contests: query.year === 2026 ? [finished(1)] : [finished(4)],
+    }));
+
+    renderTeamRoutes('/league/BIGDAWGS/team?past=all&pastYear=2025&focus=past-4');
+
+    const section = within(await screen.findByTestId('my-team-past-contests'));
+    expect(await section.findByTestId('my-team-past-contest-past-4')).toHaveAttribute('data-highlighted', 'true');
+    fireEvent.change(section.getByRole('combobox', { name: 'Season' }), { target: { value: '2026' } });
+
+    expect(await section.findByTestId('my-team-past-contest-past-1')).not.toHaveAttribute('data-highlighted', 'true');
+    expect(section.queryByTestId('my-team-past-contest-past-4')).not.toBeInTheDocument();
+  });
+
+  it('says the past contests could not load, with a retry, when the finished years fail', async () => {
+    primeTeam();
+    listContestFinishedYearsMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
+    listContestFinishedYearsMock.mockResolvedValue(apiSuccess({ years: [] }));
+
+    renderTeamRoutes();
+
+    const error = await screen.findByTestId('my-team-past-contests-error');
+    expect(error).toHaveTextContent("We couldn't load your past contests.");
+    fireEvent.click(within(error).getByRole('button'));
+
+    expect(await screen.findByTestId('my-team-past-contests-none')).toBeInTheDocument();
+  });
+
+  it('names the year whose contests could not load, with a retry', async () => {
+    primeTeam();
+    listContestFinishedYearsMock.mockResolvedValue(apiSuccess({ years: [2026] }));
+    listContestResultsMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
+    listContestResultsMock.mockResolvedValue(apiSuccess({ contests: [finished(1)] }));
+
+    renderTeamRoutes();
+
+    const error = await screen.findByTestId('my-team-past-contests-error');
+    expect(error).toHaveTextContent("We couldn't load the contests finished in 2026.");
+    fireEvent.click(within(error).getByRole('button'));
+
+    expect(await screen.findByTestId('my-team-past-contest-past-1')).toBeInTheDocument();
   });
 
   it('says so in one line, with no All link, before the league has finished a contest', async () => {
@@ -621,20 +674,22 @@ describe('My team › Trophies and past years', () => {
     const mine = { squadId: 'team-1', squadName: 'Casey Crushers', squadIconKey: 'CAPTAIN_SMILE_FIELD' } as const;
     const rival = { squadId: 'team-2', squadName: 'Rival Squad', squadIconKey: 'CAPTAIN_SMILE_FIELD' } as const;
     listPerpetualTrophiesMock.mockResolvedValue(apiSuccess({ trophies: [{
-      trophyId: '11111111-1111-4111-8111-111111111111',
-      name: 'Super Bowl',
+      templateId: '11111111-1111-4111-8111-111111111111',
+      slotDefinitionIds: [],
+      name: 'Super Bowl Squares',
+      templateName: 'Squares',
       sportLeagueName: 'NFL',
       contestType: 'SQUARES',
       plates: [
-        { year: 2025, contestId: 'bowl-2025', winners: [mine, rival] },
-        { year: 2024, contestId: 'bowl-2024', winners: [rival] },
+        { seasonId: 'season-2025', seasonName: '2025', year: 2025, contestIds: ['bowl-2025'], winners: [mine, rival] },
+        { seasonId: 'season-2024', seasonName: '2024', year: 2024, contestIds: ['bowl-2024'], winners: [rival] },
       ],
     }] }));
 
     renderTeamRoutes();
 
-    expect(await screen.findByTestId('squad-history-plate-bowl-2025')).toHaveTextContent('2025 Super Bowl Squares (NFL)');
-    expect(screen.queryByTestId('squad-history-plate-bowl-2024')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('squad-history-plate-11111111-1111-4111-8111-111111111111-season-2025')).toHaveTextContent('2025 Super Bowl Squares (NFL)');
+    expect(screen.queryByTestId('squad-history-plate-11111111-1111-4111-8111-111111111111-season-2024')).not.toBeInTheDocument();
     // A plate is a trophy, so the empty shelf's note gives way to it.
     expect(screen.queryByTestId('squad-history-trophies-none')).not.toBeInTheDocument();
   });

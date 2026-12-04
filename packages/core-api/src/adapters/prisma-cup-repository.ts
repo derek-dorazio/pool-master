@@ -4,7 +4,7 @@
 
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { CupContest, CupContestFinish, CupKey, CupRepository, LeagueCupContest } from '@poolmaster/shared/db';
-import { ContestStatus, CupStatus, type Cup, type CupPointsTable, type CupStanding } from '@poolmaster/shared/domain';
+import { ContestStatus, CupStatus, type Cup, type CupStanding } from '@poolmaster/shared/domain';
 import { COVERED_SLOT_ORDER } from './prisma-contest-repository';
 
 const CUP_SELECT = {
@@ -14,8 +14,7 @@ const CUP_SELECT = {
   sportLeagueId: true,
   status: true,
   crownedAt: true,
-  crownedPointsScale: true,
-  crownedCustomPoints: true,
+  crownedPointsProfileId: true,
   createdAt: true,
 } as const;
 
@@ -29,7 +28,7 @@ function toCup(row: CupRow): Cup {
     sportLeagueId: row.sportLeagueId,
     status: row.status,
     crownedAt: row.crownedAt,
-    crownedPointsTable: row.crownedPointsScale === null ? null : { scale: row.crownedPointsScale, customPoints: row.crownedCustomPoints },
+    crownedPointsProfileId: row.crownedPointsProfileId,
     createdAt: row.createdAt,
   };
 }
@@ -39,7 +38,6 @@ const CUP_CONTEST_SELECT = {
   name: true,
   status: true,
   contestType: true,
-  cupWeight: true,
   endsAt: true,
   sportLeagueSeason: { select: { championshipYear: true, sportLeagueId: true } },
   // The first covered slot's event: when the contest starts in its cup's list.
@@ -65,7 +63,6 @@ function toCupContests(rows: readonly CupContestRow[]): LeagueCupContest[] {
           name: row.name,
           status: row.status,
           contestType: row.contestType,
-          cupWeight: row.cupWeight,
           firstEventStartsAt: firstEvent.startDate,
           completedAt: row.status === ContestStatus.COMPLETED ? row.endsAt : null,
         },
@@ -163,7 +160,7 @@ export class PrismaCupRepository implements CupRepository {
     }
     const rows = await this.prisma.contestSquadFinish.findMany({
       where: { contestId: { in: [...contestIds] } },
-      select: { contestId: true, squadId: true, place: true, tiedCount: true, rankedEntryCount: true, weight: true, createdAt: true },
+      select: { contestId: true, squadId: true, place: true, tiedCount: true, rankedEntryCount: true, createdAt: true },
     });
     return rows.map(({ createdAt, ...row }) => ({ ...row, recordedAt: createdAt }));
   }
@@ -191,7 +188,7 @@ export class PrismaCupRepository implements CupRepository {
 
   async crown(
     cupId: string,
-    crowning: { crownedAt: Date; pointsTable: CupPointsTable; standings: readonly CupStanding[] },
+    crowning: { crownedAt: Date; pointsProfileId: string; standings: readonly CupStanding[] },
   ): Promise<Cup | null> {
     return this.prisma.$transaction(async (tx) => {
       // Guarded on OPEN, so of two crownings racing only one writes.
@@ -200,8 +197,7 @@ export class PrismaCupRepository implements CupRepository {
         data: {
           status: CupStatus.CROWNED,
           crownedAt: crowning.crownedAt,
-          crownedPointsScale: crowning.pointsTable.scale,
-          crownedCustomPoints: [...crowning.pointsTable.customPoints],
+          crownedPointsProfileId: crowning.pointsProfileId,
         },
       });
       if (count === 0) {

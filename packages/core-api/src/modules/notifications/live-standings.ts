@@ -44,9 +44,9 @@ import type {
 } from '@poolmaster/shared/db';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import {
+  formatPersonName,
   isRosterContestType,
   ContestStatus,
-  LeagueRole,
   PickOutcome,
   PARTICIPANT_SCORING_DEFINITIONS,
   ContestType,
@@ -69,7 +69,6 @@ import {
   buildContestUrl,
   buildEmailEventHeader,
   buildContestEntryUrl,
-  formatUserName,
   type ContestStandingsEmailData,
   type EmailService,
   type StandingsCutNews,
@@ -85,7 +84,7 @@ import { scoredRoundsOf } from '../scoring-families/stroke-play/scored-rounds';
 import { lastFinishedMatchRound } from '../scoring-families/head-to-head/finished-rounds';
 import { lastFinishedRound } from '../scoring-families/stroke-play/finished-rounds';
 import { holesPerRound } from '../scoring-families/stroke-play/unplayed-rounds';
-import { activeLeagueMembersWithRoles, type LeagueMemberDeps } from './league-members';
+import { activeLeagueMembersWithRoles, commissionersAndEntrants, type LeagueMemberDeps } from './league-members';
 import { errorMessage } from '../../core/error-message';
 
 /** How late a standings email may still go after its time, as for entry reminders. */
@@ -567,7 +566,7 @@ export class LiveStandings implements DueNotifications {
           league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
           refs: { contestId: contest.id },
           data: {
-            userName: formatUserName(user),
+            userName: formatPersonName(user),
             leagueName: league.name,
             contestName: contest.name,
             event,
@@ -606,8 +605,7 @@ export class LiveStandings implements DueNotifications {
     for (const owner of owners) {
       squadsByOwner.set(owner.userId, (squadsByOwner.get(owner.userId) ?? new Set<string>()).add(owner.squadId));
     }
-    return members
-      .filter(({ user, role }) => role === LeagueRole.COMMISSIONER || squadsByOwner.has(user.id))
+    return commissionersAndEntrants(members, squadsByOwner)
       .map(({ user }) => ({ user, squadIds: squadsByOwner.get(user.id) ?? new Set<string>() }));
   }
 }

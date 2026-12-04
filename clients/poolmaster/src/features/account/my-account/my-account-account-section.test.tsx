@@ -23,7 +23,7 @@ describe('My account › Account', () => {
   });
 
   it('inactivates the account after the member confirms, and marks the page Inactive without a reload', async () => {
-    const inactive = buildCurrentUser({ isActive: false });
+    const inactive = buildCurrentUser({ status: 'INACTIVE' });
     primeMyAccountThenRefetches(inactive);
     mockApi.disableUser.mockResolvedValue({ data: { user: inactive } });
 
@@ -37,12 +37,12 @@ describe('My account › Account', () => {
     expect(await screen.findByText('Account inactivated')).toBeVisible();
     expect(await screen.findByTestId('my-account-inactive-status')).toBeVisible();
     expect(screen.getByTestId('my-account-lifecycle')).toHaveTextContent('Show me in my leagues');
-    expect(queryClient.getQueryData<AuthSessionUser>(AUTH_ME_QUERY_KEY)).toMatchObject({ isActive: false });
+    expect(queryClient.getQueryData<AuthSessionUser>(AUTH_ME_QUERY_KEY)).toMatchObject({ status: 'INACTIVE' });
   });
 
   it('reactivates an inactive account after the member confirms', async () => {
     const active = buildCurrentUser();
-    primeMyAccountThenRefetches(active, { isActive: false });
+    primeMyAccountThenRefetches(active, { status: 'INACTIVE' });
     mockApi.enableUser.mockResolvedValue({ data: { user: active } });
 
     renderMyAccount();
@@ -72,7 +72,7 @@ describe('My account › Account', () => {
   });
 
   it('shows the server reason and keeps the account inactive when reactivating fails, and starts clean next time', async () => {
-    primeMyAccount({ isActive: false });
+    primeMyAccount({ status: 'INACTIVE' });
     mockApi.enableUser.mockResolvedValue({
       error: { error: { code: 'INTERNAL_ERROR', message: 'The account could not be reactivated.' } },
     });
@@ -92,7 +92,7 @@ describe('My account › Account', () => {
   });
 
   it('deletes an inactive account with its own email, then signs out, returns home and toasts', async () => {
-    primeMyAccount({ isActive: false });
+    primeMyAccount({ status: 'INACTIVE' });
     mockApi.deleteUser.mockResolvedValue({ data: { success: true } });
     mockApi.logoutUser.mockResolvedValue({ data: { success: true } });
 
@@ -112,7 +112,7 @@ describe('My account › Account', () => {
   });
 
   it('keeps the delete dialog open with the reason when league data still blocks the delete', async () => {
-    primeMyAccount({ isActive: false });
+    primeMyAccount({ status: 'INACTIVE' });
     mockApi.deleteUser.mockResolvedValue({
       error: { error: { code: 'ACCOUNT_DELETE_DEPENDENCIES_EXIST', message: 'Account still owns or belongs to league-scoped data.' } },
     });
@@ -131,7 +131,7 @@ describe('My account › Account', () => {
     ['Cancel', (dialog: HTMLElement) => fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))],
     ['Escape', (dialog: HTMLElement) => fireEvent.keyDown(dialog, { key: 'Escape' })],
   ])('closes the delete dialog on %s and starts over with an empty confirmation next time', async (_how, close) => {
-    primeMyAccount({ isActive: false });
+    primeMyAccount({ status: 'INACTIVE' });
 
     renderMyAccount();
 

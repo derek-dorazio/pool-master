@@ -1,5 +1,5 @@
 /**
- * Squares (#711, plans/super-bowl-squares.md): a 10x10 grid on one game. The scoring rules
+ * Squares (#711, docs/DOMAIN-OPERATIONS.md *Squares*): a 10x10 grid on one Game. The scoring rules
  * (`squaresScoringMoments`, `squaresWinners`), claiming and clearing boxes, drawing the digits and
  * settling the contest with its game, against the stateful in-memory world, so the tests assert
  * stored boxes, entry statuses, frozen winners and standings rather than calls.
@@ -16,9 +16,15 @@ import {
   MatchStatus,
   ContestType,
   Sport,
+  HomeAway,
+  PeriodKind,
+  hasEverySquaresScoringMoment,
+  squaresLiveBox,
+  squaresScoreLines,
   squaresScoringMoments,
   squaresWinners,
   type ContestEntry,
+  type SportEventRoundMatchGame,
   type SportEventRoundMatch,
   entrySlotIdsOf,
 } from '@poolmaster/shared/domain';
@@ -30,7 +36,7 @@ import { inMemoryBackgroundJobs, TEST_JOB_START, testCurrentJobStart } from '../
 import type { ChampionshipService } from '../../../packages/core-api/src/modules/championship/service';
 import { SquaresService, type SquaresActor } from '../../../packages/core-api/src/modules/selections/squares-service';
 import { SquaresAutoDrawScheduler } from '../../../packages/core-api/src/modules/selections/squares-auto-draw-scheduler';
-import { homeAwayOf, legacyMatch, withHomeAway, type HomeAwayFields, squaresGameOf } from '../../support/match-sides';
+import { homeAwayOf, withHomeAway, type HomeAwayFields, squaresGameOf } from '../../support/match-sides';
 import { expectDefined } from '../../support/expect-defined';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { InMemoryGamePicks } from '../../support/in-memory-game-picks';
@@ -112,18 +118,21 @@ function setup(options: { status?: ContestStatus; maxSquaresPerEntry?: number } 
   };
   const service = new SquaresService(serviceDeps);
   const deps = world.contestServiceDeps({ matches: games.matchRepo(), participants: games.participantRepo(), eventParticipants: games.fieldService() });
-  const settlement = new ContestSettlementService({ domainEvents: testDomainEvents(), ...deps, contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: squares.repo(), championship: { recordContestFinishes: async () => 0 } });
+  const settlement = new ContestSettlementService({ domainEvents: testDomainEvents(), ...deps, matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: squares.repo(), championship: { recordContestFinishes: async () => 0 } });
 
   const actor = (name: string, isRootAdmin = false): SquaresActor => ({ userId: expectDefined(users.get(name)), isRootAdmin });
+  /** Changes the match and its Game 1, the Game the contest is played on: a kickoff moved moves the Game's too. */
   const updateGame = (changes: HomeAwayFields & Partial<SportEventRoundMatch>) => {
-    games.putMatches([withHomeAway(expectDefined(games.matches.get(game.id)), changes)]);
+    const changed = withHomeAway(expectDefined(games.matches.get(game.id)), changes);
+    const { scheduledDate } = changes;
+    games.putMatches([scheduledDate === undefined ? changed : { ...changed, games: changed.games.map((each) => (each.gameNumber === 1 ? { ...each, scheduledDate } : each)) }]);
   };
   /** Draws digits in order, as if the shuffle had left them unmoved, so a score's last digits name its box. */
   const drawInOrder = () => {
     squares.draws.set(contest.id, { contestId: contest.id, seed: 'seed', rowDigits: IN_ORDER, columnDigits: IN_ORDER, drawnByUserId: null, drawnAt: T0 });
   };
   return {
-    world, games, squares, contest, superBowl, game, alice, bob, service, serviceDeps, deps, settlement, actor, updateGame, drawInOrder, receipts, repos,
+    world, games, squares, contest, superBowl, game, gameId: squaresGameOf(game.id).sportEventRoundMatchGameId, alice, bob, service, serviceDeps, deps, settlement, actor, updateGame, drawInOrder, receipts, repos,
     setNow: (when: Date) => { now = when; },
     contestStatus: () => expectDefined(world.contests.get(contest.id)).status,
     entryStatus: (entry: ContestEntry) => expectDefined(world.entries.get(entry.id)).slots[0]?.status,
@@ -136,43 +145,116 @@ async function expectRefused(promise: Promise<unknown>, code: string, statusCode
   expect(error).toMatchObject({ code, statusCode });
 }
 
-/** A game with its home and away scores and its quarters' running scores on Game 1 (#2046). */
-function scoredGame(overrides: HomeAwayFields & Partial<SportEventRoundMatch>): SportEventRoundMatch {
-  return legacyMatch({ id: 'game', status: MatchStatus.IN_PROGRESS, ...overrides });
-}
-
+/** A quarter's running score on a test match's Game 1, home (side 2) and away (side 1), as the legacy match builder takes it. */
 const period = (periodNumber: number, homeScore: number, awayScore: number) => ({ periodNumber, homeScore, awayScore });
 
+/** Side 1's and side 2's own points in one period. */
+type PeriodPoints = readonly [number, number];
+
+/**
+ * One Game built from each side's own points per period (#2046): regulation periods first, then
+ * overtime, its score the sum, as a feed writes it. Side 1 runs down the rows, side 2 across.
+ */
+function gameOf(options: { status?: MatchStatus; periods: readonly PeriodPoints[]; overtime?: readonly PeriodPoints[]; neutral?: boolean; of?: SportEventRoundMatch; gameNumber?: number }): SportEventRoundMatchGame {
+  const { status = MatchStatus.IN_PROGRESS, periods, overtime = [], neutral = false, of, gameNumber = 3 } = options;
+  const sideOf = (index: 0 | 1) => {
+    const periodScores = [
+      ...periods.map((points, at) => ({ kind: PeriodKind.REGULAR, periodNumber: at + 1, score: points[index] })),
+      ...overtime.map((points, at) => ({ kind: PeriodKind.OVERTIME, periodNumber: at + 1, score: points[index] })),
+    ];
+    const started = periodScores.length > 0 || status === MatchStatus.COMPLETED;
+    return {
+      sportEventRoundMatchSideId: `side-${String(index + 1)}`, sideNumber: index + 1,
+      score: started ? periodScores.reduce((total, period) => total + period.score, 0) : null,
+      homeAway: neutral ? HomeAway.NONE : index === 0 ? HomeAway.AWAY : HomeAway.HOME,
+      position: null, startPosition: null, scoreToPar: null, periodsCompleted: null, status: null, periodScores,
+    };
+  };
+  return {
+    id: of === undefined ? 'game-3' : squaresGameOf(of.id, gameNumber).sportEventRoundMatchGameId,
+    sportEventId: of?.sportEventId ?? 'event', sportEventRoundMatchId: of?.id ?? 'series', sportEventSlotId: 'event-slot', gameNumber, scheduledDate: KICKOFF,
+    isNeutralSite: neutral, status, completedAt: status === MatchStatus.COMPLETED ? KICKOFF : null, movedToGameId: null, lastProviderNotificationAt: null,
+    createdAt: T0, updatedAt: T0, sideResults: [sideOf(0), sideOf(1)],
+  };
+}
+
+const moment = (periodNumber: number, row: number, column: number, isFinal = false) => ({ periodNumber, isFinal, row, column });
+
 describe('squaresScoringMoments', () => {
-  it('takes the first three quarters as entered, and no final while the game is still being played', () => {
-    const moments = squaresScoringMoments(scoredGame({ periodScores: [period(2, 10, 7), period(1, 3, 0), period(3, 17, 14)] }), 4);
-    expect(moments).toEqual([period(1, 3, 0), period(2, 10, 7), period(3, 17, 14)]);
+  it('takes each period\'s running score before the last by side number, and no final while the Game is still being played', () => {
+    const moments = squaresScoringMoments(gameOf({ periods: [[0, 3], [7, 7], [7, 7]] }), 4);
+    expect(moments).toEqual([moment(1, 0, 3), moment(2, 7, 10), moment(3, 14, 17)]);
   });
 
-  it('scores the last moment on the final score, overtime included, not on the fourth quarter\'s entered score', () => {
-    const moments = squaresScoringMoments(scoredGame({
-      status: MatchStatus.COMPLETED,
-      homeScore: 31,
-      awayScore: 28,
-      periodScores: [period(1, 7, 7), period(2, 14, 14), period(3, 21, 21), period(4, 28, 28)],
-    }), 4);
-    expect(moments.map((moment) => moment.periodNumber)).toEqual([1, 2, 3, 4]);
-    expect(moments.at(-1)).toEqual(period(4, 31, 28));
+  it('scores the last moment on the final score with overtime counted in it, marks only that moment final, and writes no moment for the fourth period\'s end', () => {
+    const moments = squaresScoringMoments(gameOf({ status: MatchStatus.COMPLETED, periods: [[7, 7], [7, 7], [7, 7], [7, 7]], overtime: [[0, 3]] }), 4);
+    expect(moments).toEqual([moment(1, 7, 7), moment(2, 14, 14), moment(3, 21, 21), moment(4, 28, 31, true)]);
+    expect(moments.filter((each) => each.isFinal)).toHaveLength(1);
+  });
+
+  it('reads rows as side 1 and columns as side 2 on a neutral-site Game, where neither side is home', () => {
+    const [first] = squaresScoringMoments(gameOf({ neutral: true, periods: [[10, 3]] }), 4);
+    expect(first).toEqual(moment(1, 10, 3));
+  });
+});
+
+describe('hasEverySquaresScoringMoment', () => {
+  it('waits for every period end before the last and the final', () => {
+    expect(hasEverySquaresScoringMoment([moment(1, 0, 0), moment(2, 0, 0), moment(4, 0, 0, true)], 4)).toBe(false);
+    expect(hasEverySquaresScoringMoment([moment(1, 0, 0), moment(2, 0, 0), moment(3, 0, 0)], 4)).toBe(false);
+    expect(hasEverySquaresScoringMoment([moment(1, 0, 0), moment(2, 0, 0), moment(3, 0, 0), moment(4, 0, 0, true)], 4)).toBe(true);
   });
 });
 
 describe('squaresWinners', () => {
   const draw = { rowDigits: [5, 0, 1, 2, 3, 4, 6, 7, 8, 9], columnDigits: [9, 8, 7, 6, 5, 4, 3, 2, 1, 0] };
 
-  it('finds the box whose row holds the away score\'s last digit and whose column holds the home score\'s', () => {
-    // Home 17, away 10: the column with 7 is position 2, the row with 0 is position 1.
-    const [winner] = squaresWinners(draw, [period(1, 17, 10)], [{ rowIndex: 1, columnIndex: 2, contestEntryId: 'entry-a' }]);
-    expect(winner).toMatchObject({ rowIndex: 1, columnIndex: 2, contestEntryId: 'entry-a' });
+  it('finds the box whose row holds side 1\'s last digit and whose column holds side 2\'s, keeping the moment', () => {
+    // Side 1 has 10, side 2 has 17: the row with 0 is position 1, the column with 7 is position 2.
+    const [winner] = squaresWinners(draw, [moment(4, 10, 17, true)], [{ rowIndex: 1, columnIndex: 2, contestEntryId: 'entry-a' }]);
+    expect(winner).toEqual({ periodNumber: 4, isFinal: true, rowIndex: 1, columnIndex: 2, contestEntryId: 'entry-a' });
   });
 
   it('names no winner for a moment whose box nobody claimed', () => {
-    const [winner] = squaresWinners(draw, [period(1, 3, 0)], [{ rowIndex: 0, columnIndex: 0, contestEntryId: 'entry-a' }]);
+    const [winner] = squaresWinners(draw, [moment(1, 0, 3)], [{ rowIndex: 0, columnIndex: 0, contestEntryId: 'entry-a' }]);
     expect(winner).toMatchObject({ rowIndex: 1, columnIndex: 6, contestEntryId: null });
+  });
+});
+
+describe('squaresScoreLines', () => {
+  it('gives each side\'s points per period and its total for a live Game, the period being played counting from the score now', () => {
+    const game = gameOf({ periods: [[7, 3], [0, 7]] });
+    // Into the third quarter: the score now is the score at the second's end, so the third has none yet.
+    expect(squaresScoreLines(game, 4)).toEqual({
+      row: { periods: [7, 0, 0, null], total: 7 },
+      column: { periods: [3, 7, 0, null], total: 10 },
+      livePeriodNumber: 3,
+    });
+  });
+
+  it('runs a completed Game\'s last period to its final score, overtime included, and has no live period', () => {
+    const game = gameOf({ status: MatchStatus.COMPLETED, periods: [[7, 7], [7, 7], [7, 7], [7, 7]], overtime: [[0, 3]] });
+    const lines = squaresScoreLines(game, 4);
+    expect(lines.row).toEqual({ periods: [7, 7, 7, 7], total: 28 });
+    expect(lines.column).toEqual({ periods: [7, 7, 7, 10], total: 31 });
+    expect(lines.livePeriodNumber).toBeNull();
+  });
+
+  it('leaves every period and total empty before kickoff', () => {
+    expect(squaresScoreLines(gameOf({ status: MatchStatus.SCHEDULED, periods: [] }), 4)).toEqual({
+      row: { periods: [null, null, null, null], total: null },
+      column: { periods: [null, null, null, null], total: null },
+      livePeriodNumber: null,
+    });
+  });
+});
+
+describe('squaresLiveBox', () => {
+  it('places the period being played at the box of the score now once the digits are drawn, and nowhere before', () => {
+    const lines = squaresScoreLines(gameOf({ periods: [[7, 3], [6, 0]] }), 4);
+    const draw = { rowDigits: IN_ORDER, columnDigits: IN_ORDER };
+    expect(squaresLiveBox(draw, lines)).toEqual({ periodNumber: 3, rowIndex: 3, columnIndex: 3 });
+    expect(squaresLiveBox(null, lines)).toBeNull();
   });
 });
 
@@ -284,17 +366,18 @@ describe('SquaresService claiming boxes', () => {
 });
 
 describe('SquaresService reading the board', () => {
-  it('reads the grid\'s one game by id and only its two teams\' field rows, naming the teams, however many games the event has', async () => {
+  it('reads the grid\'s one Game by its id and only its two teams\' field rows, naming the teams, however many games the event has', async () => {
     const context = setup();
     context.games.addGame(context.superBowl.id, 2, KICKOFF);
-    const gameReads = jest.spyOn(context.repos.matches, 'findById');
+    const gameReads = jest.spyOn(context.repos.matches, 'findByGameId');
     const fieldReads = jest.spyOn(context.repos.field, 'findByIds');
     const board = await context.service.getBoard(context.contest.id, context.actor('Alice'));
 
-    expect(board.game.id).toBe(context.game.id);
+    expect(board.match.id).toBe(context.game.id);
+    expect(board.game.id).toBe(context.gameId);
     // Side 1, the away team, runs down the side; side 2, the home team, across the top.
     expect([board.rowTeamName, board.columnTeamName]).toEqual(['Away 1', 'Home 1']);
-    expect(gameReads.mock.calls).toEqual([[context.game.id]]);
+    expect(gameReads.mock.calls).toEqual([[context.gameId]]);
     const teams = homeAwayOf(context.game);
     // Its two sides' field rows, side 1 (away) first.
     expect(fieldReads.mock.calls).toEqual([[[teams.awaySportEventParticipantId, teams.homeSportEventParticipantId]]]);
@@ -691,7 +774,7 @@ describe('SquaresAutoDrawScheduler', () => {
     context.world.contests.set(draft.id, { ...draft, status: ContestStatus.DRAFT });
     const underWay = addSquaresContest(context, later(KICKOFF, 5), 4);
     const underWayGame = expectDefined([...context.games.matches.values()].find((game) => game.matchNumber === 4));
-    context.games.putMatches([{ ...underWayGame, status: MatchStatus.IN_PROGRESS }]);
+    context.games.putMatches([withHomeAway(underWayGame, { status: MatchStatus.IN_PROGRESS })]);
 
     await expect(context.repos.squares.findDueForAutoDraw(new Date(KICKOFF.getTime() - 1))).resolves.toEqual([underWay.id]);
     const full = addSquaresContest(context, later(KICKOFF, 24), 5);
@@ -699,6 +782,72 @@ describe('SquaresAutoDrawScheduler', () => {
     await expect(context.repos.squares.findDueForAutoDraw(new Date(KICKOFF.getTime() - 1))).resolves.toEqual([underWay.id, full.id]);
     for (let cell = 0; cell < 100; cell += 1) context.squares.boxes.delete(`${full.id}:${Math.floor(cell / 10)}:${cell % 10}`);
     await expect(context.repos.squares.findDueForAutoDraw(KICKOFF)).resolves.toEqual([context.contest.id, underWay.id]);
+  });
+});
+
+describe('The board and settlement read the contest\'s chosen Game by its id, never its match\'s first Game', () => {
+  /**
+   * No seeded slot takes squares on a series (a database check holds squares to single-game
+   * slots), so no wrong result is reachable on real data; the positional read is what is under
+   * test. The test match is made one of several Games: Game 1 won 21-14 by side 1, Game 2 still to play, and
+   * Game 3, the contest's, under way or over with quarters of its own. The contest is moved to
+   * Game 3; a second pool plays Game 4, still to come.
+   */
+  function onGameThree(gameThree: { status: MatchStatus; periods: readonly PeriodPoints[] }) {
+    const context = setup({ status: ContestStatus.ACTIVE });
+    const match = expectDefined(context.games.matches.get(context.game.id));
+    const series: SportEventRoundMatch = {
+      ...match,
+      slot: { ...match.slot, seriesGames: 7 },
+      games: [
+        gameOf({ of: match, gameNumber: 1, status: MatchStatus.COMPLETED, periods: [[7, 0], [7, 7], [0, 7], [7, 0]] }),
+        gameOf({ of: match, gameNumber: 2, status: MatchStatus.SCHEDULED, periods: [] }),
+        gameOf({ of: match, gameNumber: 3, ...gameThree }),
+        gameOf({ of: match, gameNumber: 4, status: MatchStatus.SCHEDULED, periods: [] }),
+      ],
+    };
+    context.games.putMatches([series]);
+    context.world.contests.set(context.contest.id, { ...context.contest, status: ContestStatus.ACTIVE, squaresGame: squaresGameOf(match.id, 3) });
+    const gameFour = context.world.addContest(context.world.addLeague().id, {
+      name: 'Game 4 squares', status: ContestStatus.ACTIVE, contestType: ContestType.SQUARES, sportEventIds: [context.superBowl.id], squaresGame: squaresGameOf(match.id, 4),
+    });
+    context.world.addConfiguration(gameFour.id, { configJson: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 } });
+    context.drawInOrder();
+    // Alice holds Game 3's boxes; Bob holds Game 1's.
+    for (const [row, column] of [[3, 0], [3, 3], [6, 3], [9, 3]] as const) context.squares.addBox(context.contest.id, context.alice.id, row, column);
+    for (const [row, column] of [[7, 0], [4, 7], [1, 4]] as const) context.squares.addBox(context.contest.id, context.bob.id, row, column);
+    return { ...context, gameThreeId: squaresGameOf(match.id, 3).sportEventRoundMatchGameId, gameFour };
+  }
+  const gameThreeQuarters: readonly PeriodPoints[] = [[3, 0], [0, 3], [3, 0], [3, 0]];
+
+  it('scores Game 3\'s own quarters on the board, not Game 1\'s', async () => {
+    const context = onGameThree({ status: MatchStatus.IN_PROGRESS, periods: gameThreeQuarters.slice(0, 3) });
+    const board = await context.service.getBoard(context.contest.id, context.actor('Alice'));
+
+    expect(board.game.id).toBe(context.gameThreeId);
+    expect(board.winners.map(({ periodNumber, rowIndex, columnIndex, entryName }) => [periodNumber, rowIndex, columnIndex, entryName])).toEqual([
+      [1, 3, 0, 'Alice'], [2, 3, 3, 'Alice'], [3, 6, 3, 'Alice'],
+    ]);
+    expect(board.scoreLines).toEqual({ row: { periods: [3, 0, 3, 0], total: 6 }, column: { periods: [0, 3, 0, 0], total: 3 }, livePeriodNumber: 4 });
+  });
+
+  it('settles with Game 3 once it is over, while the series plays on, and leaves the pool on Game 4 open', async () => {
+    const context = onGameThree({ status: MatchStatus.COMPLETED, periods: gameThreeQuarters });
+
+    await expect(context.settlement.settleFinishedGame(context.superBowl.id, context.gameThreeId, { completedAt: later(KICKOFF, 4) })).resolves.toBe(1);
+
+    expect(context.squares.winners.get(context.contest.id)?.map(({ periodNumber, isFinal, rowIndex, columnIndex, contestEntryId }) => [periodNumber, isFinal, rowIndex, columnIndex, contestEntryId])).toEqual([
+      [1, false, 3, 0, context.alice.id], [2, false, 3, 3, context.alice.id], [3, false, 6, 3, context.alice.id], [4, true, 9, 3, context.alice.id],
+    ]);
+    expect(context.contestStatus()).toBe(ContestStatus.COMPLETED);
+    expect(expectDefined(context.world.contests.get(context.gameFour.id)).status).toBe(ContestStatus.ACTIVE);
+  });
+
+  it('settles nothing for a Game not yet decided', async () => {
+    const context = onGameThree({ status: MatchStatus.IN_PROGRESS, periods: gameThreeQuarters.slice(0, 3) });
+
+    await expect(context.settlement.settleFinishedGame(context.superBowl.id, context.gameThreeId, { completedAt: later(KICKOFF, 4) })).resolves.toBe(0);
+    expect(context.contestStatus()).toBe(ContestStatus.ACTIVE);
   });
 });
 
@@ -719,7 +868,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     // The final's box is row 0 (away 20), column 7 (home 27): Alice's.
     const completedAt = later(KICKOFF, 4);
 
-    await expect(context.settlement.settleFinishedGame(context.superBowl.id, context.game.id, { completedAt })).resolves.toBe(1);
+    await expect(context.settlement.settleFinishedGame(context.superBowl.id, context.gameId, { completedAt })).resolves.toBe(1);
 
     expect(context.contestStatus()).toBe(ContestStatus.COMPLETED);
     const frozen = context.squares.winners.get(context.contest.id) ?? [];
@@ -737,7 +886,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     context.updateGame({ status: MatchStatus.COMPLETED, homeScore: 27, awayScore: 20, periodScores: [period(1, 7, 0), period(2, 14, 3), period(3, 21, 13), period(4, 24, 20)] });
     context.world.contests.set(context.contest.id, { ...expectDefined(context.world.contests.get(context.contest.id)), coveredSlots: [] });
 
-    await expect(context.settlement.settleFinishedGame(context.superBowl.id, context.game.id, { completedAt: later(KICKOFF, 4) }))
+    await expect(context.settlement.settleFinishedGame(context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) }))
       .rejects.toThrow('has no one entry slot to keep its settled standings on');
     expect(context.contestStatus()).toBe(ContestStatus.ACTIVE);
   });
@@ -752,7 +901,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
       periodScores: [period(1, 7, 0), period(2, 14, 3), period(3, 21, 13), period(4, 24, 20)],
     });
     const matches = context.games.matchRepo();
-    const gameReads = jest.spyOn(matches, 'findBySportEvents');
+    const gameReads = jest.spyOn(matches, 'findByGameId');
     const standings = context.world.standingRepo();
     const standingReads = jest.spyOn(standings, 'findByContest');
     const recordContestFinishes = jest.fn<ChampionshipService['recordContestFinishes']>(async () => 0);
@@ -770,7 +919,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     });
     const completedAt = later(KICKOFF, 4);
 
-    await settlement.settleFinishedGame(context.superBowl.id, context.game.id, { completedAt });
+    await settlement.settleFinishedGame(context.superBowl.id, context.gameId, { completedAt });
 
     expect(gameReads).toHaveBeenCalledTimes(1);
     expect(standingReads).toHaveBeenCalledTimes(1);
@@ -819,7 +968,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
       championship: { recordContestFinishes },
       domainEvents: testDomainEvents(),
     });
-    await settlement.settleFinishedGame(context.superBowl.id, context.game.id, { completedAt: later(KICKOFF, 4) });
+    await settlement.settleFinishedGame(context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) });
     expect(context.contestStatus()).toBe(ContestStatus.COMPLETED);
 
     // The final was 24-13, not 27-20: Bob's box (home 4, away 3) now holds it as well as the second quarter's.
@@ -844,9 +993,22 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     expect(context.contestStatus()).toBe(ContestStatus.ACTIVE);
     expect(context.squares.winners.has(context.contest.id)).toBe(false);
 
-    // A contest that covers no slot played has no game to settle again on.
-    context.world.contests.set(context.contest.id, { ...expectDefined(context.world.contests.get(context.contest.id)), coveredSlots: [] });
+    // A contest that names no Game has no game to settle again on.
+    context.world.contests.set(context.contest.id, { ...expectDefined(context.world.contests.get(context.contest.id)), squaresGame: undefined });
     await expect(context.settlement.resettleContest(context.contest.id, { seasonSlotId: 'any-slot', settleAt: later(KICKOFF, 30) })).resolves.toMatchObject({ slotsSettled: 0 });
+  });
+
+  it('settles a squares contest again on nothing when its decided Game\'s event can no longer be read (18.B)', async () => {
+    const context = setup({ status: ContestStatus.ACTIVE });
+    context.squares.addBox(context.contest.id, context.alice.id, 0, 7);
+    context.drawInOrder();
+    context.updateGame({ status: MatchStatus.COMPLETED, homeScore: 27, awayScore: 20, periodScores: [period(1, 7, 0), period(2, 14, 3), period(3, 21, 13), period(4, 27, 20)] });
+    const sportEvents = context.world.sportEventRepo();
+    jest.spyOn(sportEvents, 'findById').mockResolvedValue(null);
+    const settlement = new ContestSettlementService({ domainEvents: testDomainEvents(), ...context.deps, matches: context.games.matchRepo(), contests: context.world.contestRepo(), sportEvents, squares: context.squares.repo(), championship: { recordContestFinishes: async () => 0 } });
+
+    await expect(settlement.resettleContest(context.contest.id, { seasonSlotId: 'any-slot', settleAt: later(KICKOFF, 30) })).resolves.toMatchObject({ slotsSettled: 0, standingsUpserted: 0 });
+    expect(context.squares.winners.has(context.contest.id)).toBe(false);
   });
 
   it('waits for every quarter\'s score when the result goes in first, then settles with all four winners once the last quarter is entered', async () => {
@@ -856,18 +1018,37 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     context.drawInOrder();
     context.updateGame({ status: MatchStatus.COMPLETED, homeScore: 27, awayScore: 20, periodScores: [period(1, 7, 0), period(2, 14, 3)] });
 
-    await expect(context.settlement.settleFinishedGame(context.superBowl.id, context.game.id, { completedAt: later(KICKOFF, 4) })).resolves.toBe(0);
+    await expect(context.settlement.settleFinishedGame(context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) })).resolves.toBe(0);
     expect(context.contestStatus()).toBe(ContestStatus.ACTIVE);
     expect(context.squares.winners.has(context.contest.id)).toBe(false);
 
     context.updateGame({ periodScores: [period(1, 7, 0), period(2, 14, 3), period(3, 21, 13)] });
-    await expect(context.settlement.settleFinishedGame(context.superBowl.id, context.game.id, { completedAt: later(KICKOFF, 5) })).resolves.toBe(1);
+    await expect(context.settlement.settleFinishedGame(context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 5) })).resolves.toBe(1);
 
     expect(context.contestStatus()).toBe(ContestStatus.COMPLETED);
     expect((context.squares.winners.get(context.contest.id) ?? []).map((winner) => winner.periodNumber)).toEqual([1, 2, 3, 4]);
   });
 
-  it('reads the game\'s event once for every squares contest on the game, and settles each of them', async () => {
+  it('settles nothing on a squares contest already Final when its Game is decided again after a correction, keeping its frozen winners for a Re-settle to move', async () => {
+    const context = setup({ status: ContestStatus.ACTIVE });
+    context.squares.addBox(context.contest.id, context.alice.id, 0, 7);
+    context.drawInOrder();
+    context.updateGame({
+      status: MatchStatus.COMPLETED, homeScore: 27, awayScore: 20,
+      periodScores: [period(1, 7, 0), period(2, 14, 3), period(3, 21, 13), period(4, 24, 20)],
+    });
+    await expect(context.settlement.settleFinishedGame(context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) })).resolves.toBe(1);
+    const frozen = context.squares.winners.get(context.contest.id);
+
+    // The feed corrects the first quarter: the box that won it is no longer under the score.
+    context.updateGame({ periodScores: [period(1, 3, 0), period(2, 14, 3), period(3, 21, 13), period(4, 24, 20)] });
+
+    await expect(context.settlement.settleFinishedGame(context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 6) })).resolves.toBe(0);
+    expect(context.contestStatus()).toBe(ContestStatus.COMPLETED);
+    expect(context.squares.winners.get(context.contest.id)).toEqual(frozen);
+  });
+
+  it('reads the Game once and its event once for every squares contest on the Game, and settles each of them', async () => {
     const context = setup({ status: ContestStatus.ACTIVE });
     const second = context.world.addContest(context.world.addLeague().id, {
       name: 'Second squares',
@@ -899,6 +1080,10 @@ describe('ContestSettlementService settling a squares contest with its game', ()
           reads.push(...sportEventIds);
           return matches.findBySportEvents(sportEventIds);
         },
+        findByGameId: async (gameId) => {
+          reads.push(gameId);
+          return matches.findByGameId(gameId);
+        },
       },
       contests: context.world.contestRepo(),
       sportEvents: context.world.sportEventRepo(),
@@ -906,9 +1091,9 @@ describe('ContestSettlementService settling a squares contest with its game', ()
       championship: { recordContestFinishes: async () => 0 },
     });
 
-    await expect(settlement.settleFinishedGame(context.superBowl.id, context.game.id, { completedAt: later(KICKOFF, 4) })).resolves.toBe(2);
+    await expect(settlement.settleFinishedGame(context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) })).resolves.toBe(2);
 
-    expect(reads).toEqual([context.superBowl.id]);
+    expect(reads).toEqual([context.gameId]);
     expect(context.contestStatus()).toBe(ContestStatus.COMPLETED);
     expect(expectDefined(context.world.contests.get(second.id)).status).toBe(ContestStatus.COMPLETED);
   });
@@ -919,7 +1104,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     context.squares.addBox(context.contest.id, context.bob.id, 0, 0);
     context.drawInOrder();
     context.updateGame({ status: MatchStatus.COMPLETED, homeScore: 20, awayScore: 0, periodScores: [period(1, 7, 0), period(2, 10, 0), period(3, 17, 0)] });
-    await context.settlement.settleFinishedGame(context.superBowl.id, context.game.id, { completedAt: later(KICKOFF, 4) });
+    await context.settlement.settleFinishedGame(context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) });
     const positions = [...context.world.standings.values()].map((standing) => standing.displayPosition);
     expect(positions).toEqual(['T1', 'T1']);
   });
@@ -928,7 +1113,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     const context = setup({ status: ContestStatus.ACTIVE });
     context.squares.addBox(context.contest.id, context.alice.id, 0, 0);
     context.updateGame({ status: MatchStatus.COMPLETED, homeScore: 10, awayScore: 0 });
-    await context.settlement.settleFinishedGame(context.superBowl.id, context.game.id, { completedAt: later(KICKOFF, 4) });
+    await context.settlement.settleFinishedGame(context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) });
     expect(context.contestStatus()).toBe(ContestStatus.COMPLETED);
     expect(context.squares.winners.has(context.contest.id)).toBe(false);
     expect(context.world.standings.size).toBe(0);
@@ -939,7 +1124,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     context.squares.addBox(context.contest.id, context.alice.id, 0, 0);
     context.drawInOrder();
     context.updateGame({ status: MatchStatus.CANCELLED });
-    await context.settlement.settleFinishedGame(context.superBowl.id, context.game.id, { completedAt: later(KICKOFF, 4) });
+    await context.settlement.settleFinishedGame(context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) });
     expect(context.contestStatus()).toBe(ContestStatus.COMPLETED);
     expect(context.world.standings.size).toBe(0);
   });
@@ -949,7 +1134,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     context.drawInOrder();
     context.updateGame({ status: MatchStatus.SCHEDULED, homeScore: null, awayScore: null });
 
-    await expect(context.settlement.settleFinishedGame(context.superBowl.id, context.game.id, { completedAt: later(KICKOFF, 4) })).resolves.toBe(0);
+    await expect(context.settlement.settleFinishedGame(context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) })).resolves.toBe(0);
 
     expect(context.contestStatus()).toBe(ContestStatus.ACTIVE);
     expect(context.world.standings.size).toBe(0);
@@ -962,7 +1147,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     context.updateGame({ status: MatchStatus.COMPLETED, homeScore: 7, awayScore: 0, periodScores: [period(1, 7, 0), period(2, 7, 0), period(3, 7, 0), period(4, 7, 0)] });
     const before = Date.now();
 
-    await expect(context.settlement.settleFinishedGame(context.superBowl.id, context.game.id)).resolves.toBe(1);
+    await expect(context.settlement.settleFinishedGame(context.superBowl.id, context.gameId)).resolves.toBe(1);
 
     const [first] = context.squares.winners.get(context.contest.id) ?? [];
     expect(expectDefined(first).settledAt.getTime()).toBeGreaterThanOrEqual(before);
@@ -972,7 +1157,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     const context = setup({ status: ContestStatus.ACTIVE });
     const other = context.games.addGame(context.superBowl.id, 2, KICKOFF);
     context.updateGame({ status: MatchStatus.COMPLETED, homeScore: 10, awayScore: 0 });
-    await expect(context.settlement.settleFinishedGame(context.superBowl.id, other.id, { completedAt: later(KICKOFF, 4) })).resolves.toBe(0);
+    await expect(context.settlement.settleFinishedGame(context.superBowl.id, squaresGameOf(other.id).sportEventRoundMatchGameId, { completedAt: later(KICKOFF, 4) })).resolves.toBe(0);
     expect(context.contestStatus()).toBe(ContestStatus.ACTIVE);
   });
 });

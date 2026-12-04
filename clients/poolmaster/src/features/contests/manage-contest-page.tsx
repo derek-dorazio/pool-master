@@ -4,12 +4,11 @@ import {
   formatContestRules,
   formatEntriesPerTeam,
   formatContestTypeName,
-  PlanFeature,
   ContestType,
   type SportNoun,
   sportVocabulary,
 } from '@poolmaster/shared/domain';
-import { enumLabel, slotLabel } from '@poolmaster/shared/display-strings';
+import { slotLabel } from '@poolmaster/shared/display-strings';
 import { useQuery } from '@tanstack/react-query';
 import { Lock, Trophy } from 'lucide-react';
 import { useState } from 'react';
@@ -18,12 +17,10 @@ import type { EffectiveTierDto } from '@/lib/api';
 import { hasErrorCode } from '@/lib/errors';
 import { ContestExpansionSection } from '@/features/billing/contest-expansion-section';
 import {
-  buildLeagueAdminContestCupWeightPath,
   buildLeagueAdminContestEditPath,
   buildLeagueAdminContestsPath,
 } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
-import { hasPlanFeature } from '@/features/plans/plan-features';
 import {
   Button,
   Chip,
@@ -297,40 +294,6 @@ export function ManageContestPage() {
         isLeagueActive={league.isActive}
         leagueId={league.id}
       />
-
-      {hasPlanFeature(league, PlanFeature.CUP_SETTINGS) ? (
-        <SectionCard
-          help="How much this contest counts toward its sports league cup and the league championship."
-          testId="manage-contest-championships"
-          title="Championships"
-        >
-          <SectionRows>
-            <SectionRow
-              layout="setting"
-              aside={contest.status === ContestStatus.COMPLETED ? (
-                <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="manage-contest-cup-weight-final">
-                  <Lock aria-hidden size={13} />
-                  Final
-                  <HelpTip className="-my-2 -ml-2" label="Why this is final" testId="manage-contest-cup-weight-final-help">Fixed when the contest went final.</HelpTip>
-                </span>
-              ) : (
-                <LinkButton
-                  data-testid="manage-contest-cup-weight-edit"
-                  isDisabled={!league.isActive}
-                  size="sm"
-                  to={buildLeagueAdminContestCupWeightPath(leagueCode, contest.id)}
-                  variant="secondary"
-                >
-                  Edit
-                </LinkButton>
-              )}
-              name="Cup weight"
-              testId="manage-contest-cup-weight"
-              value={enumLabel('CupWeight', managedContest.cupWeight)}
-            />
-          </SectionRows>
-        </SectionCard>
-      ) : null}
 
       {isTiered ? managedContest.sportEvents.map((managedEvent) => (
         <ContestTiersSection

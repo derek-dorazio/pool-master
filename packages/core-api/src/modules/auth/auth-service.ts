@@ -20,7 +20,7 @@ import { randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import type { UserRepository } from '@poolmaster/shared/db';
-import { AuthProvider, isKnownLocale, isKnownTimeZone, type User } from '@poolmaster/shared/domain';
+import { AuthProvider, isActiveAccount, isKnownLocale, isKnownTimeZone, isSuspendedAccount, UserStatus, type User } from '@poolmaster/shared/domain';
 import { readJwtSecret } from '../../core/config';
 import { lockMemberRow } from '../../adapters';
 import { hashRefreshToken } from './refresh-token-hash';
@@ -128,7 +128,7 @@ export class AuthService {
       username: normalizedUsername,
       firstName,
       lastName,
-      isActive: true,
+      status: UserStatus.ACTIVE,
       isRootAdmin: false,
       authProvider: AuthProvider.EMAIL,
       ...(preferences.timezone !== undefined && { timezone: preferences.timezone }),
@@ -173,10 +173,9 @@ export class AuthService {
       }, 'Rejected login for missing or passwordless user');
       throw new AuthError('Invalid username, email, or password', 'INVALID_CREDENTIALS');
     }
-    // No `isActive` check: an inactive account signs in, because reactivating or deleting it
-    // needs a session (DOMAIN-OPERATIONS A9). The check used to sit before the password
-    // comparison, so a wrong password on an inactive account answered ACCOUNT_INACTIVE and
-    // told a stranger the account existed.
+    // An inactive account signs in, because reactivating or deleting it needs a session
+    // (DOMAIN-OPERATIONS A9). A suspended one is refused, but only after the password check
+    // (`startSession`): refusing before it would tell a stranger the account exists.
     const valid = await bcrypt.compare(password, credentials.passwordHash);
     if (!valid) {
       this.logger?.warn({
@@ -243,7 +242,9 @@ export class AuthService {
       }, 'Rejected refresh for invalid or expired token');
       throw new AuthError('Invalid or expired refresh token', 'INVALID_REFRESH_TOKEN');
     }
-    // An inactive account keeps its session, for the same reason it may sign in (A9).
+    // An inactive account keeps its session, for the same reason it may sign in (A9). A suspended
+    // one does not (#2415): suspending revokes its sessions, and this refuses any it missed.
+    this.refuseSuspended(stored.user, 'authService.refresh.suspended');
 
     // Revoke the old refresh token (rotation). The read above is not enough: two refreshes with
     // the same token can both see it live, so only the one whose conditional update revokes it
@@ -316,7 +317,8 @@ export class AuthService {
       }, 'Cannot issue session for missing user');
       throw new AuthError('User not found', 'USER_NOT_FOUND', 404);
     }
-    if (!user.isActive) {
+    if (!isActiveAccount(user)) {
+      this.refuseSuspended(user, 'authService.issueSession.suspended');
       this.logger?.warn({
         action: 'authService.issueSession.inactiveAccount',
         data: { userId },
@@ -346,6 +348,7 @@ export class AuthService {
    * refresh continues one and does not.
    */
   private async startSession(user: User): Promise<TokenPair> {
+    this.refuseSuspended(user, 'authService.startSession.suspended');
     const tokens = await this.issueTokens(user.id, user.email, user.isRootAdmin === true);
     try {
       await this.users.recordSignIn(user.id, new Date());
@@ -358,6 +361,13 @@ export class AuthService {
       }, 'Could not record the last sign-in');
     }
     return tokens;
+  }
+
+  /** A suspended account starts or continues no session (#2415): 403 `ACCOUNT_SUSPENDED`. */
+  private refuseSuspended(user: { id: string; status: UserStatus }, action: string): void {
+    if (!isSuspendedAccount(user)) return;
+    this.logger?.warn({ action, data: { userId: user.id } }, 'Refused a session for a suspended account');
+    throw new AuthError('This account is suspended.', 'ACCOUNT_SUSPENDED', 403);
   }
 
   private async issueTokens(

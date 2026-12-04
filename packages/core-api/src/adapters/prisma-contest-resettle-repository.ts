@@ -5,19 +5,23 @@
  */
 
 import type { PrismaClient } from '@prisma/client';
-import type { ContestResettleRepository, ResettleCandidate } from '@poolmaster/shared/db';
+import type { ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter } from '@poolmaster/shared/db';
 import { ContestStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 
 export class PrismaContestResettleRepository implements ContestResettleRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async findCandidates(seasonSlotId: string): Promise<ResettleCandidate[]> {
+  async findCandidates(seasonSlotId: string, only?: ResettleCandidateFilter): Promise<ResettleCandidate[]> {
     // The slot's Season first, so the contests' slot rows are found by their (Season, slot) index.
     const slot = await this.prisma.sportLeagueSeasonCompetitionSlot.findUnique({ where: { id: seasonSlotId }, select: { sportLeagueSeasonId: true } });
     if (slot === null) return [];
     const rows = await this.prisma.contestSeasonSlot.findMany({
-      where: { sportLeagueSeasonId: slot.sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: seasonSlotId, contest: { status: { not: ContestStatus.DRAFT } } },
+      where: {
+        sportLeagueSeasonId: slot.sportLeagueSeasonId,
+        sportLeagueSeasonCompetitionSlotId: seasonSlotId,
+        contest: only === undefined ? { status: { not: ContestStatus.DRAFT } } : { contestType: only.contestType, status: only.status },
+      },
       select: { contest: { select: { id: true, name: true, contestType: true, championshipYear: true, resettledAt: true, league: { select: { id: true, name: true } } } } },
       orderBy: { contestId: 'asc' },
     });

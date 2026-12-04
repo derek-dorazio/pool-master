@@ -12,6 +12,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type {
   EmailPreferenceUpdateRequest,
+  SetUserStatusRequest,
   UserPasswordChangeRequest,
   UserPreferencesUpdateRequest,
   UserProfileUpdateRequest,
@@ -53,6 +54,7 @@ export function createUserHandlers(
     resetPassword,
     disableUser,
     enableUser,
+    setStatus,
     revokeSessions,
     deleteUser,
     setRootAdmin,
@@ -231,15 +233,15 @@ export function createUserHandlers(
     reply: FastifyReply,
   ) {
     return run(request, reply, 'user.disable', async (actor) => {
-      const subjectId = subjectOf(actor, request.params.userId);
-      // Inactivating yourself keeps the session you did it from (A9: an inactive account may
-      // still sign in, to reactivate or delete itself); every other session is revoked. Only a
-      // cookie session is spared: a bearer-token client has no refresh cookie here, so it loses
-      // its own refresh token too.
-      const keepRefreshToken = subjectId === actor.userId
-        ? readRefreshCookie(request.headers.cookie)
-        : null;
-      const user = await userService.disableUser(actor, subjectId, keepRefreshToken);
+      // Leaving keeps the session you did it from (A9: an inactive account may still sign in,
+      // to come back or delete itself); every other session is revoked. Only a cookie session
+      // is spared: a bearer-token client has no refresh cookie here, so it loses its own refresh
+      // token too. Only your own account leaves this way (#2415).
+      const user = await userService.disableUser(
+        actor,
+        subjectOf(actor, request.params.userId),
+        readRefreshCookie(request.headers.cookie),
+      );
       return reply.send({ user: toUserDto(user) });
     });
   }
@@ -249,14 +251,21 @@ export function createUserHandlers(
     reply: FastifyReply,
   ) {
     return run(request, reply, 'user.enable', async (actor) => {
-      const subjectId = subjectOf(actor, request.params.userId);
-      const user = await userService.enableUser(actor, subjectId);
-      // Re-enabling YOURSELF rotates a fresh session, so the account is immediately usable
-      // again; re-enabling somebody else does not hand the admin their session.
-      if (subjectId === actor.userId) {
-        const tokens = await authService.issueSessionForUser(user.id);
-        reply.header('Set-Cookie', createSessionCookieHeaders(tokens));
-      }
+      const user = await userService.enableUser(actor, subjectOf(actor, request.params.userId));
+      // Coming back rotates a fresh session, so the account is immediately usable again. Only
+      // your own account comes back this way (#2415).
+      const tokens = await authService.issueSessionForUser(user.id);
+      reply.header('Set-Cookie', createSessionCookieHeaders(tokens));
+      return reply.send({ user: toUserDto(user) });
+    });
+  }
+
+  async function setStatus(
+    request: FastifyRequest<{ Params: { userId: string }; Body: SetUserStatusRequest }>,
+    reply: FastifyReply,
+  ) {
+    return run(request, reply, 'user.setStatus', async (actor) => {
+      const user = await userService.setStatus(actor, subjectOf(actor, request.params.userId), request.body.status);
       return reply.send({ user: toUserDto(user) });
     });
   }

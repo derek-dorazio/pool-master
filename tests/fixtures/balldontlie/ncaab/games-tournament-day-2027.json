@@ -1,0 +1,115 @@
+{
+  "data": [
+    {
+      "id": 401900101,
+      "date": "2027-03-18T16:15:00.000Z",
+      "season": 2026,
+      "postseason": true,
+      "status": "Final",
+      "status_state": "final",
+      "period": 2,
+      "period_detail": "Final",
+      "home_team": {
+        "id": 57,
+        "conference_id": 23,
+        "name": "Gators",
+        "full_name": "Florida Gators",
+        "college": "Florida",
+        "abbreviation": "FLA"
+      },
+      "visitor_team": {
+        "id": 2390,
+        "conference_id": 16,
+        "name": "Spartans",
+        "full_name": "Norfolk State Spartans",
+        "college": "Norfolk State",
+        "abbreviation": "NORF"
+      },
+      "home_score": 81,
+      "away_score": 58,
+      "home_score_h1": 38,
+      "away_score_h1": 30,
+      "home_score_h2": 43,
+      "away_score_h2": 28,
+      "home_ot_scores": null,
+      "away_ot_scores": null
+    },
+    {
+      "id": 401900102,
+      "date": "2027-03-18T18:45:00.000Z",
+      "season": 2026,
+      "postseason": true,
+      "status": "2nd Half",
+      "status_state": "in_progress",
+      "period": 2,
+      "period_detail": "12:31 - 2nd",
+      "home_team": {
+        "id": 194,
+        "conference_id": 7,
+        "name": "Buckeyes",
+        "full_name": "Ohio State Buckeyes",
+        "college": "Ohio State",
+        "abbreviation": "OSU"
+      },
+      "visitor_team": {
+        "id": 2628,
+        "conference_id": 8,
+        "name": "Frogs",
+        "full_name": "TCU Horned Frogs",
+        "college": "TCU Horned",
+        "abbreviation": "TCU"
+      },
+      "home_score": 44,
+      "away_score": 47,
+      "home_score_h1": 33,
+      "away_score_h1": 36,
+      "home_score_h2": 11,
+      "away_score_h2": 11,
+      "home_ot_scores": null,
+      "away_ot_scores": null
+    },
+    {
+      "id": 7001001,
+      "date": "2027-03-18T23:00:00.000Z",
+      "season": 2026,
+      "postseason": true,
+      "status": "Final/2OT",
+      "status_state": "final",
+      "period": 4,
+      "period_detail": "Final/2OT",
+      "home_team": {
+        "id": 2306,
+        "conference_id": 8,
+        "name": "Wildcats",
+        "full_name": "Kansas State Wildcats",
+        "college": "Kansas State",
+        "abbreviation": "KSU"
+      },
+      "visitor_team": {
+        "id": 99,
+        "conference_id": 23,
+        "name": "Tigers",
+        "full_name": "LSU Tigers",
+        "college": "LSU",
+        "abbreviation": "LSU"
+      },
+      "home_score": 88,
+      "away_score": 85,
+      "home_score_h1": 35,
+      "away_score_h1": 37,
+      "home_score_h2": 36,
+      "away_score_h2": 34,
+      "home_ot_scores": [
+        9,
+        8
+      ],
+      "away_ot_scores": [
+        9,
+        5
+      ]
+    }
+  ],
+  "meta": {
+    "per_page": 100
+  }
+}

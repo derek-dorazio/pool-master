@@ -17,7 +17,7 @@
 import { z } from 'zod';
 import { balldontliePaginationSchema } from './balldontlie-client';
 import { competitionStatusStateSchema } from './competition-status';
-import type { GamesEndpoint } from './provider-slot-codes';
+import type { GamesEndpoint } from './provider-slot-places';
 import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 
 /** `SoccerTeam`, from a season's teams list. A match names its teams by id alone. */

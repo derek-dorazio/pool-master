@@ -41,7 +41,6 @@ export function toCupDto(view: CupView): CupDto {
       name: row.contest.name,
       status: row.contest.status,
       contestType: row.contest.contestType,
-      cupWeight: row.weight,
       count: row.count,
       firstEventStartsAt: row.contest.firstEventStartsAt.toISOString(),
       completedAt: row.contest.completedAt?.toISOString() ?? null,
@@ -60,7 +59,6 @@ export function toCupSquadPointsDto(view: CupSquadPointsView): CupSquadPointsDto
     contests: view.contests.map((row) => ({
       contestId: row.contest.id,
       name: row.contest.name,
-      cupWeight: row.weight,
       completedAt: row.contest.completedAt?.toISOString() ?? null,
       place: row.finish?.place ?? null,
       displayPlace: row.finish === null ? null : row.finish.tiedCount > 1 ? `T${row.finish.place}` : String(row.finish.place),
@@ -73,7 +71,7 @@ export function toCupSquadPointsDto(view: CupSquadPointsView): CupSquadPointsDto
 export function toCupProjectionDto(view: CupProjectionView): CupProjectionDto {
   return {
     cupId: view.cup.id,
-    contests: view.contests.map((contest) => ({ contestId: contest.id, name: contest.name, cupWeight: contest.cupWeight })),
+    contests: view.contests.map((contest) => ({ contestId: contest.id, name: contest.name })),
     standings: view.standings.map((row) => ({
       squadId: row.squad.id,
       position: row.position,

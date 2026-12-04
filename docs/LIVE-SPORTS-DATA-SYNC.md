@@ -218,12 +218,18 @@ nothing: the job raises one `PROVIDER_LEAGUE_UNKNOWN` ERROR finding per league a
 fails for good until the mapping or the league row is fixed.
 
 **Matching games to Season slots (#2005).** The adapter reduces each provider event's games to
-plays: one per code the provider names their place by (`providerSlots`, each with its games'
-earliest and latest start). A code is the provider's own value, never ours: the season type and
-the vendor's week or round (`REG:5`, `POST:2`, built once in `provider-slot-codes.ts`), or a
-tournament id. The sync matches each code to a Season slot through the slot definition's
-`PROVIDER_CODE` row in `sport_league_competition_slot_provider_mappings` at the league's selected
-provider mapping, so a league's own offsets live in those rows, not in code. Test slots are never
+plays: one per place the provider names for them (`providerSlots`, each with its games'
+earliest and latest start). A place is the provider's own, never ours, and typed, never a string
+to parse (#2442): a season type (regular season, play-in, postseason) with the vendor's week or
+round in it, read once in `provider-slot-places.ts`, or a vendor id such as a tournament's. The
+sync matches each place to a Season slot through the slot definition's row in
+`sport_league_competition_slot_provider_mappings` at the league's selected provider mapping: a
+`SEASON_PLACE` row (`provider_season_type`, `provider_place`) or a `PROVIDER_CODE` row holding the
+vendor id, so a league's own offsets live in those rows, not in code. The same rows say which
+games are asked for: a read of a league's games asks the endpoint only for the season types its
+`SEASON_PLACE` rows name (the NFL's `season_types[]`, MLB's and the NHL's `postseason` flag, the
+NBA's `season_type`), so changing a mapping changes what is read with no code change; an endpoint
+with no season-type filter, or a league with no such row, is read once, unfiltered. Test slots are never
 read. Each matched slot takes its games' dates (an update only when they moved): it starts at its
 first game's start and ends at its last game's start, since the feed sends start times only, never
 an end; no slice yet records a game's end, so this stays until one does. An event that plays slots
@@ -451,8 +457,8 @@ earliest one.
 | League | Shape the provider gives |
 |---|---|
 | NFL weeks, Premier League matchweeks | One round of games. |
-| NFL postseason | Games, and its field: each conference's seeded teams from `/nfl/v1/standings`, with no seed of their own. Each game carries its slot code (`POST:n`, `slotCode`) and no round: the slate puts it in the round of the event's Season slot that code maps to (the feed scope's `slotCodes`), never in a round counted from the weeks (#2341), and leaves out a game whose code maps none of the event's slots, which the events sync reports as `SLOT_VALUE_UNMAPPED`. The bracket is the Season's seats, which a root admin loads from the standings' `playoff_seed` with one press (`getPlayoffSeeds`) and reviews. |
-| NCAA men's and women's tournaments | Games and the field from `/ncaab/v1/bracket` and `/ncaaw/v1/bracket`; the First Four is round 1. The bracket is the Season's seats (10h.2f.1b): a root admin seats each region from the committee's bracket and names the regions (`set-bracket-seeds` skill), so the vendor's region order is never read. |
+| NFL postseason | Games, and its field: each conference's seeded teams from `/nfl/v1/standings`, with no seed of their own. Each game carries its place (postseason and its week, `slotPlace`) and no round: the slate puts it in the round of the event's Season slot that place maps to (the feed scope's `slotPlaces`), never in a round counted from the weeks (#2341), and leaves out a game whose code maps none of the event's slots, which the events sync reports as `SLOT_VALUE_UNMAPPED`. The bracket is the Season's seats, which a root admin loads from the standings' `playoff_seed` with one press (`getPlayoffSeeds`) and reviews. |
+| NCAA men's and women's tournaments | Games and the field from `/ncaab/v1/bracket` and `/ncaaw/v1/bracket`; the First Four is round 1; each game's periods from `/ncaab/v1/games` and `/ncaaw/v1/games` (*Periods* below). The bracket is the Season's seats (10h.2f.1b): a root admin seats each region from the committee's bracket and names the regions (`set-bracket-seeds` skill), so the vendor's region order is never read. Men's major conference tournaments (#2155: ACC, Big 12, Big East, Big Ten, SEC) are competitions of the `POSTSEASON_CONFERENCE` phase, each its conference's, with its field from its seats: their games come from `/ncaab/v1/games` with `start_date`/`end_date` over the span of the Season's date-window rounds (`ProviderEventScope.dateWindow`), name no tournament or round, and are placed in a round's window only once both teams are seated there, as the CFP's are. An opening round that does not halve into the next is a `PLAY_IN` slot whose winners fill later seats by timeless play-in links. |
 | College Football Playoff | Games only: the CFP feed has no committee seeds, so a root admin seats the bracket and the sync links games to its matches. |
 | NBA, NHL, MLB playoffs | Each series as one game, and the teams its games have; the bracket is the Season's seats. The feed sends no seed, so a root admin sets them (`set-bracket-seeds` skill); until then `BRACKET_SEATS_EMPTY` stays open. |
 | WNBA playoffs | As the NBA. Its provider league sends seeds (`playoff_seed` in `/wnba/v1/standings`), so a root admin loads them into the seats with one press. |
@@ -494,8 +500,12 @@ for those leagues. It reads the provider's roster for the current Season's provi
   eligible for a field, and a team. A code the league has no position for is not one of its
   positions, and is dropped without a finding.
 - reads the team only through a provider mapping of one of the league's TEAM participants. A team
-  id mapped to none raises `UNMAPPED_PARTICIPANT` for the team, named as the feed names it; the writer refuses a row whose team
-  is not a TEAM participant of the league.
+  id mapped to none raises `UNMAPPED_PARTICIPANT` for the team, named as the feed names it. A
+  mapped team with no row in the Season's team list leaves its players off and raises
+  `ROSTER_TEAM_NOT_IN_SEASON` (WARNING) on the league, Provider and the team's participant, one per
+  team; the roster never makes a team or its Season row, and the next roster sync that finds the
+  team in the Season (or lists no player on it) resolves it (#2422). The writer refuses a row whose
+  team is not a TEAM participant of the league.
 - creates a player named for the first time, with its provider mapping, renames one the feed names
   differently, and moves a traded one. A player the feed stops listing keeps their row, with the
   time it last listed them.
@@ -785,7 +795,7 @@ The family is the event's sport league's (`scoringFamilyForEvent`).
 |---|---|---|
 | `GOLF` | `StrokePlayResultService` | Each round as the golfer's side result in the round's FIELD Game, and the standings with their totals and ranks, in one write. A tick that changes nothing writes nothing. Stroke play only. |
 | `RACE` | `RaceResultService.persistSessionUpdatesForSportEvent` | Each session the event plays as a Round (*Sessions* below) as its FIELD Game, each runner a side with its place or how it went out (`FINISHED`, `DID_NOT_FINISH`, `DID_NOT_START`); the Game is `COMPLETED` once the provider marks the session final. The standings follow the race's finishing order. A session the event has no Round for, a runner with no mapping or not on the field, and a session that has not changed are skipped. Finish position (racing) only (#2045). |
-| `GAME` | `writeGameScores` | `sport_event_round_match_games`: maps each provider game id to its Game and keeps the Game's status; `sport_event_round_match_game_side_results`: each side's score in that Game and where it played; `sport_event_round_matches` and `sport_event_round_match_sides`: a match's status and each side's outcome, written for a final of a single game or a series through `MatchResultService.recordResult`. Postponed games are marked `POSTPONED`. |
+| `GAME` | `writeGameScores` | `sport_event_round_match_games`: maps each provider game id to its Game and keeps the Game's status; `sport_event_round_match_game_side_results`: each side's score in that Game and where it played; `sport_event_round_match_game_side_result_period_scores`: each side's points in each period the feed says is over (*Periods* below); `sport_event_round_matches` and `sport_event_round_match_sides`: a match's status and each side's outcome, written for a final of a single game or a series through `MatchResultService.recordResult`. Postponed games are marked `POSTPONED`. |
 
 **Games** (#2007). Every match has its Games: a single game has Game 1, and a best-of series is
 one match whose Games are numbered in the order they start. A provider's game id lives on the
@@ -798,6 +808,31 @@ plays that Game (`home_away` on the Game's side result), which is how a series' 
 alternates. Each Game holds each side's score and its periods as each period's own points (a
 shoot-out is one `SHOOTOUT` period, never part of the score); the match's score is read from its
 Games, never stored on the match.
+
+**Periods** (#2476). A game update carries `periodScores`: each period of play and overtime the
+feed says is over, with both teams' points, read the same way for every league from its own
+fields (the NFL's and college football's quarters, a men's college basketball game's halves, a
+women's quarters), for the games squares are played on by the owner's decision
+(`docs/CONTEST-TEMPLATE-GUIDELINES.md`, *Squares*): the NFL's playoffs, college football's playoff,
+bowls and title games, and the March Madness finals. No other slot is squares eligible, and no
+other league's periods are read. An endpoint that names the period in play (NCAA
+football, the NCAA tournaments' `/games`) sends each period once the next one starts; one that
+does not (the NFL's) sends them only at `FINAL`. The NCAA tournaments read the bracket for the games
+and `/ncaab/v1/games` or `/ncaaw/v1/games` (yesterday to tomorrow, by date) for the periods,
+joined on the vendor's game id. The writer stores them with the Game's score in the same write,
+and writes nothing when they have not changed. At `FINAL` they must fit the Game: as many periods
+of play as its slot's period count, and each side's periods adding up to its score. When they do
+not, the Game's periods are cleared (so a squares pool waits rather than settles on bad numbers)
+and `PERIOD_SCORES_DISAGREE` (WARNING, on the event and the provider's game id) is raised; the
+first sync whose periods fit writes them and resolves it. A root admin who waives the finding has
+entered the periods by hand as a one-off remediation (ADR 0013), and the sync then leaves them as
+they are, live or final. A root admin's score at the end of a period on a synced Game (the
+period-score route, for a game whose feed sends its quarters only at the final whistle) takes the
+Game's periods over the same way: it leaves the Game's `PERIOD_SCORES_DISAGREE` finding waived with
+a note saying so, and reopening or resolving that finding hands the periods back to the feed. The
+final score is always the feed's. A decided Game whose periods change queues its Game's settling again, so a squares pool
+still waiting for its periods settles then, and raises `RESULT_CHANGED_AFTER_SETTLEMENT` when its
+slot has already completed (a root admin re-settles it).
 
 **GAME mapping.** A game id no Game holds is mapped to Game *n* of the one open match between its
 two teams, *n* being the game's number in its series (1 for a single game); a series Game the
@@ -837,7 +872,7 @@ that is not enabled, reads nothing (#2182).
 | PGA TOUR | `pga` | vendor tournament id | bare player id | `GOLF` | `pga-*` |
 | NFL | `nfl` | `<season>` (regular season and postseason, each event read by its slots' codes) | raw team id | `GAME` | `nfl-*` |
 | College Football Playoff | `ncaaf` | `<season>` (the season's slate, games placed by date window) | raw team id | `GAME` | `ncaaf-*` |
-| NCAA men / women | `ncaab` / `ncaaw` | `<season>` (the tournament's slate) | raw team id | `GAME` | `ncaa-tournament-*` |
+| NCAA men / women | `ncaab` / `ncaaw` | `<season>` (the tournament's slate, and the conference tournaments' games placed by date window) | raw team id | `GAME` | `ncaa-tournament-*` |
 | NBA / NHL / MLB / WNBA playoffs | `nba` / `nhl` / `mlb` / `wnba` | `<season>` (the postseason's slate, series placed by bracket seat) | raw team id | `GAME`, as series | `<league>-*`, `series-playoffs*.ts` |
 | Premier League | `epl` | `<season>` (matchweeks by slot code) | raw team id | `GAME` (draws allowed) | `epl-*`, `soccer-contract.ts` |
 | FIFA World Cup | `worldcup` | `<season>` (the edition, read by its slots' codes) | raw team id | `GAME` with shoot-outs | `fifa-world-cup-*` |
@@ -856,7 +891,7 @@ League notes that are not obvious from the code:
   their Season slots' date windows (*Matching by date window* above). Live scores read
   yesterday, today and tomorrow (`dates[]`). A conference title game can pair two playoff teams,
   so no window covers title weekend. If the feed ever gains a playoff marker, it wins: map the
-  rounds by `PROVIDER_CODE` instead.
+  rounds by `SEASON_PLACE` instead.
 - **Series playoffs** hand every postseason game over each sync, because the writer counts
   wins from the batch. Readers keep games by the vendor's `postseason` flag for the asked
   season, so every normalizer must read it.
@@ -910,8 +945,11 @@ A new league usually touches only these:
    own event id (`EVENT`), never an id built from the league's code; a raw participant id, events stamped with the league's `providerLeagueCode`, states through `competition-status.ts`.
 4. **Reader**: reads through `BalldontlieClient` only (its call policy's pacing and retries, payload capture). A series
    league supplies a `PlayoffsSource` instead.
-5. **Adapter routing**: the league's reader in the `leagues` map, keyed by its code; no branch.
-   `check-balldontlie-league-names.mjs` fails a new league or sport name in an adapter file.
+5. **Adapter routing**: the league's reader in the adapter's `readers` record, keyed by its code;
+   no branch. The adapter hands each reader its own row of `BALLDONTLIE_PATHS`, so a reader or
+   mapping declares only the endpoints it reads and never names a league code.
+   `check-balldontlie-league-names.mjs` fails any league or sport name in an adapter file outside
+   the contracts and the endpoint table; it has no baseline.
 6. **Migration**: the `provider_league` row (code, sport, webhook event set, `quiet_after_minutes`,
    `typical_game_minutes`) and the sport league's mapping to it; `round_series_lengths` for a
    series league.

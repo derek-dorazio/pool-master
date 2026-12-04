@@ -1,4 +1,5 @@
-import { ProviderCode, ProviderHealthStatus, ProviderSyncKind, SportEventStatus, type EventGrouping } from './enums';
+import { ProviderCode, ProviderHealthStatus, ProviderSyncKind, SportEventStatus, type EventGrouping, type ProviderSeasonType } from './enums';
+import type { ProviderPlace } from './slot-matching';
 
 /**
  * Each provider adapter's own id, by its Provider code (#1997): the key the provider registry and
@@ -50,22 +51,42 @@ export interface SportEventProviderMapping {
 
 /**
  * Where a game league's event is in its provider's schedule (#2182): the provider's code for the
- * league, its id for the event's Season, and the provider codes of the event's Season slots
- * (`REG:5`), as the league's slot mappings name them. A feed job asks the provider for these
- * games, so no provider event id is built or parsed for them. A slot with no code (a CFP round, a
+ * league, its id for the event's Season, and the places of the event's Season slots (postseason
+ * round 3), as the league's slot mappings name them. A feed job asks the provider for these
+ * games, so no provider event id is built or parsed for them. A slot with no place (a CFP round, a
  * bowl) asks for none: such an event is read as its whole Season, where the provider can (10h.2d).
  */
 export interface ProviderEventScope {
   providerLeagueCode: string;
   providerSeasonId: string | null;
   /**
-   * The provider's code for each of the event's Season slots placed by code (`REG:5`, `POST:3`),
-   * under the league's selected provider mapping (#2182): what its games are read by, and the slot
-   * (and so the round) a coded game is in (#2341). Empty for an event placed by name or window.
+   * The place of each of the event's Season slots a SEASON_PLACE or PROVIDER_CODE mapping names,
+   * under the league's selected provider mapping (#2182, #2442): what its games are read by, and the
+   * slot (and so the round) a placed game is in (#2341). Empty for an event placed by name or window.
    */
-  slotCodes: ReadonlyArray<{ seasonSlotId: string; code: string }>;
-  /** How the event's competition groups its slots into events (10h-1b): an event per slot is read by its codes. */
+  slotPlaces: ReadonlyArray<{ seasonSlotId: string; place: ProviderPlace }>;
+  /**
+   * The season types the league's selected provider mapping's SEASON_PLACE mappings name (#2442):
+   * the only ones a read of the event's games asks the provider for. Empty for a league whose
+   * mappings name none.
+   */
+  seasonTypes: readonly ProviderSeasonType[];
+  /** How the event's competition groups its slots into events (10h-1b): an event per slot is read by its places. */
   eventGrouping: EventGrouping;
+  /**
+   * Where the event plays Season slots the league's selected provider mapping places by date window
+   * (DATE_WINDOW, #2155): the span of those slots' windows, from the earliest start to the latest
+   * end, which a provider whose feed names no place for these games reads them by. `span` is null
+   * while none of them has a window yet, and such an event reads nothing. Null for an event playing
+   * no such slot.
+   */
+  dateWindow: { span: ProviderDateSpan | null } | null;
+}
+
+/** A span of time a provider's games are read in: from `startsAt`, inclusive, to `endsAt`, exclusive. */
+export interface ProviderDateSpan {
+  startsAt: Date;
+  endsAt: Date;
 }
 
 /** An event's id at a provider, as the provider adapters key it: the adapter's id and the event's. */

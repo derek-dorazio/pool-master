@@ -26,6 +26,7 @@ import {
 } from '../../support/repo-fakes';
 import { mockFn } from '../../support/mock-fn';
 import { emailServiceInto } from '../../support/email-service';
+import { commissionerActor, rootAdminActor } from '../../support/squad-actors';
 
 const APP_BASE_URL = 'https://app.example.test';
 const NOBODY_TOLD = { tellJoined: async () => undefined };
@@ -199,7 +200,7 @@ describe('SquadOwnerInvitationService', () => {
     await expect(service.inviteOwner({
       leagueId: 'league-1',
       squadId: 'squad-1',
-      actorUserId: 'user-1',
+      actor: commissionerActor('user-1'),
       email: 'member@example.com',
     })).rejects.toMatchObject({
       code: 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT',
@@ -243,7 +244,7 @@ describe('SquadOwnerInvitationService', () => {
     const result = await service.inviteOwner({
       leagueId: 'league-1',
       squadId: 'squad-1',
-      actorUserId: 'user-1',
+      actor: commissionerActor('user-1'),
       email: 'outside@example.com',
     });
 
@@ -353,13 +354,10 @@ describe('SquadOwnerInvitationService', () => {
       });
     });
 
-    it('expires an invitation past its expiry rather than honouring it', async () => {
+    it('refuses an invitation past its expiry with SQUAD_OWNER_INVITATION_EXPIRED and writes nothing to it', async () => {
       const invitationRepo = createInvitationRepo({
         findByCode: jest.fn().mockResolvedValue(
           pendingInvitation({ expiresAt: new Date(Date.now() - 1_000) }),
-        ),
-        update: jest.fn().mockResolvedValue(
-          pendingInvitation({ status: SquadOwnerInvitationStatus.EXPIRED }),
         ),
       });
       const { service } = createService({ invitationRepo });
@@ -367,11 +365,8 @@ describe('SquadOwnerInvitationService', () => {
       await expect(service.requireInvitationForRegistration('invite-code')).rejects.toMatchObject({
         code: 'SQUAD_OWNER_INVITATION_EXPIRED',
       });
-      // Recorded, not just refused: the row is moved to EXPIRED so a later attempt reads the same.
-      expect(invitationRepo.update).toHaveBeenCalledWith(
-        'invite-1',
-        expect.objectContaining({ status: SquadOwnerInvitationStatus.EXPIRED }),
-      );
+      // Expiry is read from expiresAt every time (#2411), never stored.
+      expect(invitationRepo.update).not.toHaveBeenCalled();
     });
 
     it('refuses an unknown invite code', async () => {
@@ -396,7 +391,7 @@ describe('SquadOwnerInvitationService', () => {
           invitedBy: 'user-2',
           acceptedBy: null,
           acceptedAt: null,
-          expiresAt: new Date('2026-04-23T00:00:00Z'),
+          expiresAt: new Date(Date.now() + 86_400_000),
           replacementForUserId: null,
           createdAt: new Date('2026-04-16T00:00:00Z'),
           updatedAt: new Date('2026-04-16T00:00:00Z'),
@@ -418,7 +413,7 @@ describe('SquadOwnerInvitationService', () => {
       appBaseUrl: APP_BASE_URL,
     }));
 
-    const result = await service.listInvitationsForViewer('league-1', 'root-admin-1', true);
+    const result = await service.listInvitationsForViewer('league-1', rootAdminActor('root-admin-1'));
 
     expect(result).toHaveLength(1);
     expect(result[0]?.status).toBe(SquadOwnerInvitationStatus.PENDING);
@@ -465,7 +460,7 @@ describe('SquadOwnerInvitationService', () => {
       appBaseUrl: APP_BASE_URL,
     }));
 
-    const result = await service.listInvitationsForViewer('league-1', 'root-admin-1', true);
+    const result = await service.listInvitationsForViewer('league-1', rootAdminActor('root-admin-1'));
 
     expect(result.map((row) => [row.id, row.team.name])).toEqual([
       ['invite-1', 'Beer Bellies'],
@@ -539,7 +534,7 @@ describe('SquadOwnerInvitationService', () => {
       leagueId: 'league-1',
       squadId: 'squad-1',
       targetUserId: 'user-1',
-      actorUserId: 'user-1',
+      actor: commissionerActor('user-1'),
       email: 'replacement@example.com',
     })).rejects.toMatchObject({
       code: 'SQUAD_OWNER_REPLACE_SELF_FORBIDDEN',

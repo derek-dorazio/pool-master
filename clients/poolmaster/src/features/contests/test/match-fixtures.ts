@@ -88,6 +88,7 @@ export function homeAwayMatchFixture({
     isFinal: overrides.isFinal ?? status === MatchStatus.COMPLETED,
     sides: [side(AWAY_SIDE, MatchSide.AWAY, away, awayScore), side(HOME_SIDE, MatchSide.HOME, home, homeScore)],
     games: [{
+      id: `${overrides.id ?? 'game-1'}-g1`,
       gameNumber: 1,
       status,
       isFinal: status === MatchStatus.COMPLETED,

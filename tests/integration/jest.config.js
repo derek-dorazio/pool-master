@@ -19,10 +19,12 @@ module.exports = {
     '^@poolmaster/shared/(.*)$': '<rootDir>/packages/shared/$1',
   },
   globalSetup: '<rootDir>/tests/support/version-info-global-setup.cjs',
+  // #2441 — `--shard` splits by recorded file duration, not by file count.
+  testSequencer: '<rootDir>/tests/support/duration-sequencer.cjs',
   testTimeout: 30_000,
   // Run serially — integration tests share a database
   maxWorkers: 1,
-  // #302, #1483 — no coverageProvider here, so Jest's default (Babel) applies: CI's four shards
+  // #302, #1483 — no coverageProvider here, so Jest's default (Babel) applies: CI's shards
   // collect Babel coverage for the per-file repository floor (scripts/coverage-floors.json).
   collectCoverageFrom: [
     'packages/core-api/src/**/*.ts',

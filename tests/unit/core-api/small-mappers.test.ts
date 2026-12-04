@@ -30,8 +30,9 @@ import {
   PeriodUnit,
   ContestType,
 } from '@poolmaster/shared/domain';
-import { CUP_CUSTOM_POINTS_MAX, CUP_CUSTOM_POINTS_MAX_PLACES, SportLeaguePositionDtoSchema } from '@poolmaster/shared/dto';
+import { SportLeaguePositionDtoSchema } from '@poolmaster/shared/dto';
 import { buildLeague, buildProviderMapping, buildUser } from '../../factories';
+import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../../support/points-profiles';
 import { toAuthResponse, toTokenRefreshResponse } from '../../../packages/core-api/src/mappers/auth.mapper';
 import { toLeaguePaymentListResponse, toUserPaymentListResponse } from '../../../packages/core-api/src/mappers/billing.mapper';
 import {
@@ -191,7 +192,10 @@ describe('toSquaresBoardResponse', () => {
     contest: { id: 'c1', status: ContestStatus.OPEN },
     maxSquaresPerEntry: 10,
     periods: { unit: PeriodUnit.QUARTER, count: 4 },
-    game: match(),
+    match: match(),
+    game: match().games[0],
+    scoreLines: { row: { periods: [null, null, null, null], total: null }, column: { periods: [null, null, null, null], total: null }, livePeriodNumber: null },
+    liveBox: null,
     rowTeamName: null,
     columnTeamName: 'Home',
     claimsOpen: true,
@@ -217,11 +221,12 @@ describe('toSquaresBoardResponse', () => {
     expect(dto.digits?.rowDigits).not.toBe(rowDigits);
   });
 
-  it('sends each winner\'s scores as the row side\'s (the away team\'s) and the column side\'s (the home team\'s)', () => {
-    const winner = { periodNumber: 2, homeScore: 14, awayScore: 7, rowIndex: 7, columnIndex: 4, contestEntryId: 'e1', entryName: 'Pat' };
+  it('sends each winner with its moment, side 1\'s score as the row\'s and side 2\'s as the column\'s, and the board\'s Game by id', () => {
+    const winner = { periodNumber: 2, isFinal: false, rowScore: 7, columnScore: 14, rowIndex: 7, columnIndex: 4, contestEntryId: 'e1', entryName: 'Pat' };
     const dto = toSquaresBoardResponse({ ...board(null), winners: [winner] });
 
-    expect(dto.winners).toEqual([{ periodNumber: 2, rowScore: 7, columnScore: 14, rowIndex: 7, columnIndex: 4, contestEntryId: 'e1', entryName: 'Pat' }]);
+    expect(dto.winners).toEqual([winner]);
+    expect(dto.sportEventRoundMatchGameId).toBe(match().games[0]?.id);
   });
 });
 
@@ -368,11 +373,9 @@ describe('toLeagueDto', () => {
     expect(toLeagueDto(league(undefined), entitlements, { memberCount: 0, activeContestCount: 0 }).description).toBeNull();
   });
 
-  it('sends the bounds a custom points table is saved under, so the settings form checks what the server checks', () => {
-    expect(toLeagueDto(league(undefined), entitlements, { memberCount: 0, activeContestCount: 0 })).toEqual(expect.objectContaining({
-      cupCustomPointsMax: CUP_CUSTOM_POINTS_MAX,
-      cupCustomPointsMaxPlaces: CUP_CUSTOM_POINTS_MAX_PLACES,
-    }));
+  it('sends the points and championship profiles the league is on, by id', () => {
+    const dto = toLeagueDto(league(undefined), entitlements, { memberCount: 0, activeContestCount: 0 });
+    expect([dto.platformPointsProfileId, dto.platformChampionshipProfileId]).toEqual([STANDARD_PROFILE.id, ALL_CONTESTS_PROFILE.id]);
   });
 });
 

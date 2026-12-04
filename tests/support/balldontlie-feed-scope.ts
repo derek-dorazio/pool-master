@@ -1,10 +1,25 @@
-import { EventGrouping, type ProviderEventScope } from '@poolmaster/shared/domain';
+import { EventGrouping, type ProviderEventScope, type ProviderPlace } from '@poolmaster/shared/domain';
+import { mappedSeasonTypes } from './provider-places';
 
 /**
  * The feed scope a sync of an event hands the BALLDONTLIE adapter (#2182): the league's code, its
- * Season's provider id and the provider codes of the event's slots. A whole Season's slate has no
- * codes; a tournament or Grand Prix weekend is read by its own id under its league, with no Season.
+ * Season's provider id, the places of the event's slots and the season types the league's slot
+ * mappings name (#2442), and the span of its date-window slots (#2155). A whole Season's slate has no places; a tournament or Grand Prix weekend is
+ * read by its own id under its league, with no Season.
  */
-export function feedScope(providerLeagueCode: string, providerSeasonId: string | null, codes: readonly string[] = [], eventGrouping: EventGrouping = EventGrouping.ONE_EVENT): ProviderEventScope {
-  return { providerLeagueCode, providerSeasonId, slotCodes: codes.map((code) => ({ seasonSlotId: `slot-${code}`, code })), eventGrouping };
+export function feedScope(
+  providerLeagueCode: string,
+  providerSeasonId: string | null,
+  places: readonly ProviderPlace[] = [],
+  eventGrouping: EventGrouping = EventGrouping.ONE_EVENT,
+  dateWindow: ProviderEventScope['dateWindow'] = null,
+): ProviderEventScope {
+  return {
+    providerLeagueCode,
+    providerSeasonId,
+    slotPlaces: places.map((place, index) => ({ seasonSlotId: `slot-${String(index)}`, place })),
+    seasonTypes: mappedSeasonTypes(providerLeagueCode),
+    eventGrouping,
+    dateWindow,
+  };
 }

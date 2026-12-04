@@ -1,5 +1,5 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import type { ContestConfigurationRequest, ListContestOfferingsQuery, SetContestCoverageRequest, SetContestCupWeightRequest } from '@poolmaster/shared/dto';
+import type { ContestConfigurationRequest, ListContestOfferingsQuery, SetContestCoverageRequest } from '@poolmaster/shared/dto';
 import { toContestOfferingDto } from '../../mappers/contest-management.mapper';
 import { createRequestContextLogger } from '../../core/logger';
 import { sendError } from '../../core/error-handler';
@@ -17,7 +17,6 @@ export function createContestManagementHandlers(
     getContest,
     updateContestConfiguration,
     openContest,
-    setContestCupWeight,
     setContestCoverage,
   };
 
@@ -28,9 +27,9 @@ export function createContestManagementHandlers(
     const logger = createRequestContextLogger(request);
     const { sportLeagueId } = request.query;
     logger.debug({ leagueId: request.params.id, sportLeagueId }, 'contest management offerings route start');
-    const offerings = await contestManagementService.listOfferings({ ...(sportLeagueId !== undefined && { sportLeagueId }) });
+    const { offerings, events } = await contestManagementService.listOfferings({ ...(sportLeagueId !== undefined && { sportLeagueId }) });
     logger.info({ leagueId: request.params.id, sportLeagueId, offeringCount: offerings.length }, 'contest management offerings route completed');
-    return reply.send({ offerings: offerings.map(toContestOfferingDto) });
+    return reply.send({ offerings: offerings.map(toContestOfferingDto), events });
   }
 
   async function getContest(
@@ -142,38 +141,6 @@ export function createContestManagementHandlers(
         return sendError(reply, error.statusCode, error.code, error.message);
       }
       logger.error({ contestId: request.params.contestId, err: error }, 'contest management set coverage route failed');
-      throw error;
-    }
-  }
-
-  async function setContestCupWeight(
-    request: FastifyRequest<{
-      Params: { id: string; contestId: string };
-      Body: SetContestCupWeightRequest;
-    }>,
-    reply: FastifyReply,
-  ): Promise<void> {
-    const logger = createRequestContextLogger(request);
-    logger.debug({ contestId: request.params.contestId, cupWeight: request.body.cupWeight }, 'contest management set cup weight route start');
-    try {
-      const contest = await contestManagementService.setContestCupWeight(
-        request.params.id,
-        request.params.contestId,
-        request.body.cupWeight,
-      );
-      logger.info({ contestId: request.params.contestId }, 'contest management set cup weight route completed');
-      return reply.send({ contest });
-    } catch (error) {
-      if (error instanceof ContestManagementError) {
-        logger.warn({
-          contestId: request.params.contestId,
-          error: error.message,
-          code: error.code,
-          statusCode: error.statusCode,
-        }, 'contest management set cup weight route rejected');
-        return sendError(reply, error.statusCode, error.code, error.message);
-      }
-      logger.error({ contestId: request.params.contestId, err: error }, 'contest management set cup weight route failed');
       throw error;
     }
   }

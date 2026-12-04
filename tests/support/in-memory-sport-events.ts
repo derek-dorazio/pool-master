@@ -44,7 +44,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
-import { type CompetitionFormat, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, findSportRow, isTestEvent, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, HomeAway, isMatchDecided, isMatchUnplayed, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { type CompetitionFormat, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, findSportRow, isTestEvent, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isMatchUnplayed, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -72,6 +72,7 @@ import type {
   SportLeagueSeasonSlot,
   EqualGroupsLayout,
   TierRange,
+  ProviderPlace,
 } from '@poolmaster/shared/domain';
 import { sportRowKeys } from './sport-rows';
 
@@ -207,8 +208,8 @@ export class InMemorySportEvents {
     return id;
   }
 
-  /** The PROVIDER_CODE value each synced slot's definition is mapped by, as `findSyncSlots` reads it (#2005). */
-  slotProviderCodes = new Map<string, string>();
+  /** The place each synced slot's definition is mapped by, as `findSyncSlots` reads it (#2005, #2442). */
+  slotProviderPlaces = new Map<string, ProviderPlace>();
   /** The synced slots an active contest template lists (#2005). */
   templateCoveredSlotIds = new Set<string>();
   /** The league's NAME_PATTERN mappings, as `findSlotNamePatterns` reads them (#2011). */
@@ -222,11 +223,11 @@ export class InMemorySportEvents {
 
   /**
    * A synced Season slot of the league's current Season (#2005), with no dates yet, mapped by
-   * `providerCode` and listed by a template unless `covered` is false. Answers its id.
+   * `place` (a string is a vendor id) and listed by a template unless `covered` is false. Answers its id.
    */
-  addSyncSlot(sportLeague: Pick<SportLeague, 'id' | 'currentSeasonId'>, providerCode: string | null, options: { covered?: boolean } = {}): string {
+  addSyncSlot(sportLeague: Pick<SportLeague, 'id' | 'currentSeasonId'>, place: ProviderPlace | string | null, options: { covered?: boolean } = {}): string {
     const id = this.addTestSlot(sportLeague, new Date(0), { isTestData: false, label: null, startsAt: null });
-    if (providerCode !== null) this.slotProviderCodes.set(id, providerCode);
+    if (place !== null) this.slotProviderPlaces.set(id, typeof place === 'string' ? vendorPlace(place) : place);
     if (options.covered ?? true) this.templateCoveredSlotIds.add(id);
     return id;
   }
@@ -280,7 +281,7 @@ export class InMemorySportEvents {
           seasonSlotId: slot.id,
           slotDefinitionId: slot.slotDefinitionId,
           key: slot.key,
-          providerCode: this.slotProviderCodes.get(slot.id) ?? null,
+          providerPlace: this.slotProviderPlaces.get(slot.id) ?? null,
           linkedCode: this.slotLinks.get(slot.id) ?? null,
           coveredByTemplate: this.templateCoveredSlotIds.has(slot.id) || this.templateCoveredDefinitionIds.has(slot.slotDefinitionId),
           sportEventId: ownerOf(slot.id),
@@ -1155,6 +1156,10 @@ export class InMemorySportEvents {
       externalId: this.gameMappings.find((mapping) => mapping.sportEventRoundMatchGameId === game.id && mapping.providerCode === providerCode)?.externalId ?? null,
     });
     return {
+      // In memory a Provider is named by its code alone, which stands for its id.
+      findProviderIdsOfGame: async (gameId) => this.gameMappings
+        .filter((mapping) => mapping.sportEventRoundMatchGameId === gameId)
+        .map((mapping) => ({ providerId: mapping.providerCode, externalId: mapping.externalId })),
       findBySportEvent: async (sportEventId, providerCode) => this.gameRows
         .filter((game) => game.sportEventId === sportEventId)
         .sort((left, right) => left.sportEventRoundMatchId.localeCompare(right.sportEventRoundMatchId) || left.gameNumber - right.gameNumber)
@@ -1221,6 +1226,10 @@ export class InMemorySportEvents {
     return {
       findById: async (id) => {
         const row = this.matchRows.find((match) => match.id === id);
+        return row ? copyMatch(row) : null;
+      },
+      findByGameId: async (gameId) => {
+        const row = this.matchRows.find((match) => match.games.some((game) => game.id === gameId));
         return row ? copyMatch(row) : null;
       },
       findMovedToSlots: async (ids) => movedToSlotsOf(this.matchRows, ids),

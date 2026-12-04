@@ -27,19 +27,19 @@ const user: CustomerUser = {
   firstName: 'Ana',
   lastName: 'Ruiz',
   isRootAdmin: false,
-  isActive: true,
+  status: 'ACTIVE',
   leagues: [{ id: league.id, leagueCode: 'HOOPS22', name: 'Office Hoops' }],
   joinedAt: new Date('2026-09-02T00:00:00.000Z'),
   lastSignInAt: new Date('2026-11-18T19:40:00.000Z'),
 };
 
 describe('toCustomerLeagueDto', () => {
-  it('sends the owner, counts and preview end, with dates as ISO strings, matching the DTO', () => {
+  it('sends the owner with the name to show, counts and preview end, with dates as ISO strings, matching the DTO', () => {
     const dto = toCustomerLeagueDto(league);
 
     expect(dto).toEqual({
       ...league,
-      owner: { userId: league.owner?.userId, firstName: 'Ana', lastName: 'Ruiz' },
+      owner: { userId: league.owner?.userId, firstName: 'Ana', lastName: 'Ruiz', name: 'Ana Ruiz' },
       previewEndsAt: '2027-03-01T00:00:00.000Z',
       createdAt: '2026-09-01T00:00:00.000Z',
     });
@@ -55,10 +55,10 @@ describe('toCustomerLeagueDto', () => {
 });
 
 describe('toCustomerUserDto', () => {
-  it('sends the role, status, leagues and dates as ISO strings, matching the DTO', () => {
+  it('sends the role, status, the name to show, leagues and dates as ISO strings, matching the DTO', () => {
     const dto = toCustomerUserDto(user);
 
-    expect(dto).toEqual({ ...user, joinedAt: '2026-09-02T00:00:00.000Z', lastSignInAt: '2026-11-18T19:40:00.000Z' });
+    expect(dto).toEqual({ ...user, name: 'Ana Ruiz', joinedAt: '2026-09-02T00:00:00.000Z', lastSignInAt: '2026-11-18T19:40:00.000Z' });
     expect(CustomerUserDtoSchema.safeParse(dto).success).toBe(true);
   });
 

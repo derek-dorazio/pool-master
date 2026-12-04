@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { HomeAway, MatchSide, MatchSideOutcome, PeriodKind } from '@poolmaster/shared/domain';
+import { HomeAway, MatchSide, MatchSideOutcome } from '@poolmaster/shared/domain';
 import { homeAwayMatchFixture } from '@/features/contests/test/match-fixtures';
-import { billedSides, gameOne, isTied, opposingSide, regulationPeriodScores, sideOfTeam, teamOn, winningSide } from './match-sides';
+import { billedSides, isTied, opposingSide, sideOfTeam, teamOn, winningSide } from './match-sides';
 
 describe('match sides', () => {
   it('bills the side playing game 1 away first, joined by "at", whichever side number it has', () => {
@@ -33,18 +33,5 @@ describe('match sides', () => {
     expect(winningSide(won)).toMatchObject({ sportEventParticipantId: 'duke', outcome: MatchSideOutcome.WON, score: 80 });
     expect([isTied(won), isTied(level), winningSide(level)]).toEqual([false, true, undefined]);
     expect(homeAwayMatchFixture({ winnerSide: MatchSide.AWAY, status: 'COMPLETED' }).sides.map((side) => side.outcome)).toEqual([MatchSideOutcome.WON, MatchSideOutcome.LOST]);
-  });
-
-  it('reads a side\'s regulation period scores by period number, leaving out overtime and the shoot-out', () => {
-    const match = homeAwayMatchFixture({ home: 'a', away: 'b', periodScores: [{ periodNumber: 1, homeScore: 7, awayScore: 3 }, { periodNumber: 2, homeScore: 14, awayScore: 10 }] });
-    const game = gameOne(match);
-    const withOvertime = game && {
-      ...game,
-      sideResults: game.sideResults.map((result) => ({ ...result, periodScores: [...result.periodScores, { kind: PeriodKind.OVERTIME, periodNumber: 1, score: 20 }] })),
-    };
-
-    expect([...regulationPeriodScores(withOvertime, 2)]).toEqual([[1, 7], [2, 14]]);
-    expect([...regulationPeriodScores(withOvertime, 1)]).toEqual([[1, 3], [2, 10]]);
-    expect(regulationPeriodScores(undefined, 1).size).toBe(0);
   });
 });

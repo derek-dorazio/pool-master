@@ -4,7 +4,10 @@
  * memory; the email service is the real one over an in-memory outbox, so the tests assert on
  * the emails recorded.
  */
+import type { CurrentSeasonSlot } from '@poolmaster/shared/db';
 import {
+  ContestOpening,
+  ContestOpeningReason,
   ContestStatus,
   EventEmailDelivery,
   LeagueRole,
@@ -20,7 +23,10 @@ import {
   type League,
   type SportEvent,
   type SportLeague,
+  type SportLeagueSeasonSlot,
 } from '@poolmaster/shared/domain';
+import type { ContestOffering } from '../../../packages/core-api/src/modules/contest-management/offerings';
+import type { ContestOfferingsRead } from '../../../packages/core-api/src/modules/contest-management/offerings-reader';
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
 import { CommissionerNotices, type CommissionerNoticeDeps } from '../../../packages/core-api/src/modules/notifications';
 import { expectDefined } from '../../support/expect-defined';
@@ -37,6 +43,8 @@ const inDays = (days: number) => new Date(NOW.getTime() + days * DAY);
 /** A Monday at 3am US Eastern (daylight time), when every weekly digest goes by default. */
 const MONDAY = new Date('2026-04-06T07:00:00.000Z');
 const mondayPlus = (days: number) => new Date(MONDAY.getTime() + days * DAY);
+/** The event statuses a setup is offered on: not started, and not called off. */
+const OFFERED_STATUSES: readonly SportEventStatus[] = [SportEventStatus.DRAFT, SportEventStatus.SCHEDULED];
 const SPORT_LEAGUE_NAMES: Record<string, string> = { 'pga-tour': 'PGA Tour', lpga: 'LPGA Tour', nfl: 'NFL' };
 
 
@@ -55,11 +63,21 @@ describe('CommissionerNotices', () => {
   let eventPages: Map<string, EventPage>;
   let eventPageReads: number;
   let sportLeagueReads: number;
+  /** Each week slot definition's week number, as a weekly league's definitions carry it. */
+  let weekNumbers: Map<string, number>;
+  /** A slot definition's own name, where an event plays more than one; else its slot takes the event's. */
+  let slotNames: Map<string, string>;
 
   beforeEach(() => {
     world = new InMemoryContestWorld();
     outbox = inMemoryEmailMessages();
-    templates = [];
+    weekNumbers = new Map();
+    slotNames = new Map();
+    // Each sport league's default setups: a golf tour's on its tournaments, the NFL's on its weeks.
+    templates = [
+      template({ id: 'pick-6', name: 'Tiered: Pick 6' }),
+      template({ id: 'weekly', name: "Weekly Pick'em", sportLeagueId: 'nfl', contestType: ContestType.PICK_EM, slots: ['Week 1', 'Week 2'].map((name) => ({ id: slotOf(name), slotKind: SlotKind.WEEK }) as ContestTemplateSlot) }),
+    ];
     eventPages = new Map();
     eventPageReads = 0;
     sportLeagueReads = 0;
@@ -84,17 +102,10 @@ describe('CommissionerNotices', () => {
       contests: world.contestRepo(),
       configurations: world.configurationRepo(),
       matches: { findBySportEvents: async () => [] },
-      // As the adapter lists them: the sport league's active templates covering one of the slots asked.
-      templates: {
-        list: async ({ sportLeagueId, slotDefinitionIds, active } = {}) => templates.filter((template) =>
-          (sportLeagueId === undefined || template.sportLeagueId === sportLeagueId)
-          && (active === undefined || template.active === active)
-          && (slotDefinitionIds === undefined || template.slots.some((covered) => slotDefinitionIds.includes(covered.id)))),
-      },
+      offerings: { read: () => Promise.resolve(offeringsRead()) },
       leagues: world.leagueRepo(),
       readConfig: () => config,
       sportLeagues: {
-        findById: async (id) => ({ id, name: SPORT_LEAGUE_NAMES[id] ?? id } as SportLeague),
         findByIds: async (ids) => {
           sportLeagueReads += 1;
           return ids.map((id) => ({ id, name: SPORT_LEAGUE_NAMES[id] ?? id } as SportLeague));
@@ -109,6 +120,81 @@ describe('CommissionerNotices', () => {
       logger,
       ...overrides,
     });
+  }
+
+  /**
+   * The offerings as the API reads them (#2020): each active template on the Season slots of the
+   * world's events it lists in its own sport league, one slot an offering under ONE_SLOT and all of
+   * an event's listed slots under ALL_LISTED, named after the slots. A released event's can open
+   * now, a draft's waits for its release, and a started or called-off event's is not offered.
+   */
+  function offeringsRead(): ContestOfferingsRead {
+    const seasonSlots = [...world.seasonSlots].flatMap(([id, row]): CurrentSeasonSlot[] => {
+      const sportEvent = world.sportEvents.get(row.sportEventId);
+      const definition = sportEvent?.slotDefinitions.find((candidate) => candidate.id === row.slotDefinitionId);
+      if (sportEvent === undefined || definition === undefined) return [];
+      const slot = {
+        id,
+        slotDefinitionId: row.slotDefinitionId,
+        key: row.slotDefinitionId,
+        slotKind: definition.slotKind,
+        weekNumber: weekNumbers.get(row.slotDefinitionId) ?? null,
+        name: slotNames.get(row.slotDefinitionId) ?? sportEvent.name,
+        startsAt: row.startsAt ?? sportEvent.startDate,
+        endsAt: row.startsAt ?? sportEvent.startDate,
+        status: row.status,
+        label: null,
+      } as SportLeagueSeasonSlot;
+      return [{
+        slot,
+        sportLeagueId: sportEvent.sportLeagueId,
+        sportLeagueSeasonId: sportEvent.sportLeagueSeasonId,
+        seasonCompetitionId: `${sportEvent.sportLeagueSeasonId}-${sportEvent.sportLeagueId}`,
+        sportEventId: sportEvent.id,
+      }];
+    });
+    const offerings = templates.filter((candidate) => candidate.active).flatMap((offered) => {
+      const listed = seasonSlots.filter((row) => {
+        const sportEvent = world.sportEvents.get(row.sportEventId ?? '');
+        return sportEvent !== undefined && row.sportLeagueId === offered.sportLeagueId
+          && offered.slots.some((covered) => covered.id === row.slot.slotDefinitionId)
+          && OFFERED_STATUSES.includes(sportEvent.status);
+      });
+      const covers = offered.coverageMode === TemplateCoverageMode.ALL_LISTED
+        ? [...new Set(listed.map((row) => row.sportEventId))].map((sportEventId) => listed.filter((row) => row.sportEventId === sportEventId))
+        : listed.map((row) => [row]);
+      return covers.flatMap((covered): ContestOffering[] => {
+        // The covered slots in play order: the offering starts at the first.
+        const first = covered.find((row) => row.sportEventId !== null);
+        const sportEvent = world.sportEvents.get(first?.sportEventId ?? '');
+        if (first === undefined || sportEvent === undefined) return [];
+        const released = sportEvent.status === SportEventStatus.SCHEDULED;
+        const label = covered.map((row) => row.slot.name).join(' to ');
+        return [{
+          templateId: offered.id,
+          contestType: offered.contestType,
+          sportLeagueId: offered.sportLeagueId,
+          sportLeagueSeasonId: sportEvent.sportLeagueSeasonId,
+          sportEventId: sportEvent.id,
+          startingSlotId: first.slot.id,
+          seasonSlotIds: covered.map((row) => row.slot.id),
+          label,
+          suggestedName: `${label} ${offered.name}`,
+          startsAt: first.slot.startsAt,
+          endsAt: first.slot.endsAt,
+          opening: released ? ContestOpening.OPEN : ContestOpening.NOT_YET,
+          openingReason: released ? null : ContestOpeningReason.EVENT_NOT_RELEASED,
+          defaultScoring: offered.scoring,
+          teams: [],
+        }];
+      });
+    });
+    return { offerings, events: [], templates, seasonSlots };
+  }
+
+  /** The event's one Season slot, where a contest made from an email starts. */
+  function seasonSlotOf(sportEvent: SportEvent): string {
+    return [...world.seasonSlots].find(([, row]) => row.sportEventId === sportEvent.id)?.[0] ?? '';
   }
 
   /** The repositories a run reads per event or league, each read spied on (#1255). */
@@ -141,6 +227,22 @@ describe('CommissionerNotices', () => {
       sportLeagueSeasonId: 'season-2026',
       championshipYear: 2026,
       ...overrides,
+    });
+  }
+
+  /** A week of an NFL season, its own event on its own WEEK slot, numbered as its definition is. */
+  function weekEvent(weekNumber: number, startDate: Date): SportEvent {
+    const name = `Week ${String(weekNumber)}`;
+    weekNumbers.set(slotOf(name), weekNumber);
+    return event({
+      name,
+      sport: Sport.FOOTBALL,
+      roundCount: 1,
+      slotDefinitions: [{ id: slotOf(name), slotKind: SlotKind.WEEK, canEndTied: false, periods: null, matchFormat: MatchFormat.HEAD_TO_HEAD }],
+      sportLeagueId: 'nfl',
+      sportLeagueSeasonId: 'season-2026',
+      championshipYear: 2026,
+      startDate,
     });
   }
 
@@ -245,18 +347,9 @@ describe('CommissionerNotices', () => {
     it("tells of a football season's first week only, not each later week", async () => {
       const league = world.addLeague();
       const casey = person(league.id, 'Casey');
-      const week = (name: string, days: number) => event({
-        name,
-        sport: Sport.FOOTBALL,
-        roundCount: 1,
-        slotDefinitions: [{ id: slotOf(name), slotKind: SlotKind.WEEK, canEndTied: false, periods: null, matchFormat: MatchFormat.HEAD_TO_HEAD }],
-        sportLeagueId: 'nfl',
-        sportLeagueSeasonId: 'season-2026',
-        championshipYear: 2026,
-        startDate: inDays(days),
-      });
-      week('Week 1', 8);
-      week('Week 2', 15);
+      const week = (weekNumber: number, days: number) => weekEvent(weekNumber, inDays(days));
+      week(1, 8);
+      week(2, 15);
       await notices().queueDue(NOW);
       expect(sent('EVENT_COMING_UP').map(({ text }) => text.includes('Week 1 starts'))).toEqual([true]);
 
@@ -324,8 +417,8 @@ describe('CommissionerNotices', () => {
       expect(text).toContain("The Masters is ready. Pick a way to play and set up Office League's contest with it already chosen.");
       expect(text).toContain([
         'Choose a way to play:',
-        `Budget Pick: Tour Salary Cap: https://app.example.test/league/OFFICE24/admin/contests/new?template=tour-salary&event=${masters.id}`,
-        `Tiered: Pick 6: https://app.example.test/league/OFFICE24/admin/contests/new?template=pick-6&event=${masters.id}`,
+        `Budget Pick: Tour Salary Cap: https://app.example.test/league/OFFICE24/admin/contests/new?template=tour-salary&event=${masters.id}&slot=${seasonSlotOf(masters)}`,
+        `Tiered: Pick 6: https://app.example.test/league/OFFICE24/admin/contests/new?template=pick-6&event=${masters.id}&slot=${seasonSlotOf(masters)}`,
         '',
       ].join('\n'));
       expect(text).toContain('See every way to play: https://app.example.test/league/OFFICE24/admin/contest-types\nField: 40 golfers');
@@ -400,6 +493,109 @@ describe('CommissionerNotices', () => {
     });
   });
 
+  describe('By slot set (#2020)', () => {
+    /**
+     * An NFL postseason, one event of two slots, each starting on its own day: the conference
+     * championships in 5 days and the Super Bowl in 6. Two default setups list both slots.
+     */
+    function playoffs(setups: Array<Partial<ContestConfigTemplate> & { id: string; name: string }>) {
+      const conference = { id: 'definition-conference', slotKind: SlotKind.SEMIFINAL, canEndTied: false, periods: null, matchFormat: MatchFormat.HEAD_TO_HEAD };
+      const superBowl = { id: 'definition-super-bowl', slotKind: SlotKind.FINAL, canEndTied: false, periods: null, matchFormat: MatchFormat.HEAD_TO_HEAD };
+      slotNames.set(conference.id, 'Conference Championships');
+      slotNames.set(superBowl.id, 'Super Bowl');
+      const postseason = event({
+        name: 'NFL Playoffs',
+        sport: Sport.FOOTBALL,
+        slotDefinitions: [conference, superBowl],
+        sportLeagueId: 'nfl',
+        startDate: inDays(5),
+      });
+      const slotIds = [...world.seasonSlots].filter(([, row]) => row.sportEventId === postseason.id).map(([id, row]) => {
+        row.startsAt = row.slotDefinitionId === superBowl.id ? inDays(6) : inDays(5);
+        return id;
+      });
+      const [conferenceSlot, superBowlSlot] = slotIds;
+      templates = setups.map((setup) => template({ sportLeagueId: 'nfl', slots: [conference, superBowl].map(({ id, slotKind }) => ({ id, slotKind }) as ContestTemplateSlot), ...setup }));
+      return { postseason, conferenceSlot: expectDefined(conferenceSlot), superBowlSlot: expectDefined(superBowlSlot) };
+    }
+
+    const subjects = (templateKey: string) => outbox.rows.filter((row) => row.templateKey === templateKey).map((row) => row.subject ?? '').sort((left, right) => left.localeCompare(right));
+
+    it('tells of each slot set of an event in an email of its own, listing every default setup covering exactly that set, each starting Create contest at its slot, and once', async () => {
+      const office = world.addLeague({ name: 'Office League', leagueCode: 'OFFICE24' });
+      const casey = person(office.id, 'Casey');
+      const { postseason, superBowlSlot } = playoffs([
+        { id: 'squares', name: 'Squares: 10 x 10', contestType: ContestType.SQUARES, sortOrder: 2 },
+        { id: 'bracket', name: 'Bracket: Pick every game', contestType: ContestType.BRACKET, sortOrder: 1 },
+      ]);
+
+      await notices().queueDue(NOW);
+      await notices().queueDue(new Date(NOW.getTime() + HOUR));
+
+      expect(subjects('EVENT_READY_FOR_CONTESTS')).toEqual(['Ready for contests: Conference Championships', 'Ready for contests: Super Bowl']);
+      const superBowlText = sent('EVENT_READY_FOR_CONTESTS').find(({ text }) => text.includes('Super Bowl is ready'))?.text ?? '';
+      expect(superBowlText).toContain([
+        'Choose a way to play:',
+        `Bracket: Pick every game: https://app.example.test/league/OFFICE24/admin/contests/new?template=bracket&event=${postseason.id}&slot=${superBowlSlot}`,
+        `Squares: 10 x 10: https://app.example.test/league/OFFICE24/admin/contests/new?template=squares&event=${postseason.id}&slot=${superBowlSlot}`,
+        '',
+      ].join('\n'));
+      expect(sent('EVENT_READY_FOR_CONTESTS').map(({ userId }) => userId)).toEqual([casey.id, casey.id]);
+    });
+
+    it('skips a slot set the league already has a contest on, and still tells it of another set of the same event', async () => {
+      const office = world.addLeague({ name: 'Office League' });
+      person(office.id, 'Casey');
+      const { conferenceSlot } = playoffs([{ id: 'squares', name: 'Squares: 10 x 10', contestType: ContestType.SQUARES }]);
+      world.addContest(office.id, { status: ContestStatus.DRAFT, contestType: ContestType.SQUARES, coveredSeasonSlotIds: [conferenceSlot] });
+
+      await notices().queueDue(NOW);
+
+      expect(subjects('EVENT_READY_FOR_CONTESTS')).toEqual(['Ready for contests: Super Bowl']);
+    });
+
+    it('takes a contest covering the same slots in another order as one on that set, so the league is not told of it', async () => {
+      const office = world.addLeague({ name: 'Office League' });
+      person(office.id, 'Casey');
+      const { conferenceSlot, superBowlSlot } = playoffs([{ id: 'pool', name: 'Playoff Pool', coverageMode: TemplateCoverageMode.ALL_LISTED }]);
+
+      await notices().queueDue(NOW);
+      expect(subjects('EVENT_READY_FOR_CONTESTS')).toEqual(['Ready for contests: Conference Championships to Super Bowl']);
+
+      const later = world.addLeague({ name: 'Later League' });
+      person(later.id, 'Jordan');
+      world.addContest(later.id, { status: ContestStatus.DRAFT, coveredSeasonSlotIds: [superBowlSlot, conferenceSlot] });
+      await notices().queueDue(new Date(NOW.getTime() + HOUR));
+
+      expect(outbox.rows.filter((row) => row.leagueId === later.id)).toEqual([]);
+    });
+
+    it('lists setups of equal sort order by name, as the contest types page does', async () => {
+      const office = world.addLeague({ name: 'Office League' });
+      person(office.id, 'Casey');
+      playoffs([
+        { id: 'squares', name: 'Squares: 10 x 10', contestType: ContestType.SQUARES, sortOrder: 1 },
+        { id: 'bracket', name: 'Bracket: Pick every game', contestType: ContestType.BRACKET, sortOrder: 1 },
+      ]);
+
+      await notices().queueDue(NOW);
+
+      const superBowlText = sent('EVENT_READY_FOR_CONTESTS').find(({ text }) => text.includes('Super Bowl is ready'))?.text ?? '';
+      expect(superBowlText.indexOf('Bracket: Pick every game:')).toBeLessThan(superBowlText.indexOf('Squares: 10 x 10:'));
+      expect(superBowlText.indexOf('Bracket: Pick every game:')).toBeGreaterThan(-1);
+    });
+
+    it('tells of nothing a setup that is not a default covers', async () => {
+      const office = world.addLeague({ name: 'Office League' });
+      person(office.id, 'Casey');
+      playoffs([{ id: 'variation', name: 'Squares: 5 x 5', contestType: ContestType.SQUARES, isDefault: false }]);
+
+      await notices().queueDue(NOW);
+
+      expect(outbox.rows).toEqual([]);
+    });
+  });
+
   describe('Weekly digest', () => {
     it('reads the contests on every upcoming event and every digest league\'s commissioners once, however many events and leagues (#1255)', async () => {
       for (const name of ['Office League', 'Club League']) {
@@ -470,7 +666,7 @@ describe('CommissionerNotices', () => {
         'This week:',
         '',
         'The Masters (PGA Tour), Wed, Apr 8, 2026',
-        `Ready for contests. Create contest: https://app.example.test/league/OFFICE24/admin/contests/new?event=${masters.id}`,
+        `Ready for contests. Create contest: https://app.example.test/league/OFFICE24/admin/contests/new?event=${masters.id}&slot=${seasonSlotOf(masters)}`,
         '',
         'RBC Heritage (PGA Tour), Fri, Apr 10, 2026',
         'Contest set up',
@@ -523,18 +719,9 @@ describe('CommissionerNotices', () => {
       await notices().queueDue(MONDAY);
       expect(sent('EVENT_WEEKLY_DIGEST')).toEqual([]);
 
-      const week = (name: string, days: number) => event({
-        name,
-        sport: Sport.FOOTBALL,
-        roundCount: 1,
-        slotDefinitions: [{ id: slotOf(name), slotKind: SlotKind.WEEK, canEndTied: false, periods: null, matchFormat: MatchFormat.HEAD_TO_HEAD }],
-        sportLeagueId: 'nfl',
-        sportLeagueSeasonId: 'season-2026',
-        championshipYear: 2026,
-        startDate: mondayPlus(days),
-      });
-      week('Week 1', 5);
-      week('Week 2', 12);
+      const week = (weekNumber: number, days: number) => weekEvent(weekNumber, mondayPlus(days));
+      week(1, 5);
+      week(2, 12);
       await notices().queueDue(new Date(MONDAY.getTime() + HOUR));
 
       const text = textTo('EVENT_WEEKLY_DIGEST', casey.id, league);

@@ -4,23 +4,33 @@
  * results as they stood, so a change now leaves those standings behind. The new result is still
  * stored (the feed is the source of truth, ADR 0013); a root admin is told through a
  * RESULT_CHANGED_AFTER_SETTLEMENT finding on the slot, and re-settles it. A slot still being
- * played settles with the change on its own, so nothing is raised for it.
+ * played settles with the change on its own, so nothing is raised for it, unless the change is to
+ * a Game a COMPLETED squares contest was played on (#2019): that contest settled with its Game, not
+ * its slot, so a Saturday Wild Card game corrected while its round plays on to Monday is raised too.
  *
  * Writers call it before their write, outside its transaction (findings are written by their own
  * service): a raise that fails stops the write, so the sync's retry writes and raises again, and a
  * write that fails after the raise leaves a finding whose Re-settle changes nothing.
  */
 import type { FastifyBaseLogger } from 'fastify';
-import type { SlotStatusRepository } from '@poolmaster/shared/db';
-import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus } from '@poolmaster/shared/domain';
+import type { ContestRepository, SlotStatusRepository } from '@poolmaster/shared/db';
+import { ContestStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 
 export interface SettledSlotCorrectionsDeps {
   /** The event's Season slots and their status: one read per call. */
   slots: Pick<SlotStatusRepository, 'findBySportEvent'>;
+  /** The COMPLETED squares contests on the changed Games: one read per call that names Games. */
+  contests: Pick<ContestRepository, 'findSquaresOnGames'>;
   /** Where a change in a COMPLETED slot is raised for a root admin. */
   findings: Pick<ProviderSyncFindingService, 'raise'>;
   logger?: FastifyBaseLogger;
+}
+
+/** A Game whose result is about to change, and the Season slot it is played in. */
+export interface ChangedGame {
+  id: string;
+  seasonSlotId: string;
 }
 
 export class SettledSlotCorrections {
@@ -28,13 +38,20 @@ export class SettledSlotCorrections {
 
   /**
    * Raises RESULT_CHANGED_AFTER_SETTLEMENT for each of `seasonSlotIds` that is COMPLETED, given
-   * results of the event about to change in those slots. Reads nothing when no slot is named.
+   * results of the event about to change in those slots, and for the slot of each of
+   * `changedGames` that a COMPLETED squares contest was played on, whatever the slot's status.
+   * Reads nothing when nothing is named: the event's slots once, and the Games' contests once.
    */
-  async raiseIfSettled(sportEventId: string, seasonSlotIds: Iterable<string>): Promise<void> {
+  async raiseIfSettled(sportEventId: string, seasonSlotIds: Iterable<string>, changedGames: readonly ChangedGame[] = []): Promise<void> {
     const changed = new Set(seasonSlotIds);
-    if (changed.size === 0) return;
+    const gameIds = [...new Set(changedGames.map((game) => game.id))];
+    if (changed.size === 0 && gameIds.length === 0) return;
+    const squaresSettled = gameIds.length === 0 ? [] : await this.deps.contests.findSquaresOnGames(gameIds, { statuses: [ContestStatus.COMPLETED] });
+    const settledGameIds = new Set(squaresSettled.flatMap((contest) => contest.squaresGame === undefined ? [] : [contest.squaresGame.sportEventRoundMatchGameId]));
+    const squaresSlotIds = new Set(changedGames.filter((game) => settledGameIds.has(game.id)).map((game) => game.seasonSlotId));
+    if (changed.size === 0 && squaresSlotIds.size === 0) return;
     const settled = (await this.deps.slots.findBySportEvent(sportEventId))
-      .filter((slot) => changed.has(slot.seasonSlotId) && slot.status === SeasonSlotStatus.COMPLETED);
+      .filter((slot) => (changed.has(slot.seasonSlotId) && slot.status === SeasonSlotStatus.COMPLETED) || squaresSlotIds.has(slot.seasonSlotId));
     if (settled.length === 0) return;
     this.deps.logger?.warn(
       { action: 'results.changedAfterSettlement', sportEventId, seasonSlotIds: settled.map((slot) => slot.seasonSlotId) },

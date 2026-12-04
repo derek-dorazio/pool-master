@@ -44,6 +44,23 @@ function leagueRow(providerLeagueCode: string | null, extra: Record<string, unkn
   };
 }
 
+/**
+ * The Prisma reads the service makes: the league row, and the season types of its mapping's
+ * SEASON_PLACE slot mapping rows (none for a league its slots name by name).
+ */
+function prismaOf(league: unknown, seasonPlaceRows: ReadonlyArray<{ providerSeasonType: string }> = [], window: { startsAt: Date; endsAt: Date } | null = null) {
+  return {
+    sportLeague: { findUnique: jest.fn().mockResolvedValue(league) },
+    sportLeagueCompetitionSlotProviderMapping: {
+      findMany: jest.fn().mockResolvedValue(seasonPlaceRows.map((row) => ({ matchType: 'SEASON_PLACE', ...row }))),
+    },
+    // The span of the Season's slots its mapping places by date window (#2155); none unless given.
+    sportLeagueSeasonCompetitionSlot: {
+      aggregate: jest.fn().mockResolvedValue({ _min: { windowStartsAt: window?.startsAt ?? null }, _max: { windowEndsAt: window?.endsAt ?? null } }),
+    },
+  };
+}
+
 describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
   const pgaLeague = leagueRow('pga');
   const syncedProvider = (overrides: Partial<SportDataProvider> = {}) => buildProvider({ providerId: SYNCED_PROVIDER, ...overrides });
@@ -56,7 +73,7 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
         buildProviderEvent({ externalId: 'none-1', name: 'PGA TOUR Exhibition' }),
       ]),
     });
-    const prisma = { sportLeague: { findUnique: jest.fn().mockResolvedValue(pgaLeague) } };
+    const prisma = prismaOf(pgaLeague);
     const service = new ProviderSeasonScheduleReader(asPrismaClient(prisma), registryWith(provider));
 
     const events = await service.listSeasonEvents('pga', '2027');
@@ -77,7 +94,7 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
         buildProviderEvent({ externalId: 'pga-2', providerLeagueCode: 'pga' }),
       ]),
     });
-    const prisma = { sportLeague: { findUnique: jest.fn().mockResolvedValue(pgaLeague) } };
+    const prisma = prismaOf(pgaLeague);
 
     const events = await new ProviderSeasonScheduleReader(asPrismaClient(prisma), registryWith(provider)).listSeasonEvents('pga', '2027');
 
@@ -87,17 +104,40 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
 
   it('asks the provider for the league\'s sport by the provider\'s own Season id, with no date range, naming its provider league so it reads only that league', async () => {
     const provider = syncedProvider();
-    const prisma = { sportLeague: { findUnique: jest.fn().mockResolvedValue(pgaLeague) } };
+    const prisma = prismaOf(pgaLeague);
     const service = new ProviderSeasonScheduleReader(asPrismaClient(prisma), registryWith(provider));
 
     await service.listSeasonEvents('pga', '2027');
 
-    expect(provider.getUpcomingEvents).toHaveBeenCalledWith('GOLF', undefined, { providerLeagueCode: 'pga', providerSeasonId: '2027' });
+    expect(provider.getUpcomingEvents).toHaveBeenCalledWith('GOLF', undefined, { providerLeagueCode: 'pga', providerSeasonId: '2027', seasonTypes: [], dateWindow: null });
+  });
+
+  it('asks the provider only for the season types the league mapping\'s slot mappings name, each once and in season order, so a mapping change changes what is read', async () => {
+    const provider = syncedProvider();
+    const prisma = prismaOf(pgaLeague, [{ providerSeasonType: 'POSTSEASON' }, { providerSeasonType: 'REGULAR_SEASON' }, { providerSeasonType: 'POSTSEASON' }]);
+
+    await new ProviderSeasonScheduleReader(asPrismaClient(prisma), registryWith(provider)).listSeasonEvents('pga', '2027');
+
+    expect(prisma.sportLeagueCompetitionSlotProviderMapping.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { sportLeagueProviderMappingId: 'mapping-1', matchType: 'SEASON_PLACE' } }));
+    expect(provider.getUpcomingEvents).toHaveBeenCalledWith('GOLF', undefined, { providerLeagueCode: 'pga', providerSeasonId: '2027', seasonTypes: ['REGULAR_SEASON', 'POSTSEASON'], dateWindow: null });
+  });
+
+  it('asks the provider for the games no place names only in the span of the Season\'s date windows the mapping places by, from the earliest start to the latest end (#2155)', async () => {
+    const span = { startsAt: new Date('2027-03-09T10:00:00Z'), endsAt: new Date('2027-03-15T10:00:00Z') };
+    const prisma = prismaOf(pgaLeague, [], span);
+    const provider = syncedProvider({ getUpcomingEvents: jest.fn(async () => []) });
+
+    await new ProviderSeasonScheduleReader(asPrismaClient(prisma), registryWith(provider)).listSeasonEvents('league-1', '2027');
+
+    expect(prisma.sportLeagueSeasonCompetitionSlot.aggregate).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ isTestData: false, definition: { providerMappings: { some: { sportLeagueProviderMappingId: 'mapping-1', matchType: 'DATE_WINDOW' } } } }),
+    }));
+    expect(provider.getUpcomingEvents).toHaveBeenCalledWith('GOLF', undefined, { providerLeagueCode: 'pga', providerSeasonId: '2027', seasonTypes: [], dateWindow: span });
   });
 
   it('refuses with 422 PROVIDER_LEAGUE_REFUSED, naming the league, when the provider\'s plan refuses the tour\'s league', async () => {
     const provider = syncedProvider({ getUpcomingEvents: jest.fn().mockRejectedValue(new ProviderLeagueRefusedError('BALLDONTLIE', 'NFL', 401)) });
-    const prisma = { sportLeague: { findUnique: jest.fn().mockResolvedValue(pgaLeague) } };
+    const prisma = prismaOf(pgaLeague);
     const service = new ProviderSeasonScheduleReader(asPrismaClient(prisma), registryWith(provider));
 
     await expect(service.listSeasonEvents('pga', '2027')).rejects.toMatchObject({
@@ -109,7 +149,7 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
 
   it('refuses with 422 PROVIDER_LEAGUE_UNKNOWN, naming the code, when the provider reads no league with the code the mapping names', async () => {
     const provider = syncedProvider({ getUpcomingEvents: jest.fn().mockRejectedValue(new ProviderLeagueUnknownError('BALLDONTLIE', 'pga')) });
-    const prisma = { sportLeague: { findUnique: jest.fn().mockResolvedValue(pgaLeague) } };
+    const prisma = prismaOf(pgaLeague);
     const service = new ProviderSeasonScheduleReader(asPrismaClient(prisma), registryWith(provider));
 
     await expect(service.listSeasonEvents('pga', '2027')).rejects.toMatchObject({
@@ -122,7 +162,7 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
   it('passes on any other provider failure unchanged', async () => {
     const outage = new Error('BALLDONTLIE request /nfl/v1/games failed: 503');
     const provider = syncedProvider({ getUpcomingEvents: jest.fn().mockRejectedValue(outage) });
-    const prisma = { sportLeague: { findUnique: jest.fn().mockResolvedValue(pgaLeague) } };
+    const prisma = prismaOf(pgaLeague);
     const service = new ProviderSeasonScheduleReader(asPrismaClient(prisma), registryWith(provider));
 
     await expect(service.listSeasonEvents('pga', '2027')).rejects.toBe(outage);
@@ -130,7 +170,7 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
 
   it('refuses a league with no selected mapping with 422 SPORT_LEAGUE_NOT_SYNCED, with no fallback to a provider of its sport', async () => {
     const provider = syncedProvider();
-    const prisma = { sportLeague: { findUnique: jest.fn().mockResolvedValue(leagueRow(null)) } };
+    const prisma = prismaOf(leagueRow(null));
 
     await expect(new ProviderSeasonScheduleReader(asPrismaClient(prisma), registryWith(provider)).listSeasonEvents('pga', '2027'))
       .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_SYNCED', statusCode: 422 });
@@ -140,7 +180,7 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
   it('reads the provider the league\'s selected mapping names, never another running provider of its sport', async () => {
     const selected = syncedProvider();
     const other = buildProvider({ providerId: 'other-feed', providerCode: 'OTHER_FEED' as ProviderCode });
-    const prisma = { sportLeague: { findUnique: jest.fn().mockResolvedValue(pgaLeague) } };
+    const prisma = prismaOf(pgaLeague);
 
     await new ProviderSeasonScheduleReader(asPrismaClient(prisma), registryWith(other, selected)).listSeasonEvents('pga', '2027');
 
@@ -149,8 +189,8 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
   });
 
   it('404s SPORT_LEAGUE_NOT_FOUND for an unknown league and PROVIDER_NOT_FOUND when the league\'s provider is not running here', async () => {
-    const missing = { sportLeague: { findUnique: jest.fn().mockResolvedValue(null) } };
-    const prisma = { sportLeague: { findUnique: jest.fn().mockResolvedValue(pgaLeague) } };
+    const missing = prismaOf(null);
+    const prisma = prismaOf(pgaLeague);
     const other = buildProvider({ providerId: 'other-feed', providerCode: 'OTHER_FEED' as ProviderCode });
 
     await expect(new ProviderSeasonScheduleReader(asPrismaClient(missing), registryWith(syncedProvider())).listSeasonEvents('nope', '2027'))
@@ -163,7 +203,7 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
     const provider = syncedProvider({
       getUpcomingEvents: jest.fn().mockResolvedValue([buildProviderEvent({ externalId: 'pga-2', providerLeagueCode: 'pga', endDate: undefined })]),
     });
-    const prisma = { sportLeague: { findUnique: jest.fn().mockResolvedValue(pgaLeague) } };
+    const prisma = prismaOf(pgaLeague);
 
     const [event] = await new ProviderSeasonScheduleReader(asPrismaClient(prisma), registryWith(provider)).listSeasonEvents('pga', '2027');
 
@@ -174,7 +214,7 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
     const broken = new Error('registry unavailable');
     const registry = registryWith(syncedProvider());
     jest.spyOn(registry, 'forLeague').mockImplementation(() => { throw broken; });
-    const prisma = { sportLeague: { findUnique: jest.fn().mockResolvedValue(pgaLeague) } };
+    const prisma = prismaOf(pgaLeague);
 
     await expect(new ProviderSeasonScheduleReader(asPrismaClient(prisma), registry).listSeasonEvents('pga', '2027')).rejects.toBe(broken);
   });
@@ -192,7 +232,7 @@ describe('ProviderSeasonScheduleError', () => {
 
 describe('ProviderSeasonScheduleReader.listSeasonRoster', () => {
   const nflLeague = leagueRow('nfl', { name: 'NFL', sport: { sport: 'FOOTBALL' } });
-  const prisma = () => ({ sportLeague: { findUnique: jest.fn().mockResolvedValue(nflLeague) } });
+  const prisma = () => (prismaOf(nflLeague));
   const PLAYER = { externalId: '33', name: 'Patrick Mahomes', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'QB' };
 
   it('asks the league\'s provider for the roster of its provider league by the provider\'s own Season id', async () => {
@@ -213,7 +253,7 @@ describe('ProviderSeasonScheduleReader.listSeasonRoster', () => {
 
   it('refuses with 422 PROVIDER_LEAGUE_REFUSED when the provider\'s plan refuses the league, and 404 SPORT_LEAGUE_NOT_FOUND for an unknown league', async () => {
     const refused = buildProvider({ providerId: SYNCED_PROVIDER, getRoster: jest.fn().mockRejectedValue(new ProviderLeagueRefusedError('BALLDONTLIE', 'NFL', 401)) });
-    const missing = { sportLeague: { findUnique: jest.fn().mockResolvedValue(null) } };
+    const missing = prismaOf(null);
 
     await expect(new ProviderSeasonScheduleReader(asPrismaClient(prisma()), registryWith(refused)).listSeasonRoster('nfl', '2026'))
       .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED', statusCode: 422 });
@@ -224,7 +264,7 @@ describe('ProviderSeasonScheduleReader.listSeasonRoster', () => {
 
 describe('ProviderSeasonScheduleReader.listLeagueTeams', () => {
   const nflLeague = leagueRow('nfl', { name: 'NFL', sport: { sport: 'FOOTBALL' }, participantType: 'TEAM' });
-  const prisma = (row: unknown = nflLeague) => ({ sportLeague: { findUnique: jest.fn().mockResolvedValue(row) } });
+  const prisma = (row: unknown = nflLeague) => (prismaOf(row));
   const TEAM = { externalId: '17', providerId: SYNCED_PROVIDER, sport: 'FOOTBALL', name: 'Kansas City Chiefs', status: 'ACTIVE', conference: { providerCode: 'AFC', divisionProviderCode: 'WEST' }, metadata: {} };
 
   it('asks the league\'s provider for the teams of its provider league, with no Season', async () => {
@@ -256,7 +296,7 @@ describe('ProviderSeasonScheduleReader.listLeagueTeams', () => {
 
 describe('ProviderSeasonScheduleReader.listPlayoffSeeds', () => {
   const nflLeague = leagueRow('nfl', { name: 'NFL', sport: { sport: 'FOOTBALL' } });
-  const prisma = (row: unknown = nflLeague) => ({ sportLeague: { findUnique: jest.fn().mockResolvedValue(row) } });
+  const prisma = (row: unknown = nflLeague) => (prismaOf(row));
   const SEED = { externalId: '17', seed: 1 };
 
   it('asks the league\'s provider for its provider league\'s seeds for the Season, by the provider\'s own id for it', async () => {
@@ -279,7 +319,7 @@ describe('ProviderSeasonScheduleReader.listPlayoffSeeds', () => {
 
 describe('ProviderSeasonScheduleReader.listBoxScores', () => {
   const nflLeague = leagueRow('nfl', { name: 'NFL', sport: { sport: 'FOOTBALL' } });
-  const prisma = () => ({ sportLeague: { findUnique: jest.fn().mockResolvedValue(nflLeague) } });
+  const prisma = () => (prismaOf(nflLeague));
   const LINE = { providerGameId: '7001', playerExternalId: '33', playerName: 'Patrick Mahomes', stats: [{ stat: 'PASSING_YARDS', value: 291 }] };
 
   it('asks the league\'s provider for the box scores of its provider league\'s games by the provider\'s own game ids', async () => {
@@ -300,7 +340,7 @@ describe('ProviderSeasonScheduleReader.listBoxScores', () => {
 
   it('refuses with 422 PROVIDER_LEAGUE_REFUSED when the provider\'s plan refuses the stats, and 404 SPORT_LEAGUE_NOT_FOUND for an unknown league', async () => {
     const refused = buildProvider({ providerId: SYNCED_PROVIDER, getBoxScores: jest.fn().mockRejectedValue(new ProviderLeagueRefusedError('BALLDONTLIE', 'NFL', 401)) });
-    const missing = { sportLeague: { findUnique: jest.fn().mockResolvedValue(null) } };
+    const missing = prismaOf(null);
 
     await expect(new ProviderSeasonScheduleReader(asPrismaClient(prisma()), registryWith(refused)).listBoxScores('nfl', ['7001']))
       .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED', statusCode: 422 });

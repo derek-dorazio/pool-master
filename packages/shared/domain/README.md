@@ -26,6 +26,7 @@ are covered by the `sports/` row, not one row each.
 | Sports, their scoring family, vocabulary and league nouns | `sports/` (`sports/registry.ts` and its neighbours) | `getSportDefinition`, `sportLeagueDefinitionOf`, `sportVocabulary`, `sportLeagueNounOf` |
 | Finding the row for a sport | `sport-rows.ts` | `findSportRow` |
 | URL segments | `url-segment.ts` | `isUrlSegment` |
+| An account's status: whether it is active (A9), and who may move it to which status | `user-status.ts` | `isActiveAccount`, `isSuspendedAccount`, `userStatusMoveAllowed`; never a status comparison in core-api (the web app reads `status` off the DTO) |
 | A league's structure (phase and slot definitions) in order | `sport-league-structure.ts` | `orderSportLeagueStructure`, `compareSlotDefinitions` |
 | Seasons: the current Season, which to sync, event dates from slots | `sport-league-seasons.ts` | `currentSeasonOf`, `seasonsToSync`, `eventDatesFromSlots` |
 | A slot's periods (quarters, innings) | `slot-periods.ts` | `slotPeriodsOf` |
@@ -59,13 +60,13 @@ are covered by the `sports/` row, not one row each.
 | Contest rules in words (app and email alike) | `contest-rules-text.ts` | `formatContestRules` |
 | Contest scoring settings, score order and ranking | `contest-scoring.ts` | `knockoutRoundPoints`, `isParticipantScoring`, `contestScoringBounds`, `compareScores`, `rankSortedScores` |
 | Which contest formats fit a league and an event | `contest-validity.ts` | `isContestFormatValidForEvent`, `contestFormatForContestType` |
-| A template's coverage and the slots a contest covers | `template-coverage.ts` | `resolveCoveredSeasonSlots`, `templateCoverageProblem`, `isWeekEvent` |
+| A template's coverage and the slots a contest covers | `template-coverage.ts` | `resolveCoveredSeasonSlots`, `templateCoverageProblem`, `firstWeekSlotIds` |
 | A contest's events and an entry's status per slot | `contest-events.ts` | `contestEntrySlotStatus`, `hasSubmittedAnySlot` |
 | The entry slot a covered slot is picked on: its own for a week of pick'em or survivor, the contest's one otherwise (18.A0) | `contest-events.ts` | `entrySlotOfCoveredSlot`, `entryOnlySlotOf`, `entrySlotScope` |
 | The current covered slot | `current-covered-slot.ts` | `currentCoveredSlot` |
 | Contests on one event (root admin) | `sport-event-contests.ts` | |
-| Squares grid, scoring moments and winners | `squares.ts` | `squaresWinners` |
-| Cup and championship points | `cup-points.ts` | `cupFinishPoints`, `rankCupTallies` |
+| Squares grid, scoring moments, winners and score lines | `squares.ts` | `squaresScoringMoments`, `squaresWinners`, `squaresScoreLines` |
+| Cup and championship points: a finish's points on a points profile, a profile's preview, and whether custom points are a points table | `cup-points.ts` | `pointsOf`, `pointsProfilePreview`, `customPointsProblem`, `rankCupTallies`; the profile in force is `ChampionshipService.scoringOf` (#2035) |
 | Whether a place is shared (`tied`), on a ranked tally or on any board's rows | `cup-points.ts` | `markSharedPlaces`, over every placed row (`rankTallies` marks through it); screens and emails read `tied`, never a "T" in the display position (#2022) |
 | The league championship tally | `championship.ts` | `tallyChampionship` |
 | Medals (1sts, 2nds, 3rds, top tens) over any finishes | `championship.ts` | `medalsOf`; the tally, the squad page and the year review all read it (#2022) |
@@ -82,6 +83,8 @@ are covered by the `sports/` row, not one row each.
 | The product's name | `brand.ts` | `PRODUCT_NAME` |
 | Root admin page shapes (Customers, Sports, League page) | `customers.ts`, `sport-league-overview.ts`, `sport-league-page.ts` | |
 | Participant catalog search | `platform-search.ts` | `isPlatformSearchTerm` |
+| A person's name (first and last, else username, else email) | `person-name.ts` | `formatPersonName`; the API sends it as `name`, and the web app never formats one |
+| Where a league or team-owner invitation stands (pending, accepted, expired, revoked) | `invitation-state.ts` | `invitationStateOf`; expiry is never stored, and the web app shows the API's answer |
 
 ## Stored facts and their one writer (core-api)
 

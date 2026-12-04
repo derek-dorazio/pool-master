@@ -7,7 +7,6 @@ import { hasPlanFeature } from '@/features/plans/plan-features';
 import { PlanLockedNotice } from '@/features/plans/plan-locked-notice';
 import { Button, ErrorState, Eyebrow, Icon, LoadingState, MetricGrid, MetricTile, SectionCard, SectionNote, useDisplayPreferences } from '@/features/shared/ui';
 import { describeYearClose } from './championship-year';
-import { describePointsTable } from './cup-settings-view';
 import { joinNames } from './cup-view';
 import { ChampionshipContestList } from './championship-contest-list';
 import { ChampionshipStandingsGrid } from './championship-standings-grid';
@@ -19,7 +18,7 @@ import {
   type ContestResultFilter,
 } from './championship-view';
 import { Podium } from './podium';
-import { useChampionshipContestsQuery, useChampionshipQuery } from './use-championship-query';
+import { useChampionshipContestsQuery, useChampionshipQuery, useLeagueProfileNames } from './use-championship-query';
 import { useChampionshipsRoute } from './use-championships-route';
 
 /**
@@ -34,8 +33,10 @@ export function ChampionshipPage() {
   const { locale } = preferences;
   const isInPlan = hasPlanFeature(league, PlanFeature.CHAMPIONSHIP);
   const championshipQuery = useChampionshipQuery(isInPlan ? leagueId : '', year);
+  // The league's profiles score the year while it is open; a year that is over keeps its own.
+  const profileNames = useLeagueProfileNames(isInPlan && championshipQuery.data?.isOver === false ? league ?? null : null, year);
   const [searchParams, setSearchParams] = useSearchParams();
-  const filter = parseContestResultFilter(searchParams, championshipQuery.data?.standings ?? []);
+  const filter = parseContestResultFilter(searchParams, championshipQuery.data?.standings ?? [], championshipQuery.data?.matrixPlaces ?? 0);
   // The list waits for the standings, so a filter in the link is checked before it is asked for.
   const contestsQuery = useChampionshipContestsQuery(championshipQuery.data ? leagueId : '', year, filter);
   const chooseFilter = useCallback((next: ContestResultFilter | null) => {
@@ -96,8 +97,10 @@ export function ChampionshipPage() {
       <SectionCard
         help={league ? (
           <>
-            Points table: {describePointsTable({ scale: league.cupPointsScale, customPoints: league.cupCustomPoints })}.
-            Each contest&apos;s weight multiplies it, and a contest keeps the points it earned when it went final.
+            {championship.isOver
+              ? 'This year is over, so it keeps the points and contests it was decided on.'
+              : `Points: ${profileNames.points ?? '…'}. Contests counted: ${profileNames.championship ?? '…'}.`}
+            {' '}Every contest counts the same.
           </>
         ) : undefined}
         padded
@@ -108,7 +111,7 @@ export function ChampionshipPage() {
           </span>
         )}
       >
-        <ChampionshipStandingsGrid filter={filter} focusSquadId={viewer.mySquadId} onFilter={chooseFilter} rows={championship.standings} />
+        <ChampionshipStandingsGrid filter={filter} focusSquadId={viewer.mySquadId} onFilter={chooseFilter} places={championship.matrixPlaces} rows={championship.standings} />
       </SectionCard>
 
       <SectionCard

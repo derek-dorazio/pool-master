@@ -30,11 +30,10 @@ describe('invite page helpers', () => {
     expect(buildInviteUrl('abc123')).toBe(`${window.location.origin}/invite/abc123`);
   });
 
-  it('counts an invite as expired when the server says so or its expiry has passed, never when it has none', () => {
-    expect(isExpiredInvitation(invite({ status: 'EXPIRED', expiresAt: null }))).toBe(true);
-    expect(isExpiredInvitation(invite({ expiresAt: '2020-01-01T00:00:00.000Z' }))).toBe(true);
-    expect(isExpiredInvitation(invite({ expiresAt: '2999-01-01T00:00:00.000Z' }))).toBe(false);
-    expect(isExpiredInvitation(invite({ expiresAt: null }))).toBe(false);
+  it('counts an invite as expired only when the server answers EXPIRED, never from its expiry date', () => {
+    expect(isExpiredInvitation(invite({ status: 'EXPIRED', expiresAt: '2020-01-01T00:00:00.000Z' }))).toBe(true);
+    expect(isExpiredInvitation(invite({ status: 'PENDING', expiresAt: '2020-01-01T00:00:00.000Z' }))).toBe(false);
+    expect(isExpiredInvitation(invite({ status: 'PENDING', expiresAt: null }))).toBe(false);
   });
 
   it('confirms a sent invite with a toast, and keeps a notice on the page when no email went out', () => {

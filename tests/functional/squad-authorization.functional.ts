@@ -11,6 +11,9 @@
 import {
   acceptInvitation,
   createLeagueSquad,
+  createSquadOwnerInvitation,
+  listSquadOwnerInvitations,
+  revokeSquadOwnerInvitation,
   deleteLeagueSquad,
   generateInviteLink,
   getLeagueSquad,
@@ -18,7 +21,7 @@ import {
   listLeagueSquads,
   updateLeagueSquad,
 } from '@poolmaster/shared/generated/hey-api';
-import { buildLeagueWithCommissioner, buildRegisteredUser } from './builders';
+import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin } from './builders';
 import type { RegisteredUserContext } from './builders';
 import {
   cleanupFunctionalData,
@@ -183,5 +186,85 @@ describe('SDK Functional: squad route authorization (#292)', () => {
     });
     expectFunctionalError(response, { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
     await expectSquadName(ownerSquad.id, ownerSquad.name);
+  });
+});
+
+/**
+ * #2410 — the co-owner invitation routes that name no team in their path decide access rule A7
+ * in their gates too: who sees which invitations, and who may revoke one.
+ */
+describe('SDK Functional: co-owner invitation route authorization (#2410)', () => {
+  async function leagueWithInvitations() {
+    const setup = await buildLeagueWithTwoOwners();
+    const otherSquad = await squadOf(setup.league.id, setup.otherOwner.userId);
+    const invite = async (squadId: string, email: string) => {
+      const created = await createSquadOwnerInvitation({
+        client: setup.commissioner.client,
+        path: { id: setup.league.id, squadId },
+        body: { email },
+      });
+      expect(created.response?.status).toBe(201);
+      return created.data?.invitation.id as string;
+    };
+    const ownerInvite = await invite(setup.ownerSquad.id, `owner-invite-${Date.now()}@example.test`);
+    const otherInvite = await invite(otherSquad.id, `other-invite-${Date.now()}@example.test`);
+    return { ...setup, ownerInvite, otherInvite };
+  }
+
+  const invitationIds = (response: Awaited<ReturnType<typeof listSquadOwnerInvitations>>) =>
+    (response.data?.invitations ?? []).map((invitation) => invitation.id).sort();
+
+  it('shows the commissioner and a root admin every team\'s invitations, and an owner only their own team\'s', async () => {
+    const { league, commissioner, owner, outsider, ownerInvite, otherInvite } = await leagueWithInvitations();
+    await promoteToRootAdmin(outsider);
+
+    const forCommissioner = await listSquadOwnerInvitations({ client: commissioner.client, path: { id: league.id } });
+    const forRootAdmin = await listSquadOwnerInvitations({ client: outsider.client, path: { id: league.id } });
+    const forOwner = await listSquadOwnerInvitations({ client: owner.client, path: { id: league.id } });
+
+    expect(invitationIds(forCommissioner)).toEqual([ownerInvite, otherInvite].sort());
+    expect(invitationIds(forRootAdmin)).toEqual([ownerInvite, otherInvite].sort());
+    expect(invitationIds(forOwner)).toEqual([ownerInvite]);
+  });
+
+  it('refuses an outsider listing the league\'s invitations with 403', async () => {
+    const { league, outsider } = await leagueWithInvitations();
+    const response = await listSquadOwnerInvitations({ client: outsider.client, path: { id: league.id } });
+    expectFunctionalError(response, { status: 403, code: 'LEAGUE_MEMBERSHIP_REQUIRED' });
+  });
+
+  it('refuses an owner revoking another team\'s invitation with 403, and it stays pending', async () => {
+    const { league, owner, otherInvite } = await leagueWithInvitations();
+    const response = await revokeSquadOwnerInvitation({ client: owner.client, path: { id: league.id, invitationId: otherInvite } });
+    expectFunctionalError(response, { status: 403, code: 'SQUAD_OWNER_SCOPE_FORBIDDEN' });
+    const reread = await getFunctionalPrisma().squadOwnerInvitation.findUnique({ where: { id: otherInvite } });
+    expect(reread?.status).toBe('PENDING');
+  });
+
+  it('lets an owner revoke their own team\'s invitation, and the commissioner and a root admin any team\'s', async () => {
+    const { league, commissioner, owner, outsider, ownerInvite, otherInvite } = await leagueWithInvitations();
+    await promoteToRootAdmin(outsider);
+    const third = await createSquadOwnerInvitation({
+      client: commissioner.client,
+      path: { id: league.id, squadId: (await squadOf(league.id, owner.userId)).id },
+      body: { email: `third-invite-${Date.now()}@example.test` },
+    });
+
+    const byOwner = await revokeSquadOwnerInvitation({ client: owner.client, path: { id: league.id, invitationId: ownerInvite } });
+    const byCommissioner = await revokeSquadOwnerInvitation({ client: commissioner.client, path: { id: league.id, invitationId: otherInvite } });
+    const byRootAdmin = await revokeSquadOwnerInvitation({ client: outsider.client, path: { id: league.id, invitationId: third.data?.invitation.id as string } });
+
+    expect([byOwner, byCommissioner, byRootAdmin].map((response) => response.data?.invitation.status)).toEqual(['REVOKED', 'REVOKED', 'REVOKED']);
+  });
+
+  it('answers 404 for an invitation that is not in the path\'s league', async () => {
+    const { commissioner, otherInvite } = await leagueWithInvitations();
+    const { league: otherLeague, commissioner: otherCommissioner } = await buildLeagueWithCommissioner({
+      displayName: 'Other Invitation Commissioner',
+      leagueName: 'Other Invitation League',
+    });
+    expect(commissioner.userId).not.toBe(otherCommissioner.userId);
+    const response = await revokeSquadOwnerInvitation({ client: otherCommissioner.client, path: { id: otherLeague.id, invitationId: otherInvite } });
+    expectFunctionalError(response, { status: 404, code: 'SQUAD_OWNER_INVITATION_NOT_FOUND' });
   });
 });

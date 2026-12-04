@@ -76,18 +76,18 @@ describe('parseContestResultFilter', () => {
   const standings = buildRunningChampionship().standings;
 
   it('reads a squad in the standings and a place from 1st to 10th from the link', () => {
-    expect(parseContestResultFilter(new URLSearchParams('squad=team-1&place=10'), standings)).toEqual({ squadId: 'team-1', place: 10 });
-    expect(parseContestResultFilter(new URLSearchParams('squad=team-1'), standings)).toEqual({ squadId: 'team-1', place: null });
+    expect(parseContestResultFilter(new URLSearchParams('squad=team-1&place=10'), standings, 10)).toEqual({ squadId: 'team-1', place: 10 });
+    expect(parseContestResultFilter(new URLSearchParams('squad=team-1'), standings, 10)).toEqual({ squadId: 'team-1', place: null });
   });
 
   it('drops a place outside the matrix or not a whole number, keeping the squad', () => {
-    expect(parseContestResultFilter(new URLSearchParams('squad=team-1&place=11'), standings)).toEqual({ squadId: 'team-1', place: null });
-    expect(parseContestResultFilter(new URLSearchParams('squad=team-1&place=1.5'), standings)).toEqual({ squadId: 'team-1', place: null });
+    expect(parseContestResultFilter(new URLSearchParams('squad=team-1&place=11'), standings, 10)).toEqual({ squadId: 'team-1', place: null });
+    expect(parseContestResultFilter(new URLSearchParams('squad=team-1&place=1.5'), standings, 10)).toEqual({ squadId: 'team-1', place: null });
   });
 
   it('ignores a squad not in the standings, and a place without a squad', () => {
-    expect(parseContestResultFilter(new URLSearchParams('squad=team-9&place=1'), standings)).toBeNull();
-    expect(parseContestResultFilter(new URLSearchParams('place=1'), standings)).toBeNull();
+    expect(parseContestResultFilter(new URLSearchParams('squad=team-9&place=1'), standings, 10)).toBeNull();
+    expect(parseContestResultFilter(new URLSearchParams('place=1'), standings, 10)).toBeNull();
   });
 });
 
@@ -113,6 +113,11 @@ describe('describeContestResult', () => {
     expect(describeContestResult(buildContestResult({ count: 'NOT_COUNTED' }))).toEqual({ badge: 'Not counted', note: 'Won by Birdie Bandits · 12 entries' });
     expect(describeContestResult(buildContestResult({ count: 'NO_RESULT', winners: [], rankedEntryCount: 0 })))
       .toEqual({ badge: 'No result', note: 'Every event was cancelled, so nobody placed' });
+  });
+
+  it('marks a squares contest as not in the Championship with its entry count alone, leaving its winners to its own page', () => {
+    expect(describeContestResult(buildContestResult({ count: 'NOT_IN_CHAMPIONSHIP', contestType: 'SQUARES', winners: [] })))
+      .toEqual({ badge: 'Not in the Championship', note: '12 entries' });
   });
 });
 

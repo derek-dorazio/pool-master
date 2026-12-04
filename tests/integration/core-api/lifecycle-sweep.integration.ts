@@ -4,7 +4,7 @@
  * cover what each email says and when; this file runs a whole sweep, wired as index.ts wires it.
  */
 import { expect } from '@jest/globals';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { ContestEntryStatus, ContestStatus, PickEmMode, ContestType, SportEventStatus } from '@poolmaster/shared/domain';
 import { PrismaContestRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
@@ -29,8 +29,8 @@ import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationBa
 import { DAY, HOUR, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { contestOnEvents, contestTemplateId, entrySlotOfEventRow, standingSlotOfEventRow } from '../../support/contest-rows';
-import { linkTestSlot } from '../../support/test-slots';
-import { PICK_EM_SCORING, newScoringConfigurationId, templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { linkTestSlot, oneEventSlotId } from '../../support/test-slots';
+import { PICK_EM_SCORING, newScoringConfigurationId, newScoringConfigurationIds, templateScoringConfigurationId } from '../../support/scoring-configuration';
 
 let jobLock: PostgresJobLock;
 
@@ -44,6 +44,46 @@ afterAll(async () => {
   await teardownIntegrationTests();
 });
 beforeEach(() => cleanupTestData());
+// The template rows hold their sports league, which the cleanup would otherwise empty.
+afterEach(() => getPrisma().contestConfigTemplate.deleteMany({ where: { templateKey: { startsWith: OFFERED_TEMPLATE_KEY } } }));
+
+const OFFERED_TEMPLATE_KEY = 'lifecycle-sweep-offered';
+
+/**
+ * Offers a default setup on a golf event of a sports league of its own (#2020): the league's
+ * current Season is the event's, its slot one the sync keeps, and a default one-slot template lists
+ * that slot's definition. Returns the slot, which the commissioner emails are about.
+ */
+async function offerDefaultSetup(event: { id: string; sportLeagueId: string; sportLeagueSeasonId: string }): Promise<string> {
+  const prisma = getPrisma();
+  await prisma.sportLeague.update({ where: { id: event.sportLeagueId }, data: { currentSeasonId: event.sportLeagueSeasonId } });
+  const { seasonSlot } = await prisma.sportEventSlot.findUniqueOrThrow({
+    where: { id: await oneEventSlotId(prisma, event.id) },
+    select: { seasonSlot: { select: { id: true, sportLeagueCompetitionSlotId: true } } },
+  });
+  const [scoringConfigurationId] = await newScoringConfigurationIds(prisma, 1);
+  await prisma.contestConfigTemplate.create({
+    data: {
+      scoringConfigurationId: expectDefined(scoringConfigurationId),
+      sportLeagueId: event.sportLeagueId,
+      coverageMode: 'ONE_SLOT',
+      contestType: ContestType.TIERED,
+      templateKey: `${OFFERED_TEMPLATE_KEY}-${randomUUID().slice(0, 8)}`,
+      name: 'Tiered: Pick 6',
+      description: 'Pick a golfer from each tier.',
+      sortOrder: 0,
+      isDefault: true,
+      configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 },
+      slots: { create: [{ sportLeagueCompetitionSlotId: seasonSlot.sportLeagueCompetitionSlotId }] },
+    },
+  });
+  return seasonSlot.id;
+}
+
+/** What a commissioner email about a set of Season slots is recorded about: the set's ids, sorted and hashed. */
+function slotSetSubject(seasonSlotIds: readonly string[]): string {
+  return createHash('sha256').update([...seasonSlotIds].sort().join(',')).digest('hex');
+}
 
 /** The coming Monday at 09:00 UTC: past the 3am Eastern digest hour, winter or summer. */
 function nextMonday(): Date {
@@ -146,8 +186,11 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     const weekOne = await seedFootballWeek({ games: 1, startDate: new Date(monday.getTime() - 6 * DAY), status: SportEventStatus.COMPLETED, played: 1 });
     const weekTwo = await seedFootballWeek({ games: 1, startDate: new Date(monday.getTime() + 4 * DAY), status: SportEventStatus.SCHEDULED });
     // Golf, as only the first week of a football season is told of.
-    const ready = await seedEventWithField(2, { startsInDays: daysFromNow(monday) + 3 });
-    const comingUp = await seedEventWithField(2, { startsInDays: daysFromNow(monday) + 8.5 });
+    // Each in a tour of its own, with a default setup offered on its slot, which C1 and C2 are about (#2020).
+    const ready = await seedEventWithField(2, { startsInDays: daysFromNow(monday) + 3, ownSportLeague: true });
+    const comingUp = await seedEventWithField(2, { startsInDays: daysFromNow(monday) + 8.5, ownSportLeague: true });
+    const readySlot = await offerDefaultSetup(ready.event);
+    const comingUpSlot = await offerDefaultSetup(comingUp.event);
     // Its first kickoff is in two hours, so the three-hour entry reminder is due.
     const closing = await seedFootballWeek({ games: 1, startDate: new Date(monday.getTime() + 2 * HOUR), status: SportEventStatus.SCHEDULED });
     // Still a draft whose next slot starts in three days (#2049), so every active root admin is told.
@@ -204,8 +247,8 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     await expect(told(league.id, commissioner.user.id)).resolves.toEqual([
       `CONTEST_ENTRY_REMINDER:${reminded.id}`,
       `CONTEST_STANDINGS:${season.id}`,
-      `EVENT_COMING_UP:${comingUp.event.id}`,
-      `EVENT_READY_FOR_CONTESTS:${ready.event.id}`,
+      `EVENT_COMING_UP:${slotSetSubject([comingUpSlot])}`,
+      `EVENT_READY_FOR_CONTESTS:${slotSetSubject([readySlot])}`,
       expect.stringMatching(/^LEAGUE_MEMBER_JOINED:/),
       expect.stringMatching(/^LEAGUE_PLAN_PREVIEW_ENDING:/),
     ]);

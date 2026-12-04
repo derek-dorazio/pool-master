@@ -2210,6 +2210,18 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "suggestContestName",
+      "now": 0,
+      "reason": "retired by #2020 (19.3b)"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "isWeekEvent",
+      "now": 0,
+      "reason": "retired by #2020 (19.4)"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "AGAINST_THE_SPREAD_HINT",
       "now": 0,
       "reason": "retired by #2018"
@@ -2301,6 +2313,18 @@
     {
       "file": "scripts/retired-names.json",
       "key": "teamsPathOf",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "pgaTournaments",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "pgaPlayers",
       "now": 0,
       "reason": "retired by #2442"
     },
@@ -2399,6 +2423,264 @@
       "key": "packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-mapping.ts",
       "now": 12,
       "reason": "the league-name scanner now also counts BALLDONTLIE_PATHS.<code>, a league row of the endpoint table reached by its code (#2442 review); 10h.4c reads each row by the league row code"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "gameSlotCodeOf",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "codePlaysByBracket",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "slotCodes",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "slotCode",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CodedSlotPlay",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toNflCodedGame",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PLAY_IN_CODE",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "playInGames",
+      "now": 0,
+      "reason": "retired by #2442"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "cupWeight",
+      "now": 0,
+      "reason": "retired by #2023"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CUP_WEIGHT_COPY",
+      "now": 0,
+      "reason": "retired by #2023"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CUP_WEIGHT_LABELS",
+      "now": 0,
+      "reason": "retired by #2023"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SetContestCupWeightRequest",
+      "now": 0,
+      "reason": "retired by #2023"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "setContestCupWeight",
+      "now": 0,
+      "reason": "retired by #2023"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "EditContestCupWeightPage",
+      "now": 0,
+      "reason": "retired by #2023"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "buildLeagueAdminContestCupWeightPath",
+      "now": 0,
+      "reason": "retired by #2023"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "isWeekOfGames",
+      "now": 0,
+      "reason": "retired by #2024"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PERPETUAL_TROPHY_MIN_YEARS",
+      "now": 0,
+      "reason": "retired by #2024"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "trophyId",
+      "now": 0,
+      "reason": "retired by #2024"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "perpetualTrophyName",
+      "now": 0,
+      "reason": "retired by #2024"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SeriesContest",
+      "now": 0,
+      "reason": "retired by #2024"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findSeriesContests",
+      "now": 0,
+      "reason": "retired by #2024"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "squaresScoreByPeriod",
+      "now": 0,
+      "reason": "retired by #2019"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SquaresScoreByPeriod",
+      "now": 0,
+      "reason": "retired by #2019"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SquaresPeriodScoreLine",
+      "now": 0,
+      "reason": "retired by #2019"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "regulationPeriodScores",
+      "now": 0,
+      "reason": "retired by #2019"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CupPointsScale",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "STANDARD_POINTS",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "TOP_TEN_POINTS",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "cupCustomPoints",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "crownedPointsScale",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "crownedCustomPoints",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "leaguePointsTable",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "cupPlacePoints",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "cupFinishPoints",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CUP_CUSTOM_POINTS_MAX",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CUP_CUSTOM_POINTS_MAX_PLACES",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "POINTS_PREVIEW_FIELD",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CUP_POINTS_SCALES",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CUP_POINTS_SCALE_COPY",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "describePointsTable",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "previewPoints",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "FINISH_MATRIX_PLACES",
+      "now": 0,
+      "reason": "retired by #2035"
+    },
+    {
+      "file": "scripts/dead-exports.json",
+      "key": "own:packages/shared/dto/championship.dto.ts",
+      "now": 6,
+      "reason": "#2035: ChampionshipProfilesResponseSchema is exported for the profiles query-scaling test, as the file's other response schemas are"
     }
   ]
 }

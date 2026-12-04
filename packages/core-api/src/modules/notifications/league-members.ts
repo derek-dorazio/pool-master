@@ -1,5 +1,5 @@
 import type { LeagueMembershipRepository, UserRepository } from '@poolmaster/shared/db';
-import { LeagueRole, type LeagueMembership, type User } from '@poolmaster/shared/domain';
+import { isActiveAccount, LeagueRole, type LeagueMembership, type User } from '@poolmaster/shared/domain';
 
 export interface LeagueMemberDeps {
   memberships: Pick<LeagueMembershipRepository, 'findByLeagues'>;
@@ -10,6 +10,26 @@ export interface LeagueMemberDeps {
 export interface LeagueMemberWithRole {
   user: User;
   role: LeagueRole;
+}
+
+/**
+ * Whether a contest email goes to this member (#2413): every commissioner, and everyone owning an
+ * entry in the contest. The one copy of that rule for every contest email.
+ */
+export function isCommissionerOrEntrant(
+  userId: string,
+  role: LeagueRole,
+  entrantIds: { has(userId: string): boolean },
+): boolean {
+  return role === LeagueRole.COMMISSIONER || entrantIds.has(userId);
+}
+
+/** The league's members a contest email goes to: its commissioners and its entrants. */
+export function commissionersAndEntrants(
+  members: readonly LeagueMemberWithRole[],
+  entrantIds: { has(userId: string): boolean },
+): LeagueMemberWithRole[] {
+  return members.filter(({ user, role }) => isCommissionerOrEntrant(user.id, role, entrantIds));
 }
 
 /**
@@ -60,7 +80,7 @@ export function leagueMembersOf(
     membershipsByUser.set(membership.userId, [...(membershipsByUser.get(membership.userId) ?? []), membership]);
   }
   for (const user of users) {
-    if (!user.isActive) continue;
+    if (!isActiveAccount(user)) continue;
     for (const { leagueId, role } of membershipsByUser.get(user.id) ?? []) byLeague.get(leagueId)?.push({ user, role });
   }
   return byLeague;

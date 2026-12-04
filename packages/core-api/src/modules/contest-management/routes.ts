@@ -1,5 +1,4 @@
 import type { FastifyInstance } from 'fastify';
-import { PlanFeature } from '@poolmaster/shared/domain';
 // Registers the named components this module's routes $ref (#192).
 import '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
@@ -11,7 +10,6 @@ import { createContestManagementService } from './wiring';
 import { getAppPrisma } from '../../core/prisma-context';
 import { readApplicationBaseUrl, type MailModuleOptions } from '../email';
 import { createContestNotices } from '../notifications/wiring';
-import { describePlanFeatureGate, requirePlanFeatures } from '../plans/plan-feature-gate';
 import type { PlanModuleOptions } from '../plans/routes';
 import type { DomainEventsModuleOptions } from '../domain-events';
 
@@ -38,7 +36,7 @@ export function contestManagementModule(
       tags: ['Contest Management'],
       summary: 'List what a contest can be made of now',
       description:
-        'Every active template, of one sport league or all, with the Season slots of its league\'s current Season a contest made from it would cover now (#2020): its label, suggested name, dates, whether it can open now, and its default scoring. Create contest sends an offering\'s templateId, contestType, sportEventId and startingSlotId. An offering that can no longer open is left out. Commissioner only. Three reads, however many templates, slots and events.',
+        'Every active template, of one sport league or all, with the Season slots of its league\'s current Season a contest made from it would cover now (#2020): its label, suggested name, dates, the teams seated in its slots\' games, whether it can open now, and its default scoring; and each of their events once, with the name of its next slot still to start, for its card. Create contest sends an offering\'s templateId, contestType, sportEventId and startingSlotId, and starts from its suggested name. An offering that can no longer open is left out. Commissioner only. Five reads, however many templates, slots and events.',
       operationId: 'listContestOfferings',
       querystring: schemaRef('ListContestOfferingsQuery'),
       response: {
@@ -158,32 +156,5 @@ export function contestManagementModule(
     },
     preHandler: requireCommissioner(membershipRepo),
     handler: handlers.setContestCoverage,
-  });
-
-  fastify.put('/contests/:contestId/cup-weight', {
-    schema: {
-      tags: ['Contest Management'],
-      summary: 'Set how much a contest counts toward its cup',
-      description:
-        `Sets how much the contest counts toward its sports league cup and the league championship (#841) and returns it as getContestConfiguration does. Commissioner only. Allowed while the contest is DRAFT, OPEN or ACTIVE; once it is COMPLETED its weight is fixed, because the championship keeps the points it earned at settlement. ${describePlanFeatureGate([PlanFeature.CUP_SETTINGS])}`,
-      operationId: 'setContestCupWeight',
-      body: schemaRef('SetContestCupWeightRequest'),
-      response: {
-        200: schemaRef('ContestManagementResponse'),
-        400: schemaRef('ErrorEnvelope'),
-        401: schemaRef('ErrorEnvelope'),
-        403: schemaRef('ErrorEnvelope'),
-        404: {
-          ...schemaRef('ErrorEnvelope'),
-          description: 'CONTEST_NOT_FOUND — no such contest in this league.',
-        },
-        409: {
-          ...schemaRef('ErrorEnvelope'),
-          description: 'CONTEST_FINAL — the contest is COMPLETED, so its weight is fixed.',
-        },
-      },
-    },
-    preHandler: [requireCommissioner(membershipRepo), requirePlanFeatures(opts.planEntitlements, [PlanFeature.CUP_SETTINGS])],
-    handler: handlers.setContestCupWeight,
   });
 }

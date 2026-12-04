@@ -8,8 +8,8 @@
  * Season slots. The season is the year the season starts, as the vendor numbers it.
  *
  * The two brackets number their rounds differently (the men's First Four is round 1, the
- * women's round 0): each game is coded by the vendor's own round, and the league's slot provider
- * mappings map each code to its Season slot (#2442). PoolMaster's event starts at the First Four,
+ * women's round 0): each game is placed by the vendor's own postseason round, and the league's slot
+ * provider mappings map each place to its Season slot (#2442). PoolMaster's event starts at the First Four,
  * its play-in round (#2184): each First Four game is a match of round 1, its two teams in the
  * field like any other, and its winner advances into the side of its round of 64 match, which
  * stays empty until then. No team stands in for a pairing.
@@ -19,39 +19,19 @@
  * teams, which share a name, each map to their own league's participant.
  */
 
-import { ProviderEventIdKind, type Sport } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, type ProviderSlotPlay, type Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
 import { CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
-import type { NcaaBracketGame, NcaaBracketTeam, NcaaTeam } from './ncaa-tournament-contract';
+import type { NcaaBracketGame, NcaaBracketTeam, NcaaGame, NcaaTeam, NcaaTournamentLeague } from './ncaa-tournament-contract';
+import { feedPeriodScores } from './period-scores';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
-import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 import { teamConference } from './team-conference';
 import { participantFeedId } from './participant-feed-id';
-import { ProviderSeasonType, providerSlotCode, slotPlaysOf } from './provider-slot-codes';
+import { slotPlaysOf } from './provider-slot-places';
 
 /** One of the vendor's NCAA basketball leagues: its endpoints and whether its bracket names regions. */
-export interface NcaaTournamentLeague {
-  /** Its row of the vendor's endpoint table (#2442). */
-  paths: { bracket: string; teams: string };
-  /**
-   * Whether its bracket names each game's region (`region_id`, `region_label`). The men's does;
-   * the women's document has no region, so its bracket's shape cannot be read (#1728).
-   */
-  bracketRegions: boolean;
-}
-
-export const NCAA_MEN: NcaaTournamentLeague = {
-  paths: BALLDONTLIE_PATHS.ncaab,
-  bracketRegions: true,
-};
-
-export const NCAA_WOMEN: NcaaTournamentLeague = {
-  paths: BALLDONTLIE_PATHS.ncaaw,
-  bracketRegions: false,
-};
-
 /** A field the document leaves optional but without which a row cannot be used. */
 function required<Value>(value: Value | null | undefined, path: string, row: string, field: string): Value {
   if (value === undefined || value === null) {
@@ -60,13 +40,18 @@ function required<Value>(value: Value | null | undefined, path: string, row: str
   return value;
 }
 
+const listedGameName = (game: NcaaGame) => `game ${game.id === undefined ? '(no id)' : String(game.id)}`;
+
 const gameName = (game: NcaaBracketGame) => `bracket game ${game.game_id === undefined || game.game_id === null ? '(no game id)' : String(game.game_id)}`;
 
 /**
- * One event for a season's bracket, which must hold at least one game with a date.
+ * One event for a season's slate: its bracket, which must then hold at least one game with a date,
+ * and the games list's games in the Season's date windows (#2155), each a play with no place, its
+ * teams and its id, that the sync places in a window's slot only once its teams are seated there.
  */
-export function toNcaaTournamentEvent(league: NcaaTournamentLeague, sport: Sport, providerSeasonId: string, games: readonly NcaaBracketGame[]): SportEvent {
-  const times = games.flatMap((game) => (game.date ? [Date.parse(game.date)] : []));
+export function toNcaaTournamentEvent(league: NcaaTournamentLeague, sport: Sport, providerSeasonId: string, games: readonly NcaaBracketGame[], listed: readonly NcaaGame[] = []): SportEvent {
+  const listedPlays = toNcaaListedGamePlays(league, listed);
+  const times = [...games.flatMap((game) => (game.date ? [Date.parse(game.date)] : [])), ...listedPlays.map((play) => play.startsAt.getTime())];
   if (times.length === 0) {
     throw new BalldontlieContractError(league.paths.bracket, [`the ${providerSeasonId} bracket has no game with a date`]);
   }
@@ -77,11 +62,63 @@ export function toNcaaTournamentEvent(league: NcaaTournamentLeague, sport: Sport
     sport,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
-    // A bracket game's code is the vendor's round, First Four included; an undated game has no place in time yet.
+    // A bracket game's place is the vendor's postseason round, First Four included; an undated game has no place in time yet.
     providerSlots: slotPlaysOf(games.flatMap((game) => (game.date && game.round !== undefined
-      ? [{ code: providerSlotCode(ProviderSeasonType.POSTSEASON, game.round), start: Date.parse(game.date) }]
-      : []))),
+      ? [{ place: seasonPlace(ProviderSeasonType.POSTSEASON, game.round), start: Date.parse(game.date) }]
+      : []))).concat(listedPlays),
   };
+}
+
+/** A games list row's home and visiting teams by their feed ids. */
+function listedTeamIds(league: NcaaTournamentLeague, game: NcaaGame): [home: string, visitor: string] {
+  const path = league.paths.games;
+  const name = listedGameName(game);
+  return [
+    participantFeedId(required(required(game.home_team, path, name, 'home_team').id, path, name, 'home_team.id')),
+    participantFeedId(required(required(game.visitor_team, path, name, 'visitor_team').id, path, name, 'visitor_team.id')),
+  ];
+}
+
+/** Each games list row as a play with no place (#2155): the feed names no tournament or round for it. */
+function toNcaaListedGamePlays(league: NcaaTournamentLeague, games: readonly NcaaGame[]): ProviderSlotPlay[] {
+  const path = league.paths.games;
+  return games.map((game) => {
+    const name = listedGameName(game);
+    const startsAt = new Date(required(game.date, path, name, 'date'));
+    return { place: null, startsAt, endsAt: startsAt, teams: listedTeamIds(league, game), gameIds: [String(required(game.id, path, name, 'id'))] };
+  });
+}
+
+/**
+ * Each games list row as a one-game match with no place (#2155): its competition's seats give it
+ * its round, by its two teams. The feed names no venue, so the home team it names is the home side.
+ */
+export function toNcaaListedScheduledGames(league: NcaaTournamentLeague, games: readonly NcaaGame[]): ProviderScheduledGame[] {
+  const path = league.paths.games;
+  return games.map((game) => {
+    const name = listedGameName(game);
+    const [homeTeamExternalId, awayTeamExternalId] = listedTeamIds(league, game);
+    return {
+      games: [{ providerGameId: String(required(game.id, path, name, 'id')), gameNumber: 1 }],
+      homeTeamExternalId,
+      awayTeamExternalId,
+      scheduledAt: new Date(required(game.date, path, name, 'date')),
+    };
+  });
+}
+
+/** The teams of games list rows, each once (#2155): the teams its seats can be set from. */
+export function toNcaaListedParticipants(league: NcaaTournamentLeague, sport: Sport, games: readonly NcaaGame[]): ProviderParticipant[] {
+  const path = league.paths.games;
+  const teams = new Map<string, ProviderParticipant>();
+  for (const game of games) {
+    const name = listedGameName(game);
+    for (const team of [required(game.home_team, path, name, 'home_team'), required(game.visitor_team, path, name, 'visitor_team')]) {
+      const participant = toNcaaTeamParticipant(league, sport, team);
+      teams.set(participant.externalId, participant);
+    }
+  }
+  return [...teams.values()];
 }
 
 export function toNcaaTeamParticipant(league: NcaaTournamentLeague, sport: Sport, team: NcaaTeam): ProviderParticipant {
@@ -132,19 +169,25 @@ export function toNcaaFieldParticipants(league: NcaaTournamentLeague, sport: Spo
 /**
  * Each bracket game's teams, state and score, for the GAME live-score category: every game, the
  * First Four's included, whose two teams are decided. A game whose state the vendor calls
- * `unknown` is left out.
+ * `unknown` is left out. A bracket game the games list also holds (by the `game_id` both name it
+ * by) is taken from that row instead, with the periods it says are over (#2476): the bracket names
+ * no period scores.
  */
-export function toNcaaGameScoreUpdates(league: NcaaTournamentLeague, games: readonly NcaaBracketGame[]): GameScoreUpdate[] {
+export function toNcaaGameScoreUpdates(league: NcaaTournamentLeague, games: readonly NcaaBracketGame[], listed: readonly NcaaGame[] = []): GameScoreUpdate[] {
   const path = league.paths.bracket;
+  const listedById = new Map(listed.flatMap((game) => (game.id === undefined ? [] : [[game.id, game] as const])));
   return games.flatMap((game) => {
     const home = decidedTeam(game.home_team);
     const away = decidedTeam(game.away_team);
     if (game.status_state === CompetitionStatusState.UNKNOWN || !home || !away) return [];
     required(game.round, path, gameName(game), 'round');
+    const gameId = required(game.game_id, path, 'a bracket game with both teams', 'game_id');
+    const row = listedById.get(gameId);
+    if (row !== undefined) return toNcaaListedGameScoreUpdates(league, [row]);
     const state = GAME_STATE_BY_STATUS[game.status_state];
     const started = hasStarted(state);
     return [{
-      providerGameId: String(required(game.game_id, path, 'a bracket game with both teams', 'game_id')),
+      providerGameId: String(gameId),
       homeTeamExternalId: participantFeedId(home.id),
       awayTeamExternalId: participantFeedId(away.id),
       state,
@@ -154,10 +197,35 @@ export function toNcaaGameScoreUpdates(league: NcaaTournamentLeague, games: read
   });
 }
 
+
 /**
- * The tournament's games with both teams decided, the First Four's included, each coded by its
- * vendor round (#2442), the code its event's plays carry, so its match is in the round of the
- * Season slot the code maps to, never a round counted from the vendor's numbering. A First Four
+ * Each games list row's teams, state, score and the periods it says are over (#2476), for the GAME
+ * live-score category. A game whose state the vendor calls `unknown` is left out.
+ */
+export function toNcaaListedGameScoreUpdates(league: NcaaTournamentLeague, games: readonly NcaaGame[]): GameScoreUpdate[] {
+  const path = league.paths.games;
+  return games.flatMap((game) => {
+    if (game.status_state === CompetitionStatusState.UNKNOWN) return [];
+    const name = listedGameName(game);
+    const state = GAME_STATE_BY_STATUS[game.status_state];
+    const started = hasStarted(state);
+    return [{
+      providerGameId: String(required(game.id, path, name, 'id')),
+      homeTeamExternalId: participantFeedId(required(required(game.home_team, path, name, 'home_team').id, path, name, 'home_team.id')),
+      awayTeamExternalId: participantFeedId(required(required(game.visitor_team, path, name, 'visitor_team').id, path, name, 'visitor_team.id')),
+      ...(game.date ? { scheduledAt: new Date(game.date).toISOString() } : {}),
+      state,
+      homeScore: started ? game.home_score ?? null : null,
+      awayScore: started ? game.away_score ?? null : null,
+      ...feedPeriodScores({ state, currentPeriod: game.period, ...game.periods }),
+    }];
+  });
+}
+
+/**
+ * The tournament's games with both teams decided, the First Four's included, each placed by its
+ * vendor round (#2442), the place its event's plays carry, so its match is in the round of the
+ * Season slot the place maps to, never a round counted from the vendor's numbering. A First Four
  * winner's round of 64 game pairs with its match once the winner has advanced into it.
  */
 export function toNcaaScheduledGames(games: readonly NcaaBracketGame[]): ProviderScheduledGame[] {
@@ -168,7 +236,7 @@ export function toNcaaScheduledGames(games: readonly NcaaBracketGame[]): Provide
     if (!home || !away || round === undefined || game.game_id === undefined || game.game_id === null) return [];
     return [{
       games: [{ providerGameId: String(game.game_id), gameNumber: 1 }],
-      slotCode: providerSlotCode(ProviderSeasonType.POSTSEASON, round),
+      slotPlace: seasonPlace(ProviderSeasonType.POSTSEASON, round),
       homeTeamExternalId: participantFeedId(home.id),
       awayTeamExternalId: participantFeedId(away.id),
       scheduledAt: game.date ? new Date(game.date) : null,

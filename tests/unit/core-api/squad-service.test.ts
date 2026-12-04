@@ -22,6 +22,7 @@ import {
 import { asPrismaClient } from '../../support/prisma-double';
 import { mockFn } from '../../support/mock-fn';
 import { LeagueRole, type Squad, type SquadMembership, type User } from '../../../packages/shared/domain';
+import { commissionerActor, ownerActor } from '../../support/squad-actors';
 
 /**
  * #202 step 3.4 — members come off `UserRepository` now, not a raw `prisma.user` select of
@@ -33,7 +34,7 @@ function buildUser(overrides: Partial<User> & { id: string }): User {
     username: overrides.id,
     firstName: 'Member',
     lastName: 'User',
-    isActive: true,
+    status: 'ACTIVE',
     isRootAdmin: false,
     createdAt: new Date('2026-04-07T00:00:00Z'),
     updatedAt: new Date('2026-04-07T00:00:00Z'),
@@ -200,7 +201,7 @@ describe('SquadService', () => {
     );
   });
 
-  it('lets a root admin who is not a league member list its squads, with no viewer fields on them', async () => {
+  it('lists a league\'s squads with no viewer fields on them', async () => {
     const squadRepo = createSquadRepo({
       findDetailsByLeague: jest.fn().mockResolvedValue([squadDetails({
         id: 'squad-1',
@@ -239,9 +240,7 @@ describe('SquadService', () => {
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
     }));
 
-    // findByLeagueAndUser resolves null, so this caller holds no membership in the league.
-    // A1 lets a root admin read it anyway.
-    const result = await service.listSquads('league-1', 'root-admin-1', true);
+    const result = await service.listSquads('league-1', 'root-admin-1');
 
     expect(result).toHaveLength(1);
     expect(result[0]?.id).toBe('squad-1');
@@ -431,7 +430,7 @@ describe('SquadService', () => {
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
     }));
 
-    await expect(service.removeOwner('league-1', 'squad-1', 'user-1', 'user-1')).rejects.toThrow(
+    await expect(service.removeOwner('league-1', 'squad-1', ownerActor('user-1', 'squad-1'), 'user-1')).rejects.toThrow(
       new SquadOperationError(
         'The only active owner cannot be removed. Inactivate instead.',
         'SQUAD_OWNER_REMOVE_REQUIRES_MULTIPLE_OWNERS',
@@ -533,7 +532,7 @@ describe('SquadService', () => {
     it('ends both the squad membership and the league membership', async () => {
       const { service, squadMembershipRepo, leagueMembershipRepo } = primeRepos();
 
-      await service.removeOwner('league-1', 'squad-1', 'commissioner-1', 'co-owner-1');
+      await service.removeOwner('league-1', 'squad-1', commissionerActor('commissioner-1'), 'co-owner-1');
 
       expect(squadMembershipRepo.update).toHaveBeenCalledWith(
         'squad-membership-2',
@@ -548,7 +547,7 @@ describe('SquadService', () => {
     it('leaves the removed owner\'s user account active so they can be re-invited', async () => {
       const { service } = primeRepos();
 
-      await service.removeOwner('league-1', 'squad-1', 'commissioner-1', 'co-owner-1');
+      await service.removeOwner('league-1', 'squad-1', commissionerActor('commissioner-1'), 'co-owner-1');
 
       // The whole point of routing through the shared unit after #218 stripped its account
       // cascade: a commissioner removing someone from a team cannot stop them signing in, so the
@@ -572,7 +571,7 @@ describe('SquadService', () => {
       // Ending their league membership would leave the league with nobody who can administer it,
       // which is why the rule had to be shared rather than left in MemberService.
       await expect(
-        service.removeOwner('league-1', 'squad-1', 'co-owner-1', 'co-owner-1'),
+        service.removeOwner('league-1', 'squad-1', ownerActor('co-owner-1', 'squad-1'), 'co-owner-1'),
       ).rejects.toMatchObject({ code: 'LEAGUE_LAST_COMMISSIONER_REQUIRED' });
 
       expect(squadMembershipRepo.update).not.toHaveBeenCalled();
@@ -630,7 +629,7 @@ describe('SquadService', () => {
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
     }));
 
-    await service.updateSquad('league-1', 'squad-1', 'user-1', { name: 'Updated Team' });
+    await service.updateSquad('league-1', 'squad-1', commissionerActor('user-1'), { name: 'Updated Team' });
 
     expect(squadRepo.update).toHaveBeenCalledWith('squad-1', { name: 'Updated Team' });
   });
@@ -750,7 +749,7 @@ describe('SquadService', () => {
       }));
 
       await expect(
-        service.updateSquad('league-1', 'squad-1', 'user-1', { name: 'Existing Team' }),
+        service.updateSquad('league-1', 'squad-1', ownerActor('user-1', 'squad-1'), { name: 'Existing Team' }),
       ).rejects.toMatchObject({ code: 'SQUAD_NAME_TAKEN' });
       expect(squadRepo.update).not.toHaveBeenCalled();
     });
@@ -780,68 +779,10 @@ describe('SquadService', () => {
         squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
       }));
 
-      await service.updateSquad('league-1', 'squad-1', 'user-1', { name: 'Existing Team' });
+      await service.updateSquad('league-1', 'squad-1', ownerActor('user-1', 'squad-1'), { name: 'Existing Team' });
 
       expect(squadRepo.update).toHaveBeenCalledWith('squad-1', { name: 'Existing Team' });
     });
-  });
-
-  /**
-   * #219 — inactivating a team is commissioner-only.
-   *
-   * It used to be `requireSquadManager`, which admits the squad's own owners. #218 made that
-   * consequential: inactivating a squad ends its owners' league memberships, so a sole owner could
-   * remove themselves from the league via a button on their own team page.
-   */
-  it('refuses to let a plain team owner inactivate their own team', async () => {
-    const squadRepo = createSquadRepo({
-      findById: jest.fn().mockResolvedValue({
-        id: 'squad-1',
-        leagueId: 'league-1',
-        createdBy: 'user-1',
-        name: 'Owner Team',
-        iconKey: 'CAPTAIN_SMILE_FIELD',
-        isActive: true,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      }),
-      update: jest.fn(),
-    });
-    const squadMembershipRepo = createSquadMembershipRepo({
-      findBySquadAndUser: jest.fn().mockResolvedValue({
-        id: 'squad-membership-1',
-        squadId: 'squad-1',
-        leagueId: 'league-1',
-        userId: 'user-1',
-        status: SquadMembershipStatus.ACTIVE,
-        joinedAt: new Date(),
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      }),
-      update: jest.fn(),
-    });
-    // An active owner of this squad, and an ordinary MEMBER of the league.
-    const leagueMembershipRepo = createLeagueMembershipRepo({
-      findByLeagueAndUser: jest.fn().mockResolvedValue({ ...baseMembership, role: 'MEMBER' }),
-      update: jest.fn(),
-    });
-    const service = new SquadService(passThroughMembershipTransaction({
-      squads: squadRepo,
-      squadMemberships: squadMembershipRepo,
-      leagueMemberships: leagueMembershipRepo,
-      users: userRepo,
-      prisma,
-      squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
-    }));
-
-    await expect(service.inactivateSquad('league-1', 'squad-1', 'user-1')).rejects.toMatchObject({
-      code: 'LEAGUE_PERMISSION_DENIED',
-    });
-
-    // Nothing written: not the squad, not the squad membership, and not the league membership.
-    expect(squadRepo.update).not.toHaveBeenCalled();
-    expect(squadMembershipRepo.update).not.toHaveBeenCalled();
-    expect(leagueMembershipRepo.update).not.toHaveBeenCalled();
   });
 
   // #218 — was "…and inactivates users with no other leagues". Inactivating a squad ends its

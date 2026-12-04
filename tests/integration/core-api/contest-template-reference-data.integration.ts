@@ -48,9 +48,10 @@ import { legacyMatch } from '../../support/match-sides';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 
 /** A seeded league's knockout slot definitions, in play order: each one's name (null for its kind's word), kind and pairing (#2006). */
+/** A league's postseason knockout rounds: its conference tournaments (a POSTSEASON_CONFERENCE phase) are read elsewhere. */
 async function knockoutDefinitions(sportLeagueName: string): Promise<Array<[string | null, string, string]>> {
   const definitions = await getPrisma().sportLeagueCompetitionSlot.findMany({
-    where: { sportLeague: { name: sportLeagueName }, slotKind: { notIn: ['WEEK', 'TOURNAMENT', 'THIRD_PLACE'] } },
+    where: { sportLeague: { name: sportLeagueName }, slotKind: { notIn: ['WEEK', 'TOURNAMENT', 'THIRD_PLACE'] }, competition: { leaguePhase: { not: 'POSTSEASON_CONFERENCE' } } },
     select: { name: true, slotKind: true, pairing: true },
     orderBy: { slotKind: 'asc' },
   });
@@ -580,16 +581,19 @@ describe('Seeded soccer competitions and their knockout templates', () => {
     await expect(knockoutDefinitions('NWSL')).resolves.toEqual([[null, 'QUARTERFINAL', 'FIXED'], [null, 'SEMIFINAL', 'FIXED'], ['NWSL Championship', 'FINAL', 'FIXED']]);
   });
 
-  it('takes no squares on the Champions League\'s two-legged ties or MLS\'s play-in and best-of-three series, and squares on every other soccer slot (#2050)', async () => {
-    const closed = await getPrisma().sportLeagueCompetitionSlot.findMany({
-      where: { sportLeague: { sport: { sport: Sport.SOCCER } }, squaresEligible: false },
+  it('offers squares only on the slots the owner\'s decision lists: the NFL\'s playoffs, college football\'s playoff, bowls and title games, and the March Madness finals; never a series league, soccer, hockey or a regular-season game (#2476)', async () => {
+    const open = await getPrisma().sportLeagueCompetitionSlot.findMany({
+      where: { squaresEligible: true },
       select: { key: true, sportLeague: { select: { name: true } } },
       orderBy: [{ sportLeague: { name: 'asc' } }, { key: 'asc' }],
     });
 
-    expect(closed.map((slot) => [slot.sportLeague.name, slot.key])).toEqual([
-      ['MLS', 'PLAY_IN'], ['MLS', 'ROUND_OF_16'],
-      ['UEFA Champions League', 'PLAY_IN'], ['UEFA Champions League', 'QUARTERFINAL'], ['UEFA Champions League', 'ROUND_OF_16'], ['UEFA Champions League', 'SEMIFINAL'],
+    expect(open.map((slot) => [slot.sportLeague.name, slot.key])).toEqual([
+      ['NCAA Men\'s Basketball', 'FINAL'],
+      ['NCAA Men\'s Football', 'BOWLS'], ['NCAA Men\'s Football', 'CONFERENCE_CHAMPIONSHIPS'], ['NCAA Men\'s Football', 'FINAL'],
+      ['NCAA Men\'s Football', 'QUARTERFINAL'], ['NCAA Men\'s Football', 'ROUND_OF_16'], ['NCAA Men\'s Football', 'SEMIFINAL'],
+      ['NCAA Women\'s Basketball', 'FINAL'],
+      ['NFL', 'FINAL'], ['NFL', 'QUARTERFINAL'], ['NFL', 'ROUND_OF_16'], ['NFL', 'SEMIFINAL'],
     ]);
   });
 
@@ -1225,7 +1229,7 @@ describe('Seeded template coverage (#2010)', () => {
     expect(withoutSlots).toEqual([]);
   });
 
-  it("maps the NFL's templates to its slots: pick'em one week, survivor from a week on, a bracket and the roster pools across the postseason, squares on any one game slot", async () => {
+  it("maps the NFL's templates to its slots: pick'em one week, survivor from a week on, a bracket and the roster pools across the postseason, squares on any one postseason game slot", async () => {
     const nfl = await getPrisma().sportLeague.findFirstOrThrow({ where: { name: 'NFL' } });
     const coverage = Object.fromEntries((await templates())
       .filter((template) => template.sportLeagueId === nfl.id)
@@ -1238,7 +1242,7 @@ describe('Seeded template coverage (#2010)', () => {
       'nfl-bracket-doubling': [TemplateCoverageMode.ALL_LISTED, [LeaguePhase.POSTSEASON]],
       'nfl-tiered-pick-3': [TemplateCoverageMode.ALL_LISTED, [LeaguePhase.POSTSEASON]],
       'nfl-budget-pick-3': [TemplateCoverageMode.ALL_LISTED, [LeaguePhase.POSTSEASON]],
-      'nfl-squares': [TemplateCoverageMode.ONE_SLOT, [LeaguePhase.POSTSEASON, LeaguePhase.REGULAR]],
+      'nfl-squares': [TemplateCoverageMode.ONE_SLOT, [LeaguePhase.POSTSEASON]],
     });
   });
 
@@ -1310,7 +1314,7 @@ describe('Seeded knockout templates follow the template review (#2164)', () => {
       where: { contestType: { in: [ContestType.RANDOM_DRAW, ContestType.BRACKET] } },
       include: {
         sportLeague: { select: { urlSegment: true, platformTierProfile: { select: { sources: { select: { basis: true } } } } } },
-        slots: { select: { definition: { select: { slotKind: true, sportLeagueCompetitionId: true, competition: { select: { eventGrouping: true } } } } } },
+        slots: { select: { definition: { select: { slotKind: true, sportLeagueCompetitionId: true, competition: { select: { eventGrouping: true, leaguePhase: true } } } } } },
       },
       orderBy: [{ sportLeague: { urlSegment: 'asc' } }, { sortOrder: 'asc' }],
     });
@@ -1347,7 +1351,9 @@ describe('Seeded knockout templates follow the template review (#2164)', () => {
       const expected: KnockoutVariant[] = slate ? ['STRAIGHT_UP'] : oneEach
         ? [template.contestType === ContestType.RANDOM_DRAW ? 'FULL' : 'ESCALATING']
         : seeded ? ['STRAIGHT_UP', 'ESCALATING', 'FULL'] : ['STRAIGHT_UP', 'ESCALATING'];
-      const expectedDefaults: KnockoutVariant[] = slate ? [] : [oneEach ? expected[0] : seeded ? 'FULL' : 'ESCALATING'];
+      // A league holds one default per contest type: a conference tournament (#2155) leaves it on the league's postseason.
+      const conferencePostseason = template.slots.every((slot) => slot.definition.competition.leaguePhase === LeaguePhase.POSTSEASON_CONFERENCE);
+      const expectedDefaults: KnockoutVariant[] = slate || conferencePostseason ? [] : [oneEach ? expected[0] : seeded ? 'FULL' : 'ESCALATING'];
       const variants = group.map((entry) => entry.variant);
       const defaults = group.filter((entry) => entry.template.isDefault).map((entry) => entry.variant);
       return [

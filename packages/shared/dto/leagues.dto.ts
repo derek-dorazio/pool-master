@@ -3,12 +3,12 @@
  */
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
+import { CUSTOM_POINTS_MAX, CUSTOM_POINTS_MAX_PLACES } from '../domain/cup-points';
 import {
-  CupPointsScale,
   EmailMessageStatus,
   EmailSkipReason,
   EventEmailDelivery,
-  InvitationStatus,
+  InvitationState,
   InviteType,
   LeagueIconKey,
   LeagueMembershipStatus,
@@ -17,6 +17,7 @@ import {
 import { DateTimeSchema, EmailInputSchema } from './common.dto';
 import { SquadMembershipDtoSchema } from './squads.dto';
 import { UserDtoSchema } from './users.dto';
+import { PointsProfilePlaceDtoSchema } from './championship.dto';
 import { PlanEntitlementsDtoSchema } from './plans.dto';
 
 /** The curated league icon catalog, shared by the league response and the details update. */
@@ -81,11 +82,6 @@ export const UpdateLeagueDetailsRequestSchema = z.object({
 }).describe('Commissioner request payload for editing league details while the league remains active. Name, description and icon are replaced together, so a save either applies all three or none.');
 export type UpdateLeagueDetailsRequest = z.infer<typeof UpdateLeagueDetailsRequestSchema>;
 
-/** The most places a CUSTOM points table lists; every place after it scores 0. */
-export const CUP_CUSTOM_POINTS_MAX_PLACES = 50;
-/** The most whole points one place can earn on a CUSTOM table. */
-export const CUP_CUSTOM_POINTS_MAX = 1000;
-
 export const UpdateLeagueCupSettingsRequestSchema = z.object({
   cupName: z
     .string()
@@ -93,13 +89,15 @@ export const UpdateLeagueCupSettingsRequestSchema = z.object({
     .min(1)
     .max(100)
     .describe('The league championship\'s name, shown after its year.'),
-  cupPointsScale: z.enum(CupPointsScale).describe('The points table every cup and the championship score on.'),
-  cupCustomPoints: z
-    .array(z.number().int().min(0).max(CUP_CUSTOM_POINTS_MAX))
-    .max(CUP_CUSTOM_POINTS_MAX_PLACES)
-    .describe(`CUSTOM's whole points for 1st, 2nd ... (0 to ${CUP_CUSTOM_POINTS_MAX}, at most ${CUP_CUSTOM_POINTS_MAX_PLACES} places). Required, and only allowed, for CUSTOM: 400 CUP_CUSTOM_POINTS_INVALID otherwise. Send [] for every other scale.`),
+  platformPointsProfileId: z.uuid().nullable().describe('The points profile to pick: a platform one, or the league\'s own custom points, from the championship profiles list. Null when sending `customPoints`. Another league\'s profile or an unknown id is 422 POINTS_PROFILE_NOT_ALLOWED.'),
+  customPoints: z
+    .array(PointsProfilePlaceDtoSchema)
+    .max(CUSTOM_POINTS_MAX_PLACES)
+    .nullable()
+    .describe(`The league's own points for 1st, 2nd ... (places 1, 2, 3 with no gap, each 0 to ${String(CUSTOM_POINTS_MAX)}, never more than the place above, at most ${String(CUSTOM_POINTS_MAX_PLACES)} places), which become a new profile of the league's: a profile is never edited. Null when picking \`platformPointsProfileId\`. Both or neither, or a list breaking these, is 400 CUP_CUSTOM_POINTS_INVALID.`),
+  platformChampionshipProfileId: z.uuid().describe('Which finishes the championship counts: a championship profile from the list. An unknown id is 422 CHAMPIONSHIP_PROFILE_NOT_FOUND.'),
   hallOfLameVisible: z.boolean().describe('Whether the record book shows its Hall of Lame rows, for the whole league.'),
-}).describe('Commissioner request payload for the league\'s championship settings: its name, points table and whether the Hall of Lame shows, replaced together. Cups score on read, so they follow a new table at once; the championship keeps the points each contest earned when it went final, and scores later contests on the new table.');
+}).describe('Commissioner request payload for the league\'s championship settings: its name, points profile, which finishes count and whether the Hall of Lame shows, replaced together. A new points or championship profile rescores the open championship year and every cup not yet crowned; a closed year and a crowned cup keep the profiles they were frozen on.');
 export type UpdateLeagueCupSettingsRequest = z.infer<typeof UpdateLeagueCupSettingsRequestSchema>;
 
 export const UpdateLeagueEventEmailSettingsRequestSchema = z.object({
@@ -185,10 +183,8 @@ export const LeagueDtoSchema = z.object({
   activeContestCount: z.number().describe('Number of currently active contests associated with the league.'),
   createdAt: z.iso.datetime().optional().describe('League creation timestamp in ISO 8601 format.'),
   cupName: z.string().describe('The league championship\'s name, shown after its year: "2026 Big Dawgs Cup".'),
-  cupPointsScale: z.enum(CupPointsScale).describe('The points table every cup and the championship score on: STANDARD 100, 80, 65 ... and 5 for every place after 20th; TOP_TEN 25, 18, 15 ... 1; FIELD_BEATEN one point per entry finished behind, plus one; CUSTOM the commissioner\'s list.'),
-  cupCustomPoints: z.array(z.number().int()).describe('CUSTOM\'s whole points for 1st, 2nd ...; places past the list score 0. Empty for every other scale.'),
-  cupCustomPointsMax: z.number().int().describe('The most whole points one place can earn on a CUSTOM table; a save above it is refused with 400.'),
-  cupCustomPointsMaxPlaces: z.number().int().describe('The most places a CUSTOM table can list; a save with more is refused with 400.'),
+  platformPointsProfileId: z.uuid().describe('The points profile every open cup and the open championship year score on; the championship profiles list describes it. Standard at creation.'),
+  platformChampionshipProfileId: z.uuid().describe('Which finishes the open championship year counts; the championship profiles list describes it. All contests at creation.'),
   hallOfLameVisible: z.boolean().describe('Whether the record book shows its Hall of Lame rows: most 2nds, 4ths and last places, and the longest drought. On at creation.'),
   planEntitlements: PlanEntitlementsDtoSchema.describe(
     'The league\'s plan and what it allows now: its caps and features. Premium at creation. The app shows the plan\'s name to commissioners only; members only meet its effects.',
@@ -243,6 +239,13 @@ export const EmailSkipReasonSchema = z.enum(EmailSkipReason).describe(
   + 'this kind of email off, NOT_IN_PLAN the league\'s plan does not include this email.',
 );
 
+/** Where an invitation stands, league or team-owner alike, as the API works it out (#2411). */
+export const InvitationStateSchema = z.enum(InvitationState).describe(
+  'Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was '
+  + 'used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is '
+  + 'never stored; show this value rather than comparing expiresAt with the clock.',
+);
+
 export const LeagueInvitationDtoSchema = z.object({
   id: z.string().describe('Invitation record identifier.'),
   leagueId: z.string().describe('League that owns the invitation.'),
@@ -251,14 +254,7 @@ export const LeagueInvitationDtoSchema = z.object({
   inviteType: z
     .enum([InviteType.EMAIL, InviteType.LINK])
     .describe('Invitation delivery mode, such as EMAIL or LINK.'),
-  status: z
-    .enum([
-      InvitationStatus.PENDING,
-      InvitationStatus.ACCEPTED,
-      InvitationStatus.EXPIRED,
-      InvitationStatus.REVOKED,
-    ])
-    .describe('Invitation lifecycle state, such as PENDING, ACCEPTED, REVOKED, or EXPIRED.'),
+  status: InvitationStateSchema,
   maxUses: z.number().int().describe('Maximum accepted joins allowed for the invitation.'),
   currentUses: z.number().int().describe('How many times the invitation has already been accepted.'),
   invitedBy: z.string().nullable().describe('User ID of the commissioner or actor that issued the invite; null once that account is deleted.'),
@@ -279,14 +275,7 @@ export type LeagueInvitationDto = z.infer<typeof LeagueInvitationDtoSchema>;
 export const InvitationPreviewResponseSchema = z.object({
   invitation: z.object({
     inviteCode: z.string().describe('Invitation code currently being previewed.'),
-    status: z
-      .enum([
-        InvitationStatus.PENDING,
-        InvitationStatus.ACCEPTED,
-        InvitationStatus.EXPIRED,
-        InvitationStatus.REVOKED,
-      ])
-      .describe('Current invitation lifecycle state.'),
+    status: InvitationStateSchema,
     league: z.object({
       id: z.string().describe('League ID associated with the invitation.'),
       leagueCode: z.string().describe('Bookmarkable short code for the invited league.'),
@@ -382,7 +371,7 @@ export type GenerateInviteLinkResponse = z.infer<typeof GenerateInviteLinkRespon
 
 export const ListLeagueInvitationsResponseSchema = z.object({
   invitations: z.array(LeagueInvitationDtoSchema).describe(
-    'The league\'s outstanding invitations, newest first: every PENDING invitation (email invites not yet accepted, join links not yet cancelled or used up), plus email invites that went EXPIRED without being accepted. An email invite past its expiresAt stays listed until it is accepted or cancelled; Resend Invite renews it.',
+    'The league\'s outstanding invitations, newest first: every invitation not yet accepted, cancelled or used up, email invite or join link. One past its expiresAt is listed with status EXPIRED until it is accepted or cancelled; Resend Invite renews an email invite.',
   ),
 }).describe('Commissioner list of a league\'s pending invitations.');
 export type ListLeagueInvitationsResponse = z.infer<typeof ListLeagueInvitationsResponseSchema>;
@@ -423,6 +412,7 @@ registerSchema('LeagueDto', LeagueDtoSchema);
 registerSchema('LeagueMembershipDto', LeagueMembershipDtoSchema);
 registerSchema('EmailMessageStatus', EmailMessageStatusSchema);
 registerSchema('EmailSkipReason', EmailSkipReasonSchema);
+registerSchema('InvitationState', InvitationStateSchema);
 registerSchema('LeagueInvitationDto', LeagueInvitationDtoSchema);
 registerSchema('InvitationPreviewResponse', InvitationPreviewResponseSchema);
 registerSchema('LeagueResponse', LeagueResponseSchema);

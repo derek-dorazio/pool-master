@@ -26,8 +26,10 @@ import { requireRootAdmin } from '../../core/root-admin-guard';
 import {
   leagueFromPath,
   requireCommissioner,
+  requireManagerOfInvitationSquad,
   requireMemberOfLeague,
   requireMemberOfSquad,
+  requireSquadActorInLeague,
 } from '../leagues/permissions';
 
 export function squadsModule(fastify: FastifyInstance, opts: MailModuleOptions & MemberJoinedModuleOptions): void {
@@ -69,13 +71,19 @@ export function squadsModule(fastify: FastifyInstance, opts: MailModuleOptions &
 
   // #292 — every route here declares its gate (rules/service-rules.md §3 *Route Authorization*).
   // Reading the league's squads needs league membership; acting for a squad needs to own it, or
-  // to be its league's commissioner (access rule A7). The services repeat these checks, and still
-  // own the ones a hook cannot see, such as which squad an invitation belongs to.
+  // to be its league's commissioner (access rule A7). The gates alone decide A7 and hand the
+  // handler the resolved actor (#2410); the services keep only business rules.
   const leagueMember = { preHandler: requireMemberOfLeague(leagueMembershipRepo, leagueFromPath) };
   const squadMember = {
     preHandler: requireMemberOfSquad(squadRepo, squadMembershipRepo, leagueMembershipRepo),
   };
   const commissioner = { preHandler: requireCommissioner(leagueMembershipRepo) };
+  const squadActorInLeague = {
+    preHandler: requireSquadActorInLeague(squadMembershipRepo, leagueMembershipRepo),
+  };
+  const managerOfInvitationSquad = {
+    preHandler: requireManagerOfInvitationSquad(squadOwnerInvitationRepo, squadMembershipRepo, leagueMembershipRepo),
+  };
 
   fastify.get('/', {
     ...leagueMember,
@@ -233,12 +241,12 @@ export function squadsModule(fastify: FastifyInstance, opts: MailModuleOptions &
   });
 
   fastify.get('/owner-invitations', {
-    ...leagueMember,
+    ...squadActorInLeague,
     schema: {
       tags: ['Squads'],
       summary: 'List co-owner invitations for a league',
       description:
-        'Returns pending and historical co-owner invitations visible to the current commissioner, active squad owner, or root admin.',
+        'Returns pending and historical co-owner invitations: every team\'s to a league commissioner or root admin, and an active squad owner their own team\'s. 403 `SQUAD_OWNER_REQUIRED` for a league member who owns no active squad.',
       operationId: 'listSquadOwnerInvitations',
       response: {
         200: schemaRef('TeamOwnerInvitationListResponse'),
@@ -292,12 +300,12 @@ export function squadsModule(fastify: FastifyInstance, opts: MailModuleOptions &
   });
 
   fastify.delete('/owner-invitations/:invitationId', {
-    ...leagueMember,
+    ...managerOfInvitationSquad,
     schema: {
       tags: ['Squads'],
       summary: 'Revoke a pending co-owner invitation',
       description:
-        'Revokes a pending co-owner invitation so it can no longer be accepted. Active squad owners, league commissioners, and root admins may revoke invitations in their allowed scope.',
+        'Revokes a pending co-owner invitation so it can no longer be accepted. A league commissioner or root admin may revoke any of the league\'s; an active squad owner only their own team\'s (403 `SQUAD_OWNER_SCOPE_FORBIDDEN` for another team\'s, 404 `SQUAD_OWNER_INVITATION_NOT_FOUND` for one not in the league).',
       operationId: 'revokeSquadOwnerInvitation',
       response: {
         200: schemaRef('TeamOwnerInvitationResponse'),

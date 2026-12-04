@@ -7,6 +7,9 @@ import {
   PrismaSquadRepository,
   PrismaUserRepository,
   PrismaLeagueJoinTransaction,
+  PrismaChampionshipProfileRepository,
+  PrismaLeagueCupSettingsTransaction,
+  PrismaPointsProfileRepository,
 } from '../../../packages/core-api/src/adapters';
 import { LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
 import { UserService } from '../../../packages/core-api/src/modules/users/user-service';
@@ -138,7 +141,7 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
     const prisma = getAppPrisma();
     const leagues = new PrismaLeagueRepository(getAppPrisma());
     const memberships = new PrismaLeagueMembershipRepository(getAppPrisma());
-    const service = new LeagueService({ leagues, memberships, joins: new PrismaLeagueJoinTransaction(getAppPrisma()), users: new PrismaUserRepository(getAppPrisma()), prisma });
+    const service = new LeagueService({ leagues, memberships, joins: new PrismaLeagueJoinTransaction(getAppPrisma()), users: new PrismaUserRepository(getAppPrisma()), pointsProfiles: new PrismaPointsProfileRepository(getAppPrisma()), championshipProfiles: new PrismaChampionshipProfileRepository(getAppPrisma()), cupSettings: new PrismaLeagueCupSettingsTransaction(getAppPrisma()), prisma });
 
     const after = await runWithReadMemo(async () => {
       await leagues.findById(league.id);
@@ -221,17 +224,17 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
     expect(after.squad?.name).toBe('Renamed Team');
   });
 
-  it('answers a disabled account as inactive when the same request read it before disabling it (#1355)', async () => {
+  it('answers an account set inactive as inactive when the same request read it before the change (#1355)', async () => {
     const { user } = await seedLeague();
     const { user: admin } = await createTestUser({ isRootAdmin: true });
     const users = new PrismaUserRepository(getAppPrisma());
 
     const disabled = await runWithReadMemo(async () => {
       await users.findById(user.id);
-      return userService(users).disableUser({ userId: admin.id, isRootAdmin: true }, user.id);
+      return userService(users).setStatus({ userId: admin.id, isRootAdmin: true }, user.id, 'INACTIVE');
     });
 
-    expect(disabled.isActive).toBe(false);
+    expect(disabled.status).toBe('INACTIVE');
   });
 
   it('forgets a team read during a membership transaction once the transaction commits (#1355)', async () => {

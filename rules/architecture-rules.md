@@ -639,7 +639,7 @@ viewer context on an entity DTO.** Both are stated once:
 relationship travels instead (once per league, as the canonical edges). The layer
 consequence: a mapper takes the entity and nothing about who asked.
 
-**One route per operation, with the subject as a parameter.** `/users/:userId/disable`,
+**One route per operation, with the subject as a parameter.** `/users/:userId/profile`,
 where `me` resolves to the caller, rather than one route per kind of caller. Two routes for
 one operation drift silently and did: only one half carried the last-root-admin guard, only
 one refused to write an inactive account, only one answered with the updated entity. None of

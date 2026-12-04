@@ -119,10 +119,16 @@ export const enUS = {
     },
     SlotProviderMatchType: {
       PROVIDER_CODE: 'Provider code',
+      SEASON_PLACE: 'Season place',
       NAME_PATTERN: 'Name pattern',
       DATE_WINDOW: 'Date window',
       CALENDAR_WEEK: 'Calendar week',
       REST_OF_PHASE: 'Rest of the phase',
+    },
+    ProviderSeasonType: {
+      REGULAR_SEASON: 'Regular season',
+      POSTSEASON: 'Postseason',
+      PLAY_IN: 'Play-in',
     },
     MatchFormat: {
       HEAD_TO_HEAD: 'Head to head',
@@ -411,6 +417,8 @@ export const enUS = {
       EVENT_FORMAT_NOT_SCORED: 'Event format not scored',
       COVERED_EVENT_UNLISTED: 'Covered event dropped by the feed',
       EVENT_NAME_MISSING: 'Event has no name to take',
+      ROSTER_TEAM_NOT_IN_SEASON: 'Roster team not in Season',
+      PERIOD_SCORES_DISAGREE: 'Period scores do not fit the game',
     },
     ProviderSyncFindingAction: {
       MAP_PARTICIPANT: 'Map participant',
@@ -533,6 +541,11 @@ export const enUS = {
       email: 'Email',
       google: 'Google',
       apple: 'Apple',
+    },
+    UserStatus: {
+      ACTIVE: 'Active',
+      INACTIVE: 'Inactive',
+      SUSPENDED: 'Suspended',
     },
     TimeFormat: {
       '12H': '12-hour',
@@ -673,7 +686,6 @@ export const enUS = {
     SquadOwnerInvitationStatus: {
       PENDING: 'Pending',
       ACCEPTED: 'Accepted',
-      EXPIRED: 'Expired',
       REVOKED: 'Revoked',
     },
     InviteType: {
@@ -681,6 +693,11 @@ export const enUS = {
       LINK: 'Link',
     },
     InvitationStatus: {
+      PENDING: 'Pending',
+      ACCEPTED: 'Accepted',
+      REVOKED: 'Revoked',
+    },
+    InvitationState: {
       PENDING: 'Pending',
       ACCEPTED: 'Accepted',
       EXPIRED: 'Expired',
@@ -897,21 +914,17 @@ export const enUS = {
       BOUNCE: 'Bounced',
       COMPLAINT: 'Marked as spam',
     },
-    CupWeight: {
-      NORMAL: { name: 'Normal (x1)', short: 'x1' },
-      BONUS: { name: 'Bonus (x1.5)', short: 'x1.5' },
-      DOUBLE: { name: 'Double (x2)', short: 'x2' },
-      NOT_COUNTED: 'Not counted',
-    },
     EventEmailDelivery: {
       PER_EVENT: 'An email for each event',
       WEEKLY_DIGEST: 'Weekly digest',
     },
-    CupPointsScale: {
-      STANDARD: 'Standard',
-      TOP_TEN: 'Top ten',
+    PointsProfileKind: {
+      TABLE: 'Points by place',
       FIELD_BEATEN: 'Field beaten',
-      CUSTOM: 'Custom',
+    },
+    ChampionshipCounting: {
+      ALL_FINISHES: 'All contests',
+      CUP_CONTESTS: 'Cup contests',
     },
     CupContestCount: {
       COUNTED: 'Counted',
@@ -924,6 +937,7 @@ export const enUS = {
       COUNTED: 'Counted',
       NOT_COUNTED: 'Not counted',
       NO_RESULT: 'No result',
+      NOT_IN_CHAMPIONSHIP: 'Not in the Championship',
     },
     CupStatus: {
       OPEN: 'Open',
@@ -1016,6 +1030,7 @@ export const enUS = {
     ACCOUNT_INACTIVE: 'This account is inactive.',
     ACCOUNT_LAST_ROOT_ADMIN: 'Cannot remove the last remaining root admin.',
     ACCOUNT_PASSWORD_UNAVAILABLE: 'Password change is unavailable for this account.',
+    ACCOUNT_SUSPENDED: 'This account is suspended.',
     ACCOUNT_USERNAME_TAKEN: 'Username is already in use.',
     ACTIVITY_RATE_LIMITED: 'Too many requests. Wait a minute and try again.',
     ACTIVITY_WINDOW_INVALID: 'Choose a valid date range.',
@@ -1038,6 +1053,7 @@ export const enUS = {
     BRACKET_SEAT_FED_BY_PLAY_IN: 'That seat takes its play-in game\'s winner, so it can\'t hold a team of its own.',
     BRACKET_SEATS_SET_IN_FUTURE: 'The bracket cannot have been announced in the future.',
     BRACKET_SEED_GROUP_UNKNOWN: 'That region or conference is not one of this competition\'s.',
+    CHAMPIONSHIP_PROFILE_NOT_FOUND: 'That choice of which contests count is not one we offer.',
     CHAMPIONSHIP_YEAR_CLOSED: 'That championship year is over: its contests\' results stand, and no contest can be added to it.',
     CLIENT_LOG_BATCH_TOO_LARGE: 'Too many log entries were sent at once.',
     CLIENT_LOG_RATE_LIMITED: 'Too many log entries. Wait a minute and try again.',
@@ -1092,7 +1108,6 @@ export const enUS = {
     CONTEST_EXPANSION_CLOSED: 'This contest has stopped taking entries, so it can no longer be expanded.',
     CONTEST_EXPANSION_NOT_ABOVE_CAP: 'The contest already takes that many entries. Give a larger size.',
     CONTEST_FIELD_NOT_DECIDED: 'This contest opens once the games before its first round have decided every team in it.',
-    CONTEST_FINAL: 'This contest is final, so how much it counts is fixed.',
     CONTEST_FIRST_GAME_STARTED: 'This event has already started, so a contest can no longer be made on it.',
     CONTEST_FORMAT_MISMATCH: 'This contest is not played that way.',
     CONTEST_FORMAT_NOT_ALLOWED: 'This event does not offer that kind of contest.',
@@ -1216,6 +1231,7 @@ export const enUS = {
     PLAY_IN_LINK_SLOT_NOT_PLAY_IN: 'Only a play-in round\'s games can be linked.',
     PLAY_IN_LINK_TARGET_INVALID: 'Each link needs one place: a seat, or a game and side. A loser can only go to a game.',
     PLAY_IN_LINK_TARGET_TAKEN: 'Two links lead to the same place.',
+    POINTS_PROFILE_NOT_ALLOWED: 'Pick one of the platform points tables or your league\'s own custom points.',
     PREDICTION_CLEAR_AFTER_FIRST_KICKOFF: 'The first game has started: this pick can be changed but not cleared.',
     PREDICTION_CONFIDENCE_INVALID: 'Each confidence value is used once.',
     PREDICTION_ENTRY_ELIMINATED: 'This entry is out, so it picks no more.',
@@ -1324,7 +1340,6 @@ export const enUS = {
     SQUAD_HISTORY_EXISTS: 'This person already has a team history in this league.',
     SQUAD_ID_REQUIRED: 'Team id is required.',
     SQUAD_INACTIVE: 'This team is inactive.',
-    SQUAD_LEAGUE_MISMATCH: 'Your membership does not match the requested league.',
     SQUAD_MANAGER_REQUIRED: 'You do not manage a team in this league.',
     SQUAD_MEMBERSHIP_CONFLICT: 'That user is already a member of this league.',
     SQUAD_MEMBERSHIP_INACTIVE: 'Your membership in this league has ended.',
@@ -1348,7 +1363,6 @@ export const enUS = {
     SQUAD_OWNER_INVITATION_SQUAD_CONFLICT: 'That user is already a member of this league.',
     SQUAD_OWNER_INVITATION_TARGET_MISSING: 'This invitation is no longer available.',
     SQUAD_OWNER_REMOVE_REQUIRES_MULTIPLE_OWNERS: 'The only active owner cannot be removed. Make the team inactive instead.',
-    SQUAD_OWNER_REPLACE_FORBIDDEN: 'Only an active co-owner can replace another owner.',
     SQUAD_OWNER_REPLACE_REQUIRES_MULTIPLE_OWNERS: 'Replacing an owner needs at least two active owners.',
     SQUAD_OWNER_REPLACE_SELF_FORBIDDEN: 'You cannot replace yourself as an owner.',
     SQUAD_OWNER_REQUIRED: 'Only an active owner can do this.',
@@ -1546,6 +1560,10 @@ export const enUS = {
     slotRange: '{{first}} to {{last}}',
     testSlotLabel: '{{name}} ({{label}})',
     offeringName: '{{slots}} {{contestType}}',
+    // What an offering covers, from its first date to its last; an event under way, and its next slot.
+    dateRange: '{{first}} to {{last}}',
+    underWay: 'Under way',
+    underWayNext: 'Under way · {{slot}} next',
     // A tier of an event's field, by its number (1 is the top tier).
     tierNumber: 'Tier {{n}}',
     earlierRounds: 'Earlier rounds',
@@ -1906,6 +1924,30 @@ export const enUS = {
     STANDARD: {
       name: 'Standard',
       description: 'A player\'s average over their team\'s last few games, their worst game dropped.',
+    },
+  },
+  pointsProfile: {
+    STANDARD: {
+      name: 'Standard',
+      description: '100 for 1st, 80 for 2nd, 65 for 3rd, down to 7 for 20th, then 5 for every place after.',
+    },
+    TOP_TEN: {
+      name: 'Top ten',
+      description: '25, 18, 15, 12, 10, 8, 6, 4, 2 and 1 for 1st to 10th. Nothing after 10th.',
+    },
+    FIELD_BEATEN: {
+      name: 'Field beaten',
+      description: 'One point for every entry finished behind, plus one for finishing. Bigger fields are worth more.',
+    },
+  },
+  championshipProfile: {
+    ALL_CONTESTS: {
+      name: 'All contests',
+      description: 'Every contest the league finishes counts toward the championship.',
+    },
+    CUP_CONTESTS: {
+      name: 'Cup contests',
+      description: 'Only contests that count in a sports league cup count toward the championship.',
     },
   },
 } as const satisfies DisplayStringsModule;

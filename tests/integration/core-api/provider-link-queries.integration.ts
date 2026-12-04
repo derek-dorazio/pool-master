@@ -195,13 +195,13 @@ describe('ProviderSeasonScheduleReader tour reads', () => {
     return league;
   }
 
-  it('lists a league\'s Season from its selected provider league alone, asked for by the provider\'s Season id and filtered by the code the provider stamps on each event', async () => {
+  it('lists a league\'s Season from its selected provider league alone, asked for by the provider\'s Season id and filtered by the code the provider stamps on each event, and asked for no season type and no date window when the league maps no season place and no dated slot', async () => {
     const league = await createTourLeague('pga');
 
     const events = await service().listSeasonEvents(league.id, '2027');
 
     expect(events.map((event) => event.externalId)).toEqual(['pga-1']);
-    expect(getUpcomingEvents).toHaveBeenLastCalledWith(Sport.GOLF, undefined, { providerLeagueCode: 'pga', providerSeasonId: '2027' });
+    expect(getUpcomingEvents).toHaveBeenLastCalledWith(Sport.GOLF, undefined, { providerLeagueCode: 'pga', providerSeasonId: '2027', seasonTypes: [], dateWindow: null });
   });
 
   it('refuses a Season read for an unknown league, and for a league with no selected provider league', async () => {

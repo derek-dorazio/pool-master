@@ -43,6 +43,7 @@ import type {
 } from '@poolmaster/shared/db';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import {
+  formatPersonName,
   ContestEntryStatus,
   ContestStatus,
   SQUARES_GRID_SIZE,
@@ -83,7 +84,6 @@ import {
   buildContestUrl,
   buildEmailContestFormat,
   buildEmailEventHeader,
-  formatUserName,
   type DraftProgress,
   type EmailService,
   type EntryReminderStanding,
@@ -349,7 +349,7 @@ export class EntryReminders implements DueNotifications {
         league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
         refs: { contestId: contest.id },
         data: {
-          userName: formatUserName(user),
+          userName: formatPersonName(user),
           leagueName: league.name,
           contestName: contest.name,
           event,

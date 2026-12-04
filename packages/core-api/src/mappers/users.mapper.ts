@@ -10,7 +10,7 @@
  * It takes the canonical domain `User`, which every producer now has: both User services and
  * `AuthService` read through `UserRepository`.
  */
-import type { User } from '@poolmaster/shared/domain';
+import { formatPersonName, type User } from '@poolmaster/shared/domain';
 import type { UserDto } from '@poolmaster/shared/dto';
 
 export function toUserDto(user: User): UserDto {
@@ -20,7 +20,8 @@ export function toUserDto(user: User): UserDto {
     username: user.username,
     firstName: user.firstName,
     lastName: user.lastName,
-    isActive: user.isActive,
+    status: user.status,
+    name: formatPersonName(user),
     // Optional on the domain type because a row may not carry it; the DTO states it either
     // way, because "we do not know whether you are an admin" is not a thing a client can act on.
     isRootAdmin: user.isRootAdmin === true,

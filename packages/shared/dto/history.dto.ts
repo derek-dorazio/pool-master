@@ -34,10 +34,11 @@ export const ContestResultSummaryDtoSchema = z.object({
   sportLeagueName: z.string().describe('The sports league its events are in, such as "PGA Tour".'),
   contestType: z.enum(ContestType),
   completedAt: DateTimeSchema.describe('When it went final (instant).'),
-  rankedEntryCount: z.number().int().describe('Entries ranked in it; 0 when nobody placed.'),
-  count: z.enum(ContestResultCount).describe('COUNTED: squads placed and earned championship points. NOT_COUNTED: its weight is not counted, so its places earn nothing. NO_RESULT: nobody placed, every event cancelled.'),
-  winners: z.array(ChampionshipSquadDtoSchema).describe('The squads that finished 1st, several on a tie, in name order; empty when nobody placed.'),
-  squadFinish: ContestResultSquadFinishDtoSchema.nullable().describe('The finish of `finishOf`, else of the squadId filter\'s squad; null without either, or when that squad did not place in the contest.'),
+  rankedEntryCount: z.number().int().describe('Entries ranked in it; for a squares contest, every entry in it. 0 when nobody placed.'),
+  count: z.enum(ContestResultCount).describe('COUNTED: squads placed and earned championship points. NOT_COUNTED: its places earn nothing, as the championship profile decides (#2035); not written since cup weights went (#2023). NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes.'),
+  winners: z.array(ChampionshipSquadDtoSchema).describe('The squads that finished 1st, several on a tie, in name order; empty when nobody placed, and for a squares contest.'),
+  squadFinish: ContestResultSquadFinishDtoSchema.nullable().describe('The finish of `finishOf`, else of the squadId filter\'s squad; null without either, when that squad did not place in the contest, and for a squares contest.'),
+  squadEntered: z.boolean().describe('Whether the squad `squadFinish` is for had an entry in the contest, placed or not: a team\'s Past contests are the ones it entered. False without `finishOf` or the squadId filter.'),
 }).describe('One contest that went final in the year, with who won it.');
 export type ContestResultSummaryDto = z.infer<typeof ContestResultSummaryDtoSchema>;
 
@@ -195,23 +196,27 @@ export const RecordListResponseSchema = z.object({
 export type RecordListResponse = z.infer<typeof RecordListResponseSchema>;
 
 export const PerpetualTrophyPlateDtoSchema = z.object({
-  year: z.number().int().describe('The year of the event the contest was on: the 2026 Masters.'),
-  contestId: z.uuid(),
-  winners: z.array(ChampionshipSquadDtoSchema).describe('The contest\'s 1st place squads, every one on a tie, in name order; empty when the contest went final with nobody placed.'),
-}).describe('One plate of a perpetual trophy: a year\'s contest and its winners.');
+  seasonId: z.uuid().describe('The Season the plate is for.'),
+  seasonName: z.string().describe('The Season\'s name, such as "2025-26".'),
+  year: z.number().int().describe('The Season\'s championship year, which orders the plates.'),
+  contestIds: z.array(z.uuid()).describe('The Season\'s contests on the trophy, usually one; the one completed last first.'),
+  winners: z.array(ChampionshipSquadDtoSchema).describe('Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed.'),
+}).describe('One plate of a perpetual trophy: a Season\'s winners.');
 export type PerpetualTrophyPlateDto = z.infer<typeof PerpetualTrophyPlateDtoSchema>;
 
 export const PerpetualTrophyDtoSchema = z.object({
-  trophyId: z.uuid().describe('The trophy\'s id until perpetual trophies are kept by template (#2024): the first slot definition, in play order, of the slots its contests cover. Two trophies on the same slots differ by contestType.'),
-  name: z.string().describe('What the trophy is run on, built by the API: its first slot\'s proper name, such as "Masters", else its newest run\'s event name. Screens add the way of picking.'),
+  templateId: z.uuid().describe('The contest setup (template) the trophy\'s contests are made from: with `slotDefinitionIds`, the trophy\'s key.'),
+  slotDefinitionIds: z.array(z.uuid()).describe('For a ONE_SLOT setup, the slot definitions its contests cover (the Masters tiered and the Memorial tiered are two trophies); empty for a bracket or season-long pool, keyed by its template alone.'),
+  name: z.string().describe('The trophy\'s name, built by the API: what it is run on (the slot\'s proper name, else its event, else its sports league) and then its setup\'s name, such as "Masters Tiered: 1 golfer per tier", so two setups on one slot never share a name.'),
+  templateName: z.string().describe('The contest setup\'s name, the end of the trophy\'s name.'),
   sportLeagueName: z.string(),
-  contestType: z.enum(ContestType).describe('How the contest is picked: the same slots run as two ways of picking is two trophies.'),
-  plates: z.array(PerpetualTrophyPlateDtoSchema).describe('Newest year first; a year the league did not run it has no plate.'),
-}).describe('A perpetual trophy: a contest of one event the league has run in two or more years.');
+  contestType: z.enum(ContestType),
+  plates: z.array(PerpetualTrophyPlateDtoSchema).describe('Newest Season first; a Season the league did not run it has no plate.'),
+}).describe('A perpetual trophy: a contest setup the league runs Season after Season, from its first Season.');
 export type PerpetualTrophyDto = z.infer<typeof PerpetualTrophyDtoSchema>;
 
 export const PerpetualTrophyListResponseSchema = z.object({
-  trophies: z.array(PerpetualTrophyDtoSchema).describe('In sports league, name and contest type order.'),
+  trophies: z.array(PerpetualTrophyDtoSchema).describe('In sports league, name and setup name order.'),
 }).describe('The league\'s perpetual trophies.');
 export type PerpetualTrophyListResponse = z.infer<typeof PerpetualTrophyListResponseSchema>;
 

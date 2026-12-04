@@ -127,12 +127,16 @@ Two readings of this chain have both been held at once, so it is worth stating p
 - **A week of games is not a knockout** (#768). An event whose matches form no bracket (an NFL
   regular-season week) ranks no team and crowns no champion: each team's standing is neutral,
   complete once its game is played or cancelled.
-- **A squares contest is a 10x10 grid on one game** (`SQUARES`, #711): entries claim boxes up to
-  the contest's limit, then the commissioner draws the digits 0 to 9 along each side (away team's
-  rows, home team's columns). Each quarter's end and the final score, overtime included, wins the
-  box matching both scores' last digits; an unclaimed box means no winner. It closes at its
-  game's kickoff, not its event's start, and settles with its game, not its event. Its score is
-  the quarters won, ties shared; it has no picks and no tiebreaker.
+- **A squares contest is a 10x10 grid on one Game** (`SQUARES`, #711), the Game the commissioner
+  chose (#2050), read by its id, never by its place in its match (#2019), and only on a
+  single-game slot that is not a regular-season week (a database check on `squaresEligible`): entries claim boxes up to
+  the contest's limit, then the digits 0 to 9 are drawn along each side (side 1's rows, side 2's
+  columns, so a neutral-site Game needs no home team). Each period's end but the last and the
+  Game's final score, overtime included, wins the box matching both sides' last digits; an
+  unclaimed box means no winner. It closes at its Game's kickoff, not its event's start, and
+  settles when that Game is decided, not with its slot or event. Settlement freezes each moment's box and entry, never its score; a later
+  correction raises `RESULT_CHANGED_AFTER_SETTLEMENT` and Re-settle moves the box. Its score is
+  the moments won, ties shared; it has no picks and no tiebreaker.
 
 ### A league is a tenant
 
@@ -218,7 +222,7 @@ Rules that are not choices (the small-field even split) stay in code, not in a d
 | `ContestEntryEvent` | entry status (submitted, not submitted) | An entry's draft/submitted status for one event of its contest | The entry itself |
 | `ContestEntryPick` | pick, lineup | One field member chosen on one entry. The entry's picks for an event are its lineup for that event | A `SportEventParticipant`, which it points at |
 | `ContestEntryRoundMatchPrediction` | game pick, pick | A prediction contest entry's pick of one game's winner, with a confidence value in a confidence pool. A pick'em or survivor pick on a game postponed or moved to another week is voided (`voidedAt`, `voidReason`, #2016): it stays on the entry, shown as voided, and counts for nothing | A `ContestEntryPick`, a roster contest's lineup pick |
-| `ContestSquaresGame`, `ContestEntrySquare`, `ContestSquaresDraw`, `ContestSquaresWinner` | squares game, box, numbers, winner | A squares contest's one game (#711); one claimed box of its grid, held by an entry; its drawn digits (`rowDigits` the away team's, `columnDigits` the home team's, with the seed); and, frozen at settlement, each scoring moment's winning box and entry, or none | A pick (`ContestEntryPick`, `ContestEntryRoundMatchPrediction`): a box picks no team |
+| `ContestSquaresGame`, `ContestEntrySquare`, `ContestSquaresDraw`, `ContestSquaresWinner` | squares game, box, numbers, winner | A squares contest's one game (#711); one claimed box of its grid, held by an entry; its drawn digits (`rowDigits` side 1's, `columnDigits` side 2's, with the seed); and, frozen at settlement, each scoring moment's winning box and entry (`isFinal` marks the final score's moment), or none | A pick (`ContestEntryPick`, `ContestEntryRoundMatchPrediction`): a box picks no team |
 | `ContestEntrySlotStanding` | event result | An entry's result in one covered slot of its contest, frozen when its play settles (#2016). A pick'em or survivor week's result is kept on its own covered slot (18.A0); until 18.A settles slot by slot, any other contest's event result is kept on the event's first covered slot | `ContestEntryStanding`, the contest total |
 | `ContestEntryStanding` | standings, final result | An entry's contest total (the sum of its event results), frozen when the contest settles | `SportEventParticipantStanding`, a field member's position in the event |
 | `Cup` | cup, "2026 PGA Tour Cup", points race | One sports league's season-long points race in a league (#841): its standings are worked out from the frozen places of the league's contests of that season and sports league | The league championship, which counts every contest of a calendar year |

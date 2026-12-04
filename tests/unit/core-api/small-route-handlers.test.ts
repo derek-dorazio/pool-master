@@ -33,6 +33,7 @@ import type { SquaresService } from '../../../packages/core-api/src/modules/sele
 import { buildLeague } from '../../factories';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { platinumEntitlements } from '../../support/plan-entitlements';
+import { CUP_CONTESTS_PROFILE, FIELD_BEATEN_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
 import { weekRoundSlot } from '../../support/round-slots';
 
 const boom = new Error('database down');
@@ -77,6 +78,40 @@ describe('championship handlers', () => {
     const reply = await callHandler(handlers.getChampionship, stubRequest({ params: { id: 'league-1', year: 2026 } }));
 
     expect(reply).toMatchObject({ statusCode: 404, body: { error: { code: 'LEAGUE_NOT_FOUND' } } });
+  });
+
+  const profilesService = (listProfiles: ChampionshipService['listProfiles']) => ({ listProfiles }) as unknown as ChampionshipService;
+
+  it('answers a league\'s championship profiles with each profile, how many contests it counts, and the custom points bounds', async () => {
+    const view = { pointsProfiles: [TOP_TEN_PROFILE, FIELD_BEATEN_PROFILE], championshipProfiles: [{ profile: CUP_CONTESTS_PROFILE, countedContestCount: 2 }], finalContestCount: 3 };
+    const handlers = createChampionshipHandlers(profilesService(() => Promise.resolve(view)), calendar);
+
+    const reply = await callHandler(handlers.listChampionshipProfiles, stubRequest({ params: { id: 'league-1' }, query: { year: 2026 } }));
+
+    expect(reply).toMatchObject({
+      statusCode: 200,
+      body: {
+        pointsProfiles: [{ id: TOP_TEN_PROFILE.id, code: 'TOP_TEN', preview: expect.arrayContaining([{ place: 1, points: 25 }, { place: 2, points: 18 }]) }, { id: FIELD_BEATEN_PROFILE.id, places: [] }],
+        championshipProfiles: [{ id: CUP_CONTESTS_PROFILE.id, code: 'CUP_CONTESTS', countedContestCount: 2 }],
+        finalContestCount: 3,
+        customPointsMax: expect.any(Number),
+        customPointsMaxPlaces: expect.any(Number),
+      },
+    });
+  });
+
+  it('answers the championship profiles of a league that does not exist with 404 LEAGUE_NOT_FOUND', async () => {
+    const handlers = createChampionshipHandlers(profilesService(() => Promise.reject(new ChampionshipLeagueNotFoundError('League not found'))), calendar);
+
+    const reply = await callHandler(handlers.listChampionshipProfiles, stubRequest({ params: { id: 'league-1' }, query: { year: 2026 } }));
+
+    expect(reply).toMatchObject({ statusCode: 404, body: { error: { code: 'LEAGUE_NOT_FOUND' } } });
+  });
+
+  it('passes any other failure reading the championship profiles on to the global error handler', async () => {
+    const handlers = createChampionshipHandlers(profilesService(() => Promise.reject(boom)), calendar);
+
+    await expect(callHandler(handlers.listChampionshipProfiles, stubRequest({ params: { id: 'league-1' }, query: { year: 2026 } }))).rejects.toBe(boom);
   });
 
   it('passes any other failure reading a championship year on to the global error handler', async () => {
@@ -223,7 +258,10 @@ describe('event page handler errors', () => {
 describe('squares handlers', () => {
   const board = {
     contest: { id: 'c1', status: ContestStatus.OPEN },
-    game: legacyMatch({ id: 'game-1', slot: weekRoundSlot() }),
+    match: legacyMatch({ id: 'game-1', slot: weekRoundSlot() }),
+    game: legacyMatch({ id: 'game-1', slot: weekRoundSlot() }).games[0],
+    scoreLines: { row: { periods: [null, null, null, null], total: null }, column: { periods: [null, null, null, null], total: null }, livePeriodNumber: null },
+    liveBox: null,
     digits: null,
     periods: { unit: PeriodUnit.QUARTER, count: 4 },
     winners: [],

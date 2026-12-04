@@ -2,7 +2,7 @@
  * Customers mapper (#1882): a league and a user as the root admin's Customers grids show them.
  */
 import type { CustomerLeagueDto, CustomerUserDto } from '@poolmaster/shared/dto';
-import type { CustomerLeague, CustomerUser } from '@poolmaster/shared/domain';
+import { formatPersonName, type CustomerLeague, type CustomerUser } from '@poolmaster/shared/domain';
 
 export function toCustomerLeagueDto(league: CustomerLeague): CustomerLeagueDto {
   return {
@@ -11,7 +11,12 @@ export function toCustomerLeagueDto(league: CustomerLeague): CustomerLeagueDto {
     name: league.name,
     isActive: league.isActive,
     plan: league.plan,
-    owner: league.owner === null ? null : { userId: league.owner.userId, firstName: league.owner.firstName, lastName: league.owner.lastName },
+    owner: league.owner === null ? null : {
+      userId: league.owner.userId,
+      firstName: league.owner.firstName,
+      lastName: league.owner.lastName,
+      name: formatPersonName(league.owner),
+    },
     memberCount: league.memberCount,
     activeContestCount: league.activeContestCount,
     previewEndsAt: league.previewEndsAt?.toISOString() ?? null,
@@ -26,8 +31,9 @@ export function toCustomerUserDto(user: CustomerUser): CustomerUserDto {
     username: user.username,
     firstName: user.firstName,
     lastName: user.lastName,
+    name: formatPersonName(user),
     isRootAdmin: user.isRootAdmin,
-    isActive: user.isActive,
+    status: user.status,
     leagues: user.leagues.map((league) => ({ id: league.id, leagueCode: league.leagueCode, name: league.name })),
     joinedAt: user.joinedAt.toISOString(),
     lastSignInAt: user.lastSignInAt?.toISOString() ?? null,

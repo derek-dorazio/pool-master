@@ -17,6 +17,7 @@ import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPri
 import { get } from '../list-route-seeds';
 import { expectConstantQueries } from '../query-scaling';
 import { GAMES_PER_WEEK, matchResults, seasonPlayed, seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
+import { CLOSED_ON_DEFAULTS } from '../../support/points-profiles';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -154,7 +155,7 @@ describe('a root admin re-settles a completed slot whose result changed (18.B)',
     const corrected = await weekOneCorrected();
     const prisma = getPrisma();
     const contest = await prisma.contest.findUniqueOrThrow({ where: { id: corrected.contest.id }, select: { leagueId: true, championshipYear: true } });
-    await prisma.leagueChampionshipYear.create({ data: { leagueId: contest.leagueId, championshipYear: contest.championshipYear, closedAt: new Date() } });
+    await prisma.leagueChampionshipYear.create({ data: { leagueId: contest.leagueId, championshipYear: contest.championshipYear, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
     const before = await corrected.settled();
 
     const res = await corrected.resettle();
@@ -191,7 +192,7 @@ describe('the Re-settle repository on rows that are not there', () => {
   });
 });
 
-/** A season of two weeks with `contests` contests covering week 1, for the Re-settle preview's cost. */
+/** A season of two weeks, week 1 played, with `contests` contests covering week 1, for the Re-settle preview's cost. */
 async function seedContestsOnSlot(contests: number) {
   const season = await seedSeasonOfTwoWeeks();
   const prisma = getPrisma();
@@ -202,8 +203,11 @@ async function seedContestsOnSlot(contests: number) {
       data: { leagueId: league.leagueId, ...(await contestOnEvents(prisma, [season.event.id])), name: `Another pool ${String(index)}`, status: ContestStatus.OPEN, contestType: season.contest.contestType },
     });
   }
+  const seasonSlotId = expectDefined(season.contest.coveredSlots[0]).seasonSlotId;
+  // Week 1 played: a slot still being played offers only its Final squares contests (#2019).
+  await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { status: 'COMPLETED' } });
   const admin = await createTestUser({ displayName: `Re-settle Preview Admin ${String(contests)}`, isRootAdmin: true });
-  return { eventId: season.event.id, seasonSlotId: expectDefined(season.contest.coveredSlots[0]).seasonSlotId, admin };
+  return { eventId: season.event.id, seasonSlotId, admin };
 }
 
 describe('the Re-settle preview costs the same statements for 2 contests as for 20', () => {

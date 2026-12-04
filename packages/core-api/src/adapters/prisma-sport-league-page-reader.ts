@@ -37,7 +37,7 @@ const SLOT_SELECT = {
   seriesFormat: true, seriesGames: true, pairing: true, matchFormat: true, canEndTied: true, periodUnit: true, periodCount: true,
   providerMappings: {
     select: {
-      id: true, matchType: true, providerValue: true,
+      id: true, matchType: true, providerValue: true, providerSeasonType: true, providerPlace: true,
       sportLeagueProviderMapping: {
         select: { providerLeague: { select: { code: true, name: true, provider: { select: { id: true, name: true } } } } },
       },
@@ -135,8 +135,10 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
       const list = slotsByCompetition.get(sportLeagueCompetitionId) ?? [];
       list.push({
         ...slot,
-        providerMappings: providerMappings.map(({ sportLeagueProviderMapping: { providerLeague }, ...mapping }) => ({
+        providerMappings: providerMappings.map(({ sportLeagueProviderMapping: { providerLeague }, providerSeasonType, providerPlace, ...mapping }) => ({
           ...mapping,
+          // A SEASON_PLACE mapping's typed season type and place (#2442).
+          providerSeasonPlace: providerSeasonType === null ? null : { seasonType: providerSeasonType, place: providerPlace },
           providerId: providerLeague.provider.id,
           providerName: providerLeague.provider.name,
           providerLeagueCode: providerLeague.code,

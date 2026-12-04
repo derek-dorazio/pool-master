@@ -26,7 +26,7 @@ function buildUser(overrides: Partial<User> = {}): User {
     username: 'userone',
     firstName: 'User',
     lastName: 'One',
-    isActive: true,
+    status: 'ACTIVE',
     isRootAdmin: false,
     authProvider: AuthProvider.EMAIL,
     createdAt: new Date('2026-04-21T00:00:00.000Z'),
@@ -202,12 +202,12 @@ describe('AuthService', () => {
     it('signs in an inactive account, because the user must be able to reactivate it (A9)', async () => {
       const passwordHash = await bcrypt.hash('Password123!', 10);
       const users = fakeUserRepo({
-        findByIdentifier: jest.fn().mockResolvedValue(buildUser({ isActive: false })),
+        findByIdentifier: jest.fn().mockResolvedValue(buildUser({ status: 'INACTIVE' })),
       });
       const service = new AuthService(users, asPrismaClient(createPrismaMock(passwordHash)));
 
       await expect(service.login('user@example.com', 'Password123!')).resolves.toMatchObject({
-        user: { id: 'user-1', isActive: false },
+        user: { id: 'user-1', status: 'INACTIVE' },
         tokens: { accessToken: expect.any(String) },
       });
     });
@@ -215,7 +215,35 @@ describe('AuthService', () => {
     it('still refuses an inactive account with the wrong password', async () => {
       const passwordHash = await bcrypt.hash('Password123!', 10);
       const users = fakeUserRepo({
-        findByIdentifier: jest.fn().mockResolvedValue(buildUser({ isActive: false })),
+        findByIdentifier: jest.fn().mockResolvedValue(buildUser({ status: 'INACTIVE' })),
+      });
+      const service = new AuthService(users, asPrismaClient(createPrismaMock(passwordHash)));
+
+      await expect(service.login('user@example.com', 'WrongPassword123!')).rejects.toMatchObject({
+        code: 'INVALID_CREDENTIALS',
+        statusCode: 401,
+      } satisfies Partial<AuthError>);
+    });
+
+    it('refuses a suspended account the right password with 403 ACCOUNT_SUSPENDED, issuing no session', async () => {
+      const passwordHash = await bcrypt.hash('Password123!', 10);
+      const prisma = createPrismaMock(passwordHash);
+      const users = fakeUserRepo({
+        findByIdentifier: jest.fn().mockResolvedValue(buildUser({ status: 'SUSPENDED' })),
+      });
+      const service = new AuthService(users, asPrismaClient(prisma));
+
+      await expect(service.login('user@example.com', 'Password123!')).rejects.toMatchObject({
+        code: 'ACCOUNT_SUSPENDED',
+        statusCode: 403,
+      } satisfies Partial<AuthError>);
+      expect(prisma.refreshToken.create).not.toHaveBeenCalled();
+    });
+
+    it('answers a suspended account with the wrong password as any wrong password, so a stranger learns nothing', async () => {
+      const passwordHash = await bcrypt.hash('Password123!', 10);
+      const users = fakeUserRepo({
+        findByIdentifier: jest.fn().mockResolvedValue(buildUser({ status: 'SUSPENDED' })),
       });
       const service = new AuthService(users, asPrismaClient(createPrismaMock(passwordHash)));
 
@@ -298,7 +326,7 @@ describe('AuthService', () => {
         sessionId: 'session-1',
         revokedAt: null,
         expiresAt: new Date(Date.now() + 60_000),
-        user: { id: 'user-1', email: 'user@example.com', isRootAdmin: false, isActive: true },
+        user: { id: 'user-1', email: 'user@example.com', isRootAdmin: false, status: 'ACTIVE' },
       });
       const users = fakeUserRepo();
 
@@ -317,7 +345,7 @@ describe('AuthService', () => {
         sessionId: 'session-1',
         revokedAt: null,
         expiresAt: new Date(Date.now() + 60_000),
-        user: { id: 'user-1', email: 'user@example.com', isRootAdmin: false, isActive: true },
+        user: { id: 'user-1', email: 'user@example.com', isRootAdmin: false, status: 'ACTIVE' },
       });
       const service = new AuthService(fakeUserRepo(), asPrismaClient(prisma));
 
@@ -336,7 +364,7 @@ describe('AuthService', () => {
         sessionId: 'session-1',
         revokedAt: null,
         expiresAt: new Date(Date.now() + 60_000),
-        user: { id: 'user-1', email: 'user@example.com', isRootAdmin: false, isActive: true },
+        user: { id: 'user-1', email: 'user@example.com', isRootAdmin: false, status: 'ACTIVE' },
       });
       const service = new AuthService(fakeUserRepo(), asPrismaClient(prisma));
 
@@ -361,11 +389,30 @@ describe('AuthService', () => {
         sessionId: 'session-1',
         revokedAt: null,
         expiresAt: new Date(Date.now() + 60_000),
-        user: { id: 'user-1', email: 'user@example.com', isRootAdmin: false, isActive: false },
+        user: { id: 'user-1', email: 'user@example.com', isRootAdmin: false, status: 'INACTIVE' },
       });
       const service = new AuthService(fakeUserRepo(), asPrismaClient(prisma));
 
       await expect(service.refresh('refresh-token')).resolves.toMatchObject({ sessionId: 'session-1' });
+    });
+
+    it('refuses to refresh the session of a suspended account with 403 ACCOUNT_SUSPENDED, rotating nothing', async () => {
+      const prisma = createPrismaMock();
+      prisma.refreshToken.findUnique.mockResolvedValue({
+        id: 'refresh-1',
+        tokenHash: hashRefreshToken('refresh-token'),
+        sessionId: 'session-1',
+        revokedAt: null,
+        expiresAt: new Date(Date.now() + 60_000),
+        user: { id: 'user-1', email: 'user@example.com', isRootAdmin: false, status: 'SUSPENDED' },
+      });
+      const service = new AuthService(fakeUserRepo(), asPrismaClient(prisma));
+
+      await expect(service.refresh('refresh-token')).rejects.toMatchObject({
+        code: 'ACCOUNT_SUSPENDED',
+        statusCode: 403,
+      } satisfies Partial<AuthError>);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
     it('rejects a missing token and an expired one alike', async () => {
@@ -378,7 +425,7 @@ describe('AuthService', () => {
           sessionId: 'session-1',
           revokedAt: null,
           expiresAt: new Date(Date.now() - 60_000),
-          user: { id: 'user-1', email: 'user@example.com', isRootAdmin: false, isActive: true },
+          user: { id: 'user-1', email: 'user@example.com', isRootAdmin: false, status: 'ACTIVE' },
         });
       const service = new AuthService(fakeUserRepo(), asPrismaClient(prisma));
 
@@ -401,7 +448,7 @@ describe('AuthService', () => {
         revokedAt: new Date(Date.now() - 600_000),
         rotatedAt: new Date(Date.now() - 600_000),
         expiresAt: new Date(Date.now() + 60_000),
-        user: { id: 'user-1', email: 'user@example.com', isRootAdmin: false, isActive: true },
+        user: { id: 'user-1', email: 'user@example.com', isRootAdmin: false, status: 'ACTIVE' },
       });
       const service = new AuthService(fakeUserRepo(), asPrismaClient(prisma));
 
@@ -423,7 +470,7 @@ describe('AuthService', () => {
         sessionId: 'session-1',
         revokedAt: null,
         expiresAt: new Date(Date.now() + 60_000),
-        user: { id: 'user-1', email: 'user@example.com', isRootAdmin: false, isActive: true },
+        user: { id: 'user-1', email: 'user@example.com', isRootAdmin: false, status: 'ACTIVE' },
       });
       const service = new AuthService(fakeUserRepo(), asPrismaClient(prisma));
 
@@ -437,7 +484,7 @@ describe('AuthService', () => {
       const users = fakeUserRepo({
         findById: jest.fn()
           .mockResolvedValueOnce(buildUser())
-          .mockResolvedValueOnce(buildUser({ isActive: false })),
+          .mockResolvedValueOnce(buildUser({ status: 'INACTIVE' })),
       });
       const service = new AuthService(users, asPrismaClient(createPrismaMock()));
 
@@ -449,6 +496,16 @@ describe('AuthService', () => {
       );
       await expect(service.issueSessionForUser('user-1')).rejects.toMatchObject({
         code: 'ACCOUNT_INACTIVE',
+        statusCode: 403,
+      } satisfies Partial<AuthError>);
+    });
+
+    it('refuses to issue a session for a suspended user with 403 ACCOUNT_SUSPENDED', async () => {
+      const users = fakeUserRepo({ findById: jest.fn().mockResolvedValue(buildUser({ status: 'SUSPENDED' })) });
+      const service = new AuthService(users, asPrismaClient(createPrismaMock()));
+
+      await expect(service.issueSessionForUser('user-1')).rejects.toMatchObject({
+        code: 'ACCOUNT_SUSPENDED',
         statusCode: 403,
       } satisfies Partial<AuthError>);
     });

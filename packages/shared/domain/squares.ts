@@ -1,14 +1,22 @@
-import { MatchSide, MatchStatus, PeriodKind, SlotKind } from './enums';
-import { gameNumbered, gameScoreOf, hasPeriodScores, runningPeriodScores, sideNumberOfMatchSide } from './match-sides';
+import { MatchStatus, PeriodKind, SlotKind } from './enums';
+import { gameScoreOf, hasPeriodScores, runningPeriodScores } from './match-sides';
 import { SQUARES_GRID_SIZE } from './contest-rules';
 import { isMatchUnplayed } from './match-status';
 import type { SportEventRoundMatch, SportEventRoundMatchGame } from './sport-catalog-types';
 
 /**
- * Squares pools (#711, plans/super-bowl-squares.md): a 10x10 grid on one game. A box is a grid
- * position; the digits along each side come from the draw. Rows are the away team's digits and
- * columns the home team's (design Q3.9).
+ * Squares pools (#711): a 10x10 grid on one Game, the one the commissioner chose (#2050), read by
+ * its id. A box is a grid position; the digits along each side come from the draw. Rows are side
+ * 1's digits and columns side 2's (#2019), so a neutral-site Game needs no home team. A box wins a
+ * scoring moment when its row's digit is the last digit of side 1's running score then and its
+ * column's digit side 2's. The moments are the end of each period but the last, then the final
+ * score, overtime included. A settled contest freezes each moment's box and entry, never its score.
  */
+
+/** The side whose digits run down the grid's rows. */
+const SQUARES_ROW_SIDE = 1;
+/** The side whose digits run across the grid's columns. */
+const SQUARES_COLUMN_SIDE = 2;
 
 /** A claimed box of a squares grid. Only claimed boxes exist; every other box is empty. */
 export interface ContestEntrySquare {
@@ -25,85 +33,147 @@ export interface ContestEntrySquare {
 export interface ContestSquaresDraw {
   contestId: string;
   seed: string;
-  /** The away team's last digit at each row position. */
+  /** Side 1's last digit at each row position. */
   rowDigits: readonly number[];
-  /** The home team's last digit at each column position. */
+  /** Side 2's last digit at each column position. */
   columnDigits: readonly number[];
   drawnByUserId: string | null;
   drawnAt: Date;
 }
 
-/**
- * One scoring moment of the game: the score at the end of a period, or, as the last period, the
- * final score, overtime included (design Q3.1, Q3.8).
- */
-export interface SquaresScoringMoment {
-  /** 1 to the game's period count; the count itself is the final score. */
+/** One scoring moment of the Game: the end of a period before the last, or the final score. */
+export interface SquaresMoment {
+  /** The period it ends: 1 to the count less one, and for the final the count itself. */
   periodNumber: number;
-  homeScore: number;
-  awayScore: number;
+  /** The final score, overtime included, as against a period's end (#2019). */
+  isFinal: boolean;
+}
+
+/** A scoring moment with each side's running score then: side 1's down the rows, side 2's across. */
+export interface SquaresScoringMoment extends SquaresMoment {
+  row: number;
+  column: number;
 }
 
 /** A scoring moment's winning box, and the entry holding it, or none when nobody claimed it. */
-export interface SquaresWinner extends SquaresScoringMoment {
+export interface SquaresWinner extends SquaresMoment {
   rowIndex: number;
   columnIndex: number;
   contestEntryId: string | null;
 }
 
-/** A settled squares contest's frozen winner (design Q3.7). */
+/** A settled squares contest's frozen winner (design Q3.7): the box and entry, not the score. */
 export interface ContestSquaresWinner extends SquaresWinner {
   contestId: string;
   settledAt: Date;
 }
 
+/** The Game a squares contest is played on: its status and its sides' results with their period scores. */
+export type SquaresGame = Pick<SportEventRoundMatchGame, 'status' | 'sideResults'>;
+
 /**
- * The game's scoring moments entered so far: the running score at each period's end but the last
- * (`runningPeriodScores`, the one sum), then the final score once the game is completed. Rows are
- * side 1's digits and columns side 2's, the home team's where the sync placed the teams, until
- * #2019 names them by side.
+ * The Game's scoring moments entered so far: the running score at each period's end but the last
+ * (`runningPeriodScores`, the one sum), then the final score once the Game is completed.
  */
-export function squaresScoringMoments(
-  game: Pick<SportEventRoundMatch, 'status' | 'games'>,
-  periodCount: number,
-): SquaresScoringMoment[] {
-  const gameOne = gameNumbered(game, 1);
-  if (gameOne === null) return [];
+export function squaresScoringMoments(game: SquaresGame, periodCount: number): SquaresScoringMoment[] {
   const side = (totals: ReadonlyMap<number, number>, sideNumber: number) => totals.get(sideNumber) ?? 0;
-  const moments: SquaresScoringMoment[] = runningPeriodScores(gameOne)
+  const moments: SquaresScoringMoment[] = runningPeriodScores(game)
     .filter((period) => period.kind === PeriodKind.REGULAR && period.periodNumber < periodCount)
-    .map(({ periodNumber, totals }) => ({ periodNumber, homeScore: side(totals, sideNumberOfMatchSide(MatchSide.HOME)), awayScore: side(totals, sideNumberOfMatchSide(MatchSide.AWAY)) }));
-  const homeScore = gameScoreOf(gameOne, sideNumberOfMatchSide(MatchSide.HOME));
-  const awayScore = gameScoreOf(gameOne, sideNumberOfMatchSide(MatchSide.AWAY));
-  if (game.status === MatchStatus.COMPLETED && homeScore !== null && awayScore !== null) {
-    moments.push({ periodNumber: periodCount, homeScore, awayScore });
+    .map(({ periodNumber, totals }) => ({ periodNumber, isFinal: false, row: side(totals, SQUARES_ROW_SIDE), column: side(totals, SQUARES_COLUMN_SIDE) }));
+  const row = gameScoreOf(game, SQUARES_ROW_SIDE);
+  const column = gameScoreOf(game, SQUARES_COLUMN_SIDE);
+  if (game.status === MatchStatus.COMPLETED && row !== null && column !== null) {
+    moments.push({ periodNumber: periodCount, isFinal: true, row, column });
   }
   return moments.sort((left, right) => left.periodNumber - right.periodNumber);
 }
 
 /**
- * Whether every scoring moment of a decided game is in: a score for each quarter before the last,
- * and the final. A squares contest waits for all of them before it settles (#711).
+ * Whether every scoring moment of a decided Game is in: each period's end before the last, and the
+ * final. A squares contest waits for all of them before it settles (#711).
  */
-export function hasEverySquaresScoringMoment(moments: readonly SquaresScoringMoment[], periodCount: number): boolean {
-  return new Set(moments.map((moment) => moment.periodNumber)).size === periodCount;
+export function hasEverySquaresScoringMoment(moments: readonly SquaresMoment[], periodCount: number): boolean {
+  const periodEnds = new Set(moments.filter((moment) => !moment.isFinal).map((moment) => moment.periodNumber));
+  return periodEnds.size === periodCount - 1 && moments.some((moment) => moment.isFinal);
 }
 
-/**
- * Each scoring moment's winning box: the row whose digit is the away score's last digit, the column
- * whose digit is the home score's, and the entry holding that box, if any (design Q3.6).
- */
+/** The grid position holding a running score's box: the row of side 1's last digit and the column of side 2's. */
+function boxOf(draw: Pick<ContestSquaresDraw, 'rowDigits' | 'columnDigits'>, score: Pick<SquaresScoringMoment, 'row' | 'column'>): { rowIndex: number; columnIndex: number } {
+  return {
+    rowIndex: draw.rowDigits.indexOf(score.row % SQUARES_GRID_SIZE),
+    columnIndex: draw.columnDigits.indexOf(score.column % SQUARES_GRID_SIZE),
+  };
+}
+
+/** Each scoring moment's winning box and the entry holding it, if any (design Q3.6). */
 export function squaresWinners(
   draw: Pick<ContestSquaresDraw, 'rowDigits' | 'columnDigits'>,
   moments: readonly SquaresScoringMoment[],
   boxes: readonly Pick<ContestEntrySquare, 'rowIndex' | 'columnIndex' | 'contestEntryId'>[],
 ): SquaresWinner[] {
-  return moments.map((moment) => {
-    const rowIndex = draw.rowDigits.indexOf(moment.awayScore % SQUARES_GRID_SIZE);
-    const columnIndex = draw.columnDigits.indexOf(moment.homeScore % SQUARES_GRID_SIZE);
+  return moments.map(({ periodNumber, isFinal, ...score }) => {
+    const { rowIndex, columnIndex } = boxOf(draw, score);
     const box = boxes.find((each) => each.rowIndex === rowIndex && each.columnIndex === columnIndex);
-    return { ...moment, rowIndex, columnIndex, contestEntryId: box?.contestEntryId ?? null };
+    return { periodNumber, isFinal, rowIndex, columnIndex, contestEntryId: box?.contestEntryId ?? null };
   });
+}
+
+/** One side's points in each period of the Game and in all, for the board's score table. */
+export interface SquaresScoreLine {
+  /** Each period's points, first to last; null for a period not started. The last includes overtime. */
+  periods: (number | null)[];
+  /** The score so far; null before kickoff. */
+  total: number | null;
+}
+
+/** The Game's score by period, side 1's down the rows and side 2's across, and the period being played. */
+export interface SquaresScoreLines {
+  row: SquaresScoreLine;
+  column: SquaresScoreLine;
+  /** The period being played while the Game is live; null before kickoff and once it is over. */
+  livePeriodNumber: number | null;
+}
+
+/**
+ * The Game's score by period (#1758, #2019), from each period's running score and the Game's score
+ * now: a period's points are its end score less the one before, the period being played counts
+ * from the score now, and the last period runs to the final score, overtime included. Before
+ * kickoff every period and total is null.
+ */
+export function squaresScoreLines(game: SquaresGame, periodCount: number): SquaresScoreLines {
+  const regular = runningPeriodScores(game).filter((period) => period.kind === PeriodKind.REGULAR);
+  const live = game.status === MatchStatus.IN_PROGRESS ? Math.min(regular.length + 1, periodCount) : null;
+  const line = (sideNumber: number): SquaresScoreLine => {
+    const scoreNow = gameScoreOf(game, sideNumber);
+    const endOf = (periodNumber: number): number | null => {
+      // The last period of a completed Game runs to the final score, overtime included.
+      if (periodNumber === periodCount && game.status === MatchStatus.COMPLETED) return scoreNow;
+      const recorded = regular.find((period) => period.periodNumber === periodNumber)?.totals.get(sideNumber);
+      if (recorded !== undefined) return recorded;
+      return periodNumber === live ? scoreNow : null;
+    };
+    const periods = Array.from({ length: periodCount }, (_, index) => {
+      const end = endOf(index + 1);
+      const before = index === 0 ? 0 : endOf(index);
+      return end === null || before === null ? null : end - before;
+    });
+    return { periods, total: scoreNow ?? regular.at(-1)?.totals.get(sideNumber) ?? null };
+  };
+  return { row: line(SQUARES_ROW_SIDE), column: line(SQUARES_COLUMN_SIDE), livePeriodNumber: live };
+}
+
+/** The box winning the period being played if it ended now (#1758). */
+export interface SquaresLiveBox {
+  periodNumber: number;
+  rowIndex: number;
+  columnIndex: number;
+}
+
+/** The live period's box by the score now: null unless the digits are drawn and the Game is live with a score. */
+export function squaresLiveBox(draw: Pick<ContestSquaresDraw, 'rowDigits' | 'columnDigits'> | null, lines: SquaresScoreLines): SquaresLiveBox | null {
+  const { row, column } = { row: lines.row.total, column: lines.column.total };
+  if (lines.livePeriodNumber === null || draw === null || row === null || column === null) return null;
+  return { periodNumber: lines.livePeriodNumber, ...boxOf(draw, { row, column }) };
 }
 
 /** A Game a squares contest can be played on (#2050), with the match it is a Game of. */

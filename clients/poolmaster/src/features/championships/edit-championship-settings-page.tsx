@@ -1,11 +1,10 @@
+import { PointsProfileKind, PlanFeature } from '@poolmaster/shared/domain';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { z } from 'zod';
-import { CupPointsScale, PlanFeature } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { updateLeagueCupSettings, type LeagueDto } from '@/lib/api';
+import { updateLeagueCupSettings, type ChampionshipProfilesResponse, type LeagueDto } from '@/lib/api';
 import { throwApiError } from '@/lib/errors';
 import { formPageSave } from '@/lib/form-page-save';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
@@ -15,26 +14,31 @@ import { buildLeagueAdminPath } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { hasPlanFeature } from '@/features/plans/plan-features';
 import { PlanLockedNotice } from '@/features/plans/plan-locked-notice';
-import { useChampionshipCalendarQuery } from './use-championship-query';
-import { Checkbox, ChoiceCard, ChoiceCardText, FormField, FormPage, FormSection, Input, Notice, Text, formatNumberList } from '@/features/shared/ui';
+import { useChampionshipCalendarQuery, useChampionshipProfilesQuery } from './use-championship-query';
+import { Checkbox, ChoiceCard, ChoiceCardText, FormField, FormPage, FormSection, Input, Notice, QueryState, Text, formatNumberList } from '@/features/shared/ui';
 import {
-  CUP_POINTS_SCALES,
-  CUP_POINTS_SCALE_COPY,
-  POINTS_PREVIEW_FIELD,
+  championshipProfileWords,
+  customPlaces,
   parseCustomPoints,
+  pointsProfileWords,
+  previewRows,
+  profileById,
   type CustomPointsLimits,
-  previewPoints,
 } from './cup-settings-view';
 
-/** The form's checks, with the custom table's bounds the league's read sent. */
+/** The form's choice for the league's own custom points, beside the platform profiles' ids. */
+const CUSTOM_CHOICE = 'custom';
+
+/** The form's checks, with the custom points bounds the profiles read sent. */
 function championshipSettingsFormSchema(limits: CustomPointsLimits) {
   return z.object({
     cupName: z.string().trim().min(1, 'Championship name is required').max(100, 'Championship name must be 100 characters or fewer'),
-    cupPointsScale: z.enum(CupPointsScale),
+    pointsChoice: z.string().min(1),
     customPoints: z.string(),
+    platformChampionshipProfileId: z.string().min(1),
     hallOfLameVisible: z.boolean(),
   }).superRefine((values, context) => {
-    if (values.cupPointsScale !== CupPointsScale.CUSTOM) {
+    if (values.pointsChoice !== CUSTOM_CHOICE) {
       return;
     }
     const parsed = parseCustomPoints(values.customPoints, limits);
@@ -47,9 +51,11 @@ function championshipSettingsFormSchema(limits: CustomPointsLimits) {
 type ChampionshipSettingsFormValues = z.infer<ReturnType<typeof championshipSettingsFormSchema>>;
 
 /**
- * Edit championships: the league championship's name, the points table every cup scores on, and
- * whether the record book shows its Hall of Lame. On a plan without championship settings, the
- * locked note instead; without the record book, no Hall of Lame switch (#948).
+ * Edit championships: the league championship's name, the points profile every cup and the
+ * championship score on, which contests the championship counts, and whether the record book
+ * shows its Hall of Lame. The choices and their previews come from the API (#2035). On a plan
+ * without championship settings, the locked note instead; without the record book, no Hall of
+ * Lame switch (#948).
  */
 export function EditChampionshipSettingsPage() {
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();
@@ -66,23 +72,34 @@ export function EditChampionshipSettingsPage() {
   if (!hasPlanFeature(league, PlanFeature.CUP_SETTINGS)) {
     return <PlanLockedNotice feature={PlanFeature.CUP_SETTINGS} isCommissioner={viewer.isCommissioner} leagueCode={league.leagueCode} />;
   }
-
-  // Keyed by the league so a background refetch never overwrites the draft
-  // (rules/react-ui-rules.md §5 Server Data Form-State Hazard).
-  return <ChampionshipSettingsForm key={league.id} league={league} />;
+  return <ChampionshipSettingsLoader league={league} />;
 }
 
-/** The first places' points on the table being chosen, so the commissioner sees what it pays. */
-function PointsPreview({ scale, customPoints, limits }: { scale: CupPointsScale; customPoints: string; limits: CustomPointsLimits }) {
-  const custom = scale === CupPointsScale.CUSTOM ? parseCustomPoints(customPoints, limits) : null;
-  if (custom?.error) {
+/** Reads the league's current year and what its settings pick from, then the form. */
+function ChampionshipSettingsLoader({ league }: { league: LeagueDto }) {
+  // The year the counts are for, and shown in front of the name, is the league's current one (#2021).
+  const currentYear = useChampionshipCalendarQuery(league.id).data?.currentYear ?? null;
+  const profilesQuery = useChampionshipProfilesQuery(league.id, currentYear);
+  return (
+    <QueryState error="We could not load the championship settings." loading="Loading the championship settings..." query={profilesQuery} testId="edit-championships">
+      {(profiles) => (
+        // Keyed by the league so a background refetch never overwrites the draft
+        // (rules/react-ui-rules.md §5 Server Data Form-State Hazard).
+        <ChampionshipSettingsForm currentYear={currentYear} key={league.id} league={league} profiles={profiles} />
+      )}
+    </QueryState>
+  );
+}
+
+/** What the first places earn on the points chosen, so the commissioner sees what it pays. */
+function PointsPreview({ places }: { places: readonly { place: number; points: number }[] | null }) {
+  if (places === null) {
     return <Text as="p" data-testid="championship-points-preview-empty" variant="meta">Enter the custom points to see what each place earns.</Text>;
   }
-  const rows = previewPoints({ scale, customPoints: custom?.points ?? [] });
   return (
     <div className="space-y-2" data-testid="championship-points-preview">
       <ol className="grid grid-cols-5 gap-2 text-center text-sm">
-        {rows.map((row) => (
+        {previewRows(places).map((row) => (
           <li className="rounded-xl bg-muted/40 px-2 py-2" data-testid={`championship-points-preview-${row.place}`} key={row.place}>
             <Text className="block" variant="caption">{row.place}</Text>
             <Text size="inherit" variant="value" weight="semibold">{row.points}</Text>
@@ -93,36 +110,44 @@ function PointsPreview({ scale, customPoints, limits }: { scale: CupPointsScale;
   );
 }
 
-function ChampionshipSettingsForm({ league }: { league: LeagueDto }) {
-  // The year shown in front of the name is the league's current championship year (#2021).
-  const currentYear = useChampionshipCalendarQuery(league.id).data?.currentYear ?? null;
+function ChampionshipSettingsForm({ currentYear, league, profiles }: { currentYear: number | null; league: LeagueDto; profiles: ChampionshipProfilesResponse }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const settingsPath = buildLeagueAdminPath(league.leagueCode);
+  // The platform profiles are offered by name; the league's own custom points are the Custom choice.
+  const platformProfiles = profiles.pointsProfiles.filter((profile) => profile.code !== null);
+  const current = profileById(profiles.pointsProfiles, league.platformPointsProfileId);
   const form = useForm<ChampionshipSettingsFormValues>({
-    resolver: zodResolver(championshipSettingsFormSchema(league)),
+    resolver: zodResolver(championshipSettingsFormSchema(profiles)),
     defaultValues: {
       cupName: league.cupName,
-      cupPointsScale: league.cupPointsScale,
-      customPoints: formatNumberList(league.cupCustomPoints),
+      pointsChoice: current?.code === null ? CUSTOM_CHOICE : league.platformPointsProfileId,
+      customPoints: current?.code === null ? formatNumberList(current.places.map((row) => row.points)) : '',
+      platformChampionshipProfileId: league.platformChampionshipProfileId,
       hallOfLameVisible: league.hallOfLameVisible,
     },
   });
-  const scale = form.watch('cupPointsScale');
+  const pointsChoice = form.watch('pointsChoice');
   const customPoints = form.watch('customPoints');
+  const championshipChoice = form.watch('platformChampionshipProfileId');
   const cupName = form.watch('cupName').trim();
   const hallOfLameVisible = form.watch('hallOfLameVisible');
+  const chosenProfile = profileById(platformProfiles, pointsChoice);
+  const typed = pointsChoice === CUSTOM_CHOICE ? parseCustomPoints(customPoints, profiles) : null;
+  const previewPlaces = typed === null ? chosenProfile?.preview ?? null : typed.points === null ? null : customPlaces(typed.points);
+  const chosenCounting = profileById(profiles.championshipProfiles, championshipChoice);
 
   const saveMutation = useInvalidatingMutation({
     mutationFn: async (values: ChampionshipSettingsFormValues) => {
-      const isCustom = values.cupPointsScale === CupPointsScale.CUSTOM;
+      const isCustom = values.pointsChoice === CUSTOM_CHOICE;
       const response = await updateLeagueCupSettings({
         path: { id: league.id },
         body: {
           cupName: values.cupName,
-          cupPointsScale: values.cupPointsScale,
-          // The resolver has checked the custom points; every other table sends none.
-          cupCustomPoints: isCustom ? parseCustomPoints(values.customPoints, league).points ?? [] : [],
+          platformPointsProfileId: isCustom ? null : values.pointsChoice,
+          // The resolver has checked the custom points; a picked profile sends none.
+          customPoints: isCustom ? customPlaces(parseCustomPoints(values.customPoints, profiles).points ?? []) : null,
+          platformChampionshipProfileId: values.platformChampionshipProfileId,
           hallOfLameVisible: values.hallOfLameVisible,
         },
       });
@@ -135,7 +160,7 @@ function ChampionshipSettingsForm({ league }: { league: LeagueDto }) {
       syncLeagueCaches(queryClient, updated);
       void navigate(settingsPath);
     },
-    // Open cups score on the table as it stands, and the championship is named by the cup name.
+    // Open cups and the open year score on the profiles as they stand, and the championship is named by the cup name.
     invalidates: [QueryKeys.cups.all, QueryKeys.championship.all],
   });
 
@@ -166,25 +191,36 @@ function ChampionshipSettingsForm({ league }: { league: LeagueDto }) {
       </FormSection>
 
       <FormSection
-        help={`What each finishing place earns in the championship and in every sports league cup. ${scale === CupPointsScale.FIELD_BEATEN ? `The preview is a contest of ${POINTS_PREVIEW_FIELD} entries. ` : ''}Bonus contests earn x1.5 and double contests x2. Squads tied on a place share its points.`}
+        help={`What each finishing place earns in the championship and in every sports league cup. ${chosenProfile?.kind === PointsProfileKind.FIELD_BEATEN ? `The preview is a contest of ${String(profiles.previewEntryCount)} entries. ` : ''}Every contest counts the same. Squads tied on a place share its points.`}
         testId="edit-championships-points-section"
-        title="Points table"
+        title="Points"
       >
-        <div aria-label="Points table" className="grid gap-2" role="radiogroup">
-          {CUP_POINTS_SCALES.map((option) => (
-            <ChoiceCard
-              isDisabled={saveMutation.isPending}
-              isSelected={option === scale}
-              key={option}
-              onSelect={() => form.setValue('cupPointsScale', option, { shouldDirty: true })}
-              testId={`edit-championships-scale-${option}`}
-            >
-              <ChoiceCardText description={CUP_POINTS_SCALE_COPY[option].description} label={enumLabel('CupPointsScale', option)} />
-            </ChoiceCard>
-          ))}
+        <div aria-label="Points" className="grid gap-2" role="radiogroup">
+          {platformProfiles.map((profile) => {
+            const words = pointsProfileWords(profile);
+            return (
+              <ChoiceCard
+                isDisabled={saveMutation.isPending}
+                isSelected={profile.id === pointsChoice}
+                key={profile.id}
+                onSelect={() => form.setValue('pointsChoice', profile.id, { shouldDirty: true })}
+                testId={`edit-championships-points-${profile.code ?? profile.id}`}
+              >
+                <ChoiceCardText description={words.description ?? undefined} label={words.name} />
+              </ChoiceCard>
+            );
+          })}
+          <ChoiceCard
+            isDisabled={saveMutation.isPending}
+            isSelected={pointsChoice === CUSTOM_CHOICE}
+            onSelect={() => form.setValue('pointsChoice', CUSTOM_CHOICE, { shouldDirty: true })}
+            testId="edit-championships-points-custom"
+          >
+            <ChoiceCardText description="Your own points for each place. Places past your list score nothing." label="Custom" />
+          </ChoiceCard>
         </div>
 
-        {scale === CupPointsScale.CUSTOM ? (
+        {pointsChoice === CUSTOM_CHOICE ? (
           <FormField
             error={form.formState.errors.customPoints?.message}
             id="edit-championships-custom-points"
@@ -204,15 +240,45 @@ function ChampionshipSettingsForm({ league }: { league: LeagueDto }) {
 
         <div className="space-y-2">
           <Text as="div" variant="strong">What each place earns</Text>
-          <PointsPreview customPoints={customPoints} limits={league} scale={scale} />
+          <PointsPreview places={previewPlaces} />
         </div>
-
-        <Notice data-testid="championship-points-change-note">
-          A new table rescores open cups at once, every contest in them included. The championship and
-          crowned cups keep the points their contests earned when they went final, so after a change an
-          open cup and this year&apos;s championship can show different totals for the same contests.
-        </Notice>
       </FormSection>
+
+      <FormSection
+        help={`Which contests count toward the championship${currentYear === null ? '' : ` in ${String(currentYear)}`}. Medals, records and the Hall of Lame count every contest either way.`}
+        testId="edit-championships-counting-section"
+        title="Contests counted"
+      >
+        <div aria-label="Contests counted" className="grid gap-2" role="radiogroup">
+          {profiles.championshipProfiles.map((profile) => {
+            const words = championshipProfileWords(profile);
+            return (
+              <ChoiceCard
+                isDisabled={saveMutation.isPending}
+                isSelected={profile.id === championshipChoice}
+                key={profile.id}
+                onSelect={() => form.setValue('platformChampionshipProfileId', profile.id, { shouldDirty: true })}
+                testId={`edit-championships-counting-${profile.code}`}
+              >
+                <ChoiceCardText
+                  description={`${words.description ?? ''} ${String(profile.countedContestCount)} of ${String(profiles.finalContestCount)} final contests so far.`.trim()}
+                  label={words.name}
+                />
+              </ChoiceCard>
+            );
+          })}
+        </div>
+        {chosenCounting !== null && chosenCounting.countedContestCount === 0 && profiles.finalContestCount > 0 ? (
+          <Notice data-testid="championship-counting-none-note" tone="warning">
+            This choice counts none of this year&apos;s final contests, so every team would be on 0 points.
+          </Notice>
+        ) : null}
+      </FormSection>
+
+      <Notice data-testid="championship-points-change-note">
+        A change rescores open cups and this year&apos;s championship at once, every contest in them
+        included. Crowned cups and years already over keep the points and contests they were decided on.
+      </Notice>
 
       {hasPlanFeature(league, PlanFeature.RECORD_BOOK) ? (
         <FormSection

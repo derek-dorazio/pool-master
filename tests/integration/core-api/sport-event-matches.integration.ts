@@ -23,7 +23,7 @@ import { createRoundRows, createSportEventRow } from '../../support/sport-event-
 import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
-import { fixtureSeasonId } from '../../support/event-edition';
+import { fixtureSeasonId, putEventInSlot } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
 
 // An event's bracket against real Postgres (#698): the match port's one read and its writes, what
@@ -70,6 +70,12 @@ async function createBracketEvent() {
     status: 'DRAFT',
     autoLifecycleEnabled: true,
   });
+  // In the NCAA tournament's own competition, not a conference tournament's (#2155): a slot of its final.
+  const final = await prisma.sportLeagueCompetitionSlot.findFirstOrThrow({
+    where: { sportLeagueId: sportLeague.id, key: 'FINAL', competition: { code: 'POSTSEASON' } },
+    select: { id: true },
+  });
+  await putEventInSlot(prisma, event.id, final.id);
   await createRoundRows(getPrisma(), rounds, event, [
     { roundNumber: 1, scheduledDate: new Date('2027-03-18T16:00:00.000Z') },
     { roundNumber: 2, scheduledDate: new Date('2027-03-20T16:00:00.000Z') },
@@ -302,6 +308,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
       providerCode: 'BALLDONTLIE',
       created: [{ id: randomUUID(), sportEventId: event.id, sportEventRoundMatchId: first.id, sportEventSlotId: gameOne.sportEventSlotId, gameNumber: 2, isNeutralSite: false }],
       mapped: [], moved: [], scores: [],
+      periods: [],
     });
     await repos().matches.update(first.id, { isNeutralSite: false });
 

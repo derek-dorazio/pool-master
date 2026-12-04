@@ -5,7 +5,7 @@ import type {
   SquadMembershipRepository,
   SquadRepository,
 } from '@poolmaster/shared/db';
-import { CupPointsScale, EventEmailDelivery, LeagueIconKey, LeaguePlan, LeagueRole, SquadMembershipStatus, TeamIconKey } from '@poolmaster/shared/domain';
+import { EventEmailDelivery, LeagueIconKey, LeaguePlan, LeagueRole, SquadMembershipStatus, TeamIconKey } from '@poolmaster/shared/domain';
 import { buildLeague, buildMembership, buildUser } from '../../factories';
 import {
   fakeLeagueMembershipRepo,
@@ -13,16 +13,23 @@ import {
   fakeSquadMembershipRepo,
   fakeSquadRepo,
   fakeUserRepo,
-  withPassThroughJoins,
+  withPassThroughJoins as passThroughJoins,
 } from '../../support/repo-fakes';
+import { ALL_CONTESTS_PROFILE, InMemoryChampionshipProfiles, InMemoryPointsProfiles, passThroughCupSettings, STANDARD_PROFILE } from '../../support/points-profiles';
 import { asPrismaClient } from '../../support/prisma-double';
 import { mockFn } from '../../support/mock-fn';
+
+/** The league service's deps with pass-through joins and the platform profiles. */
+function withPassThroughJoins<D extends Parameters<typeof passThroughJoins>[0]>(deps: D) {
+  const pointsProfiles = new InMemoryPointsProfiles();
+  return { ...passThroughJoins(deps), pointsProfiles, championshipProfiles: new InMemoryChampionshipProfiles(), cupSettings: passThroughCupSettings(deps.leagues as LeagueRepository, pointsProfiles) };
+}
 
 function createMockLeagueRepo(overrides: Partial<LeagueRepository> = {}): LeagueRepository {
   return fakeLeagueRepo({
     create: mockFn<LeagueRepository['create']>(async (input) => ({
-      cupPointsScale: CupPointsScale.STANDARD,
-      cupCustomPoints: [],
+      platformPointsProfileId: STANDARD_PROFILE.id,
+      platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id,
       hallOfLameVisible: true,
       plan: LeaguePlan.PREMIUM,
       planRenewsAt: new Date('2027-04-24T12:00:00.000Z'),

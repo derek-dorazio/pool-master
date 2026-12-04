@@ -2,8 +2,9 @@
  * Cups against Postgres (#841): the queries cup standings are worked out from.
  */
 import { randomUUID } from 'node:crypto';
-import { CupPointsScale, CupStatus, CupTrophy, CupWeight, leaguePointsTable } from '@poolmaster/shared/domain';
-import { PrismaCupRepository, PrismaLeagueRepository } from '../../../packages/core-api/src/adapters';
+import { CupStatus, CupTrophy } from '@poolmaster/shared/domain';
+import { PrismaCupRepository, PrismaPointsProfileRepository } from '../../../packages/core-api/src/adapters';
+import { STANDARD_PROFILE, placesOf } from '../../support/points-profiles';
 import {
   cleanupTestData,
   createTestUser,
@@ -13,7 +14,6 @@ import {
   teardownIntegrationTests,
 } from '../helpers';
 import { fixtureSeasonId, freshEventEdition } from '../../support/event-edition';
-import { expectDefined } from '../../support/expect-defined';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { contestOnEvents } from '../../support/contest-rows';
@@ -124,9 +124,9 @@ describe('PrismaCupRepository (#841)', () => {
 
     const contests = await repo.findContests({ leagueId: league.id, seasonYear: 2026, sportLeagueId });
 
-    expect(contests.map((row) => [row.name, row.status, row.cupWeight, row.completedAt?.toISOString() ?? null])).toEqual([
-      ['Masters', 'COMPLETED', 'NORMAL', '2026-04-12T23:00:00.000Z'],
-      ['Open', 'ACTIVE', 'NORMAL', null],
+    expect(contests.map((row) => [row.name, row.status, row.completedAt?.toISOString() ?? null])).toEqual([
+      ['Masters', 'COMPLETED', '2026-04-12T23:00:00.000Z'],
+      ['Open', 'ACTIVE', null],
     ]);
   });
 
@@ -184,42 +184,28 @@ describe('PrismaCupRepository (#841)', () => {
     await expect(repo.findSeasonYears(league.id)).resolves.toEqual([2026, 2025]);
   });
 
-  it('keeps a league\'s points table on its row, STANDARD by default, and refuses custom points on any other table', async () => {
-    const prisma = getPrisma();
-    const leagues = new PrismaLeagueRepository(getAppPrisma());
-    const { league } = await seedLeague();
-    const tableOf = async (id: string) => leaguePointsTable(expectDefined(await leagues.findById(id)));
-
-    await expect(tableOf(league.id)).resolves.toEqual({ scale: CupPointsScale.STANDARD, customPoints: [] });
-    await expect(prisma.league.update({ where: { id: league.id }, data: { cupCustomPoints: [10, 5] } })).rejects.toThrow();
-    await expect(prisma.league.update({ where: { id: league.id }, data: { cupPointsScale: 'CUSTOM' } })).rejects.toThrow();
-
-    await prisma.league.update({ where: { id: league.id }, data: { cupPointsScale: 'CUSTOM', cupCustomPoints: [10, 5] } });
-    await expect(tableOf(league.id)).resolves.toEqual({ scale: CupPointsScale.CUSTOM, customPoints: [10, 5] });
-  });
-
-  it('reads each squad\'s settled finish in the contests, with the weight it was settled at and when it was written', async () => {
+  it('reads each squad\'s settled finish in the contests, and when it was written', async () => {
     const prisma = getPrisma();
     const repo = new PrismaCupRepository(getAppPrisma());
     const { league, squads, contest } = await seedLeague();
     const { contest: masters } = await contest('Masters');
     await prisma.contestSquadFinish.createMany({
       data: [
-        { leagueId: league.id, championshipYear: 2026, squadId: squads.eagles.id, contestId: masters.id, place: 1, tiedCount: 1, rankedEntryCount: 3, weight: 'BONUS', points: 1500 },
-        { leagueId: league.id, championshipYear: 2026, squadId: squads.birdies.id, contestId: masters.id, place: 2, tiedCount: 2, rankedEntryCount: 3, weight: 'BONUS', points: 1088 },
+        { leagueId: league.id, championshipYear: 2026, squadId: squads.eagles.id, contestId: masters.id, place: 1, tiedCount: 1, rankedEntryCount: 3 },
+        { leagueId: league.id, championshipYear: 2026, squadId: squads.birdies.id, contestId: masters.id, place: 2, tiedCount: 2, rankedEntryCount: 3 },
       ],
     });
 
     const finishes = await repo.findFinishes([masters.id]);
 
     expect(finishes.map(({ recordedAt, ...finish }) => ({ ...finish, recorded: recordedAt instanceof Date })).sort((left, right) => left.place - right.place)).toEqual([
-      { contestId: masters.id, squadId: squads.eagles.id, place: 1, tiedCount: 1, rankedEntryCount: 3, weight: CupWeight.BONUS, recorded: true },
-      { contestId: masters.id, squadId: squads.birdies.id, place: 2, tiedCount: 2, rankedEntryCount: 3, weight: CupWeight.BONUS, recorded: true },
+      { contestId: masters.id, squadId: squads.eagles.id, place: 1, tiedCount: 1, rankedEntryCount: 3, recorded: true },
+      { contestId: masters.id, squadId: squads.birdies.id, place: 2, tiedCount: 2, rankedEntryCount: 3, recorded: true },
     ]);
     await expect(repo.findFinishes([])).resolves.toEqual([]);
   });
 
-  it('crowns an open cup once, freezing its standings and points table, and refuses a crowned cup without a crowning date', async () => {
+  it('crowns an open cup once, freezing its standings and points profile, and refuses a crowned cup without a crowning date', async () => {
     const prisma = getPrisma();
     const repo = new PrismaCupRepository(getAppPrisma());
     const { league, squads, contest } = await seedLeague();
@@ -230,18 +216,18 @@ describe('PrismaCupRepository (#841)', () => {
       cupId: cup.id, squadId, position, displayPosition: String(position), points, wins: position === 1 ? 1 : 0, podiums: 1, contestsCounted: 1, trophy,
     });
     const standings = [standing(squads.eagles.id, 1, 1000, CupTrophy.CHAMPION), standing(squads.birdies.id, 2, 800, CupTrophy.RUNNER_UP)];
-    const table = { scale: CupPointsScale.CUSTOM, customPoints: [10, 5] };
+    const profile = await new PrismaPointsProfileRepository(getAppPrisma()).findOrCreateForLeague(league.id, placesOf([10, 5]));
 
-    expect(cup).toMatchObject({ status: CupStatus.OPEN, crownedAt: null, crownedPointsTable: null });
+    expect(cup).toMatchObject({ status: CupStatus.OPEN, crownedAt: null, crownedPointsProfileId: null });
     await expect(repo.findStandings([cup.id])).resolves.toEqual([]);
     await expect(prisma.cup.update({ where: { id: cup.id }, data: { status: 'CROWNED' } })).rejects.toThrow();
 
-    const crowned = await repo.crown(cup.id, { crownedAt, pointsTable: table, standings });
-    const again = await repo.crown(cup.id, { crownedAt, pointsTable: table, standings });
+    const crowned = await repo.crown(cup.id, { crownedAt, pointsProfileId: profile.id, standings });
+    const again = await repo.crown(cup.id, { crownedAt, pointsProfileId: STANDARD_PROFILE.id, standings });
 
-    expect(crowned).toMatchObject({ id: cup.id, status: CupStatus.CROWNED, crownedAt, crownedPointsTable: table });
+    expect(crowned).toMatchObject({ id: cup.id, status: CupStatus.CROWNED, crownedAt, crownedPointsProfileId: profile.id });
     expect(again).toBeNull();
-    await expect(repo.findById(cup.id)).resolves.toMatchObject({ status: CupStatus.CROWNED, crownedPointsTable: table });
+    await expect(repo.findById(cup.id)).resolves.toMatchObject({ status: CupStatus.CROWNED, crownedPointsProfileId: profile.id });
     await expect(repo.findStandings([cup.id])).resolves.toEqual(standings);
     await expect(repo.findStandings([])).resolves.toEqual([]);
   });
@@ -251,7 +237,6 @@ describe('PrismaCupRepository (#841)', () => {
     const { league, squads, contest } = await seedLeague();
     const { sportLeagueId } = await contest('Masters');
     const crownedAt = new Date('2026-09-30T12:00:00.000Z');
-    const table = { scale: CupPointsScale.STANDARD, customPoints: [] };
     const cups = [
       await repo.ensure({ leagueId: league.id, seasonYear: 2024, sportLeagueId }),
       await repo.ensure({ leagueId: league.id, seasonYear: 2025, sportLeagueId }),
@@ -261,7 +246,7 @@ describe('PrismaCupRepository (#841)', () => {
       cupId, squadId, position, displayPosition: String(position), points: 1000 - position * 100, wins: 0, podiums: 1, contestsCounted: 1, trophy: null,
     });
     for (const cup of cups.slice(0, 2)) {
-      await repo.crown(cup.id, { crownedAt, pointsTable: table, standings: [standing(cup.id, squads.birdies.id, 2), standing(cup.id, squads.eagles.id, 1)] });
+      await repo.crown(cup.id, { crownedAt, pointsProfileId: STANDARD_PROFILE.id, standings: [standing(cup.id, squads.birdies.id, 2), standing(cup.id, squads.eagles.id, 1)] });
     }
 
     const rows = await repo.findStandings(cups.map((cup) => cup.id));

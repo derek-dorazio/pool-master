@@ -2,7 +2,7 @@
  * The root admin's Customers page (#1882): every league and every user on the platform, each one
  * row of a grid that loads them all and filters on the client. Read whole, never paged.
  */
-import type { LeaguePlan } from './enums';
+import type { LeaguePlan, UserStatus } from './enums';
 
 /** The commissioner a Customers league row names as its owner. */
 export interface CustomerLeagueOwner {
@@ -47,7 +47,7 @@ export interface CustomerUser {
   firstName: string;
   lastName: string;
   isRootAdmin: boolean;
-  isActive: boolean;
+  status: UserStatus;
   /** The leagues the user is an active member of, by name. */
   leagues: CustomerUserLeague[];
   /** When the account was created. */

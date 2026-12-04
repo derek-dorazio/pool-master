@@ -6,7 +6,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
-import { LeaguePhase, MatchFormat, PeriodUnit, SeriesFormat, SlotKind, SlotPairing, SlotProviderMatchType, Sport } from '@poolmaster/shared/domain';
+import { LeaguePhase, MatchFormat, PeriodUnit, SeriesFormat, SlotKind, SlotPairing, SlotProviderMatchType, Sport, ProviderSeasonType } from '@poolmaster/shared/domain';
 import { SportLeagueStructureResponseSchema } from '@poolmaster/shared/dto';
 import { cleanupTestData, createTestUser, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -67,14 +67,14 @@ describe('the seeded phase and slot definitions', () => {
     ]);
     const [regular, postseason] = [phases[1].competitions[0], phases[2].competitions[0]];
     expect(regular.slots[13]).toEqual(expect.objectContaining({
-      key: 'WEEK_14', slotKind: SlotKind.WEEK, weekNumber: 14, name: null, squaresEligible: true,
-      providerMappings: [expect.objectContaining({ providerName: 'BALLDONTLIE', providerLeagueCode: 'nfl', matchType: SlotProviderMatchType.PROVIDER_CODE, providerValue: 'REG:14' })],
+      key: 'WEEK_14', slotKind: SlotKind.WEEK, weekNumber: 14, name: null, squaresEligible: false,
+      providerMappings: [expect.objectContaining({ providerName: 'BALLDONTLIE', providerLeagueCode: 'nfl', matchType: SlotProviderMatchType.SEASON_PLACE, providerValue: null, providerSeasonPlace: { seasonType: ProviderSeasonType.REGULAR_SEASON, place: 14 } })],
     }));
-    expect(postseason.slots.map((slot) => [slot.slotKind, slot.name, slot.pairing, slot.providerMappings[0]?.providerValue])).toEqual([
-      [SlotKind.ROUND_OF_16, 'Wild Card', SlotPairing.RESEEDED, 'POST:1'],
-      [SlotKind.QUARTERFINAL, 'Divisional', SlotPairing.RESEEDED, 'POST:2'],
-      [SlotKind.SEMIFINAL, 'Conference Championships', SlotPairing.RESEEDED, 'POST:3'],
-      [SlotKind.FINAL, 'Super Bowl', SlotPairing.RESEEDED, 'POST:5'], // the provider's own week for the Super Bowl, after its gap week (#2005)
+    expect(postseason.slots.map((slot) => [slot.slotKind, slot.name, slot.pairing, slot.providerMappings[0]?.providerSeasonPlace])).toEqual([
+      [SlotKind.ROUND_OF_16, 'Wild Card', SlotPairing.RESEEDED, { seasonType: ProviderSeasonType.POSTSEASON, place: 1 }],
+      [SlotKind.QUARTERFINAL, 'Divisional', SlotPairing.RESEEDED, { seasonType: ProviderSeasonType.POSTSEASON, place: 2 }],
+      [SlotKind.SEMIFINAL, 'Conference Championships', SlotPairing.RESEEDED, { seasonType: ProviderSeasonType.POSTSEASON, place: 3 }],
+      [SlotKind.FINAL, 'Super Bowl', SlotPairing.RESEEDED, { seasonType: ProviderSeasonType.POSTSEASON, place: 5 }], // the provider's own week for the Super Bowl, after its gap week (#2005)
     ]);
     expect(postseason.slots.at(-1)).toEqual(expect.objectContaining({ awardsTrophy: true, squaresEligible: true }));
   });
@@ -283,7 +283,7 @@ describe('the database checks on slot definitions', () => {
 
     await expect(prisma.sportLeagueCompetitionSlotProviderMapping.create({ data: { ...mapping, matchType: SlotProviderMatchType.CALENDAR_WEEK } }))
       .rejects.toThrow(Prisma.PrismaClientKnownRequestError);
-    await expect(prisma.sportLeagueCompetitionSlotProviderMapping.create({ data: { ...mapping, matchType: SlotProviderMatchType.PROVIDER_CODE, providerValue: 'REG:1' } }))
+    await expect(prisma.sportLeagueCompetitionSlotProviderMapping.create({ data: { ...mapping, matchType: SlotProviderMatchType.SEASON_PLACE, providerSeasonType: ProviderSeasonType.REGULAR_SEASON, providerPlace: 1 } }))
       .rejects.toThrow(Prisma.PrismaClientKnownRequestError);
   });
 });

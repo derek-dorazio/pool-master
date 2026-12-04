@@ -6,8 +6,6 @@ import {
   ChampionshipTile,
   ContestStatus,
   ContestType,
-  CupPointsScale,
-  CupWeight,
   TeamIconKey,
   type Squad,
 } from '@poolmaster/shared/domain';
@@ -15,6 +13,7 @@ import { ChampionshipService } from '../../../packages/core-api/src/modules/cham
 import { InMemoryChampionship } from '../../support/in-memory-championship';
 import { InMemoryCups } from '../../support/in-memory-cups';
 import { fakeSquadRepo } from '../../support/repo-fakes';
+import { ALL_CONTESTS_PROFILE, CUP_CONTESTS_PROFILE, FIELD_BEATEN_PROFILE, InMemoryChampionshipProfiles, STANDARD_PROFILE, TOP_TEN_PROFILE, customProfile } from '../../support/points-profiles';
 
 const LEAGUE = 'league-1';
 const NOW = new Date('2026-08-01T12:00:00.000Z');
@@ -46,20 +45,21 @@ function build(squads: Squad[] = [EAGLES, BIRDIES, BOGEYS]) {
     leagues: cups.leagues,
     squads: fakeSquadRepo({ findByLeague: jest.fn().mockResolvedValue(squads) }),
     closedYears: finishes,
+    pointsProfiles: cups.pointsProfiles,
+    championshipProfiles: new InMemoryChampionshipProfiles(),
   });
   /** Settles a contest with its ranked entries, as settlement hands it over. */
   const settle = async (
     id: string,
     places: Array<[squadId: string, position: number]>,
     settledAt: Date,
-    overrides: { cupWeight?: CupWeight; championshipYear?: number; contestType?: ContestType } = {},
+    overrides: { championshipYear?: number; contestType?: ContestType } = {},
   ) => {
     // The contest's settled time is its own (`Contest.settledAt`), set once as it first settles.
     if (!finishes.contestSettledAt.has(id)) finishes.contestSettledAt.set(id, settledAt);
     return service.recordContestFinishes({
       id,
       leagueId: LEAGUE,
-      cupWeight: overrides.cupWeight ?? CupWeight.NORMAL,
       championshipYear: overrides.championshipYear ?? settledAt.getUTCFullYear(),
       status: ContestStatus.ACTIVE,
       contestType: overrides.contestType ?? ContestType.TIERED,
@@ -69,16 +69,19 @@ function build(squads: Squad[] = [EAGLES, BIRDIES, BOGEYS]) {
 }
 
 describe('ChampionshipService (#863)', () => {
-  it('writes each squad once from its best entry, with its place, the tie, the field and its points at settlement', async () => {
-    const { finishes, settle } = build();
+  it('writes each squad once from its best entry, with its place, the tie and the field, and scores it on read at x1', async () => {
+    const { finishes, service, settle } = build();
 
-    const written = await settle('masters', [['eagles', 1], ['birdies', 2], ['bogeys', 2], ['eagles', 4]], new Date('2026-04-13T22:00:00.000Z'), { cupWeight: CupWeight.BONUS });
+    const written = await settle('masters', [['eagles', 1], ['birdies', 2], ['bogeys', 2], ['eagles', 4]], new Date('2026-04-13T22:00:00.000Z'));
 
     expect(written).toBe(3);
-    expect(finishes.finishes.map((row) => [row.squadId, row.championshipYear, row.place, row.tiedCount, row.rankedEntryCount, row.weight, row.points])).toEqual([
-      ['eagles', 2026, 1, 1, 4, CupWeight.BONUS, 1500],
-      ['birdies', 2026, 2, 2, 4, CupWeight.BONUS, 1088],
-      ['bogeys', 2026, 2, 2, 4, CupWeight.BONUS, 1088],
+    expect(finishes.finishes.map((row) => [row.squadId, row.championshipYear, row.place, row.tiedCount, row.rankedEntryCount])).toEqual([
+      ['eagles', 2026, 1, 1, 4],
+      ['birdies', 2026, 2, 2, 4],
+      ['bogeys', 2026, 2, 2, 4],
+    ]);
+    expect((await service.getYear(LEAGUE, 2026)).standings.map((row) => [row.squad.name, row.points])).toEqual([
+      ['Eagles', 1000], ['Birdies', 725], ['Bogeys', 725],
     ]);
   });
 
@@ -100,7 +103,7 @@ describe('ChampionshipService (#863)', () => {
     await settle('pga', [['bogeys', 1]], new Date('2026-05-17T22:00:00.000Z'));
 
     const written = await service.recordContestFinishes(
-      { id: 'masters', leagueId: LEAGUE, cupWeight: CupWeight.NORMAL, championshipYear: 2026, status: ContestStatus.COMPLETED, contestType: ContestType.TIERED },
+      { id: 'masters', leagueId: LEAGUE, championshipYear: 2026, status: ContestStatus.COMPLETED, contestType: ContestType.TIERED },
       [{ squadId: 'birdies', position: 1 }, { squadId: 'eagles', position: 2 }],
     );
 
@@ -118,7 +121,7 @@ describe('ChampionshipService (#863)', () => {
 
     expect(await settle('squares', [['eagles', 1], ['birdies', 2]], NOW, { contestType: ContestType.SQUARES })).toBe(0);
     expect(await service.recordContestFinishes(
-      { id: 'squares', leagueId: LEAGUE, cupWeight: CupWeight.NORMAL, championshipYear: 2026, status: ContestStatus.COMPLETED, contestType: ContestType.SQUARES },
+      { id: 'squares', leagueId: LEAGUE, championshipYear: 2026, status: ContestStatus.COMPLETED, contestType: ContestType.SQUARES },
       [{ squadId: 'eagles', position: 1 }],
     )).toBe(0);
     expect(finishes.finishes).toEqual([]);
@@ -131,40 +134,66 @@ describe('ChampionshipService (#863)', () => {
     expect(finishes.finishes).toEqual([]);
   });
 
-  it('keeps the points earned at settlement when the league\'s points table changes afterwards', async () => {
+  it('rescores an open year at once when the league changes its points profile', async () => {
     const { cups, service, settle } = build();
     await settle('masters', [['eagles', 1]], new Date('2026-04-13T22:00:00.000Z'));
-    cups.addLeague(LEAGUE, { scale: CupPointsScale.TOP_TEN, customPoints: [] });
+    cups.addLeague(LEAGUE, TOP_TEN_PROFILE, 'Derek\'s Pool Cup');
 
     const year = await service.getYear(LEAGUE, 2026);
 
-    expect(year.standings[0]).toMatchObject({ squad: EAGLES, points: 1000 });
+    expect(year.standings.at(0)).toMatchObject({ squad: EAGLES, points: 250 });
   });
 
-  it('ranks a year on points, then 1sts, then 2nds, with the finish matrix and medal tiles, leaving out a NOT_COUNTED contest', async () => {
+  it('scores a closed year on the profiles it froze at its close, whatever the league picks afterwards', async () => {
+    const { cups, finishes, service, settle } = build();
+    await settle('masters', [['eagles', 1], ['birdies', 2]], new Date('2025-04-13T22:00:00.000Z'));
+    await settle('fun', [['birdies', 1]], new Date('2026-04-13T22:00:00.000Z'));
+    finishes.closedYears.add(2025);
+    finishes.closedYearProfiles.set(2025, { platformPointsProfileId: FIELD_BEATEN_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id });
+    cups.addLeague(LEAGUE, customProfile('own', LEAGUE, [10]), 'Derek\'s Pool Cup');
+
+    const [closed, open] = await Promise.all([service.getYear(LEAGUE, 2025), service.getYear(LEAGUE, 2026)]);
+
+    expect(closed.standings.map((row) => [row.squad.name, row.points])).toEqual([['Eagles', 20], ['Birdies', 10], ['Bogeys', 0]]);
+    expect(open.standings.at(0)).toMatchObject({ squad: BIRDIES, points: 100 });
+  });
+
+  it('counts only the contests that count in a cup when the league\'s championship is on Cup contests', async () => {
+    const { cups, finishes, service, settle } = build();
+    cups.addLeague(LEAGUE, STANDARD_PROFILE, 'Derek\'s Pool Cup', CUP_CONTESTS_PROFILE);
+    finishes.cupContestIds.add('masters');
+    await settle('masters', [['eagles', 1]], new Date('2026-04-13T22:00:00.000Z'));
+    await settle('fun', [['birdies', 1]], new Date('2026-05-13T22:00:00.000Z'));
+
+    const year = await service.getYear(LEAGUE, 2026);
+
+    expect(year.contestsCounted).toBe(1);
+    expect(year.standings.map((row) => [row.squad.name, row.points, row.played])).toEqual([['Eagles', 1000, 1], ['Birdies', 0, 0], ['Bogeys', 0, 0]]);
+  });
+
+  it('ranks a year on points, then 1sts, then 2nds, with the finish matrix and medal tiles, every contest counting x1', async () => {
     const { finishes, service, settle } = build();
     finishes.unfinishedContests.set(2026, 3);
     await settle('masters', [['eagles', 1], ['birdies', 2], ['bogeys', 3]], new Date('2026-04-13T22:00:00.000Z'));
     await settle('pga', [['birdies', 1], ['eagles', 2], ['bogeys', 3]], new Date('2026-05-17T22:00:00.000Z'));
-    await settle('fun', [['bogeys', 1]], new Date('2026-06-01T22:00:00.000Z'), { cupWeight: CupWeight.NOT_COUNTED });
+    await settle('fun', [['bogeys', 1]], new Date('2026-06-01T22:00:00.000Z'));
 
     const year = await service.getYear(LEAGUE, 2026);
 
-    expect(year).toMatchObject({ year: 2026, cupName: 'Derek\'s Pool Cup', isOver: false, contestsCounted: 2, contestsToGo: 3 });
+    expect(year).toMatchObject({ year: 2026, cupName: 'Derek\'s Pool Cup', isOver: false, contestsCounted: 3, contestsToGo: 3 });
     expect(year.standings.map((row) => [row.squad.name, row.displayPosition, row.points, row.finishes.slice(0, 3), row.played])).toEqual([
-      ['Birdies', 'T1', 1800, [1, 1, 0], 2],
-      ['Eagles', 'T1', 1800, [1, 1, 0], 2],
-      ['Bogeys', '3', 1300, [0, 0, 2], 2],
+      ['Bogeys', '1', 2300, [1, 0, 2], 3],
+      ['Birdies', 'T2', 1800, [1, 1, 0], 2],
+      ['Eagles', 'T2', 1800, [1, 1, 0], 2],
     ]);
     expect(year.tiles.find((tile) => tile.tile === ChampionshipTile.MOST_THIRDS)).toMatchObject({ count: 2, squads: [BOGEYS] });
   });
 
-  it('gives each squad its movement since before the latest counted contest, a NOT_COUNTED one later changing nothing, and none until two have counted', async () => {
+  it('gives each squad its movement since before the latest counted contest, and none until two have counted', async () => {
     const { service, settle } = build();
     await settle('masters', [['eagles', 1], ['birdies', 2], ['bogeys', 3]], new Date('2026-04-13T22:00:00.000Z'));
     const afterOne = await service.getYear(LEAGUE, 2026);
     await settle('pga', [['bogeys', 1], ['birdies', 2], ['eagles', 3]], new Date('2026-05-17T22:00:00.000Z'));
-    await settle('fun', [['eagles', 1]], new Date('2026-06-01T22:00:00.000Z'), { cupWeight: CupWeight.NOT_COUNTED });
 
     const year = await service.getYear(LEAGUE, 2026);
 
@@ -220,10 +249,10 @@ describe('ChampionshipService (#863)', () => {
     expect(empty.standings.map((row) => [row.squad.name, row.points])).toEqual([['Eagles', 0]]);
   });
 
-  it('lists the years with a counted contest newest first, with their champions or leaders, ties naming each, and skips a year of only NOT_COUNTED contests', async () => {
+  it('lists the years with a contest newest first, with their champions or leaders, ties naming each, a year of one contest included', async () => {
     const { finishes, service, settle } = build();
     finishes.closedYears.add(2024).add(2025);
-    await settle('2024-open', [['bogeys', 1]], new Date('2024-06-01T22:00:00.000Z'), { cupWeight: CupWeight.NOT_COUNTED });
+    await settle('2024-open', [['bogeys', 1]], new Date('2024-06-01T22:00:00.000Z'));
     await settle('2025-masters', [['eagles', 1], ['birdies', 1]], new Date('2025-04-13T22:00:00.000Z'));
     await settle('2026-masters', [['bogeys', 1]], new Date('2026-04-13T22:00:00.000Z'));
 
@@ -232,6 +261,7 @@ describe('ChampionshipService (#863)', () => {
     expect(years.map((row) => [row.year, row.isOver, row.leaders.map((leader) => leader.name)])).toEqual([
       [2026, false, ['Bogeys']],
       [2025, true, ['Birdies', 'Eagles']],
+      [2024, true, ['Bogeys']],
     ]);
   });
 
@@ -239,8 +269,6 @@ describe('ChampionshipService (#863)', () => {
     const { finishes, service, settle } = build();
     finishes.unfinishedContests.set(2026, 2);
     finishes.closedYears.add(2022).add(2023).add(2024).add(2025);
-    await settle('2023-open', [['bogeys', 1]], new Date('2023-06-01T22:00:00.000Z'), { cupWeight: CupWeight.NOT_COUNTED });
-    await settle('2024-open', [['bogeys', 1]], new Date('2024-06-01T22:00:00.000Z'), { cupWeight: CupWeight.NOT_COUNTED });
     await settle('2025-masters', [['eagles', 1], ['birdies', 2]], new Date('2025-04-13T22:00:00.000Z'));
     await settle('2025-pga', [['birdies', 1], ['eagles', 2]], new Date('2025-05-18T22:00:00.000Z'));
     await settle('2026-masters', [['bogeys', 1], ['eagles', 2]], new Date('2026-04-13T22:00:00.000Z'));
@@ -269,5 +297,23 @@ describe('ChampionshipService (#863)', () => {
     const { service } = build();
 
     await expect(service.getYear('league-2', 2026)).rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
+  });
+
+  it('lists what the settings pick from: the platform points profiles and the league\'s own when on it, and each championship profile with the year\'s final contests it counts, squares never', async () => {
+    const { cups, finishes, service } = build();
+    const own = customProfile('own', LEAGUE, [50, 30]);
+    cups.addLeague(LEAGUE, own, 'Derek\'s Pool Cup');
+    const final = (id: string, contestType: ContestType = ContestType.TIERED) => ({
+      leagueId: LEAGUE,
+      contest: { id, name: id, contestType, sportLeagueName: 'PGA Tour', completedAt: NOW, championshipYear: 2026 },
+    });
+    finishes.finalContests.push(final('masters'), final('fun'), final('squares', ContestType.SQUARES));
+    finishes.cupContestIds.add('masters');
+
+    const profiles = await service.listProfiles(LEAGUE, 2026);
+
+    expect(profiles.pointsProfiles.map((profile) => profile.id)).toEqual([FIELD_BEATEN_PROFILE.id, STANDARD_PROFILE.id, TOP_TEN_PROFILE.id, 'own']);
+    expect(profiles.championshipProfiles.map((row) => [row.profile.code, row.countedContestCount])).toEqual([['ALL_CONTESTS', 2], ['CUP_CONTESTS', 1]]);
+    expect(profiles.finalContestCount).toBe(2);
   });
 });

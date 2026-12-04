@@ -20,6 +20,7 @@ import {
   getHistorySummary,
   getSquadHistory,
   getSquadYear,
+  listChampionshipProfiles,
   listChampionshipYears,
   listContestConfigTemplates,
   listContestResults,
@@ -31,15 +32,14 @@ import {
   listSportLeagues,
   openContest,
   releaseEvent,
-  setContestCupWeight,
   submitContestEntry,
   selectContestPick,
   updateLeagueCupSettings,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestResultCount, CupContestCount, SummaryTile, CupPointsScale, CupStatus, CupTrophy, CupWeight, RecordType, ContestType, Sport, TrophyKind } from '@poolmaster/shared/domain';
+import { ContestResultCount, CupContestCount, SummaryTile, CupStatus, CupTrophy, RecordType, ContestType, Sport, TrophyKind } from '@poolmaster/shared/domain';
 import {
+  ChampionshipProfilesResponseSchema,
   ChampionshipResponseSchema,
-  ContestManagementResponseSchema,
   ContestResultListResponseSchema,
   ChampionshipYearListResponseSchema,
   CupListResponseSchema,
@@ -59,6 +59,7 @@ import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma 
 import { keyedSlotDefinitionId } from '../support/event-edition';
 import { uniqueTestSlotLabel } from '../support/test-slots';
 import { expectDefined } from '../support/expect-defined';
+import { ALL_CONTESTS_PROFILE, CUP_CONTESTS_PROFILE, FIELD_BEATEN_PROFILE, STANDARD_PROFILE, TOP_TEN_PROFILE, placesOf } from '../support/points-profiles';
 import { standardPricingFor } from './standard-pricing';
 import { byParticipantId, setFieldRows } from './field-rows';
 import { tierSetSlotPath } from './tier-set-slot';
@@ -69,16 +70,15 @@ import { tierSetSlotPath } from './tier-set-slot';
 // and the commissioner the second, so they finish level on points, wins and podiums and share 1st.
 // The same settlements write the league championship (#863): its year shares 1st the same way,
 // and its drill-through (#837) lists both contests, a squad's, and one cell of its matrix row.
-// Then the commissioner's settings (#841 slice 3): a third race's open contest is set to count
-// double, the settled ones refuse a new weight, and a custom points table rescores the cup at
-// once while the championship keeps the points its contests earned when they settled. Then
-// the third race goes live and the cup's projection (#841 slice 5) counts it as if it ended now.
-// Last, crowning (#841 slice 4): refused while a counted contest is live, then the cup is crowned
-// with both squads sharing the trophy, has no projection, and keeps its points when the table
-// changes again. All years (#837) then lists the 2099 championship year with its championship so
-// far beside the cup and its two champions, and counts the shared cup for both squads. Last, the member's squad
-// page (#872) reads its own championship row and its crowned cup row, and its history shelves
-// the crowned cup.
+// Then the commissioner's settings (#841 slice 3): a contest has no cup weight to set (#2023), and
+// a custom points table rescores the cup at once while the championship keeps the points its
+// contests earned when they settled. Then the third race goes live and the cup's projection
+// (#841 slice 5) counts it as if it ended now. Last, crowning (#841 slice 4): refused while a
+// contest is live; once the third race is final the cup is crowned with the member champion, has
+// no projection, and keeps its points when the table changes again. All years (#837) then lists
+// the 2099 championship year, over, beside the cup and its champion, and the record book counts
+// all three races. Last, the member's squad page (#872) reads its own championship row and its
+// crowned cup row, and its history shelves the championship and the crowned cup.
 
 const RUN = `cups-${Date.now()}`;
 /** The run in a slot definition key, which is upper case words joined by underscores. */
@@ -121,7 +121,7 @@ afterAll(async () => {
 });
 
 describe('SDK Functional: sports league cups and the league championship (#841, #863)', () => {
-  it('makes the season\'s cup with its first contest, then ranks squads on STANDARD points from settled races, sharing 1st on a tie and moving the climber, and writes the league championship year alike; a new points table rescores the cup but not the settled championship', async () => {
+  it('makes the season\'s cup with its first contest, then ranks squads on STANDARD points from settled races, sharing 1st on a tie and moving the climber, and writes the league championship year alike; a new points profile rescores the open cup and year, and a closed year and crowned cup keep theirs', async () => {
     const admin = await buildRegisteredUser({ displayName: 'Cup Director' });
     await promoteToRootAdmin(admin);
     const a = admin.client;
@@ -261,10 +261,10 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     // The race chart's lines: each squad's running total after each counted contest.
     expect(Object.fromEntries(cup.standings.map((row) => [row.squadId === memberSquadId ? 'member' : 'commissioner', row.pointsAfter])))
       .toEqual({ member: [1000, 1800], commissioner: [800, 1800] });
-    expect(cup.contests.map((row) => [row.contestId, row.count, row.cupWeight, row.winners.length])).toEqual([
-      [harbourContest, CupContestCount.COUNTED, CupWeight.NORMAL, 1],
-      [valleyContest, CupContestCount.COUNTED, CupWeight.NORMAL, 1],
-      [coastContest, CupContestCount.NOT_FINAL, CupWeight.NORMAL, 0],
+    expect(cup.contests.map((row) => [row.contestId, row.count, row.winners.length])).toEqual([
+      [harbourContest, CupContestCount.COUNTED, 1],
+      [valleyContest, CupContestCount.COUNTED, 1],
+      [coastContest, CupContestCount.NOT_FINAL, 0],
     ]);
 
     const breakdown = CupSquadPointsResponseSchema.parse(expectDefined((await getCupSquadPoints({
@@ -328,52 +328,51 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     expect(strangerSquad.response?.status).toBe(404);
     expect(strangerSquad.error?.error.code).toBe('SQUAD_NOT_FOUND');
 
-    // --- Cup weight: an open contest takes one; a final contest refuses it -------------------
-    const doubled = await setContestCupWeight({
-      client: commissioner.client,
-      path: { id: league.id, contestId: coastContest },
-      body: { cupWeight: CupWeight.DOUBLE },
+    // --- No cup weight (#2023): every contest counts x1, and the opt-out route is gone ---------
+    const optOut = await commissioner.client.put({
+      url: `/api/v1/leagues/${league.id}/contest-management/contests/${coastContest}/cup-weight`,
+      body: {},
     });
-    expect(ContestManagementResponseSchema.parse(expectDefined(doubled.data)).contest.cupWeight).toBe(CupWeight.DOUBLE);
-    const settledWeight = await setContestCupWeight({
-      client: commissioner.client,
-      path: { id: league.id, contestId: harbourContest },
-      body: { cupWeight: CupWeight.NOT_COUNTED },
-    });
-    expect(settledWeight.response?.status).toBe(409);
-    expect(settledWeight.error?.error.code).toBe('CONTEST_FINAL');
-    const memberWeight = await setContestCupWeight({
-      client: member.client,
-      path: { id: league.id, contestId: coastContest },
-      body: { cupWeight: CupWeight.NORMAL },
-    });
-    expect(memberWeight.response?.status).toBe(403);
+    expect(optOut.response?.status).toBe(404);
 
-    // --- Points table: CUSTOM 10 for 1st, 5 for 2nd; each squad has one of each -------------
+    // --- Points profile: custom points, 10 for 1st, 5 for 2nd; each squad has one of each ------
     const custom = await updateLeagueCupSettings({
       client: commissioner.client,
       path: { id: league.id },
-      body: { cupName: '  Harriers Shield  ', cupPointsScale: CupPointsScale.CUSTOM, cupCustomPoints: [10, 5], hallOfLameVisible: true },
+      body: { cupName: '  Harriers Shield  ', platformPointsProfileId: null, customPoints: placesOf([10, 5]), platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, hallOfLameVisible: true },
     });
-    expect(LeagueResponseSchema.parse(expectDefined(custom.data)).league).toMatchObject({
-      cupName: 'Harriers Shield',
-      cupPointsScale: CupPointsScale.CUSTOM,
-      cupCustomPoints: [10, 5],
-    });
+    const customLeague = LeagueResponseSchema.parse(expectDefined(custom.data)).league;
+    expect(customLeague).toMatchObject({ cupName: 'Harriers Shield', platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id });
+    const choices = ChampionshipProfilesResponseSchema.parse(expectDefined((await listChampionshipProfiles({ client: member.client, path: { id: league.id }, query: { year } })).data));
+    expect(choices.pointsProfiles.map((profile) => [profile.code, profile.places.map((row) => row.points)])).toEqual([
+      ['FIELD_BEATEN', []],
+      ['STANDARD', STANDARD_PROFILE.places.map((row) => row.points)],
+      ['TOP_TEN', TOP_TEN_PROFILE.places.map((row) => row.points)],
+      [null, [10, 5]],
+    ]);
+    expect(choices.pointsProfiles.at(-1)?.id).toBe(customLeague.platformPointsProfileId);
+    expect(choices.pointsProfiles.find((profile) => profile.id === FIELD_BEATEN_PROFILE.id)?.preview.at(0)).toEqual({ place: 1, points: choices.previewEntryCount });
+    expect(choices.championshipProfiles.map((profile) => [profile.id, profile.countedContestCount])).toEqual([
+      [ALL_CONTESTS_PROFILE.id, choices.finalContestCount],
+      [CUP_CONTESTS_PROFILE.id, choices.finalContestCount],
+    ]);
+    expect([choices.customPointsMaxPlaces, choices.customPointsMax]).toEqual([50, 1000]);
+    // Profiles are never edited: no route changes one.
+    expect((await commissioner.client.put({ url: `/api/v1/leagues/${league.id}/championship/profiles/${STANDARD_PROFILE.id}`, body: {} })).response?.status).toBe(404);
     const rescored = CupResponseSchema.parse(expectDefined((await getCup({ client: member.client, path: { id: league.id, cupId } })).data)).cup;
     expect(rescored.standings.map((row) => [row.displayPosition, row.points])).toEqual([['T1', 150], ['T1', 150]]);
-    expect(rescored.contests.find((row) => row.contestId === coastContest)).toMatchObject({ count: CupContestCount.NOT_FINAL, cupWeight: CupWeight.DOUBLE });
-    const keptChampionship = ChampionshipResponseSchema.parse(expectDefined((await getChampionship({
+    expect(rescored.contests.find((row) => row.contestId === coastContest)).toMatchObject({ count: CupContestCount.NOT_FINAL });
+    // The open year rescores on the new profile at once, as the cup does.
+    const rescoredChampionship = ChampionshipResponseSchema.parse(expectDefined((await getChampionship({
       client: member.client,
       path: { id: league.id, year },
     })).data)).championship;
-    expect(keptChampionship.cupName).toBe('Harriers Shield');
-    expect(keptChampionship.standings.map((row) => row.points)).toEqual([1800, 1800]);
+    expect(rescoredChampionship.cupName).toBe('Harriers Shield');
+    expect(rescoredChampionship.standings.map((row) => row.points)).toEqual([150, 150]);
 
     // --- Projected points: the Coast race's result is in with the member's Abdi in front, but
-    // the race is still in progress, so its x2 contest is live. The projection counts it as if it
-    // ended now: 20 more for the member, 10 for the
-    // commissioner, who drops from T1 to 2nd ---
+    // the race is still in progress, so its contest is live. The projection counts it as if it
+    // ended now: 10 more for the member, 5 for the commissioner, who drops from T1 to 2nd ---
     await enterSquads(coast, coastContest);
     await setEventSlotsStatus(a, coast, 'IN_PROGRESS');
     await applyResults(coast, { Abdi: 1, Kiplimo: 2, Kipruto: 3, Lemma: 4, Tola: 5 });
@@ -381,10 +380,10 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       client: member.client,
       path: { id: league.id, cupId },
     })).data)).projection;
-    expect(projection.contests).toEqual([{ contestId: coastContest, name: `Coast Picks ${RUN}`, cupWeight: CupWeight.DOUBLE }]);
+    expect(projection.contests).toEqual([{ contestId: coastContest, name: `Coast Picks ${RUN}` }]);
     expect(projection.standings.map((row) => [row.squadId === memberSquadId ? 'member' : 'commissioner', row.displayPosition, row.points, row.gained, row.movement])).toEqual([
-      ['member', '1', 350, 200, 0],
-      ['commissioner', '2', 250, 100, -1],
+      ['member', '1', 250, 100, 0],
+      ['commissioner', '2', 200, 50, -1],
     ]);
 
     // --- Crowning: only the commissioner, and not while the counted Coast contest is live ------
@@ -396,14 +395,15 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       code: 'CUP_HAS_UNFINISHED_CONTESTS',
       details: { contests: [{ contestId: coastContest, name: `Coast Picks ${RUN}`, status: 'ACTIVE' }] },
     });
-    await setContestCupWeight({ client: commissioner.client, path: { id: league.id, contestId: coastContest }, body: { cupWeight: CupWeight.NOT_COUNTED } });
+    // The Coast race goes final, and every contest the cup counts is final.
+    expect((await setEventSlotsStatus(a, coast, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
 
     const crowned = CupResponseSchema.parse(expectDefined((await crown(commissioner.client)).data)).cup;
     expect(crowned.status).toBe(CupStatus.CROWNED);
     expect(crowned.crownedAt).not.toBeNull();
     expect(crowned.standings.map((row) => [row.displayPosition, row.points, row.trophy, row.movement])).toEqual([
-      ['T1', 150, CupTrophy.CHAMPION, null],
-      ['T1', 150, CupTrophy.CHAMPION, null],
+      ['1', 250, CupTrophy.CHAMPION, null],
+      ['2', 200, CupTrophy.RUNNER_UP, null],
     ]);
     const twice = await crown(commissioner.client);
     expect(twice.response?.status).toBe(409);
@@ -413,37 +413,45 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     expect(crownedProjection.response?.status).toBe(409);
     expect(crownedProjection.error?.error.code).toBe('CUP_CROWNED');
 
-    // A crowned cup keeps the points it was crowned with.
+    // A crowned cup keeps the profile it was crowned on.
     await updateLeagueCupSettings({
       client: commissioner.client,
       path: { id: league.id },
-      body: { cupName: 'Harriers Shield', cupPointsScale: CupPointsScale.STANDARD, cupCustomPoints: [], hallOfLameVisible: true },
+      body: { cupName: 'Harriers Shield', platformPointsProfileId: STANDARD_PROFILE.id, customPoints: null, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, hallOfLameVisible: true },
     });
     const kept = CupResponseSchema.parse(expectDefined((await getCup({ client: member.client, path: { id: league.id, cupId } })).data)).cup;
     expect(Object.fromEntries(kept.standings.map((row) => [row.squadId === memberSquadId ? 'member' : 'commissioner', [row.points, row.pointsAfter, row.trophy]])))
-      .toEqual({ member: [150, [100, 150], CupTrophy.CHAMPION], commissioner: [150, [50, 150], CupTrophy.CHAMPION] });
+      .toEqual({ member: [250, [100, 150, 250], CupTrophy.CHAMPION], commissioner: [200, [50, 150, 200], CupTrophy.RUNNER_UP] });
 
-    // --- All years: the 2099 year, its championship so far beside its crowned cup ---
+    // --- All years: the 2099 year, over now every contest is final, its champion beside its crowned cup ---
     const summary = HistorySummaryResponseSchema.parse(expectDefined((await getHistorySummary({ client: member.client, path: { id: league.id } })).data)).summary;
     expect(summary.years.map((row) => [row.year, row.isOver, row.champions.length, row.cups.map((cup) => [cup.name, cup.status, cup.contestsCounted, cup.winners.length])])).toEqual([
-      [SEASON, false, 2, [[`${SEASON} World Marathon Majors (men) Cup`, CupStatus.CROWNED, 2, 2]]],
+      [SEASON, true, 1, [[`${SEASON} World Marathon Majors (men) Cup`, CupStatus.CROWNED, 3, 1]]],
     ]);
     expect(summary.tiles.map((tile) => [tile.tile, tile.count, tile.squads.length])).toEqual([
-      [SummaryTile.MOST_CHAMPIONSHIPS, 0, 0],
-      [SummaryTile.MOST_CUPS, 1, 2],
+      [SummaryTile.MOST_CHAMPIONSHIPS, 1, 1],
+      [SummaryTile.MOST_CUPS, 1, 1],
     ]);
 
-    // --- The record book: each squad won once and was 2nd once, no year is over yet ---
+    // --- The record book: the member won twice and the year, the commissioner once ---
     const readRecords = async () => RecordListResponseSchema.parse(expectDefined((await listRecords({ client: member.client, path: { id: league.id } })).data)).records;
     const records = await readRecords();
-    expect(records.map((record) => [record.type, record.best.value, record.best.holders.map((holder) => [holder.year, holder.contestName]), record.nextBest])).toEqual([
-      [RecordType.MOST_WINS_IN_A_YEAR, 1, [[year, null], [year, null]], null],
-      [RecordType.MOST_WINS_ALL_TIME, 1, [[null, null], [null, null]], null],
-      [RecordType.LONGEST_PODIUM_RUN, 2, [[year, null], [year, null]], null],
-      [RecordType.BIGGEST_FIELD_WON, 2, expect.arrayContaining([[year, `Harbour Picks ${RUN}`], [year, `Valley Picks ${RUN}`]]), null],
-      // The Hall of Lame: no 4th or last place in two-entry contests; each squad went one without a win.
-      [RecordType.MOST_RUNNER_UPS, 1, [[null, null], [null, null]], null],
-      [RecordType.LONGEST_DROUGHT, 1, [[year, null], [year, null]], null],
+    const holderOf = (squadId: string) => (squadId === memberSquadId ? 'member' : 'commissioner');
+    expect(records.map((record) => [
+      record.type,
+      record.best.value,
+      record.best.holders.map((holder) => [holderOf(holder.squad.squadId), holder.year]),
+      record.nextBest === null ? null : [record.nextBest.value, record.nextBest.holders.map((holder) => holderOf(holder.squad.squadId))],
+    ])).toEqual([
+      [RecordType.MOST_CHAMPIONSHIPS, 1, [['member', null]], null],
+      [RecordType.MOST_WINS_IN_A_YEAR, 2, [['member', year]], [1, ['commissioner']]],
+      [RecordType.MOST_WINS_ALL_TIME, 2, [['member', null]], [1, ['commissioner']]],
+      [RecordType.LONGEST_PODIUM_RUN, 3, expect.arrayContaining([['member', year], ['commissioner', year]]), null],
+      [RecordType.BIGGEST_FIELD_WON, 2, expect.arrayContaining([['member', year], ['commissioner', year]]), null],
+      // The Hall of Lame: no 4th or last place in two-entry contests.
+      [RecordType.MOST_RUNNER_UPS, 2, [['commissioner', null]], [1, ['member']]],
+      // Each squad went one contest without a win.
+      [RecordType.LONGEST_DROUGHT, 1, expect.arrayContaining([['member', year], ['commissioner', year]]), null],
     ]);
     // The API says which records are the Hall of Lame's, so the page lists them apart.
     expect(records.filter((record) => record.isHallOfLame).map((record) => record.type)).toEqual([RecordType.MOST_RUNNER_UPS, RecordType.LONGEST_DROUGHT]);
@@ -451,9 +459,10 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     await updateLeagueCupSettings({
       client: commissioner.client,
       path: { id: league.id },
-      body: { cupName: 'Harriers Shield', cupPointsScale: CupPointsScale.STANDARD, cupCustomPoints: [], hallOfLameVisible: false },
+      body: { cupName: 'Harriers Shield', platformPointsProfileId: STANDARD_PROFILE.id, customPoints: null, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, hallOfLameVisible: false },
     });
     expect((await readRecords()).map((record) => record.type)).toEqual([
+      RecordType.MOST_CHAMPIONSHIPS,
       RecordType.MOST_WINS_IN_A_YEAR,
       RecordType.MOST_WINS_ALL_TIME,
       RecordType.LONGEST_PODIUM_RUN,
@@ -471,57 +480,80 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       name: `${year} Harriers Shield`,
       squadCount: 2,
       pointsBehindLeader: 0,
-      contestsCounted: 2,
-      standing: { squadId: memberSquadId, displayPosition: 'T1', points: 1800, movement: 0, played: 2 },
+      contestsCounted: 3,
+      // The year closed on the custom points (10, 5) and keeps them though the league is back on
+      // Standard: two 1sts and a 2nd. It is over, so no movement.
+      standing: { squadId: memberSquadId, displayPosition: '1', points: 250, movement: null, played: 3 },
     });
     expect(thisYear.cups.map((row) => [row.name, row.status, row.standing.displayPosition, row.squadCount, row.standing.points, row.standing.trophy])).toEqual([
-      [`${SEASON} World Marathon Majors (men) Cup`, CupStatus.CROWNED, 'T1', 2, 150, CupTrophy.CHAMPION],
+      [`${SEASON} World Marathon Majors (men) Cup`, CupStatus.CROWNED, '1', 2, 250, CupTrophy.CHAMPION],
     ]);
     const history = SquadHistoryResponseSchema.parse(expectDefined((await getSquadHistory({
       client: member.client,
       path: { id: league.id, squadId: memberSquadId },
     })).data)).squadHistory;
     expect(history.years.map((row) => row.year)).toEqual([SEASON]);
-    expect(history.medals).toEqual({ firsts: 1, seconds: 1, thirds: 0, topTens: 2 });
-    // The shared crowned cup is on the shelf; this year's running championship is not.
+    expect(history.medals).toEqual({ firsts: 2, seconds: 1, thirds: 0, topTens: 3 });
+    // The year's championship and the crowned cup are both on the shelf.
     expect(history.trophies.map((row) => [row.kind, row.year, row.trophy, row.name])).toEqual([
+      [TrophyKind.CHAMPIONSHIP, SEASON, CupTrophy.CHAMPION, `${SEASON} Harriers Shield`],
       [TrophyKind.CUP, SEASON, CupTrophy.CHAMPION, `${SEASON} World Marathon Majors (men) Cup`],
     ]);
     const unknownSquad = await getSquadYear({ client: member.client, path: { id: league.id, squadId: randomUUID() }, query: { year } });
     expect(unknownSquad.response?.status).toBe(404);
     expect(unknownSquad.error?.error.code).toBe('SQUAD_NOT_FOUND');
 
-    // --- Perpetual trophies (#874): the Harbour Marathon picks, run again the next year, make one ---
+    // --- Perpetual trophies (#874, #2024): the Harbour Marathon picks, a slot that awards a trophy, make one from their first Season ---
     const perpetual = async () => PerpetualTrophyListResponseSchema.parse(expectDefined((await listPerpetualTrophies({ client: member.client, path: { id: league.id } })).data)).trophies;
+    /** A trophy as `[name, contestType, [seasonName, contestIds, member won][]]`. */
+    const shape = (trophies: Awaited<ReturnType<typeof perpetual>>) => trophies.map((row) => [row.name, row.contestType, row.plates.map((plate) => [plate.seasonName, plate.contestIds, plate.winners.map((squad) => squad.squadId === memberSquadId)])]);
+    // Each race's slot awards no trophy until its definition says so: the reference data's fact, set here.
     expect(await perpetual()).toEqual([]);
-    const harbourAgain = await releaseRace('Harbour Marathon', 'HARBOUR', `${SEASON + 1}-04-18T13:30:00.000Z`, SEASON + 1);
+    await getFunctionalPrisma().sportLeagueCompetitionSlot.update({
+      where: { sportLeagueId_key: { sportLeagueId: majorsMen.id, key: `HARBOUR_${RUN_KEY}` } },
+      data: { awardsTrophy: true },
+    });
+    expect(shape(await perpetual())).toEqual([[`Harbour Marathon ${RUN} ${tieredTemplate.name}`, ContestType.TIERED, [[String(SEASON), [harbourContest], [true]]]]]);
+    const harbourAgain = await releaseRace('Harbour Marathon', 'HARBOUR', `${String(SEASON + 1)}-04-18T13:30:00.000Z`, SEASON + 1);
     const harbourAgainContest = await runContest(harbourAgain, `Harbour Picks again ${RUN}`, { Kiplimo: 1, Kipruto: 2, Tola: 3, Abdi: 4, Lemma: 5 });
-    const trophies = await perpetual();
-    expect(trophies).toHaveLength(1);
-    const trophy = expectDefined(trophies[0]);
-    expect([trophy.name, trophy.contestType]).toEqual([`Harbour Marathon ${RUN}`, ContestType.TIERED]);
-    // The commissioner's Tola 3rd wins the second year; the member won the first.
-    expect(trophy.plates.map((plate) => [plate.year, plate.contestId, plate.winners.map((squad) => squad.squadId === memberSquadId)])).toEqual([
-      [SEASON + 1, harbourAgainContest, [false]],
-      [SEASON, harbourContest, [true]],
-    ]);
+    // The commissioner's Tola 3rd wins the second Season; the member won the first.
+    expect(shape(await perpetual())).toEqual([[`Harbour Marathon ${RUN} ${tieredTemplate.name}`, ContestType.TIERED, [
+      [String(SEASON + 1), [harbourAgainContest], [false]],
+      [String(SEASON), [harbourContest], [true]],
+    ]]]);
   });
 
-  it('refuses championship settings from a member with 403, and a custom table without points or past 50 places with 400', async () => {
+  it('refuses championship settings from a member with 403, custom points without a place or past 50 places with 400, and another league\'s own points with 422', async () => {
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Steward', leagueName: `Cup Rules ${RUN}` });
+    const other = await buildLeagueWithCommissioner({ displayName: 'Neighbour', leagueName: `Cup Rules Next Door ${RUN}` });
     const member = await buildRegisteredUser({ displayName: 'Bystander' });
     const invite = await generateInviteLink({ client: commissioner.client, path: { id: league.id }, body: { maxUses: 1 } });
     await acceptInvitation({ client: member.client, body: { inviteCode: expectDefined(invite.data).invitation.inviteCode } });
-    const update = (client: typeof member.client, cupPointsScale: CupPointsScale, cupCustomPoints: number[]) =>
-      updateLeagueCupSettings({ client, path: { id: league.id }, body: { cupName: 'Rules Cup', cupPointsScale, cupCustomPoints, hallOfLameVisible: true } });
+    const body = (points: { platformPointsProfileId: string } | { customPoints: number[] }) => ({
+      cupName: 'Rules Cup',
+      platformPointsProfileId: 'platformPointsProfileId' in points ? points.platformPointsProfileId : null,
+      customPoints: 'customPoints' in points ? placesOf(points.customPoints) : null,
+      platformChampionshipProfileId: CUP_CONTESTS_PROFILE.id,
+      hallOfLameVisible: true,
+    });
+    const update = (client: typeof member.client, leagueId: string, points: Parameters<typeof body>[0]) =>
+      updateLeagueCupSettings({ client, path: { id: leagueId }, body: body(points) });
 
-    expect((await update(member.client, CupPointsScale.TOP_TEN, [])).response?.status).toBe(403);
-    const empty = await update(commissioner.client, CupPointsScale.CUSTOM, []);
+    expect((await update(member.client, league.id, { platformPointsProfileId: TOP_TEN_PROFILE.id })).response?.status).toBe(403);
+    const empty = await update(commissioner.client, league.id, { customPoints: [] });
     expect(empty.response?.status).toBe(400);
     expect(empty.error?.error.code).toBe('CUP_CUSTOM_POINTS_INVALID');
-    const tooLong = await update(commissioner.client, CupPointsScale.CUSTOM, Array.from({ length: 51 }, () => 1));
+    const tooLong = await update(commissioner.client, league.id, { customPoints: Array.from({ length: 51 }, () => 1) });
     expect(tooLong.response?.status).toBe(400);
-    const stored = await update(commissioner.client, CupPointsScale.TOP_TEN, []);
-    expect(LeagueResponseSchema.parse(expectDefined(stored.data)).league).toMatchObject({ cupName: 'Rules Cup', cupPointsScale: CupPointsScale.TOP_TEN });
+    const theirs = LeagueResponseSchema.parse(expectDefined((await update(other.commissioner.client, other.league.id, { customPoints: [9] })).data)).league;
+    const borrowed = await update(commissioner.client, league.id, { platformPointsProfileId: theirs.platformPointsProfileId });
+    expect(borrowed.response?.status).toBe(422);
+    expect(borrowed.error?.error.code).toBe('POINTS_PROFILE_NOT_ALLOWED');
+    const stored = await update(commissioner.client, league.id, { platformPointsProfileId: TOP_TEN_PROFILE.id });
+    expect(LeagueResponseSchema.parse(expectDefined(stored.data)).league).toMatchObject({
+      cupName: 'Rules Cup',
+      platformPointsProfileId: TOP_TEN_PROFILE.id,
+      platformChampionshipProfileId: CUP_CONTESTS_PROFILE.id,
+    });
   });
 });

@@ -10,7 +10,7 @@
  * result with Zod and persists it through the event's scoring family.
  */
 
-import type { CompetitionFormat, ProviderCode, ProviderEventIdKind, ProviderEventScope, SportEventParticipantStatus, ProviderSlotPlay, ProviderSession, Sport, SportStat } from '@poolmaster/shared/domain';
+import type { CompetitionFormat, ProviderCode, ProviderDateSpan, ProviderEventIdKind, ProviderEventScope, ProviderPlace, ProviderSeasonType, SportEventParticipantStatus, ProviderSlotPlay, ProviderSession, Sport, SportStat } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import { JobErrorType } from '@poolmaster/shared/domain';
 
@@ -80,7 +80,7 @@ export interface SportDataProvider {
    * throws `ProviderLeagueUnknownError`, and a refusal by the provider's plan
    * `ProviderLeagueRefusedError`, as the events read does.
    */
-  getRoster?(sport: Sport, options: ProviderEventListOptions): Promise<ProviderRosterPlayer[]>;
+  getRoster?(sport: Sport, options: Omit<ProviderEventListOptions, 'seasonTypes'>): Promise<ProviderRosterPlayer[]>;
 
   /**
    * One provider league's box scores for some of its games (#2026): each player's line in each
@@ -154,6 +154,18 @@ export interface ProviderEventListOptions {
    * by Season (#2182), so it refuses a read without one (`ProviderSeasonNotNamedError`).
    */
   providerSeasonId?: string;
+  /**
+   * The season types the league's slot mappings name (#2442): a provider that asks for games by
+   * season type asks for these alone, never a per-league request. Empty for a league whose
+   * mappings name none (one placed by name or by window), whose reads take no season type.
+   */
+  seasonTypes: readonly ProviderSeasonType[];
+  /**
+   * The span of the Season's date windows the league's slot mappings place games by (#2155): a
+   * provider whose feed names no place for those games reads them in this span alone. Null or
+   * absent for a Season with none, or none set yet.
+   */
+  dateWindow?: ProviderDateSpan | null;
 }
 
 /**
@@ -299,13 +311,13 @@ export interface ProviderScheduledGame {
    */
   games: ProviderScheduledGameId[];
   /**
-   * The provider's own code for the place the game is in (`POST:3`, #2341), where the feed names
-   * one: the match is then in the event's round whose Season slot that code maps to, never a round
-   * counted from the games. A game whose code maps none of the event's slots is left out. Absent
+   * The place the provider puts the game in (postseason round 3, #2341, #2442), where the feed names
+   * one: the match is then in the event's round whose Season slot that place maps to, never a round
+   * counted from the games. A game whose place maps none of the event's slots is left out. Absent
    * where the feed names no place (#2442): the match is in the round of the slot a root admin
    * confirmed the game on, else the stored one its two teams hold, never a round worked out.
    */
-  slotCode?: string;
+  slotPlace?: ProviderPlace;
   homeTeamExternalId: string;
   awayTeamExternalId: string;
   scheduledAt: Date | null;

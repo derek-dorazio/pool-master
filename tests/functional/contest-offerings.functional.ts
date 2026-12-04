@@ -78,7 +78,7 @@ async function race(client: Client, sportLeagueId: string, driverIds: readonly s
 }
 
 describe('SDK Functional: a commissioner\'s offerings', () => {
-  it('offers each active template on the league\'s races, open on a released race and not yet on a draft, and makes a contest covering exactly the offering\'s slots', async () => {
+  it('offers each active template on the league\'s races, open on a released race and not yet on a draft, names each race\'s next slot, and makes a contest covering exactly the offering\'s slots', async () => {
     const admin = await buildRegisteredUser({ displayName: 'Offer Steward' });
     await promoteToRootAdmin(admin);
     const a = admin.client;
@@ -98,7 +98,7 @@ describe('SDK Functional: a commissioner\'s offerings', () => {
     const c = commissioner.client;
     const listed = await listContestOfferings({ client: c, path: { id: league.id }, query: { sportLeagueId: nascar.id } });
     expect(listed.response?.status).toBe(200);
-    const { offerings } = expectMatchesSchema(ContestOfferingListResponseSchema, listed.data);
+    const { offerings, events } = expectMatchesSchema(ContestOfferingListResponseSchema, listed.data);
 
     // Each of the series' formats is offered on each race: open on the released one, not yet on the draft.
     const onReleased = offerings.filter((offering) => offering.sportEventId === released);
@@ -112,6 +112,11 @@ describe('SDK Functional: a commissioner\'s offerings', () => {
 
     const tiered = expectDefined(onReleased.find((offering) => offering.contestType === ContestType.TIERED));
     expect(tiered.suggestedName).toBe(`${tiered.label} Tiered`);
+    // A race of drivers plays no games, so its offerings list no teams.
+    expect(offerings.every((offering) => offering.teams.length === 0)).toBe(true);
+    // Each race is named once, in the offerings' order, with its one slot still to start next.
+    expect(events.map((event) => event.sportEventId)).toEqual([released, draft]);
+    expect(events.find((event) => event.sportEventId === released)?.nextSlotName).toBe(tiered.label);
     const made = await createContest({
       client: c,
       path: { id: league.id },

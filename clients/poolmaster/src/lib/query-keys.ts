@@ -84,6 +84,11 @@ export const QueryKeys = {
     list: (filters: { sportLeagueId?: QueryKeyId; slotDefinitionIds?: readonly QueryKeyId[]; active?: boolean }) =>
       ['poolmaster', 'contest-config-templates', filters] as const,
   },
+  /** A league's offerings (#2020): what its commissioners can make a contest of now or later. */
+  contestOfferings: {
+    all: ['poolmaster', 'contest-offerings'] as const,
+    byLeague: (leagueId: QueryKeyId) => ['poolmaster', 'contest-offerings', leagueId] as const,
+  },
   contestEntries: {
     all: ['poolmaster', 'contest-entries'] as const,
     byContest: (contestId: QueryKeyId) => ['poolmaster', 'contest-entries', contestId] as const,
@@ -173,6 +178,8 @@ export const QueryKeys = {
     years: (leagueId: QueryKeyId) => ['poolmaster', 'championship', leagueId, 'years'] as const,
     /** The league's championship years open and closed, and the one it is in now (#2021). */
     calendar: (leagueId: QueryKeyId) => ['poolmaster', 'championship', leagueId, 'calendar'] as const,
+    /** What the league's championship settings pick from, counted for one year (#2035). */
+    profiles: (leagueId: QueryKeyId, year: number | null) => ['poolmaster', 'championship', leagueId, 'profiles', year] as const,
     summary: (leagueId: QueryKeyId) => ['poolmaster', 'championship', leagueId, 'summary'] as const,
     yearReview: (leagueId: QueryKeyId) => ['poolmaster', 'championship', leagueId, 'year-review'] as const,
     records: (leagueId: QueryKeyId) => ['poolmaster', 'championship', leagueId, 'records'] as const,

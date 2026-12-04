@@ -20,7 +20,7 @@ import type { NcaafGame, NcaafTeam } from './ncaaf-contract';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { teamConference } from './team-conference';
 import { participantFeedId } from './participant-feed-id';
-import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
+import { feedPeriodScores } from './period-scores';
 
 /** A field the document leaves optional but without which a row cannot be used. */
 function required<Value>(value: Value | undefined, path: string, row: string, field: string): Value {
@@ -38,8 +38,8 @@ const gameName = (game: NcaafGame) => `game ${game.id === undefined ? '(no id)' 
  * 10h.2d), as the NFL's is: its events are found by their Season slots and hold no copy of the id. Each game is a play with no code and
  * its two teams.
  */
-export function toNcaafSeasonEvent(sport: Sport, season: number, games: readonly NcaafGame[]): SportEvent {
-  const times = games.map((game) => Date.parse(required(game.date, BALLDONTLIE_PATHS.ncaaf.games, gameName(game), 'date')));
+export function toNcaafSeasonEvent(sport: Sport, season: number, games: readonly NcaafGame[], path: string): SportEvent {
+  const times = games.map((game) => Date.parse(required(game.date, path, gameName(game), 'date')));
   return {
     externalId: String(season),
     idKind: ProviderEventIdKind.SEASON_SLATE,
@@ -48,16 +48,16 @@ export function toNcaafSeasonEvent(sport: Sport, season: number, games: readonly
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
     providerSlots: games.map((game, index) => ({
-      code: null,
+      place: null,
       startsAt: new Date(times[index]),
       endsAt: new Date(times[index]),
-      teams: teamFeedIdsOf(game),
-      gameIds: [providerGameIdOf(game)],
+      teams: teamFeedIdsOf(game, path),
+      gameIds: [providerGameIdOf(game, path)],
     })),
   };
 }
 
-const providerGameIdOf = (game: NcaafGame) => String(required(game.id, BALLDONTLIE_PATHS.ncaaf.games, gameName(game), 'id'));
+const providerGameIdOf = (game: NcaafGame, path: string) => String(required(game.id, path, gameName(game), 'id'));
 
 /**
  * Each game as a one-game match (#2154): the sync gives an event the games a root admin confirmed
@@ -65,24 +65,24 @@ const providerGameIdOf = (game: NcaafGame) => String(required(game.id, BALLDONTL
  * round, and their Matches come from them. The feed names no week or round, so a game carries no
  * place of its own (#2442). The feed names no venue, so the home team it names is the home side.
  */
-export function toNcaafScheduledGames(games: readonly NcaafGame[]): ProviderScheduledGame[] {
+export function toNcaafScheduledGames(games: readonly NcaafGame[], path: string): ProviderScheduledGame[] {
   return games.map((game) => {
-    const [homeTeamExternalId, awayTeamExternalId] = teamFeedIdsOf(game);
+    const [homeTeamExternalId, awayTeamExternalId] = teamFeedIdsOf(game, path);
     return {
-      games: [{ providerGameId: providerGameIdOf(game), gameNumber: 1 }],
+      games: [{ providerGameId: providerGameIdOf(game, path), gameNumber: 1 }],
       homeTeamExternalId,
       awayTeamExternalId,
-      scheduledAt: new Date(required(game.date, BALLDONTLIE_PATHS.ncaaf.games, gameName(game), 'date')),
+      scheduledAt: new Date(required(game.date, path, gameName(game), 'date')),
     };
   });
 }
 
 /** A game's home and visiting teams by their feed ids. */
-function teamFeedIdsOf(game: NcaafGame): [home: string, visitor: string] {
+function teamFeedIdsOf(game: NcaafGame, path: string): [home: string, visitor: string] {
   const name = gameName(game);
   return [
-    participantFeedId(required(required(game.home_team, BALLDONTLIE_PATHS.ncaaf.games, name, 'home_team').id, BALLDONTLIE_PATHS.ncaaf.games, name, 'home_team.id')),
-    participantFeedId(required(required(game.visitor_team, BALLDONTLIE_PATHS.ncaaf.games, name, 'visitor_team').id, BALLDONTLIE_PATHS.ncaaf.games, name, 'visitor_team.id')),
+    participantFeedId(required(required(game.home_team, path, name, 'home_team').id, path, name, 'home_team.id')),
+    participantFeedId(required(required(game.visitor_team, path, name, 'visitor_team').id, path, name, 'visitor_team.id')),
   ];
 }
 
@@ -104,11 +104,11 @@ export function toNcaafTeamParticipant(sport: Sport, team: NcaafTeam, path: stri
  * seated teams (its competition's field comes from seats, 10h.2d), so these only refresh the rows
  * already there.
  */
-export function teamsOfGames(sport: Sport, games: readonly NcaafGame[]): ProviderParticipant[] {
+export function teamsOfGames(sport: Sport, games: readonly NcaafGame[], path: string): ProviderParticipant[] {
   const field = new Map<string, ProviderParticipant>();
   for (const game of games) {
-    for (const team of [required(game.home_team, BALLDONTLIE_PATHS.ncaaf.games, gameName(game), 'home_team'), required(game.visitor_team, BALLDONTLIE_PATHS.ncaaf.games, gameName(game), 'visitor_team')]) {
-      const participant = toNcaafTeamParticipant(sport, team, BALLDONTLIE_PATHS.ncaaf.games);
+    for (const team of [required(game.home_team, path, gameName(game), 'home_team'), required(game.visitor_team, path, gameName(game), 'visitor_team')]) {
+      const participant = toNcaafTeamParticipant(sport, team, path);
       field.set(participant.externalId, participant);
     }
   }
@@ -116,23 +116,35 @@ export function teamsOfGames(sport: Sport, games: readonly NcaafGame[]): Provide
 }
 
 /** Each game's teams, state and score, for the GAME live-score category. */
-export function toCfpGameScoreUpdates(games: readonly NcaafGame[]): GameScoreUpdate[] {
+export function toCfpGameScoreUpdates(games: readonly NcaafGame[], path: string): GameScoreUpdate[] {
   return games.flatMap((game) => {
     if (game.status_state === CompetitionStatusState.UNKNOWN) return [];
     const name = gameName(game);
-    const home = required(required(game.home_team, BALLDONTLIE_PATHS.ncaaf.games, name, 'home_team').id, BALLDONTLIE_PATHS.ncaaf.games, name, 'home_team.id');
-    const visitor = required(required(game.visitor_team, BALLDONTLIE_PATHS.ncaaf.games, name, 'visitor_team').id, BALLDONTLIE_PATHS.ncaaf.games, name, 'visitor_team.id');
+    const home = required(required(game.home_team, path, name, 'home_team').id, path, name, 'home_team.id');
+    const visitor = required(required(game.visitor_team, path, name, 'visitor_team').id, path, name, 'visitor_team.id');
     const state = GAME_STATE_BY_STATUS[game.status_state];
     // A final with no score is passed on as one, and skipped there.
     const started = hasStarted(state);
     return [{
-      providerGameId: String(required(game.id, BALLDONTLIE_PATHS.ncaaf.games, name, 'id')),
+      providerGameId: String(required(game.id, path, name, 'id')),
       homeTeamExternalId: participantFeedId(home),
       awayTeamExternalId: participantFeedId(visitor),
       ...(game.date ? { scheduledAt: new Date(game.date).toISOString() } : {}),
       state,
       homeScore: started ? game.home_score ?? null : null,
       awayScore: started ? game.away_score ?? null : null,
+      ...feedPeriodScores({
+        state,
+        currentPeriod: game.period,
+        regular: [
+          { home: game.home_score_q1, away: game.away_score_q1 },
+          { home: game.home_score_q2, away: game.away_score_q2 },
+          { home: game.home_score_q3, away: game.away_score_q3 },
+          { home: game.home_score_q4, away: game.away_score_q4 },
+        ],
+        // Every overtime as one total: one overtime period, taken once the period in play passes the fourth quarter.
+        overtime: [{ home: game.home_score_ot, away: game.away_score_ot }],
+      }),
     }];
   });
 }

@@ -6,53 +6,80 @@
  * Points are carried in tenths of a point: two squads tied for 2nd on the STANDARD table each
  * earn (80 + 65) / 2 = 72.5, stored as 725, summed exactly and shown to one decimal.
  */
-import { CupPointsScale, CupTrophy, CupWeight } from './enums';
+import { CupTrophy, PointsProfileKind } from './enums';
 import { assertNever } from './assert-never';
 
-/** STANDARD points for 1st to 20th: 100 ... 27 to 10th, then 25 down by 2 to 7 for 11th to 20th. */
-const STANDARD_POINTS = [100, 80, 65, 55, 48, 42, 37, 33, 30, 27, 25, 23, 21, 19, 17, 15, 13, 11, 9, 7] as const;
-/** STANDARD points for every place after 20th. */
-const STANDARD_POINTS_AFTER = 5;
-const TOP_TEN_POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1] as const;
+/** Tenths in a point. */
+const TENTHS = 10;
 
-/** Each weight as a multiple of tenths: x1 is 10, x1.5 is 15. */
-const WEIGHT_TENTHS: Record<CupWeight, number> = {
-  [CupWeight.NORMAL]: 10,
-  [CupWeight.BONUS]: 15,
-  [CupWeight.DOUBLE]: 20,
-  [CupWeight.NOT_COUNTED]: 0,
-};
+/** The most places a league's custom points list; every place after them scores 0. */
+export const CUSTOM_POINTS_MAX_PLACES = 50;
+/** The most whole points one place can earn on a league's custom points. */
+export const CUSTOM_POINTS_MAX = 1000;
+/** How many places a points profile's preview shows. */
+const POINTS_PREVIEW_PLACES = 10;
+/** The ranked field a preview scores FIELD_BEATEN on, since its points depend on how many entered. */
+export const POINTS_PREVIEW_ENTRY_COUNT = 12;
 
-/** Whether a weight earns more than the points table as it stands: BONUS and DOUBLE, not NORMAL. */
-export function cupWeightRaisesPoints(weight: CupWeight): boolean {
-  return WEIGHT_TENTHS[weight] > WEIGHT_TENTHS[CupWeight.NORMAL];
+/** One place's whole points on a TABLE profile (`PlatformPointsProfilePlace`). */
+export interface PointsProfilePlace {
+  place: number;
+  points: number;
 }
 
-/** A league's points table: its scale, and for CUSTOM the commissioner's points for 1st, 2nd ... */
-export interface CupPointsTable {
-  scale: CupPointsScale;
-  customPoints: readonly number[];
+/**
+ * A points profile (#2035): a platform one (a code, no owner) or a league's own custom points (an
+ * owner, no code). Select-only: nothing edits one, so a crowned cup and a closed year hold it by id.
+ */
+export interface PointsProfile {
+  id: string;
+  code: string | null;
+  kind: PointsProfileKind;
+  /** A TABLE profile's points for every place after its place rows. */
+  pointsAfterTable: number;
+  ownerLeagueId: string | null;
+  /** A TABLE profile's places, 1st first; none for FIELD_BEATEN. */
+  places: PointsProfilePlace[];
 }
 
-/** A league's own points table, from its row (#1176). */
-export function leaguePointsTable(league: { cupPointsScale: CupPointsScale; cupCustomPoints: readonly number[] }): CupPointsTable {
-  return { scale: league.cupPointsScale, customPoints: league.cupCustomPoints };
-}
-
-/** Whole points one place earns on a table, untied and unweighted; `rankedEntryCount` serves FIELD_BEATEN. */
-export function cupPlacePoints(table: CupPointsTable, place: number, rankedEntryCount: number): number {
-  switch (table.scale) {
-    case CupPointsScale.STANDARD:
-      return STANDARD_POINTS[place - 1] ?? STANDARD_POINTS_AFTER;
-    case CupPointsScale.TOP_TEN:
-      return TOP_TEN_POINTS[place - 1] ?? 0;
-    case CupPointsScale.FIELD_BEATEN:
+/** Whole points one place earns on a profile, untied; `rankedEntryCount` serves FIELD_BEATEN. */
+function placePoints(profile: PointsProfile, place: number, rankedEntryCount: number): number {
+  switch (profile.kind) {
+    case PointsProfileKind.TABLE:
+      return profile.places.find((row) => row.place === place)?.points ?? profile.pointsAfterTable;
+    case PointsProfileKind.FIELD_BEATEN:
       return Math.max(0, rankedEntryCount - place + 1);
-    case CupPointsScale.CUSTOM:
-      return table.customPoints[place - 1] ?? 0;
     default:
-      return assertNever(table.scale);
+      return assertNever(profile.kind);
   }
+}
+
+/** What the first places earn on a profile, in a field of `POINTS_PREVIEW_ENTRY_COUNT`: the settings preview. */
+export function pointsProfilePreview(profile: PointsProfile): PointsProfilePlace[] {
+  return Array.from({ length: POINTS_PREVIEW_PLACES }, (_, index) => ({
+    place: index + 1,
+    points: placePoints(profile, index + 1, POINTS_PREVIEW_ENTRY_COUNT),
+  }));
+}
+
+/**
+ * Why a league's custom points can't be a profile, or null when they can: places 1, 2, 3 ... with
+ * no gap, at most `CUSTOM_POINTS_MAX_PLACES` of them, each whole from 0 to `CUSTOM_POINTS_MAX`,
+ * and never more for a place than for the one above it.
+ */
+export function customPointsProblem(places: readonly PointsProfilePlace[]): string | null {
+  if (places.length === 0) return 'Custom points need at least 1st place.';
+  if (places.length > CUSTOM_POINTS_MAX_PLACES) return `Custom points list at most ${String(CUSTOM_POINTS_MAX_PLACES)} places.`;
+  const sorted = [...places].sort((left, right) => left.place - right.place);
+  for (const [index, row] of sorted.entries()) {
+    if (row.place !== index + 1) return 'Custom points run 1st, 2nd, 3rd ... with no place missing.';
+    if (!Number.isInteger(row.points) || row.points < 0 || row.points > CUSTOM_POINTS_MAX) {
+      return `Each place earns a whole number of points from 0 to ${String(CUSTOM_POINTS_MAX)}.`;
+    }
+    const above = index === 0 ? undefined : sorted.at(index - 1);
+    if (above !== undefined && row.points > above.points) return 'A place never earns more than the place above it.';
+  }
+  return null;
 }
 
 /** One squad's finish in one contest: its best entry's place, how many entries share it, and the ranked field. */
@@ -67,19 +94,19 @@ export interface SquadContestFinish {
 }
 
 /**
- * The points a finish earns, in tenths: tied entries split the points of the places they cover
- * (two tied for 2nd share 2nd and 3rd), then the contest's weight applies. Rounded to the tenth.
+ * The points a finish earns on a profile, in tenths (#2035: the one computation of a finish's
+ * points): tied entries split the points of the places they cover (two tied for 2nd share 2nd and
+ * 3rd). Every contest counts x1 (#2023). Rounded to the tenth.
  */
-export function cupFinishPoints(
-  table: CupPointsTable,
+export function pointsOf(
+  profile: PointsProfile,
   finish: Pick<SquadContestFinish, 'place' | 'tiedCount' | 'rankedEntryCount'>,
-  weight: CupWeight,
 ): number {
   let covered = 0;
   for (let place = finish.place; place < finish.place + finish.tiedCount; place++) {
-    covered += cupPlacePoints(table, place, finish.rankedEntryCount);
+    covered += placePoints(profile, place, finish.rankedEntryCount);
   }
-  return Math.round((covered * WEIGHT_TENTHS[weight]) / finish.tiedCount);
+  return Math.round((covered * TENTHS) / finish.tiedCount);
 }
 
 /** One ranked entry of a settled contest. */

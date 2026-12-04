@@ -19,6 +19,7 @@ import {
 import type { ProviderSyncFindingDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { buildSportEventSlotsPath, buildSyncFindingMapParticipantPath } from './manage-navigation';
+import { providerSeasonPlaceLabel } from './provider-season-place-label';
 import { SYNC_FINDING_SEVERITY_TONES, SYNC_FINDING_STATUS_TONES, syncFindingTitle } from './sync-finding-labels';
 import { SyncFindingResettleConfirm } from './sync-finding-resettle-confirm';
 import { useChangeSyncFindingStatus, useLinkSyncFindingSlot, useRerunSyncFindingRatings, useSyncFindingSlotChoicesQuery } from './use-sync-findings';
@@ -174,7 +175,13 @@ export function SyncFindingDialog({ finding, onClose }: { finding: ProviderSyncF
           { id: 'provider', label: 'Provider', value: finding.provider?.name ?? NONE, testId: `${testId}-provider` },
           ...(finding.participant === null ? [] : [{ id: 'participant', label: 'Participant', value: finding.participant.name, testId: `${testId}-participant` }]),
           ...(finding.seasonSlot === null ? [] : [{ id: 'slot', label: 'Slot', value: slotLabel(finding.seasonSlot), testId: `${testId}-slot` }]),
-          { id: 'value', label: 'Feed value', value: finding.providerValue ?? NONE, detail: finding.providerValueName ?? undefined, testId: `${testId}-value` },
+          {
+            id: 'value',
+            label: 'Feed value',
+            value: finding.providerValue ?? (finding.providerSeasonPlace === null ? NONE : providerSeasonPlaceLabel(finding.providerSeasonPlace)),
+            detail: finding.providerValueName ?? undefined,
+            testId: `${testId}-value`,
+          },
           ...(finding.syncKind === null ? [] : [{ id: 'sync', label: 'Sync', value: enumLabel('ProviderSyncKind', finding.syncKind), testId: `${testId}-sync` }]),
           { id: 'first-seen', label: 'First seen', value: <DateDisplay value={finding.firstSeenAt} />, testId: `${testId}-first-seen` },
           { id: 'last-seen', label: 'Last seen', value: <DateDisplay value={finding.lastSeenAt} />, detail: `${String(finding.seenCount)} times`, testId: `${testId}-last-seen` },

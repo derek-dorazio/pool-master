@@ -10,21 +10,22 @@ import {
   CupContestCount,
   CupStatus,
   CupTrophy,
-  CupWeight,
   SummaryTile,
   TrophyKind,
+  countsInChampionship,
   medalsOf,
+  pointsOf,
   trophyForPlace,
   type Medals,
   type RecordType,
-  type ContestType,
+  ContestType,
   type SettledContestSquadFinish,
   type Squad,
 } from '@poolmaster/shared/domain';
 
-import type { ChampionshipService, ChampionshipStandingView, ChampionshipYearView } from '../championship/service';
+import { ChampionshipLeagueNotFoundError, type ChampionshipService, type ChampionshipStandingView, type ChampionshipYearView } from '../championship/service';
 import type { CupService, CupStandingView, CupView } from '../cups/service';
-import { buildPerpetualTrophies, type PerpetualTrophy } from './perpetual-trophies';
+import { buildPerpetualTrophies, type PerpetualPlate, type PerpetualTrophy } from './perpetual-trophies';
 import { rankRecords, type RecordStand } from './records';
 
 type HistoryLogger = Pick<FastifyBaseLogger, 'debug' | 'warn'>;
@@ -66,7 +67,8 @@ export interface ContestResultFilter {
 
 export interface ContestResultSquadFinishView {
   place: number;
-  tiedCount: number;
+  /** Whether another squad shares the place. */
+  tied: boolean;
   /** Tenths of a point. */
   points: number;
 }
@@ -81,6 +83,8 @@ export interface ContestResultView {
   count: ContestResultCount;
   winners: Squad[];
   squadFinish: ContestResultSquadFinishView | null;
+  /** Whether `finishOf`'s squad had an entry in it, placed or not; false without `finishOf`. */
+  squadEntered: boolean;
 }
 
 export interface HistorySummaryTileView {
@@ -174,24 +178,22 @@ export interface RecordView {
   nextBest: RecordStandView | null;
 }
 
-/** A plate of a perpetual trophy (#874): the year's contest and its winners, none for no result. */
-export interface PerpetualPlateView {
-  year: number;
-  contestId: string;
+/** A plate of a perpetual trophy (#874, #2024): a Season's contests on it and their winners, none for no result. */
+export interface PerpetualPlateView extends Omit<PerpetualPlate, 'winnerSquadIds' | 'previousSeasonId'> {
   /** In name order. */
   winners: Squad[];
 }
 
-/** One perpetual trophy (#874): a contest the league runs every year, with a plate per year. */
+/** One perpetual trophy (#874, #2024): a contest setup the league runs Season after Season, with a plate per Season. */
 export interface PerpetualTrophyView extends Omit<PerpetualTrophy, 'plates'> {
   plates: PerpetualPlateView[];
 }
 
 export interface HistoryServiceDeps {
-  finishes: Pick<ChampionshipRepository, 'findByLeague' | 'findByLeagueYear' | 'findFinalContests' | 'findSeriesContests' | 'findSquadPlaces'>;
+  finishes: Pick<ChampionshipRepository, 'findByLeague' | 'findByLeagueYear' | 'findFinalContests' | 'findSquadPlaces' | 'countContestEntries' | 'findEnteredContestIds' | 'findTrophyContests'>;
   squads: Pick<SquadRepository, 'findById' | 'findByLeague'>;
   leagues: Pick<LeagueRepository, 'findById'>;
-  championship: Pick<ChampionshipService, 'getAllYears' | 'getYear' | 'listYears'>;
+  championship: Pick<ChampionshipService, 'getAllYears' | 'getYear' | 'listYears' | 'scoringOf'>;
   cups: Pick<CupService, 'listLeagueSeasons' | 'listSeasonCups'>;
   /** The league's closed years (#2021), which decide whether a year is over. */
   closedYears: Pick<LeagueChampionshipYearRepository, 'findClosedYears'>;
@@ -249,18 +251,18 @@ export class HistoryService {
    * the league hides them. A squad that has since gone inactive still holds its records.
    */
   async getRecords(leagueId: string): Promise<RecordView[]> {
-    const [finishes, championshipYears, squads, league, seriesContests] = await Promise.all([
+    const [finishes, championshipYears, squads, league, trophyContests] = await Promise.all([
       this.deps.finishes.findByLeague(leagueId),
       this.deps.championship.listYears(leagueId),
       this.deps.squads.findByLeague(leagueId, true),
       this.deps.leagues.findById(leagueId),
-      this.deps.finishes.findSeriesContests(leagueId),
+      this.deps.finishes.findTrophyContests(leagueId),
     ]);
     // The route has checked membership, so the league is there; were it gone, the Hall of Lame stays hidden.
     const hallOfLame = league?.hallOfLameVisible ?? false;
     const ranked = rankRecords(finishes, championshipYears
       .filter((row) => row.isOver)
-      .map((row) => ({ year: row.year, championSquadIds: row.leaders.map((squad) => squad.id) })), buildPerpetualTrophies(seriesContests, finishes), { hallOfLame });
+      .map((row) => ({ year: row.year, championSquadIds: row.leaders.map((squad) => squad.id) })), buildPerpetualTrophies(trophyContests, finishes), { hallOfLame });
     const contestIds = [...new Set(ranked.flatMap((record) => [record.best, ...(record.nextBest === null ? [] : [record.nextBest])])
       .flatMap((stand) => stand.holders.flatMap((holder) => holder.contestId ?? [])))];
     const contests = contestIds.length === 0 ? [] : await this.deps.finishes.findFinalContests(leagueId, { contestIds });
@@ -280,22 +282,26 @@ export class HistoryService {
   }
 
   /**
-   * The league's perpetual trophies (#874): every contest of one event it has run in two or more
-   * years, on the same slot definitions and contest type (#2010), with a plate per year naming its winners. A week of
-   * games and a contest not counted earn none. A squad that has since gone inactive keeps its plates.
+   * The league's perpetual trophies (#874, #2024): one per template (and, for a ONE_SLOT contest,
+   * the slots it covers) from its first Season, with a plate per Season naming its winners. A ONE_SLOT
+   * contest on a slot that awards no trophy (a week, an early round) earns none. A squad that has
+   * since gone inactive keeps its plates.
    */
   async getPerpetualTrophies(leagueId: string): Promise<PerpetualTrophyView[]> {
     const [contests, finishes, squads] = await Promise.all([
-      this.deps.finishes.findSeriesContests(leagueId),
+      this.deps.finishes.findTrophyContests(leagueId),
       this.deps.finishes.findByLeague(leagueId),
       this.deps.squads.findByLeague(leagueId, true),
     ]);
     const squadsById = new Map(squads.map((squad) => [squad.id, squad]));
     const trophies = buildPerpetualTrophies(contests, finishes).map((trophy) => ({
       ...trophy,
-      plates: trophy.plates.map(({ winnerSquadIds, ...plate }) => ({
-        ...plate,
-        winners: winnerSquadIds
+      plates: trophy.plates.map((plate) => ({
+        seasonId: plate.seasonId,
+        seasonName: plate.seasonName,
+        year: plate.year,
+        contestIds: plate.contestIds,
+        winners: plate.winnerSquadIds
           .flatMap((squadId) => squadsById.get(squadId) ?? [])
           .sort((left, right) => left.name.localeCompare(right.name)),
       })),
@@ -395,14 +401,23 @@ export class HistoryService {
     const { finishedSince } = filter;
     // A contest settles once it is final, so a finish settled before `finishedSince` belongs to a
     // contest that went final before it too.
-    const finishes = await this.deps.finishes.findByLeagueYear(leagueId, year, finishedSince);
+    const [finishes, league] = await Promise.all([
+      this.deps.finishes.findByLeagueYear(leagueId, year, finishedSince),
+      this.deps.leagues.findById(leagueId),
+    ]);
+    // The route has checked membership, so the league is there; the championship's own error if it is gone.
+    if (league === null) throw new ChampionshipLeagueNotFoundError(`League ${leagueId} was not found.`);
+    // The year's profiles (#2035): which contests count, and what a finish earns.
+    const scoring = await this.deps.championship.scoringOf(league, year);
+    const profiles = scoring.profilesOf(year);
+    const counts = (contestId: string): boolean => countsInChampionship(profiles.championship, contestId, scoring.cupContestIds);
     const byContest = new Map<string, SettledContestSquadFinish[]>();
     for (const finish of finishes) {
       byContest.set(finish.contestId, [...(byContest.get(finish.contestId) ?? []), finish]);
     }
     // A squad's list is its counted finishes, as the matrix counts them.
     const squadRows = new Map(finishes
-      .filter((finish) => finish.squadId === squadId && finish.weight !== CupWeight.NOT_COUNTED && (place === undefined || finish.place === place))
+      .filter((finish) => finish.squadId === squadId && counts(finish.contestId) && (place === undefined || finish.place === place))
       .map((finish) => [finish.contestId, finish]));
     const [contests, squads] = await Promise.all([
       this.deps.finishes.findFinalContests(leagueId, { championshipYear: year, ...(finishedSince === undefined ? {} : { finishedSince }) }),
@@ -418,8 +433,33 @@ export class HistoryService {
       ? squadRows
       : new Map(finishes.filter((finish) => finish.squadId === finishOf).map((finish) => [finish.contestId, finish]));
 
+    // Who entered each contest (#2022). A squares contest writes no finishes, so it lists with its
+    // entry count and nothing more; its own page shows the winning boxes. `finishOf`'s team lists
+    // every contest it entered, placed or not (its Past contests).
+    const squaresIds = contests.filter((contest) => contest.contestType === ContestType.SQUARES).map((contest) => contest.id);
+    const contestIds = contests.map((contest) => contest.id);
+    const [entryCounts, entered] = await Promise.all([
+      squaresIds.length === 0 ? new Map<string, number>() : this.deps.finishes.countContestEntries(squaresIds),
+      finishOf === undefined || contestIds.length === 0 ? [] : this.deps.finishes.findEnteredContestIds(finishOf, contestIds),
+    ]);
+    const enteredByFinishOf = new Set(entered);
+
     const views = contests.flatMap((contest): ContestResultView[] => {
       if (squadId !== undefined && !squadRows.has(contest.id)) return [];
+      if (contest.contestType === ContestType.SQUARES && contest.completedAt !== null) {
+        return [{
+          contestId: contest.id,
+          name: contest.name,
+          sportLeagueName: contest.sportLeagueName,
+          contestType: contest.contestType,
+          completedAt: contest.completedAt,
+          rankedEntryCount: entryCounts.get(contest.id) ?? 0,
+          count: ContestResultCount.NOT_IN_CHAMPIONSHIP,
+          winners: [],
+          squadFinish: null,
+          squadEntered: enteredByFinishOf.has(contest.id),
+        }];
+      }
       const rows = byContest.get(contest.id) ?? [];
       const completedAt = contest.completedAt ?? rows.at(0)?.settledAt;
       if (completedAt === undefined || (finishedSince !== undefined && completedAt < finishedSince)) return [];
@@ -431,12 +471,13 @@ export class HistoryService {
         contestType: contest.contestType,
         completedAt,
         rankedEntryCount: rows.at(0)?.rankedEntryCount ?? 0,
-        count: resultCount(rows),
+        count: resultCount(rows, counts(contest.id)),
         winners: rows
           .filter((row) => row.place === 1)
           .flatMap((row) => squadById.get(row.squadId) ?? [])
           .sort((left, right) => left.name.localeCompare(right.name)),
-        squadFinish: squadRow === undefined ? null : { place: squadRow.place, tiedCount: squadRow.tiedCount, points: squadRow.points },
+        squadFinish: squadRow === undefined ? null : { place: squadRow.place, tied: squadRow.tiedCount > 1, points: pointsOf(profiles.points, squadRow) },
+        squadEntered: enteredByFinishOf.has(contest.id),
       }];
     }).sort((left, right) => right.completedAt.getTime() - left.completedAt.getTime() || left.name.localeCompare(right.name));
     this.deps.logger?.debug({ action: 'history.contests', data: { leagueId, year, squadId, place, contestCount: views.length } }, 'Listed a year\'s final contests');
@@ -444,10 +485,9 @@ export class HistoryService {
   }
 }
 
-function resultCount(rows: readonly SettledContestSquadFinish[]): ContestResultCount {
-  const first = rows.at(0);
-  if (first === undefined) return ContestResultCount.NO_RESULT;
-  return first.weight === CupWeight.NOT_COUNTED ? ContestResultCount.NOT_COUNTED : ContestResultCount.COUNTED;
+function resultCount(rows: readonly SettledContestSquadFinish[], counted: boolean): ContestResultCount {
+  if (rows.length === 0) return ContestResultCount.NO_RESULT;
+  return counted ? ContestResultCount.COUNTED : ContestResultCount.NOT_COUNTED;
 }
 
 function byName(squads: readonly Squad[]): Squad[] {

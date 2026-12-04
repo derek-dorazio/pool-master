@@ -7,6 +7,7 @@ import { createFakeBalldontlie, pagedRoute, type FakeBalldontlie, type FakeRoute
 import { nbaGames, nbaPlayInGames, nbaRoutes } from '../../../support/balldontlie-nba-routes';
 import { feedScope } from '../../../support/balldontlie-feed-scope';
 import { BALLDONTLIE_TEST_LEAGUES } from '../../../support/balldontlie-provider-rows';
+import { playIn, mappedSeasonTypes } from '../../../support/provider-places';
 
 /**
  * The adapter's NBA playoffs reads against a fake BALLDONTLIE that checks every request it
@@ -58,7 +59,7 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const events = await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeagueCode: 'nba', providerSeasonId: '2024' });
+      const events = await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeagueCode: 'nba', seasonTypes: mappedSeasonTypes('nba'), providerSeasonId: '2024' });
 
       expect(events.map((event) => [event.externalId, event.idKind, event.name, event.providerLeagueCode])).toEqual([['2024', ProviderEventIdKind.SEASON_SLATE, undefined, 'nba']]);
       expect(requestLine(harness.api)).toEqual([
@@ -72,20 +73,20 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
       const harness = setup(nbaRoutes, NOW, otherSport);
       restore = harness.restore;
 
-      const events = await harness.adapter.getUpcomingEvents(Sport.HOCKEY, undefined, { providerLeagueCode: 'nba', providerSeasonId: '2024' });
+      const events = await harness.adapter.getUpcomingEvents(Sport.HOCKEY, undefined, { providerLeagueCode: 'nba', seasonTypes: mappedSeasonTypes('nba'), providerSeasonId: '2024' });
       const details = await harness.adapter.getEventDetails('2024', feedScope('nba', '2024'));
 
       expect(events.map((event) => event.sport)).toEqual([Sport.HOCKEY]);
       expect(details?.sport).toBe(Sport.HOCKEY);
       expect(new Set(details?.participants.map((participant) => participant.sport))).toEqual(new Set([Sport.HOCKEY]));
-      await expect(harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeagueCode: 'nba', providerSeasonId: '2024' })).rejects.toThrow();
+      await expect(harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeagueCode: 'nba', seasonTypes: mappedSeasonTypes('nba'), providerSeasonId: '2024' })).rejects.toThrow();
     });
 
     it('refuses a schedule read that names no Season, rather than working one out from a date range or the clock', async () => {
       const harness = setup();
       restore = harness.restore;
 
-      await expect(harness.adapter.getUpcomingEvents(Sport.BASKETBALL, { from: new Date('2025-01-01T00:00:00Z'), to: new Date('2026-12-31T23:59:59Z') }, { providerLeagueCode: 'nba' })).rejects.toThrow('by Season');
+      await expect(harness.adapter.getUpcomingEvents(Sport.BASKETBALL, { from: new Date('2025-01-01T00:00:00Z'), to: new Date('2026-12-31T23:59:59Z') }, { providerLeagueCode: 'nba', seasonTypes: mappedSeasonTypes('nba') })).rejects.toThrow('by Season');
       expect(seasonsRead(harness.api)).toEqual([]);
     });
 
@@ -93,7 +94,7 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      await expect(harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeagueCode: 'nba', providerSeasonId: '2025-26' })).rejects.toThrow('2025-26');
+      await expect(harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeagueCode: 'nba', seasonTypes: mappedSeasonTypes('nba'), providerSeasonId: '2025-26' })).rejects.toThrow('2025-26');
       expect(seasonsRead(harness.api)).toEqual([]);
     });
 
@@ -101,7 +102,7 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
       const harness = setup(nbaRoutes, Date.UTC(2026, 3, 20));
       restore = harness.restore;
 
-      const events = await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeagueCode: 'nba', providerSeasonId: '2025' });
+      const events = await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeagueCode: 'nba', seasonTypes: mappedSeasonTypes('nba'), providerSeasonId: '2025' });
 
       expect(events.map((event) => event.externalId)).toEqual(['2025']);
       expect(seasonsRead(harness.api)).toEqual(['2025', '2025']);
@@ -134,14 +135,14 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
       const harness = setup({ ...nbaRoutes, '/nba/v1/games': playInWeek });
       restore = harness.restore;
 
-      const listed = await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeagueCode: 'nba', providerSeasonId: '2024' });
+      const listed = await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeagueCode: 'nba', seasonTypes: mappedSeasonTypes('nba'), providerSeasonId: '2024' });
       const detail = await harness.adapter.getEventDetails('2024', feedScope('nba', '2024'));
 
-      expect(listed.map((event) => [event.externalId, event.providerSlots.map((play) => play.code)])).toEqual([['2024', ['PLAYIN']]]);
+      expect(listed.map((event) => [event.externalId, event.providerSlots.map((play) => play.place)])).toEqual([['2024', [playIn()]]]);
       expect(detail?.providerSlots).toEqual([
-        { code: 'PLAYIN', startsAt: new Date('2025-04-16T02:00:00Z'), endsAt: new Date('2025-04-17T01:30:00Z'), gameIds: ['18443001', '18443002'] },
+        { place: playIn(), startsAt: new Date('2025-04-16T02:00:00Z'), endsAt: new Date('2025-04-17T01:30:00Z'), gameIds: ['18443001', '18443002'] },
       ]);
-      expect(detail?.games?.map((game) => game.slotCode)).toEqual(['PLAYIN', 'PLAYIN']);
+      expect(detail?.games?.map((game) => game.slotPlace)).toEqual([playIn(), playIn()]);
       expect(detail?.participants.map((team) => team.externalId)).toEqual(['10', '18', '6', '20']);
     });
 
@@ -151,12 +152,12 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
 
       const detail = await harness.adapter.getEventDetails('2024', feedScope('nba', '2024'));
 
-      expect(detail?.games?.filter((game) => game.slotCode !== undefined).map((game) => [game.slotCode, game.games, game.homeTeamExternalId, game.awayTeamExternalId])).toEqual([
-        ['PLAYIN', [{ providerGameId: '18443001', gameNumber: 1 }], '10', '18'],
-        ['PLAYIN', [{ providerGameId: '18443002', gameNumber: 1 }], '6', '20'],
+      expect(detail?.games?.filter((game) => game.slotPlace !== undefined).map((game) => [game.slotPlace, game.games, game.homeTeamExternalId, game.awayTeamExternalId])).toEqual([
+        [playIn(), [{ providerGameId: '18443001', gameNumber: 1 }], '10', '18'],
+        [playIn(), [{ providerGameId: '18443002', gameNumber: 1 }], '6', '20'],
       ]);
-      expect(detail?.providerSlots.filter((play) => play.code !== null)).toEqual([
-        { code: 'PLAYIN', startsAt: new Date('2025-04-16T02:00:00Z'), endsAt: new Date('2025-04-17T01:30:00Z'), gameIds: ['18443001', '18443002'] },
+      expect(detail?.providerSlots.filter((play) => play.place !== null)).toEqual([
+        { place: playIn(), startsAt: new Date('2025-04-16T02:00:00Z'), endsAt: new Date('2025-04-17T01:30:00Z'), gameIds: ['18443001', '18443002'] },
       ]);
     });
 
@@ -176,7 +177,7 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
 
       const detail = await harness.adapter.getEventDetails('2025', feedScope('nba', '2025'));
 
-      expect(detail?.games?.map((game) => [game.slotCode, game.homeTeamExternalId, game.awayTeamExternalId])).toEqual([
+      expect(detail?.games?.map((game) => [game.slotPlace, game.homeTeamExternalId, game.awayTeamExternalId])).toEqual([
         [undefined, '20', '6'],
         [undefined, '8', '10'],
       ]);
@@ -277,7 +278,13 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
       id: 'league', name: 'NBA Playoffs', sport: { sport: Sport.BASKETBALL },
       selectedProviderMapping: { id: 'mapping', providerLeague: { id: 'provider-league', code: 'nba', name: 'NBA', provider: { code: 'BALLDONTLIE', name: 'BALLDONTLIE' } } },
     };
-    const prisma = { sportLeague: { findUnique: jest.fn().mockResolvedValue(league) } };
+    // The league's slot mappings name the play-in and the postseason, so those are what is read (#2442).
+    const prisma = {
+      sportLeague: { findUnique: jest.fn().mockResolvedValue(league) },
+      sportLeagueCompetitionSlotProviderMapping: { findMany: jest.fn().mockResolvedValue(mappedSeasonTypes('nba').map((providerSeasonType) => ({ matchType: 'SEASON_PLACE', providerSeasonType }))) },
+      // No slot of the league is placed by a date window (#2155).
+      sportLeagueSeasonCompetitionSlot: { aggregate: jest.fn().mockResolvedValue({ _min: { windowStartsAt: null }, _max: { windowEndsAt: null } }) },
+    };
     const service = new ProviderSeasonScheduleReader(asPrismaClient(prisma), registryWith(harness.adapter));
 
     const events = await service.listSeasonEvents('league', '2023');

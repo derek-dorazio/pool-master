@@ -18,8 +18,9 @@ import type {
   SportDataProvider,
   SportEventDetail,
 } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
-import { EventGrouping, ProviderCode, SportEventParticipantStatus, ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { EventGrouping, ProviderCode, SportEventParticipantStatus, ProviderEventIdKind, ProviderSeasonType } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
+import { reg } from '../../support/provider-places';
 
 /** A second Provider code, for a registry running two providers. */
 const OTHER_PROVIDER = 'OTHER_FEED' as ProviderCode;
@@ -162,7 +163,7 @@ class DeferredPayloadCaptureProvider implements SportDataProvider, ProviderPaylo
 
 
 /** A game league's event's place in its provider's schedule (#2182). */
-const WEEK_SCOPE = { providerLeagueCode: 'nfl', providerSeasonId: '2026', slotCodes: [{ seasonSlotId: 'slot-REG:12', code: 'REG:12' }], eventGrouping: EventGrouping.EVENT_PER_SLOT };
+const WEEK_SCOPE = { providerLeagueCode: 'nfl', providerSeasonId: '2026', slotPlaces: [{ seasonSlotId: 'slot-REG:12', place: reg(12) }], seasonTypes: [ProviderSeasonType.REGULAR_SEASON], eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null };
 
 describe('EventFeedSync', () => {
   let mockProvider: SportDataProvider;

@@ -8,7 +8,6 @@ import type { LeagueYearReviewRepository } from '@poolmaster/shared/db';
 import {
   CupStatus,
   CupTrophy,
-  CupWeight,
   LeagueMembershipStatus,
   LeagueRole,
   YearReviewStatus,
@@ -31,6 +30,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { InMemoryChampionship } from '../../support/in-memory-championship';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
+import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../../support/points-profiles';
 
 /** 2 January 2026, US Eastern: 2025 is over. */
 const NOW = new Date('2026-01-02T15:00:00.000Z');
@@ -77,7 +77,7 @@ function cup(sportLeagueName: string, status: CupStatus, squadCount: number): Cu
       sportLeagueId: `sl-${sportLeagueName}`,
       status,
       crownedAt: null,
-      crownedPointsTable: null,
+      crownedPointsProfileId: null,
       createdAt: NOW,
     },
     sportLeagueName,
@@ -130,12 +130,12 @@ describe('YearReviewService', () => {
         logger,
       }),
       appBaseUrl: 'https://app.example.test/',
-      closedYears: { findClosedYears: async (leagueId) => (closed.get(leagueId) ?? []).map((championshipYear) => ({ championshipYear, closedAt: NOW })) },
+      closedYears: { findClosedYears: async (leagueId) => (closed.get(leagueId) ?? []).map((championshipYear) => ({ championshipYear, closedAt: NOW, platformPointsProfileId: STANDARD_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id })) },
       logger,
     });
   }
 
-  function countedFinish(year: number, weight: CupWeight = CupWeight.NORMAL): void {
+  function countedFinish(year: number): void {
     finishes.finishes.push({
       leagueId: league.id,
       championshipYear: year,
@@ -144,8 +144,6 @@ describe('YearReviewService', () => {
       place: 1,
       tiedCount: 1,
       rankedEntryCount: 4,
-      weight,
-      points: 100,
       settledAt: NOW,
     });
   }
@@ -165,9 +163,8 @@ describe('YearReviewService', () => {
     return row === undefined ? undefined : { subject: row.subject ?? '', text: row.textBody ?? '' };
   }
 
-  it('is ready to send the latest closed year once its championship has a counted contest, and has nothing to send for a year of only uncounted contests', async () => {
+  it('is ready to send the latest closed year once its championship has a contest, and has nothing to send for a year with none', async () => {
     countedFinish(2024);
-    countedFinish(2025, CupWeight.NOT_COUNTED);
     expect(await service().getReviewYear(league.id)).toEqual({ year: 2025, status: YearReviewStatus.NOTHING_TO_SEND, sentAt: null, sentBy: null });
 
     countedFinish(2025);

@@ -23,10 +23,8 @@ type LeagueFixture = Pick<
   | 'activeContestCount'
   | 'createdAt'
   | 'cupName'
-  | 'cupPointsScale'
-  | 'cupCustomPoints'
-  | 'cupCustomPointsMax'
-  | 'cupCustomPointsMaxPlaces'
+  | 'platformPointsProfileId'
+  | 'platformChampionshipProfileId'
   | 'hallOfLameVisible'
   | 'planEntitlements'
   | 'planRenewsAt'
@@ -41,7 +39,8 @@ type CurrentUserFixture = Pick<
   | 'username'
   | 'firstName'
   | 'lastName'
-  | 'isActive'
+  | 'status'
+  | 'name'
   | 'isRootAdmin'
   | 'createdAt'
 >;
@@ -114,7 +113,8 @@ const baseCurrentUser: CurrentUserFixture = {
   username: 'commissioner@example.com',
   firstName: 'Casey',
   lastName: 'Commissioner',
-  isActive: true,
+  status: 'ACTIVE',
+  name: 'Casey Commissioner',
   isRootAdmin: false,
   createdAt: '2026-04-15T00:00:00.000Z',
 };
@@ -130,10 +130,8 @@ const baseLeague: LeagueFixture = {
   activeContestCount: 1,
   createdAt: '2026-04-15T00:00:00.000Z',
   cupName: 'Big Dawgs Cup',
-  cupPointsScale: 'STANDARD',
-  cupCustomPoints: [],
-  cupCustomPointsMax: 1000,
-  cupCustomPointsMaxPlaces: 50,
+  platformPointsProfileId: 'a0000000-0000-4000-8000-000000000001',
+  platformChampionshipProfileId: 'b0000000-0000-4000-8000-000000000001',
   hallOfLameVisible: true,
   planEntitlements: buildPlanEntitlements(),
   planRenewsAt: '2027-04-24T00:00:00.000Z',
@@ -230,9 +228,13 @@ export function buildLeagueMembership(
   };
 }
 
+/** A user as the API sends it: its `name` follows the first and last name given, as the API's would. */
 export function buildCurrentUser(overrides: Partial<CurrentUser> = {}): CurrentUser {
+  const firstName = overrides.firstName ?? baseCurrentUser.firstName;
+  const lastName = overrides.lastName ?? baseCurrentUser.lastName;
   return {
     ...baseCurrentUser,
+    name: `${firstName} ${lastName}`.trim(),
     ...overrides,
   };
 }

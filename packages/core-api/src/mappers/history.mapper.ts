@@ -1,6 +1,5 @@
-import { TrophyKind, isHallOfLameRecord } from '@poolmaster/shared/domain';
+import { TrophyKind, isHallOfLameRecord, formatPersonName } from '@poolmaster/shared/domain';
 import type { ContestResultSummaryDto, HistorySummaryDto, PerpetualTrophyDto, RecordDto, RecordStandDto, SquadHistoryDto, SquadYearDto, YearReviewDto } from '@poolmaster/shared/dto';
-import { formatUserName } from '../modules/email/email-content';
 import type { ContestResultView, HistorySummaryView, PerpetualTrophyView, RecordStandView, RecordView, SquadHistoryView, SquadYearView } from '../modules/history/service';
 import type { YearReviewView } from '../modules/history/year-review-service';
 import { championshipName, toChampionshipSquadDto, toChampionshipStandingRowDto } from './championship.mapper';
@@ -18,10 +17,11 @@ export function toContestResultSummaryDto(view: ContestResultView): ContestResul
     winners: view.winners.map(toChampionshipSquadDto),
     squadFinish: view.squadFinish === null ? null : {
       place: view.squadFinish.place,
-      tied: view.squadFinish.tiedCount > 1,
-      displayPlace: view.squadFinish.tiedCount > 1 ? `T${view.squadFinish.place}` : String(view.squadFinish.place),
+      tied: view.squadFinish.tied,
+      displayPlace: view.squadFinish.tied ? `T${view.squadFinish.place}` : String(view.squadFinish.place),
       points: view.squadFinish.points,
     },
+    squadEntered: view.squadEntered,
   };
 }
 
@@ -94,7 +94,7 @@ export function toYearReviewDto(view: YearReviewView): YearReviewDto {
     year: view.year,
     status: view.status,
     sentAt: view.sentAt?.toISOString() ?? null,
-    sentByName: view.sentBy === null ? null : formatUserName(view.sentBy),
+    sentByName: view.sentBy === null ? null : formatPersonName(view.sentBy),
   };
 }
 
@@ -116,13 +116,17 @@ function toRecordStandDto(view: RecordStandView): RecordStandDto {
 
 export function toPerpetualTrophyDto(view: PerpetualTrophyView): PerpetualTrophyDto {
   return {
-    trophyId: view.trophyId,
+    templateId: view.templateId,
+    slotDefinitionIds: [...view.slotDefinitionIds],
     name: view.name,
+    templateName: view.templateName,
     sportLeagueName: view.sportLeagueName,
     contestType: view.contestType,
     plates: view.plates.map((plate) => ({
+      seasonId: plate.seasonId,
+      seasonName: plate.seasonName,
       year: plate.year,
-      contestId: plate.contestId,
+      contestIds: [...plate.contestIds],
       winners: plate.winners.map(toChampionshipSquadDto),
     })),
   };

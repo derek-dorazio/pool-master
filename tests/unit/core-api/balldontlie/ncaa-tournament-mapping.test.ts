@@ -2,10 +2,8 @@ import { ProviderEventIdKind } from '@poolmaster/shared/domain';
 import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
-import { ncaabBracketListSchema, ncaaBracketListSchema, ncaaTeamListSchema, type NcaaBracketGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-contract';
+import { ncaabBracketListSchema, ncaaBracketListSchema, ncaaTeamListSchema, NCAA_MEN, NCAA_WOMEN, type NcaaBracketGame, type NcaaGame, type NcaaTournamentLeague } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-contract';
 import {
-  NCAA_MEN,
-  NCAA_WOMEN,
   toNcaaFieldParticipants,
   toNcaaGameScoreUpdates,
   toNcaaScheduledGames,
@@ -14,6 +12,7 @@ import {
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-mapping';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
 import { ncaaFullBracket } from '../../../support/ncaa-full-bracket';
+import { post } from '../../../support/provider-places';
 
 const bracketIn = (file: string, league = 'ncaab'): NcaaBracketGame[] => ncaaBracketListSchema.parse(readBalldontlieFixture(league, file)).data;
 const bracket2025 = bracketIn('bracket-2025.json');
@@ -36,9 +35,9 @@ describe('an NCAA men\'s tournament as an event', () => {
       startDate: new Date('2026-03-17T23:40:00.000Z'),
       endDate: new Date('2026-04-07T01:20:00.000Z'),
       providerSlots: [
-        { code: 'POST:1', startsAt: new Date('2026-03-17T23:40:00.000Z'), endsAt: new Date('2026-03-17T23:40:00.000Z') },
-        { code: 'POST:2', startsAt: new Date('2026-03-19T16:15:00.000Z'), endsAt: new Date('2026-03-19T19:00:00.000Z') },
-        { code: 'POST:7', startsAt: new Date('2026-04-07T01:20:00.000Z'), endsAt: new Date('2026-04-07T01:20:00.000Z') },
+        { place: post(1), startsAt: new Date('2026-03-17T23:40:00.000Z'), endsAt: new Date('2026-03-17T23:40:00.000Z') },
+        { place: post(2), startsAt: new Date('2026-03-19T16:15:00.000Z'), endsAt: new Date('2026-03-19T19:00:00.000Z') },
+        { place: post(7), startsAt: new Date('2026-04-07T01:20:00.000Z'), endsAt: new Date('2026-04-07T01:20:00.000Z') },
       ],
     });
   });
@@ -149,9 +148,9 @@ describe('the NCAA women\'s tournament, whose bracket numbers the First Four rou
       startDate: new Date('2026-03-18T23:00:00.000Z'),
       endDate: new Date('2026-04-05T19:00:00.000Z'),
       providerSlots: [
-        { code: 'POST:0', startsAt: new Date('2026-03-18T23:00:00.000Z'), endsAt: new Date('2026-03-18T23:00:00.000Z') },
-        { code: 'POST:1', startsAt: new Date('2026-03-20T19:00:00.000Z'), endsAt: new Date('2026-03-20T21:30:00.000Z') },
-        { code: 'POST:6', startsAt: new Date('2026-04-05T19:00:00.000Z'), endsAt: new Date('2026-04-05T19:00:00.000Z') },
+        { place: post(0), startsAt: new Date('2026-03-18T23:00:00.000Z'), endsAt: new Date('2026-03-18T23:00:00.000Z') },
+        { place: post(1), startsAt: new Date('2026-03-20T19:00:00.000Z'), endsAt: new Date('2026-03-20T21:30:00.000Z') },
+        { place: post(6), startsAt: new Date('2026-04-05T19:00:00.000Z'), endsAt: new Date('2026-04-05T19:00:00.000Z') },
       ],
     });
   });
@@ -190,8 +189,67 @@ describe('an NCAA men\'s tournament\'s games from the vendor\'s bracket (#1728)'
 
   it('gives every game with both teams coded by the vendor\'s own round, the First Four\'s included and no round counted from it, a First Four side\'s game once its winner shows in it', () => {
     const games = toNcaaScheduledGames(whole);
-    expect(games.map((game) => game.slotCode)).toEqual(['POST:1', 'POST:1', ...Array.from({ length: 30 }, () => 'POST:2')]);
+    expect(games.map((game) => game.slotPlace)).toEqual([post(1), post(1), ...Array.from({ length: 30 }, () => post(2))]);
     expect(toNcaaScheduledGames(firstFourPlayed)).toHaveLength(34);
-    expect(toNcaaScheduledGames(womens2025).map((game) => game.slotCode)).toEqual(['POST:0', 'POST:1', 'POST:1', 'POST:6']);
+    expect(toNcaaScheduledGames(womens2025).map((game) => game.slotPlace)).toEqual([post(0), post(1), post(1), post(6)]);
+  });
+});
+
+describe('NCAA basketball games list periods (#2476)', () => {
+  /** Each games list row's update, read through the bracket game naming the same game id, as the scores job joins them. */
+  function toNcaaListedGameScoreUpdates(league: NcaaTournamentLeague, games: readonly NcaaGame[]) {
+    const bracket = games.map((game) => ({
+      game_id: game.id ?? 1, round: 2, status_state: CompetitionStatusState.FINAL,
+      home_team: { id: game.home_team?.id ?? null }, away_team: { id: game.visitor_team?.id ?? null },
+    }));
+    return toNcaaGameScoreUpdates(league, bracket, games);
+  }
+
+  const mens = NCAA_MEN.gameListSchema.parse(readBalldontlieFixture('ncaab', 'games-tournament-day-2027.json')).data;
+  const womens = NCAA_WOMEN.gameListSchema.parse(readBalldontlieFixture('ncaaw', 'games-conference-tournament-2026.json')).data;
+
+  it('gives a men\'s final game its two halves, and each of two overtimes as its own overtime period, in the order played', () => {
+    const doubleOvertime = toNcaaListedGameScoreUpdates(NCAA_MEN, mens).find((game) => game.providerGameId === '7001001');
+    expect(doubleOvertime?.periodScores).toEqual([
+      { kind: 'REGULAR', periodNumber: 1, home: 35, away: 37 },
+      { kind: 'REGULAR', periodNumber: 2, home: 36, away: 34 },
+      { kind: 'OVERTIME', periodNumber: 1, home: 9, away: 9 },
+      { kind: 'OVERTIME', periodNumber: 2, home: 8, away: 5 },
+    ]);
+  });
+
+  it('gives a men\'s game in its second half only the first, though the feed sends the second half\'s points so far', () => {
+    expect(toNcaaListedGameScoreUpdates(NCAA_MEN, mens).find((game) => game.providerGameId === '401900102')?.periodScores)
+      .toEqual([{ kind: 'REGULAR', periodNumber: 1, home: 33, away: 36 }]);
+  });
+
+  it('gives a women\'s final game its four quarters and its one overtime from the per-overtime list', () => {
+    const [overtime] = toNcaaListedGameScoreUpdates(NCAA_WOMEN, womens);
+    expect(overtime.periodScores?.map((period) => [period.kind, period.periodNumber, period.home, period.away])).toEqual([
+      ['REGULAR', 1, 18, 17], ['REGULAR', 2, 16, 18], ['REGULAR', 3, 17, 16], ['REGULAR', 4, 15, 15], ['OVERTIME', 1, 12, 4],
+    ]);
+  });
+
+  it('gives a women\'s game its overtime total as overtime 1 where the feed lists no overtime one by one', () => {
+    const [game] = womens;
+    const [update] = toNcaaListedGameScoreUpdates(NCAA_WOMEN, [{ ...game, periods: { ...game.periods, overtime: [{ home: 12, away: 4 }] } }]);
+    expect(update.periodScores?.at(-1)).toEqual({ kind: 'OVERTIME', periodNumber: 1, home: 12, away: 4 });
+    expect(NCAA_WOMEN.gameListSchema.parse({ data: [{ status_state: 'final', home_score_ot: 6, away_score_ot: 2, home_ot_scores: null, away_ot_scores: null }] }).data[0].periods.overtime)
+      .toEqual([{ home: 6, away: 2 }]);
+  });
+
+  it('gives a women\'s game in its third quarter only the first two', () => {
+    expect(toNcaaListedGameScoreUpdates(NCAA_WOMEN, womens)[1].periodScores?.map((period) => period.periodNumber)).toEqual([1, 2]);
+  });
+
+  it('leaves out a bracket game whose games list row the vendor cannot classify, though the bracket calls it final', () => {
+    const [game] = mens;
+    expect(toNcaaListedGameScoreUpdates(NCAA_MEN, [{ ...game, status_state: CompetitionStatusState.UNKNOWN }])).toEqual([]);
+  });
+
+  it('names a games list row with no home team rather than scoring its bracket game without one', () => {
+    const [game] = mens;
+    expect(() => toNcaaGameScoreUpdates(NCAA_MEN, [{ game_id: game.id, round: 2, status_state: CompetitionStatusState.FINAL, home_team: { id: 1 }, away_team: { id: 2 } }], [{ ...game, home_team: undefined }]))
+      .toThrow(BalldontlieContractError);
   });
 });

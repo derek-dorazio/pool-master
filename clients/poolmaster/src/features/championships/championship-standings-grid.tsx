@@ -2,7 +2,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { useMemo } from 'react';
 import type { ChampionshipStandingRowDto } from '@/lib/api';
 import { Button, cn, formatOrdinal, Text, useDisplayPreferences } from '@/features/shared/ui';
-import { FINISH_MATRIX_PLACES, type ContestResultFilter } from './championship-view';
+import type { ContestResultFilter } from './championship-view';
 import { squadStandingColumns } from './squad-standing-columns';
 import { SquadStandingsGrid } from './squad-standings-grid';
 
@@ -17,10 +17,13 @@ export function ChampionshipStandingsGrid({
   filter,
   focusSquadId,
   onFilter,
+  places,
   rows,
   searchable = true,
 }: {
   filter: ContestResultFilter | null;
+  /** The finish matrix's places, as the API sends them (`matrixPlaces`). */
+  places: number;
   focusSquadId: string | null;
   onFilter: (filter: ContestResultFilter) => void;
   rows: ChampionshipStandingRowDto[];
@@ -30,7 +33,7 @@ export function ChampionshipStandingsGrid({
   const columns = useMemo<ColumnDef<ChampionshipStandingRowDto, string | number>[]>(
     () => [
       ...squadStandingColumns<ChampionshipStandingRowDto>({ focusSquadId, locale, testIdPrefix: 'championship' }),
-      ...Array.from({ length: FINISH_MATRIX_PLACES }, (_, index): ColumnDef<ChampionshipStandingRowDto, string | number> => ({
+      ...Array.from({ length: places }, (_, index): ColumnDef<ChampionshipStandingRowDto, string | number> => ({
         id: `finish-${index + 1}`,
         meta: { type: { kind: 'number' } },
         header: formatOrdinal(index + 1),
@@ -70,7 +73,7 @@ export function ChampionshipStandingsGrid({
           : <Text variant="value" weight="normal">0</Text>),
       },
     ],
-    [filter, focusSquadId, locale, onFilter],
+    [filter, focusSquadId, locale, onFilter, places],
   );
 
   return (

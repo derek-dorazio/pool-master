@@ -8,6 +8,7 @@
 
 import type { PrismaClient } from '@prisma/client';
 import { SELECTED_PROVIDER_MAPPING_INCLUDE, toSelectedProviderMapping } from '../../adapters/prisma-sport-catalog-repositories';
+import { readMappedSeasonTypes, readSeasonDateWindow } from '../../adapters/prisma-slot-provider-place';
 import { LeagueProviderNotResolvedError, ProviderRegistry, type LeagueProviderSource } from '../ingestion/core/provider-registry';
 import { ProviderLeagueRefusedError, ProviderLeagueUnknownError, type ProviderParticipant, type ProviderPlayerGameStats, type ProviderPlayoffSeed, type ProviderRosterPlayer, type SportDataProvider } from '../ingestion/core/provider-interface';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
@@ -51,7 +52,8 @@ export class ProviderSeasonScheduleReader {
   /**
    * One Season's slate, for the league's events sync (#2003): the events of the provider league its
    * selected provider mapping names (#1997), by the code the provider stamps on each, never by a
-   * name, asked for by the provider's own id for the Season. The provider is asked for that league
+   * name, asked for by the provider's own id for the Season and the season types the league's slot
+   * mappings name (#2442). The provider is asked for that league
    * alone, and a refusal of it by the provider's plan is a `PROVIDER_LEAGUE_REFUSED` error (#1797);
    * a code the provider does not read is a `PROVIDER_LEAGUE_UNKNOWN` error, with nothing read (#2005).
    * The provider is the one that mapping names (#2073): 422 SPORT_LEAGUE_NOT_SYNCED when the league
@@ -70,8 +72,14 @@ export class ProviderSeasonScheduleReader {
     }
     const { provider, mapping } = this.providerFor({ name: sportLeague.name, selectedProviderMapping: toSelectedProviderMapping(sportLeague.selectedProviderMapping) });
     const providerLeagueCode = mapping.providerLeagueCode;
+    // Only the season types the league's slot mappings name are asked for (#2442), and games no
+    // place names only in the Season's date windows (#2155).
+    const [seasonTypes, dateWindow] = await Promise.all([
+      readMappedSeasonTypes(this.prisma, mapping.id),
+      readSeasonDateWindow(this.prisma, mapping.id, providerSeasonId),
+    ]);
 
-    const events = await provider.getUpcomingEvents(sportLeague.sport.sport, undefined, { providerLeagueCode, providerSeasonId }).catch(asScheduleError);
+    const events = await provider.getUpcomingEvents(sportLeague.sport.sport, undefined, { providerLeagueCode, providerSeasonId, seasonTypes, dateWindow }).catch(asScheduleError);
     return events
       .filter((event) => event.providerLeagueCode === providerLeagueCode)
       .map((event) => ({

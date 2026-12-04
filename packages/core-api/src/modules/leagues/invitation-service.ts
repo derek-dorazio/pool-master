@@ -16,11 +16,15 @@ import type {
   League,
   LeagueInvitation,
   LeagueMembership,
+  InvitationState
 } from '@poolmaster/shared/domain';
 import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import {
+  assertNever,
+  formatPersonName,
   InvitationStatus,
+  invitationStateOf,
   InviteType,
   LeagueMembershipStatus,
   LeagueRole,
@@ -41,6 +45,16 @@ import {
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 import type { MemberJoinedNotices } from '../notifications/member-joined-notices';
 import { errorMessage } from '../../core/error-message';
+import {
+  acceptRefusalOf,
+  daysAfter,
+  freshInviteTerms,
+  inviteEmailAbout,
+  inviteEmailRefusal,
+  InvitationRefusal,
+  newInviteCode,
+  normalizeInviteEmail,
+} from '../invitations/invitation-lifecycle';
 
 export interface SendInvitationsInput {
   leagueId: string;
@@ -70,7 +84,8 @@ export interface SendInvitationsResult {
 
 export interface InvitationPreview {
   inviteCode: string;
-  status: InvitationStatus;
+  /** Where it stands now, expiry included (#2411). */
+  status: InvitationState;
   league: {
     id: string;
     leagueCode: string;
@@ -89,7 +104,6 @@ interface LeagueInvitationEmail {
   message?: string;
 }
 
-const DEFAULT_INVITE_EXPIRY_DAYS = 7;
 const DEFAULT_INVITER_NAME = 'League commissioner';
 
 /**
@@ -151,7 +165,7 @@ export class InvitationService {
     this.requireActiveLeague(league, 'sendEmail');
     const skippedMembers: string[] = [];
     const skippedDuplicates: string[] = [];
-    const normalised = input.emails.map((email) => email.toLowerCase().trim());
+    const normalised = input.emails.map(normalizeInviteEmail);
     // One read of the pending invitations for the whole paste (#1173), not one per address.
     const pending = new Set((await this.deps.invitations.findPendingByEmails(
       input.leagueId,
@@ -176,20 +190,18 @@ export class InvitationService {
         toInvite.add(email);
       }
     }
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + DEFAULT_INVITE_EXPIRY_DAYS);
+    const now = new Date();
     const addresses = [...toInvite];
     const invitations = addresses.map((email): Omit<LeagueInvitation, 'createdAt' | 'updatedAt'> => ({
       id: randomUUID(),
       leagueId: input.leagueId,
       email,
-      inviteCode: generateInviteCode(),
+      ...freshInviteTerms(now),
       inviteType: InviteType.EMAIL,
       status: InvitationStatus.PENDING,
       maxUses: 1,
       currentUses: 0,
       invitedBy: input.invitedBy,
-      expiresAt,
     }));
     const { created, emailStates } = await this.createInvitationsWithEmails(invitations, invitations.map((invitation, index) => ({
       invitationId: invitation.id,
@@ -197,7 +209,7 @@ export class InvitationService {
       inviterName,
       league: { id: input.leagueId, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
       inviteCode: invitation.inviteCode,
-      expiresAt,
+      expiresAt: invitation.expiresAt ?? now,
       message: input.message,
     })));
     const sent = created.map((invitation, index): InvitationWithEmailState => ({ invitation, emailState: emailStates[index] }));
@@ -265,7 +277,7 @@ export class InvitationService {
   private inviteEmail(input: LeagueInvitationEmail): EmailSendInput<'LEAGUE_MEMBER_INVITE'> {
     return {
       to: { email: input.email },
-      about: `${input.invitationId}:${input.inviteCode}`,
+      about: inviteEmailAbout({ id: input.invitationId, inviteCode: input.inviteCode }),
       league: input.league,
       refs: { invitationId: input.invitationId },
       data: {
@@ -304,14 +316,10 @@ export class InvitationService {
     );
   }
 
+  /** The inviter by the one person-name rule; an inviter whose account is gone signs as the league's commissioner. */
   private async resolveInviterName(userId: string): Promise<string> {
     const user = await this.deps.users.findById(userId);
-    if (!user) return DEFAULT_INVITER_NAME;
-    const fullName = [user.firstName, user.lastName]
-      .map((part) => part.trim())
-      .filter(Boolean)
-      .join(' ');
-    return fullName || user.username || user.email || DEFAULT_INVITER_NAME;
+    return user ? formatPersonName(user) : DEFAULT_INVITER_NAME;
   }
 
   /** Generates a shareable invite link for the league. */
@@ -329,16 +337,10 @@ export class InvitationService {
     if (league) {
       this.requireActiveLeague(league, 'generateLink');
     }
-    const expiresAt = input.expiresInDays
-      ? (() => {
-          const d = new Date();
-          d.setDate(d.getDate() + input.expiresInDays);
-          return d;
-        })()
-      : undefined;
+    const expiresAt = input.expiresInDays ? daysAfter(new Date(), input.expiresInDays) : undefined;
     const invitation = await this.deps.invitations.create({
       leagueId: input.leagueId,
-      inviteCode: generateInviteCode(),
+      inviteCode: newInviteCode(),
       inviteType: InviteType.LINK,
       status: InvitationStatus.PENDING,
       maxUses: input.maxUses ?? 0, // 0 = unlimited
@@ -358,9 +360,9 @@ export class InvitationService {
   }
 
   /**
-   * The league's outstanding invitations, newest first (#221): every PENDING invitation, plus
-   * email invites that went EXPIRED unaccepted. An invite is outstanding until it is accepted or
-   * cancelled; an expired email invite is listed so the commissioner can resend it.
+   * The league's outstanding invitations, newest first (#221): every PENDING one, past its expiry
+   * or not. An invite is outstanding until it is accepted or cancelled; an expired email invite is
+   * listed so the commissioner can resend it, and the DTO answers its state (#2411).
    */
   async listOutstandingInvitations(leagueId: string): Promise<InvitationWithEmailState[]> {
     this.logger?.debug({
@@ -427,13 +429,8 @@ export class InvitationService {
     // The commissioner guard has found the league already; its name and code are the email's sender.
     if (!league) throw new LeagueNotFoundError(leagueId);
     this.requireActiveLeague(league, 'resend');
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + DEFAULT_INVITE_EXPIRY_DAYS);
-    const renewed = await this.deps.invitations.update(invitation.id, {
-      inviteCode: generateInviteCode(),
-      status: InvitationStatus.PENDING,
-      expiresAt,
-    });
+    const terms = freshInviteTerms(new Date());
+    const renewed = await this.deps.invitations.update(invitation.id, terms);
     const emailState = await this.queueLeagueInvitationEmail({
       invitationId: renewed.id,
       email: invitation.email,
@@ -445,7 +442,7 @@ export class InvitationService {
         plan: league.plan,
       },
       inviteCode: renewed.inviteCode,
-      expiresAt,
+      expiresAt: terms.expiresAt,
     });
     this.logger?.info({
       action: 'leagueInvitation.resend.success',
@@ -501,52 +498,20 @@ export class InvitationService {
       }, 'Cannot accept missing invitation');
       throw new InvitationNotFoundError(inviteCode);
     }
-    if (invitation.status !== InvitationStatus.PENDING) {
+    // An emailed invitation is for one person; anyone may use a shared link, which is what it is for.
+    const invitedEmail = invitation.inviteType === InviteType.EMAIL ? invitation.email ?? null : null;
+    const refusal = acceptRefusalOf(
+      { ...invitation, uses: { max: invitation.maxUses, current: invitation.currentUses } },
+      new Date(),
+    ) ?? (invitedEmail === null
+      ? null
+      : inviteEmailRefusal(invitedEmail, (await this.deps.users.findById(userId))?.email));
+    if (refusal) {
       this.logger?.warn({
-        action: 'leagueInvitation.accept.invalidStatus',
-        data: {
-          userId,
-          invitationId: invitation.id,
-          status: invitation.status,
-        },
-      }, 'Cannot accept invitation in non-pending status');
-      throw new InvitationInvalidError(
-        `Invitation is ${invitation.status.toLowerCase()}`,
-        mapInvitationStatusCode(invitation.status),
-      );
-    }
-    if (invitation.expiresAt && new Date() > invitation.expiresAt) {
-      await this.deps.invitations.update(invitation.id, { status: InvitationStatus.EXPIRED });
-      this.logger?.warn({
-        action: 'leagueInvitation.accept.expired',
-        data: { userId, invitationId: invitation.id },
-      }, 'Cannot accept expired invitation');
-      throw new InvitationInvalidError('Invitation has expired', 'LEAGUE_INVITATION_EXPIRED');
-    }
-    if (invitation.maxUses > 0 && invitation.currentUses >= invitation.maxUses) {
-      this.logger?.warn({
-        action: 'leagueInvitation.accept.exhausted',
-        data: { userId, invitationId: invitation.id },
-      }, 'Cannot accept exhausted invitation');
-      throw new InvitationInvalidError(
-        'Invitation has reached maximum uses',
-        'LEAGUE_INVITATION_EXHAUSTED',
-      );
-    }
-    if (invitation.inviteType === InviteType.EMAIL && invitation.email) {
-      // An email invitation is for one person: a forwarded code must not let someone else in.
-      // Anyone may use a LINK invitation, which is what it is for.
-      const user = await this.deps.users.findById(userId);
-      if (user?.email.trim().toLowerCase() !== invitation.email.trim().toLowerCase()) {
-        this.logger?.warn({
-          action: 'leagueInvitation.accept.emailMismatch',
-          data: { userId, invitationId: invitation.id },
-        }, 'Cannot accept email invitation sent to a different address');
-        throw new InvitationInvalidError(
-          'This invitation was sent to a different email address. Sign in with that address to accept it.',
-          'LEAGUE_INVITATION_EMAIL_MISMATCH',
-        );
-      }
+        action: 'leagueInvitation.accept.refused',
+        data: { userId, invitationId: invitation.id, refusal },
+      }, 'Cannot accept league invitation');
+      throw refusedInvitationError(refusal);
     }
     // Fresh, not the task's membership cache (#1438): a member who left on another task moments
     // ago must be able to rejoin, not be told they are already a member.
@@ -582,13 +547,15 @@ export class InvitationService {
     // counted by the database, so a failed team step counts nothing and a link's last use goes to
     // one taker. The emails and the joined notice follow the commit, never a join that rolled back.
     const { membership, used } = await this.deps.joins.run(async (repos) => {
-      const used = await repos.leagueInvitations.recordUse(invitation, { acceptedBy: userId, acceptedAt: new Date() });
+      // Only a one-person emailed invite records who accepted it; a shared link keeps no acceptor (#2411).
+      const acceptance = invitation.inviteType === InviteType.EMAIL ? { acceptedBy: userId, acceptedAt: new Date() } : null;
+      const used = await repos.leagueInvitations.recordUse(invitation, acceptance);
       if (!used) {
         this.logger?.warn({
           action: 'leagueInvitation.accept.exhausted',
           data: { userId, invitationId: invitation.id },
         }, 'Cannot accept invitation another join used up');
-        throw new InvitationInvalidError('Invitation has reached maximum uses', 'LEAGUE_INVITATION_EXHAUSTED');
+        throw refusedInvitationError(InvitationRefusal.EXHAUSTED);
       }
       const membership = existingMembership
         ? await repos.leagueMemberships.update(existingMembership.id, {
@@ -720,14 +687,7 @@ export class InvitationService {
   ): Promise<{ to: EmailRecipient; name: string } | null> {
     const user = await this.deps.users.findById(userId);
     if (!user) return null;
-    const fullName = [user.firstName, user.lastName]
-      .map((part) => part.trim())
-      .filter(Boolean)
-      .join(' ');
-    return {
-      to: emailRecipientOf(user),
-      name: fullName || user.username || user.email,
-    };
+    return { to: emailRecipientOf(user), name: formatPersonName(user) };
   }
 
   private async resolveUserTeamName(leagueId: string, userId: string): Promise<string | undefined> {
@@ -769,7 +729,7 @@ export class InvitationService {
 
     const preview = {
       inviteCode: invitation.inviteCode,
-      status: invitation.status,
+      status: invitationStateOf(invitation, new Date()),
       league: {
         id: league.id,
         leagueCode: league.leagueCode,
@@ -778,21 +738,15 @@ export class InvitationService {
     };
     this.logger?.info({
       action: 'leagueInvitation.preview.success',
-      data: { invitationId: invitation.id, leagueId: league.id, status: invitation.status },
+      data: { invitationId: invitation.id, leagueId: league.id, status: preview.status },
     }, 'Loaded league invitation preview');
     return preview;
   }
 }
 
-/** Not yet accepted or cancelled. An email invite that expired unaccepted is still outstanding. */
+/** Not yet accepted or cancelled. An invite past its expiry is still outstanding, so it can be resent. */
 function isOutstanding(invitation: LeagueInvitation): boolean {
-  return invitation.status === InvitationStatus.PENDING
-    || (invitation.status === InvitationStatus.EXPIRED && invitation.inviteType === InviteType.EMAIL);
-}
-
-/** Generates a short, URL-safe invite code. */
-function generateInviteCode(): string {
-  return randomUUID().replace(/-/g, '').slice(0, 12);
+  return invitation.status === InvitationStatus.PENDING;
 }
 
 export class InvitationNotFoundError extends Error {
@@ -815,15 +769,23 @@ export class InvitationInvalidError extends Error {
   }
 }
 
-function mapInvitationStatusCode(status: InvitationStatus): ApiErrorCode {
-  switch (status) {
-    case InvitationStatus.ACCEPTED:
-      return 'LEAGUE_INVITATION_ALREADY_ACCEPTED';
-    case InvitationStatus.REVOKED:
-      return 'LEAGUE_INVITATION_REVOKED';
-    case InvitationStatus.EXPIRED:
-      return 'LEAGUE_INVITATION_EXPIRED';
-    case InvitationStatus.PENDING:
-      return 'LEAGUE_INVITATION_INVALID';
+/** A refusal from the shared accept guard, as this module's error. */
+function refusedInvitationError(refusal: InvitationRefusal): InvitationInvalidError {
+  switch (refusal) {
+    case InvitationRefusal.ACCEPTED:
+      return new InvitationInvalidError('Invitation is accepted', 'LEAGUE_INVITATION_ALREADY_ACCEPTED');
+    case InvitationRefusal.REVOKED:
+      return new InvitationInvalidError('Invitation is revoked', 'LEAGUE_INVITATION_REVOKED');
+    case InvitationRefusal.EXPIRED:
+      return new InvitationInvalidError('Invitation has expired', 'LEAGUE_INVITATION_EXPIRED');
+    case InvitationRefusal.EXHAUSTED:
+      return new InvitationInvalidError('Invitation has reached maximum uses', 'LEAGUE_INVITATION_EXHAUSTED');
+    case InvitationRefusal.EMAIL_MISMATCH:
+      return new InvitationInvalidError(
+        'This invitation was sent to a different email address. Sign in with that address to accept it.',
+        'LEAGUE_INVITATION_EMAIL_MISMATCH',
+      );
+    default:
+      return assertNever(refusal, 'invitation refusal');
   }
 }

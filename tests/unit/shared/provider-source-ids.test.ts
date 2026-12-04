@@ -1,4 +1,5 @@
 import { eventFeedRef, eventProviderNameOf, feedEventIdOf, eventSyncKindsOf, SportEventStatus, isProviderSyncedEvent, ProviderCode, providerCodeOfSourceId, ProviderHealthStatus, providerHealthOfRuns, providerSourceIdOf } from '@poolmaster/shared/domain';
+import { reg } from '../../support/provider-places';
 
 // The providerId a Provider row's events carry, and back: a scheduled sync of synced leagues asks
 // only providers with a row, so a feed with none (the QA mock) syncs no league.
@@ -53,7 +54,7 @@ describe('where a synced event is read at its provider (#2004, #2338)', () => {
 });
 
 describe('the id a sync asks its provider by (#2338)', () => {
-  const scope = { providerSeasonId: '2027', slotCodes: [{ seasonSlotId: 'slot-REG:5', code: 'REG:5' }] };
+  const scope = { providerSeasonId: '2027', slotPlaces: [{ seasonSlotId: 'slot-REG:5', place: reg(5) }] };
 
   it('is the event\'s own id at the provider when it has one, whatever its scope', () => {
     expect(feedEventIdOf({ providerId: 'balldontlie', externalId: '1133' }, scope)).toBe('1133');

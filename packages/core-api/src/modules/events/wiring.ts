@@ -6,6 +6,7 @@
 
 import { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import type { PrismaClient } from '@prisma/client';
+import { RootAdminPeriodEntry } from './root-admin-period-entry';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type { FastifyBaseLogger } from 'fastify';
 import {
@@ -79,7 +80,7 @@ function createSettledSlotCorrections(
   findings: Pick<ProviderSyncFindingService, 'raise'>,
   logger?: FastifyBaseLogger,
 ): SettledSlotCorrections {
-  return new SettledSlotCorrections({ slots: new PrismaSlotStatusRepository(prisma), findings, logger });
+  return new SettledSlotCorrections({ slots: new PrismaSlotStatusRepository(prisma), contests: new PrismaContestRepository(prisma), findings, logger });
 }
 
 /** Stroke-play round results, from the feed and the test-event admin (#2008). */
@@ -154,6 +155,8 @@ export interface SportEventServices {
   strokePlayResults: StrokePlayResultService;
   raceResults: RaceResultService;
   matchResults: MatchResultService;
+  /** A root admin's score at the end of a period, on a test event or as one-off remediation on a synced one (#2476). */
+  periodEntries: RootAdminPeriodEntry;
   sportLeagues: SportLeagueService;
   /** A synced league's event's games from its provider (#1728). */
   providerGames: ProviderGameSlateService;
@@ -165,7 +168,7 @@ export interface SportEventServices {
 
 export function createMatchResultService(
   prisma: PrismaClient,
-  domainEvents: Pick<DomainEvents, 'collect'>,
+  domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>,
   /** The app's event lifecycle, so a result that passes a contest's cutoff puts it live with its email (#1954). */
   contestActivation: Pick<EventLifecycleService, 'activateContestsPastCutoff'>,
   /** Where a result corrected after its slot completed is raised (18.B). */
@@ -190,9 +193,9 @@ export function createMatchResultService(
 export function createGameScoreWriterDeps(
   prisma: PrismaClient,
   providerId: string,
-  domainEvents: Pick<DomainEvents, 'collect'>,
+  domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>,
   contestActivation: Pick<EventLifecycleService, 'activateContestsPastCutoff'>,
-  findings: Pick<ProviderSyncFindingService, 'raise'>,
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'waivedValuesOfSource'>,
   logger?: FastifyBaseLogger,
 ): GameScoreWriterDeps {
   return {
@@ -202,6 +205,8 @@ export function createGameScoreWriterDeps(
     eventParticipants: new PrismaSportEventParticipantRepository(prisma),
     mappings: new PrismaParticipantProviderMappingRepository(prisma),
     results: createMatchResultService(prisma, domainEvents, contestActivation, findings, logger),
+    findings,
+    settledSlots: createSettledSlotCorrections(prisma, findings, logger),
     domainEvents,
     logger,
   };
@@ -251,9 +256,9 @@ export function createSportEventServices(
   logger: FastifyBaseLogger | undefined,
   lifecycle: EventLifecycleService,
   /** What follows each results, field or game write (#1946): the app's one map, built in index.ts. */
-  domainEvents: Pick<DomainEvents, 'collect'>,
+  domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>,
   /** Where an event's bracket seat findings are raised (#2182): the app's one findings service. */
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveLeagueValuesOfProvider'>,
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveLeagueValuesOfProvider' | 'holdGamePeriodsForRootAdmin'>,
   /**
    * The provider leagues a sport league's event sync may name, and which providers run here (ADR
    * 0011, #1997). Pass the app's lookup wherever a sport league is updated; omitted, there are none,
@@ -299,6 +304,7 @@ export function createSportEventServices(
     domainEvents,
     logger,
   });
+  const matchResults = createMatchResultService(prisma, domainEvents, lifecycle, findings, logger);
   return {
     rounds,
     tiers,
@@ -320,7 +326,14 @@ export function createSportEventServices(
     seats,
     strokePlayResults: createStrokePlayResultService(prisma, domainEvents, findings, logger),
     raceResults: createRaceResultService(prisma, domainEvents, findings, logger),
-    matchResults: createMatchResultService(prisma, domainEvents, lifecycle, findings, logger),
+    matchResults,
+    periodEntries: new RootAdminPeriodEntry({
+      sportEvents: events,
+      results: matchResults,
+      games: new PrismaSportEventRoundMatchGameRepository(prisma),
+      findings,
+      logger,
+    }),
     sportLeagues: buildSportLeagueService(prisma, logger, providers),
   };
 }
@@ -357,7 +370,7 @@ export function createEventLifecycleService(
   prisma: PrismaClient,
   options: {
     /** What follows a status change or a moved start (#1946): the app's one map, built in index.ts. */
-    domainEvents: Pick<DomainEvents, 'collect' | 'collectEach'>;
+    domainEvents: Pick<DomainEvents, 'collect' | 'collectEach' | 'collectAll'>;
     logger?: FastifyBaseLogger;
     contestSettlement: FinishedSportEventSettlement;
     /** Where a finished slot's job queues a settle job per contest covering it (18.A). */

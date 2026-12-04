@@ -51,13 +51,12 @@ import type {
   SquadOwnerInvitation,
   User,
 } from '@poolmaster/shared/domain';
+import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from './points-profiles';
 import {
-  CupPointsScale,
   EventEmailDelivery,
   LeaguePlan,
   LeaguePlanChangeReason,
   InvitationStatus,
-  InviteType,
   LeagueIconKey,
   LeagueMembershipStatus,
   LeagueRole,
@@ -196,7 +195,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     findById: async (id) => users.get(id),
     findByIds: async (ids) => users.where((row) => ids.includes(row.id)),
     findByEmail: async (email) => one(users.where((row) => row.email === email)),
-    findActiveRootAdmins: async () => users.where((row) => row.isRootAdmin === true && row.isActive),
+    findActiveRootAdmins: async () => users.where((row) => row.isRootAdmin === true && row.status === 'ACTIVE'),
     findActiveByLeague: async (leagueId) => {
       const userIds = new Set(memberships.where((row) => row.leagueId === leagueId && isActiveMembership(row)).map((row) => row.userId));
       return users.where((row) => userIds.has(row.id));
@@ -212,7 +211,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     findHolderOtherThan: async (identifier, exceptUserId) =>
       one(users.where((row) => row.id !== exceptUserId && (row.email === identifier || row.username === identifier))),
     countActiveRootAdmins: async () =>
-      users.where((row) => row.isRootAdmin === true && row.isActive).length,
+      users.where((row) => row.isRootAdmin === true && row.status === 'ACTIVE').length,
     create: async (row) => users.insert(row),
     // Account edits are outside the league world; no league use case writes a user.
     update: async () => {
@@ -234,11 +233,11 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       );
       return leagues.where((row) => leagueIds.has(row.id) && matchesLeagueSearch(row, filters));
     },
-    // The points table starts STANDARD, the Hall of Lame shown, the plan PREMIUM renewing in six
+    // The points profile starts Standard and the championship counts all contests, the Hall of Lame shown, the plan PREMIUM renewing in six
     // months and no sport league muted, as the database defaults have them.
     create: async (row) => leagues.insert({
-      cupPointsScale: CupPointsScale.STANDARD,
-      cupCustomPoints: [],
+      platformPointsProfileId: STANDARD_PROFILE.id,
+      platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id,
       hallOfLameVisible: true,
       plan: LeaguePlan.PREMIUM,
       planRenewsAt: sixMonthsFromNow(),
@@ -388,23 +387,21 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
   const leagueInvitationRepo: LeagueInvitationRepository = {
     findById: async (id) => leagueInvitations.get(id),
     findOutstandingByLeague: async (leagueId) => leagueInvitations.where((row) =>
-      row.leagueId === leagueId
-      && (row.status === InvitationStatus.PENDING
-        || (row.status === InvitationStatus.EXPIRED && row.inviteType === InviteType.EMAIL))),
+      row.leagueId === leagueId && row.status === InvitationStatus.PENDING),
     findByCode: async (code) => one(leagueInvitations.where((row) => row.inviteCode === code)),
     findPendingByEmails: async (leagueId, emails) => leagueInvitations.where((row) =>
       row.leagueId === leagueId && row.email !== undefined && emails.includes(row.email) && row.status === InvitationStatus.PENDING),
     create: async (row) => leagueInvitations.insert(row),
     createMany: async (rows) => rows.map(({ id, ...row }) => leagueInvitations.insert(row, id)),
     update: async (id, updates) => leagueInvitations.patch(id, updates),
-    recordUse: async (seen, use) => {
+    recordUse: async (seen, acceptance) => {
       const invitation = leagueInvitations.get(seen.id);
       if (!invitation || invitation.status !== InvitationStatus.PENDING) return null;
       const limited = invitation.maxUses > 0;
       if (limited && invitation.currentUses >= invitation.maxUses) return null;
       const currentUses = invitation.currentUses + 1;
       const lastUse = limited && currentUses >= invitation.maxUses;
-      return leagueInvitations.patch(invitation.id, { ...use, currentUses, ...(lastUse ? { status: InvitationStatus.ACCEPTED } : {}) });
+      return leagueInvitations.patch(invitation.id, { ...(acceptance ?? {}), currentUses, ...(lastUse ? { status: InvitationStatus.ACCEPTED } : {}) });
     },
   };
 
@@ -557,7 +554,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
         username: `player${userSequence}`,
         firstName: 'Player',
         lastName: `Number${userSequence}`,
-        isActive: true,
+        status: 'ACTIVE',
         ...overrides,
       });
     },
@@ -569,8 +566,8 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
         isActive: true,
         iconKey: LeagueIconKey.TROPHY,
         cupName: `League ${leagueSequence} Cup`,
-        cupPointsScale: CupPointsScale.STANDARD,
-        cupCustomPoints: [],
+        platformPointsProfileId: STANDARD_PROFILE.id,
+        platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id,
         hallOfLameVisible: true,
         plan: LeaguePlan.PLATINUM,
         planRenewsAt: new Date('2027-04-24T12:00:00.000Z'),

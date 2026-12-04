@@ -158,14 +158,14 @@ describe('SDK Functional: Account Lifecycle', () => {
     });
 
     expect(inactivateResponse.data?.user.id).toBe(user.userId);
-    expect(inactivateResponse.data?.user.isActive).toBe(false);
+    expect(inactivateResponse.data?.user.status).toBe('INACTIVE');
 
     const currentUserResponse = await getUser({
       client: user.client,
       path: { userId: 'me' },
     });
 
-    expect(currentUserResponse.data?.user.isActive).toBe(false);
+    expect(currentUserResponse.data?.user.status).toBe('INACTIVE');
 
     // A9: an inactive account still signs in, because reactivating or deleting it needs a
     // session. The session that inactivated it is kept too.
@@ -177,7 +177,7 @@ describe('SDK Functional: Account Lifecycle', () => {
       },
     });
 
-    expect(loginResponse.data?.user.isActive).toBe(false);
+    expect(loginResponse.data?.user.status).toBe('INACTIVE');
 
     const refreshResponse = await refreshToken({
       client: cookieClient,
@@ -253,7 +253,7 @@ describe('SDK Functional: Account Lifecycle', () => {
       path: { userId: 'me' },
     });
 
-    expect(inactivateResponse.data?.user.isActive).toBe(false);
+    expect(inactivateResponse.data?.user.status).toBe('INACTIVE');
 
     const blockedDeleteResponse = await deleteUser({
       client: user.client,
@@ -273,13 +273,13 @@ describe('SDK Functional: Account Lifecycle', () => {
       path: { userId: 'me' },
     });
 
-    expect(reactivateResponse.data?.user.isActive).toBe(true);
+    expect(reactivateResponse.data?.user.status).toBe('ACTIVE');
 
     const refreshedProfile = await getUser({
       client: user.client,
       path: { userId: 'me' },
     });
 
-    expect(refreshedProfile.data?.user.isActive).toBe(true);
+    expect(refreshedProfile.data?.user.status).toBe('ACTIVE');
   });
 });

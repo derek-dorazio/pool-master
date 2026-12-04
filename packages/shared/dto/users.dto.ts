@@ -17,8 +17,14 @@
  */
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
-import { AuthProvider, ColorScheme, TimeFormat } from '@poolmaster/shared/domain';
+import { AuthProvider, ColorScheme, TimeFormat, UserStatus } from '@poolmaster/shared/domain';
 import { EmailInputSchema, NewPasswordInputSchema } from './common.dto';
+
+export const UserStatusSchema = z.enum(UserStatus).describe(
+  'An account\'s standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back '
+  + 'or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). '
+  + 'A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.',
+);
 
 export const UserDtoSchema = z.object({
   id: z.string().describe('Stable user identifier.'),
@@ -26,9 +32,8 @@ export const UserDtoSchema = z.object({
   username: z.string().describe('Unique login identifier for the account.'),
   firstName: z.string().describe('First name shown in account and member-management surfaces.'),
   lastName: z.string().describe('Last name shown in account and member-management surfaces.'),
-  isActive: z
-    .boolean()
-    .describe('Whether the account is currently active for normal sign-in and product usage.'),
+  status: UserStatusSchema,
+  name: z.string().describe('The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.'),
   isRootAdmin: z.boolean().describe('Whether the user has platform-level root-admin access.'),
   authProvider: z
     .enum([AuthProvider.EMAIL, AuthProvider.GOOGLE, AuthProvider.APPLE])
@@ -143,6 +148,11 @@ export const SetUserRootAdminRequestSchema = z.object({
 }).describe('Root-admin role-change payload.');
 export type SetUserRootAdminRequest = z.infer<typeof SetUserRootAdminRequestSchema>;
 
+const SetUserStatusRequestSchema = z.object({
+  status: UserStatusSchema.describe('The status the account should have after the change. Root admin only.'),
+}).describe('Root-admin status-change payload.');
+export type SetUserStatusRequest = z.infer<typeof SetUserStatusRequestSchema>;
+
 export const RevokeUserSessionsResponseSchema = z.object({
   revokedCount: z.number().int().describe('How many live sessions were revoked.'),
 }).describe('Session-revocation response.');
@@ -158,4 +168,6 @@ registerSchema('UserPasswordChangeRequest', UserPasswordChangeRequestSchema);
 registerSchema('UserResetPasswordResponse', UserResetPasswordResponseSchema);
 registerSchema('UserDeleteRequest', UserDeleteRequestSchema);
 registerSchema('SetUserRootAdminRequest', SetUserRootAdminRequestSchema);
+registerSchema('SetUserStatusRequest', SetUserStatusRequestSchema);
+registerSchema('UserStatus', UserStatusSchema);
 registerSchema('RevokeUserSessionsResponse', RevokeUserSessionsResponseSchema);

@@ -10,10 +10,11 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { PrismaSlotProviderMatchType, type Prisma, type PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import { readSeatSeeds, seededBySeat } from './seat-seeds';
 import { PLAY_IN_LINK_SELECT, toPlayInLink } from './prisma-bracket-seat-repository';
 import { FIELD_ROWS } from './field-rows';
+import { dateWindowOfMappings, FEED_SCOPE_MATCH_TYPES, placeOfMappingRow, seasonTypesOfMappings, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import type {
   PriceAssignment,
   SportEventCreate,
@@ -370,7 +371,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
     const code = providerCodeOfSourceId(providerId);
     if (code === undefined) return null;
     // The event's league's selected provider mapping, when it is this provider's (#2338): the
-    // event's Season's id there and its slots' codes, never an id held on the event.
+    // event's Season's id there and its slots' places, never an id held on the event.
     const event = await this.prisma.sportEvent.findFirst({
       // Only an event whose league this provider syncs has a feed scope at it.
       where: { id: sportEventId, sportLeagueSeason: { sportLeague: { selectedProviderMapping: { is: { providerLeague: { provider: { code } } } } } } },
@@ -381,9 +382,15 @@ export class PrismaSportEventRepository implements SportEventRepository {
           providerLeague: { select: { code: true } },
           seasonMappings: { where: { season: { sportEvents: { some: { id: sportEventId } } } }, select: { providerSeasonId: true } },
           slotMappings: {
-            where: { matchType: PrismaSlotProviderMatchType.PROVIDER_CODE, slot: { seasonSlots: { some: { eventSlot: { sportEventId } } } } },
-            select: { providerValue: true, slot: { select: { seasonSlots: { where: { eventSlot: { sportEventId } }, select: { id: true } } } } },
-            orderBy: { providerValue: 'asc' },
+            // Every place the league's mapping names: the event's slots' give its places, and all of
+            // them the season types the league's games are asked for by (#2442). Its date window
+            // mappings give the event's slots' windows (#2155).
+            where: { matchType: { in: [...FEED_SCOPE_MATCH_TYPES] } },
+            select: {
+              ...SLOT_PROVIDER_PLACE_SELECT,
+              slot: { select: { seasonSlots: { where: { eventSlot: { sportEventId } }, select: { id: true, windowStartsAt: true, windowEndsAt: true } } } },
+            },
+            orderBy: { id: 'asc' },
           },
         } } } } } },
       },
@@ -397,8 +404,13 @@ export class PrismaSportEventRepository implements SportEventRepository {
       // A Season has one provider id per league mapping (the mappings' season and provider key).
       providerSeasonId: league.seasonMappings.at(0)?.providerSeasonId ?? null,
       eventGrouping: competition.eventGrouping,
-      // Each code with the event's Season slot of the definition it names (#2341).
-      slotCodes: league.slotMappings.flatMap(({ providerValue, slot }) => (providerValue === null ? [] : slot.seasonSlots.map((seasonSlot) => ({ seasonSlotId: seasonSlot.id, code: providerValue })))),
+      // Each place with the event's Season slot of the definition it names (#2341).
+      slotPlaces: league.slotMappings.flatMap((mapping) => {
+        const place = placeOfMappingRow(mapping);
+        return place === null ? [] : mapping.slot.seasonSlots.map((seasonSlot) => ({ seasonSlotId: seasonSlot.id, place }));
+      }),
+      seasonTypes: seasonTypesOfMappings(league.slotMappings),
+      dateWindow: dateWindowOfMappings(league.slotMappings),
     };
   }
 

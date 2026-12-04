@@ -31,6 +31,7 @@ const finding: ProviderSyncFinding = {
   sportEvent: null,
   provider: null,
   providerValue: null,
+  providerSeasonPlace: null,
   providerValueName: null,
   syncKind: null,
   participant: null,

@@ -32,7 +32,7 @@ async function upsertUser(entry) {
       lastName,
       passwordHash,
       isRootAdmin,
-      isActive: true,
+      status: 'ACTIVE',
     },
     create: {
       email,
@@ -42,12 +42,12 @@ async function upsertUser(entry) {
       passwordHash,
       authProvider: UserAuthProvider.EMAIL,
       isRootAdmin,
-      isActive: true,
+      status: 'ACTIVE',
     },
-    select: { id: true, email: true, username: true, isRootAdmin: true, isActive: true },
+    select: { id: true, email: true, username: true, isRootAdmin: true, status: true },
   });
 
-  console.log(`Upserted ${user.email} (username=${user.username}, isRootAdmin=${user.isRootAdmin}, isActive=${user.isActive})`);
+  console.log(`Upserted ${user.email} (username=${user.username}, isRootAdmin=${user.isRootAdmin}, status=${user.status})`);
 }
 
 async function main() {

@@ -11,6 +11,7 @@ import { toAuthResponse } from '../../mappers/auth.mapper';
 import { createSessionCookieHeaders } from '../../core/session-cookies';
 import { sendError } from '../../core/error-handler';
 import { requireAuthUser } from '../../plugins/auth-guard';
+import { requireSquadActor } from '../leagues/permissions';
 
 /** The squad owner invitation route handlers; each calls `SquadOwnerInvitationService`. */
 export function createSquadOwnerInvitationHandlers(
@@ -37,12 +38,7 @@ export function createSquadOwnerInvitationHandlers(
     reply: FastifyReply,
   ): Promise<void> {
     try {
-      const userId = requireAuthUser(request).userId;
-      const invitations = await service.listInvitationsForViewer(
-        request.params.id,
-        userId,
-        request.authUser?.isRootAdmin === true,
-      );
+      const invitations = await service.listInvitationsForViewer(request.params.id, requireSquadActor(request));
       return reply.send({ invitations });
     } catch (error) {
       return handleOwnerInvitationError(reply, error);
@@ -57,12 +53,10 @@ export function createSquadOwnerInvitationHandlers(
     reply: FastifyReply,
   ): Promise<void> {
     try {
-      const userId = requireAuthUser(request).userId;
       const invitation = await service.inviteOwner({
         leagueId: request.params.id,
         squadId: request.params.squadId,
-        actorUserId: userId,
-        actorIsRootAdmin: request.authUser?.isRootAdmin === true,
+        actor: requireSquadActor(request),
         email: request.body.email,
       });
       return reply.code(201).send({ invitation });
@@ -79,13 +73,11 @@ export function createSquadOwnerInvitationHandlers(
     reply: FastifyReply,
   ): Promise<void> {
     try {
-      const actorUserId = requireAuthUser(request).userId;
       const invitation = await service.replaceOwner({
         leagueId: request.params.id,
         squadId: request.params.squadId,
         targetUserId: request.params.userId,
-        actorUserId,
-        actorIsRootAdmin: request.authUser?.isRootAdmin === true,
+        actor: requireSquadActor(request),
         email: request.body.email,
       });
       return reply.code(201).send({ invitation });
@@ -99,13 +91,9 @@ export function createSquadOwnerInvitationHandlers(
     reply: FastifyReply,
   ): Promise<void> {
     try {
-      const actorUserId = requireAuthUser(request).userId;
-      const invitation = await service.revokeInvitation(
-        request.params.id,
-        request.params.invitationId,
-        actorUserId,
-        request.authUser?.isRootAdmin === true,
-      );
+      // The gate admitted the actor to the invitation's team; the service needs no more of them.
+      requireSquadActor(request);
+      const invitation = await service.revokeInvitation(request.params.id, request.params.invitationId);
       return reply.send({ invitation });
     } catch (error) {
       return handleOwnerInvitationError(reply, error);

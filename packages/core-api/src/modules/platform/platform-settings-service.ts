@@ -10,7 +10,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { PlatformRuntimeConfigRepository, UserRepository } from '@poolmaster/shared/db';
 import type { PlatformRuntimeConfigChange } from '@poolmaster/shared/domain';
 import { SETTINGS_HISTORY_LIMIT } from '@poolmaster/shared/dto/settings.dto';
-import { formatUserFullName } from '../../core/user-name';
+import { formatPersonName } from '@poolmaster/shared/domain';
 import type { AppSettingsService, SettingsState } from './app-settings-service';
 import type { SettingsGroup } from './settings-group';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
@@ -158,7 +158,7 @@ export class PlatformSettingsService {
   private async actors(ids: ReadonlyArray<string | null>): Promise<Map<string, SettingsActorView>> {
     const distinct = [...new Set(ids.filter((id): id is string => id !== null))];
     const users = distinct.length === 0 ? [] : await this.deps.users.findByIds(distinct);
-    return new Map(users.map((user) => [user.id, { id: user.id, name: formatUserFullName(user.firstName, user.lastName) }]));
+    return new Map(users.map((user) => [user.id, { id: user.id, name: formatPersonName(user) }]));
   }
 }
 

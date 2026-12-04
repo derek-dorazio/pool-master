@@ -7,7 +7,6 @@
 import {
   ContestStatus,
   CupContestCount,
-  CupWeight,
   ContestType,
   TeamIconKey,
   type Squad,
@@ -16,6 +15,7 @@ import { ChampionshipService } from '../../../packages/core-api/src/modules/cham
 import { CupService } from '../../../packages/core-api/src/modules/cups/service';
 import { HistoryService } from '../../../packages/core-api/src/modules/history/service';
 import { InMemoryChampionship } from '../../support/in-memory-championship';
+import { InMemoryChampionshipProfiles } from '../../support/points-profiles';
 import { InMemoryCups } from '../../support/in-memory-cups';
 import { fakeLeagueRepo, fakeSportLeagueRepo, fakeSquadRepo } from '../../support/repo-fakes';
 
@@ -57,7 +57,7 @@ function counted<T extends object>(repository: T, reads: { count: number }): T {
  * A league with a season per year from 2026 back: a cup per sports league each season with two
  * contests settled in it, both won by the Eagles and Birdies tied, the PGA Tour cup crowned
  * in every year that is over. The Albatross, since inactive, placed only in the oldest of those
- * seasons, and the season before it has a single PGA Tour contest that is NOT_COUNTED.
+ * seasons, and the season before it has a single PGA Tour contest that went final with nobody placed.
  */
 async function leagueWithSeasons(seasonCount: number) {
   const cups = new InMemoryCups();
@@ -75,12 +75,16 @@ async function leagueWithSeasons(seasonCount: number) {
   const cupService = new CupService({
     cups: counted(cups, reads),
     leagues: counted(cups.leagues, reads),
+    pointsProfiles: counted(cups.pointsProfiles, reads),
     liveContests: { livePositionsOfMany: () => Promise.resolve(new Map()) },
     squads: counted(squads, reads),
     sportLeagues: counted(sportLeagues, reads),
     now: () => NOW,
   });
-  const championship = new ChampionshipService({ finishes: counted(finishes, reads), leagues: counted(cups.leagues, reads), squads: counted(squads, reads), closedYears: counted(finishes, reads) });
+  const championship = new ChampionshipService({ finishes: counted(finishes, reads), leagues: counted(cups.leagues, reads), squads: counted(squads, reads), closedYears: counted(finishes, reads),
+    pointsProfiles: counted(cups.pointsProfiles, reads),
+    championshipProfiles: counted(new InMemoryChampionshipProfiles(), reads),
+  });
   const history = new HistoryService({
     finishes: counted(finishes, reads),
     squads: counted(squads, reads),
@@ -110,7 +114,6 @@ async function leagueWithSeasons(seasonCount: number) {
           name: `Contest ${id}`,
           status: ContestStatus.COMPLETED,
           contestType: ContestType.TIERED,
-          cupWeight: CupWeight.NORMAL,
           firstEventStartsAt: new Date(completedAt.getTime() - 86_400_000),
           completedAt,
         });
@@ -118,7 +121,7 @@ async function leagueWithSeasons(seasonCount: number) {
         cups.rankedEntries.push(...ranked.map((entry) => ({ ...entry, contestId: id })));
         cups.settle(id, completedAt);
         finishes.contestSettledAt.set(id, completedAt);
-        await championship.recordContestFinishes({ id, leagueId: LEAGUE, cupWeight: CupWeight.NORMAL, championshipYear: seasonYear, status: ContestStatus.ACTIVE, contestType: ContestType.TIERED }, ranked);
+        await championship.recordContestFinishes({ id, leagueId: LEAGUE, championshipYear: seasonYear, status: ContestStatus.ACTIVE, contestType: ContestType.TIERED }, ranked);
       }
     }
     const pgaCup = cups.cups.find((cup) => cup.seasonYear === seasonYear && cup.sportLeagueId === 'pga');
@@ -137,14 +140,12 @@ async function leagueWithSeasons(seasonCount: number) {
     name: 'Just for fun',
     status: ContestStatus.COMPLETED,
     contestType: ContestType.TIERED,
-    cupWeight: CupWeight.NOT_COUNTED,
     firstEventStartsAt: new Date(quietAt.getTime() - 86_400_000),
     completedAt: quietAt,
   });
-  cups.rankedEntries.push({ contestId: `fun-${String(quietYear)}`, squadId: 'bogeys', position: 1 });
   cups.settle(`fun-${String(quietYear)}`, quietAt);
   finishes.contestSettledAt.set(`fun-${String(quietYear)}`, quietAt);
-  await championship.recordContestFinishes({ id: `fun-${String(quietYear)}`, leagueId: LEAGUE, cupWeight: CupWeight.NOT_COUNTED, championshipYear: quietYear, status: ContestStatus.ACTIVE, contestType: ContestType.TIERED }, [{ squadId: 'bogeys', position: 1 }]);
+  await championship.recordContestFinishes({ id: `fun-${String(quietYear)}`, leagueId: LEAGUE, championshipYear: quietYear, status: ContestStatus.ACTIVE, contestType: ContestType.TIERED }, []);
   reads.count = 0;
   return { history, championship, cupService, reads };
 }
@@ -200,7 +201,7 @@ describe('History reads (#1166)', () => {
       [2024, 3, ['Birdies', 'Eagles']],
       [2023, 1, []],
     ]);
-    expect(summary.years.at(-1)?.cups[0]?.view.contests.map((row) => row.count)).toEqual([CupContestCount.NOT_COUNTED]);
+    expect(summary.years.at(-1)?.cups[0]?.view.contests.map((row) => row.count)).toEqual([CupContestCount.NO_RESULT]);
   });
 
   it('shows every year of a squad\'s history, tied, active or since gone, with the same championship and cup rows as that year\'s Championship tab and Cups page', async () => {
