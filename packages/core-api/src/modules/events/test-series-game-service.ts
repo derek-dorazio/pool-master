@@ -60,10 +60,14 @@ export class TestSeriesGameService {
     const created = stored === undefined && before !== undefined
       ? [{ id: gameId, sportEventId, sportEventRoundMatchId: match.id, sportEventSlotId: before.sportEventSlotId, gameNumber, isNeutralSite: before.isNeutralSite, scheduledDate }]
       : [];
+    // A Game is decided when it first completes, or when a completed Game's scores change, as a
+    // fed one is: sending the same final again (a loader re-run) settles nothing twice.
+    const storedScore = (sideNumber: number) => stored?.sideResults.find((side) => side.sideNumber === sideNumber)?.score ?? null;
+    const decides = completed && (stored?.status !== MatchStatus.COMPLETED || body.sides.some((side) => side.score !== storedScore(side.sideNumber)));
     const decidedAt = this.deps.now?.() ?? new Date();
     const followUps = combineJobsForWrite(...await Promise.all([
       ...(created.length > 0 ? [this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_GAMES_CHANGED, sportEventId })] : []),
-      ...(completed
+      ...(decides
         ? [
           this.deps.domainEvents.collect({ type: DomainEventType.GAME_DECIDED, sportEventId, sportEventRoundMatchId: match.id, decidedAt }),
           this.deps.domainEvents.collect({ type: DomainEventType.MATCH_GAME_DECIDED, sportEventId, sportEventRoundMatchGameId: gameId, decidedAt }),

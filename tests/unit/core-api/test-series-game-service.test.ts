@@ -86,6 +86,20 @@ describe('TestSeriesGameService.write', () => {
     expect(collected).toEqual([]);
   });
 
+  it('collects no Game decided events when a completed Game is sent again unchanged, and collects them when its scores change', async () => {
+    const match = seriesMatch();
+    const [gameOne] = match.games;
+    const final = { scheduledAt: GAME_ONE_AT.toISOString(), status: MatchStatus.COMPLETED, completedAt: '2026-05-22T02:30:00.000Z', sides: gameTwo.sides };
+    const completedGame = { ...gameOne, status: MatchStatus.COMPLETED, sideResults: gameOne.sideResults.map((side) => ({ ...side, score: side.sideNumber === 1 ? 2 : 3 })) };
+    const decided = harness({ ...match, games: [completedGame] });
+
+    await decided.write(1, final);
+    await decided.write(1, { ...final, sides: [{ ...gameTwo.sides[0], score: 4 }, gameTwo.sides[1]] });
+
+    expect(decided.writes).toHaveLength(2);
+    expect(decided.collected.map((event) => event.type)).toEqual([DomainEventType.GAME_DECIDED, DomainEventType.MATCH_GAME_DECIDED]);
+  });
+
   it('refuses a match the event lacks with 404, and with 422 a single game, a Game past the series, a Game out of turn, a status and completion time that disagree, sides not the match\'s and a new time for a Game already made, writing nothing', async () => {
     const { write, writes } = harness(seriesMatch());
     const single = harness(seriesMatch(1));
