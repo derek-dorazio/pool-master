@@ -11,7 +11,7 @@ import { LandingSection } from '@/features/event-pages/components/landing-sectio
 import { StartButton } from '@/features/event-pages/components/start-button';
 import type { StartRequest } from '@/features/event-pages/start-path';
 import { useEventPagesQuery } from '@/features/event-pages/use-event-pages-query';
-import { Chip, Eyebrow, formatDateDisplay, Heading, LinkButton, NumberedSteps, StickyActionBar, Text, Tile, useDisplayPreferences } from '@/features/shared/ui';
+import { Chip, Eyebrow, FaqList, formatDateDisplay, Heading, LinkButton, NumberedSteps, StickyActionBar, Text, Tile, useDisplayPreferences } from '@/features/shared/ui';
 import { CLUTCH_CARD_COPY as COPY } from './clutch-card-copy';
 import { clutchCardTypes } from './clutch-card-types';
 
@@ -136,14 +136,7 @@ export function ClutchCardPage() {
       </LandingSection>
 
       <LandingSection eyebrow={COPY.faq.eyebrow} testId="clutch-card-faq" title={COPY.faq.title}>
-        <dl className="space-y-4">
-          {COPY.faq.items.map((item) => (
-            <div key={item.question}>
-              <dt className="font-semibold text-foreground">{item.question}</dt>
-              <dd className="text-sm text-muted-foreground">{item.answer}</dd>
-            </div>
-          ))}
-        </dl>
+        <FaqList items={COPY.faq.items} testId="clutch-card-faq-item" />
       </LandingSection>
 
       <Tile className="space-y-3 text-center" padding="lg">
