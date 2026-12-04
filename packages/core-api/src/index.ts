@@ -50,6 +50,8 @@ import { PrismaContestResettleRepository } from './adapters/prisma-contest-reset
 import { SlotResettleService } from './modules/events/slot-resettle-service';
 import { ChampionshipYearCloseService } from './modules/championship/year-close-service';
 import { CupCrowningService } from './modules/cups/cup-crowning-service';
+import { ProviderRemapService } from './modules/ingestion/remap/provider-remap-service';
+import { PrismaProviderRemapRepository } from './adapters/prisma-provider-remap-repository';
 import { createCupService } from './modules/cups/wiring';
 import { PrismaLeagueChampionshipYearRepository } from './adapters/prisma-league-championship-year-repository';
 import { sportsModule } from './modules/sports/routes';
@@ -567,6 +569,15 @@ export function buildApp(options: BuildAppOptions = {}) {
     boxScores: gameBoxScoreSync,
     jobs: backgroundJobs,
   });
+  // A provider switch's re-map (#2032), queued by a root admin before the switch.
+  const providerRemap = new ProviderRemapService({
+    remap: new PrismaProviderRemapRepository(prisma),
+    sportLeagues: new PrismaSportLeagueRepository(prisma),
+    schedule: seasonSchedule,
+    findings: syncFindings,
+    jobs: backgroundJobs,
+    logger: app.log,
+  });
   const backgroundJobRunner = new BackgroundJobRunner({
     jobs: backgroundJobRepository,
     handlers: {
@@ -601,6 +612,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeJobYear(payload),
       CROWN_DUE_CUPS: (payload) => cupCrowning.crownDueCups(payload),
       FLAG_CROWNED_CUP_CORRECTION: (payload) => cupCrowning.flagCrownedCupCorrection(payload),
+      REMAP_PROVIDER: (payload) => providerRemap.run(payload),
       CLOSE_SEASON_CHAMPIONSHIP_YEARS: (payload) => championshipYears.closeSeasonYears(payload.sportLeagueSeasonId),
       REOPEN_EVENT_CONTESTS: (payload) => eventLifecycleService.reopenEventContests(payload),
       SCORE_GAME_PLAYERS: async (payload) => {
@@ -696,6 +708,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     ingestionService,
     providerRegistry: registry,
     leagueEventsSync,
+    providerRemap,
     activity,
     providerSettings: new ProviderSettingsService({ repository: providerSettingsRepository, store: providerSettings, webhooks: providerWebhooks, logger: app.log }),
   });

@@ -18,6 +18,8 @@ import { displayString, profileWords } from '@poolmaster/shared/display-strings'
 import { extractErrorMessage, hasErrorCode } from '@/lib/errors';
 import { ratingProfileWords } from './rating-profile-format';
 import { scoringProfileWords } from './scoring-profile-format';
+import { ProviderSwitchRefusedNotice } from './sport-league-provider-switch';
+import { useProviderRemapAction } from './use-provider-remap-action';
 import { usePlatformPricingProfilesQuery, usePlatformRatingProfilesQuery, usePlatformScoringProfilesQuery, usePlatformTierProfilesQuery } from './use-profiles';
 import { useProvidersQuery } from './use-providers-query';
 import { useSportLeagueQuery } from './use-sport-league-overviews';
@@ -66,7 +68,7 @@ function autoReleaseText(days: number | null): string {
  * A sport league's settings (the ⚙ beside its name on the Sports page, and on its own page): what
  * each is now, then Edit for a form of all of them with one Save (rules/ux-rules.md §12 item 14).
  * Only changed values are sent, so a league whose provider was unregistered can still be turned
- * off.
+ * off. A synced league also offers Run re-mapping, the step before switching its provider (#2032).
  */
 export function SportLeagueSettingsDialog({ onClose, sportLeagueId }: { onClose: () => void; sportLeagueId: string }) {
   const sportLeagueQuery = useSportLeagueQuery(sportLeagueId);
@@ -175,6 +177,10 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
   // The league's two profiles must start with the same source (#2160): the refusal shows under the
   // pricing profile, the second of the pair, rather than above the form.
   const profilesDisagree = hasErrorCode(updateMutation.error, 'PROFILE_FIRST_SOURCES_DIFFER');
+  // A provider switch waits on the league's open errors (#2032): the refusal shows under Provider,
+  // with how many there are and where.
+  const switchRefused = hasErrorCode(updateMutation.error, 'PROVIDER_SWITCH_NOT_READY');
+  const remapAction = useProviderRemapAction({ providerLeagues, sportLeague });
 
   const cancelEdit = () => {
     form.reset(current);
@@ -184,8 +190,9 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
 
   return (
     <DetailEditModal
+      {...(remapAction !== null && { actions: [remapAction] })}
       canSave={form.formState.isValid && form.formState.isDirty}
-      error={profilesDisagree ? null : updateMutation.error}
+      error={profilesDisagree || switchRefused ? null : updateMutation.error}
       errorFallback="We could not save these settings."
       facts={facts}
       isPending={updateMutation.isPending}
@@ -219,6 +226,7 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
             ))}
           </Select>
         </FormField>
+        {switchRefused ? <ProviderSwitchRefusedNotice sportLeagueId={sportLeague.id} /> : null}
         <FormField error={form.formState.errors.autoReleaseDays?.message} label="Auto release, days before start">
           <Input
             data-testid="root-admin-sport-league-settings-auto-release-input"
