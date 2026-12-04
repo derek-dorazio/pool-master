@@ -99,7 +99,9 @@ scores name: each with a `key`, `name`, `countryCode`, `feedIds` as above, and `
 league's team (one of its `players`) they played for in the file's games. An event's `boxScores`
 give each decided Game's lines by `roundNumber`, `matchNumber` and `gameNumber`: one line per
 player with a stat, naming the roster player's key and each stat by its `SportStat` code
-(`{ "PASSING_YARDS": 295 }`; below zero where a stat can be, such as rushing yards). The run makes
+(`{ "PASSING_YARDS": 295 }`; below zero where a stat can be, such as rushing yards). Only a
+player with a stat the league's composite counts carries a line, so a missing line does not mean
+the player did not play: a test of ratings or appearances reads no Game for them. The run makes
 each roster player an individual participant of the league, found or bound by feed id as above, so
 the roster sync puts the player on the current Season's roster. Once a Game's result is in, its
 box score goes in through the test box score route (`PUT /api/v1/events/{eventId}/games/{gameId}/box-score`),
@@ -436,7 +438,10 @@ sport leagues the migrations create:
 
 - `hockey-2026-nhl-playoffs-test.json`: the Stanley Cup playoffs, 16 teams in four rounds of
   series, seeded 1 to 3 in each division with both wild cards 4. The Carolina Hurricanes beat
-  the Vegas Golden Knights 4-2 in the Stanley Cup Final.
+  the Vegas Golden Knights 4-2 in the Stanley Cup Final. The conference finals and the Final
+  carry every Game as their `games` (puck drop, home side, score) and each Game's box score:
+  every skater's goals, assists and shots on goal, from the NHL's box scores (27.2b, #2031). Its
+  16 teams and the 81 box score skaters carry their BALLDONTLIE ids.
 - `hockey-2026-pwhl-playoffs-test.json`: the Walter Cup playoffs, four teams in best-of-five
   semifinals and a final. The Montreal Victoire beat the Ottawa Charge 3-1.
 - `hockey-2026-ncaa-tournaments-test.json`: the NCAA Division I men's tournament, 16 teams in
@@ -476,8 +481,11 @@ nine soccer bracket leagues the migrations create:
   from the knockout play-offs: 24 teams seeded by league phase place, the top eight waiting in
   the Round of 16. Each two-legged tie is one match scored on aggregate, kicking off at the
   first leg. Paris Saint-Germain beat Arsenal 4-3 on penalties after a 1-1 final.
-  The final carries a box score (#2031): each player's goals, assists and shots on target, from
-  UEFA's match statistics. Its 24 teams and the final's five box score players carry their
+  The final carries a box score (#2031): each player's goals and shots on target, from UEFA's
+  match statistics, which credit no assist in the final (ESPN gives Leandro Trossard one for Kai
+  Havertz's goal; UEFA's record is kept), so no line carries `ASSISTS`. Each semifinal carries
+  both legs as its `games`, and a box score for each leg (27.2b). Its 24 teams and the box score
+  players carry their
   BALLDONTLIE ids.
 - `soccer-2025-mls-cup-playoffs-test.json`: the 2025 MLS Cup playoffs, nine seeds a conference,
   from the wild card round. Each round one best-of-three series is one match scored in games
