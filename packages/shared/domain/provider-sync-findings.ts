@@ -104,7 +104,7 @@ export interface ProviderSyncFinding {
 export interface ProviderSyncFindingCup {
   id: string;
   leagueName: string;
-  seasonYear: number;
+  championshipYear: number;
   nameKind: CupName;
   properName: string | null;
 }

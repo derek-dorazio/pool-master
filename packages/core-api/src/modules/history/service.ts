@@ -215,7 +215,7 @@ export class HistoryService {
       this.deps.cups.listLeagueSeasons(leagueId),
       this.deps.closedYears.findClosedYears(leagueId),
     ]);
-    const cupsBySeason = new Map(seasons.map((season) => [season.seasonYear, season.cups]));
+    const cupsBySeason = new Map(seasons.map((season) => [season.championshipYear, season.cups]));
     const championsByYear = new Map(championshipYears.map((row) => [row.year, row.leaders]));
     const closed = new Set(closedYears.map((row) => row.championshipYear));
 
@@ -333,8 +333,8 @@ export class HistoryService {
     const squad = await this.requireLeagueSquad(leagueId, squadId, 'history.squadHistory.squadNotFound');
     const [seasons, places] = await Promise.all([this.deps.cups.listLeagueSeasons(leagueId), this.deps.finishes.findSquadPlaces(leagueId, squadId)]);
     // Every year read at once, each as its own Championship tab and Cups page read it.
-    const championships = await this.deps.championship.getAllYears(leagueId, seasons.map((season) => season.seasonYear));
-    const cupsBySeason = new Map(seasons.map((season) => [season.seasonYear, season.cups]));
+    const championships = await this.deps.championship.getAllYears(leagueId, seasons.map((season) => season.championshipYear));
+    const cupsBySeason = new Map(seasons.map((season) => [season.championshipYear, season.cups]));
     const years = championships.map((championship) => squadYearFrom(squad, championship.year, championship, cupsBySeason.get(championship.year) ?? []));
     const trophies = years.flatMap(squadYearTrophies);
     this.deps.logger?.debug({ action: 'history.squadHistory', data: { leagueId, squadId, yearCount: years.length, trophyCount: trophies.length } }, 'Read a squad\'s history');

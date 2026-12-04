@@ -27042,13 +27042,13 @@ export interface components {
         };
         /** @description Which season's cups to list. */
         ListCupsQuery: {
-            /** @description The season whose cups to list, such as 2026. */
-            seasonYear: number;
+            /** @description The championship year whose cups to list, such as 2026: the year a season's title is won, which for a season spanning two years is the later one. */
+            championshipYear: number;
         };
-        /** @description The seasons in which a league has cups. */
+        /** @description The championship years in which a league has cups. */
         CupSeasonListResponse: {
-            /** @description Seasons with a cup to show, newest first; empty before the league has a contest. */
-            seasonYears: number[];
+            /** @description Championship years with a cup to show, newest first; empty before the league has a contest. */
+            championshipYears: number[];
         };
         /** @description One squad's place in a cup. Every active squad has a row, at 0 points until it places; a crowned cup's rows are frozen at crowning. */
         CupStandingRowDto: {
@@ -27133,7 +27133,7 @@ export interface components {
             id: string;
             /** Format: uuid */
             leagueId: string;
-            seasonYear: number;
+            championshipYear: number;
             /** Format: uuid */
             sportLeagueId: string;
             /** @description The sports league, such as "PGA TOUR". */
@@ -27255,7 +27255,7 @@ export interface components {
                 id: string;
                 /** Format: uuid */
                 leagueId: string;
-                seasonYear: number;
+                championshipYear: number;
                 /** Format: uuid */
                 sportLeagueId: string;
                 /** @description The sports league, such as "PGA TOUR". */
@@ -27378,7 +27378,7 @@ export interface components {
                 id: string;
                 /** Format: uuid */
                 leagueId: string;
-                seasonYear: number;
+                championshipYear: number;
                 /** Format: uuid */
                 sportLeagueId: string;
                 /** @description The sports league, such as "PGA TOUR". */
@@ -31843,7 +31843,7 @@ export interface components {
                 /** @description The name of the league whose cup it is. */
                 leagueName: string;
                 /** @description The championship year of the cup's Season. */
-                seasonYear: number;
+                championshipYear: number;
                 /**
                  * @description Which name the cup goes by, as the cup screens word it.
                  * @enum {string}
@@ -32016,7 +32016,7 @@ export interface components {
                     /** @description The name of the league whose cup it is. */
                     leagueName: string;
                     /** @description The championship year of the cup's Season. */
-                    seasonYear: number;
+                    championshipYear: number;
                     /**
                      * @description Which name the cup goes by, as the cup screens word it.
                      * @enum {string}
@@ -32144,7 +32144,7 @@ export interface components {
                     /** @description The name of the league whose cup it is. */
                     leagueName: string;
                     /** @description The championship year of the cup's Season. */
-                    seasonYear: number;
+                    championshipYear: number;
                     /**
                      * @description Which name the cup goes by, as the cup screens word it.
                      * @enum {string}
@@ -37966,8 +37966,8 @@ export interface operations {
     listCups: {
         parameters: {
             query: {
-                /** @description The season whose cups to list, such as 2026. */
-                seasonYear: number;
+                /** @description The championship year whose cups to list, such as 2026: the year a season's title is won, which for a season spanning two years is the later one. */
+                championshipYear: number;
             };
             header?: never;
             path: {
@@ -38026,7 +38026,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The seasons in which a league has cups. */
+            /** @description The championship years in which a league has cups. */
             200: {
                 headers: {
                     [name: string]: unknown;

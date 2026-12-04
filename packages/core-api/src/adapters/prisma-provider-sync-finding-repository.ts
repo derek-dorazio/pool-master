@@ -302,7 +302,7 @@ function toFinding(row: FindingRow): ProviderSyncFinding {
     cup: row.cup === null ? null : {
       id: row.cup.id,
       leagueName: row.cup.league.name,
-      seasonYear: row.cup.sportLeagueSeason.championshipYear,
+      championshipYear: row.cup.sportLeagueSeason.championshipYear,
       nameKind: row.cup.cupDefinition.nameKind,
       properName: row.cup.cupDefinition.properName,
     },

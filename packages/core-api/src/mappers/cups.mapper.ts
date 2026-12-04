@@ -4,7 +4,7 @@ import type { CupProjectionView, CupSquadPointsView, CupStandingView, CupView } 
 
 /** The cup's full name in the source language: its Season, its sports league and its definition's name, "2026 PGA TOUR Season Cup". */
 export function cupName({ cup, definition, sportLeagueName }: Pick<CupView, 'cup' | 'definition' | 'sportLeagueName'>): string {
-  return `${String(cup.seasonYear)} ${sportLeagueName} ${cupWords(definition).name}`;
+  return `${String(cup.championshipYear)} ${sportLeagueName} ${cupWords(definition).name}`;
 }
 
 export function toCupStandingRowDto(row: CupStandingView): CupStandingRowDto {
@@ -30,7 +30,7 @@ export function toCupDto(view: CupView): CupDto {
   return {
     id: view.cup.id,
     leagueId: view.cup.leagueId,
-    seasonYear: view.cup.seasonYear,
+    championshipYear: view.cup.championshipYear,
     sportLeagueId: view.cup.sportLeagueId,
     sportLeagueName: view.sportLeagueName,
     cupDefinitionId: view.cup.cupDefinitionId,

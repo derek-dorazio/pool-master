@@ -45,7 +45,7 @@ type CupLeague = Awaited<ReturnType<typeof seedLeagueWithTeams>>;
 interface LiveContest {
   contestId: string;
   sportLeagueId: string;
-  seasonYear: number;
+  championshipYear: number;
 }
 
 /** Seeds one live contest in the league, its first team ahead of its second. */
@@ -56,15 +56,15 @@ async function seedLiveCup(contests: number, seedContest: LiveContestSeed) {
   const seeded = await seedLeagueWithTeams(2);
   const live: LiveContest[] = [];
   for (let index = 0; index < contests; index += 1) live.push(await seedContest(seeded, index));
-  const { sportLeagueId, seasonYear } = expectDefined(live[0]);
-  const cup = await getPrisma().cup.create({ data: { leagueId: seeded.league.id, sportLeagueId, sportLeagueSeasonId: await fixtureSeasonId(getPrisma(), sportLeagueId, seasonYear), cupDefinitionId: await ensureSeasonCupDefinition(sportLeagueId) } });
+  const { sportLeagueId, championshipYear } = expectDefined(live[0]);
+  const cup = await getPrisma().cup.create({ data: { leagueId: seeded.league.id, sportLeagueId, sportLeagueSeasonId: await fixtureSeasonId(getPrisma(), sportLeagueId, championshipYear), cupDefinitionId: await ensureSeasonCupDefinition(sportLeagueId) } });
   return { ...seeded, cup };
 }
 
 /** The season and sports league an event counts in. */
 async function cupOf(event: { sportLeagueId: string; startDate: Date }): Promise<Omit<LiveContest, 'contestId'>> {
   const { sportLeagueId } = event;
-  return { sportLeagueId, seasonYear: event.startDate.getUTCFullYear() };
+  return { sportLeagueId, championshipYear: event.startDate.getUTCFullYear() };
 }
 
 type RosterType = typeof ContestType.TIERED | typeof ContestType.BUDGET_PICK | typeof ContestType.RANDOM_DRAW;

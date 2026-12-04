@@ -409,7 +409,7 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
     await expectConstantQueries({
       route: 'GET /api/v1/leagues/{id}/cups/',
       seed: (cups) => seedTrophyRoom({ years: 1, contestsPerYear: cups, cupPerContest: true }),
-      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/cups/?seasonYear=${String(LAST_SEEDED_YEAR)}`, commissioner),
+      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/cups/?championshipYear=${String(LAST_SEEDED_YEAR)}`, commissioner),
       rowsShown: (response) => okBody(response, CupListResponseSchema).cups.length,
     });
   });
@@ -418,7 +418,7 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
     await expectConstantQueries({
       route: 'GET /api/v1/leagues/{id}/cups/',
       seed: (contestsPerYear) => seedTrophyRoom({ years: 1, contestsPerYear }),
-      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/cups/?seasonYear=${String(LAST_SEEDED_YEAR)}`, commissioner),
+      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/cups/?championshipYear=${String(LAST_SEEDED_YEAR)}`, commissioner),
       rowsShown: (response) => okBody(response, CupListResponseSchema).cups.reduce((total, cup) => total + cup.contests.length, 0),
     });
   });
@@ -428,7 +428,7 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
       route: 'GET /api/v1/leagues/{id}/cups/seasons',
       seed: (years) => seedTrophyRoom({ years, contestsPerYear: 1 }),
       call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/cups/seasons`, commissioner),
-      rowsShown: (response) => okBody(response, CupSeasonListResponseSchema).seasonYears.length,
+      rowsShown: (response) => okBody(response, CupSeasonListResponseSchema).championshipYears.length,
     });
   });
 

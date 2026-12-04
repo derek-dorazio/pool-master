@@ -47,7 +47,7 @@ export const ProviderSyncFindingDtoSchema = z.object({
   cup: z.object({
     id: z.uuid(),
     leagueName: z.string().describe('The name of the league whose cup it is.'),
-    seasonYear: z.number().int().describe('The championship year of the cup\'s Season.'),
+    championshipYear: z.number().int().describe('The championship year of the cup\'s Season.'),
     nameKind: z.enum(CupName).describe('Which name the cup goes by, as the cup screens word it.'),
     properName: z.string().nullable().describe('A NAMED cup\'s own name; null for every other name kind.'),
   }).nullable().describe('Our own cup it is about: a crowned cup whose contest a Re-settle corrected, or a cup waiting on a contest that never went final; null for every other kind.'),

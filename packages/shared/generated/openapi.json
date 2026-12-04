@@ -68638,15 +68638,15 @@
       "ListCupsQuery": {
         "type": "object",
         "properties": {
-          "seasonYear": {
+          "championshipYear": {
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "The season whose cups to list, such as 2026."
+            "description": "The championship year whose cups to list, such as 2026: the year a season's title is won, which for a season spanning two years is the later one."
           }
         },
         "required": [
-          "seasonYear"
+          "championshipYear"
         ],
         "additionalProperties": false,
         "description": "Which season's cups to list."
@@ -68654,21 +68654,21 @@
       "CupSeasonListResponse": {
         "type": "object",
         "properties": {
-          "seasonYears": {
+          "championshipYears": {
             "type": "array",
             "items": {
               "type": "integer",
               "minimum": -9007199254740991,
               "maximum": 9007199254740991
             },
-            "description": "Seasons with a cup to show, newest first; empty before the league has a contest."
+            "description": "Championship years with a cup to show, newest first; empty before the league has a contest."
           }
         },
         "required": [
-          "seasonYears"
+          "championshipYears"
         ],
         "additionalProperties": false,
-        "description": "The seasons in which a league has cups."
+        "description": "The championship years in which a league has cups."
       },
       "CupStandingRowDto": {
         "type": "object",
@@ -69002,7 +69002,7 @@
             "type": "string",
             "format": "uuid"
           },
-          "seasonYear": {
+          "championshipYear": {
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
@@ -69401,7 +69401,7 @@
         "required": [
           "id",
           "leagueId",
-          "seasonYear",
+          "championshipYear",
           "sportLeagueId",
           "sportLeagueName",
           "cupDefinitionId",
@@ -69437,7 +69437,7 @@
                   "type": "string",
                   "format": "uuid"
                 },
-                "seasonYear": {
+                "championshipYear": {
                   "type": "integer",
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
@@ -69836,7 +69836,7 @@
               "required": [
                 "id",
                 "leagueId",
-                "seasonYear",
+                "championshipYear",
                 "sportLeagueId",
                 "sportLeagueName",
                 "cupDefinitionId",
@@ -69879,7 +69879,7 @@
                 "type": "string",
                 "format": "uuid"
               },
-              "seasonYear": {
+              "championshipYear": {
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
@@ -70278,7 +70278,7 @@
             "required": [
               "id",
               "leagueId",
-              "seasonYear",
+              "championshipYear",
               "sportLeagueId",
               "sportLeagueName",
               "cupDefinitionId",
@@ -86421,7 +86421,7 @@
                 "type": "string",
                 "description": "The name of the league whose cup it is."
               },
-              "seasonYear": {
+              "championshipYear": {
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
@@ -86450,7 +86450,7 @@
             "required": [
               "id",
               "leagueName",
-              "seasonYear",
+              "championshipYear",
               "nameKind",
               "properName"
             ],
@@ -87023,7 +87023,7 @@
                       "type": "string",
                       "description": "The name of the league whose cup it is."
                     },
-                    "seasonYear": {
+                    "championshipYear": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
@@ -87052,7 +87052,7 @@
                   "required": [
                     "id",
                     "leagueName",
-                    "seasonYear",
+                    "championshipYear",
                     "nameKind",
                     "properName"
                   ],
@@ -87478,7 +87478,7 @@
                     "type": "string",
                     "description": "The name of the league whose cup it is."
                   },
-                  "seasonYear": {
+                  "championshipYear": {
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991,
@@ -87507,7 +87507,7 @@
                 "required": [
                   "id",
                   "leagueName",
-                  "seasonYear",
+                  "championshipYear",
                   "nameKind",
                   "properName"
                 ],
@@ -96736,9 +96736,9 @@
               "maximum": 9007199254740991
             },
             "in": "query",
-            "name": "seasonYear",
+            "name": "championshipYear",
             "required": true,
-            "description": "The season whose cups to list, such as 2026."
+            "description": "The championship year whose cups to list, such as 2026: the year a season's title is won, which for a season spanning two years is the later one."
           },
           {
             "schema": {
@@ -96813,7 +96813,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The seasons in which a league has cups.",
+            "description": "The championship years in which a league has cups.",
             "content": {
               "application/json": {
                 "schema": {

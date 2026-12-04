@@ -31037,19 +31037,19 @@ export type ClaimSquaresBoxRequest = {
  */
 export type ListCupsQuery = {
     /**
-     * The season whose cups to list, such as 2026.
+     * The championship year whose cups to list, such as 2026: the year a season's title is won, which for a season spanning two years is the later one.
      */
-    seasonYear: number;
+    championshipYear: number;
 };
 
 /**
- * The seasons in which a league has cups.
+ * The championship years in which a league has cups.
  */
 export type CupSeasonListResponse = {
     /**
-     * Seasons with a cup to show, newest first; empty before the league has a contest.
+     * Championship years with a cup to show, newest first; empty before the league has a contest.
      */
-    seasonYears: Array<number>;
+    championshipYears: Array<number>;
 };
 
 /**
@@ -31157,7 +31157,7 @@ export type CupContestRowDto = {
 export type CupDto = {
     id: string;
     leagueId: string;
-    seasonYear: number;
+    championshipYear: number;
     sportLeagueId: string;
     /**
      * The sports league, such as "PGA TOUR".
@@ -31308,7 +31308,7 @@ export type CupListResponse = {
     cups: Array<{
         id: string;
         leagueId: string;
-        seasonYear: number;
+        championshipYear: number;
         sportLeagueId: string;
         /**
          * The sports league, such as "PGA TOUR".
@@ -31460,7 +31460,7 @@ export type CupResponse = {
     cup: {
         id: string;
         leagueId: string;
-        seasonYear: number;
+        championshipYear: number;
         sportLeagueId: string;
         /**
          * The sports league, such as "PGA TOUR".
@@ -37690,7 +37690,7 @@ export type ProviderSyncFindingDto = {
         /**
          * The championship year of the cup's Season.
          */
-        seasonYear: number;
+        championshipYear: number;
         /**
          * Which name the cup goes by, as the cup screens word it.
          */
@@ -37911,7 +37911,7 @@ export type ProviderSyncFindingListResponse = {
             /**
              * The championship year of the cup's Season.
              */
-            seasonYear: number;
+            championshipYear: number;
             /**
              * Which name the cup goes by, as the cup screens word it.
              */
@@ -38067,7 +38067,7 @@ export type ProviderSyncFindingResponse = {
             /**
              * The championship year of the cup's Season.
              */
-            seasonYear: number;
+            championshipYear: number;
             /**
              * Which name the cup goes by, as the cup screens word it.
              */
@@ -42631,9 +42631,9 @@ export type ListCupsData = {
     };
     query: {
         /**
-         * The season whose cups to list, such as 2026.
+         * The championship year whose cups to list, such as 2026: the year a season's title is won, which for a season spanning two years is the later one.
          */
-        seasonYear: number;
+        championshipYear: number;
     };
     url: '/api/v1/leagues/{id}/cups/';
 };
@@ -42688,7 +42688,7 @@ export type ListCupSeasonsError = ListCupSeasonsErrors[keyof ListCupSeasonsError
 
 export type ListCupSeasonsResponses = {
     /**
-     * The seasons in which a league has cups.
+     * The championship years in which a league has cups.
      */
     200: CupSeasonListResponse;
 };
