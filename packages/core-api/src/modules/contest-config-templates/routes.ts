@@ -18,7 +18,7 @@ import type { CdnInvalidator } from '../../core/cdn-invalidator';
 import { PublicReadPath, readPublicReadCacheTtlMs } from '../../core/public-cache';
 import { ReadCache } from '../../core/read-cache';
 import { getAppPrisma } from '../../core/prisma-context';
-import { PrismaContestConfigTemplateRepository } from '../../adapters';
+import { PrismaClutchCardOfferingReader, PrismaContestConfigTemplateRepository } from '../../adapters';
 import { createContestConfigTemplateHandlers } from './handler';
 import { ContestConfigTemplateService } from './service';
 
@@ -31,6 +31,7 @@ export function contestConfigTemplatesModule(fastify: FastifyInstance, opts: Con
 
   const handlers = createContestConfigTemplateHandlers(new ContestConfigTemplateService(
     new PrismaContestConfigTemplateRepository(getAppPrisma(fastify)),
+    new PrismaClutchCardOfferingReader(getAppPrisma(fastify)),
     fastify.log,
   ), new ReadCache<ContestConfigTemplateDto[]>(readPublicReadCacheTtlMs(process.env)));
 

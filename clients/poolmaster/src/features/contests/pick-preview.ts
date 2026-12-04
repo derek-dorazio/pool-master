@@ -46,6 +46,9 @@ export function previewRulesFor(configuration: ContestConfigurationRequest, scor
           countedScores: configuration.countedScores,
         },
       };
+    // A Clutch Card's pick screen is #2054's: there is no preview of it yet.
+    case ContestType.CLUTCH_CARD:
+      return null;
     case ContestType.BUDGET_PICK:
       return {
         kind: 'roster',

@@ -54,10 +54,13 @@ are covered by the `sports/` row, not one row each.
 | Tier profiles and placing a field in tiers | `tier-profiles.ts` | `placeByLayout` (the one choice of `placeInTiers` or `placeInRanges`), for team and player sets alike |
 | Which contest types read tiers and which slot's tier set | `tier-sets.ts` | `contestTierSetSlot`, `isTierSetEditable`, `tierSetContestTypes` (which kind of set, FIELD or PLAYER, a contest type picks from) |
 | Which slots hold a player tier set and when each falls due | `tier-sets.ts` | `choosePlayerSetSlots`, `duePlayerSetSlots` |
+| Which set a contest picks from (FIELD or PLAYER) and the slot of it a contest reads | `tier-sets.ts` | `tierSetKindOf`, `contestSetChoice`, `contestPlayerSetSlot` |
+| Whether a sport league offers the Clutch Card, and which templates a league offers | `clutch-card.ts` | `offersClutchCard`, `playerPickLeagueIds`, `offeredTemplates` |
 | Budget prices on the curve | `budget-pricing.ts` | `priceFieldOnBudgetCurve` |
 | A tiered contest's roster size | `tiered-roster.ts` | `getTieredRosterSize` |
 | Which contest types pick players | `player-picks.ts` | `PLAYER_PICK_CONTEST_TYPES` |
 | A player's rating | `player-rating.ts` | `playerRating` |
+| The Seasons a rating window reaches (current and previous) | `player-rating.ts` | `ratingWindowSeasonIds` |
 | Contest rules per contest type, and their limits | `contest-rules.ts` | `ContestRulesSchema`, `survivorLivesOf` |
 | Contest rules in words (app and email alike) | `contest-rules-text.ts` | `formatContestRules` |
 | Contest scoring settings, score order and ranking | `contest-scoring.ts` | `knockoutRoundPoints`, `isParticipantScoring`, `contestScoringBounds`, `compareScores`, `rankSortedScores` |

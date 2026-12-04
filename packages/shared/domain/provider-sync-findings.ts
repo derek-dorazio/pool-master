@@ -179,6 +179,7 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE]: [],
   [ProviderSyncFindingKind.CUP_CHANGED_AFTER_CROWNING]: [],
   [ProviderSyncFindingKind.CUP_WAITING_ON_CONTEST]: [],
+  [ProviderSyncFindingKind.FIRST_GAME_NOT_FOUND]: [],
 };
 
 /** A subject column that names one of our own rows (#2347), as opposed to what the feed sent. */
@@ -243,6 +244,7 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE]: [],
   [ProviderSyncFindingKind.CUP_CHANGED_AFTER_CROWNING]: ['seasonSlotId', 'cupId'],
   [ProviderSyncFindingKind.CUP_WAITING_ON_CONTEST]: ['cupId'],
+  [ProviderSyncFindingKind.FIRST_GAME_NOT_FOUND]: ['seasonSlotId'],
 };
 
 /**

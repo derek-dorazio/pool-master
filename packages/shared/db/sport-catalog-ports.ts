@@ -6,6 +6,7 @@
 
 import type { ProviderSyncFindingOpenCount } from './provider-sync-finding-ports';
 import type {
+  TierSetKind,
   SeasonSlotStartTiming,
   CompetitionFormat,
   AutoReleaseCheck,
@@ -512,6 +513,11 @@ export interface SportEventParticipantRepository {
    * 10h.2c.5), as every read of a field row does.
    */
   findBySportEvent(sportEventId: string): Promise<SportEventParticipant[]>;
+  /**
+   * The event's player rows (#2025, #2030): the rows a contest picking players picks from, each
+   * pointing at its team's row. In no set order; one read.
+   */
+  findPlayersBySportEvent(sportEventId: string): Promise<SportEventParticipant[]>;
   /** Whether one of the event's slots has Season seats, so its seeds are its seats' and no field row holds one (10h.2c.5). */
   isSeated(sportEventId: string): Promise<boolean>;
   /** Several events' fields in one read (#1201), each event's ordered by seed, unseeded last. */
@@ -556,10 +562,10 @@ export interface SportEventSlotTierRepository {
    * fixed number of reads however many events.
    */
   findTierSlots(sportEventIds: readonly string[]): Promise<Map<string, SportEventTierSlot[]>>;
-  /** The slot's tiers, ordered by tier number. */
-  findBySlot(sportEventSlotId: string): Promise<SportEventSlotTier[]>;
-  /** Several slots' tiers in one read (#1201), each slot's ordered by tier number. */
-  findBySlots(sportEventSlotIds: readonly string[]): Promise<SportEventSlotTier[]>;
+  /** The tiers of the slot's set of `setKind` (#2030), ordered by tier number. */
+  findBySlot(sportEventSlotId: string, setKind: TierSetKind): Promise<SportEventSlotTier[]>;
+  /** Several slots' tiers of their sets of `setKind` in one read (#1201), each slot's ordered by tier number. */
+  findBySlots(sportEventSlotIds: readonly string[], setKind: TierSetKind): Promise<SportEventSlotTier[]>;
   /** Creates the given tiers, of one slot or several, in one insert (#1253). */
   createMany(tiers: readonly SportEventSlotTierCreate[]): Promise<void>;
   /**
@@ -568,8 +574,8 @@ export interface SportEventSlotTierRepository {
    * is given.
    */
   replace(sportEventSlotId: string, tiers: readonly SportEventSlotTierDefinition[], reassignTo?: string): Promise<void>;
-  /** Valuations placed in each tier of these slots, with the tier's slot, in one grouped read; a tier with none is left out. */
-  countValuations(sportEventSlotIds: readonly string[]): Promise<TierPlacementCount[]>;
+  /** Valuations placed in each tier of these slots' sets of `setKind`, with the tier's slot, in one grouped read; a tier with none is left out. */
+  countValuations(sportEventSlotIds: readonly string[], setKind: TierSetKind): Promise<TierPlacementCount[]>;
 }
 
 export type SportEventSlotTierDefinition = Pick<SportEventSlotTier, 'tierKey' | 'tierNumber'>;
@@ -602,10 +608,10 @@ export interface PriceAssignment {
 export type ValuedSlot = Pick<SportEventTierSlot, 'id' | 'sportEventId'>;
 
 export interface SportEventSlotParticipantValuationRepository {
-  /** Every valuation in the slot's set, with or without a tier. */
-  findBySlot(sportEventSlotId: string): Promise<SportEventSlotParticipantValuation[]>;
-  /** Every valuation in several slots' sets in one read (#1201). */
-  findBySlots(sportEventSlotIds: readonly string[]): Promise<SportEventSlotParticipantValuation[]>;
+  /** Every valuation in the slot's set of `setKind` (#2030), with or without a tier. */
+  findBySlot(sportEventSlotId: string, setKind: TierSetKind): Promise<SportEventSlotParticipantValuation[]>;
+  /** Every valuation in several slots' sets of `setKind` in one read (#1201). */
+  findBySlots(sportEventSlotIds: readonly string[], setKind: TierSetKind): Promise<SportEventSlotParticipantValuation[]>;
   /** Places field rows in the slot's tiers, all or none. Prices are untouched. */
   assignTiers(slot: ValuedSlot, assignments: readonly TierAssignment[]): Promise<void>;
   /**
@@ -950,6 +956,19 @@ export interface SyncableSportLeagueSeason extends SportLeagueSeason {
   providerSeasonId: string | null;
 }
 
+/**
+ * A Season competition whose first game the first-game read (#2142, slice 26.4) still looks for:
+ * its Season's provider id and start, which the read asks forward from, and its Week 1 Season slot,
+ * the subject of its FIRST_GAME_NOT_FOUND finding.
+ */
+export interface FirstGameCompetition {
+  sportLeagueSeasonCompetitionId: string;
+  sportLeagueSeasonId: string;
+  providerSeasonId: string;
+  seasonStartsAt: Date;
+  weekOneSeasonSlotId: string;
+}
+
 /** One league's current Season and the Seasons the current-Season rule chooses from. */
 export interface SportLeagueCurrentSeasonFacts {
   sportLeagueId: string;
@@ -985,6 +1004,15 @@ export interface SportLeagueSeasonRepository {
    * has none), in date order. One read.
    */
   findForSync(sportLeagueId: string, sportLeagueProviderMappingId: string): Promise<SyncableSportLeagueSeason[]>;
+  /**
+   * The league's Season competitions whose first game is still to be read (#2142, slice 26.4): of
+   * its current Season and the one before it (the Seasons a rating window reads), each with a slot
+   * definition the provider mapping matches by CALENDAR_WEEK, no first game yet, and an id at the
+   * mapping for its Season. Two reads, however many.
+   */
+  findCompetitionsAwaitingFirstGame(sportLeagueId: string, sportLeagueProviderMappingId: string): Promise<FirstGameCompetition[]>;
+  /** Writes a Season competition's first game, once: false when one was already written. */
+  recordFirstGame(sportLeagueSeasonCompetitionId: string, firstGameAt: Date): Promise<boolean>;
   /** Every league's current Season and its Seasons, in a fixed number of reads however many leagues. */
   findCurrentSeasonFacts(): Promise<SportLeagueCurrentSeasonFacts[]>;
   /** Points each league named at its new current Season, in one transaction. */
@@ -1176,4 +1204,13 @@ export interface TestSeasonSlotCreate {
   label: string;
   startsAt: Date;
   endsAt: Date | null;
+}
+
+/**
+ * Which sport leagues offer the Clutch Card (#2030): each league's scoring and player tier
+ * profiles and its synced provider's `hasPlayerStats`, judged by `offersClutchCard`.
+ */
+export interface ClutchCardOfferingReader {
+  /** The ids, of those asked about, of the leagues that offer it, in one read however many. */
+  findOfferingLeagueIds(sportLeagueIds: readonly string[]): Promise<Set<string>>;
 }

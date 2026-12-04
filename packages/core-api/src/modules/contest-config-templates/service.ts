@@ -4,13 +4,13 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { ContestConfigTemplateRepository, ContestConfigTemplateUpdate } from '@poolmaster/shared/db';
+import type { ClutchCardOfferingReader, ContestConfigTemplateRepository, ContestConfigTemplateUpdate } from '@poolmaster/shared/db';
 import type {
   UpdateContestConfigTemplateRequest,
   ContestConfigTemplateDto,
   ListContestConfigTemplatesQuery,
 } from '@poolmaster/shared/dto';
-import { templateCoverageProblem, TemplateCoverageProblem, type ContestConfigTemplate, type ContestRulesRequest, type ContestRulesWithEntryLimit } from '@poolmaster/shared/domain';
+import { offeredTemplates, playerPickLeagueIds, templateCoverageProblem, TemplateCoverageProblem, type ContestConfigTemplate, type ContestRulesRequest, type ContestRulesWithEntryLimit } from '@poolmaster/shared/domain';
 import { mapContestConfigTemplateDto } from '../../mappers/contest-management.mapper';
 
 function createNoopLogger(): Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn' | 'error' | 'fatal'> {
@@ -87,6 +87,8 @@ const COVERAGE_PROBLEM_ERRORS: Record<TemplateCoverageProblem, { code: ContestCo
 export class ContestConfigTemplateService {
   constructor(
     private readonly repository: ContestConfigTemplateRepository,
+    /** Which leagues offer the Clutch Card (#2030): a player-pick template of any other is not listed. */
+    private readonly clutchCardOffering: ClutchCardOfferingReader,
     private readonly logger: Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn' | 'error' | 'fatal'> = createNoopLogger(),
   ) {}
 
@@ -105,10 +107,13 @@ export class ContestConfigTemplateService {
       active: query.active,
     });
 
+    // A player-pick template is offered only by a league that can score and tier players (#2030).
+    const offered = offeredTemplates(templates, await this.clutchCardOffering.findOfferingLeagueIds(playerPickLeagueIds(templates)));
     this.logger.info({
-      templateCount: templates.length,
+      templateCount: offered.length,
+      notOfferedCount: templates.length - offered.length,
     }, 'contest template list completed');
-    return templates.map(mapContestConfigTemplateDto);
+    return offered.map(mapContestConfigTemplateDto);
   }
 
   async updateTemplate(

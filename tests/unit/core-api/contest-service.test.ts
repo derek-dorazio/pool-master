@@ -38,6 +38,7 @@ import {
   type Contest,
   type ContestConfiguration,
   type SportEvent,
+  TierSetKind,
 } from '@poolmaster/shared/domain';
 import { buildContest, buildCoveredSlot, buildMembership, buildUser } from '../../factories';
 import {
@@ -556,7 +557,7 @@ describe('ContestService', () => {
       const pickEm = await service.findTierSetSeasonSlots(buildContest({ id: 'c-2', contestType: SharedDomainEnums.ContestType.PICK_EM, sportEventIds: ['event-1'] }));
 
       expect([tiered, pickEm]).toEqual([new Map([['event-1', 'season-slot-r32']]), new Map()]);
-      expect(tierSetSlots.mock.calls).toEqual([[['event-1'], { coveredSlotDefinitionIds: ['def-r32'] }]]);
+      expect(tierSetSlots.mock.calls).toEqual([[['event-1'], { coveredSlotDefinitionIds: ['def-r32'], setKind: TierSetKind.FIELD }]]);
     });
   });
 

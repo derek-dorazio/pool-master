@@ -91,7 +91,12 @@ function withEntryLimit<T extends object>(values: ContestRulesValues, rules: T):
  * filled offers none, so there is no roster to check "Scores that count" against; the API checks
  * the tiers it has.
  */
-function parseTieredRules(values: ContestRulesValues, choices: readonly TieredRosterChoiceDto[], participant: SportNoun): RulesResult {
+function parseTieredRules(
+  values: ContestRulesValues,
+  choices: readonly TieredRosterChoiceDto[],
+  participant: SportNoun,
+  contestType: typeof ContestType.TIERED | typeof ContestType.CLUTCH_CARD,
+): RulesResult {
   const picksPerTier = parseWholeNumber(values.picksPerTier);
   const choice = choices.find((candidate) => candidate.picksPerTier === picksPerTier);
   if (picksPerTier === null || (choices.length > 0 && choice === undefined)) {
@@ -106,7 +111,7 @@ function parseTieredRules(values: ContestRulesValues, choices: readonly TieredRo
         : `Scores that count must be between 1 and the ${countOf(choice.rosterSize, participant)} picked.`,
     };
   }
-  return withEntryLimit(values, { contestType: ContestType.TIERED, picksPerTier, countedScores });
+  return withEntryLimit(values, { contestType, picksPerTier, countedScores });
 }
 
 /** The budget rules (#93). The salary cap is the event's, so it is not part of them. */
@@ -181,11 +186,14 @@ export function parseContestRules(
 ): RulesResult {
   switch (contestType) {
     case ContestType.TIERED:
-      return parseTieredRules(values, bounds.tieredRosterChoices, participant);
+      return parseTieredRules(values, bounds.tieredRosterChoices, participant, ContestType.TIERED);
     case ContestType.BUDGET_PICK:
       return parseBudgetRules(values, bounds.limits, participant);
     case ContestType.RANDOM_DRAW:
       return parseRandomDrawRules(values, bounds.limits, participant);
+    // A Clutch Card picks players by tier, as a tiered contest picks its field (#2030).
+    case ContestType.CLUTCH_CARD:
+      return parseTieredRules(values, bounds.tieredRosterChoices, CLUTCH_CARD_PICK, ContestType.CLUTCH_CARD);
     case ContestType.PICK_EM:
       return parsePickEmRules(values);
     case ContestType.BRACKET:
@@ -196,6 +204,9 @@ export function parseContestRules(
       return parseSquaresRules(values, bounds.limits);
   }
 }
+
+/** What a Clutch Card picks (#2030): players, whatever the sport calls its competitors. */
+export const CLUTCH_CARD_PICK: SportNoun = { one: 'player', many: 'players' };
 
 /** "Golfers per entry", "Horses per entry": the roster-size field's label, in the sport's words. */
 export function perEntryLabel(participant: SportNoun) {
@@ -229,6 +240,7 @@ export function toContestRulesValues(
   };
   switch (configuration.contestType) {
     case ContestType.TIERED:
+    case ContestType.CLUTCH_CARD:
       return { ...rules, ...entryLimit, countedScores: String(configuration.countedScores), picksPerTier: String(configuration.picksPerTier) };
     case ContestType.BUDGET_PICK:
       return { ...rules, ...entryLimit, countedScores: String(configuration.countedScores), rosterSize: String(configuration.rosterSize) };

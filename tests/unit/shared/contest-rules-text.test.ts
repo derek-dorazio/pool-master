@@ -114,3 +114,11 @@ describe('describeKnockoutRoundPoints', () => {
       .toBe('A win scores 1 point in the first round, the same in every round. A win over a better seed adds the seed difference times 3.');
   });
 });
+
+describe('formatContestRules — Clutch Card', () => {
+  it('words a Clutch Card\'s picks as players by tier, whatever the sport calls its competitors (#2030)', () => {
+    const clutch = { contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 4 } as const;
+
+    expect(formatContestRules(clutch, 6, { one: 'team', many: 'teams' }, null, null)).toBe('Pick 1 player from each of 6 tiers. The best 4 scores count.');
+  });
+});

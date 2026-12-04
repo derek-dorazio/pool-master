@@ -6,10 +6,11 @@
  * many teams, players and Games.
  */
 
-import type { PrismaClient } from '@prisma/client';
-import type { PlayerRatingRepository, RatingGameScores, RatingLeague, RatingRosterRow, RatingWindowHistory, RatingWrite } from '@poolmaster/shared/db';
-import { MatchStatus, ParticipantType, SeasonSlotStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { PrismaSlotProviderMatchType, type PrismaClient } from '@prisma/client';
+import type { PlayerRatingRepository, RatingGameScores, RatingLeague, RatingRosterRow, RatingWeekSlot, RatingWindowHistory, RatingWrite } from '@poolmaster/shared/db';
+import { MatchStatus, ParticipantType, ratingWindowSeasonIds, SeasonSlotStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
+import { calendarWeekOf } from './prisma-slot-provider-place';
 
 export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -74,8 +75,7 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
       select: { id: true, championshipYear: true },
       orderBy: { championshipYear: 'desc' },
     });
-    const current = seasons.findIndex((season) => season.id === sportLeagueSeasonId);
-    const seasonIds = current === -1 ? [] : seasons.slice(current, current + 2).map((season) => season.id);
+    const seasonIds = ratingWindowSeasonIds(seasons, sportLeagueSeasonId);
     if (seasonIds.length === 0) return { games: [], playerSides: [] };
     const windowGame = {
       status: MatchStatus.COMPLETED,
@@ -118,6 +118,38 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
         sportEventRoundMatchSideId: row.sportEventRoundMatchSideId,
       })),
     };
+  }
+
+  async findEventlessWeekSlots(sportLeagueId: string, sportLeagueSeasonId: string): Promise<RatingWeekSlot[]> {
+    const league = await this.prisma.sportLeague.findUnique({
+      where: { id: sportLeagueId },
+      select: { selectedProviderMappingId: true, seasons: { select: { id: true, championshipYear: true }, orderBy: { championshipYear: 'desc' } } },
+    });
+    const sportLeagueProviderMappingId = league?.selectedProviderMappingId ?? null;
+    const seasonIds = league === null ? [] : ratingWindowSeasonIds(league.seasons, sportLeagueSeasonId);
+    if (sportLeagueProviderMappingId === null || seasonIds.length === 0) return [];
+    const byWeek = { sportLeagueProviderMappingId, matchType: PrismaSlotProviderMatchType.CALENDAR_WEEK };
+    const slots = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
+      where: {
+        sportLeagueId,
+        sportLeagueSeasonId: { in: seasonIds },
+        isTestData: false,
+        eventSlot: { is: null },
+        seasonCompetition: { firstGameAt: { not: null } },
+        definition: { weekNumber: { not: null }, providerMappings: { some: byWeek } },
+      },
+      select: {
+        id: true,
+        sportLeagueSeasonId: true,
+        seasonCompetition: { select: { firstGameAt: true, competition: { select: { sportLeague: { select: { timeZone: true } } } } } },
+        definition: { select: { weekNumber: true, providerMappings: { where: byWeek, select: { matchType: true } } } },
+      },
+      orderBy: { id: 'asc' },
+    });
+    return slots.flatMap((slot) => {
+      const week = calendarWeekOf(slot);
+      return week === null ? [] : [{ seasonSlotId: slot.id, sportLeagueSeasonId: slot.sportLeagueSeasonId, week }];
+    });
   }
 
   async findGameScores(sportEventRoundMatchGameIds: readonly string[], platformScoringProfileId: string): Promise<RatingGameScores> {

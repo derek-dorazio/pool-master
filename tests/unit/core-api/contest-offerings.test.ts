@@ -325,10 +325,11 @@ describe('an offering on the wire', () => {
 });
 
 describe('ContestOfferingsReader', () => {
-  function reader(seasonSlots: OfferableSeasonSlot[], events: OfferableEvent[], now = () => NOW) {
+  function reader(seasonSlots: OfferableSeasonSlot[], events: OfferableEvent[], now = () => NOW, options: { templates?: ContestConfigTemplate[]; clutchCardLeagueIds?: readonly string[] } = {}) {
     const pickEm = template('pick-em', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2]);
+    const templates = options.templates ?? [pickEm];
     const deps = {
-      templates: { list: jest.fn(async (_filter: { active?: boolean; sportLeagueId?: string }) => [pickEm]) },
+      templates: { list: jest.fn(async (_filter: { active?: boolean; sportLeagueId?: string }) => templates) },
       seasons: {
         findCurrentSeasonSlots: jest.fn(async (_slotDefinitionIds: readonly string[]) => seasonSlots),
         findEventSlotTeams: jest.fn(async (_sportEventIds: readonly string[]) => new Map([['slot-week-1', [{ participantId: 'team-kc', name: 'Kansas City Chiefs' }]]])),
@@ -337,6 +338,7 @@ describe('ContestOfferingsReader', () => {
         findByIds: jest.fn(async (_sportEventIds: readonly string[]) => events as unknown as Awaited<ReturnType<ContestCreateSportEventReader['findByIds']>>),
         findSlots: jest.fn(async () => new Map(events.map((each) => [each.id, seasonSlots.filter((row) => row.sportEventId === each.id).map((row) => row.slot)]))),
       },
+      clutchCardOffering: { findOfferingLeagueIds: jest.fn(async (ids: readonly string[]) => new Set(ids.filter((id) => options.clutchCardLeagueIds?.includes(id) ?? true))) },
       now,
     };
     return { deps, offerings: new ContestOfferingsReader(deps) };
@@ -363,6 +365,18 @@ describe('ContestOfferingsReader', () => {
     expect(read.events.map((each) => each.sportEventId)).toEqual(['event-1', 'event-2']);
     expect(read.templates.map((each) => each.id)).toEqual(['pick-em']);
     expect(read.seasonSlots).toHaveLength(2);
+  });
+
+  it('offers no Clutch Card template on a sport league that cannot score or tier players, and asks only about the leagues of player-pick templates (#2030)', async () => {
+    const pickEm = template('pick-em', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2]);
+    const clutch = template('clutch', ContestType.CLUTCH_CARD, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2]);
+    const { deps, offerings } = reader([seasonSlot(WEEK_1, 'event-1')], [event('event-1', 1)], () => NOW, { templates: [pickEm, clutch], clutchCardLeagueIds: [] });
+
+    const read = await offerings.read({ sportLeagueId: LEAGUE, now: NOW });
+
+    expect(deps.clutchCardOffering.findOfferingLeagueIds).toHaveBeenCalledWith([LEAGUE]);
+    expect(read.templates.map((each) => each.id)).toEqual(['pick-em']);
+    expect(new Set(read.offerings.map((offering) => offering.templateId))).toEqual(new Set(['pick-em']));
   });
 
   it('reads no event when no listed slot has one yet, offers nothing, and reads every league\'s templates when none is named', async () => {
