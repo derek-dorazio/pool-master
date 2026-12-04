@@ -4,7 +4,7 @@
  * give it, with exactly that definition's settings row; the JSON source is gone. No mocks.
  */
 import { expect } from '@jest/globals';
-import { ContestType, ScoringDefinition, ScoringFamily } from '@poolmaster/shared/domain';
+import { ContestType, PLAYER_PICK_CONTEST_TYPES, ScoringDefinition, ScoringFamily } from '@poolmaster/shared/domain';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
 beforeAll(async () => {
@@ -16,8 +16,9 @@ afterAll(async () => {
   await teardownIntegrationTests();
 });
 
-/** The definition a template scores by: a prediction or squares setup's own, else its league's family's. */
-function expectedDefinition(contestType: string, scoringFamily: string): ScoringDefinition {
+/** The definition a template scores by: a player pick, prediction or squares setup's own, else its league's family's. */
+function expectedDefinition(contestType: ContestType, scoringFamily: string): ScoringDefinition {
+  if (PLAYER_PICK_CONTEST_TYPES.includes(contestType)) return ScoringDefinition.COMPOSITE_TOTAL;
   if (contestType === ContestType.PICK_EM || contestType === ContestType.SURVIVOR) return ScoringDefinition.CORRECT_PICK;
   if (contestType === ContestType.SQUARES) return ScoringDefinition.SQUARES_PERIOD_WIN;
   if (scoringFamily === ScoringFamily.STROKE_PLAY) return ScoringDefinition.STROKES_TO_PAR_TOTAL;
