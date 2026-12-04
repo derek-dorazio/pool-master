@@ -261,11 +261,6 @@ export interface ProviderOwnEvent extends SportEventCommon {
 }
 
 /**
- * A regular-season game (#2142, slice 26.4): the provider's id for it, when it starts, whether it
- * is completed, and its two teams by their feed ids (home first). The first-game read reads its
- * start; a rating window's week reads place it in its CALENDAR_WEEK slot.
- */
-/**
  * One game of a provider league's Season, for a provider switch's re-map (#2032): its id, the id of
  * the event its events read lists it under, its start, and its two teams' ids at the provider.
  */
@@ -276,6 +271,11 @@ export interface ProviderSeasonGame {
   teams: readonly [home: string, away: string];
 }
 
+/**
+ * A regular-season game (#2142, slice 26.4): the provider's id for it, when it starts, whether it
+ * is completed, and its two teams by their feed ids (home first). The first-game read reads its
+ * start; a rating window's week reads place it in its CALENDAR_WEEK slot.
+ */
 export interface ProviderRegularSeasonGame {
   providerGameId: string;
   startsAt: Date;

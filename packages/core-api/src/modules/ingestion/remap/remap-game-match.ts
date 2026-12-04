@@ -1,21 +1,20 @@
 import { calendarDayIn } from '@poolmaster/shared/domain';
+import type { RemapGame } from '@poolmaster/shared/db';
 import type { ProviderSeasonGame } from '../core/provider-interface';
 
-/** One of our Games a re-map looks for at the new provider (#2032). */
-export interface RemapGame {
-  sportEventRoundMatchGameId: string;
-  sportEventId: string;
-  /** The current provider's id for it, which a finding about it names. */
-  currentExternalId: string;
-  scheduledDate: Date | null;
-  /** Its two teams' ids at the new provider; null when either has none (its mapping finding says so). */
-  teamExternalIds: readonly [string, string] | null;
+/**
+ * A Game with no candidate or more than one, and how many it had; or whose one candidate is
+ * another of our Games' one too (`shared`), so neither can be told apart from the other.
+ */
+export interface RemapGameUnmatched {
+  game: RemapGame;
+  candidates: number;
+  shared: boolean;
 }
 
 export interface RemapGameMatches {
   matched: Array<{ game: RemapGame; feed: ProviderSeasonGame }>;
-  /** Each Game with no candidate or more than one, and how many it had. */
-  unmatched: Array<{ game: RemapGame; candidates: number }>;
+  unmatched: RemapGameUnmatched[];
 }
 
 /**
@@ -32,12 +31,19 @@ export function matchRemapGames(ours: readonly RemapGame[], feed: readonly Provi
     candidatesByKey.set(key, [...(candidatesByKey.get(key) ?? []), game]);
   }
   const result: RemapGameMatches = { matched: [], unmatched: [] };
+  const single: Array<{ game: RemapGame; feed: ProviderSeasonGame }> = [];
   for (const game of ours) {
     const candidates = game.teamExternalIds === null || game.scheduledDate === null
       ? []
       : candidatesByKey.get(keyOf(game.teamExternalIds, calendarDayIn(game.scheduledDate, timeZone))) ?? [];
-    if (candidates.length === 1) result.matched.push({ game, feed: candidates[0] });
-    else result.unmatched.push({ game, candidates: candidates.length });
+    if (candidates.length === 1) single.push({ game, feed: candidates[0] });
+    else result.unmatched.push({ game, candidates: candidates.length, shared: false });
+  }
+  const claims = new Map<string, number>();
+  for (const pair of single) claims.set(pair.feed.providerGameId, (claims.get(pair.feed.providerGameId) ?? 0) + 1);
+  for (const pair of single) {
+    if (claims.get(pair.feed.providerGameId) === 1) result.matched.push(pair);
+    else result.unmatched.push({ game: pair.game, candidates: 1, shared: true });
   }
   return result;
 }

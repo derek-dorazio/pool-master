@@ -351,6 +351,15 @@ export class ProviderSyncFindingService {
   }
 
   /**
+   * A whole-league check that raises everything it still finds each run (#2032, a provider re-map):
+   * the league's OPEN findings of the kind naming the Provider, on any event or none, that the run
+   * did not raise again, in one statement. Returns how many resolved.
+   */
+  async resolveLeagueKindOfProviderNotSeenSince(input: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerId: string; runStartedAt: Date }): Promise<number> {
+    return this.deps.repository.resolveOpen({ kind: input.kind, sportLeagueId: input.sportLeagueId, providerId: input.providerId, lastSeenBefore: input.runStartedAt }, this.now());
+  }
+
+  /**
    * An app check on one event no longer finds what it raised (#2015): the event's OPEN findings of
    * the kind resolve, in one statement, whatever Provider they name. Returns how many did.
    */

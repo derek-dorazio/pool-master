@@ -573,6 +573,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   const providerRemap = new ProviderRemapService({
     remap: new PrismaProviderRemapRepository(prisma),
     sportLeagues: new PrismaSportLeagueRepository(prisma),
+    schedule: seasonSchedule,
     findings: syncFindings,
     logger: app.log,
   });

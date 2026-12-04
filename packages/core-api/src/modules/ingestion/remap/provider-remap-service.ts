@@ -1,59 +1,123 @@
 import type { FastifyBaseLogger } from 'fastify';
-import type { ProviderRemapRepository } from '@poolmaster/shared/db';
-import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, type SportLeague } from '@poolmaster/shared/domain';
+import type { ProviderRemapRepository, RemapGameMappingWrite, RemapProviderMapping } from '@poolmaster/shared/db';
+import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, type ProviderSyncFindingRaise, type SportLeague } from '@poolmaster/shared/domain';
+import type { ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
 import type { RemapProviderJobPayload } from './provider-remap-job-requests';
+import { matchRemapGames, type RemapGameUnmatched } from './remap-game-match';
 
 export interface ProviderRemapServiceDeps {
   remap: ProviderRemapRepository;
   sportLeagues: { findById(id: string): Promise<SportLeague | null> };
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveLeagueValuesOfProvider'>;
+  schedule: Pick<ProviderSeasonScheduleReader, 'listSeasonGamesAt'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveLeagueKindOfProviderNotSeenSince'>;
   logger?: FastifyBaseLogger;
+  now?: () => Date;
 }
 
 /** What one re-map run found. */
 export interface ProviderRemapResult {
   changedCount: number;
-  result: { missingMappings: number };
+  result: { missingMappings: number; gamesMapped: number; gamesUnmatched: number; eventsUnmapped: number };
+}
+
+const NOTHING: ProviderRemapResult = { changedCount: 0, result: { missingMappings: 0, gamesMapped: 0, gamesUnmatched: 0, eventsUnmapped: 0 } };
+
+/** Why a Game found no single game at the new provider, as its finding says it. */
+function unmatchedReason(unmatched: RemapGameUnmatched): string {
+  if (unmatched.game.teamExternalIds === null) return 'a team has no id there';
+  if (unmatched.game.scheduledDate === null) return 'it has no date';
+  if (unmatched.shared) return 'its one game there is also another Game\'s';
+  if (unmatched.candidates === 0) return 'no game of its two teams on its day';
+  return `${unmatched.candidates} games of its two teams on its day`;
 }
 
 /**
  * The REMAP_PROVIDER job (#2032, slice 28): before a sport league switches its sync to another
  * provider league it is mapped to, checks the data that migration supplies and re-maps what the
  * feed and root admins gave the current one. Everything it cannot match is an ERROR finding, so
- * the switch waits on it; nothing is ever matched by name.
+ * the switch waits on it; nothing is ever matched by name. Each run raises everything it still
+ * finds, and what it no longer finds resolves.
  */
 export class ProviderRemapService {
   constructor(private readonly deps: ProviderRemapServiceDeps) {}
 
   async run(payload: RemapProviderJobPayload): Promise<ProviderRemapResult> {
+    const runStartedAt = this.deps.now?.() ?? new Date();
     const league = await this.deps.sportLeagues.findById(payload.sportLeagueId);
     const fromId = league?.selectedProviderMapping?.id ?? null;
     const to = await this.deps.remap.findMapping(payload.sportLeagueId, payload.sportLeagueProviderMappingId);
     const from = fromId === null ? null : await this.deps.remap.findMapping(payload.sportLeagueId, fromId);
     if (from === null || to === null || from.id === to.id) {
       this.deps.logger?.info({ action: 'ingestion.remap.nothingToRemap', ...payload, from: fromId }, 'A provider re-map found no other mapping to re-map onto');
-      return { changedCount: 0, result: { missingMappings: 0 } };
+      return NOTHING;
     }
-    const missing = await this.deps.remap.findMissingDataMappings(from, to);
-    await this.deps.findings.raise(missing.map((value) => ({
-      kind: ProviderSyncFindingKind.REMAP_MAPPING_MISSING,
+    const at = `${to.providerName} ${to.providerLeagueCode}`;
+    const raises: ProviderSyncFindingRaise[] = [];
+    const raise = (kind: ProviderSyncFindingKind, subject: Pick<ProviderSyncFindingRaise, 'sportEventId' | 'providerValue' | 'providerSeasonPlace' | 'participantId'>, name: string) => raises.push({
+      kind,
       severity: ProviderSyncFindingSeverity.ERROR,
       sportLeagueId: payload.sportLeagueId,
-      sportEventId: null,
       providerId: from.providerRowId,
-      providerValue: value.providerValue,
-      providerSeasonPlace: value.providerSeasonPlace,
-      providerValueName: `${value.name}: none at ${to.providerName} ${to.providerLeagueCode}`,
-      participantId: value.participantId,
-    })));
-    await this.deps.findings.resolveLeagueValuesOfProvider({
-      kind: ProviderSyncFindingKind.REMAP_MAPPING_MISSING,
-      sportLeagueId: payload.sportLeagueId,
-      providerId: from.providerRowId,
-      exceptProviderValues: missing.flatMap((value) => (value.providerValue === null ? [] : [value.providerValue])),
+      providerValueName: `${name}: none at ${at}`,
+      ...subject,
     });
-    this.deps.logger?.info({ action: 'ingestion.remap.checked', ...payload, missingMappings: missing.length }, 'Checked a provider re-map\'s data mappings');
-    return { changedCount: 0, result: { missingMappings: missing.length } };
+
+    const missing = await this.deps.remap.findMissingDataMappings(from, to);
+    for (const value of missing) {
+      raise(ProviderSyncFindingKind.REMAP_MAPPING_MISSING, { sportEventId: null, providerValue: value.providerValue, providerSeasonPlace: value.providerSeasonPlace, participantId: value.participantId }, value.name);
+    }
+
+    // Two provider leagues of one provider share its game and event ids: nothing to re-map.
+    const sameProvider = from.providerRowId === to.providerRowId;
+    const games = sameProvider ? { mapped: 0, unmatched: [] } : await this.remapGames(from, to);
+    for (const unmatched of games.unmatched) {
+      raise(ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, { sportEventId: unmatched.game.sportEventId, providerValue: unmatched.game.currentExternalId, providerSeasonPlace: null, participantId: null }, `Game ${unmatched.game.currentExternalId} (${unmatchedReason(unmatched)})`);
+    }
+    const unmappedEvents = sameProvider ? [] : await this.deps.remap.findEventsUnmappedAt(from, to);
+    for (const event of unmappedEvents) {
+      raise(ProviderSyncFindingKind.REMAP_MAPPING_MISSING, { sportEventId: event.sportEventId, providerValue: event.currentExternalId, providerSeasonPlace: null, participantId: null }, `Event ${event.name}`);
+    }
+
+    await this.deps.findings.raise(raises);
+    for (const kind of [ProviderSyncFindingKind.REMAP_MAPPING_MISSING, ProviderSyncFindingKind.REMAP_GAME_UNMATCHED]) {
+      await this.deps.findings.resolveLeagueKindOfProviderNotSeenSince({ kind, sportLeagueId: payload.sportLeagueId, providerId: from.providerRowId, runStartedAt });
+    }
+    const result = { missingMappings: missing.length, gamesMapped: games.mapped, gamesUnmatched: games.unmatched.length, eventsUnmapped: unmappedEvents.length };
+    this.deps.logger?.info({ action: 'ingestion.remap.checked', ...payload, ...result }, 'Re-mapped a sport league onto another provider league');
+    return { changedCount: games.mapped, result };
+  }
+
+  /**
+   * M1: each Season's Games still without an id at the new provider, matched against one read of
+   * that Season's games there. The matches are written in one go, and so is each event whose
+   * matched Games all sit under one event there. A Season the new provider has no id for is left to its mapping
+   * finding.
+   */
+  private async remapGames(from: RemapProviderMapping, to: RemapProviderMapping): Promise<{ mapped: number; unmatched: RemapGameUnmatched[] }> {
+    const seasons = await this.deps.remap.findGamesToRemap(from, to);
+    const unmatched: RemapGameUnmatched[] = [];
+    const games: RemapGameMappingWrite['games'][number][] = [];
+    const eventIdsThere = new Map<string, Set<string>>();
+    for (const season of seasons) {
+      if (season.providerSeasonIdAtTarget === null) continue;
+      const feed = await this.deps.schedule.listSeasonGamesAt(to.sportLeague, to, season.providerSeasonIdAtTarget);
+      const matches = matchRemapGames(season.games, feed, to.sportLeague.timeZone);
+      unmatched.push(...matches.unmatched);
+      for (const { game, feed: theirs } of matches.matched) {
+        games.push({ sportEventRoundMatchGameId: game.sportEventRoundMatchGameId, externalId: theirs.providerGameId });
+        if (game.eventExternalIdAtTarget !== null) continue;
+        eventIdsThere.set(game.sportEventId, (eventIdsThere.get(game.sportEventId) ?? new Set<string>()).add(theirs.providerEventId));
+      }
+    }
+    if (games.length > 0) {
+      await this.deps.remap.writeGameMappings(to, {
+        games,
+        // An event whose Games sit under more than one event there gets none: its finding says so.
+        events: [...eventIdsThere].flatMap(([sportEventId, ids]) => (ids.size === 1 ? [...ids].map((externalId) => ({ sportEventId, externalId })) : [])),
+      });
+    }
+    const mapped = games.length;
+    return { mapped, unmatched };
   }
 }

@@ -3,7 +3,7 @@
  * sport league's provider-keyed rows.
  */
 import type { PrismaClient } from '@prisma/client';
-import type { ProviderRemapRepository, RemapMissingMapping, RemapProviderMapping } from '@poolmaster/shared/db';
+import type { ProviderRemapRepository, RemapGameMappingWrite, RemapMissingMapping, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from '@poolmaster/shared/db';
 import { ParticipantType, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
 import { toSelectedProviderMapping } from './prisma-sport-catalog-repositories';
 
@@ -24,10 +24,15 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
   async findMapping(sportLeagueId: string, mappingId: string): Promise<RemapProviderMapping | null> {
     const row = await this.prisma.sportLeagueProviderMapping.findFirst({
       where: { id: mappingId, sportLeagueId },
-      select: { id: true, sportLeagueId: true, providerLeague: { select: { id: true, code: true, name: true, provider: { select: { id: true, code: true, name: true } } } } },
+      select: { id: true, sportLeagueId: true, sportLeague: { select: { name: true, timeZone: true, sport: { select: { sport: true } } } }, providerLeague: { select: { id: true, code: true, name: true, provider: { select: { id: true, code: true, name: true } } } } },
     });
     if (row === null) return null;
-    return { ...expectMapping(toSelectedProviderMapping(row)), sportLeagueId: row.sportLeagueId, providerRowId: row.providerLeague.provider.id };
+    return {
+      ...expectMapping(toSelectedProviderMapping(row)),
+      sportLeagueId: row.sportLeagueId,
+      providerRowId: row.providerLeague.provider.id,
+      sportLeague: { name: row.sportLeague.name, sport: row.sportLeague.sport.sport, timeZone: row.sportLeague.timeZone },
+    };
   }
 
   async findMissingDataMappings(from: RemapProviderMapping, to: RemapProviderMapping): Promise<RemapMissingMapping[]> {
@@ -63,5 +68,83 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
     const toTeams = teams.filter((row) => row.providerId === to.providerRowId);
     for (const row of lacking(fromTeams, toTeams, (each) => each.participantId)) add(row.externalId, row.participant.name, row.participantId);
     return missing;
+  }
+
+  async findGamesToRemap(from: RemapProviderMapping, to: RemapProviderMapping): Promise<RemapSeasonGames[]> {
+    const sportLeagueId = from.sportLeagueId;
+    const [seasons, games] = await Promise.all([
+      this.prisma.sportLeagueSeason.findMany({
+        where: { sportLeagueId },
+        select: { id: true, providerMappings: { where: { sportLeagueProviderMappingId: to.id }, select: { providerSeasonId: true } } },
+        orderBy: { id: 'asc' },
+      }),
+      this.prisma.sportEventRoundMatchGame.findMany({
+        where: {
+          match: { sportEvent: { sportLeagueId } },
+          movedToGameId: null,
+          AND: [
+            { providerMappings: { some: { providerId: from.providerRowId } } },
+            { providerMappings: { none: { providerId: to.providerRowId } } },
+          ],
+        },
+        select: {
+          id: true,
+          sportEventId: true,
+          scheduledDate: true,
+          providerMappings: { where: { providerId: from.providerRowId }, select: { externalId: true } },
+          match: {
+            select: {
+              sportEvent: { select: { sportLeagueSeasonId: true, providerMappings: { where: { providerId: to.providerRowId }, select: { externalId: true } } } },
+              sides: {
+                orderBy: { sideNumber: 'asc' },
+                select: { sportEventParticipant: { select: { participant: { select: { providerMappings: { where: { providerId: to.providerRowId, sportLeagueId, participantType: ParticipantType.TEAM }, select: { externalId: true } } } } } } },
+              },
+            },
+          },
+        },
+        orderBy: { id: 'asc' },
+      }),
+    ]);
+    const bySeason = new Map<string, RemapSeasonGames>(seasons.map((season) => [season.id, {
+      sportLeagueSeasonId: season.id,
+      providerSeasonIdAtTarget: season.providerMappings[0]?.providerSeasonId ?? null,
+      games: [],
+    }]));
+    for (const game of games) {
+      const teamIds = game.match.sides.map((side) => side.sportEventParticipant?.participant.providerMappings[0]?.externalId ?? null);
+      const [first, second] = teamIds;
+      const teamExternalIds = teamIds.length === 2 && typeof first === 'string' && typeof second === 'string' ? [first, second] as const : null;
+      bySeason.get(game.match.sportEvent.sportLeagueSeasonId)?.games.push({
+        sportEventRoundMatchGameId: game.id,
+        sportEventId: game.sportEventId,
+        currentExternalId: game.providerMappings[0].externalId,
+        scheduledDate: game.scheduledDate,
+        teamExternalIds,
+        eventExternalIdAtTarget: game.match.sportEvent.providerMappings[0]?.externalId ?? null,
+      });
+    }
+    return [...bySeason.values()].filter((season) => season.games.length > 0);
+  }
+
+  async findEventsUnmappedAt(from: RemapProviderMapping, to: RemapProviderMapping): Promise<RemapUnmappedEvent[]> {
+    const rows = await this.prisma.sportEventProviderMapping.findMany({
+      where: { sportLeagueProviderMappingId: from.id, sportEvent: { providerMappings: { none: { providerId: to.providerRowId } } } },
+      select: { sportEventId: true, externalId: true, sportEvent: { select: { name: true } } },
+      orderBy: { sportEventId: 'asc' },
+    });
+    return rows.map((row) => ({ sportEventId: row.sportEventId, name: row.sportEvent.name, currentExternalId: row.externalId }));
+  }
+
+  async writeGameMappings(to: RemapProviderMapping, write: RemapGameMappingWrite): Promise<void> {
+    await this.prisma.$transaction([
+      this.prisma.sportEventRoundMatchGameProviderMapping.createMany({
+        data: write.games.map((game) => ({ sportEventRoundMatchGameId: game.sportEventRoundMatchGameId, providerId: to.providerRowId, externalId: game.externalId })),
+        skipDuplicates: true,
+      }),
+      this.prisma.sportEventProviderMapping.createMany({
+        data: write.events.map((event) => ({ sportEventId: event.sportEventId, providerId: to.providerRowId, sportLeagueProviderMappingId: to.id, externalId: event.externalId })),
+        skipDuplicates: true,
+      }),
+    ]);
   }
 }
