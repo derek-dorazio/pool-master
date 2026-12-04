@@ -1706,6 +1706,38 @@ export const ProviderSyncFindingKind = {
    * finds the game.
    */
   FIRST_GAME_NOT_FOUND: 'FIRST_GAME_NOT_FOUND',
+  /**
+   * A provider re-map (#2032, slice 28) finds a value the league's current provider maps that the
+   * provider league it will switch to does not: a position, conference, division, Season, slot or
+   * seed group code, a scored format, a session type, or a team. That row is data the migration
+   * adding the provider supplies, so the re-map raises it rather than deriving one. ERROR, so the
+   * switch waits for it. Subject: the league, the current Provider, and its value (the team's
+   * own row for a team); raised by the re-map job, which resolves it once the row exists. The job
+   * raises it too for an event the new provider has no id for once its Games are matched, and for
+   * a player in an open or live contest's field the new provider has no id for (the player's own
+   * row), so the switch waits for both.
+   */
+  REMAP_MAPPING_MISSING: 'REMAP_MAPPING_MISSING',
+  /**
+   * A provider re-map (#2032) finds no Game, or more than one, at the new provider for one of ours:
+   * the same two teams on the same day in the league's time zone (a doubleheader is two). Names
+   * and game numbers are never compared. ERROR, so the switch waits for it. Subject: the league,
+   * the event, the current Provider and its Game id; raised by the re-map job, which resolves it
+   * once a later run matches exactly one. A root admin who maps it by hand waives it. A game a
+   * root admin confirmed on a Season slot whose Game is not matched raises it too, naming the slot
+   * and no event, and the admin confirms the slot's game again for the new provider league.
+   */
+  REMAP_GAME_UNMATCHED: 'REMAP_GAME_UNMATCHED',
+  /**
+   * A provider re-map (#2032) finds a player on the new provider's roster whom none of the league's
+   * players matches: no player of ours whose current provider id the new provider states for him
+   * (its cross-reference id), on his team. Names are never compared. WARNING: a player in an open
+   * or live contest is raised as REMAP_MAPPING_MISSING on our side, which blocks the switch. While
+   * it is open the new provider's roster sync makes no player for him, so a root admin's "map to"
+   * (MAP_PARTICIPANT) never turns into a merge. Subject: the league, the new Provider and its
+   * player id; raised by the re-map job, which resolves what a later run no longer finds.
+   */
+  REMAP_PLAYER_UNMATCHED: 'REMAP_PLAYER_UNMATCHED',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');
@@ -2858,6 +2890,8 @@ export const BackgroundJobType = {
   CROWN_DUE_CUPS: 'CROWN_DUE_CUPS',
   /** Raises a finding when a root admin's Re-settle corrected a contest that counts in a crowned cup (#2036). */
   FLAG_CROWNED_CUP_CORRECTION: 'FLAG_CROWNED_CUP_CORRECTION',
+  /** Re-maps one sport league's provider-keyed rows onto a provider league it is mapped to but does not yet sync, before a switch (#2032). */
+  REMAP_PROVIDER: 'REMAP_PROVIDER',
 } as const;
 export type BackgroundJobType = (typeof BackgroundJobType)[keyof typeof BackgroundJobType];
 /** No natural order: A to Z by its display strings. */

@@ -1,0 +1,135 @@
+import type { BackgroundJobStatus, ProviderSeasonPlace, Sport, SportLeagueProviderMapping } from '../domain';
+
+/** A provider league mapping a re-map reads (#2032): the league's current one, or the one it will switch to. */
+export interface RemapProviderMapping extends SportLeagueProviderMapping {
+  sportLeagueId: string;
+  /** Its Provider row, which the mapping tables and findings name. */
+  providerRowId: string;
+  /** Its sport league, as a provider read and a Game's local day need it. */
+  sportLeague: { name: string; sport: Sport; timeZone: string };
+}
+
+/**
+ * A value the current provider league maps that the target one does not (#2032): data the
+ * migration adding the target provider supplies. `providerValue` is the current provider's own
+ * value; `name` says what it is (the position, conference, Season, team...).
+ */
+export interface RemapMissingMapping {
+  /** Null for a slot the current provider places by season type and place instead. */
+  providerValue: string | null;
+  providerSeasonPlace: ProviderSeasonPlace | null;
+  name: string;
+  /** The team's own row, for a team the target provider has no id for. */
+  participantId: string | null;
+}
+
+/** One of our Games a re-map looks for at the new provider (#2032, M1). */
+export interface RemapGame {
+  sportEventRoundMatchGameId: string;
+  sportEventId: string;
+  /** The current provider's id for it, which a finding about it names. */
+  currentExternalId: string;
+  scheduledDate: Date | null;
+  /** Its two teams' ids at the new provider; null when either has none (its mapping finding says so). */
+  teamExternalIds: readonly [string, string] | null;
+  /** The new provider's id for its event; null when the event has none there yet. */
+  eventExternalIdAtTarget: string | null;
+}
+
+/** A Season's Games still to re-map, with the new provider's id for the Season. */
+export interface RemapSeasonGames {
+  sportLeagueSeasonId: string;
+  /** Null when the new provider has no id for the Season (its mapping finding says so). */
+  providerSeasonIdAtTarget: string | null;
+  games: RemapGame[];
+}
+
+/** The rows a re-map writes for the new provider: a Game's id there, and its event's. */
+export interface RemapGameMappingWrite {
+  games: ReadonlyArray<{ sportEventRoundMatchGameId: string; externalId: string }>;
+  events: ReadonlyArray<{ sportEventId: string; externalId: string }>;
+}
+
+/** An event the current provider has an id for and the new one does not. */
+export interface RemapUnmappedEvent {
+  sportEventId: string;
+  name: string;
+  currentExternalId: string;
+}
+
+/** One of our players a re-map looks for on the new provider's roster (#2032, M2). */
+export interface RemapPlayer {
+  participantId: string;
+  name: string;
+  /** The current provider's id for him: what the new provider's cross-reference id must state. */
+  currentExternalId: string;
+  /** His current Season team's id at the new provider; null with no team, or none there. */
+  teamExternalIdAtTarget: string | null;
+  /** Whether he is in the field of an event an open or live contest counts (so in any pick of one). */
+  inOpenContest: boolean;
+}
+
+/** The league's players still to re-map, and what the new provider's roster is read for. */
+export interface RemapPlayers {
+  /** The new provider's id for the league's current Season; null with no current Season or none there. */
+  providerSeasonIdAtTarget: string | null;
+  players: RemapPlayer[];
+  /** The new provider's player ids already mapped to one of the league's players. */
+  externalIdsMappedAtTarget: string[];
+}
+
+/** A game a root admin confirmed on a Season slot for the current provider league (#2032, M3). */
+export interface RemapConfirmedSlotGame {
+  seasonSlotId: string;
+  /** The current provider's id for the game. */
+  currentExternalId: string;
+  /**
+   * The new provider's id for the same game: the id the re-map's Game match wrote for our Game the
+   * current id names; null when there is no such Game, or it is not matched.
+   */
+  externalIdAtTarget: string | null;
+}
+
+/** The provider-keyed rows a provider switch re-maps (#2032, slice 28). */
+export interface ProviderRemapRepository {
+  /** A sport league's provider league mapping, with its provider; null when the league has none by that id. */
+  findMapping(sportLeagueId: string, mappingId: string): Promise<RemapProviderMapping | null>;
+  /** A sport league's mapping to a provider league; null when it has none to that one. */
+  findMappingOfProviderLeague(sportLeagueId: string, providerLeagueId: string): Promise<RemapProviderMapping | null>;
+  /**
+   * The status of the league's newest re-map onto its mapping to the provider league (#2032), which
+   * a switch waits on; null when none was queued, or the league is not mapped to it.
+   */
+  findLatestRemapStatus(sportLeagueId: string, providerLeagueId: string): Promise<BackgroundJobStatus | null>;
+  /**
+   * Each data value the `from` mapping has and the `to` mapping lacks: position, conference and
+   * division codes, Season ids, slot and seed group values, scored formats, session types, and
+   * the teams `from`'s provider has an id for and `to`'s does not. A fixed number of reads.
+   */
+  findMissingDataMappings(from: RemapProviderMapping, to: RemapProviderMapping): Promise<RemapMissingMapping[]>;
+  /**
+   * The league's Games `from`'s provider has an id for and `to`'s does not, by Season: a Game a
+   * later one replaced is left out. A fixed number of reads, however many Seasons and Games.
+   */
+  findGamesToRemap(from: RemapProviderMapping, to: RemapProviderMapping): Promise<RemapSeasonGames[]>;
+  /** The league's events `from`'s provider has an id for and `to`'s does not. One read. */
+  findEventsUnmappedAt(from: RemapProviderMapping, to: RemapProviderMapping): Promise<RemapUnmappedEvent[]>;
+  /**
+   * The league's players `from`'s provider has an id for and `to`'s does not, each with his
+   * current Season team's id at `to` and whether an open or live contest counts him. A fixed
+   * number of reads.
+   */
+  findPlayersToRemap(from: RemapProviderMapping, to: RemapProviderMapping): Promise<RemapPlayers>;
+  /** Writes the players' ids at `to` in one statement; a row already there is kept. */
+  writePlayerMappings(to: RemapProviderMapping, players: ReadonlyArray<{ participantId: string; externalId: string }>): Promise<void>;
+  /**
+   * The games root admins confirmed on the league's Season slots for `from` that `to` has no
+   * confirmed row for yet. Read after the Games are re-mapped. Within one provider a game keeps its
+   * id. A fixed number of reads.
+   */
+  findConfirmedSlotGamesToRemap(from: RemapProviderMapping, to: RemapProviderMapping): Promise<RemapConfirmedSlotGame[]>;
+  /** Confirms the games on their slots for `to`, as the system, in one statement; a row already there is kept. */
+  writeConfirmedSlotGames(to: RemapProviderMapping, games: ReadonlyArray<{ seasonSlotId: string; externalId: string }>): Promise<void>;
+  /** Writes the Games' and events' ids at `to`, in one transaction; a row already there is kept. */
+  writeGameMappings(to: RemapProviderMapping, write: RemapGameMappingWrite): Promise<void>;
+}

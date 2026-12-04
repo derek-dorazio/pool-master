@@ -149,7 +149,7 @@ export const UpdateSportLeagueRequestSchema = z.object({
   name: z.string().min(1).optional(),
   isActive: z.boolean().optional(),
   autoReleaseDaysBeforeStart: AutoReleaseDaysSchema.nullable().optional().describe('Days before an event\'s next slot starts that its automatic release begins, within autoReleaseDaysRange; null turns automatic release off for the sport league.'),
-  syncProviderLeagueId: z.uuid().nullable().optional().describe('Turns the sport league\'s event sync on with that provider league (a ProviderLeagueDto id), mapping the sport league to it when it is not yet, or off with null, which keeps the mapping. 404 PROVIDER_LEAGUE_NOT_FOUND for one that does not exist; 422 PROVIDER_SPORT_MISMATCH for one of another sport; 422 PROVIDER_NOT_FOUND when its provider or the league is switched off or not running.'),
+  syncProviderLeagueId: z.uuid().nullable().optional().describe('Turns the sport league\'s event sync on with that provider league (a ProviderLeagueDto id), mapping the sport league to it when it is not yet, or off with null, which keeps the mapping. 404 PROVIDER_LEAGUE_NOT_FOUND for one that does not exist; 422 PROVIDER_SPORT_MISMATCH for one of another sport; 422 PROVIDER_NOT_FOUND when its provider or the league is switched off or not running; 409 PROVIDER_SWITCH_NOT_READY when it switches a synced league to another provider league while the league has an open ERROR finding.'),
   platformTierProfileId: z.uuid().optional().describe('Names another tier profile. 404 PLATFORM_TIER_PROFILE_NOT_FOUND for one that does not exist. An event already made keeps its tiers; its next auto-tiering uses the new profile.'),
   platformScoringProfileId: z.uuid().nullable().optional().describe('Names another scoring profile, or none with null. 404 PLATFORM_SCORING_PROFILE_NOT_FOUND for one that does not exist. Games scored already keep their scores; the next box score write scores by the new profile.'),
   playerPlatformTierProfileId: z.uuid().nullable().optional().describe('Names another player tier profile, or none with null. 404 PLATFORM_TIER_PROFILE_NOT_FOUND for one that does not exist; 422 PLAYER_TIER_PROFILE_NOT_BY_RATING for one whose first source is not RATING. A player set built already is kept; the next one is laid out by the new profile.'),
@@ -455,6 +455,19 @@ const SlotWindowDtoSchema = z.object({
   status: z.enum(SlotWindowStatus).describe('TENTATIVE: a best guess, until the sync places a game in it and it becomes CONFIRMED.'),
 }).describe('The dates a provider that names no place for its games has them placed by (DATE_WINDOW), kept apart from the dates its Games give.');
 
+const SetSeasonSlotWindowRequestSchema = z.object({
+  startsAt: DateTimeSchema.describe('The window\'s first moment, inclusive: from the league\'s published schedule for this Season.'),
+  endsAt: DateTimeSchema.describe('The window\'s end, exclusive; after `startsAt` (422 SEASON_SLOT_WINDOW_INVALID otherwise).'),
+  status: z.enum(SlotWindowStatus).describe('CONFIRMED for the published dates; TENTATIVE for a best guess, which the sync confirms once it places a game between two of the slot\'s seeds in it.'),
+}).describe('A Season slot\'s date window (#2149): all three parts, written together.');
+export type SetSeasonSlotWindowRequest = z.infer<typeof SetSeasonSlotWindowRequestSchema>;
+
+export const SeasonSlotWindowResponseSchema = z.object({
+  seasonSlotId: z.uuid().describe('The Season slot (SportLeagueSeasonSlotDto.id).'),
+  window: SlotWindowDtoSchema.describe('Its window as now set.'),
+}).describe('A Season slot\'s date window after a root admin set it.');
+export type SeasonSlotWindowResponse = z.infer<typeof SeasonSlotWindowResponseSchema>;
+
 export const SportLeagueSeasonSlotDtoSchema = z.object({
   id: z.uuid(),
   slotDefinitionId: z.uuid().describe('The slot definition it plays (SportLeagueSlotDefinitionDto).'),
@@ -632,6 +645,8 @@ registerSchema('SportLeaguePhaseDefinitionDto', SportLeaguePhaseDefinitionDtoSch
 registerSchema('SportLeagueStructureResponse', SportLeagueStructureResponseSchema);
 registerSchema('SportLeagueSeasonProviderMappingDto', SportLeagueSeasonProviderMappingDtoSchema);
 registerSchema('SlotWindowDto', SlotWindowDtoSchema);
+registerSchema('SetSeasonSlotWindowRequest', SetSeasonSlotWindowRequestSchema);
+registerSchema('SeasonSlotWindowResponse', SeasonSlotWindowResponseSchema);
 registerSchema('SportLeagueSeasonSlotDto', SportLeagueSeasonSlotDtoSchema);
 registerSchema('SportLeagueSeasonCompetitionSlotDto', SportLeagueSeasonCompetitionSlotDtoSchema);
 registerSchema('CreateTestSlotRequest', CreateTestSlotRequestSchema);

@@ -94,6 +94,9 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
     findWaivedValues: async ({ kind, sportEventId, providerValues }) => new Set(rows
       .filter((row) => row.kind === kind && row.sportEvent?.id === sportEventId && row.status === ProviderSyncFindingStatus.WAIVED && row.providerValue !== null && providerValues.includes(row.providerValue))
       .map((row) => row.providerValue ?? '')),
+    countOpen: async () => 0,
+    findOpenLeagueValues: async () => new Set<string>(),
+    resolveOpenBelowError: async () => 0,
     resolveOpen: async (filter) => { resolved.push(filter); return 0; },
     escalateOpen: async (filter, severity) => { escalated.push({ filter, severity }); return 0; },
     waiveOpen: async (filter, change) => { waived.push({ filter, change }); return 0; },
@@ -464,6 +467,28 @@ describe('ProviderSyncFindingService league resolves by source', () => {
       filter: { kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId: 'pga', providerId: PROVIDER.id, providerValues: ['players'] },
       severity: ProviderSyncFindingSeverity.WARNING,
     }]);
+  });
+});
+
+describe('ProviderSyncFindingService for a provider switch\'s re-map (#2032)', () => {
+  it('holds the given feed ids that have an open REMAP_PLAYER_UNMATCHED finding of the league against the Provider, asking for that kind only', async () => {
+    const table = inMemoryFindings();
+    const asked: unknown[] = [];
+    const { findings } = service({ repository: { ...table.repository, findOpenLeagueValues: async (filter) => { asked.push(filter); return new Set(['33']); } } });
+
+    const held = await findings.playersHeldForMapping({ sportLeagueId: 'nfl', providerId: PROVIDER.id, providerValues: ['33', '34'] });
+
+    expect([...held]).toEqual(['33']);
+    expect(asked).toEqual([{ kind: ProviderSyncFindingKind.REMAP_PLAYER_UNMATCHED, sportLeagueId: 'nfl', providerId: PROVIDER.id, providerValues: ['33', '34'] }]);
+  });
+
+  it('resolves the league\'s open findings of the kind against the Provider that the run did not raise again, on any event or none', async () => {
+    const { findings, table } = service();
+    const runStartedAt = new Date(NOW.getTime() - 60_000);
+
+    await findings.resolveLeagueKindOfProviderNotSeenSince({ kind: ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, sportLeagueId: 'nfl', providerId: PROVIDER.id, runStartedAt });
+
+    expect(table.resolved).toEqual([{ kind: ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, sportLeagueId: 'nfl', providerId: PROVIDER.id, lastSeenBefore: runStartedAt }]);
   });
 });
 

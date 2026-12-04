@@ -8,6 +8,7 @@ import type { ContestRepository } from '@poolmaster/shared/db';
 import { EventLifecycleService } from '../../../packages/core-api/src/modules/events/event-lifecycle-service';
 import type { SportEventChangedNotice } from '../../../packages/core-api/src/modules/notifications';
 import { SeasonSlotGamesService } from '../../../packages/core-api/src/modules/events/season-slot-games-service';
+import { SeasonSlotWindowService } from '../../../packages/core-api/src/modules/events/season-slot-window-service';
 import { SportEventService } from '../../../packages/core-api/src/modules/events/service';
 import { ProviderGameSlateService } from '../../../packages/core-api/src/modules/events/provider-game-slate';
 import { TestBoxScoreService } from '../../../packages/core-api/src/modules/events/test-box-score-service';
@@ -1556,6 +1557,7 @@ describe('PATCH /events/:eventId handler passes tellMembers on to the event serv
       slotStatuses: stubInstance(SlotStatusService, {}),
       slotResettles: stubInstance(SlotResettleService, {}),
       slotGames: stubInstance(SeasonSlotGamesService, {}),
+      slotWindows: stubInstance(SeasonSlotWindowService, {}),
     });
     return { store, service, sportLeague, notice, handlers };
   }
@@ -1632,6 +1634,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
       slotStatuses: stubInstance(SlotStatusService, {}),
       slotResettles: stubInstance(SlotResettleService, {}),
       slotGames: stubInstance(SeasonSlotGamesService, {}),
+      slotWindows: stubInstance(SeasonSlotWindowService, {}),
     });
     const countContests = jest.spyOn(context.sportEvents, 'countContests');
     return { ...context, handlers, listBracket, countContests };
