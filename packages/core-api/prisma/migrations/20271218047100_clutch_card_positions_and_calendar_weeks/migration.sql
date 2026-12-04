@@ -101,6 +101,22 @@ JOIN "sport_league_provider_mappings" m ON m."sport_league_id" = pos."sport_leag
 JOIN "provider_leagues" pl ON pl."id" = m."provider_league_id"
   AND pl."provider_id" = '6f1e9a52-3b7d-4c1a-9e2f-0d5b8a7c4e11';
 
+-- A league that now takes players (it has playing positions) scores the composite of its stats, the
+-- rule 035200 set for the NFL; a league a root admin already gave one keeps it.
+UPDATE "sport_leagues" l
+SET "platform_scoring_profile_id" = p."id"
+FROM "sports" s, "platform_scoring_profiles" p
+WHERE s."id" = l."sport_id"
+  AND l."platform_scoring_profile_id" IS NULL
+  AND EXISTS (SELECT 1 FROM "sport_league_positions" pos WHERE pos."sport_league_id" = l."id")
+  AND p."code" = CASE s."sport"::text
+    WHEN 'FOOTBALL' THEN 'REDZONE'
+    WHEN 'BASKETBALL' THEN 'TRIPLE_THREAT'
+    WHEN 'HOCKEY' THEN 'POWER_PLAY'
+    WHEN 'BASEBALL' THEN 'BOX_SCORE'
+    WHEN 'SOCCER' THEN 'HAT_TRICK'
+  END;
+
 -- The calendar-week anchor (#2142): a Season competition's first game, as the provider lists it,
 -- read once after that game is completed. The one global week rule dates its CALENDAR_WEEK slots
 -- from it; nothing stores the week dates.

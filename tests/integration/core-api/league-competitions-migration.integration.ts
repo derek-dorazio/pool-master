@@ -7,6 +7,7 @@
 import { expect } from '@jest/globals';
 import { EventGrouping, LeaguePhase, SeasonCompetitionStatus } from '@poolmaster/shared/domain';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { LEVEL_TEST_DEFINITION_KEY, SYNCED_SLOT_KEY_PREFIX, TEST_DEFINITION_KEY } from '../../support/test-slots';
 
 beforeAll(async () => {
   await setupIntegrationTests();
@@ -103,7 +104,8 @@ describe('the league competitions migration', () => {
   it('keeps the NFL\'s slots where they were: 18 weeks in its regular season\'s competition and four rounds in its postseason\'s', async () => {
     const competitions = await getPrisma().sportLeagueCompetition.findMany({
       where: { sportLeagueId: NFL_ID },
-      select: { code: true, _count: { select: { slots: true } } },
+      // The migration's own definitions: test suites running alongside add test and synced ones.
+      select: { code: true, _count: { select: { slots: { where: { key: { not: { startsWith: SYNCED_SLOT_KEY_PREFIX } }, NOT: { key: { in: [TEST_DEFINITION_KEY, LEVEL_TEST_DEFINITION_KEY] } } } } } } },
       orderBy: { code: 'asc' },
     });
 
