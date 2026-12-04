@@ -18,7 +18,6 @@ const FINISH_SELECT = {
   place: true,
   tiedCount: true,
   rankedEntryCount: true,
-  points: true,
   // The contest's settled time is the finish's (#2022): it is not copied onto the row.
   contest: { select: { settledAt: true } },
 } as const;
@@ -51,6 +50,15 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
       const result = await tx.contestSquadFinish.createMany({ data: [...finishes] });
       return result.count;
     });
+  }
+
+  async findCupContestIds(leagueId: string, championshipYear: number | null): Promise<Set<string>> {
+    // A contest counts in its Season's cup, which the league has once it made a contest there (#841).
+    const rows = await this.prisma.contest.findMany({
+      where: { leagueId, ...(championshipYear === null ? {} : { championshipYear }), sportLeagueSeason: { cups: { some: { leagueId } } } },
+      select: { id: true },
+    });
+    return new Set(rows.map((row) => row.id));
   }
 
   async findByLeague(leagueId: string): Promise<SettledContestSquadFinish[]> {

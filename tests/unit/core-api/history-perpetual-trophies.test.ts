@@ -16,7 +16,6 @@ function win(contestId: string, squadId: string, place = 1): SettledContestSquad
     place,
     tiedCount: 1,
     rankedEntryCount: 8,
-    points: 100,
     settledAt: new Date('2025-04-14T00:00:00.000Z'),
   };
 }

@@ -146,7 +146,7 @@ export type DisplayStrings = {
   readonly profileWords: (section: ProfileDisplaySection, profile: ProfileIdentity, locale?: string | null) => ProfileWords;
 };
 
-const PROFILE_SECTIONS: readonly ProfileDisplaySection[] = ['tierProfile', 'pricingProfile', 'scoringProfile', 'ratingProfile'];
+const PROFILE_SECTIONS: readonly ProfileDisplaySection[] = ['tierProfile', 'pricingProfile', 'scoringProfile', 'ratingProfile', 'pointsProfile', 'championshipProfile'];
 
 /** What a profile lookup needs from the row: its code, and the root admin's name to fall back to. */
 export type ProfileIdentity = { readonly code: string; readonly name: string };

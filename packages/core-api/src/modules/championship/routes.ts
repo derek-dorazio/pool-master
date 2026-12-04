@@ -71,6 +71,36 @@ export function championshipModule(fastify: FastifyInstance, opts: YearGatedModu
     handler: handlers.getChampionshipCalendar,
   });
 
+  fastify.get('/profiles', {
+    schema: {
+      tags: ['Championship'],
+      summary: 'List championship profiles',
+      description: `What the league's championship settings pick from (#2035): every points profile the league can pick (the platform's, then its own custom points when it is on them), each with its places and a preview, and every championship profile with how many of the year's final contests it would count. Also the bounds of custom points. Profiles never change; a save picks one or makes the league's own. ${MEMBERS_ONLY}`,
+      operationId: 'listChampionshipProfiles',
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: { id: { type: 'string', format: 'uuid' } },
+      },
+      querystring: {
+        type: 'object',
+        required: ['year'],
+        properties: {
+          year: { type: 'integer', minimum: 2000, maximum: 9999, description: 'The championship year the counts are for: the league\'s current year, as the championship calendar names it.' },
+        },
+      },
+      response: {
+        200: schemaRef('ChampionshipProfilesResponse'),
+        400: schemaRef('ErrorEnvelope'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+        404: schemaRef('ErrorEnvelope'),
+      },
+    },
+    preHandler: [membersOnly],
+    handler: handlers.listChampionshipProfiles,
+  });
+
   fastify.get('/:year', {
     schema: {
       tags: ['Championship'],

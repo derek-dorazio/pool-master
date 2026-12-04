@@ -1,75 +1,58 @@
-import { CupPointsScale, cupPlacePoints, type CupPointsTable } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import type { LeagueDto } from '@/lib/api';
+import { profileWords } from '@poolmaster/shared/display-strings';
+import type { ChampionshipProfileDto, ChampionshipProfilesResponse, PointsProfileDto } from '@/lib/api';
 import { formatNumberList, formatOrdinal } from '@/features/shared/ui';
 
-/** How many places the points preview shows. */
-export const POINTS_PREVIEW_PLACES = 10;
-/** The field the preview scores FIELD_BEATEN on, since its points depend on how many entered. */
-export const POINTS_PREVIEW_FIELD = 12;
-
 /**
- * Each points table as the settings explain it; its name is `enumLabel('CupPointsScale', …)`. A
- * `Record`, so a new scale needs copy. Page sentences, which move to the display strings later (#1962).
+ * A points profile's words (#2035): a platform profile's name and line are the display strings
+ * seeded for its code; the league's own custom points read as their places.
  */
-export const CUP_POINTS_SCALE_COPY: Record<CupPointsScale, { description: string }> = {
-  [CupPointsScale.STANDARD]: {
-    description: '100 for 1st, 80 for 2nd, 65 for 3rd, down to 7 for 20th, then 5 for every place after.',
-  },
-  [CupPointsScale.TOP_TEN]: {
-    description: '25, 18, 15, 12, 10, 8, 6, 4, 2 and 1 for 1st to 10th. Nothing after 10th.',
-  },
-  [CupPointsScale.FIELD_BEATEN]: {
-    description: 'One point for every entry finished behind, plus one for finishing. Bigger fields are worth more.',
-  },
-  [CupPointsScale.CUSTOM]: {
-    description: 'Your own points for each place. Places past your list score nothing.',
-  },
-};
-
-/** The scales in the order the settings offer them. */
-export const CUP_POINTS_SCALES = [
-  CupPointsScale.STANDARD,
-  CupPointsScale.TOP_TEN,
-  CupPointsScale.FIELD_BEATEN,
-  CupPointsScale.CUSTOM,
-] as const;
-
-/** A league's points table in one line, as its settings row shows it. */
-export function describePointsTable(table: CupPointsTable): string {
-  if (table.scale === CupPointsScale.CUSTOM) {
-    return `Custom: ${formatNumberList(table.customPoints)}`;
+export function pointsProfileWords(profile: PointsProfileDto): { name: string; description: string | null } {
+  if (profile.code === null) {
+    return { name: `Custom: ${formatNumberList(profile.places.map((row) => row.points))}`, description: null };
   }
-  return enumLabel('CupPointsScale', table.scale);
+  return profileWords('pointsProfile', { code: profile.code, name: profile.code });
 }
 
-/** The custom table's bounds, as the league's read sends them. */
-export type CustomPointsLimits = Pick<LeagueDto, 'cupCustomPointsMax' | 'cupCustomPointsMaxPlaces'>;
+/** A championship profile's name and line, seeded for its code. */
+export function championshipProfileWords(profile: ChampionshipProfileDto): { name: string; description: string | null } {
+  return profileWords('championshipProfile', { code: profile.code, name: profile.code });
+}
+
+/** The profile a league names, from the list the API sent; null while the list loads. */
+export function profileById<T extends { id: string }>(profiles: readonly T[] | undefined, id: string): T | null {
+  return profiles?.find((profile) => profile.id === id) ?? null;
+}
+
+/** The custom points bounds the API sends with the profiles. */
+export type CustomPointsLimits = Pick<ChampionshipProfilesResponse, 'customPointsMax' | 'customPointsMaxPlaces'>;
 
 /**
  * The custom points typed into the form, 1st place first, separated by commas or spaces. Whole
- * numbers from 0 to the cap, at least one place and no more than the server takes.
+ * numbers from 0 to the cap, at least one place and no more than the server takes. The server
+ * checks the rest (each place no more than the one above) and says why it refuses.
  */
 export function parseCustomPoints(text: string, limits: CustomPointsLimits): { points: number[]; error: null } | { points: null; error: string } {
   const parts = text.split(/[\s,]+/).filter(Boolean);
   if (!parts.length) {
     return { points: null, error: 'Enter the points for 1st place at least.' };
   }
-  if (parts.length > limits.cupCustomPointsMaxPlaces) {
-    return { points: null, error: `Enter points for no more than ${String(limits.cupCustomPointsMaxPlaces)} places.` };
+  if (parts.length > limits.customPointsMaxPlaces) {
+    return { points: null, error: `Enter points for no more than ${String(limits.customPointsMaxPlaces)} places.` };
   }
   // Plain digits only: Number() would also read 1e1 and 0x5.
   const points = parts.map((part) => (/^\d+$/.test(part) ? Number(part) : Number.NaN));
-  if (points.some((value) => !Number.isInteger(value) || value > limits.cupCustomPointsMax)) {
-    return { points: null, error: `Each place's points must be a whole number from 0 to ${String(limits.cupCustomPointsMax)}.` };
+  if (points.some((value) => !Number.isInteger(value) || value > limits.customPointsMax)) {
+    return { points: null, error: `Each place's points must be a whole number from 0 to ${String(limits.customPointsMax)}.` };
   }
   return { points, error: null };
 }
 
-/** The points each of the first places earns on a table, for the settings preview. */
-export function previewPoints(table: CupPointsTable): { place: string; points: number }[] {
-  return Array.from({ length: POINTS_PREVIEW_PLACES }, (_, index) => ({
-    place: formatOrdinal(index + 1),
-    points: cupPlacePoints(table, index + 1, POINTS_PREVIEW_FIELD),
-  }));
+/** Places for the points typed, 1st first, as the save sends them. */
+export function customPlaces(points: readonly number[]): { place: number; points: number }[] {
+  return points.map((value, index) => ({ place: index + 1, points: value }));
+}
+
+/** A preview's rows with their places written out: a profile's own preview, or the custom points typed. */
+export function previewRows(places: readonly { place: number; points: number }[]): { place: string; points: number }[] {
+  return places.map((row) => ({ place: formatOrdinal(row.place), points: row.points }));
 }

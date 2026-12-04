@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { sendError } from '../../core/error-handler';
-import { toChampionshipCalendarResponse, toChampionshipDto, toChampionshipYearDto } from '../../mappers/championship.mapper';
+import { toChampionshipCalendarResponse, toChampionshipDto, toChampionshipProfilesResponse, toChampionshipYearDto } from '../../mappers/championship.mapper';
 import type { ChampionshipCalendarService } from './calendar-service';
 import { ChampionshipLeagueNotFoundError, type ChampionshipService } from './service';
 
@@ -9,7 +9,21 @@ import { ChampionshipLeagueNotFoundError, type ChampionshipService } from './ser
  * own.
  */
 export function createChampionshipHandlers(service: ChampionshipService, calendar: ChampionshipCalendarService) {
-  return { listChampionshipYears, getChampionship, getChampionshipCalendar };
+  return { listChampionshipYears, getChampionship, getChampionshipCalendar, listChampionshipProfiles };
+
+  async function listChampionshipProfiles(
+    request: FastifyRequest<{ Params: { id: string }; Querystring: { year: number } }>,
+    reply: FastifyReply,
+  ): Promise<void> {
+    try {
+      return reply.send(toChampionshipProfilesResponse(await service.listProfiles(request.params.id, request.query.year)));
+    } catch (error) {
+      if (error instanceof ChampionshipLeagueNotFoundError) {
+        return sendError(reply, 404, error.code, error.message);
+      }
+      throw error;
+    }
+  }
 
   async function getChampionshipCalendar(
     request: FastifyRequest<{ Params: { id: string } }>,

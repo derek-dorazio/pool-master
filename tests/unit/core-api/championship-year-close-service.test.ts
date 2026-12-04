@@ -5,6 +5,7 @@
  */
 import type { ChampionshipYearState, ClosedChampionshipYear, LeagueChampionshipYearKey, LeagueChampionshipYearRepository } from '@poolmaster/shared/db';
 import { ChampionshipYearCloseService } from '../../../packages/core-api/src/modules/championship/year-close-service';
+import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../../support/points-profiles';
 
 const NOW = new Date('2026-02-10T12:00:00.000Z');
 const LATER = new Date('2026-03-01T12:00:00.000Z');
@@ -41,7 +42,7 @@ class InMemoryChampionshipYears implements Omit<LeagueChampionshipYearRepository
 
   async close(key: LeagueChampionshipYearKey, closedAt: Date): Promise<boolean> {
     if (this.closed.has(this.keyOf(key))) return false;
-    this.closed.set(this.keyOf(key), { championshipYear: key.championshipYear, closedAt });
+    this.closed.set(this.keyOf(key), { championshipYear: key.championshipYear, closedAt, platformPointsProfileId: STANDARD_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id });
     return true;
   }
 
@@ -65,7 +66,7 @@ describe('ChampionshipYearCloseService (#2021)', () => {
     years.setState(NFL_2025, {});
 
     await expect(service.closeYear(NFL_2025)).resolves.toBe(true);
-    expect(await years.findClosedYears('league-1')).toEqual([{ championshipYear: 2025, closedAt: NOW }]);
+    expect(await years.findClosedYears('league-1')).toEqual([expect.objectContaining({ championshipYear: 2025, closedAt: NOW })]);
   });
 
   it('keeps a year open while a contest in it is not final, or a Season phase of it has not completed', async () => {
@@ -95,7 +96,7 @@ describe('ChampionshipYearCloseService (#2021)', () => {
     const later = new ChampionshipYearCloseService({ years, now: () => LATER });
 
     await expect(later.closeYear(NFL_2025)).resolves.toBe(false);
-    expect(await years.findClosedYears('league-1')).toEqual([{ championshipYear: 2025, closedAt: NOW }]);
+    expect(await years.findClosedYears('league-1')).toEqual([expect.objectContaining({ championshipYear: 2025, closedAt: NOW })]);
   });
 
   it('closes the year of a contest gone final, and answers nothing changed for a contest that is gone', async () => {

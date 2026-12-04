@@ -11,6 +11,7 @@ import { EditChampionshipSettingsPage } from '@/features/championships/edit-cham
 import { LeaguePlanEditRedirect, LeaguePlanPage } from '@/features/plans/league-plan-page';
 import { buildPlanEntitlements, buildPlanListResponse } from '@/features/plans/test/fixtures';
 import { sportLeagueFixture } from '@/features/root-admin/sport-test-fixtures';
+import { buildChampionshipCalendar, buildChampionshipProfiles, buildCustomPointsProfile } from '@/features/championships/test/fixtures';
 import { LegacyEditLeagueRedirect } from '@/routes/legacy-redirects';
 import { CommissionerToolsLayout } from './commissioner-tools-layout';
 import { EditEventEmailsPage } from './edit-event-emails-page';
@@ -45,6 +46,8 @@ const listLeagueSquadsMock = vi.fn();
 const listSportLeaguesMock = vi.fn();
 const refreshTokenMock = vi.fn();
 const updateLeagueCupSettingsMock = vi.fn();
+const getChampionshipCalendarMock = vi.fn();
+const listChampionshipProfilesMock = vi.fn();
 const updateLeagueDetailsMock = vi.fn();
 const updateLeagueEventEmailSettingsMock = vi.fn();
 const updateLeaguePlanMock = vi.fn();
@@ -64,6 +67,8 @@ bindApiMocks({
   listSportLeagues: listSportLeaguesMock,
   refreshToken: refreshTokenMock,
   updateLeagueCupSettings: updateLeagueCupSettingsMock,
+  getChampionshipCalendar: getChampionshipCalendarMock,
+  listChampionshipProfiles: listChampionshipProfilesMock,
   updateLeagueDetails: updateLeagueDetailsMock,
   updateLeagueEventEmailSettings: updateLeagueEventEmailSettingsMock,
   updateLeaguePlan: updateLeaguePlanMock,
@@ -128,12 +133,16 @@ function primeMocks({
   isRootAdmin = false,
   leagueRole = 'COMMISSIONER',
   league = {},
+  profiles = buildChampionshipProfiles(),
 }: {
   isActive?: boolean;
   isRootAdmin?: boolean;
   leagueRole?: 'COMMISSIONER' | 'MEMBER';
   league?: Parameters<typeof buildLeague>[0];
+  profiles?: ReturnType<typeof buildChampionshipProfiles>;
 } = {}) {
+  getChampionshipCalendarMock.mockResolvedValue(apiSuccess(buildChampionshipCalendar()));
+  listChampionshipProfilesMock.mockResolvedValue(apiSuccess(profiles));
   getCurrentUserMock.mockResolvedValue(apiSuccess({ user: buildCurrentUser({ isRootAdmin }) }));
   refreshTokenMock.mockResolvedValue({ data: null });
   getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(
@@ -173,7 +182,7 @@ afterEach(() => {
     activateLeagueMock, deleteLeagueMock, extendLeaguePlanRenewalMock, getCurrentUserMock, getLeagueByCodeMock,
     getLeaguePlanUsageMock, inactivateLeagueMock, listLeagueMembersMock, listLeaguePaymentsMock, listLeaguePlansMock,
     listLeagueSquadsMock, listSportLeaguesMock,
-    refreshTokenMock, updateLeagueCupSettingsMock, updateLeagueDetailsMock, updateLeagueEventEmailSettingsMock,
+    refreshTokenMock, updateLeagueCupSettingsMock, getChampionshipCalendarMock, listChampionshipProfilesMock, updateLeagueDetailsMock, updateLeagueEventEmailSettingsMock,
     updateLeaguePlanMock,
   ]) {
     mock.mockReset();
@@ -651,75 +660,96 @@ describe('Edit league dialog', () => {
 });
 
 describe('Championship settings', () => {
-  it('shows the championship name and the points table on League settings, with an Edit to change them', async () => {
+  it('shows the championship name, the points profile and the contests counted on League settings, named from the profiles the API lists, with an Edit to change them', async () => {
     primeMocks();
 
     renderCommissionerTools();
 
     const championships = within(await screen.findByTestId('league-settings-championships'));
     expect(championships.getByTestId('league-settings-cup-name')).toHaveTextContent('Big Dawgs Cup');
-    expect(championships.getByTestId('league-settings-points-table')).toHaveTextContent('Standard');
+    expect(await championships.findByText('Standard')).toBeInTheDocument();
+    expect(championships.getByTestId('league-settings-contests-counted')).toHaveTextContent('All contests');
     expect(championships.getByRole('link', { name: 'Edit' })).toHaveAttribute('href', '/league/BIGDAWGS/admin/championships/edit');
+    expect(listChampionshipProfilesMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' }, query: { year: 2026 } }));
   });
 
-  it("lists a custom table's points in order on League settings", async () => {
-    primeMocks({ league: { cupPointsScale: 'CUSTOM', cupCustomPoints: [10, 6, 3] } });
+  it("lists the league's own custom points in order on League settings", async () => {
+    const own = buildCustomPointsProfile([10, 6, 3]);
+    const profiles = buildChampionshipProfiles();
+    primeMocks({ league: { platformPointsProfileId: own.id }, profiles: { ...profiles, pointsProfiles: [...profiles.pointsProfiles, own] } });
 
     renderCommissionerTools();
 
-    expect(await screen.findByTestId('league-settings-points-table')).toHaveTextContent('Custom: 10, 6, 3');
+    expect(await screen.findByText('Custom: 10, 6, 3')).toBeInTheDocument();
   });
 
-  it('saves a renamed championship on a custom table in one request, previewing what each place earns, and returns to League settings', async () => {
+  it('saves a renamed championship on custom points in one request, previewing what each place earns, and returns to League settings', async () => {
     primeMocks();
-    updateLeagueCupSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({
-      cupName: 'Dawg Bowl',
-      cupPointsScale: 'CUSTOM',
-      cupCustomPoints: [10, 6, 3],
-    }))));
+    updateLeagueCupSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ cupName: 'Dawg Bowl', platformPointsProfileId: 'custom-profile-1' }))));
     const { queryClient } = renderCommissionerTools('/league/BIGDAWGS/admin/championships/edit');
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
 
     fireEvent.change(await screen.findByLabelText('Championship name'), { target: { value: 'Dawg Bowl' } });
-    fireEvent.click(screen.getByTestId('edit-championships-scale-CUSTOM'));
+    fireEvent.click(screen.getByTestId('edit-championships-points-custom'));
     fireEvent.change(screen.getByLabelText('Custom points'), { target: { value: '10, 6 3' } });
 
     expect(screen.getByTestId('championship-points-preview-1st')).toHaveTextContent('10');
     expect(screen.getByTestId('championship-points-preview-3rd')).toHaveTextContent('3');
-    expect(screen.getByTestId('championship-points-preview-4th')).toHaveTextContent('0');
-    getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(buildLeague({
-      cupName: 'Dawg Bowl',
-      cupPointsScale: 'CUSTOM',
-      cupCustomPoints: [10, 6, 3],
-    }))));
+    expect(screen.queryByTestId('championship-points-preview-4th')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
 
-    expect(await screen.findByTestId('league-settings-points-table')).toHaveTextContent('Custom: 10, 6, 3');
-    expect(updateLeagueCupSettingsMock).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(updateLeagueCupSettingsMock).toHaveBeenCalledTimes(1));
     expect(updateLeagueCupSettingsMock).toHaveBeenCalledWith(expect.objectContaining({
       path: { id: 'league-1' },
-      body: { cupName: 'Dawg Bowl', cupPointsScale: 'CUSTOM', cupCustomPoints: [10, 6, 3], hallOfLameVisible: true },
+      body: {
+        cupName: 'Dawg Bowl',
+        platformPointsProfileId: null,
+        customPoints: [{ place: 1, points: 10 }, { place: 2, points: 6 }, { place: 3, points: 3 }],
+        platformChampionshipProfileId: 'b0000000-0000-4000-8000-000000000001',
+        hallOfLameVisible: true,
+      },
     }));
-    // Open cups score on the table as it stands, so they are read again.
+    expect(await screen.findByTestId('league-settings-page')).toBeInTheDocument();
+    // Open cups and the open year score on the profiles as they stand, so they are read again.
     expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey: QueryKeys.cups.all }));
+    expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey: QueryKeys.championship.all }));
   });
 
-  it('sends no custom points when a custom table is switched back to Top ten, and previews its points', async () => {
-    primeMocks({ league: { cupPointsScale: 'CUSTOM', cupCustomPoints: [5, 2] } });
-    updateLeagueCupSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ cupPointsScale: 'TOP_TEN' }))));
+  it('starts on the league\'s own custom points, sends none when switched to Top ten, and previews the profile\'s points the API sent', async () => {
+    const own = buildCustomPointsProfile([5, 2]);
+    const profiles = buildChampionshipProfiles();
+    primeMocks({ league: { platformPointsProfileId: own.id }, profiles: { ...profiles, pointsProfiles: [...profiles.pointsProfiles, own] } });
+    updateLeagueCupSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ platformPointsProfileId: 'a0000000-0000-4000-8000-000000000002' }))));
 
     renderCommissionerTools('/league/BIGDAWGS/admin/championships/edit');
 
     expect(await screen.findByLabelText('Custom points')).toHaveValue('5, 2');
-    fireEvent.click(screen.getByTestId('edit-championships-scale-TOP_TEN'));
+    fireEvent.click(screen.getByTestId('edit-championships-points-TOP_TEN'));
     expect(screen.queryByLabelText('Custom points')).not.toBeInTheDocument();
     expect(screen.getByTestId('championship-points-preview-1st')).toHaveTextContent('25');
     expect(screen.getByTestId('championship-points-preview-10th')).toHaveTextContent('1');
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
 
-    await waitFor(() => expect(updateLeagueCupSettingsMock).toHaveBeenCalledWith(expect.objectContaining({
-      body: { cupName: 'Big Dawgs Cup', cupPointsScale: 'TOP_TEN', cupCustomPoints: [], hallOfLameVisible: true },
-    })));
+    await waitFor(() => expect(updateLeagueCupSettingsMock).toHaveBeenCalled());
+    expect(updateLeagueCupSettingsMock.mock.lastCall?.[0]).toMatchObject({ body: { platformPointsProfileId: 'a0000000-0000-4000-8000-000000000002', customPoints: null } });
+  });
+
+  it('says how many of the year\'s final contests each counting choice counts, warns when Cup contests counts none, and saves the choice', async () => {
+    const profiles = buildChampionshipProfiles();
+    primeMocks({ profiles: { ...profiles, championshipProfiles: profiles.championshipProfiles.map((profile) => (profile.code === 'CUP_CONTESTS' ? { ...profile, countedContestCount: 0 } : profile)) } });
+    updateLeagueCupSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ platformChampionshipProfileId: 'b0000000-0000-4000-8000-000000000002' }))));
+
+    renderCommissionerTools('/league/BIGDAWGS/admin/championships/edit');
+
+    expect(await screen.findByTestId('edit-championships-counting-ALL_CONTESTS')).toHaveTextContent('5 of 5 final contests so far.');
+    expect(screen.queryByTestId('championship-counting-none-note')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('edit-championships-counting-CUP_CONTESTS'));
+    expect(screen.getByTestId('edit-championships-counting-CUP_CONTESTS')).toHaveTextContent('0 of 5 final contests so far.');
+    expect(screen.getByTestId('championship-counting-none-note')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+
+    await waitFor(() => expect(updateLeagueCupSettingsMock).toHaveBeenCalled());
+    expect(updateLeagueCupSettingsMock.mock.lastCall?.[0]).toMatchObject({ body: { platformChampionshipProfileId: 'b0000000-0000-4000-8000-000000000002' } });
   });
 
   it('hides the Hall of Lame for the whole league when the commissioner unticks it, and League settings says so', async () => {
@@ -735,17 +765,23 @@ describe('Championship settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
 
     await waitFor(() => expect(updateLeagueCupSettingsMock).toHaveBeenCalledWith(expect.objectContaining({
-      body: { cupName: 'Big Dawgs Cup', cupPointsScale: 'STANDARD', cupCustomPoints: [], hallOfLameVisible: false },
+      body: {
+        cupName: 'Big Dawgs Cup',
+        platformPointsProfileId: 'a0000000-0000-4000-8000-000000000001',
+        customPoints: null,
+        platformChampionshipProfileId: 'b0000000-0000-4000-8000-000000000001',
+        hallOfLameVisible: false,
+      },
     })));
     expect(await screen.findByTestId('league-settings-hall-of-lame')).toHaveTextContent('Hidden');
   });
 
-  it('blocks saving custom points that are not whole numbers and says why next to the field, sending nothing', async () => {
+  it('blocks saving custom points that are not whole numbers and says why next to the field with the bound the API sent, sending nothing', async () => {
     primeMocks();
 
     renderCommissionerTools('/league/BIGDAWGS/admin/championships/edit');
 
-    fireEvent.click(await screen.findByTestId('edit-championships-scale-CUSTOM'));
+    fireEvent.click(await screen.findByTestId('edit-championships-points-custom'));
     fireEvent.change(screen.getByLabelText('Custom points'), { target: { value: '10, 2.5' } });
     expect(screen.getByTestId('championship-points-preview-empty')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
@@ -757,7 +793,7 @@ describe('Championship settings', () => {
   it('stays on the form with the reason when saving fails', async () => {
     primeMocks();
     updateLeagueCupSettingsMock.mockResolvedValue({
-      error: { error: { code: 'CUP_CUSTOM_POINTS_INVALID', message: 'A custom points table needs points for at least 1st place' } },
+      error: { error: { code: 'CUP_CUSTOM_POINTS_INVALID', message: 'A place never earns more than the place above it.' } },
     });
 
     renderCommissionerTools('/league/BIGDAWGS/admin/championships/edit');
@@ -768,14 +804,24 @@ describe('Championship settings', () => {
     expect(screen.getByTestId('edit-championships-page')).toBeInTheDocument();
   });
 
-  it('warns that a new points table rescores open cups while the championship and crowned cups keep their points', async () => {
+  it('says a change rescores open cups and this year at once, while crowned cups and years over keep theirs', async () => {
     primeMocks();
 
     renderCommissionerTools('/league/BIGDAWGS/admin/championships/edit');
 
     expect(await screen.findByTestId('championship-points-change-note')).toHaveTextContent(
-      'A new table rescores open cups at once, every contest in them included. The championship and crowned cups keep the points their contests earned when they went final, so after a change an open cup and this year\'s championship can show different totals for the same contests.',
+      'A change rescores open cups and this year\'s championship at once, every contest in them included. Crowned cups and years already over keep the points and contests they were decided on.',
     );
+  });
+
+  it('shows an error with a retry, and no form, when the profiles cannot be read', async () => {
+    primeMocks();
+    listChampionshipProfilesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'down' } } });
+
+    renderCommissionerTools('/league/BIGDAWGS/admin/championships/edit');
+
+    expect(await screen.findByTestId('edit-championships-error')).toBeInTheDocument();
+    expect(screen.queryByTestId('edit-championships-page')).not.toBeInTheDocument();
   });
 
   it('keeps Championships on League settings as a locked section naming the lowest plan with it, linking to the plans instead of Edit', async () => {
@@ -845,9 +891,8 @@ describe('Championship settings', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Save settings' }));
     expect(screen.queryByTestId('edit-championships-hall-of-lame')).not.toBeInTheDocument();
-    await waitFor(() => expect(updateLeagueCupSettingsMock).toHaveBeenCalledWith(expect.objectContaining({
-      body: { cupName: 'Big Dawgs Cup', cupPointsScale: 'STANDARD', cupCustomPoints: [], hallOfLameVisible: false },
-    })));
+    await waitFor(() => expect(updateLeagueCupSettingsMock).toHaveBeenCalled());
+    expect(updateLeagueCupSettingsMock.mock.lastCall?.[0]).toMatchObject({ body: { cupName: 'Big Dawgs Cup', platformPointsProfileId: 'a0000000-0000-4000-8000-000000000001', customPoints: null, hallOfLameVisible: false } });
   });
 
   it('sends a commissioner who opens Edit championships on an inactive league back to the read-only settings', async () => {

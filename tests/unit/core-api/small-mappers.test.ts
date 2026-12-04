@@ -30,8 +30,9 @@ import {
   PeriodUnit,
   ContestType,
 } from '@poolmaster/shared/domain';
-import { CUP_CUSTOM_POINTS_MAX, CUP_CUSTOM_POINTS_MAX_PLACES, SportLeaguePositionDtoSchema } from '@poolmaster/shared/dto';
+import { SportLeaguePositionDtoSchema } from '@poolmaster/shared/dto';
 import { buildLeague, buildProviderMapping, buildUser } from '../../factories';
+import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../../support/points-profiles';
 import { toAuthResponse, toTokenRefreshResponse } from '../../../packages/core-api/src/mappers/auth.mapper';
 import { toLeaguePaymentListResponse, toUserPaymentListResponse } from '../../../packages/core-api/src/mappers/billing.mapper';
 import {
@@ -372,11 +373,9 @@ describe('toLeagueDto', () => {
     expect(toLeagueDto(league(undefined), entitlements, { memberCount: 0, activeContestCount: 0 }).description).toBeNull();
   });
 
-  it('sends the bounds a custom points table is saved under, so the settings form checks what the server checks', () => {
-    expect(toLeagueDto(league(undefined), entitlements, { memberCount: 0, activeContestCount: 0 })).toEqual(expect.objectContaining({
-      cupCustomPointsMax: CUP_CUSTOM_POINTS_MAX,
-      cupCustomPointsMaxPlaces: CUP_CUSTOM_POINTS_MAX_PLACES,
-    }));
+  it('sends the points and championship profiles the league is on, by id', () => {
+    const dto = toLeagueDto(league(undefined), entitlements, { memberCount: 0, activeContestCount: 0 });
+    expect([dto.platformPointsProfileId, dto.platformChampionshipProfileId]).toEqual([STANDARD_PROFILE.id, ALL_CONTESTS_PROFILE.id]);
   });
 });
 

@@ -2,9 +2,53 @@
  * The league championship (#863): every counted contest of every sport, in its Season's
  * championship year (#2021). Pure, so the championship service and the pages read alike.
  */
-import { ChampionshipTile } from './enums';
-import { rankTallies, type Ranked } from './cup-points';
+import { ChampionshipCounting, ChampionshipTile } from './enums';
+import { assertNever } from './assert-never';
+import { pointsOf, rankTallies, type PointsProfile, type Ranked } from './cup-points';
 import type { ContestSquadFinish } from './types';
+
+/**
+ * Which finishes a league championship counts (#2035): a platform profile the league picks, which a
+ * closed year freezes by id. It governs the championship only.
+ */
+export interface ChampionshipProfile {
+  id: string;
+  code: string;
+  counting: ChampionshipCounting;
+}
+
+/** The profiles a championship year is scored under: the league's while open, the frozen ones once closed. */
+export interface ChampionshipYearProfiles {
+  points: PointsProfile;
+  championship: ChampionshipProfile;
+}
+
+/**
+ * A championship year's counted finishes, each with the points it earns (#2035): every finish, or
+ * only those of contests that count in a cup (`cupContestIds`, the API's one answer), scored on the
+ * year's points profile. The one place a finish's championship points are worked out.
+ */
+export function countedChampionshipFinishes<T extends Pick<ContestSquadFinish, 'contestId' | 'place' | 'tiedCount' | 'rankedEntryCount'>>(
+  profiles: ChampionshipYearProfiles,
+  finishes: readonly T[],
+  cupContestIds: ReadonlySet<string>,
+): Array<T & { points: number }> {
+  return finishes
+    .filter((finish) => countsInChampionship(profiles.championship, finish.contestId, cupContestIds))
+    .map((finish) => ({ ...finish, points: pointsOf(profiles.points, finish) }));
+}
+
+/** Whether a contest's finishes count in a championship under its profile. */
+export function countsInChampionship(profile: ChampionshipProfile, contestId: string, cupContestIds: ReadonlySet<string>): boolean {
+  switch (profile.counting) {
+    case ChampionshipCounting.ALL_FINISHES:
+      return true;
+    case ChampionshipCounting.CUP_CONTESTS:
+      return cupContestIds.has(contestId);
+    default:
+      return assertNever(profile.counting);
+  }
+}
 
 /** The finish matrix's columns: 1st to 10th. */
 export const CHAMPIONSHIP_MATRIX_PLACES = 10;
@@ -52,7 +96,7 @@ export interface ChampionshipTally {
  */
 export function tallyChampionship(
   squadIds: readonly string[],
-  finishes: readonly Pick<ContestSquadFinish, 'squadId' | 'place' | 'points'>[],
+  finishes: readonly (Pick<ContestSquadFinish, 'squadId' | 'place'> & { points: number })[],
 ): ChampionshipTally[] {
   const tallies = new Map<string, ChampionshipTally & { places: number[] }>(squadIds.map((squadId) => [squadId, {
     squadId,

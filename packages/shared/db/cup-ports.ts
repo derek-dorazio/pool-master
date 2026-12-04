@@ -1,7 +1,6 @@
 import type {
   ContestStatus,
   Cup,
-  CupPointsTable,
   CupStanding,
   ContestType,
   SquadContestFinish,
@@ -64,8 +63,8 @@ export interface CupRepository {
   /** The crowned cups' frozen standings, by cup and position; none for an open one. */
   findStandings(cupIds: readonly string[]): Promise<CupStanding[]>;
   /**
-   * Crowns an OPEN cup: freezes its standings and the points table they were scored on. Answers
+   * Crowns an OPEN cup: freezes its standings and the points profile they were scored on. Answers
    * the crowned cup, or null when it was already crowned, so two crownings never both write.
    */
-  crown(cupId: string, crowning: { crownedAt: Date; pointsTable: CupPointsTable; standings: readonly CupStanding[] }): Promise<Cup | null>;
+  crown(cupId: string, crowning: { crownedAt: Date; pointsProfileId: string; standings: readonly CupStanding[] }): Promise<Cup | null>;
 }

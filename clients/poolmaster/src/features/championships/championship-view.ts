@@ -1,11 +1,8 @@
 import { enumLabel } from '@poolmaster/shared/display-strings';
-import { CHAMPIONSHIP_MATRIX_PLACES, ContestResultCount, CupStatus } from '@poolmaster/shared/domain';
+import { ContestResultCount, CupStatus } from '@poolmaster/shared/domain';
 import type { ChampionshipDto, ChampionshipStandingRowDto, ContestResultSummaryDto, HistoryCupDto, HistoryYearDto } from '@/lib/api';
 import { formatCupPointsCount, formatOrdinal } from '@/features/shared/ui';
 import { CUP_SHOWN_FROM_COUNTED, joinNames } from './cup-view';
-
-/** How many finishing places the finish matrix counts: 1st to 10th. */
-export const FINISH_MATRIX_PLACES = CHAMPIONSHIP_MATRIX_PLACES;
 
 /** The squads in 1st, once any contest has counted; nobody leads a championship still at 0. */
 function championshipLeaders(championship: ChampionshipDto): ChampionshipStandingRowDto[] {
@@ -72,15 +69,15 @@ export type ContestResultFilter = { squadId: string; place: number | null };
 
 /**
  * The contest list's filter from the page's search (`?squad=…&place=…`), so a filtered list can be
- * shared. Only a squad in the standings counts, and a place only from 1st to 10th.
+ * shared. Only a squad in the standings counts, and a place only within the API's finish matrix.
  */
-export function parseContestResultFilter(search: URLSearchParams, standings: ChampionshipStandingRowDto[]): ContestResultFilter | null {
+export function parseContestResultFilter(search: URLSearchParams, standings: ChampionshipStandingRowDto[], matrixPlaces: number): ContestResultFilter | null {
   const squadId = search.get('squad');
   if (squadId === null || !standings.some((row) => row.squadId === squadId)) {
     return null;
   }
   const place = Number(search.get('place'));
-  return { squadId, place: Number.isInteger(place) && place >= 1 && place <= FINISH_MATRIX_PLACES ? place : null };
+  return { squadId, place: Number.isInteger(place) && place >= 1 && place <= matrixPlaces ? place : null };
 }
 
 /** The contest list's heading: the year's contests, a squad's, or those it finished in one place. */
