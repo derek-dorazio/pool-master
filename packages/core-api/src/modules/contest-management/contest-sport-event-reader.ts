@@ -9,6 +9,7 @@ import type {
   SportEventParticipantRepository,
   SportEventSlotParticipantValuationRepository,
   SportEventSlotTierRepository,
+  PlayerTierSetRepository,
   SportEventRepository,
 } from '@poolmaster/shared/db';
 import { tierSetSlotOf, TierSetKind, MatchStatus, SportEventParticipantStatus, eventPlaysMatches, squaresGameChoices, hasSportEventStarted, matchSpread } from '@poolmaster/shared/domain';
@@ -26,11 +27,13 @@ import type { ContestCreateSportEventReader, ContestCreateSportEventState } from
  * slot's set's (#2044). Composed
  * from the slice-2 ports (#247) — it was a raw Prisma read inlined here.
  */
-export function createContestSportEventReader({ sportEvents, field, tiers, valuations, matches, rounds }: {
+export function createContestSportEventReader({ sportEvents, field, tiers, valuations, playerSets, matches, rounds }: {
   sportEvents: SportEventRepository;
   field: SportEventParticipantRepository;
   tiers: Pick<SportEventSlotTierRepository, 'findTierSlots'>;
   valuations: Pick<SportEventSlotParticipantValuationRepository, 'findBySlot'>;
+  /** Which slots hold a player tier set (#2030). */
+  playerSets: Pick<PlayerTierSetRepository, 'findBuiltSlotIds'>;
   matches: SportEventRoundMatchRepository;
   rounds: Pick<SportEventRoundRepository, 'findBySportEvent'>;
 }): ContestCreateSportEventReader {
@@ -92,6 +95,10 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
       return findBracketProblem(knockoutGames(games.filter((match) => match.status !== MatchStatus.CANCELLED)), knockoutSeeds(entries));
     },
     isSlotFieldDecided: async (sportEventId, seasonSlotId) => isSlotFieldDecided(await matches.findBySportEvent(sportEventId), seasonSlotId),
+    isPlayerSetBuilt: async (sportEventId, seasonSlotId) => {
+      const slot = (await tiers.findTierSlots([sportEventId])).get(sportEventId)?.find((each) => each.seasonSlotId === seasonSlotId);
+      return slot !== undefined && (await playerSets.findBuiltSlotIds([slot.id])).has(slot.id);
+    },
     findKnockoutProblem: async (sportEventId) => {
       const [games, entries] = await Promise.all([matches.findBySportEvent(sportEventId), field.findBySportEvent(sportEventId)]);
       const played = games.filter((match) => match.status !== MatchStatus.CANCELLED);
@@ -106,11 +113,12 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
 }
 
 /** The opening reader over its repositories, with the batching described on `createContestOpeningReader`. */
-export function createBatchedContestOpeningReader({ sportEvents, field, tiers, valuations, matches: eventMatches, rounds }: {
+export function createBatchedContestOpeningReader({ sportEvents, field, tiers, valuations, playerSets, matches: eventMatches, rounds }: {
   sportEvents: SportEventRepository;
   field: SportEventParticipantRepository;
   tiers: Pick<SportEventSlotTierRepository, 'findTierSlots'>;
   valuations: Pick<SportEventSlotParticipantValuationRepository, 'findBySlot'>;
+  playerSets: Pick<PlayerTierSetRepository, 'findBuiltSlotIds'>;
   matches: SportEventRoundMatchRepository;
   rounds: Pick<SportEventRoundRepository, 'findBySportEvent'>;
 }): ContestOpeningReader {
@@ -130,6 +138,7 @@ export function createBatchedContestOpeningReader({ sportEvents, field, tiers, v
     field: withReads(field, { findBySportEvent: (sportEventId) => fieldOf.load(sportEventId) }),
     tiers,
     valuations,
+    playerSets,
     matches,
     rounds,
   });

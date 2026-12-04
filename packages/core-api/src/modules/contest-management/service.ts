@@ -108,6 +108,7 @@ import {
   contestSetChoice,
   TierSetKind,
   PLAYER_PICK_CONTEST_TYPES,
+  tierSetKindOf,
 } from '@poolmaster/shared/domain';
 import { toEffectiveTierDtoList } from '../../mappers/contest-management.mapper';
 import { eventOpening, type EventOpeningReason } from './contest-opening';
@@ -170,6 +171,8 @@ export interface ContestCreateSportEventReader {
    * #2015): no side of a game of it, cancelled ones left out, still waits for the game feeding it.
    */
   isSlotFieldDecided(sportEventId: string, seasonSlotId: string): Promise<boolean>;
+  /** Whether the event's slot played in the Season slot holds its player tier set yet (#2030): a contest picking players opens once it does. */
+  isPlayerSetBuilt(sportEventId: string, seasonSlotId: string): Promise<boolean>;
   /** Why knockout round points cannot score the event (no knockout round, or knockout games forming no bracket nor a slate of one-off games), or null when they can (#2225, #2241). */
   findKnockoutProblem(sportEventId: string): Promise<string | null>;
   /** The Games a squares contest can be played on at `now` (`squaresGameChoices`, #2050), default first. */
@@ -266,8 +269,8 @@ const NOT_OPEN_REFUSALS: Readonly<Record<Exclude<EventOpeningReason, 'EVENT_STAR
   },
 };
 
-/** Why a draft does not open now (#2015): its cutoff has passed, or its first slot's teams are still to be decided. */
-type ContestOpenRefusal = typeof ContestOpeningReason.EVENT_STARTED | typeof ContestOpeningReason.FIELD_NOT_DECIDED;
+/** Why a draft does not open now (#2015): its cutoff has passed, its first slot's teams are still to be decided, or its first slot's players are not in tiers yet (#2030). */
+type ContestOpenRefusal = typeof ContestOpeningReason.EVENT_STARTED | typeof ContestOpeningReason.FIELD_NOT_DECIDED | typeof ContestOpeningReason.PICKS_NOT_TIERED;
 
 /** What the server says when "Open to league" is refused, one code per reason. */
 const OPEN_REFUSALS: Readonly<Record<ContestOpenRefusal, { message: string; code: ApiErrorCode }>> = {
@@ -278,6 +281,10 @@ const OPEN_REFUSALS: Readonly<Record<ContestOpenRefusal, { message: string; code
   [ContestOpeningReason.FIELD_NOT_DECIDED]: {
     message: 'This contest picks from its first round\'s teams, and the games deciding some of them have not finished.',
     code: 'CONTEST_FIELD_NOT_DECIDED',
+  },
+  [ContestOpeningReason.PICKS_NOT_TIERED]: {
+    message: 'This contest picks from its first round\'s players by tier, and they are not in tiers yet.',
+    code: 'CONTEST_PICKS_NOT_TIERED',
   },
 };
 
@@ -897,9 +904,13 @@ export class ContestManagementService {
     // start slot on that event is the one the event plays first.
     const sportEvent = sportEvents.find((each) => each.id === contest.coveredSlots.at(0)?.sportEventId);
     const firstSlot = sportEvent === undefined ? undefined : contestStartSlot(contest.coveredSlots, sportEvent);
-    if (!isRosterContestType(contest.contestType) || firstSlot === undefined || sportEvent === undefined
-      || !slotWaitsForFeedingGames(sportEvent, firstSlot.slotDefinitionId)) return null;
-    return await this.sportEventReader.isSlotFieldDecided(sportEvent.id, firstSlot.seasonSlotId) ? null : ContestOpeningReason.FIELD_NOT_DECIDED;
+    if (!isRosterContestType(contest.contestType) || firstSlot === undefined || sportEvent === undefined) return null;
+    if (slotWaitsForFeedingGames(sportEvent, firstSlot.slotDefinitionId)
+      && !await this.sportEventReader.isSlotFieldDecided(sportEvent.id, firstSlot.seasonSlotId)) return ContestOpeningReason.FIELD_NOT_DECIDED;
+    // A contest picking players picks from its first slot's player tier set, built once that slot's teams are known (#2030).
+    if (tierSetKindOf(contest.contestType) === TierSetKind.PLAYER
+      && !await this.sportEventReader.isPlayerSetBuilt(sportEvent.id, firstSlot.seasonSlotId)) return ContestOpeningReason.PICKS_NOT_TIERED;
+    return null;
   }
 
   /**

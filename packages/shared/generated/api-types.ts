@@ -13271,7 +13271,7 @@ export interface components {
              * @description Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page's offer reads.
              * @enum {string|null}
              */
-            reason: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
+            reason: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "PICKS_NOT_TIERED" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
         };
         /** @description The last automatic release try of an event: when, its result, and the checks that held it. */
         SportEventAutoReleaseCheckDto: {
@@ -13504,7 +13504,7 @@ export interface components {
                  * @description Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page's offer reads.
                  * @enum {string|null}
                  */
-                reason: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
+                reason: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "PICKS_NOT_TIERED" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
             }[];
             /** @description Whether the tiers and prices of the event's first slot are locked: true once the event is released (#431, #2044). A tier or price write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. */
             tiersLocked: boolean;
@@ -14012,7 +14012,7 @@ export interface components {
                      * @description Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page's offer reads.
                      * @enum {string|null}
                      */
-                    reason: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
+                    reason: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "PICKS_NOT_TIERED" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
                 }[];
                 /** @description Whether the tiers and prices of the event's first slot are locked: true once the event is released (#431, #2044). A tier or price write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. */
                 tiersLocked: boolean;
@@ -14499,7 +14499,7 @@ export interface components {
                      * @description Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page's offer reads.
                      * @enum {string|null}
                      */
-                    reason: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
+                    reason: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "PICKS_NOT_TIERED" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
                 }[];
                 /** @description Whether the tiers and prices of the event's first slot are locked: true once the event is released (#431, #2044). A tier or price write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. */
                 tiersLocked: boolean;
@@ -16473,7 +16473,7 @@ export interface components {
              * @description Why it is NOT_YET (EVENT_NOT_RELEASED or FIELD_NOT_LOADED); null when OPEN.
              * @enum {string|null}
              */
-            openingReason: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
+            openingReason: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "PICKS_NOT_TIERED" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
             /** @description The template's scoring, which a contest made from the offering starts with (#2018). */
             defaultScoring: ({
                 /** @enum {string} */
@@ -16605,7 +16605,7 @@ export interface components {
                  * @description Why it is NOT_YET (EVENT_NOT_RELEASED or FIELD_NOT_LOADED); null when OPEN.
                  * @enum {string|null}
                  */
-                openingReason: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
+                openingReason: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "PICKS_NOT_TIERED" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
                 /** @description The template's scoring, which a contest made from the offering starts with (#2018). */
                 defaultScoring: ({
                     /** @enum {string} */
@@ -16995,10 +16995,10 @@ export interface components {
             /** @description A budget contest's salary cap in whole dollars: the pricing of the first slot it covers holding a set (#2050), read there and never copied into the rules. Null for any other contest type, and for a budget contest whose slot is not priced yet. */
             salaryCap: number | null;
             /**
-             * @description Why "Open to league" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest's cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide. Null when Open would succeed, and for a contest that is no longer a draft.
+             * @description Why "Open to league" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest's cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks players and its first slot's player tier set is not built yet (#2030). Null when Open would succeed, and for a contest that is no longer a draft.
              * @enum {string|null}
              */
-            openBlockedBy: "EVENT_STARTED" | "FIELD_NOT_DECIDED" | null;
+            openBlockedBy: "EVENT_STARTED" | "FIELD_NOT_DECIDED" | "PICKS_NOT_TIERED" | null;
             /**
              * Format: date-time
              * @description When the contest was created.
@@ -17608,10 +17608,10 @@ export interface components {
                 /** @description A budget contest's salary cap in whole dollars: the pricing of the first slot it covers holding a set (#2050), read there and never copied into the rules. Null for any other contest type, and for a budget contest whose slot is not priced yet. */
                 salaryCap: number | null;
                 /**
-                 * @description Why "Open to league" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest's cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide. Null when Open would succeed, and for a contest that is no longer a draft.
+                 * @description Why "Open to league" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest's cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks players and its first slot's player tier set is not built yet (#2030). Null when Open would succeed, and for a contest that is no longer a draft.
                  * @enum {string|null}
                  */
-                openBlockedBy: "EVENT_STARTED" | "FIELD_NOT_DECIDED" | null;
+                openBlockedBy: "EVENT_STARTED" | "FIELD_NOT_DECIDED" | "PICKS_NOT_TIERED" | null;
                 /**
                  * Format: date-time
                  * @description When the contest was created.
@@ -27976,7 +27976,7 @@ export interface components {
              * @description What a NOT_YET offer waits for: EVENT_NOT_RELEASED, FIELD_NOT_LOADED or BRACKET_NOT_SET. Null when OPEN.
              * @enum {string|null}
              */
-            waitingFor: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
+            waitingFor: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "PICKS_NOT_TIERED" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
             /** @description The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest. */
             nextSlot: {
                 /**
@@ -28348,7 +28348,7 @@ export interface components {
                  * @description What a NOT_YET offer waits for: EVENT_NOT_RELEASED, FIELD_NOT_LOADED or BRACKET_NOT_SET. Null when OPEN.
                  * @enum {string|null}
                  */
-                waitingFor: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
+                waitingFor: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "PICKS_NOT_TIERED" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
                 /** @description The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest. */
                 nextSlot: {
                     /**
@@ -28723,7 +28723,7 @@ export interface components {
                      * @description What a NOT_YET offer waits for: EVENT_NOT_RELEASED, FIELD_NOT_LOADED or BRACKET_NOT_SET. Null when OPEN.
                      * @enum {string|null}
                      */
-                    waitingFor: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
+                    waitingFor: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "PICKS_NOT_TIERED" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
                     /** @description The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest. */
                     nextSlot: {
                         /**
@@ -29109,7 +29109,7 @@ export interface components {
                      * @description What a NOT_YET offer waits for: EVENT_NOT_RELEASED, FIELD_NOT_LOADED or BRACKET_NOT_SET. Null when OPEN.
                      * @enum {string|null}
                      */
-                    waitingFor: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
+                    waitingFor: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "PICKS_NOT_TIERED" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
                     /** @description The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest. */
                     nextSlot: {
                         /**

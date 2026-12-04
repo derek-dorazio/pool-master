@@ -9,6 +9,7 @@ import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import {
   PrismaClutchCardOfferingReader,
+  PrismaPlayerTierSetRepository,
   PrismaContestConfigTemplateRepository,
   PrismaContestConfigurationRepository,
   PrismaContestRepository,
@@ -53,6 +54,7 @@ export function createContestManagementService(
       field: new PrismaSportEventParticipantRepository(prisma),
       tiers: new PrismaSportEventSlotTierRepository(prisma),
       valuations: new PrismaSportEventSlotParticipantValuationRepository(prisma),
+      playerSets: new PrismaPlayerTierSetRepository(prisma),
       matches: new PrismaSportEventRoundMatchRepository(prisma),
       rounds: new PrismaSportEventRoundRepository(prisma),
     }),
@@ -77,6 +79,7 @@ export function createContestOpeningReader(prisma: PrismaClient): ContestOpening
     field: new PrismaSportEventParticipantRepository(prisma),
     tiers: new PrismaSportEventSlotTierRepository(prisma),
     valuations: new PrismaSportEventSlotParticipantValuationRepository(prisma),
+    playerSets: new PrismaPlayerTierSetRepository(prisma),
     matches: new PrismaSportEventRoundMatchRepository(prisma),
     rounds: new PrismaSportEventRoundRepository(prisma),
   });
@@ -95,6 +98,7 @@ export function createContestOfferingsReader(prisma: PrismaClient): ContestOffer
       field: new PrismaSportEventParticipantRepository(prisma),
       tiers: new PrismaSportEventSlotTierRepository(prisma),
       valuations: new PrismaSportEventSlotParticipantValuationRepository(prisma),
+      playerSets: new PrismaPlayerTierSetRepository(prisma),
       matches: new PrismaSportEventRoundMatchRepository(prisma),
       rounds: new PrismaSportEventRoundRepository(prisma),
     }),
