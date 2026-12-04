@@ -58,6 +58,7 @@ function rosterSync(roster: () => ProviderRosterPlayer[]) {
   const findings = {
     raise: stored.raise.bind(stored),
     resolveOfLeague: stored.resolveOfLeague.bind(stored),
+    playersHeldForMapping: stored.playersHeldForMapping.bind(stored),
     raiseUnmappedParticipants: jest.fn(async (..._input: unknown[]) => undefined),
     checkRunOutcome: jest.fn(async () => undefined),
   };
@@ -99,6 +100,33 @@ describe('the roster sync', () => {
       { player: { name: 'Patrick Mahomes', participantType: ParticipantType.INDIVIDUAL }, team: { name: 'Kansas City Chiefs' }, position: { code: 'QB' }, lastSeenAt: expect.any(Date) },
     ]);
     await expect(getPrisma().participantProviderMapping.count({ where: { sportLeagueId: league.id, participantType: ParticipantType.INDIVIDUAL } })).resolves.toBe(1);
+  });
+
+  it('makes no player for one a provider switch\'s re-map left for a root admin to map while that finding is open, and rosters him once it is resolved', async () => {
+    const { league, seasonId, providerId } = await rosteredLeague();
+    await integrationSyncFindings(getPrisma()).raise([{
+      kind: ProviderSyncFindingKind.REMAP_PLAYER_UNMATCHED,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId: league.id,
+      sportEventId: null,
+      providerId,
+      providerValue: '33',
+      providerValueName: 'Patrick Mahomes (Kansas City Chiefs)',
+    }]);
+    const { run } = rosterSync(() => [
+      { externalId: '33', name: 'Patrick Mahomes', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'QB' },
+      { externalId: '15', name: 'Backup Quarterback', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'QB' },
+    ]);
+
+    const held = await run(league.id);
+
+    expect((await rowsOf(seasonId)).map((row) => row.player.name)).toEqual(['Backup Quarterback']);
+    expect(held.result).toMatchObject({ playersCreated: 1, heldForMapping: 1 });
+
+    await getPrisma().providerSyncFinding.updateMany({ where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.REMAP_PLAYER_UNMATCHED }, data: { status: ProviderSyncFindingStatus.RESOLVED } });
+    await run(league.id);
+
+    expect((await rowsOf(seasonId)).map((row) => row.player.name)).toEqual(['Backup Quarterback', 'Patrick Mahomes']);
   });
 
   it('writes a Season\'s first roster in the same statements for 2 new players as for 20', async () => {

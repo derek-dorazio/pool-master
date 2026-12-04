@@ -6,7 +6,13 @@
       "include": "packages/core-api/src/adapters/**/*.ts",
       "lines": 90,
       "branches": 80,
-      "exceptions": {}
+      "exceptions": {
+        "packages/core-api/src/adapters/prisma-provider-remap-repository.ts": {
+          "reason": "A provider switch's re-map (#2032): its Game, event, player and cross-provider slot game reads compare two Provider rows, and Provider.code has one value, so the integration suite can only run the within-one-vendor path. The unit tests cover the rest (merged floor met). Raise to 90/80 with #2517, once a second vendor's row exists.",
+          "lines": 82,
+          "branches": 39
+        }
+      }
     }
   ]
 }

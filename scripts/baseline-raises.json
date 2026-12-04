@@ -2765,6 +2765,18 @@
       "key": "own:packages/shared/dto/sport-catalog.dto.ts",
       "now": 37,
       "reason": "#2149: SeasonSlotWindowResponseSchema is exported for its functional contract check, as rules:check:contract-verification requires of every response schema"
+    },
+    {
+      "file": "scripts/coverage-floors.json",
+      "key": "repositories:packages/core-api/src/adapters/prisma-provider-remap-repository.ts:lines",
+      "now": 18,
+      "reason": "New file (#2032): the integration suite can run only the one-vendor re-map path while Provider has one code; unit tests cover the rest (merged floor met). Back to the floor with #2517."
+    },
+    {
+      "file": "scripts/coverage-floors.json",
+      "key": "repositories:packages/core-api/src/adapters/prisma-provider-remap-repository.ts:branches",
+      "now": 61,
+      "reason": "New file (#2032): the integration suite can run only the one-vendor re-map path while Provider has one code; unit tests cover the rest (merged floor met). Back to the floor with #2517."
     }
   ]
 }

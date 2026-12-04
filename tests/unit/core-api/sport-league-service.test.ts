@@ -1,7 +1,7 @@
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportLeagueSeasonRepository } from '@poolmaster/shared/db';
-import { ContestType, FieldOrderBasis, ProviderCode, Sport } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, ContestType, FieldOrderBasis, ProviderCode, ProviderSyncFindingSeverity, Sport } from '@poolmaster/shared/domain';
 import type { Participant, SportLeague, SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 import { SportLeagueService, sportContestTypesOf, type SportDataProviderLookup, type SportLeagueSummary } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import {
@@ -55,7 +55,7 @@ function registeredProviders(readLeagues: Partial<Record<ProviderCode, readonly 
     findLeague: (providerLeagueId) => {
       const league = leagues.find((candidate) => candidate.id === providerLeagueId);
       return league && {
-        provider: { code: ProviderCode.BALLDONTLIE, name: 'BALLDONTLIE', isEnabled: league.providerEnabled ?? true },
+        provider: { id: 'provider-balldontlie', code: ProviderCode.BALLDONTLIE, name: 'BALLDONTLIE', isEnabled: league.providerEnabled ?? true },
         league: { code: league.code, sport: league.sport, isEnabled: league.isEnabled ?? true },
       };
     },
@@ -84,6 +84,8 @@ function buildService(overrides: {
   platformPricingProfiles?: { findById: jest.Mock; findBySportLeague?: jest.Mock };
   platformScoringProfiles?: { exists: jest.Mock };
   platformRatingProfiles?: { exists: jest.Mock };
+  findings?: { countOpen: jest.Mock; resolveOpenBelowError?: jest.Mock };
+  remapRuns?: { findLatestRemapStatus: jest.Mock };
 } = {}) {
   const deps = {
     sports: fakeSportRepo({ findBySport: jest.fn().mockResolvedValue(GOLF), findAll: jest.fn().mockResolvedValue([GOLF, BASKETBALL]), ...overrides.sports }),
@@ -110,6 +112,9 @@ function buildService(overrides: {
     },
     platformScoringProfiles: { exists: jest.fn().mockResolvedValue(true), ...overrides.platformScoringProfiles },
     platformRatingProfiles: { exists: jest.fn().mockResolvedValue(true), ...overrides.platformRatingProfiles },
+    findings: { countOpen: jest.fn().mockResolvedValue(0), resolveOpenBelowError: jest.fn().mockResolvedValue(0), ...overrides.findings },
+    // The newest re-map onto the provider league a switch picks has finished, unless a test says not.
+    remapRuns: overrides.remapRuns ?? { findLatestRemapStatus: jest.fn().mockResolvedValue(BackgroundJobStatus.SUCCEEDED) },
   };
   return { service: new SportLeagueService(deps), deps };
 }
@@ -257,6 +262,7 @@ describe('SportLeagueService — event sync (ADR 0011)', () => {
     { id: 'pl-epl', code: 'epl', sport: Sport.SOCCER },
     { id: 'pl-off', code: 'lpga', sport: Sport.GOLF, isEnabled: false },
     { id: 'pl-provider-off', code: 'pga', sport: Sport.GOLF, providerEnabled: false },
+    { id: 'pl-lpga', code: 'lpga', sport: Sport.GOLF },
   ];
   const golfProviders = registeredProviders({ [ProviderCode.BALLDONTLIE]: ['pga', 'nba'] }, leagues);
   const golfSport = { findById: jest.fn().mockResolvedValue(GOLF) };
@@ -301,6 +307,46 @@ describe('SportLeagueService — event sync (ADR 0011)', () => {
     await expect(service.updateSportLeague('sl-pga', { syncProviderLeagueId: 'pl-pga' }))
       .rejects.toMatchObject({ code: 'PROVIDER_NOT_FOUND', statusCode: 422 });
     expect(deps.sportLeagues.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses to switch a synced league to another provider league with 409 PROVIDER_SWITCH_NOT_READY while it has an open ERROR finding, and switches once none is open, closing the old provider\'s open warnings and notices', async () => {
+    const synced = { findById: jest.fn().mockResolvedValue(sportLeague({ selectedProviderMapping: { ...SYNCED_TO_PGA, providerLeagueId: 'pl-lpga' } })) };
+    const blocked = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: synced, findings: { countOpen: jest.fn().mockResolvedValue(2) } });
+    await expect(blocked.service.updateSportLeague('sl-pga', { syncProviderLeagueId: 'pl-pga' }))
+      .rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY', statusCode: 409 });
+    expect(blocked.deps.findings.countOpen).toHaveBeenCalledWith({ sportLeagueId: 'sl-pga', severity: ProviderSyncFindingSeverity.ERROR });
+    expect(blocked.deps.sportLeagues.update).not.toHaveBeenCalled();
+
+    const clear = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: synced });
+    await clear.service.updateSportLeague('sl-pga', { syncProviderLeagueId: 'pl-pga' });
+    expect(clear.deps.sportLeagues.update).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ syncProviderLeagueId: 'pl-pga' }));
+    expect(clear.deps.findings.resolveOpenBelowError).toHaveBeenCalledWith({ sportLeagueId: 'sl-pga', providerId: 'provider-balldontlie' }, expect.any(Date));
+    expect(blocked.deps.findings.resolveOpenBelowError).not.toHaveBeenCalled();
+  });
+
+  it('refuses a switch with 409 PROVIDER_SWITCH_NOT_READY until the league\'s newest re-map onto that provider league has finished, even with no open ERROR finding', async () => {
+    const synced = { findById: jest.fn().mockResolvedValue(sportLeague({ selectedProviderMapping: { ...SYNCED_TO_PGA, providerLeagueId: 'pl-lpga' } })) };
+    for (const status of [null, BackgroundJobStatus.QUEUED, BackgroundJobStatus.RUNNING, BackgroundJobStatus.FAILED]) {
+      const remapRuns = { findLatestRemapStatus: jest.fn().mockResolvedValue(status) };
+      const { service, deps } = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: synced, remapRuns });
+
+      await expect(service.updateSportLeague('sl-pga', { syncProviderLeagueId: 'pl-pga' })).rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY', statusCode: 409 });
+      expect(remapRuns.findLatestRemapStatus).toHaveBeenCalledWith('sl-pga', 'pl-pga');
+      expect(deps.sportLeagues.update).not.toHaveBeenCalled();
+    }
+  });
+
+  it('counts and closes no findings for a first turn-on, a turn-off or the same provider league, which are no switch', async () => {
+    const findings = { countOpen: jest.fn().mockResolvedValue(3), resolveOpenBelowError: jest.fn().mockResolvedValue(0) };
+    const first = buildService({ providers: golfProviders, sports: golfSport, findings });
+    await first.service.updateSportLeague('sl-pga', { syncProviderLeagueId: 'pl-pga' });
+    const synced = { findById: jest.fn().mockResolvedValue(sportLeague({ selectedProviderMapping: SYNCED_TO_PGA })) };
+    const same = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: synced, findings });
+    await same.service.updateSportLeague('sl-pga', { syncProviderLeagueId: SYNCED_TO_PGA.providerLeagueId });
+    await same.service.updateSportLeague('sl-pga', { syncProviderLeagueId: null });
+    expect(findings.countOpen).not.toHaveBeenCalled();
+    expect(findings.resolveOpenBelowError).not.toHaveBeenCalled();
+    expect(same.deps.remapRuns.findLatestRemapStatus).not.toHaveBeenCalled();
   });
 
   it('turns sync off with null even once the provider is no longer running', async () => {

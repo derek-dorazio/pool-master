@@ -424,6 +424,9 @@ export const enUS = {
       CUP_CHANGED_AFTER_CROWNING: 'Crowned cup\'s contest corrected',
       CUP_WAITING_ON_CONTEST: 'Cup waiting on a contest',
       FIRST_GAME_NOT_FOUND: 'First game not found',
+      REMAP_MAPPING_MISSING: 'Mapping missing at the new provider',
+      REMAP_GAME_UNMATCHED: 'Game not matched at the new provider',
+      REMAP_PLAYER_UNMATCHED: 'Player not matched at the new provider',
     },
     ProviderSyncFindingAction: {
       MAP_PARTICIPANT: 'Map participant',
@@ -899,6 +902,7 @@ export const enUS = {
       BUILD_PLAYER_TIER_SETS: 'Player tiers',
       CROWN_DUE_CUPS: 'Cup crowning',
       FLAG_CROWNED_CUP_CORRECTION: 'Crowned cup correction check',
+      REMAP_PROVIDER: 'Provider re-mapping',
     },
     BackgroundJobKind: {
       SYNC: 'Sync',
@@ -1293,6 +1297,8 @@ export const enUS = {
     PROVIDER_NOT_FOUND: 'Provider not found.',
     PROVIDER_PLAYOFF_SEEDS_NOT_SENT: 'This league’s provider sends no playoff seeds. Pick each seat’s team instead.',
     PROVIDER_SPORT_MISMATCH: 'This provider does not cover this sport.',
+    PROVIDER_REMAP_NOT_A_SWITCH: 'This league already syncs from that provider league, or syncs from none, so there is nothing to re-map.',
+    PROVIDER_SWITCH_NOT_READY: 'Run re-mapping onto the new provider league and let it finish, then resolve or waive the league\'s open errors in Findings, before switching its provider.',
     PROVIDER_WEBHOOK_SECRET_MISSING: 'Webhooks can’t be turned on until the provider’s signing secret is set.',
     PROVIDER_WEBHOOK_UNVERIFIED: 'This delivery is not signed by the provider.',
     RACE_RESULT_FIELD_INCOMPLETE: 'An official result needs a result for every active runner on the field, and a place for every finisher.',
