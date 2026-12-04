@@ -199,10 +199,10 @@ async function playedResults(row: PlayoffLeague, tag: string) {
   // A series loaded from a test data file has its result but none of its Games (#2046), so its
   // final has no score until the file gives each Game (#2184).
   const finalTotal = final.homeScore === null || final.awayScore === null ? null : final.homeScore + final.awayScore;
-  return { winners, losers, rounds, gameCount: matches.length, finalTotal };
+  /** How many games the rounds hold: a bracket pool's are its covered rounds. */
+  const gameCountIn = (roundNumbers: readonly number[]) => matches.filter((match) => roundNumbers.includes(match.roundNumber)).length;
+  return { winners, losers, rounds, gameCountIn, finalTotal };
 }
-
-type Team = NonNullable<GamePicksResponse['games'][number]['sides'][number]['predictedTeam']>;
 
 describe('SDK Functional: a bracket pool and a playoff survivor pool on every playoff league\'s test seed', () => {
   it.each(ROWS.map((row) => [row.event, row.contestType, row] as const))(
@@ -251,41 +251,59 @@ describe('SDK Functional: a bracket pool and a playoff survivor pool on every pl
         expectMatchesSchema(GamePicksResponseSchema, (await getGamePicks({ client: entrant.client, path: path(entrant.entryId) })).data);
 
       if (contestType === ContestType.BRACKET) {
+        // A bracket covers its knockout rounds; a play-in round is no round of it (#2014), and a side a
+        // play-in feeds is picked as its seat, whose candidates are the play-in game's teams (10h.2f.2).
+        const coveredRounds = [...new Set((await view(perfect)).games.map((game) => game.roundNumber))].sort((left, right) => left - right);
+        const valueOf = (roundNumber: number) => roundValues[coveredRounds.indexOf(roundNumber)];
+        /** What a side offers a pick: its team, or the play-in-fed seat with the teams that may come through it. */
+        const optionOf = (side: GamePicksResponse['games'][number]['sides'][number]) => {
+          if (side.predictedFedSeat !== null) {
+            const { seasonSeatId, seedNumber, candidates } = side.predictedFedSeat;
+            return { write: { fedSeasonSeatId: seasonSeatId }, seed: seedNumber ?? Number.MAX_SAFE_INTEGER, rowIds: candidates.map((team) => team.sportEventParticipantId) };
+          }
+          const team = expectDefined(side.predictedTeam, `side ${side.sideNumber}'s team`);
+          return { write: { sportEventParticipantId: team.sportEventParticipantId }, seed: seedOfRow(team.sportEventParticipantId), rowIds: [team.sportEventParticipantId] };
+        };
+        type Option = ReturnType<typeof optionOf>;
+        /** Whether the option won its round: its team, or a team that came through its seat. */
+        const optionWon = (roundNumber: number, option: Pick<Option, 'rowIds'>) => option.rowIds.some((rowId) => won(roundNumber, rowId));
         // --- Both brackets filled in round by round, each round's games built on the picks before ---
-        const fill = async (entrant: typeof perfect, choose: (roundNumber: number, sides: Team[]) => Team, tiebreakerValue: number) => {
-          for (let roundNumber = 1; roundNumber <= played.rounds; roundNumber += 1) {
+        const fill = async (entrant: typeof perfect, choose: (roundNumber: number, options: Option[]) => Option, tiebreakerValue: number) => {
+          for (const roundNumber of coveredRounds) {
             const games = (await view(entrant)).games.filter((game) => game.roundNumber === roundNumber);
             const picks = games.map((game) => {
-              const sides = game.sides.flatMap((side) => (side.predictedTeam === null ? [] : [side.predictedTeam]));
-              expect(sides).toHaveLength(2);
-              return { sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: choose(roundNumber, sides).sportEventParticipantId, confidence: null };
+              const options = game.sides.map(optionOf);
+              expect(options).toHaveLength(2);
+              return { sportEventRoundMatchId: game.sportEventRoundMatchId, ...choose(roundNumber, options).write, confidence: null };
             });
             const saved = await saveGamePicks({ client: entrant.client, path: path(entrant.entryId), body: { picks, ...(roundNumber === played.rounds ? { tiebreakerValue } : {}) } });
             expect(saved.error).toBeUndefined();
           }
           const filled = await view(entrant);
           // Every game is picked; a team on a bye is in no first-round game, so it is never picked there.
-          expect([filled.gameCount, filled.pickedCount]).toEqual([played.gameCount, played.gameCount]);
+          expect([filled.gameCount, filled.pickedCount]).toEqual([played.gameCountIn(coveredRounds), played.gameCountIn(coveredRounds)]);
           expect((await submitGamePicks({ client: entrant.client, path: path(entrant.entryId) })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
           return filled;
         };
-        await fill(perfect, (roundNumber, sides) => expectDefined(sides.find((team) => won(roundNumber, team.sportEventParticipantId)), `round ${roundNumber}'s winner`), played.finalTotal ?? 0);
-        const rivalBracket = await fill(rival, (_roundNumber, sides) => [...sides].sort((left, right) => seedOfRow(left.sportEventParticipantId) - seedOfRow(right.sportEventParticipantId))[0], 0);
+        await fill(perfect, (roundNumber, options) => expectDefined(options.find((option) => optionWon(roundNumber, option)), `round ${roundNumber}'s winner`), played.finalTotal ?? 0);
+        const rivalBracket = await fill(rival, (_roundNumber, options) => [...options].sort((left, right) => left.seed - right.seed)[0], 0);
 
         await playOut(eventId, seed, played.rounds);
 
         const board = expectMatchesSchema(BracketLeaderboardResponseSchema, (await getBracketLeaderboard({ client: other.client, path: { contestId } })).data);
-        const perfectPoints = roundValues.reduce((sum, value, index) => sum + value * expectDefined(played.winners.get(index + 1)).size, 0);
+        const perfectPoints = coveredRounds.reduce((sum, roundNumber) => sum + valueOf(roundNumber) * expectDefined(played.winners.get(roundNumber)).size, 0);
         const rivalPoints = rivalBracket.games.reduce((sum, game) => {
-          const pickId = expectDefined(expectDefined(game.pick, `game ${game.matchNumber}'s pick`).sportEventParticipantId, `game ${game.matchNumber}'s picked team`);
-          return sum + (won(game.roundNumber, pickId) ? roundValues[game.roundNumber - 1] : 0);
+          const pick = expectDefined(game.pick, `game ${game.matchNumber}'s pick`);
+          const seat = game.sides.find((side) => side.predictedFedSeat !== null && side.predictedFedSeat.seasonSeatId === pick.fedSeasonSeatId)?.predictedFedSeat;
+          const rowIds = pick.sportEventParticipantId !== null ? [pick.sportEventParticipantId] : expectDefined(seat, `game ${game.matchNumber}'s picked seat`).candidates.map((team) => team.sportEventParticipantId);
+          return sum + (optionWon(game.roundNumber, { rowIds }) ? valueOf(game.roundNumber) : 0);
         }, 0);
         expect(board.finalTotalPoints).toBe(played.finalTotal);
         expect(board.entries.map((entry) => [entry.entryId, entry.points, entry.maxPossiblePoints])).toEqual([
           [perfect.entryId, perfectPoints, perfectPoints],
           [rival.entryId, rivalPoints, rivalPoints],
         ]);
-        expect(board.entries[0].correctPickCount).toBe(played.gameCount);
+        expect(board.entries[0].correctPickCount).toBe(played.gameCountIn(coveredRounds));
         expect(rivalPoints).toBeLessThan(perfectPoints);
         await expectSettled(contestId, other.client, [[perfect.entryId, perfectPoints], [rival.entryId, rivalPoints]]);
         return;
