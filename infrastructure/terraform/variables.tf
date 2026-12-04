@@ -160,43 +160,14 @@ variable "core_api_log_level" {
   }
 }
 
-variable "mock_contest_feed_provider_log_level" {
-  description = "Runtime LOG_LEVEL for the QA-only mock contest feed provider container."
-  type        = string
-  default     = "info"
-
-  validation {
-    condition     = contains(["debug", "info", "warn", "error", "fatal"], var.mock_contest_feed_provider_log_level)
-    error_message = "mock_contest_feed_provider_log_level must be one of debug, info, warn, error, or fatal."
-  }
-}
-
 variable "core_api_bootstrap_image_tag" {
   description = "Immutable bootstrap image tag for the initial core-api and migrate task definitions. CI/CD registers later revisions from released images."
   type        = string
   default     = "bootstrap"
 }
 
-variable "mock_contest_feed_provider_bootstrap_image_tag" {
-  description = "Immutable bootstrap image tag for the QA-only mock contest feed provider task definition."
-  type        = string
-  default     = "bootstrap"
-}
-
-variable "sport_data_default_provider" {
-  description = "Default sports data provider id for the environment. Leave empty to defer binding to application configuration."
-  type        = string
-  default     = ""
-}
-
-variable "sport_data_provider_bindings_json" {
-  description = "JSON object describing one or more sports data provider bindings. QA can point to the mock provider now while staging/prod can bind to real providers later."
-  type        = string
-  default     = ""
-}
-
 variable "balldontlie_api_key" {
-  description = "BALLDONTLIE API key (#1495). Empty leaves BALLDONTLIE unbound. When set, QA binds BALLDONTLIE beside the mock provider and core-api reads the key from Secrets Manager. Do NOT commit it: set TF_VAR_balldontlie_api_key, reusing the value already in Secrets Manager (apply-terraform skill)."
+  description = "BALLDONTLIE API key (#1495). Empty leaves BALLDONTLIE without a key, so core-api does not run it. When set, core-api reads the key from Secrets Manager; its base URL and requests a minute are the Provider row's, set on the root admin Providers page (#2039). Do NOT commit it: set TF_VAR_balldontlie_api_key, reusing the value already in Secrets Manager (apply-terraform skill)."
   type        = string
   sensitive   = true
   default     = ""
@@ -207,12 +178,6 @@ variable "balldontlie_webhook_secret" {
   type        = string
   sensitive   = true
   default     = ""
-}
-
-variable "balldontlie_requests_per_minute" {
-  description = "Requests a minute the BALLDONTLIE plan allows: 5 on the free plan, 600 on All-Access. The adapter paces itself to it."
-  type        = number
-  default     = 5
 }
 
 # --- Networking ---
@@ -227,12 +192,6 @@ variable "availability_zones" {
   description = "List of availability zones"
   type        = list(string)
   default     = ["us-east-2a", "us-east-2b"]
-}
-
-variable "internal_service_discovery_domain" {
-  description = "Base private DNS domain for internal ECS service discovery."
-  type        = string
-  default     = "poolmaster.internal"
 }
 
 variable "db_access_host_enabled" {
