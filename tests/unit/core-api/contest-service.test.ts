@@ -2232,6 +2232,21 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       .rejects.toMatchObject({ code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN' });
   });
 
+  it('answers a leaderboard for a contest that does not exist with ContestNotFoundError', async () => {
+    const service = buildService({ contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue(null) }), memberships: member() });
+
+    await expect(service.getLeaderboard('contest-1', 'user-1')).rejects.toThrow(ContestNotFoundError);
+  });
+
+  it('answers ContestNotFoundError when the contest is deleted between reading its row and reading it whole to build the board', async () => {
+    const contests = contestRepoFor();
+    contests.findHeadById = jest.fn().mockResolvedValue({ id: 'contest-1', leagueId: 'league-1', updatedAt: new Date() });
+    contests.findById = jest.fn().mockResolvedValue(null);
+    const service = buildService({ contests, memberships: member() });
+
+    await expect(service.getLeaderboard('contest-1', 'user-1')).rejects.toThrow(ContestNotFoundError);
+  });
+
   it('refuses a contest with no sport event', async () => {
     const service = buildService({ contests: contestRepoFor({ sportEventIds: [] }), memberships: member() });
 
