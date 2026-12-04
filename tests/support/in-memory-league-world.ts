@@ -211,8 +211,6 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       one(users.where((row) => row.email === identifier)) ?? one(users.where((row) => row.username === identifier)),
     findHolderOtherThan: async (identifier, exceptUserId) =>
       one(users.where((row) => row.id !== exceptUserId && (row.email === identifier || row.username === identifier))),
-    countActiveRootAdmins: async () =>
-      users.where((row) => row.isRootAdmin === true && row.status === 'ACTIVE').length,
     create: async (row) => users.insert(row),
     // Account edits are outside the league world; no league use case writes a user.
     update: async () => {

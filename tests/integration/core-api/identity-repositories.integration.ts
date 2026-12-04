@@ -17,6 +17,7 @@ import {
   createTestUser,
 } from '../helpers';
 import {
+  lockActiveRootAdmins,
   PrismaLeagueInvitationRepository,
   PrismaLeagueMembershipRepository,
   PrismaLeagueRepository,
@@ -253,25 +254,22 @@ describe('identity cluster repositories (#202)', () => {
     });
   });
 
-  // #202 step 3.3 — the platform-lockout guard's count. Written inline three times in
-  // `admin/user-service.ts` before this.
-  describe('UserRepository.countActiveRootAdmins', () => {
-    it('counts active root admins and nobody else', async () => {
+  // #2474 — the last-root-admin rule's lock answers the active root admins it locked.
+  describe('lockActiveRootAdmins', () => {
+    it('answers every active root admin, in id order, and no plain user or inactive root admin', async () => {
       const prisma = getPrisma();
-      const repo = new PrismaUserRepository(getAppPrisma());
+      const plain = await createTestUser({ lastName: 'NotAnAdmin' });
+      const active = await createTestUser({ lastName: 'AnAdmin', isRootAdmin: true });
+      const inactive = await createTestUser({ lastName: 'InactiveAdmin', isRootAdmin: true });
+      await prisma.user.update({ where: { id: inactive.user.id }, data: { status: 'INACTIVE' } });
 
-      const before = await repo.countActiveRootAdmins();
+      const locked = await getAppPrisma().$transaction((tx) => lockActiveRootAdmins(tx));
 
-      // A plain user must not move the count; an active root admin must move it by exactly one.
-      await createTestUser({ lastName: 'NotAnAdmin' });
-      expect(await repo.countActiveRootAdmins()).toBe(before);
-
-      const admin = await createTestUser({ lastName: 'AnAdmin', isRootAdmin: true });
-      expect(await repo.countActiveRootAdmins()).toBe(before + 1);
-
-      // An inactive root admin does not count towards the active root admins the guard keeps.
-      await prisma.user.update({ where: { id: admin.user.id }, data: { status: 'INACTIVE' } });
-      expect(await repo.countActiveRootAdmins()).toBe(before);
+      expect(locked).toContain(active.user.id);
+      expect(locked).not.toContain(plain.user.id);
+      expect(locked).not.toContain(inactive.user.id);
+      expect(locked).toEqual([...locked].sort());
+      expect(locked).toHaveLength(await prisma.user.count({ where: { isRootAdmin: true, status: 'ACTIVE' } }));
     });
   });
 

@@ -240,7 +240,10 @@ A member moves their own account only between `ACTIVE` and `INACTIVE` (`POST /us
 and `/enable`); a root admin sets any of the three on any account (`PUT /users/:userId/status`).
 Leaving `ACTIVE` revokes the account's sessions in the same transaction (a member leaving keeps
 the session they did it from). Neither `INACTIVE` nor `SUSPENDED` counts toward the
-last-root-admin rule, and delete's precondition is "not `ACTIVE`". Who may make which move is
+last-root-admin rule, and delete's precondition is "not `ACTIVE`". That rule is
+`requireRootAdminLeft` in `users/user-lifecycle.ts`: every write that takes a root admin out of
+`ACTIVE` or out of the role checks it inside its own transaction, after locking the active root
+admins' rows in id order, so two root admins removing each other at once leave one (#2474). Who may make which move is
 `userStatusMoveAllowed` in `packages/shared/domain/user-status.ts`; which accounts count as active
 is `isActiveAccount` beside it.
 

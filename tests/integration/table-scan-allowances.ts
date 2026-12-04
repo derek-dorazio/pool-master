@@ -14,6 +14,12 @@ export interface TableScanAllowance {
 
 export const TABLE_SCAN_ALLOWANCES: readonly TableScanAllowance[] = [
   {
+    table: 'users',
+    sqlIncludes: 'WHERE is_root_admin = true AND status = $?::"UserStatus"',
+    reason: "The last-root-admin rule locks the active root admins' rows in id order (#2474). The users index on (is_root_admin, status) reaches the handful of "
+      + "root admins at scale; on the tests' small users table the planner walks the primary key instead, because that already gives the id order the lock needs.",
+  },
+  {
     table: 'sport_league_season_competition_slots',
     sqlIncludes: '"status" IN (CAST($?::text AS "public"."PrismaSeasonSlotStatus")',
     reason: "A league's current contests leave out a draft whose first covered slot has started (#2013): under way, or past its first game's start. Each draft's "
