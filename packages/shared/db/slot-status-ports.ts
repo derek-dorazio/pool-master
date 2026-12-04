@@ -40,4 +40,21 @@ export interface SlotStatusRepository {
     change: { from: SeasonSlotStatus; to: SeasonSlotStatus; setBy?: SlotStatusSetBy },
     jobs: readonly BackgroundJobRequest[],
   ): Promise<boolean>;
+  /**
+   * A real Season slot still SCHEDULED that no event plays and no contest covers (26.4c), with
+   * what its cancellation names; null for any other. One read.
+   */
+  findUnplayedCandidate(seasonSlotId: string): Promise<UnplayedSlotCandidate | null>;
+  /**
+   * Cancels the slot with the jobs that follow it, only while it is still such a slot; answers
+   * whether it moved. A move the feed made, so it clears whoever set the status last.
+   */
+  cancelUnplayed(seasonSlotId: string, jobs: readonly BackgroundJobRequest[]): Promise<boolean>;
+}
+
+/** A Season slot the feed may cancel as unplayed (26.4c): its league and its competition. */
+export interface UnplayedSlotCandidate {
+  seasonSlotId: string;
+  sportLeagueId: string;
+  seasonCompetitionId: string;
 }

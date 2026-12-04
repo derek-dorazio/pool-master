@@ -41,7 +41,7 @@ import {
   type ProviderParticipant,
   type ProviderBoxScoreOptions,
   type ProviderPlayerGameStats,
-  type ProviderGameStart,
+  type ProviderRegularSeasonGame,
   type ProviderPlayoffSeed,
   type ProviderRosterPlayer,
   type ProviderPayloadCapture,
@@ -130,7 +130,7 @@ interface LeagueReader {
   /** The league's playoff seeds for a season (#2182); absent for a league whose feed sends none. */
   playoffSeeds?(season: number): Promise<ProviderPlayoffSeed[]>;
   /** The league's regular-season games starting in a span of a season (#2142); absent for a league whose regular season is not read. */
-  regularSeasonGames?(season: number, span: ProviderDateSpan): Promise<ProviderGameStart[]>;
+  regularSeasonGames?(season: number, span: ProviderDateSpan): Promise<ProviderRegularSeasonGame[]>;
   /** The league's players' lines in some of its games (#2026); absent for a league with no box scores. */
   boxScores?(providerGameIds: readonly string[]): Promise<ProviderPlayerGameStats[]>;
   /**
@@ -185,7 +185,7 @@ interface SeasonSlateSource {
   liveScores(season: number, seasonTypes: readonly ProviderSeasonType[], dateWindow: ProviderEventScope['dateWindow']): Promise<LiveScoreResult>;
   teams(): Promise<ProviderParticipant[]>;
   playoffSeeds?(season: number): Promise<ProviderPlayoffSeed[]>;
-  regularSeasonGames?(season: number, span: ProviderDateSpan): Promise<ProviderGameStart[]>;
+  regularSeasonGames?(season: number, span: ProviderDateSpan): Promise<ProviderRegularSeasonGame[]>;
 }
 
 /** A league whose events are each one whole Season's slate: read by the Season, never by an id. */
@@ -458,7 +458,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
    * league the code names, of the sport; none for a league whose regular season the adapter does
    * not read. Errors as `getPlayoffSeeds`.
    */
-  async getRegularSeasonGames(sport: Sport, span: ProviderDateSpan, options: Required<Pick<ProviderEventListOptions, 'providerLeagueCode' | 'providerSeasonId'>>): Promise<ProviderGameStart[]> {
+  async getRegularSeasonGames(sport: Sport, span: ProviderDateSpan, options: Required<Pick<ProviderEventListOptions, 'providerLeagueCode' | 'providerSeasonId'>>): Promise<ProviderRegularSeasonGame[]> {
     const code = options.providerLeagueCode;
     const league = this.leagues.find((each) => each.code === code && each.sport === sport);
     if (league === undefined) throw new ProviderLeagueUnknownError(this.providerName, code);

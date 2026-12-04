@@ -24,7 +24,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { FirstGameCompetition, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import { ProviderSyncFindingKind, ProviderSyncFindingSeverity } from '@poolmaster/shared/domain';
-import type { ProviderGameStart } from '../ingestion/core/provider-interface';
+import type { ProviderRegularSeasonGame } from '../ingestion/core/provider-interface';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 
@@ -91,7 +91,7 @@ export class SeasonFirstGameRead {
    * request: WAITING when a week not yet begun is reached first, NONE when no week of the read
    * holds a game.
    */
-  private async firstWeekWithGames(sportLeagueId: string, competition: FirstGameCompetition): Promise<ProviderGameStart[] | 'WAITING' | 'NONE'> {
+  private async firstWeekWithGames(sportLeagueId: string, competition: FirstGameCompetition): Promise<ProviderRegularSeasonGame[] | 'WAITING' | 'NONE'> {
     const now = this.deps.now?.() ?? new Date();
     for (let week = 0; week < FIRST_GAME_READ_WEEKS; week += 1) {
       const startsAt = new Date(competition.seasonStartsAt.getTime() + week * WEEK_MS);

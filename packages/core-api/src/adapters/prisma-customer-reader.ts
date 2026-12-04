@@ -15,6 +15,9 @@ export class PrismaCustomerReader implements CustomerReader {
         select: { id: true, leagueCode: true, name: true, isActive: true, plan: true, planRenewsAt: true, createdAt: true },
         orderBy: [{ name: 'asc' }, { leagueCode: 'asc' }],
       }),
+      // Commissioners in name order: last name, then first name, then user id so equal names
+      // keep one order. Names are never null, so an account with no name (shown by its username
+      // or email) has empty names and sorts first.
       this.prisma.leagueMembership.findMany({
         where: { role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.ACTIVE },
         select: { leagueId: true, userId: true, user: { select: { firstName: true, lastName: true } } },

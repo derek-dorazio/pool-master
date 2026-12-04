@@ -135,6 +135,8 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
         sportLeagueSeasonId: { in: seasonIds },
         isTestData: false,
         eventSlot: { is: null },
+        // A week the feed listed no game in is cancelled (26.4c) and needs nothing more.
+        status: { not: SeasonSlotStatus.CANCELLED },
         seasonCompetition: { firstGameAt: { not: null } },
         definition: { weekNumber: { not: null }, providerMappings: { some: byWeek } },
       },

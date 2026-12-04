@@ -92,7 +92,7 @@ export function CustomerLeagueDialog({ league, onClose }: { league: CustomerLeag
         {
           id: 'commissioners',
           label: 'Commissioners',
-          value: league.commissioners.length === 0 ? 'No active commissioner' : commissionerNames(league),
+          value: commissionerNames(league),
           testId: `${testId}-commissioners`,
         },
         { id: 'members', label: 'Members', value: league.memberCount, testId: `${testId}-members` },

@@ -10,7 +10,7 @@ import type { PrismaClient } from '@prisma/client';
 import { SELECTED_PROVIDER_MAPPING_INCLUDE, toSelectedProviderMapping } from '../../adapters/prisma-sport-catalog-repositories';
 import { readMappedSeasonTypes, readSeasonDateWindow } from '../../adapters/prisma-slot-provider-place';
 import { LeagueProviderNotResolvedError, ProviderRegistry, type LeagueProviderSource } from '../ingestion/core/provider-registry';
-import { ProviderLeagueRefusedError, ProviderLeagueUnknownError, type ProviderGameStart, type ProviderParticipant, type ProviderPlayerGameStats, type ProviderPlayoffSeed, type ProviderRosterPlayer, type SportDataProvider } from '../ingestion/core/provider-interface';
+import { ProviderLeagueRefusedError, ProviderLeagueUnknownError, type ProviderRegularSeasonGame, type ProviderParticipant, type ProviderPlayerGameStats, type ProviderPlayoffSeed, type ProviderRosterPlayer, type SportDataProvider } from '../ingestion/core/provider-interface';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 import { ParticipantType, type CompetitionFormat, type ProviderDateSpan, type ProviderEventIdKind, type ProviderSession, type ProviderSlotPlay, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
 
@@ -119,7 +119,7 @@ export class ProviderSeasonScheduleReader {
    * selected mapping names, asked for by the provider's own id for the Season. None from a provider
    * that reads no regular season. Errors as `listSeasonEvents`.
    */
-  async listRegularSeasonGames(sportLeagueId: string, providerSeasonId: string, span: ProviderDateSpan): Promise<ProviderGameStart[]> {
+  async listRegularSeasonGames(sportLeagueId: string, providerSeasonId: string, span: ProviderDateSpan): Promise<ProviderRegularSeasonGame[]> {
     const sportLeague = await this.prisma.sportLeague.findUnique({
       where: { id: sportLeagueId },
       include: { sport: true, ...SELECTED_PROVIDER_MAPPING_INCLUDE },

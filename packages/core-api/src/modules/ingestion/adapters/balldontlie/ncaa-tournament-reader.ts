@@ -7,12 +7,14 @@
 
 import type { ProviderDateSpan, ProviderEventScope, ProviderSeasonType, Sport } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
-import type { ProviderGameStart, ProviderParticipant, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { ProviderParticipant, ProviderRegularSeasonGame, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { BalldontlieClient } from './balldontlie-client';
 import { CompetitionStatusState } from './competition-status';
 import { calendarDate, dateSpanQuery, START_END_DATE_REQUEST, startsInSpan } from './provider-slot-places';
 import { ncaabBracketListSchema, ncaaBracketListSchema, ncaaTeamListSchema, type NcaaBracketGame, type NcaaGame, type NcaaTournamentLeague } from './ncaa-tournament-contract';
 import {
+  listedGameId,
+  listedTeamIds,
   toNcaaFieldParticipants,
   toNcaaGameScoreUpdates,
   toNcaaListedGameScoreUpdates,
@@ -95,19 +97,21 @@ export class NcaaTournamentReader {
   }
 
   /**
-   * A season's games starting in a span (#2142, 26.4), each with its start and whether it is
-   * completed. The games list takes no season type, so the span alone keeps the read to the regular
+   * A season's games starting in a span (#2142, 26.4), each with its id, start, teams and whether
+   * it is completed. The games list takes no season type, so the span alone keeps the read to the regular
    * season: the first-game read asks only for weeks from the Season's start, long before any
    * conference tournament or the NCAA Tournament (a reference-data check holds the weeks to that).
    * The vendor's games list marks no exhibition, and its documents list none: an exhibition it did
    * list in a Season's first weeks would be taken as the first game, so the January feed check on
    * the paid key (#2029) confirms November's lists hold none.
    */
-  async regularSeasonGames(season: number, span: ProviderDateSpan): Promise<ProviderGameStart[]> {
+  async regularSeasonGames(season: number, span: ProviderDateSpan): Promise<ProviderRegularSeasonGame[]> {
     const games = await this.gamesIn(span);
     return games.flatMap((game) => (game.date === undefined || (game.season !== undefined && game.season !== season) ? [] : [{
+      providerGameId: listedGameId(this.league, game),
       startsAt: new Date(game.date),
       completed: game.status_state === CompetitionStatusState.FINAL,
+      teams: listedTeamIds(this.league, game),
     }]));
   }
 

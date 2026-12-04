@@ -1,4 +1,4 @@
-import type { SlotStatusRepository, SlotStatusSetBy, SlotStatusState } from '@poolmaster/shared/db';
+import type { SlotStatusRepository, SlotStatusSetBy, SlotStatusState, UnplayedSlotCandidate } from '@poolmaster/shared/db';
 import {
   BackgroundJobType,
   MatchStatus,
@@ -20,8 +20,18 @@ const EVENT_ID = 'event-1';
 function slotStore(slots: SlotStatusState[]) {
   const written: Array<{ seasonSlotId: string; from: SeasonSlotStatus; to: SeasonSlotStatus; jobs: BackgroundJobRequest[]; setBy?: SlotStatusSetBy }> = [];
   const movedElsewhere = new Set<string>();
+  /** Slots no event plays and no contest covers, by id: the ones the feed may cancel as unplayed. */
+  const unplayed = new Map<string, UnplayedSlotCandidate>();
+  const cancelled: Array<{ seasonSlotId: string; jobs: BackgroundJobRequest[] }> = [];
   const repo: SlotStatusRepository = {
     findBySportEvent: async () => slots.map((slot) => ({ ...slot, matchStatuses: [...slot.matchStatuses] })),
+    findUnplayedCandidate: async (seasonSlotId) => unplayed.get(seasonSlotId) ?? null,
+    cancelUnplayed: async (seasonSlotId, jobs) => {
+      if (!unplayed.has(seasonSlotId) || movedElsewhere.has(seasonSlotId)) return false;
+      unplayed.delete(seasonSlotId);
+      cancelled.push({ seasonSlotId, jobs: [...jobs] });
+      return true;
+    },
     transitionStatus: async (seasonSlotId, { from, to, setBy }, jobs) => {
       const slot = slots.find((each) => each.seasonSlotId === seasonSlotId);
       if (!slot || slot.status !== from || movedElsewhere.has(seasonSlotId)) return false;
@@ -30,7 +40,7 @@ function slotStore(slots: SlotStatusState[]) {
       return true;
     },
   };
-  return { repo, written, movedElsewhere };
+  return { repo, written, movedElsewhere, unplayed, cancelled };
 }
 
 const slot = (seasonSlotId: string, status: SeasonSlotStatus, matchStatuses: MatchStatus[], feedFinal = false): SlotStatusState => ({ seasonSlotId, seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', isTestData: false, status, matchStatuses, feedFinal });
@@ -260,5 +270,26 @@ describe('SlotStatusService.setSlotStatus', () => {
     await expect(set(slotStatuses, 'slot-1', SeasonSlotStatus.IN_PROGRESS)).rejects.toMatchObject({ code: 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', statusCode: 409 });
     expect(store.written).toEqual([]);
     expect(eventLifecycle.applySportEventStatusTransition).not.toHaveBeenCalled();
+  });
+});
+
+describe('SlotStatusService.cancelUnplayedWeek', () => {
+  it('cancels a slot no event plays and no contest covers, with its Season competition\'s refresh in the same write', async () => {
+    const { slotStatuses, store } = service([]);
+    store.unplayed.set('week-26', { seasonSlotId: 'week-26', sportLeagueId: 'league-1', seasonCompetitionId: 'competition-1' });
+
+    await expect(slotStatuses.cancelUnplayedWeek('week-26')).resolves.toBe(true);
+
+    expect(store.cancelled.map((each) => [each.seasonSlotId, each.jobs.map((job) => job.type)])).toEqual([['week-26', [BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS]]]);
+  });
+
+  it('cancels nothing for a slot an event plays, a contest covers or that is no longer scheduled, nor when it moved while this ran', async () => {
+    const { slotStatuses, store } = service([]);
+    store.unplayed.set('moving', { seasonSlotId: 'moving', sportLeagueId: 'league-1', seasonCompetitionId: 'competition-1' });
+    store.movedElsewhere.add('moving');
+
+    await expect(slotStatuses.cancelUnplayedWeek('covered')).resolves.toBe(false);
+    await expect(slotStatuses.cancelUnplayedWeek('moving')).resolves.toBe(false);
+    expect(store.cancelled).toEqual([]);
   });
 });
