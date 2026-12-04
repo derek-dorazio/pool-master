@@ -130,6 +130,7 @@ function build(options: {
     escalateOfSource: jest.fn(async (_providerSourceId: string, _input: unknown) => 0),
     checkRunOutcome: jest.fn(async (_run: unknown, _outcome: unknown) => undefined),
   };
+  const slotStatuses = { cancelUnplayedWeek: jest.fn(async (_seasonSlotId: string) => true) };
   const logger = fakeLogger();
   const sync = new LeagueEventsSync({
     sportLeagues,
@@ -137,6 +138,7 @@ function build(options: {
     seasonSchedule,
     firstGames: { readFirstGames: async () => [] },
     ratingWindow: { windowSlotsNeeded: async () => options.ratingWeeks ?? [] },
+    slotStatuses,
     seasonTeams,
     sportEvents,
     findings,
@@ -152,7 +154,7 @@ function build(options: {
     sleep: () => Promise.resolve(),
   });
   if (options.wakes !== false) queue.wakes(runner);
-  return { sync, runner, jobs, syncRuns, seasonSchedule, seasonTeams, sportEvents, findings, logger };
+  return { sync, runner, jobs, syncRuns, seasonSchedule, seasonTeams, sportEvents, findings, logger, slotStatuses };
 }
 
 /** A lease renewal for a try that still holds its claim. */
@@ -348,9 +350,28 @@ describe('LeagueEventsSync', () => {
       expect([...(last?.ratingSlotIds ?? [])]).toEqual(['old-week']);
       expect(last?.providerEvents.map((event) => [event.externalId, event.providerSlots.length])).toEqual([['2025', 1]]);
 
+      expect(previous.slotStatuses.cancelUnplayedWeek).not.toHaveBeenCalled();
+
       const full = build({ leagues: [nba], seasons });
       await full.sync.run({ sportLeagueId: nba.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
       expect(full.seasonSchedule.listRegularSeasonGames).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a rating window\'s empty week (26.4c)', () => {
+    const week = { weekNumber: 26, startsAt: new Date('2026-04-13T04:00:00Z'), endsAt: new Date('2026-04-20T04:00:00Z') };
+
+    it('cancels an ended named week the feed lists no regular-season game in (a week after the season ends), so the next run names the next week, and makes no event for it', async () => {
+      const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+      const own = seasonsOf();
+      const nba = syncedLeague(seasons, { name: 'NBA' }, own);
+      const { sync, slotStatuses, sportEvents } = build({ leagues: [nba], seasons, ratingWeeks: [{ seasonSlotId: 'week-26', sportLeagueSeasonId: own.current.id, week }], regularSeasonGames: [] });
+
+      await sync.run({ sportLeagueId: nba.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+
+      expect(slotStatuses.cancelUnplayedWeek.mock.calls).toEqual([['week-26']]);
+      const [current] = sportEvents.importProviderSeason.mock.calls.map(([input]) => input as { providerEvents: Array<{ providerSlots: unknown[] }> });
+      expect(current.providerEvents.flatMap((event) => event.providerSlots)).toEqual([]);
     });
   });
 

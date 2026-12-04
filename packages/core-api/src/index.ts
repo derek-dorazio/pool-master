@@ -472,6 +472,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     seasonSchedule,
     firstGames: new SeasonFirstGameRead({ seasons: new PrismaSportLeagueSeasonRepository(prisma), schedule: seasonSchedule, findings: syncFindings, logger: app.log }),
     ratingWindow: playerRatings,
+    slotStatuses,
     seasonTeams: ingestionPersistence,
     sportEvents: sportEventServices.sportEvents,
     findings: syncFindings,

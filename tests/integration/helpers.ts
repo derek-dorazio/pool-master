@@ -491,6 +491,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
       findings: integrationSyncFindings(prisma, providerSettings),
     }),
     ratingWindow: new PlayerRatingService({ ratings: new PrismaPlayerRatingRepository(prisma), domainEvents, findings: integrationSyncFindings(prisma, providerSettings) }),
+    slotStatuses: integrationSlotStatuses(prisma),
     sportEvents: createSportEventServices(prisma, testApp.log, eventLifecycleService, domainEvents, integrationSyncFindings(prisma, providerSettings), providers).sportEvents,
     findings: integrationSyncFindings(prisma, providerSettings),
     seasonTeams: integrationSeasonTeams(prisma, integrationSyncFindings(prisma, providerSettings)),

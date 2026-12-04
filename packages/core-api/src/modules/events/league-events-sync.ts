@@ -54,6 +54,7 @@ import type { ProviderParticipant } from '../ingestion/core/provider-interface';
 import type { PlayerRatingService } from '../player-ratings/player-rating-service';
 import { regularSeasonPlays, withRegularSeasonPlays } from './rating-window-weeks';
 import type { SeasonFirstGameRead } from './season-first-game-read';
+import type { SlotStatusService } from './slot-status-service';
 import type { CoveredEventUnlisted, ProviderSeasonImport, SportEventService } from './service';
 
 /**
@@ -78,6 +79,8 @@ export interface LeagueEventsSyncOptions {
   firstGames: Pick<SeasonFirstGameRead, 'readFirstGames'>;
   /** The calendar-week slots a short player rating window still needs Games from (#2030, 26.4): each gets an unreleased event. */
   ratingWindow: Pick<PlayerRatingService, 'windowSlotsNeeded'>;
+  /** A rating window's week the feed lists no game in is cancelled as unplayed (26.4c). */
+  slotStatuses: Pick<SlotStatusService, 'cancelUnplayedWeek'>;
   /** Each read Season's team list, from the league's teams (#2182, 10h.2c.3). */
   seasonTeams: Pick<IngestionPersistence, 'persistSeasonTeams'>;
   sportEvents: Pick<SportEventService, 'importProviderSeason' | 'keepProviderEventsCurrent' | 'findCoveredEventsUnlisted'>;
@@ -394,10 +397,17 @@ export class LeagueEventsSync {
     return named.at(0);
   }
 
-  /** The regular-season games of a rating window's week, as plays of the Season's slate; none with no week. */
+  /**
+   * The regular-season games of a rating window's week, as plays of the Season's slate; none with no
+   * week. The window names only weeks that have ended, so a week the feed lists no game in was not
+   * played (a week after the regular season ends, a break): its slot is cancelled as unplayed, and
+   * the next run names the next week rather than this one again.
+   */
   private async ratingWeekPlays(sportLeagueId: string, providerSeasonId: string, ratingWeek: RatingWeekSlot | undefined) {
     if (ratingWeek === undefined) return [];
-    return regularSeasonPlays(await this.options.seasonSchedule.listRegularSeasonGames(sportLeagueId, providerSeasonId, ratingWeek.week));
+    const plays = regularSeasonPlays(await this.options.seasonSchedule.listRegularSeasonGames(sportLeagueId, providerSeasonId, ratingWeek.week));
+    if (plays.length === 0) await this.options.slotStatuses.cancelUnplayedWeek(ratingWeek.seasonSlotId);
+    return plays;
   }
 
   /**

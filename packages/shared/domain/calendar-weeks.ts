@@ -9,6 +9,10 @@
 
 /** A calendar week: its number, and its instants from local midnight on its Monday (inclusive) to the next Monday's (exclusive). */
 export interface CalendarWeek {
+  /**
+   * The week's number: the slot definition's `weekNumber`, which the week was computed from and
+   * which readers take from here, never from the definition beside it.
+   */
   weekNumber: number;
   startsAt: Date;
   endsAt: Date;

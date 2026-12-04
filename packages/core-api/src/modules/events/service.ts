@@ -1380,7 +1380,9 @@ function providerEdition(
  */
 function syncedEventName(slot: SyncSeasonSlot, play: Pick<ProviderSlotPlay, 'name'>, sportLeagueName: string): string | null {
   if (slot.eventGrouping !== EventGrouping.EVENT_PER_SLOT) return slot.competitionName ?? play.name ?? null;
-  // A calendar week the feed names no week for (#2142) is named as the league's weeks are: "NBA Week 3".
+  // A calendar week the feed names no week for (#2142) is named in the shape the NFL's weeks take
+  // from its feed ("NFL Week 12", the BALLDONTLIE NFL mapping's `placeName`): "NBA Week 3". Its
+  // number is the slot definition's, which `calendarWeekOf` carries on the week.
   return play.name ?? (slot.calendarWeek === null ? null : `${sportLeagueName} Week ${String(slot.calendarWeek.weekNumber)}`);
 }
 

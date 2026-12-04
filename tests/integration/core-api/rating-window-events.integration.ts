@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto';
 import type { RatingWeekSlot } from '@poolmaster/shared/db';
 import { calendarWeek, JobTrigger, SportEventStatus, type ProviderDateSpan } from '@poolmaster/shared/domain';
 import { PrismaProviderSyncRunRepository, PrismaSportEventRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaPlayerRatingRepository } from '../../../packages/core-api/src/adapters/prisma-player-rating-repository';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
 import type { ProviderRegularSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
@@ -21,6 +22,7 @@ import {
   getPrisma,
   integrationBackgroundJobs,
   integrationSeasonTeams,
+  integrationSlotStatuses,
   integrationSportEventServices,
   integrationSyncFindings,
   setupIntegrationTests,
@@ -61,6 +63,7 @@ function buildSync(named: RatingWeekSlot, games: ProviderRegularSeasonGame[]) {
     },
     firstGames: { readFirstGames: async () => [] },
     ratingWindow: { windowSlotsNeeded: async () => [named] },
+    slotStatuses: integrationSlotStatuses(prisma),
     seasonTeams: integrationSeasonTeams(prisma),
     findings: integrationSyncFindings(prisma),
     sportEvents: integrationSportEventServices(prisma).sportEvents,
@@ -130,5 +133,22 @@ describe('the events sync\'s rating-window events', () => {
     expect(made).not.toBeNull();
     expect(candidates.map((candidate) => candidate.id)).not.toContain(made?.id);
     expect(drafts.map((draft) => draft.id)).not.toContain(made?.id);
+  });
+
+  it('cancels the previous Season\'s Week 26, which falls after its regular season ends and the feed lists no game in, so the window names the week before it next, and makes no event', async () => {
+    const { league, current, previous, weeks } = await weeklyLeague(getPrisma(), { weeks: 27 });
+    // Week 26 of the 2026 Season is Monday April 13 to Sunday April 19, after its last regular-season game.
+    const week = calendarWeek(OPENER_2026, TIME_ZONE, 26);
+    const seasonSlotId = weeks[2026].get(26) ?? '';
+    const { sync, asked } = buildSync({ seasonSlotId, sportLeagueSeasonId: previous, week }, []);
+
+    await runSync(sync, league.id);
+
+    expect(asked).toEqual([['2025', week]]);
+    const slot = await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId }, select: { status: true, eventSlot: { select: { id: true } } } });
+    expect(slot).toEqual({ status: 'CANCELLED', eventSlot: null });
+    const named = await new PrismaPlayerRatingRepository(getAppPrisma()).findEventlessWeekSlots(league.id, current);
+    expect(named.map((each) => each.seasonSlotId)).not.toContain(seasonSlotId);
+    expect(named.map((each) => each.seasonSlotId)).toContain(weeks[2026].get(25));
   });
 });

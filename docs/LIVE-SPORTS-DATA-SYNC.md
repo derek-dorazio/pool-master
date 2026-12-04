@@ -238,7 +238,11 @@ import makes that slot an unreleased event (DRAFT) though no template lists it a
 started: only a slot the rating window names waives those two, through `importProviderSeason`'s
 `ratingSlotIds`. It is named for its week as the NFL's are ("NBA Week 3"). A week of the previous
 Season is read by itself, with no slate of that Season, so nothing else of it is kept current or
-judged for findings. The next run names the next week while a window is still short. Such an event
+judged for findings. The next run names the next week while a window is still short. An ended week
+the feed lists no game in (a week after the regular season ends, a break) was not played: its slot
+is cancelled (`SlotStatusService.cancelUnplayedWeek`, CANCELLED is "not played: set from the feed"),
+so the window names the week before it next instead of this one forever. Only a slot no event plays
+and no contest covers is cancelled so; a covered slot's play is a root admin's call. Such an event
 offers nothing: no template covers it, and its slot's games are over, so the automatic release and
 the still-in-draft notice (both read slots still to start) never reach it. Its Games, and so their
 box scores, come from the event's own feed (slice 26.4d).

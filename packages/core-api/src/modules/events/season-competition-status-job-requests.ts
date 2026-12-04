@@ -58,6 +58,17 @@ export const refreshSeasonCompetitionStatusHandler: DomainEventHandler<typeof Do
   }, event.seasonCompetitionId)],
 };
 
+/** A Season slot cancelled as unplayed (26.4c) can move its competition, as any slot move can: the competition is refreshed. */
+export const refreshUnplayedSlotCompetitionHandler: DomainEventHandler<typeof DomainEventType.SEASON_SLOT_FOUND_UNPLAYED> = {
+  key: 'refresh-unplayed-slot-competition',
+  queues: [BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS],
+  jobs: (event, { queue }) => [competitionRefresh(queue, {
+    of: SeasonCompetitionRefreshOf.COMPETITION,
+    sportLeagueId: event.sportLeagueId,
+    seasonCompetitionId: event.seasonCompetitionId,
+  }, event.seasonCompetitionId)],
+};
+
 /**
  * A result written in an event can be its FINAL's, corrected after the competition completed: the
  * competitions whose FINAL slot the event plays are refreshed, so the champion follows the feed
