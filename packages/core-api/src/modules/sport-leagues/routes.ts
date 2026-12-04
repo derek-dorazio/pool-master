@@ -153,14 +153,14 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       summary: 'Update a sport league',
       description: 'The current Season is never set here: the daily recompute sets it (#2003). '
         + 'syncProviderLeagueId turns the league\'s event sync on with a provider league (ADR 0011, #1997), mapping the league to it when it is not yet, or off with null: '
-        + '404 PROVIDER_LEAGUE_NOT_FOUND for one that does not exist, 422 PROVIDER_SPORT_MISMATCH for one of another sport, 422 PROVIDER_NOT_FOUND while it or its provider is switched off or not running. '
+        + '404 PROVIDER_LEAGUE_NOT_FOUND for one that does not exist, 422 PROVIDER_SPORT_MISMATCH for one of another sport, 422 PROVIDER_NOT_FOUND while it or its provider is switched off or not running, 409 PROVIDER_SWITCH_NOT_READY when it switches a synced league to another provider league before the newest re-map of the league onto it has finished, or while the league has an open ERROR finding (#2032). '
         + 'autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league\'s autoReleaseDaysRange, or null for never (#1823). '
         + '422 PROFILE_FIRST_SOURCES_DIFFER when the league\'s tier and pricing profiles, as the update leaves them, start with different sources (#2160). '
         + '422 PLAYER_TIER_PROFILE_NOT_BY_RATING when playerPlatformTierProfileId names a profile whose first source is not RATING (#2030). Root admin only.',
       operationId: 'updateSportLeague',
       params: SPORT_LEAGUE_PARAMS,
       body: schemaRef('UpdateSportLeagueRequest'),
-      response: { 200: schemaRef('SportLeagueResponse'), ...errors(403, 404, 422) },
+      response: { 200: schemaRef('SportLeagueResponse'), ...errors(403, 404, 409, 422) },
     },
     handler: handler.updateSportLeague,
   });

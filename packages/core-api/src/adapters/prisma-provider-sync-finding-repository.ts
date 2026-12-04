@@ -13,7 +13,7 @@ import {
   type ProviderSyncFindingKind,
   type ProviderSyncFindingOpened,
   type ProviderSyncFindingRaise,
-  type ProviderSyncFindingSeverity,
+  ProviderSyncFindingSeverity,
   type ProviderSyncFindingStatusChange,
   type ProviderSyncFindingSubject,
   type ProviderSeasonPlace,
@@ -57,6 +57,27 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
       select: { providerValue: true },
     });
     return new Set(rows.flatMap((row) => (row.providerValue === null ? [] : [row.providerValue])));
+  }
+
+  async findOpenLeagueValues({ kind, sportLeagueId, providerId, providerValues }: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerId: string; providerValues: readonly string[] }): Promise<Set<string>> {
+    if (providerValues.length === 0) return new Set();
+    const rows = await this.prisma.providerSyncFinding.findMany({
+      where: { kind, sportLeagueId, providerId, providerValue: { in: [...providerValues] }, status: ProviderSyncFindingStatus.OPEN },
+      select: { providerValue: true },
+    });
+    return new Set(rows.flatMap((row) => (row.providerValue === null ? [] : [row.providerValue])));
+  }
+
+  async resolveOpenBelowError(filter: { sportLeagueId: string; providerId: string }, resolvedAt: Date): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: { sportLeagueId: filter.sportLeagueId, providerId: filter.providerId, status: ProviderSyncFindingStatus.OPEN, severity: { in: [ProviderSyncFindingSeverity.WARNING, ProviderSyncFindingSeverity.INFO] } },
+      data: { status: ProviderSyncFindingStatus.RESOLVED, statusChangedAt: resolvedAt, statusChangedByUserId: null },
+    });
+    return count;
+  }
+
+  async countOpen(filter: { sportLeagueId: string; severity: ProviderSyncFindingSeverity }): Promise<number> {
+    return this.prisma.providerSyncFinding.count({ where: { sportLeagueId: filter.sportLeagueId, severity: filter.severity, status: ProviderSyncFindingStatus.OPEN } });
   }
 
   async resolveOpen(filter: ProviderSyncFindingResolveFilter, resolvedAt: Date): Promise<number> {

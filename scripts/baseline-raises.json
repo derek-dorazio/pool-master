@@ -1,5 +1,5 @@
 {
-  "$comment": "The one sanctioned way to raise a rule-scanner baseline, for a PR that makes a scanner stricter: one entry per raised baseline entry, { file, key, now, reason }. rules:check:baseline-ratchet lets that exact count through, and the reviewer sees it in the diff. Delete the entry once the baseline is back at or below its base. See rules/react-ui-rules.md §5 Shared-Component and Helper Adoption Gate.",
+  "$comment": "The one sanctioned way to raise a rule-scanner baseline, for a PR that makes a scanner stricter: one entry per raised baseline entry, { file, key, now, reason }. rules:check:baseline-ratchet lets that exact count through, and the reviewer sees it in the diff. Delete the entry once the baseline is back at or below its base. See rules/react-ui-rules.md \u00a75 Shared-Component and Helper Adoption Gate.",
   "raises": [
     {
       "file": "scripts/retired-names.json",
@@ -2759,6 +2759,18 @@
       "key": "own:packages/shared/dto/game-box-score.dto.ts",
       "now": 1,
       "reason": "#2031: GameBoxScoreResponseSchema is exported for the test box score contract verification, as other files' response schemas are"
+    },
+    {
+      "file": "scripts/coverage-floors.json",
+      "key": "repositories:packages/core-api/src/adapters/prisma-provider-remap-repository.ts:lines",
+      "now": 18,
+      "reason": "New file (#2032): the integration suite can run only the one-vendor re-map path while Provider has one code; unit tests cover the rest (merged floor met). Back to the floor with #2517."
+    },
+    {
+      "file": "scripts/coverage-floors.json",
+      "key": "repositories:packages/core-api/src/adapters/prisma-provider-remap-repository.ts:branches",
+      "now": 61,
+      "reason": "New file (#2032): the integration suite can run only the one-vendor re-map path while Provider has one code; unit tests cover the rest (merged floor met). Back to the floor with #2517."
     }
   ]
 }

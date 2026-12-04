@@ -255,6 +255,11 @@ export const LeagueEventsSyncRequestSchema = z.object({
 }).describe('A root admin\'s Sync now on a sport league\'s events.');
 export type LeagueEventsSyncRequest = z.infer<typeof LeagueEventsSyncRequestSchema>;
 
+const ProviderRemapRequestSchema = z.object({
+  syncProviderLeagueId: z.uuid().describe('The provider league (ProviderLeagueDto) the sport league will switch its sync to: one it is mapped to, other than the one it syncs from now. 404 PROVIDER_LEAGUE_NOT_FOUND for one it is not mapped to.'),
+}).describe('A root admin\'s Run re-mapping on a sport league, before switching its provider (#2032).');
+export type ProviderRemapRequest = z.infer<typeof ProviderRemapRequestSchema>;
+
 export const ProviderSyncRunListQuerySchema = z.object({
   providerId: z.uuid().optional().describe('Only the runs of this Provider.'),
   sport: SportDtoSchema.optional().describe('Only the runs of this sport\'s sport leagues. A run with no sport league is in no sport.'),
@@ -295,3 +300,4 @@ registerSchema('ProviderSyncRunListQuery', ProviderSyncRunListQuerySchema);
 registerSchema('ProviderSyncRunListResponse', ProviderSyncRunListResponseSchema);
 registerSchema('ProviderManualSyncSubmissionResponse', ProviderManualSyncSubmissionResponseSchema);
 registerSchema('LeagueEventsSyncRequest', LeagueEventsSyncRequestSchema);
+registerSchema('ProviderRemapRequest', ProviderRemapRequestSchema);
