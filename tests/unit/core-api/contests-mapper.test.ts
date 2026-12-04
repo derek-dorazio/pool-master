@@ -297,7 +297,7 @@ describe('toContestLeaderboardResponse per-sport pick detail', () => {
   });
 
   it('lays out a composite total board as a field of the picked players although its football event is head to head, and a knockout board on the same event as matchups', () => {
-    const player = { sportEventParticipantId: 'sep-1', name: 'Quinn Barr', score: 31, detail: { scoringDefinition: 'COMPOSITE_TOTAL', gameCount: 1 }, asOf: null } as const;
+    const player = { sportEventParticipantId: 'sep-1', name: 'Quinn Barr', score: 31, detail: { scoringDefinition: 'COMPOSITE_TOTAL' as const, gameCount: 1, stats: [] }, asOf: null };
     const team = { sportEventParticipantId: 'sep-2', name: 'Eagles', score: 4, detail: { scoringFamily: ScoringFamily.HEAD_TO_HEAD, wins: 2, upsetBonusPoints: 0, isAlive: true }, asOf: null } as const;
 
     const clutch = board(Sport.FOOTBALL, player, null, 'COMPOSITE_TOTAL');
