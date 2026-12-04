@@ -10,8 +10,8 @@
  * This module owns those mechanics once. It deliberately owns the **mechanics only**, not
  * the guards: the two callers currently disagree about which guards apply, and reconciling
  * that changes behaviour, so it is a separate decision rather than something this
- * extraction settles silently. `assertNotLastRootAdmin` is exported so the callers that
- * lack it can adopt it.
+ * extraction settles silently. `requireRootAdminLeft` is the one last-root-admin rule every
+ * removing write calls.
  *
  * This lives in `modules/users/` rather than under `admin/` or `account/` because it
  * belongs to neither scope. A user is a user; who may act on one is a permission. Step 3.4
@@ -22,10 +22,10 @@
  * inside one transaction. Reads and single-entity writes DO go through `UserRepository`.
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
-import type { UserRepository } from '@poolmaster/shared/db';
-import { isActiveAccount, type User } from '@poolmaster/shared/domain';
+import type { User } from '@poolmaster/shared/domain';
 import { hashRefreshToken } from '../auth/refresh-token-hash';
-import { lockMemberRow } from '../../adapters';
+import { lockActiveRootAdmins, lockMemberRow } from '../../adapters';
+import { UserOperationError } from './user-errors';
 
 /** The subset of Prisma usable inside or outside a transaction. */
 type PrismaLike = PrismaClient | Prisma.TransactionClient;
@@ -120,27 +120,29 @@ export async function deleteUserCascade(tx: Prisma.TransactionClient, userId: st
 }
 
 /**
- * True when no OTHER active root admin would be left to administer the platform.
+ * Refuses a write that would leave the platform with no active root admin (#202, #2474), with
+ * 409 `ACCOUNT_LAST_ROOT_ADMIN` and the caller's `refusal` message.
  *
- * The guard keeps at least one active root admin, so administering the platform never depends
- * on someone first reactivating an account. Only active root admins count; the user under test is
- * subtracted when they are themselves active, so the question is the same for disabling or
- * demoting an active admin and for deleting an inactive one. It was
- * written inline three times in `admin/user-service.ts` — on disable, on demotion and on
- * delete — as `prisma.user.count({ where: { isRootAdmin: true } })`, and a fourth time here
- * for the self-service path, which re-read the user to get `isRootAdmin`.
- *
- * It takes the already-loaded user rather than an id because every caller has one: they all
- * had to read the user to get this far, and re-reading it was the only reason this needed a
- * `PrismaClient` at all.
+ * The one home of the rule. Every write that can take a root admin out of ACTIVE or out of the
+ * role (a status change, self-deactivation, demotion, account delete) calls it first inside its
+ * own transaction. It locks the active root admins' rows in id order before it counts them, so
+ * two root admins removing each other at the same moment take turns and the second is refused,
+ * instead of both passing and leaving none. Only active root admins count, and the user under
+ * test never counts for itself, so the question is the same for disabling or demoting an active
+ * admin and for deleting an inactive one. Granting the role (`setRootAdmin(true)`) only adds a
+ * root admin, so it needs neither the check nor the lock.
  */
-export async function isLastRootAdmin(
-  users: UserRepository,
-  user: Pick<User, 'isRootAdmin' | 'status'>,
-): Promise<boolean> {
+export async function requireRootAdminLeft(
+  tx: Prisma.TransactionClient,
+  user: Pick<User, 'id' | 'isRootAdmin'>,
+  refusal: string,
+): Promise<void> {
   if (user.isRootAdmin !== true) {
-    return false;
+    return;
   }
-  const otherActiveRootAdmins = (await users.countActiveRootAdmins()) - (isActiveAccount(user) ? 1 : 0);
-  return otherActiveRootAdmins < 1;
+  const activeRootAdminIds = await lockActiveRootAdmins(tx);
+  if (activeRootAdminIds.some((id) => id !== user.id)) {
+    return;
+  }
+  throw new UserOperationError(refusal, 'ACCOUNT_LAST_ROOT_ADMIN', 409);
 }

@@ -57,6 +57,12 @@
     },
     {
       "file": "eslint-rules/raw-sql-baseline.json",
+      "key": "packages/core-api/src/adapters/root-admin-lock.ts",
+      "now": 1,
+      "reason": "#2474: the active root admins' row locks the last-root-admin rule takes inside the write's transaction; Prisma has no row locks"
+    },
+    {
+      "file": "eslint-rules/raw-sql-baseline.json",
       "key": "packages/core-api/src/adapters/prisma-league-membership-repository.ts",
       "now": 1,
       "reason": "#2409: the league row lock the last-commissioner rule takes inside the write's transaction; Prisma has no row locks"
