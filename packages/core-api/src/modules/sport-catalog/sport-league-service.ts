@@ -23,6 +23,7 @@ import type {
   PlatformTierProfileRepository,
 } from '@poolmaster/shared/db';
 import {
+  FieldOrderBasis,
   type Participant,
   type ProviderCode,
   type ProviderLeagueSettings,
@@ -203,13 +204,14 @@ export class SportLeagueService {
    */
   async updateSportLeague(
     sportLeagueId: string,
-    updates: Pick<SportLeagueUpdate, 'name' | 'isActive' | 'syncProviderLeagueId' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId'>
+    updates: Pick<SportLeagueUpdate, 'name' | 'isActive' | 'syncProviderLeagueId' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>
   ): Promise<SportLeagueSummary> {
     const sportLeague = await this.requireSportLeague(sportLeagueId);
     await this.assertEventSyncFits(sportLeague, updates);
     await this.assertProfilesFit(sportLeagueId, updates);
     await this.assertScoringProfileExists(updates.platformScoringProfileId);
     await this.assertRatingProfileExists(updates.platformRatingProfileId);
+    await this.assertPlayerTierProfileFits(updates.playerPlatformTierProfileId);
     const updated = await this.deps.sportLeagues.update(sportLeagueId, {
       name: updates.name,
       isActive: updates.isActive,
@@ -219,6 +221,7 @@ export class SportLeagueService {
       platformPricingProfileId: updates.platformPricingProfileId,
       platformScoringProfileId: updates.platformScoringProfileId,
       platformRatingProfileId: updates.platformRatingProfileId,
+      playerPlatformTierProfileId: updates.playerPlatformTierProfileId,
     });
     if (updates.platformTierProfileId !== undefined && updates.platformTierProfileId !== sportLeague.platformTierProfileId) {
       this.deps.logger?.info({ sportLeagueId, platformTierProfileId: updates.platformTierProfileId }, 'Set sport league tier profile');
@@ -231,6 +234,9 @@ export class SportLeagueService {
     }
     if (updates.platformRatingProfileId !== undefined && updates.platformRatingProfileId !== sportLeague.platformRatingProfileId) {
       this.deps.logger?.info({ sportLeagueId, platformRatingProfileId: updates.platformRatingProfileId }, 'Set sport league rating profile');
+    }
+    if (updates.playerPlatformTierProfileId !== undefined && updates.playerPlatformTierProfileId !== sportLeague.playerPlatformTierProfileId) {
+      this.deps.logger?.info({ sportLeagueId, playerPlatformTierProfileId: updates.playerPlatformTierProfileId }, 'Set sport league player tier profile');
     }
     if (updates.syncProviderLeagueId !== undefined && updates.syncProviderLeagueId !== (sportLeague.selectedProviderMapping?.providerLeagueId ?? null)) {
       this.deps.logger?.info({ sportLeagueId, syncProviderLeagueId: updates.syncProviderLeagueId }, 'Set sport league event sync');
@@ -298,6 +304,23 @@ export class SportLeagueService {
     if (platformScoringProfileId === undefined || platformScoringProfileId === null) return;
     if (!(await this.deps.platformScoringProfiles.exists(platformScoringProfileId))) {
       throw new SportCatalogError(`Scoring profile ${platformScoringProfileId} was not found.`, 'PLATFORM_SCORING_PROFILE_NOT_FOUND', 404);
+    }
+  }
+  /**
+   * 404 PLATFORM_TIER_PROFILE_NOT_FOUND for a named player tier profile that does not exist; 422
+   * PLAYER_TIER_PROFILE_NOT_BY_RATING for one whose first source is not RATING, since a player set
+   * orders the players by their ratings (#2030). None (null or absent) is not looked up.
+   */
+  private async assertPlayerTierProfileFits(playerPlatformTierProfileId: string | null | undefined): Promise<void> {
+    if (playerPlatformTierProfileId === undefined || playerPlatformTierProfileId === null) return;
+    const profile = await this.deps.platformTierProfiles.findById(playerPlatformTierProfileId);
+    if (profile === null) {
+      throw new SportCatalogError(`Tier profile ${playerPlatformTierProfileId} was not found.`, 'PLATFORM_TIER_PROFILE_NOT_FOUND', 404);
+    }
+    const [firstSource] = profile.sources;
+    if (firstSource !== FieldOrderBasis.RATING) {
+      this.deps.logger?.warn({ playerPlatformTierProfileId, sources: profile.sources }, 'Refused a player tier profile that does not order by rating first');
+      throw new SportCatalogError(`Tier profile ${playerPlatformTierProfileId} does not order players by rating first.`, 'PLAYER_TIER_PROFILE_NOT_BY_RATING', 422);
     }
   }
   private async assertRatingProfileExists(platformRatingProfileId: string | null | undefined): Promise<void> {

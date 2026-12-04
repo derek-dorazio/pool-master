@@ -249,9 +249,9 @@ describe('EventLifecycleService release guard (#431)', () => {
     expect(start.release).toBeUndefined();
   });
 
-  it('writes each status change\'s jobs with the change itself: the release rebuilds the event\'s boards and catches it up with its slots, the start also takes its contests live', async () => {
+  it('writes each status change\'s jobs with the change itself: the release rebuilds the event\'s boards, catches it up with its slots and builds its league\'s due player sets, the start also takes its contests live', async () => {
     const store = new InMemorySportEvents();
-    store.addEvent({ id: 'sport-event-1', name: 'PGA Championship', startDate: new Date('2026-05-14T12:00:00.000Z'), status: SportEventStatus.DRAFT, sportLeagueSeasonId: 'season-2026' });
+    const event = store.addEvent({ id: 'sport-event-1', name: 'PGA Championship', startDate: new Date('2026-05-14T12:00:00.000Z'), status: SportEventStatus.DRAFT, sportLeagueSeasonId: 'season-2026' });
     const jobs = startedJobs();
     const service = lifecycleService(contestDeps(), store.sportEventRepo(), fakeLogger(), jobs);
 
@@ -261,6 +261,7 @@ describe('EventLifecycleService release guard (#431)', () => {
     expect(store.backgroundJobs.map((job) => [job.type, job.payload])).toEqual([
       [BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'EVENT', id: 'sport-event-1' }],
       [BackgroundJobType.REFRESH_EVENT_STATUS, { sportEventId: 'sport-event-1' }],
+      [BackgroundJobType.BUILD_PLAYER_TIER_SETS, { sportLeagueId: event.sportLeagueId, ratedAsOfSeasonSlotId: null }],
       [BackgroundJobType.ACTIVATE_EVENT_CONTESTS, { sportEventId: 'sport-event-1' }],
       [BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'EVENT', id: 'sport-event-1' }],
     ]);

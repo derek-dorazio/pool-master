@@ -114,7 +114,7 @@ import { ProviderRegistry, EventFeedSync, publishLiveScoreUpdate } from './modul
 import type { IngestionCallbacks, SportEventDetail } from './modules/ingestion/core';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import { IngestionPersistence } from './modules/ingestion/persistence/ingestion-persistence';
-import { createEventLifecycleService, createSportEventServices, eventFieldCache } from './modules/events/wiring';
+import { createEventLifecycleService, createPlayerTierSetService, createSportEventServices, eventFieldCache } from './modules/events/wiring';
 import { DomainEvents } from './modules/domain-events';
 import { EventLifecycleScheduler } from './modules/events/event-lifecycle-scheduler';
 import { SquaresAutoDrawScheduler } from './modules/selections/squares-auto-draw-scheduler';
@@ -548,6 +548,8 @@ export function buildApp(options: BuildAppOptions = {}) {
     findings: syncFindings,
     logger: app.log,
   });
+  // A league's player tier sets, built as each slot falls due (#2030).
+  const playerTierSets = createPlayerTierSetService(prisma, app.log);
   // The box scores a league's rating windows are missing (#2029), queued by a rating run that finds them.
   const ratingBoxScoreBackfill = new RatingBoxScoreBackfill({
     sportLeagues: new PrismaSportLeagueRepository(prisma),
@@ -604,6 +606,10 @@ export function buildApp(options: BuildAppOptions = {}) {
         return { changedCount: result.ratingsChanged, result: { ...result } };
       },
       BACKFILL_RATING_BOX_SCORES: (payload, context) => ratingBoxScoreBackfill.run(payload, context),
+      BUILD_PLAYER_TIER_SETS: async (payload) => {
+        const built = await playerTierSets.buildDue(payload.sportLeagueId, payload.ratedAsOfSeasonSlotId);
+        return { changedCount: built.sportEventSlotIds.length, result: { ...built } };
+      },
     },
     pollMs: readBackgroundJobPollMs(process.env),
     logger: app.log,

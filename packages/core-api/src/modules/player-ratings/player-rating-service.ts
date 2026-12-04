@@ -107,6 +107,7 @@ export class PlayerRatingService {
       sportLeagueId,
       unscoredGames: [...unscoredByEvent].map(([sportEventId, gameIds]) => ({ sportEventId, sportEventRoundMatchGameIds: [...gameIds] })),
       missingHistoryProviderCode: missingTeams.size === 0 ? null : league.providerCode,
+      asOfSeasonSlotId,
     });
     await this.deps.ratings.writeRatings({ writes, ratingAsOfSeasonSlotId: asOfSeasonSlotId, ratedAt: this.now(), jobs: followUps.jobs });
     followUps.queued();

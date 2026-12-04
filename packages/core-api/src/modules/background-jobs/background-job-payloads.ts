@@ -32,6 +32,7 @@ import { SyncEventBoxScoresJobPayloadSchema } from '../ingestion/stats/event-box
 import { ScoreGamePlayersJobPayloadSchema } from '../player-scores/score-game-players-job';
 import { RateLeaguePlayersJobPayloadSchema } from '../player-ratings/rate-league-players-job';
 import { BackfillRatingBoxScoresJobPayloadSchema } from '../player-ratings/rating-box-score-backfill-job';
+import { BuildPlayerTierSetsJobPayloadSchema } from '../events/player-tier-sets-job';
 import { CloseLeagueChampionshipYearJobPayloadSchema, CloseSeasonChampionshipYearsJobPayloadSchema } from '../championship/year-close-job-requests';
 import { CrownDueCupsJobPayloadSchema, CrownDueCupsOf, FlagCrownedCupCorrectionJobPayloadSchema } from '../cups/cup-crowning-job-requests';
 
@@ -70,6 +71,7 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.SYNC_EVENT_BOX_SCORES]: SyncEventBoxScoresJobPayloadSchema,
   [BackgroundJobType.RATE_LEAGUE_PLAYERS]: RateLeaguePlayersJobPayloadSchema,
   [BackgroundJobType.BACKFILL_RATING_BOX_SCORES]: BackfillRatingBoxScoresJobPayloadSchema,
+  [BackgroundJobType.BUILD_PLAYER_TIER_SETS]: BuildPlayerTierSetsJobPayloadSchema,
   [BackgroundJobType.CROWN_DUE_CUPS]: CrownDueCupsJobPayloadSchema,
   [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION]: FlagCrownedCupCorrectionJobPayloadSchema,
 } as const satisfies Record<BackgroundJobType, z.ZodType>;
@@ -124,6 +126,7 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.RATE_LEAGUE_PLAYERS]: ({ sportLeagueId }) => ({ sportLeagueId }),
   // Its Provider is named by whoever queues it: the rating run's league, or the backfill's own next run.
   [BackgroundJobType.BACKFILL_RATING_BOX_SCORES]: ({ sportLeagueId }) => ({ sportLeagueId }),
+  [BackgroundJobType.BUILD_PLAYER_TIER_SETS]: ({ sportLeagueId }) => ({ sportLeagueId }),
   // A contest's cups are one league's; a slot's reach every league with a cup on its Season.
   [BackgroundJobType.CROWN_DUE_CUPS]: (payload) => (payload.of === CrownDueCupsOf.SEASON_SLOT ? { sportLeagueId: payload.sportLeagueId } : {}),
   [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION]: () => ({}),

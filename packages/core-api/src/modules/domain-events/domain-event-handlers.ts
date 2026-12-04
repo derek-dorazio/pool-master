@@ -49,6 +49,7 @@ import { closeCrownedCupYearHandler, closeLeagueChampionshipYearHandler, closeSe
 import { crownContestCupsHandler, crownSlotCupsHandler, flagCrownedCupCorrectionHandler } from '../cups/cup-crowning-job-requests';
 import { scoreChangedGamePlayersHandler, scoreUnscoredRatingGamesHandler } from '../player-scores/score-game-players-job';
 import { backfillRatingBoxScoresHandler } from '../player-ratings/rating-box-score-backfill-job';
+import { buildPlayerTierSetsOnRatingsHandler, buildPlayerTierSetsOnReleaseHandler } from '../events/player-tier-sets-job';
 import { DomainEventType } from './domain-event';
 import type { DomainEventHandlerMap } from './domain-event-handler';
 
@@ -58,6 +59,8 @@ export const DOMAIN_EVENT_HANDLERS = {
     tellLeaguesEventCancelledHandler,
     rebuildEventLeaderboardsHandler,
     releasedEventStatusHandler,
+    // A released event's first slot gets its player tier set (#2030).
+    buildPlayerTierSetsOnReleaseHandler,
   ],
   [DomainEventType.SPORT_EVENT_RESCHEDULED]: [tellLeaguesEventRescheduledHandler, reopenRescheduledEventContestsHandler],
   [DomainEventType.SPORT_EVENT_RESULTS_CHANGED]: [rebuildChangedResultsLeaderboardsHandler],
@@ -101,8 +104,9 @@ export const DOMAIN_EVENT_HANDLERS = {
   // Scores of a completed slot's Games, and a player field built, rate the league's players again (#2028).
   [DomainEventType.GAME_PLAYER_SCORES_WRITTEN]: [rateLeagueOnScoresWrittenHandler],
   [DomainEventType.PLAYER_FIELD_ROWS_WRITTEN]: [rateLeagueOnPlayerFieldRowsHandler],
-  // A rating run that found Games unscored under the league's composite has them scored (#2028).
-  [DomainEventType.PLAYER_RATINGS_WRITTEN]: [scoreUnscoredRatingGamesHandler, backfillRatingBoxScoresHandler],
+  // A rating run that found Games unscored under the league's composite has them scored (#2028),
+  // and the slot after the one rated gets its player tier set (#2030).
+  [DomainEventType.PLAYER_RATINGS_WRITTEN]: [scoreUnscoredRatingGamesHandler, backfillRatingBoxScoresHandler, buildPlayerTierSetsOnRatingsHandler],
   // Each contest a root admin's Re-settle settles again (18.B) rebuilds its boards and tells its
   // league's commissioners; a crowned cup that counts it stays as crowned and raises a finding (#2036).
   [DomainEventType.CONTEST_RESULTS_CORRECTED]: [rebuildCorrectedContestLeaderboardsHandler, tellCommissionersResultsCorrectedHandler, flagCrownedCupCorrectionHandler],

@@ -28,6 +28,7 @@ import {
   CONTEST_BUDGET_SALARY_CAP_MISMATCH,
   CONTEST_DRAW_FIELD_OUT_OF_RANGE,
   CONTEST_BRACKET_SINGLE_EVENT,
+  CONTEST_CLUTCH_CARD_SINGLE_EVENT,
   CONTEST_DRAW_SINGLE_EVENT,
   CONTEST_EVENTS_LEAGUE_MISMATCH,
   CONTEST_EVENTS_LOCKED,
@@ -286,6 +287,10 @@ const ONE_EVENT_REFUSALS: Readonly<Record<OneEventContestType, { message: string
   [ContestType.SQUARES]: {
     message: 'A squares contest covers one event: it is played on one of its games.',
     code: CONTEST_SQUARES_SINGLE_EVENT,
+  },
+  [ContestType.CLUTCH_CARD]: {
+    message: 'A Clutch Card covers one event: its stars are the players of one playoff.',
+    code: CONTEST_CLUTCH_CARD_SINGLE_EVENT,
   },
 };
 
