@@ -1,14 +1,12 @@
 /**
  * Finish position's leaderboard (racing, #622): one Finish column after the total, showing each
  * runner's place ("T2" for a dead heat) or how its race ended, and the points from the contest's
- * points table as the total. Every number renders through the contest's participant scoring
- * definition (`formatParticipantScore`). Until the race is official no runner has
- * points, and a footnote says the places shown are provisional.
+ * points table as the total, shown as the API's text for them. Until the race is official no
+ * runner has points, and a footnote says the places shown are provisional.
  */
 
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import {
-  formatParticipantScore,
   GameSideStatus,
   type SportDefinition,
   sportVocabulary,
@@ -51,9 +49,8 @@ export const finishPositionUi: ScoringFamilyUi = {
         }
         : null,
       pickDetail(entryId, pick, participant) {
-        const points = pick.race?.points ?? null;
         return {
-          total: points === null ? null : formatParticipantScore(response.scoringDefinitionId, points),
+          total: pick.race?.pointsText ?? null,
           detailCells: [
             {
               key: 'finish',

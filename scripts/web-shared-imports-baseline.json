@@ -61,7 +61,6 @@
   "hasSportEventStarted": 1,
   "isUrlSegment": 2,
   "OFFERABLE_SPORT_EVENT_STATUSES": 1,
-  "PARTICIPANT_SCORING_DEFINITIONS": 2,
   "SQUARES_GRID_SIZE": 1,
   "SUPPORTED_SPORTS": 1,
   "toCents": 1

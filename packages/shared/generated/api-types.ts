@@ -15079,6 +15079,8 @@ export interface components {
             golf: {
                 strokes: number;
                 scoreToPar: number;
+                /** @description The round as golf's to-par scoring shows it: its strokes once the participant has finished it, else its to-par ("E", "+2"), while still being played or when it ended short (a withdrawal or a missed cut). */
+                scoreText: string;
             } | null;
         };
         /** @description A participant on an event's field, with everything the event records about them. */
@@ -15240,6 +15242,8 @@ export interface components {
                 golf: {
                     strokes: number;
                     scoreToPar: number;
+                    /** @description The round as golf's to-par scoring shows it: its strokes once the participant has finished it, else its to-par ("E", "+2"), while still being played or when it ended short (a withdrawal or a missed cut). */
+                    scoreText: string;
                 } | null;
             }[];
             /** @description Present once a race result is entered for a finish-position event (a horse race); null otherwise. */
@@ -15430,6 +15434,8 @@ export interface components {
                     golf: {
                         strokes: number;
                         scoreToPar: number;
+                        /** @description The round as golf's to-par scoring shows it: its strokes once the participant has finished it, else its to-par ("E", "+2"), while still being played or when it ended short (a withdrawal or a missed cut). */
+                        scoreText: string;
                     } | null;
                 }[];
                 /** @description Present once a race result is entered for a finish-position event (a horse race); null otherwise. */
@@ -15654,6 +15660,8 @@ export interface components {
                     golf: {
                         strokes: number;
                         scoreToPar: number;
+                        /** @description The round as golf's to-par scoring shows it: its strokes once the participant has finished it, else its to-par ("E", "+2"), while still being played or when it ended short (a withdrawal or a missed cut). */
+                        scoreText: string;
                     } | null;
                 }[];
                 /** @description Present once a race result is entered for a finish-position event (a horse race); null otherwise. */
@@ -19277,6 +19285,8 @@ export interface components {
             sportEventId: string;
             /** @description The entry's score in the event: the sum of its counting picks' contest scores there, or, for an event it missed, a missed lineup's score (golf: 80 strokes a round for each counted pick). Null until a pick is scored. */
             totalScore: number | null;
+            /** @description totalScore as the leaderboard's scoring definition shows it ("+3" to par, "25" points). Null until a pick is scored. */
+            totalScoreText: string | null;
             /** @description The entry's rank in the event, 1 best; null while unscored. Once the event is settled, an entry that missed it ranks too, scored as a missed lineup (#714). */
             position: number | null;
             /** @description Position as shown, "T" prefixed for a tie. */
@@ -19549,6 +19559,8 @@ export interface components {
         ScoredContestEntryPickGolfDto: {
             /** @description The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored. */
             scoreToPar: number | null;
+            /** @description scoreToPar as golf's to-par scoring shows it ("E", "+3", "-2"), so a client shows it as given. Null while unscored. */
+            scoreToParText: string | null;
             /** @description Rounds scored as the leaderboard's unplayedRoundToPar because the golfer did not play them: cut, withdrawn, removed from the field, or no score once the field moved past the round. Empty when none. */
             unplayedRoundNumbers: number[];
         };
@@ -19573,6 +19585,8 @@ export interface components {
             golf: {
                 /** @description The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored. */
                 scoreToPar: number | null;
+                /** @description scoreToPar as golf's to-par scoring shows it ("E", "+3", "-2"), so a client shows it as given. Null while unscored. */
+                scoreToParText: string | null;
                 /** @description Rounds scored as the leaderboard's unplayedRoundToPar because the golfer did not play them: cut, withdrawn, removed from the field, or no score once the field moved past the round. Empty when none. */
                 unplayedRoundNumbers: number[];
             } | null;
@@ -19580,11 +19594,15 @@ export interface components {
             race: {
                 /** @description The runner's points in this contest: the contest's points table at its finishing place (0 beyond the table), or its "did not finish" points when it did not finish, was disqualified, did not start or was scratched. Null until the race result is official. */
                 points: number | null;
+                /** @description points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null. */
+                pointsText: string | null;
             } | null;
             /** @description Present for a head-to-head contest (a basketball bracket); null otherwise. */
             knockout: {
                 /** @description The team's points in this contest: each round it won a match in scores that round's value, plus the upset bonus when the contest has one on. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus. Null until the bracket has a result. */
                 points: number | null;
+                /** @description points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null. */
+                pointsText: string | null;
                 /** @description Matches the team has won, each bye whose skipped round is decided counted as a win. */
                 wins: number;
                 /** @description The part of the points that is upset bonus; 0 when the bonus is off. */
@@ -19596,6 +19614,8 @@ export interface components {
             composite: {
                 /** @description The player's points in this contest: their composite scores under the contest's scoring profile, summed over the covered Games their team has played. Null until a covered Game scores them. */
                 points: number | null;
+                /** @description points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null. */
+                pointsText: string | null;
                 /** @description How many of the covered Games have scored them so far. */
                 gameCount: number;
                 /** @description The player's stat line over the covered Games played so far: each stat the contest's scoring profile counts, from the stored box scores the points come from, in the profile's order. A stat the profile does not count is left out. Empty until a covered Game is played. */
@@ -19636,12 +19656,16 @@ export interface components {
             scoredPickCount: number;
             /** @description The entry's contest total, in the unit of the response's scoring definition (a golf to-par total, a race's points): the sum of its scores in the events it submitted (#713). In a one-event contest, that event's score. Null until a pick is scored. */
             totalScore: number | null;
+            /** @description totalScore as the leaderboard's scoring definition shows it ("+3" to par, "25" points). Null until a pick is scored. */
+            totalScoreText: string | null;
             /** @description The entry's score and place in each event it submitted whose picks are revealed, in the contest's event order. */
             events: {
                 /** @description The event. */
                 sportEventId: string;
                 /** @description The entry's score in the event: the sum of its counting picks' contest scores there, or, for an event it missed, a missed lineup's score (golf: 80 strokes a round for each counted pick). Null until a pick is scored. */
                 totalScore: number | null;
+                /** @description totalScore as the leaderboard's scoring definition shows it ("+3" to par, "25" points). Null until a pick is scored. */
+                totalScoreText: string | null;
                 /** @description The entry's rank in the event, 1 best; null while unscored. Once the event is settled, an entry that missed it ranks too, scored as a missed lineup (#714). */
                 position: number | null;
                 /** @description Position as shown, "T" prefixed for a tie. */
@@ -19668,6 +19692,8 @@ export interface components {
                 golf: {
                     /** @description The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored. */
                     scoreToPar: number | null;
+                    /** @description scoreToPar as golf's to-par scoring shows it ("E", "+3", "-2"), so a client shows it as given. Null while unscored. */
+                    scoreToParText: string | null;
                     /** @description Rounds scored as the leaderboard's unplayedRoundToPar because the golfer did not play them: cut, withdrawn, removed from the field, or no score once the field moved past the round. Empty when none. */
                     unplayedRoundNumbers: number[];
                 } | null;
@@ -19675,11 +19701,15 @@ export interface components {
                 race: {
                     /** @description The runner's points in this contest: the contest's points table at its finishing place (0 beyond the table), or its "did not finish" points when it did not finish, was disqualified, did not start or was scratched. Null until the race result is official. */
                     points: number | null;
+                    /** @description points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null. */
+                    pointsText: string | null;
                 } | null;
                 /** @description Present for a head-to-head contest (a basketball bracket); null otherwise. */
                 knockout: {
                     /** @description The team's points in this contest: each round it won a match in scores that round's value, plus the upset bonus when the contest has one on. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus. Null until the bracket has a result. */
                     points: number | null;
+                    /** @description points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null. */
+                    pointsText: string | null;
                     /** @description Matches the team has won, each bye whose skipped round is decided counted as a win. */
                     wins: number;
                     /** @description The part of the points that is upset bonus; 0 when the bonus is off. */
@@ -19691,6 +19721,8 @@ export interface components {
                 composite: {
                     /** @description The player's points in this contest: their composite scores under the contest's scoring profile, summed over the covered Games their team has played. Null until a covered Game scores them. */
                     points: number | null;
+                    /** @description points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null. */
+                    pointsText: string | null;
                     /** @description How many of the covered Games have scored them so far. */
                     gameCount: number;
                     /** @description The player's stat line over the covered Games played so far: each stat the contest's scoring profile counts, from the stored box scores the points come from, in the profile's order. A stat the profile does not count is left out. Empty until a covered Game is played. */
@@ -19747,10 +19779,12 @@ export interface components {
              */
             boardLayout: "FIELD" | "MATCHUPS";
             /**
-             * @description The participant scoring definition this leaderboard was ranked by. Positions are already ranked and direction-free; the id keys the client's own PARTICIPANT_SCORING_DEFINITIONS to render scores and rounds.
+             * @description The participant scoring definition this leaderboard was ranked by. Positions are already ranked and direction-free, and every score comes with its text as this definition shows it.
              * @enum {string}
              */
             scoringDefinitionId: "STROKES_TO_PAR_TOTAL" | "FINISH_POSITION_POINTS" | "KNOCKOUT_ROUND_POINTS" | "COMPOSITE_TOTAL";
+            /** @description A score of 0 as the scoring definition shows it ("E" to par, "0" points): what a live board shows for every entry while none has a score yet. */
+            levelScoreText: string;
             /** @description How an entry's picks combine into its total. */
             countingRule: {
                 /**
@@ -19767,6 +19801,8 @@ export interface components {
             upsetBonus: boolean;
             /** @description What each round a golfer did not play adds to their contest score, in strokes over par: the contest's setting, so a client states it in its footnote and shows an unplayed round as this to-par. Null for a contest not scored by golf's to-par total. */
             unplayedRoundToPar: number | null;
+            /** @description unplayedRoundToPar as golf's to-par scoring shows it ("+8"). Null when unplayedRoundToPar is. */
+            unplayedRoundToParText: string | null;
             /** @description The round the shown event's field is on, for the leaderboard header. Null before a single round is scored, and for an event scored by match or by finish, which has no rounds. */
             currentRound: {
                 /** @description The round the shown event's field is on: the highest round any participant is still playing, else the highest any has finished. */
@@ -19933,6 +19969,8 @@ export interface components {
                     golf: {
                         strokes: number;
                         scoreToPar: number;
+                        /** @description The round as golf's to-par scoring shows it: its strokes once the participant has finished it, else its to-par ("E", "+2"), while still being played or when it ended short (a withdrawal or a missed cut). */
+                        scoreText: string;
                     } | null;
                 }[];
                 /** @description Present once a race result is entered for a finish-position event (a horse race); null otherwise. */
@@ -19986,12 +20024,16 @@ export interface components {
                 scoredPickCount: number;
                 /** @description The entry's contest total, in the unit of the response's scoring definition (a golf to-par total, a race's points): the sum of its scores in the events it submitted (#713). In a one-event contest, that event's score. Null until a pick is scored. */
                 totalScore: number | null;
+                /** @description totalScore as the leaderboard's scoring definition shows it ("+3" to par, "25" points). Null until a pick is scored. */
+                totalScoreText: string | null;
                 /** @description The entry's score and place in each event it submitted whose picks are revealed, in the contest's event order. */
                 events: {
                     /** @description The event. */
                     sportEventId: string;
                     /** @description The entry's score in the event: the sum of its counting picks' contest scores there, or, for an event it missed, a missed lineup's score (golf: 80 strokes a round for each counted pick). Null until a pick is scored. */
                     totalScore: number | null;
+                    /** @description totalScore as the leaderboard's scoring definition shows it ("+3" to par, "25" points). Null until a pick is scored. */
+                    totalScoreText: string | null;
                     /** @description The entry's rank in the event, 1 best; null while unscored. Once the event is settled, an entry that missed it ranks too, scored as a missed lineup (#714). */
                     position: number | null;
                     /** @description Position as shown, "T" prefixed for a tie. */
@@ -20018,6 +20060,8 @@ export interface components {
                     golf: {
                         /** @description The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored. */
                         scoreToPar: number | null;
+                        /** @description scoreToPar as golf's to-par scoring shows it ("E", "+3", "-2"), so a client shows it as given. Null while unscored. */
+                        scoreToParText: string | null;
                         /** @description Rounds scored as the leaderboard's unplayedRoundToPar because the golfer did not play them: cut, withdrawn, removed from the field, or no score once the field moved past the round. Empty when none. */
                         unplayedRoundNumbers: number[];
                     } | null;
@@ -20025,11 +20069,15 @@ export interface components {
                     race: {
                         /** @description The runner's points in this contest: the contest's points table at its finishing place (0 beyond the table), or its "did not finish" points when it did not finish, was disqualified, did not start or was scratched. Null until the race result is official. */
                         points: number | null;
+                        /** @description points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null. */
+                        pointsText: string | null;
                     } | null;
                     /** @description Present for a head-to-head contest (a basketball bracket); null otherwise. */
                     knockout: {
                         /** @description The team's points in this contest: each round it won a match in scores that round's value, plus the upset bonus when the contest has one on. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus. Null until the bracket has a result. */
                         points: number | null;
+                        /** @description points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null. */
+                        pointsText: string | null;
                         /** @description Matches the team has won, each bye whose skipped round is decided counted as a win. */
                         wins: number;
                         /** @description The part of the points that is upset bonus; 0 when the bonus is off. */
@@ -20041,6 +20089,8 @@ export interface components {
                     composite: {
                         /** @description The player's points in this contest: their composite scores under the contest's scoring profile, summed over the covered Games their team has played. Null until a covered Game scores them. */
                         points: number | null;
+                        /** @description points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null. */
+                        pointsText: string | null;
                         /** @description How many of the covered Games have scored them so far. */
                         gameCount: number;
                         /** @description The player's stat line over the covered Games played so far: each stat the contest's scoring profile counts, from the stored box scores the points come from, in the profile's order. A stat the profile does not count is left out. Empty until a covered Game is played. */

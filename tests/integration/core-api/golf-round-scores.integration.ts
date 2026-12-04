@@ -223,7 +223,7 @@ describe('Golf round scores — admin correction surface', () => {
         status: 'FINISHED',
         periodsCompleted: 18,
         completedAt: '2026-05-07T22:15:00.000Z',
-        golf: { strokes: 73, scoreToPar: 1 },
+        golf: { strokes: 73, scoreToPar: 1, scoreText: '73' },
       }),
     ]);
     expect(participant.standing).toMatchObject({ position: 2, golf: { eventStrokes: 73, eventScoreToPar: 1 } });
