@@ -677,6 +677,7 @@ describe('Contract verification (web)', () => {
     expect(listParsed.data?.contests.find((contest) => contest.id === contestId)?.sportEvents).toEqual([{
       sportEventId: sportEvent.id,
       name: sportEvent.name,
+      weekName: null,
       startDate: sportEvent.startDate.toISOString(),
       // The contest carries each event's end, so its schedule reads no event (#1198).
       endDate: sportEvent.endDate?.toISOString(),
