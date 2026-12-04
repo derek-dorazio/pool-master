@@ -120,6 +120,19 @@ describe('event pages cost the same statements for 2 offers as for 20', () => {
     });
   });
 
+  it('GET one event page at its full address, with its sport league: the same statements for 2 offers as for 20', async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/event-pages/{sportUrlSegment}/{sportLeagueUrlSegment}/{urlSegment}',
+      seed: async (offers) => {
+        const page = await seedPage(offers, 1000);
+        const { urlSegment: leagueSegment } = await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: page.sportLeagueId } });
+        return { page, leagueSegment, viewer: await createTestUser() };
+      },
+      call: ({ page, leagueSegment, viewer }) => get(`/api/v1/event-pages/football/${leagueSegment}/${page.urlSegment}`, viewer),
+      rowsShown: (response) => okBody(response, EventPageResponseSchema).eventPage.offers.length,
+    });
+  });
+
   it('GET one event page: the same statements for 2 offers as for 20 (#1316)', async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/event-pages/{sportUrlSegment}/{urlSegment}',

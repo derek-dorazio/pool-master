@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type ReactElement } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { EventPageOfferState, isUrlSegment } from '@poolmaster/shared/domain';
 import type { EventPageDto, EventPageOfferDto } from '@/lib/api';
@@ -162,11 +162,9 @@ export function EventPage() {
   if (isNotFound) {
     return <MovedPage />;
   }
-  if (pageQuery.isLoading) {
-    return <LoadingState body="Loading the event..." />;
-  }
-  if (pageQuery.isError || !pageQuery.data) {
-    return <ErrorState body="We couldn't load this event." onRetry={() => void pageQuery.refetch()} testId="event-page-error" />;
+  const pending = unansweredPageRead(pageQuery);
+  if (pending !== null || !pageQuery.data) {
+    return pending;
   }
   const page = pageQuery.data;
   if (!page.isActive) {
@@ -188,11 +186,20 @@ export function EventPageAtSportAddress() {
   if (!isAddress || hasErrorCode(pageQuery.error, 'EVENT_PAGE_NOT_FOUND')) {
     return <MovedPage />;
   }
-  if (pageQuery.isLoading) {
-    return <LoadingState body="Loading the event..." />;
-  }
-  if (pageQuery.isError || !pageQuery.data) {
-    return <ErrorState body="We couldn't load this event." onRetry={() => void pageQuery.refetch()} testId="event-page-error" />;
+  const pending = unansweredPageRead(pageQuery);
+  if (pending !== null || !pageQuery.data) {
+    return pending;
   }
   return <Navigate replace to={pageQuery.data.path} />;
+}
+
+/** The loading line or the error while a page read has no answer yet; null once it has one. */
+function unansweredPageRead(query: { isLoading: boolean; isError: boolean; data?: unknown; refetch: () => unknown }): ReactElement | null {
+  if (query.isLoading) {
+    return <LoadingState body="Loading the event..." />;
+  }
+  if (query.isError || !query.data) {
+    return <ErrorState body="We couldn't load this event." onRetry={() => void query.refetch()} testId="event-page-error" />;
+  }
+  return null;
 }
