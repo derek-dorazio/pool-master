@@ -54,10 +54,11 @@ const self = { userId: 'user-1', isRootAdmin: false };
 const rootAdmin = { userId: 'admin-1', isRootAdmin: true };
 const stranger = { userId: 'other-1', isRootAdmin: false };
 
-function createPrismaMock(passwordHash: string | null = null) {
+function createPrismaMock(passwordHash: string | null = null, activeRootAdminIds: readonly string[] = []) {
   const tx = {
-    // The member's row lock (#1264), taken before a status write and a session revoke.
-    $queryRaw: jest.fn().mockResolvedValue([]),
+    // The row locks: the active root admins' (#2474), answered with their ids as the Prisma lock
+    // query answers, and the member's (#1264), taken before a status write and a session revoke.
+    $queryRaw: jest.fn().mockResolvedValue(activeRootAdminIds.map((id) => ({ id }))),
     user: { update: jest.fn().mockResolvedValue(undefined) },
     refreshToken: { updateMany: jest.fn().mockResolvedValue({ count: 2 }) },
     passwordResetToken: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
@@ -76,7 +77,8 @@ function createPrismaMock(passwordHash: string | null = null) {
   return { prisma, tx };
 }
 
-function serviceFor(user: User | null, extra: Parameters<typeof fakeUserRepo>[0] = {}) {
+/** `activeRootAdminIds` are the active root admins the transaction's root-admin lock answers. */
+function serviceFor(user: User | null, extra: Parameters<typeof fakeUserRepo>[0] = {}, activeRootAdminIds: readonly string[] = []) {
   const users = fakeUserRepo({
     findById: jest.fn().mockResolvedValue(user),
     update: jest.fn().mockImplementation(async (id: string, updates: Record<string, unknown>) => ({
@@ -86,7 +88,7 @@ function serviceFor(user: User | null, extra: Parameters<typeof fakeUserRepo>[0]
     })),
     ...extra,
   });
-  const { prisma, tx } = createPrismaMock();
+  const { prisma, tx } = createPrismaMock(null, activeRootAdminIds);
   const emailChanged = quietEmailChanged();
   return { users, prisma, tx, emailChanged, service: new UserService(users, asPrismaClient(prisma), quietNotifier(), emailChanged) };
 }
@@ -338,7 +340,7 @@ describe('writes that must land together go through one transaction', () => {
     ['password reset', (service: UserService) => service.resetPassword(rootAdmin, 'user-1'), buildUser()],
     ['root-admin demotion', (service: UserService) => service.setRootAdmin(rootAdmin, 'user-1', false), buildUser({ isRootAdmin: true })],
   ] as const)('writes the %s change and the session revoke in the same transaction', async (_name, operation, user) => {
-    const { prisma, tx, service } = serviceFor(user, { countActiveRootAdmins: jest.fn().mockResolvedValue(2) });
+    const { prisma, tx, service } = serviceFor(user, {}, [user.id, 'admin-2']);
 
     await operation(service);
 
@@ -360,7 +362,8 @@ describe('leaving and coming back — the member\'s own account only', () => {
   it('refuses the last remaining root admin leaving the site with 409 ACCOUNT_LAST_ROOT_ADMIN', async () => {
     const { service } = serviceFor(
       buildUser({ id: 'admin-1', isRootAdmin: true }),
-      { countActiveRootAdmins: jest.fn().mockResolvedValue(1) },
+      {},
+      ['admin-1'],
     );
 
     await expect(service.disableUser(rootAdmin, 'admin-1'))
@@ -427,7 +430,8 @@ describe('setting a status — root admin only', () => {
   it('refuses suspending the last remaining active root admin with 409 ACCOUNT_LAST_ROOT_ADMIN', async () => {
     const { service, tx } = serviceFor(
       buildUser({ isRootAdmin: true }),
-      { countActiveRootAdmins: jest.fn().mockResolvedValue(1) },
+      {},
+      ['user-1'],
     );
 
     await expect(service.setStatus(rootAdmin, 'user-1', 'SUSPENDED')).rejects.toMatchObject({ code: 'ACCOUNT_LAST_ROOT_ADMIN', statusCode: 409 });
@@ -483,7 +487,8 @@ describe('permanent delete — one operation, either caller', () => {
     // root-admin set.
     const { service } = serviceFor(
       buildUser({ status: 'INACTIVE', isRootAdmin: true }),
-      { countActiveRootAdmins: jest.fn().mockResolvedValue(0) },
+      {},
+      [],
     );
 
     await expect(service.deleteUser(rootAdmin, 'user-1', 'user@example.com'))
@@ -497,7 +502,8 @@ describe('the root-admin role', () => {
     // administrator, and that is the count; with two, one stepping down is legitimate.
     const { service } = serviceFor(
       buildUser({ id: 'admin-1', isRootAdmin: true }),
-      { countActiveRootAdmins: jest.fn().mockResolvedValue(2) },
+      {},
+      ['admin-1', 'admin-2'],
     );
 
     await expect(service.setRootAdmin(rootAdmin, 'admin-1', false)).resolves.toBeUndefined();
@@ -506,19 +512,21 @@ describe('the root-admin role', () => {
   it('refuses to remove the last remaining root admin', async () => {
     const { service } = serviceFor(
       buildUser({ isRootAdmin: true }),
-      { countActiveRootAdmins: jest.fn().mockResolvedValue(1) },
+      {},
+      ['user-1'],
     );
 
     await expect(service.setRootAdmin(rootAdmin, 'user-1', false))
       .rejects.toMatchObject({ code: 'ACCOUNT_LAST_ROOT_ADMIN', statusCode: 409 });
   });
 
-  it('treats an unchanged role as a no-op that never counts the root admins', async () => {
-    const { users, service } = serviceFor(buildUser({ isRootAdmin: true }));
+  it('treats an unchanged role as a no-op that never locks or counts the root admins', async () => {
+    const { prisma, tx, service } = serviceFor(buildUser({ isRootAdmin: true }));
 
     await expect(service.setRootAdmin(rootAdmin, 'user-1', true)).resolves.toBeUndefined();
 
-    expect(users.countActiveRootAdmins).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(tx.$queryRaw).not.toHaveBeenCalled();
   });
 
   it('is root-admin only', async () => {

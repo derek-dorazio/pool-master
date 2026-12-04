@@ -677,14 +677,15 @@ export class PrismaSportEventRepository implements SportEventRepository {
     }));
   }
 
-  async countTiers(sportEventSlotIds: readonly string[]): Promise<Map<string, number>> {
-    if (sportEventSlotIds.length === 0) return new Map();
-    const groups = await this.prisma.sportEventSlotTier.groupBy({
-      by: ['sportEventSlotId'],
-      where: { sportEventSlotId: { in: [...sportEventSlotIds] }, ...FIELD_SET },
+  async countTiers(sportEventSlotIds: readonly string[], setKinds: readonly TierSetKind[]): Promise<Map<TierSetKind, Map<string, number>>> {
+    const groups = sportEventSlotIds.length === 0 || setKinds.length === 0 ? [] : await this.prisma.sportEventSlotTier.groupBy({
+      by: ['sportEventSlotId', 'setKind'],
+      where: { sportEventSlotId: { in: [...sportEventSlotIds] }, setKind: { in: [...setKinds] } },
       _count: { _all: true },
     });
-    return countMap(sportEventSlotIds, groups.map((group) => [group.sportEventSlotId, group._count._all]));
+    return new Map(setKinds.map((setKind) => [setKind, countMap(sportEventSlotIds, groups
+      .filter((group) => group.setKind === setKind)
+      .map((group) => [group.sportEventSlotId, group._count._all]))]));
   }
 
   async isTestEvent(sportEventId: string): Promise<boolean | null> {
@@ -1563,16 +1564,16 @@ export class PrismaSportEventSlotTierRepository implements SportEventSlotTierRep
     }));
   }
 
-  async countValuations(sportEventSlotIds: readonly string[], setKind: TierSetKind): Promise<TierPlacementCount[]> {
-    if (sportEventSlotIds.length === 0) return [];
+  async countValuations(sportEventSlotIds: readonly string[], setKinds: readonly TierSetKind[]): Promise<TierPlacementCount[]> {
+    if (sportEventSlotIds.length === 0 || setKinds.length === 0) return [];
     const groups = await this.prisma.sportEventSlotParticipantValuation.groupBy({
-      by: ['sportEventSlotId', 'sportEventSlotTierId'],
-      where: { sportEventSlotId: { in: [...sportEventSlotIds] }, setKind, sportEventSlotTierId: { not: null } },
+      by: ['sportEventSlotId', 'setKind', 'sportEventSlotTierId'],
+      where: { sportEventSlotId: { in: [...sportEventSlotIds] }, setKind: { in: [...setKinds] }, sportEventSlotTierId: { not: null } },
       _count: { _all: true },
     });
     return groups.flatMap((group) => (group.sportEventSlotTierId === null
       ? []
-      : [{ sportEventSlotId: group.sportEventSlotId, sportEventSlotTierId: group.sportEventSlotTierId, count: group._count._all }]));
+      : [{ sportEventSlotId: group.sportEventSlotId, setKind: group.setKind, sportEventSlotTierId: group.sportEventSlotTierId, count: group._count._all }]));
   }
 
 }

@@ -343,8 +343,11 @@ export interface SportEventRepository {
    * any remain in its first slot's set (#93).
    */
   countUnpricedActiveParticipants(slots: readonly ValuedSlot[]): Promise<Map<string, number>>;
-  /** Tiers in each event slot's set (#2044), per slot id, for each slot asked about (0 where none). */
-  countTiers(sportEventSlotIds: readonly string[]): Promise<Map<string, number>>;
+  /**
+   * Tiers in each event slot's set of each kind asked (#2044, #2054): by set kind, then slot id,
+   * for every kind and slot asked about (0 where none), in one grouped read however many.
+   */
+  countTiers(sportEventSlotIds: readonly string[], setKinds: readonly TierSetKind[]): Promise<Map<TierSetKind, Map<string, number>>>;
   /**
    * The Season slots each event covers (#2004), in play order, for each id asked about (empty
    * where none), in a fixed number of reads however many events. Callers rely on play order:
@@ -582,8 +585,8 @@ export interface SportEventSlotTierRepository {
    * is given.
    */
   replace(sportEventSlotId: string, tiers: readonly SportEventSlotTierDefinition[], reassignTo?: string): Promise<void>;
-  /** Valuations placed in each tier of these slots' sets of `setKind`, with the tier's slot, in one grouped read; a tier with none is left out. */
-  countValuations(sportEventSlotIds: readonly string[], setKind: TierSetKind): Promise<TierPlacementCount[]>;
+  /** Valuations placed in each tier of these slots' sets of the kinds asked, with the tier's slot and set kind, in one grouped read; a tier with none is left out. */
+  countValuations(sportEventSlotIds: readonly string[], setKinds: readonly TierSetKind[]): Promise<TierPlacementCount[]>;
 }
 
 export type SportEventSlotTierDefinition = Pick<SportEventSlotTier, 'tierKey' | 'tierNumber'>;
@@ -591,6 +594,7 @@ export type SportEventSlotTierDefinition = Pick<SportEventSlotTier, 'tierKey' | 
 /** How many of a slot's field one of its tiers holds. */
 export interface TierPlacementCount {
   sportEventSlotId: string;
+  setKind: TierSetKind;
   sportEventSlotTierId: string;
   count: number;
 }
@@ -871,6 +875,11 @@ export interface SportEventPlayerFieldRow {
   teamName: string;
   /** The player's position's code in the league; null when the Season's roster no longer lists them. */
   positionCode: string | null;
+  /**
+   * The player's tier in the player set of the slot the read asked for (#2054); null when the read
+   * named no slot, the slot holds no player set, or the set placed the player in no tier.
+   */
+  tierNumber: number | null;
 }
 
 /** What the Event page's header and sync rows are computed from, in a fixed number of reads. */
@@ -907,7 +916,7 @@ export interface SportLeaguePageReader {
   /** One event's facts (#1889). Null when the event does not exist. */
   readEventPageFacts(sportEventId: string): Promise<SportEventPageFacts | null>;
   /** One event's player rows (#2025), by team name then player name. Null when the event does not exist. */
-  readEventPlayerField(sportEventId: string): Promise<SportEventPlayerFieldRow[] | null>;
+  readEventPlayerField(sportEventId: string, seasonSlotId?: string): Promise<SportEventPlayerFieldRow[] | null>;
   /** The league's positions with their provider codes, by display order (#2001). Null when the league does not exist. */
   readPositions(sportLeagueId: string): Promise<SportLeaguePosition[] | null>;
   /** The league's conferences with their divisions and provider codes, by display order (#2052). Null when the league does not exist. */

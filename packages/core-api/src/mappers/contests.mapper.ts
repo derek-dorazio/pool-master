@@ -20,6 +20,7 @@ import type {
 } from '@poolmaster/shared/dto';
 import type { ContestEntryTotals } from '@poolmaster/shared/db';
 import {
+  BoardLayout,
   ScoringFamily,
   type ParticipantType,
   type Sport,
@@ -416,7 +417,7 @@ const LEADERBOARD_PICK_DETAIL_BY_SCORING_FAMILY: Readonly<Record<ScoringFamily, 
 const compositePickDetail: LeaderboardFamilyPickDetailMapper = (pick) => {
   const { detail } = pick.participant;
   if (!('scoringDefinition' in detail)) throw new Error(`Expected composite score detail, got ${detail.scoringFamily}`);
-  return { golf: null, race: null, knockout: null, composite: { points: pick.participant.score, gameCount: detail.gameCount } };
+  return { golf: null, race: null, knockout: null, composite: { points: pick.participant.score, gameCount: detail.gameCount, stats: detail.stats } };
 };
 
 /**
@@ -432,7 +433,10 @@ export function toContestLeaderboardSnapshotResponse(
 export function toContestLeaderboardResponse(
   leaderboard: ContestLeaderboardModel,
 ): ContestLeaderboardResponse {
-  const pickDetail = leaderboard.scoringDefinitionId === ScoringDefinition.COMPOSITE_TOTAL
+  // A composite total scores the players a Clutch Card picks, not the event's own teams: its picks
+  // read their composite points, and its board ranks them as a field whatever the event's family.
+  const scoresPlayers = leaderboard.scoringDefinitionId === ScoringDefinition.COMPOSITE_TOTAL;
+  const pickDetail = scoresPlayers
     ? compositePickDetail
     : LEADERBOARD_PICK_DETAIL_BY_SCORING_FAMILY[leaderboard.scoringFamily];
   return {
@@ -441,7 +445,7 @@ export function toContestLeaderboardResponse(
     sport: leaderboard.sport,
     participantType: leaderboard.participantType,
     scoringFamily: leaderboard.scoringFamily,
-    boardLayout: getScoringFamilyModule(leaderboard.scoringFamily).boardLayout,
+    boardLayout: scoresPlayers ? BoardLayout.FIELD : getScoringFamilyModule(leaderboard.scoringFamily).boardLayout,
     scoringDefinitionId: leaderboard.scoringDefinitionId,
     countingRule: leaderboard.countingRule,
     upsetBonus: leaderboard.upsetBonus,

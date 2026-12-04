@@ -5,7 +5,7 @@
  * on someone first reactivating an account. "Another root admin exists" therefore means
  * another active one, or two admins could switch each other off in turn.
  *
- * The fake below counts exactly what the Prisma adapter's count query counts, and the
+ * The fake below answers the active root admins exactly as the Prisma lock query does, and the
  * service's own writes land in it, so each case reads as a sequence of real operations.
  */
 import { expect } from '@jest/globals';
@@ -52,8 +52,6 @@ function createUserWorld(seed: User[]) {
       const row = rows.get(id);
       return row ? { ...row } : null;
     },
-    countActiveRootAdmins: async () =>
-      [...rows.values()].filter((user) => user.isRootAdmin === true && user.status === 'ACTIVE').length,
     update: async (id, updates) => {
       const next = { ...expectDefined(rows.get(id)), ...updates } as User;
       rows.set(id, next);
@@ -76,8 +74,13 @@ function createUserWorld(seed: User[]) {
     },
     passwordResetToken: { deleteMany: async () => ({ count: 0 }) },
     leagueInvitation: { deleteMany: async () => ({ count: 0 }) },
-    /** The member's row lock a delete takes first; its ordering is proven against Postgres. */
-    $queryRaw: async () => [],
+    /**
+     * The row locks: the active root admins' (answered with their ids, as the Prisma lock query
+     * answers) and the member's. Their ordering is proven against Postgres.
+     */
+    $queryRaw: async () => [...rows.values()]
+      .filter((user) => user.isRootAdmin === true && user.status === 'ACTIVE')
+      .map((user) => ({ id: user.id })),
   };
   const prisma = {
     leagueMembership: { count: async () => 0 },

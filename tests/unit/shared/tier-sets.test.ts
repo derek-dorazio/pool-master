@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import { choosePlayerSetSlots, contestPlayerSetSlot, contestSetChoice, tierSetKindOf, duePlayerSetSlots, chooseTierSetSlot, chooseTierSetSlots, contestTierSetSlot, isTierSetEditable, SeasonSlotStatus, ContestType, SportEventStatus, TemplateCoverageMode, tierSetContestTypes, TierSetKind, tierSetSlotOf, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { choosePlayerSetSlots, contestPlayerSetSlot, contestSetChoice, tierSetKindOf, duePlayerSetSlots, chooseTierSetSlot, chooseTierSetSlots, contestTierSetSlot, isSlotSetEditable, isTierSetEditable, SeasonSlotStatus, ContestType, SportEventStatus, TemplateCoverageMode, tierSetContestTypes, TierSetKind, tierSetSlotOf, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 
 const oneSlot = { templateId: 'tiered-one-slot', coverageMode: TemplateCoverageMode.ONE_SLOT };
 const allListed = { templateId: 'tiered-whole-playoffs', coverageMode: TemplateCoverageMode.ALL_LISTED };
@@ -81,6 +81,15 @@ describe('tierSetContestTypes', () => {
   it('names the tiered roster and the budget pick as the contest types that pick from a team set, and the Clutch Card as the one that picks from a player set', () => {
     expect([...tierSetContestTypes(TierSetKind.FIELD)].sort()).toEqual([ContestType.BUDGET_PICK, ContestType.TIERED].sort());
     expect(tierSetContestTypes(TierSetKind.PLAYER)).toEqual([ContestType.CLUTCH_CARD]);
+  });
+});
+
+describe('isSlotSetEditable', () => {
+  it('lets a slot\'s team set change by the lock rule, and never its player set, which is built from ratings and kept as built (#2054)', () => {
+    const draft = { status: SportEventStatus.DRAFT };
+    const slot = { isTierSetSlot: true, seasonSlotStatus: SeasonSlotStatus.SCHEDULED };
+
+    expect([isSlotSetEditable(draft, slot, TierSetKind.FIELD), isSlotSetEditable(draft, slot, TierSetKind.PLAYER)]).toEqual([true, false]);
   });
 });
 

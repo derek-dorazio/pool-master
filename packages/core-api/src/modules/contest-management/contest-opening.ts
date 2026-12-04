@@ -64,6 +64,8 @@ export type EventOpeningReason = typeof ContestOpeningReason.EVENT_NOT_RELEASED 
 export interface EventContestOpening {
   contestType: ContestType;
   opening: ContestOpening;
+  /** Which of a slot's sets a contest of the type picks from (`tierSetKindOf`, #2054); null for none. */
+  tierSetKind: TierSetKind | null;
   /** Why it is NOT_YET or CLOSED; null when OPEN. */
   reason: EventOpeningReason | null;
 }
@@ -86,13 +88,13 @@ export function eventOpening(event: EventOpeningState, contestType: ContestType,
     && event.status === SportEventStatus.IN_PROGRESS
     && readinessReasons.every((reason) => reason === 'EVENT_STARTED');
   if (contestEligible || (knockoutUnderWay && contestType === ContestType.SQUARES)) {
-    return { contestType, opening: ContestOpening.OPEN, reason: null };
+    return { contestType, opening: ContestOpening.OPEN, tierSetKind: tierSetKindOf(contestType), reason: null };
   }
   if (readinessReasons.includes('EVENT_STARTED')) {
-    return { contestType, opening: ContestOpening.CLOSED, reason: ContestOpeningReason.EVENT_STARTED };
+    return { contestType, opening: ContestOpening.CLOSED, tierSetKind: tierSetKindOf(contestType), reason: ContestOpeningReason.EVENT_STARTED };
   }
   const reason = readinessReasons.includes('EVENT_NOT_RELEASED') ? ContestOpeningReason.EVENT_NOT_RELEASED : ContestOpeningReason.FIELD_NOT_LOADED;
-  return { contestType, opening: ContestOpening.NOT_YET, reason };
+  return { contestType, opening: ContestOpening.NOT_YET, tierSetKind: tierSetKindOf(contestType), reason };
 }
 
 /** An event that no longer exists: nothing opens on it, and it has no wait or start to name. */

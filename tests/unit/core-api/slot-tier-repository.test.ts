@@ -22,8 +22,8 @@ function fakePrisma() {
   ].filter((row) => where.sportEventSlotId.in.includes(row.sportEventSlotId))));
   const createMany = jest.fn(() => Promise.resolve({ count: 1 }));
   const groupBy = jest.fn(() => Promise.resolve([
-    { sportEventSlotId: 'slot-a', sportEventSlotTierId: 't1', _count: { _all: 4 } },
-    { sportEventSlotId: 'slot-a', sportEventSlotTierId: null, _count: { _all: 2 } },
+    { sportEventSlotId: 'slot-a', setKind: 'FIELD', sportEventSlotTierId: 't1', _count: { _all: 4 } },
+    { sportEventSlotId: 'slot-a', setKind: 'FIELD', sportEventSlotTierId: null, _count: { _all: 2 } },
   ]));
   const prisma = {
     $transaction: jest.fn(),
@@ -82,7 +82,7 @@ describe('PrismaSportEventSlotTierRepository — request-scoped tier reads', () 
     const repository = new PrismaSportEventSlotTierRepository(prisma);
 
     await expect(repository.findBySlots([], TierSetKind.FIELD)).resolves.toEqual([]);
-    await expect(repository.countValuations([], TierSetKind.FIELD)).resolves.toEqual([]);
+    await expect(repository.countValuations([], [TierSetKind.FIELD])).resolves.toEqual([]);
     await repository.createMany([]);
 
     expect([findMany, createMany, groupBy].map((call) => call.mock.calls.length)).toEqual([0, 0, 0]);
@@ -92,8 +92,8 @@ describe('PrismaSportEventSlotTierRepository — request-scoped tier reads', () 
     const { prisma } = fakePrisma();
     const repository = new PrismaSportEventSlotTierRepository(prisma);
 
-    await expect(repository.countValuations(['slot-a'], TierSetKind.FIELD)).resolves.toEqual([
-      { sportEventSlotId: 'slot-a', sportEventSlotTierId: 't1', count: 4 },
+    await expect(repository.countValuations(['slot-a'], [TierSetKind.FIELD])).resolves.toEqual([
+      { sportEventSlotId: 'slot-a', setKind: TierSetKind.FIELD, sportEventSlotTierId: 't1', count: 4 },
     ]);
   });
 });

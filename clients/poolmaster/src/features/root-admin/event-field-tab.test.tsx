@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TierSetKind } from '@poolmaster/shared/domain';
 import { bindApiMocks } from '@/test/msw-api';
 import { Toaster } from '@/features/shared/ui';
 import { EventFieldTab } from './event-field-tab';
@@ -298,9 +299,9 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
     listEventPlayerFieldMock.mockResolvedValue({
       data: {
         players: [
-          { sportEventParticipantId: 'sep-p1', participantId: 'p-p1', name: 'Pat Passer', status: 'ACTIVE', teamSportEventParticipantId: 'sep-1', teamName: 'Chiefs', positionCode: 'QB' },
-          { sportEventParticipantId: 'sep-p2', participantId: 'p-p2', name: 'Rex Runner', status: 'ACTIVE', teamSportEventParticipantId: 'sep-guest', teamName: 'Eagles', positionCode: 'RB' },
-          { sportEventParticipantId: 'sep-p3', participantId: 'p-p3', name: 'Cut Player', status: 'WITHDRAWN', teamSportEventParticipantId: 'sep-1', teamName: 'Chiefs', positionCode: null },
+          { sportEventParticipantId: 'sep-p1', participantId: 'p-p1', name: 'Pat Passer', status: 'ACTIVE', teamSportEventParticipantId: 'sep-1', teamName: 'Chiefs', positionCode: 'QB', tierNumber: null },
+          { sportEventParticipantId: 'sep-p2', participantId: 'p-p2', name: 'Rex Runner', status: 'ACTIVE', teamSportEventParticipantId: 'sep-guest', teamName: 'Eagles', positionCode: 'RB', tierNumber: null },
+          { sportEventParticipantId: 'sep-p3', participantId: 'p-p3', name: 'Cut Player', status: 'WITHDRAWN', teamSportEventParticipantId: 'sep-1', teamName: 'Chiefs', positionCode: null, tierNumber: null },
         ],
       },
     });
@@ -456,6 +457,41 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
 
     await waitFor(() => expect(mockLogger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'event.participant.save.failed' }), expect.any(String)));
     expect(screen.getByTestId('root-admin-event-participant-dialog-save')).toBeInTheDocument();
+  });
+
+  it('shows each player\'s tier in a slot\'s player set, picking among the slots a Clutch Card can start at, and keeps the team slot picker to the team sets', async () => {
+    seed({
+      tournament: {
+        slots: [seasonSlotFixture({ id: 'slot-1', label: 'QA 1' }), seasonSlotFixture({ id: 'slot-2', label: 'QA 2' })],
+        tierSets: [
+          tierSetFixture({ seasonSlotId: 'slot-1', isTierSetSlot: true }),
+          tierSetFixture({ seasonSlotId: 'slot-1', setKind: TierSetKind.PLAYER, isTierSetSlot: false, tiersLocked: true }),
+          tierSetFixture({ seasonSlotId: 'slot-2', setKind: TierSetKind.PLAYER, isTierSetSlot: false, tiersLocked: true }),
+        ],
+      },
+    });
+    listEventPlayerFieldMock.mockImplementation(({ query }: { query: { seasonSlotId?: string } }) => Promise.resolve({
+      data: {
+        players: [{
+          sportEventParticipantId: 'sep-p1', participantId: 'p-p1', name: 'Pat Passer', status: 'ACTIVE', teamSportEventParticipantId: 'sep-1', teamName: 'Chiefs', positionCode: 'QB',
+          tierNumber: query.seasonSlotId === 'slot-2' ? 3 : 1,
+        }],
+      },
+    }));
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(await screen.findByText('Rory McIlroy')).toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-event-field-slot')).not.toBeInTheDocument();
+    await user.click(screen.getByTestId('root-admin-event-field-players-tab'));
+
+    expect(screen.getByTestId('root-admin-event-field-player-slot')).toHaveValue('slot-1');
+    expect(within(await screen.findByTestId('root-admin-event-player-field-row-sep-p1')).getByText('Tier 1')).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByTestId('root-admin-event-field-player-slot'), 'slot-2');
+
+    await waitFor(() => expect(within(screen.getByTestId('root-admin-event-player-field-row-sep-p1')).getByText('Tier 3')).toBeInTheDocument());
+    expect(listEventPlayerFieldMock).toHaveBeenCalledWith(expect.objectContaining({ path: { eventId: 'evt-1' }, query: { seasonSlotId: 'slot-2' } }));
   });
 
   it('picks the slot whose tiers and prices the grid shows, the tier-set slot first, offering automatic tiers only while that slot\'s set is open and hand tiers only on the tier-set slot', async () => {

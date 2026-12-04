@@ -1,5 +1,5 @@
 import { sportPlay } from '../../support/sport-play';
-import { AutoReleaseCheckOutcome, ContestStatus, ContestType, MatchFormat, ReleaseCheckKey, RoundStatus, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, type SportEvent, type SportEventTierSlot } from '@poolmaster/shared/domain';
+import { AutoReleaseCheckOutcome, ContestStatus, ContestType, MatchFormat, ReleaseCheckKey, RoundStatus, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, type SportEvent, type SportEventTierSlot, TierSetKind } from '@poolmaster/shared/domain';
 import {
   mapSportEventContestsToResponse,
   mapSportEventRoundToDto,
@@ -46,7 +46,7 @@ function summary(sportEvent: SportEvent, participantCount: number, untieredParti
     tierCount: 0,
     tierSizes: [],
     tierSetSlot,
-    tierSets: tierSetSlot === null ? [] : [{ slot: tierSetSlot, tierCount: 0 }],
+    tierSets: tierSetSlot === null ? [] : [{ slot: tierSetSlot, setKind: TierSetKind.FIELD, tierCount: 0, tierSizes: null }],
     adminCounts: { untieredParticipantCount, unpricedParticipantCount: 0, emptyTierNumbers: [], contestCount: 0 },
     slots: [],
     // A golf league's templates offer tiered, budget and random-draw contests.

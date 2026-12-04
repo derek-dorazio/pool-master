@@ -283,17 +283,29 @@ describe('toContestLeaderboardResponse per-sport pick detail', () => {
     expect(response.asOf).toBeNull();
   });
 
-  it('publishes a composite total pick\'s points and the Games that scored the player on the composite block, the family blocks null', () => {
+  it('publishes a composite total pick\'s points, the Games that scored the player and their stat line with each stat\'s points on the composite block, the family blocks null', () => {
     const response = board(Sport.FOOTBALL, {
       sportEventParticipantId: 'sep-1',
       name: 'Quinn Barr',
       score: 31,
-      detail: { scoringDefinition: 'COMPOSITE_TOTAL', gameCount: 1 },
+      detail: { scoringDefinition: 'COMPOSITE_TOTAL', gameCount: 1, stats: [{ stat: 'PASSING_TOUCHDOWNS', value: 2, points: 12 }, { stat: 'PASSING_YARDS', value: 290, points: 29 }] },
       asOf: null,
     }, null, 'COMPOSITE_TOTAL');
 
     const [pick] = response.entries[0].picks;
-    expect(pick).toEqual(expect.objectContaining({ golf: null, race: null, knockout: null, composite: { points: 31, gameCount: 1 } }));
+    expect(pick).toEqual(expect.objectContaining({ golf: null, race: null, knockout: null, composite: { points: 31, gameCount: 1, stats: [{ stat: 'PASSING_TOUCHDOWNS', value: 2, points: 12 }, { stat: 'PASSING_YARDS', value: 290, points: 29 }] } }));
+  });
+
+  it('lays out a composite total board as a field of the picked players although its football event is head to head, and a knockout board on the same event as matchups', () => {
+    const player = { sportEventParticipantId: 'sep-1', name: 'Quinn Barr', score: 31, detail: { scoringDefinition: 'COMPOSITE_TOTAL' as const, gameCount: 1, stats: [] }, asOf: null };
+    const team = { sportEventParticipantId: 'sep-2', name: 'Eagles', score: 4, detail: { scoringFamily: ScoringFamily.HEAD_TO_HEAD, wins: 2, upsetBonusPoints: 0, isAlive: true }, asOf: null } as const;
+
+    const clutch = board(Sport.FOOTBALL, player, null, 'COMPOSITE_TOTAL');
+    const knockout = board(Sport.FOOTBALL, team, null, 'KNOCKOUT_ROUND_POINTS');
+
+    expect(clutch.scoringFamily).toBe(ScoringFamily.HEAD_TO_HEAD);
+    expect(clutch.boardLayout).toBe(BoardLayout.FIELD);
+    expect(knockout.boardLayout).toBe(BoardLayout.MATCHUPS);
   });
 
   it('answers a stored leaderboard with the board it holds, unchanged', () => {
