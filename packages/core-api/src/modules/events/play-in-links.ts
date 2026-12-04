@@ -48,8 +48,9 @@ export function playInLinkOf(seasonSlotId: string, input: PlayInLinkInput): Play
  * is a PLAY_IN slot; each match's winner and loser are linked once; the source match is one a seat
  * of the slot starts in or a link's side target names; a seat target is a seat of the Season
  * competition on a main-round slot, starting in a match, and holding no team; a side target is a
- * side no seat starts on, in another of the slot's matches; no two links fill one place; and the
- * links never lead back to a match they come from.
+ * side no seat starts on, in another of the slot's matches; no two links fill one place, nor a
+ * seat another play-in slot of the Season competition links to; and the links never lead back to
+ * a match they come from.
  */
 export function playInLinkProblem(data: SeasonSlotBracketSeats, links: readonly PlayInLink[]): PlayInLinkProblem | null {
   if (data.slotKind !== SlotKind.PLAY_IN) return { code: 'PLAY_IN_LINK_SLOT_NOT_PLAY_IN', message: `Season slot ${data.seasonSlotId} is not a play-in slot.` };
@@ -65,6 +66,10 @@ export function playInLinkProblem(data: SeasonSlotBracketSeats, links: readonly 
     const problem = targetProblem(data, slotSeats, link, name);
     if (problem !== null) return problem;
     if (links.findIndex((each) => sameTarget(each.target, link.target)) !== index) return { code: 'PLAY_IN_LINK_TARGET_TAKEN', message: `${name} fills a place another link fills.` };
+    // A seat is filled by one link of the whole Season competition, whichever play-in slot it comes from.
+    if (link.target.kind === PlayInLinkTargetKind.SEAT && data.playInLinks.some((other) => other.slotId !== data.seasonSlotId && sameTarget(other.target, link.target))) {
+      return { code: 'PLAY_IN_LINK_TARGET_TAKEN', message: `${name}: another play-in slot's link already fills seat ${link.target.seatId}.` };
+    }
   }
   return leadsBack(links) ? { code: 'PLAY_IN_LINK_CYCLE', message: `Season slot ${data.seasonSlotId}'s links lead back to a match they come from.` } : null;
 }
