@@ -1,35 +1,30 @@
 /**
  * Prisma adapter for Season slot status (#2013): each slot of an event with its Matches' statuses,
- * in two statements however many slots and Matches it has, and the guarded write that moves a
+ * in one read however many slots and Matches it has, and the guarded write that moves a
  * slot's status, keeping the root admin who set it by hand (#2013).
  */
 
 import { PrismaSeasonSlotStatus, type Prisma, type PrismaClient } from '@prisma/client';
 import type { SlotStatusRepository, SlotStatusSetBy, SlotStatusState, UnplayedSlotCandidate } from '@poolmaster/shared/db';
-import type { BackgroundJobRequest, MatchStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
+import type { BackgroundJobRequest, SeasonSlotStatus } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 
 export class PrismaSlotStatusRepository implements SlotStatusRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async findBySportEvent(sportEventId: string): Promise<SlotStatusState[]> {
-    const [slots, matches] = await Promise.all([
-      this.prisma.sportEventSlot.findMany({
-        where: { sportEventId },
-        select: { id: true, sportLeagueSeasonCompetitionSlotId: true, feedFinalAt: true, seasonSlot: { select: { status: true, sportLeagueId: true, isTestData: true, sportLeagueSeasonCompetitionId: true } } },
-        orderBy: { id: 'asc' },
-      }),
-      this.prisma.sportEventRoundMatch.findMany({
-        where: { sportEventRound: { sportEventId } },
-        select: { status: true, sportEventRound: { select: { sportEventSlotId: true } } },
-      }),
-    ]);
-    const statusesBySlot = new Map<string, MatchStatus[]>();
-    for (const { status, sportEventRound } of matches) {
-      const statuses = statusesBySlot.get(sportEventRound.sportEventSlotId);
-      if (statuses) statuses.push(status);
-      else statusesBySlot.set(sportEventRound.sportEventSlotId, [status]);
-    }
+    // One read with each slot's rounds' Match statuses (#2371): the settled check before every result write reads it.
+    const slots = await this.prisma.sportEventSlot.findMany({
+      where: { sportEventId },
+      select: {
+        id: true,
+        sportLeagueSeasonCompetitionSlotId: true,
+        feedFinalAt: true,
+        seasonSlot: { select: { status: true, sportLeagueId: true, isTestData: true, sportLeagueSeasonCompetitionId: true } },
+        rounds: { select: { matches: { select: { status: true } } } },
+      },
+      orderBy: { id: 'asc' },
+    });
     return slots.map((slot) => ({
       seasonSlotId: slot.sportLeagueSeasonCompetitionSlotId,
       seasonCompetitionId: slot.seasonSlot.sportLeagueSeasonCompetitionId,
@@ -37,7 +32,7 @@ export class PrismaSlotStatusRepository implements SlotStatusRepository {
       status: slot.seasonSlot.status,
       isTestData: slot.seasonSlot.isTestData,
       feedFinal: slot.feedFinalAt !== null,
-      matchStatuses: statusesBySlot.get(slot.id) ?? [],
+      matchStatuses: slot.rounds.flatMap((round) => round.matches.map((match) => match.status)),
     }));
   }
 

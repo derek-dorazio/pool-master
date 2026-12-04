@@ -77,7 +77,7 @@ import type {
   SlotTierSettings, CompetitionFormat
 } from '@poolmaster/shared/domain';
 import { ACTIVE_LEAGUE_CONTEST_STATUSES, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, providerCodeOfSourceId, providerSourceIdOf, requireProviderCodeOfSourceId, slotPeriodsOf, SeasonSlotStatus, slotTierLayoutOf, SportEventParticipantStatus, STARTED_SEASON_SLOT_STATUSES, seatsHoldingRelease, SportEventStatus, ValuationSource } from '@poolmaster/shared/domain';
-import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey, type ReadMemoPrefix } from '../core/request-read-memo';
+import { forgettingReads, memoizedRead, memoizedReadGroups, memoizedReadMany, ReadMemoKey, type ReadMemoPrefix } from '../core/request-read-memo';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
 import { TIER_PROFILE_INCLUDE, toPlatformTierProfile } from './prisma-profile-repositories';
 import { GAME_SIDE_RESULTS_INCLUDE, MATCH_INCLUDE, toGameSideResult, toSportEventRoundMatch } from './prisma-match-repositories';
@@ -1201,6 +1201,24 @@ function inSeatSeedOrder<T extends { sportEventId: string; participantId: string
     || seedRank(a.seedNumber) - seedRank(b.seedNumber));
 }
 
+/**
+ * The events' field rows (`FIELD_ROWS`), by event in field order, remembered for the request
+ * (#2371): a request opening a contest reads its event's field for the knockout check, the tiers
+ * and the answer. Every write of a field row forgets them. Events come back in id order.
+ */
+async function readFieldRows(db: Db, sportEventIds: readonly string[]) {
+  const byEvent = await memoizedReadGroups(db, ReadMemoKey.sportEventFieldRows, [...new Set(sportEventIds)], async (ids) => {
+    const rows = await db.sportEventParticipant.findMany({ where: { sportEventId: { in: [...ids] }, ...FIELD_ROWS }, orderBy: FIELD_ORDER });
+    return new Map(ids.map((id) => [id, rows.filter((row) => row.sportEventId === id)]));
+  });
+  return [...byEvent.keys()].sort().flatMap((id) => byEvent.get(id) ?? []);
+}
+
+/** A write of field rows, then the request's remembered field rows and field results forgotten (#2371). */
+function forgettingFieldRows<T>(write: () => Promise<T>): Promise<T> {
+  return forgettingReads([ReadMemoKey.sportEventFieldRows, ReadMemoKey.sportEventFieldResults], write);
+}
+
 export class PrismaSportEventParticipantRepository implements SportEventParticipantRepository {
   constructor(private readonly prisma: Db) {}
 
@@ -1217,7 +1235,7 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
   }
 
   async findBySportEvent(sportEventId: string): Promise<SportEventParticipant[]> {
-    const rows = await this.prisma.sportEventParticipant.findMany({ where: { sportEventId, ...FIELD_ROWS }, orderBy: FIELD_ORDER });
+    const rows = await readFieldRows(this.prisma, [sportEventId]);
     return inSeatSeedOrder(rows, await readSeatSeeds(this.prisma, [sportEventId])).map(toSportEventParticipant);
   }
 
@@ -1233,10 +1251,7 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
 
   async findBySportEvents(sportEventIds: readonly string[]): Promise<SportEventParticipant[]> {
     if (sportEventIds.length === 0) return [];
-    const rows = await this.prisma.sportEventParticipant.findMany({
-      where: { sportEventId: { in: [...sportEventIds] }, ...FIELD_ROWS },
-      orderBy: [{ sportEventId: 'asc' }, ...FIELD_ORDER],
-    });
+    const rows = await readFieldRows(this.prisma, sportEventIds);
     return inSeatSeedOrder(rows, await readSeatSeeds(this.prisma, sportEventIds)).map(toSportEventParticipant);
   }
 
@@ -1314,7 +1329,9 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
     const create = this.prisma.sportEventParticipant.createMany({
       data: rows.map((row) => ({ sportEventId, participantId: row.participantId, ...fieldPatch(row) })),
     });
-    await (jobs.length === 0 ? create : this.prisma.$transaction([create, backgroundJobsInsert(this.prisma, jobs)]));
+    await forgettingFieldRows(async () => {
+      await (jobs.length === 0 ? create : this.prisma.$transaction([create, backgroundJobsInsert(this.prisma, jobs)]));
+    });
   }
 
   /**
@@ -1341,7 +1358,7 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
         ...(valuation.price === undefined ? {} : { price: valuation.price, priceAssignedSource: ValuationSource.MANUAL }),
         ...(valuation.tier === undefined ? {} : { ...valuation.tier, tierAssignedSource: ValuationSource.MANUAL }),
       }]));
-    await this.prisma.$transaction(async (tx) => {
+    await forgettingFieldRows(() => this.prisma.$transaction(async (tx) => {
       const groups = [...idsByPatch.values()];
       // poolmaster-allow-query-in-loop: one updateMany per distinct patch; rows given the same values share one
       const results = await Promise.all(groups.map(({ data, ids }) => tx.sportEventParticipant.updateMany({ where: { id: { in: ids } }, data })));
@@ -1351,14 +1368,14 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
       }
       await rewriteValuations(tx, valuations);
       await insertBackgroundJobs(tx, jobs);
-    });
+    }));
   }
 
   async delete(id: string, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
     const own = { sportEventParticipantId: id };
     const entry = await this.prisma.sportEventParticipant.findUnique({ where: { id }, select: { sportEventId: true } });
     const fieldMatchIds = entry ? await readFieldMatchIds(this.prisma, [entry.sportEventId]) : [];
-    await this.prisma.$transaction([
+    await forgettingFieldRows(() => this.prisma.$transaction([
       // Its sides in the event's FIELD matches (a race, a golf round), with their results; a head-to-head side still holds it.
       this.prisma.sportEventRoundMatchSide.deleteMany({ where: { ...own, sportEventRoundMatchId: { in: fieldMatchIds } } }),
       this.prisma.sportEventParticipantStanding.deleteMany({ where: own }),
@@ -1366,7 +1383,7 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
       // finds them through the (event, field row) index (#2044).
       this.prisma.sportEventParticipant.delete({ where: { id } }),
       ...(jobs.length > 0 ? [backgroundJobsInsert(this.prisma, jobs)] : []),
-    ]);
+    ]));
   }
 
   async deleteMany(ids: readonly string[], jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
@@ -1374,13 +1391,13 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
     const own = { sportEventParticipantId: { in: [...ids] } };
     const entries = await this.prisma.sportEventParticipant.findMany({ where: { id: { in: [...ids] } }, select: { sportEventId: true } });
     const fieldMatchIds = await readFieldMatchIds(this.prisma, [...new Set(entries.map((entry) => entry.sportEventId))]);
-    await this.prisma.$transaction([
+    await forgettingFieldRows(() => this.prisma.$transaction([
       // As `delete`: their sides in FIELD matches go with them; a head-to-head side still holds a row.
       this.prisma.sportEventRoundMatchSide.deleteMany({ where: { ...own, sportEventRoundMatchId: { in: fieldMatchIds } } }),
       this.prisma.sportEventParticipantStanding.deleteMany({ where: own }),
       this.prisma.sportEventParticipant.deleteMany({ where: { id: { in: [...ids] } } }),
       ...(jobs.length > 0 ? [backgroundJobsInsert(this.prisma, jobs)] : []),
-    ]);
+    ]));
   }
 
   async countPicks(id: string): Promise<number> {
