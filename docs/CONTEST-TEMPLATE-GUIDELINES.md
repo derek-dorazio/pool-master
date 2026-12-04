@@ -110,7 +110,8 @@ is each league's default. Bowl cards come later.
 
 - **Playoffs only.** No regular-season cards for now.
 - **Single-game knockouts** (NFL, CFP, March Madness): a card on the whole playoff, one on the
-  final four, and one on the final. **A one-off postseason game** (a bowl game) gets its own card.
+  semifinals alone (the NFL's conference finals), and one on the final. No final-four card: it
+  would repeat the other two (the owner, December 2026). **A one-off postseason game** (a bowl game) gets its own card.
 - **Series knockouts** (NBA, NHL, MLB, WNBA): a card on the semifinals (the conference finals)
   and one on the finals. **A two-round playoff:** the final only.
 - **Single-match tournaments** (soccer cups): a card on the semifinals and one on the final.
