@@ -184,8 +184,8 @@ describe('Creating one event (#1253)', () => {
     // One insert per table: the four rounds and the default tiers go in together, not one at a time; and
     // every read is pinned too, so an added read shows. The league's tier profile is one read (#1844),
     // with its sources and its ranges one read each (#2160).
-    // The tour is synced: its selected mapping, provider league and provider are read with the
-    // league and again with the event read back, beside the event's own provider ids (#2004). The
+    // The tour is synced: its selected mapping is read with the league and again with the event
+    // read back, its provider league and provider taken from the rows the task holds (#2063), beside the event's own provider ids (#2004). The
     // test slot is read once with its definition and any event on it, and linked in one insert. The
     // event read back carries the slot definitions it covers (#2010), a second slot read #2089
     // folds into the summary's; the definitions' competitions and phases once each (#2153). No
@@ -198,7 +198,7 @@ describe('Creating one event (#1253)', () => {
     expect(statementCounts(statements)).toEqual([
       ['INSERT sport_event_rounds', 1], ['INSERT sport_event_slot_tiers', 1], ['INSERT sport_event_slots', 1], ['INSERT sport_events', 1],
       ['SELECT contest_config_template_slots', 1], ['SELECT contest_config_templates', 1], ['SELECT platform_tier_profile_ranges', 1], ['SELECT platform_tier_profile_sources', 1],
-      ['SELECT platform_tier_profiles', 1], ['SELECT provider_leagues', 2], ['SELECT providers', 2],
+      ['SELECT platform_tier_profiles', 1],
       ['SELECT sport_event_provider_mappings', 1], ['SELECT sport_event_rounds', 1], ['SELECT sport_event_slots', 4], ['SELECT sport_events', 2], ['SELECT sport_league_competition_slots', 4],
       ['SELECT sport_league_competitions', 1], ['SELECT sport_league_phases', 1], ['SELECT sport_league_provider_mappings', 2], ['SELECT sport_league_season_competition_slots', 4],
       ['SELECT sport_league_seasons', 1], ['SELECT sport_leagues', 2], ['SELECT sports', 2],
