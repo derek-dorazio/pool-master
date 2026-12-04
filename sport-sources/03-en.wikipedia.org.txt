@@ -1,0 +1,605 @@
+Source: https://en.wikipedia.org/w/index.php?title=2026_Major_League_Baseball_postseason&action=raw
+Final URL: https://en.wikipedia.org/w/index.php?title=2026_Major_League_Baseball_postseason&action=raw
+HTTP 200
+Fetched: 2026-12-04T11:08:42.711Z
+
+{{Short description|2026 Major League Baseball playoffs}}
+{{Use mdy dates|date=August 2026}}
+{{Infobox international baseball tournament
+| title = Major League Baseball postseason
+| image = 2026 MLB Postseason logo.png
+| year = 2026
+| dates = September 29 – October 28, 2026
+| num_teams = 12
+| champion_other = [[2026 Milwaukee Brewers season|Milwaukee Brewers]]
+(1st title)
+| second_other = [[2026 Tampa Bay Rays season|Tampa Bay Rays]]
+| games = 40
+| attendance = 1649174
+| mvp = [[William Contreras]] ([[2026 Milwaukee Brewers season|MIL]])
+| prevseason = [[2025 Major League Baseball postseason|2025]]
+| nextseason = 2027
+|most_hr_hitter=Ben Rice (NYY)|most_sb_runner=[[Chandler Simpson]] ([[Tampa Bay Rays|TB]])|most_k_pitcher=[[Gavin Williams (baseball)|Gavin Williams]] ([[Cleveland Guardians|CLE]])|best_avg_hitter=[[Ben Rice]] ([[New York Yankees|NYY]])|best_era_pitcher=[[Aaron Ashby]] ([[Milwaukee Brewers|MIL]])|best_avg=.421{{efn|Minimum 20 [[plate appearance]]s or 9 [[base on balls|bases on balls]] in the postseason.}}|most_hr=4|most_sb=5|best_era=0.00{{efn|Minimum 15 [[innings pitched]] or 3 [[games started]] in the postseason.}}{{efn|Postseason record, tied with 10 other players.}}|most_k=33
+}}
+The '''2026 Major League Baseball postseason''' was a playoff tournament of [[Major League Baseball]] (MLB) for the [[2026 Major League Baseball season|2026 season]]. The winners of the [[Wild Card Series]] faced the two best division winners (seeds) in each league in the [[Division Series]], and the victors advanced to the [[League Championship Series]] to determine the pennant winners, who then played each other in the [[2026 World Series]]. The postseason began on September 29. {{cite web|title=The postseason schedule is out. Here's what you need to know|url=https://www.mlb.com/news/2026-mlb-playoff-and-world-series-schedule|website=MLB.com|date=August 10, 2026|access-date=September 1, 2026}} {{cite web|last=Axisa|first=Mike|title=2026 MLB playoff schedule: Dates set for full postseason bracket, including World Series start|url=https://www.cbssports.com/mlb/news/2026-mlb-playoff-schedule-bracket/|work=CBS Sport|date=August 10, 2026|access-date=September 1, 2026}}
+In the American League, the [[Tampa Bay Rays]] returned to the postseason for the sixth time in the last eight years ([[2019 Tampa Bay Rays season|2019]]–[[2023 Tampa Bay Rays season|2023]], 2026). Joining them were the [[New York Yankees]], who clinched their third consecutive playoff berth ([[2024 New York Yankees season|2024]]–2026) and the tenth in the last twelve years ([[2015 New York Yankees season|2015]], [[2017 New York Yankees season|2017]]–[[2022 New York Yankees season|2022]], 2024–2026), as well as the [[Boston Red Sox]], who returned for the second consecutive season ([[2025 Boston Red Sox season|2025]]–2026) and sixth in the last eleven years ([[2016 Boston Red Sox season|2016]]–[[2018 Boston Red Sox season|2018]], [[2021 Boston Red Sox season|2021]], 2025–2026). The [[Chicago White Sox]] clinched their third postseason berth in seven years ([[2020 Chicago White Sox season|2020]]–2021). The [[Cleveland Guardians]] clinched their third consecutive playoff berth ([[2024 Cleveland Guardians season|2024]]–2026) and fifth in the last seven years ([[2020 Cleveland Indians season|2020]], [[2022 Cleveland Guardians season|2022]], 2024–2026), and the [[Houston Astros]] returned for the tenth time in the last twelve seasons ([[2015 Houston Astros season|2015]], [[2017 Houston Astros season|2017]]–[[2024 Houston Astros season|2024]], 2026), becoming the first team in MLB history to win their division without a winning record. {{Cite web|url=https://www.usatoday.com/story/sports/mlb/astros/2026/09/27/astros-al-west-standings-record-wild-card-mlb-playoffs/91977474007/|last=Lacques|first=Gabe|title=Astros become MLB's worst-ever playoff team with AL West title|website=[[USA Today]]|date=September 27, 2026|accessdate=September 27, 2026}}
+In the National League, the [[Atlanta Braves]] returned to the postseason for the eighth time in the last nine years ([[2018 Atlanta Braves season|2018]]−[[2024 Atlanta Braves season|2024]], 2026). The [[Los Angeles Dodgers]] clinched their fourteenth straight postseason berth ([[2013 Major League Baseball postseason|2013]]–2026), tying the Braves for the longest postseason appearance streak in league history (the Braves previously made fourteen straight postseason appearances from [[1991 Major League Baseball postseason|1991]] to [[2005 Major League Baseball postseason|2005]], excluding 1994, when the postseason was canceled due to a strike). {{Cite web|url=https://www.mlb.com/news/dodgers-beat-reds-clinch-2026-playoff-berth|last=Chen|first=Sonja|title=14 straight! Dodgers tie MLB record for most consecutive playoff clinches|website=[[MLB.com]]|date=September 15, 2026|accessdate=September 15, 2026}} Also returning are the [[Milwaukee Brewers]], who returned for the fourth consecutive season ([[2023 Milwaukee Brewers season|2023]]–2026) and the eighth time in the last nine years ([[2018 Milwaukee Brewers season|2018]]–[[2021 Milwaukee Brewers season|2021]], 2023–2026). The [[Chicago Cubs]] returned for their second consecutive season ([[2025 Chicago Cubs season|2025]]–2026) and the seventh appearance in the last 12 years ([[2015 Chicago Cubs season|2015]]–[[2018 Chicago Cubs season|2018]], [[2020 Chicago Cubs season|2020]], 2025–2026), marking just the fourth time ever that both [[Chicago]] teams made it to the postseason ([[1906 World Series|1906]], [[2008 Major League Baseball postseason|2008]], [[2020 Major League Baseball postseason|2020]]). The [[San Diego Padres]] for the first time in franchise history clinched their third consecutive playoff berth ([[2024 San Diego Padres season|2024]]–2026) and fifth in the last seven years ([[2020 San Diego Padres season|2020]], [[2022 San Diego Padres season|2022]], 2024–2026), {{cite news |title=Padres clinch 3rd straight postseason berth as they seek 1st World Series title |first=AJ |last=Cassavell |website=MLB.com |date=September 24, 2026 |access-date=September 25, 2026 |url=https://www.mlb.com/news/padres-clinch-2026-postseason-berth}} and the [[Philadelphia Phillies]] made their fifth consecutive postseason appearance ([[2022 Philadelphia Phillies season|2022]]–2026).
+The postseason ended on October 28, with the Brewers defeating the Rays in five games in the [[2026 World Series]] for their first championship in franchise history.
+For the first time under the [[2022 Major League Baseball season|2022]] expanded 12-team format, no Wild Card teams advanced to the [[League Championship Series]] nor the [[World Series]], as all four teams were the top two division winners. There were also just two-extra innings games played throughout the entire postseason, the fewest since [[2006 Major League Baseball postseason|2006]], which had none. {{Cite web|url=https://tht.fangraphs.com/beyond-the-ninth-inning/|last=Tourtellotte|first=Shane|title=Beyond the Ninth Inning|website=The Hardball Times|date=May 8, 2014|accessdate=October 31, 2026}}
+==Teams==
+{{CSS crop
+|Location=right
+|Description=[[File:Red pog.svg|10px]] American League Teams [[File:Blue pog.svg|10px]] National League Teams
+|bSize=480
+|cWidth=430
+|cHeight=250
+|oLeft=30
+|oTop=10
+|Content=
+{{Location map+ | USA
+| width = 450
+| caption =
+| places =
+{{Location map~ | USA
+| lat_deg = 27.768
+| lon_deg = -82.39
+| mark = Red pog.svg
+| label_size = 80
+| position = top
+| label = '''[[Tampa Bay Rays|Rays]] '''}}
+{{Location map~ | USA
+| lat_deg = 40.83
+| lon_deg = -73.93
+| mark = Red pog.svg
+| label_size = 80
+| position = top
+| label = '''[[New York Yankees|Yankees]]'''}}
+{{Location map~ | USA
+| lat_deg = 42.35
+| lon_deg = -71.10
+| mark = Red pog.svg
+| label_size = 80
+| position = top
+| label = '''[[Boston Red Sox|Red Sox]]'''}}
+{{Location map~ | USA
+| lat_deg = 41.83
+| lon_deg = -87.63
+| mark = Red pog.svg
+| label_size = 80
+| position = bottom
+| label = '''[[Chicago White Sox|White Sox]]'''}}
+{{Location map~ | USA
+| lat_deg = 41.50
+| lon_deg = -81.69
+| mark = Red pog.svg
+| label_size = 80
+| position = top
+| label = '''[[Cleveland Guardians|Guardians]]'''}}
+{{Location map~ | USA
+| lat_deg = 29.757094
+| lon_deg = -95.355429
+| mark = Red pog.svg
+| label_size = 80
+| position = bottom
+| label = '''[[Houston Astros|Astros]]'''}}
+{{Location map~ | USA
+| lat_deg = 43.03
+| lon_deg = -87.97
+| mark = Blue pog.svg
+| label_size = 80
+| position = top
+| label = '''[[Milwaukee Brewers|Brewers]]'''}}
+{{Location map~ | USA
+| lat_deg = 34.07
+| lon_deg = -118.24
+| mark = Blue pog.svg
+| label_size = 80
+| position = top
+| label = '''[[Los Angeles Dodgers|Dodgers]]'''}}
+{{Location map~ | USA
+| lat_deg = 33.890584
+| lon_deg = -84.467629
+| mark = Blue pog.svg
+| label_size = 80
+| position = bottom
+| label = '''[[Atlanta Braves|Braves]]'''}}
+{{Location map~ | USA
+| lat_deg = 41.95
+| lon_deg = -87.66
+| mark = Blue pog.svg
+| label_size = 80
+| position = left
+| label = '''[[Chicago Cubs|Cubs]]'''}}
+{{Location map~ | USA
+| lat_deg = 32.71
+| lon_deg = -117.16
+| mark = Blue pog.svg
+| label_size = 80
+| position = bottom
+| label = '''[[San Diego Padres|Padres]]'''}}
+{{Location map~ | USA
+| lat_deg = 39.906142
+| lon_deg = -75.166477
+| mark = Blue pog.svg
+| label_size = 80
+| position = bottom
+| label = '''[[Philadelphia Phillies|Phillies]]'''}}
+}}
+}}
+The following teams qualified for the postseason:
+===American League===
+#[[2026 Tampa Bay Rays season|Tampa Bay Rays]] — 98–64, [[American League East|AL East]] champions {{cite news |title=Rays 1st to clinch playoff spot off Junior Caminero's walk-off HR |website=ESPN.com |date=September 11, 2026 |access-date=September 12, 2026 |url=https://www.espn.com/mlb/story/_/id/49909276/rays-1st-clinch-playoff-spot-caminero-walk-hr}} {{cite news |url=https://www.mlb.com/news/rays-clinch-2026-al-east-title |title=Rasmussen (11 K's) helps Rays clinch AL East title, home-field through ALCS |first=Adam |last=Berry |website=MLB.com |date=September 22, 2026 |access-date=September 22, 2026}}
+#[[2026 Cleveland Guardians season|Cleveland Guardians]] — 85–77, [[American League Central|AL Central]] champions {{cite news |title=Guardians clinch 3rd consecutive playoff berth with another late surge |first1=Tim |last1=Stebbins |first2=Craig |last2=Forde |website=MLB.com |date=September 24, 2026 |access-date=September 24, 2026 |url=https://www.mlb.com/news/guardians-clinch-2026-playoff-berth}} {{cite news |url=https://www.mlb.com/news/guardians-clinch-2026-al-central-title |title=Guardians clinch 7th Central title in last 11 years, secure 1st-round bye |first=Tim |last=Stebbins |website=MLB.com |date=September 26, 2026 |access-date=September 26, 2026}}
+#[[2026 Houston Astros season|Houston Astros]] — 81–81, [[American League West|AL West]] champions
+#[[2026 New York Yankees season|New York Yankees]] — 93–68 {{cite news |title=Yankees clinch record 61st postseason berth, 9th in 10 years |website=ESPN.com |date=September 14, 2026 |access-date=September 14, 2026 |location=Minneapolis |url=https://www.espn.com/mlb/story/_/id/49945881/aaron-judge-hits-first-home-run-yankees-clinch-record-61st-postseason-berth}}
+#[[2026 Boston Red Sox season|Boston Red Sox]] — 87–75 {{cite news |url=https://www.cbssports.com/mlb/news/red-sox-clinch-playoff-berth-world-series-contender/ |title=Red Sox clinch playoff berth: Three reasons why Boston is a legitimate World Series contender |first=Mike |last=Axisa |website=CBS Sports |date=September 20, 2026 |access-date=September 20, 2026}}
+#[[2026 Chicago White Sox season|Chicago White Sox]] — 84–78 {{cite news |title=White Sox clinch first playoff berth since 2021 with 9-1 blowout win over Royals |url=https://chicago.suntimes.com/white-sox/2026/09/24/white-sox-clinch-first-playoff-berth-since-2021-with-9-1-blowout-win-over-royals |website=[[Chicago Sun-Times]] |date=September 24, 2026 |access-date=September 24, 2026}}
+===National League===
+#[[2026 Milwaukee Brewers season|Milwaukee Brewers]] — 103–59, [[National League Central|NL Central]] champions {{cite news |title=Brewers clinch eighth trip to playoffs in nine years |first1=Zach |last1=Sweet |first2=Adam |last2=McCalvy |website=MLB.com |date=September 11, 2026 |access-date=September 12, 2026 |url=https://www.mlb.com/news/brewers-clinch-playoff-spot-with-rout-of-reds}} {{cite news |title=Different obstacles, same result: Brewers win fourth straight NL Central title |first1=Andrew |last1=Baggarly |first2=Johnny |last2=Flores Jr. |website=The Athletic |date=September 15, 2026 |access-date=September 15, 2026 |url=https://www.nytimes.com/athletic/7599063/2026/09/15/brewers-win-nl-central/}} {{cite news |url=https://www.jsonline.com/story/sports/mlb/brewers/2026/09/22/brewers-clinch-first-round-bye-even-after-loss-to-phillies/91898330007/ |title=Brewers clinch first-round bye even after loss to Phillies |first=Curt |last=Hogg |website=The Milwaukee Journal-Sentinel |date=September 22, 2026 |access-date=September 22, 2026 |url-access=subscription}} {{Cite web |last=McCalvy |first=Adam |date=September 25, 2026 |title=Brewers reach 100 wins for 1st time, lock up home field as No. 1 overall seed |url=https://www.mlb.com/news/brewers-win-100th-game-of-2026-season |access-date=2026-09-29 |website=MLB.com |language=en}}
+#[[2026 Los Angeles Dodgers season|Los Angeles Dodgers]] — 100–62, [[National League West|NL West]] champions {{cite news |url=https://nypost.com/2026/09/14/sports/dodgers-clinch-playoff-berth-amid-world-series-three-peat-bid/ |title=Dodgers officially clinch playoff berth. But the real work is just beginning |first=Jack |last=Harris |website=New York Post |date=September 14, 2026 |access-date=September 14, 2026}} {{cite news |url=https://www.si.com/mlb/dodgers/onsi/dodgers-officially-clinch-nl-west-move-closer-first-round-bye |title=Dodgers Officially Clinch NL West, Move Closer to First-Round Bye |first=Noah |last=Camras |website=Sports Illustrated |date=September 17, 2026 |access-date=September 17, 2026}} {{cite news |title=Dodgers earn first-round bye after securing Top 2 seed in NL |first=Sonja |last=Chen |website=MLB.com |date=September 24, 2026 |access-date=September 25, 2026 |url=https://www.mlb.com/news/dodgers-secure-first-round-bye-for-2026-postseason}}
+#[[2026 Atlanta Braves season|Atlanta Braves]] — 94–68, [[National League East|NL East]] champions {{cite news |url=https://www.mlb.com/news/braves-clinch-2026-playoff-spot |title=The Braves are back! Mahle's gem helps Atlanta clinch 8th postseason bid in 9 years |first=Mark |last=Bowman |website=MLB.com |date=September 18, 2026 |access-date=September 18, 2026}} {{cite news |url=https://www.nytimes.com/athletic/7614883/2026/09/20/braves-clinch-nl-east-division-mlb/ |url-access=subscription |title=Braves clinch 7th NL East title in 9 years with sweep in Houston |website=The Athletic |date=September 20, 2026 |access-date=September 20, 2026}}
+#[[2026 San Diego Padres season|San Diego Padres]] — 91–71
+#[[2026 Chicago Cubs season|Chicago Cubs]] — 89–73 {{cite news |url=https://www.cbssports.com/mlb/news/cubs-clinch-playoff-berth-world-series-contender/ |title=Cubs clinch playoff berth: Why Chicago could line up for a World Series win 10 years after its last title |website=CBS Sports |date=September 24, 2026 |access-date=September 24, 2026}}
+#[[2026 Philadelphia Phillies season|Philadelphia Phillies]] — 88–74 {{cite news |url=https://www.usatoday.com/story/sports/mlb/phillies/2026/09/27/phillies-clinch-mlb-playoffs-wild-card/91976967007/ |title=Phillies avoid historic choke to clinch fifth straight MLB playoff trip |first=Gabe |last=Lacques |website=USA Today |date=September 27, 2026 |access-date=September 27, 2026}}
+==Playoff bracket==
+Wild Card Series are best-of-three, Division Series are best-of-five, Championship Series and World Series are best-of-seven.
+{{12TeamBracket
+|style=white-space:nowrap
+| RD1=Wild Card Series
+([[2026 American League Wild Card Series|ALWCS]], [[2026 National League Wild Card Series|NLWCS]])
+| RD2=Division Series
+([[2026 American League Division Series|ALDS]], [[2026 National League Division Series|NLDS]])
+| RD3=Championship Series
+([[2026 American League Championship Series|ALCS]], [[2026 National League Championship Series|NLCS]])
+| RD4=[[2026 World Series|World Series]]
+| RD2-group1 = [[American League]]
+| RD2-group2 = [[National League (baseball)|National League]]
+| RD1-seed1=4
+| RD1-team1='''{{nowrap|NY Yankees}}'''
+| RD1-score1='''2'''
+| RD1-seed2=5
+| RD1-team2={{nowrap|Boston}}
+| RD1-score2=0
+| RD1-seed3=3
+| RD1-team3=Houston
+| RD1-score3=0
+| RD1-seed4=6
+| RD1-team4='''{{nowrap|Chicago White Sox}}'''
+| RD1-score4='''2'''
+| RD1-seed5=4
+| RD1-team5='''{{nowrap|San Diego}}'''
+| RD1-score5='''2'''
+| RD1-seed6=5
+| RD1-team6={{nowrap|Chicago Cubs}}
+| RD1-score6=0
+| RD1-seed7=3
+| RD1-team7='''{{nowrap|Atlanta}}'''
+| RD1-score7='''2'''
+| RD1-seed8=6
+| RD1-team8={{nowrap|Philadelphia}}
+| RD1-score8=1
+| RD2-seed1=1
+| RD2-team1='''{{nowrap|Tampa Bay}}'''
+| RD2-score1='''3'''
+| RD2-seed2=4
+| RD2-team2={{nowrap|NY Yankees}}
+| RD2-score2=0
+| RD2-seed3=2
+| RD2-team3='''{{nowrap|Cleveland}}'''
+| RD2-score3='''3'''
+| RD2-seed4=6
+| RD2-team4={{nowrap|Chicago White Sox}}
+| RD2-score4=2
+| RD2-seed5=1
+| RD2-team5='''{{nowrap|Milwaukee}}'''
+| RD2-score5='''3'''
+| RD2-seed6=4
+| RD2-team6={{nowrap|San Diego}}
+| RD2-score6=1
+| RD2-seed7=2
+| RD2-team7='''{{nowrap|LA Dodgers}}'''
+| RD2-score7='''3'''
+| RD2-seed8=3
+| RD2-team8={{nowrap|Atlanta}}
+| RD2-score8=1
+| RD3-seed1=1
+| RD3-team1='''{{nowrap|Tampa Bay}}'''
+| RD3-score1= '''4'''
+| RD3-seed2=2
+| RD3-team2={{nowrap|Cleveland}}
+| RD3-score2=2
+| RD3-seed3=1
+| RD3-team3='''{{nowrap|Milwaukee}}'''
+| RD3-score3= '''4'''
+| RD3-seed4=2
+| RD3-team4={{nowrap|LA Dodgers}}
+| RD3-score4=0
+| RD4-seed1=AL1
+| RD4-team1={{nowrap|Tampa Bay}}
+| RD4-score1=1
+| RD4-seed2=NL1
+| RD4-team2='''{{nowrap|Milwaukee}}'''
+| RD4-score2='''4'''
+}}
+==American League Wild Card Series==
+{{Main article|2026 American League Wild Card Series}}
+===(3) Houston Astros vs. (6) Chicago White Sox===
+{{MLB Playoff Summary
+| summary =
+| winner = Chicago
+| leader =
+| score = 2–0
+| date1 = September 29
+| score1 = '''Chicago White Sox''' – 6, Houston Astros – 3
+| loc1 = [[Daikin Park]]
+| time1 = 3:13
+| att1 = 34,011
+| ref1 = {{cite web|title=White Sox 6, Astros 3 Final|url=https://www.mlb.com/gameday/white-sox-vs-astros/2026/09/29/849849/final|website=MLB.com|date=September 29, 2026|access-date=September 29, 2026}}
+| date2 = September 30
+| score2 = '''Chicago White Sox''' – 7, Houston Astros – 3
+| loc2 = Daikin Park
+| time2 = 3:05
+| att2 = 36,015
+| ref2 = {{cite web|title=White Sox 7 Astros 3 Final|url=https://www.mlb.com/gameday/white-sox-vs-astros/2026/09/30/849846/final|website=MLB.com|date=September 30, 2026|access-date=September 30, 2026}}
+}}
+This was the third postseason meeting between the Astros and White Sox. Their previous meetings were the [[2005 World Series]] (when the Astros were members of the National League) and the ALDS in [[2021 American League Division Series#Houston vs. Chicago|2021]], with the White Sox sweeping the former, and the Astros winning the latter before falling in the World Series. The White Sox swept the Astros to advance to the ALDS for the first time since 2021.
+An RBI double from [[Sam Antonacci]] and a solo homer from [[Colson Montgomery]] helped secure Game 1 for the [[Chicago White Sox|White Sox]]. An RBI single by [[Kyle Teel]] got the scoring started early for Chicago as they led for the entirety of Game 2, completing the sweep and handing the [[Houston Astros|Astros]] their sixth straight playoff game loss dating back to the [[2023 American League Championship Series|2023 ALCS]]. This was the first playoff series win by the White Sox since the [[2005 World Series]], which was also a sweep over the Astros.
+===(4) New York Yankees vs. (5) Boston Red Sox===
+{{see also|Red Sox–Yankees rivalry}}
+{{MLB Playoff Summary
+| summary =
+| winner = New York
+| leader =
+| score = 2–0
+| date1 = September 29
+| score1 = Boston Red Sox – 0, '''New York Yankees''' – 9
+| loc1 = [[Yankee Stadium]]
+| time1 = 3:01
+| att1 = 48,437
+| ref1 = {{cite web|title=Red Sox 0, Yankees 9 Final|url=https://www.mlb.com/gameday/red-sox-vs-yankees/2026/09/29/849851/final|website=MLB.com|date=September 29, 2026|access-date=September 29, 2026}}
+| date2 = September 30
+| score2 = Boston Red Sox – 2, '''New York Yankees''' – 9
+| loc2 = Yankee Stadium
+| time2 = 2:59
+| att2 = 49,004
+| ref2 = {{cite web|title=Red Sox 2, Yankees 9 Final|url=https://www.mlb.com/gameday/red-sox-vs-yankees/2026/09/30/849848/final|website=MLB.com|date=September 30, 2026|access-date=September 30, 2026}}
+}}
+This was the seventh postseason meeting in the history of the [[Red Sox–Yankees rivalry]] ([[1999 American League Championship Series|1999]], [[2003 American League Championship Series|2003]], [[2004 American League Championship Series|2004]], [[2018 American League Division Series#Boston vs. New York|2018]], [[2021 American League Wild Card Game|2021]], [[2025 American League Wild Card Series#New York vs. Boston|2025]]). The Yankees swept the Red Sox to advance to the ALDS for the eighth time in ten years.
+This series was heavily lopsided in favor of the [[New York Yankees|Yankees]]. [[Cam Schlittler]] pitched six innings of shutout ball as the Yankees blew out the [[Boston Red Sox|Red Sox]] in Game 1. In Game 2, [[Max Fried]] pitched six shutout innings and [[Cody Bellinger]] and [[Luis García Jr.|Luis Garcia Jr.]] both homered for the Yankees as they blew out the Red Sox again to advance. This was the first postseason series sweep by either team in the history of the rivalry.
+With the win, the Yankees improved to 4–3 against the Red Sox in the postseason, previously winning in 1999, 2003, and 2025.
+==National League Wild Card Series==
+{{Main article|2026 National League Wild Card Series}}
+===(3) Atlanta Braves vs. (6) Philadelphia Phillies===
+{{MLB Playoff Summary
+| summary =
+| winner = Atlanta
+| leader =
+| score = 2–1
+| date1 = September 29
+| score1 = Philadelphia Phillies – 3, '''Atlanta Braves''' – 5
+| loc1 = [[Truist Park]]
+| time1 = 2:26
+| att1 = 30,127
+| ref1 = {{cite web|title=Phillies 3, Braves 5 Final|url=https://www.mlb.com/gameday/phillies-vs-braves/2026/09/29/849845/final|website=MLB.com|date=September 29, 2026|access-date=September 29, 2026}}
+| date2 = September 30
+| score2 = '''Philadelphia Phillies''' – 4, Atlanta Braves – 3 {{small|(10)}}
+| loc2 = Truist Park
+| time2 = 3:03
+| att2 = 37,150
+| ref2 = {{cite web|title=Phillies 4, Braves 3 Final|url=https://www.mlb.com/gameday/phillies-vs-braves/2026/09/30/849841/final|website=MLB.com|date=September 30, 2026|access-date=September 30, 2026}}
+| date3 = October 1
+| score3 = Philadelphia Phillies – 2, '''Atlanta Braves''' – 6
+| loc3 = Truist Park
+| time3 = 2:46
+| att3 = 41,731
+| ref3 = {{cite web|title=Phillies 2, Braves 6 Final|url=https://www.mlb.com/gameday/phillies-vs-braves/2026/10/01/849844/final|website=MLB.com|date=October 1, 2026|access-date=October 1, 2026}}
+}}
+This was the fourth postseason meeting between the Braves and Phillies ([[1993 National League Championship Series|1993]], [[2022 National League Division Series#Atlanta vs. Philadelphia|2022]], [[2023 National League Division Series#Atlanta vs. Philadelphia|2023]]). The Phillies had won all three previous meetings, with the first two resulting in Philadelphia falling in the World Series. This time, the Braves returned the favor, defeating the Phillies in three games to advance to the NLDS for the seventh time in nine years.
+In Game 1, the Phillies held a 3–2 lead after seven innings, but it evaporated in the bottom of the eighth when [[Austin Riley]] launched a three-run home run to secure a comeback win for the Braves. Game 2 saw a reversed script: the Braves led 3–1 heading into the eighth, only for the Phillies to force extra innings behind solo shots from [[Kyle Schwarber]] and [[Bryce Harper]]. [[Alec Bohm]] then broke the tie with his own solo homer in the top of the tenth to put Philadelphia ahead for good, evening the series. However, that momentum stalled as the Braves bounced back in Game 3. Powered by home runs from [[Michael Harris II]], [[Ozzie Albies]], and [[Matt Olson]], Atlanta built an early cushion that they never relinquished, exacting long-awaited revenge on the team that eliminated them three straight times.
+This victory marked the Braves' first postseason series win since the [[2021 World Series]], and concluded as the only Wild Card series of the 2026 postseason that was not decided in a sweep.
+===(4) San Diego Padres vs. (5) Chicago Cubs===
+{{MLB Playoff Summary
+| summary =
+| winner = San Diego
+| leader =
+| score = 2–0
+| date1 = September 29
+| score1 = Chicago Cubs – 0, '''San Diego Padres''' – 8
+| loc1 = [[Petco Park]]
+| time1 = 2:40
+| att1 = 47,048
+| ref1 = {{cite web|title=Cubs 0, Padres 8 Final|url=https://www.mlb.com/gameday/cubs-vs-padres/2026/09/29/849843/final|website=MLB.com|date=September 29, 2026|access-date=September 29, 2026}}
+| date2 = September 30
+| score2 = Chicago Cubs – 1, '''San Diego Padres''' – 4
+| loc2 = Petco Park
+| time2 = 2:50
+| att2 = 47,513
+| ref2 = {{cite web|title=Cubs 1, Padres 4 Final|url=https://www.mlb.com/gameday/cubs-vs-padres/2026/09/30/849842/final|website=MLB.com|date=September 30, 2026|access-date=September 30, 2026}}
+}}
+This was the third postseason meeting between the Cubs and Padres ([[1984 National League Championship Series|1984]], [[2025 National League Wild Card Series#San Diego vs. Chicago|2025]]). The Padres swept the Cubs to advance to the NLDS for the fourth time in six years.
+[[Michael King (baseball)|Michael King]] pitched seven innings of shutout ball as the [[San Diego Padres|Padres]] blew out the [[Chicago Cubs|Cubs]] in Game 1. A two-run RBI single from [[Xander Bogaerts]] and a two-run home run from [[Gavin Sheets]] secured a Padres victory in Game 2, completing the sweep. Game 2 was notable for a controversial moment involving Cubs pitcher [[Daniel Palencia]], who hit Padres infielder [[Jake Cronenworth]] with his next pitch after surrendering the home run to Sheets. The Padres' players shouted obscenities at Palencia, however the situation was deescalated and no further incidents occurred afterward. {{Cite tweet|user=JomboyMedia|number=2105502015031742820|title=Padres were shouting at Cubs picher Daniel Palencia because he hit the next batter after allowing a home run|date=September 30, 2026}}
+With the win, the Padres improved to 2–1 against the Cubs in the postseason.
+==American League Division Series==
+{{Main article|2026 American League Division Series}}
+===(1) Tampa Bay Rays vs. (4) New York Yankees===
+{{MLB Playoff Summary
+| summary =
+| winner = Tampa Bay
+| leader =
+| score = 3–0
+| date1 = October 3
+| score1 = New York Yankees – 0, '''Tampa Bay Rays''' – 1
+| loc1 = [[Tropicana Field]]
+| time1 = 2:30
+| att1 = 40,542
+| ref1 = {{cite web|title=Yankees 0, Rays 1 Final|url=https://www.mlb.com/gameday/yankees-vs-rays/2026/10/03/849835/final|website=MLB.com|date=October 3, 2026|access-date=October 3, 2026}}
+| date2 = October 5
+| score2 = New York Yankees – 2, '''Tampa Bay Rays''' – 5
+| loc2 = Tropicana Field
+| time2 = 3:02
+| att2 = 40,226
+| ref2 = {{cite web|title=Yankees 2, Rays 5 Final|url=https://www.mlb.com/gameday/yankees-vs-rays/2026/10/05/849839/final|website=MLB.com|date=October 5, 2026|access-date=October 5, 2026}}
+| date3 = October 7
+| score3 = '''Tampa Bay Rays''' – 4, New York Yankees – 3
+| loc3 = [[Yankee Stadium]]
+| time3 = 3:04
+| att3 = 48,865
+| ref3 = {{cite web|title=Rays 4, Yankees 3 Final|url=https://www.mlb.com/gameday/rays-vs-yankees/2026/10/07/849838/final|website=MLB.com|date=October 7, 2026|access-date=October 7, 2026}} }}
+This was the second postseason meeting between the Rays and Yankees. They last met in the ALDS in [[2020 American League Division Series#Tampa Bay vs. New York|2020]], which the Rays won in five games before falling in the World Series. The Rays swept the Yankees to advance to the ALCS for the first time since [[2020 ALCS|2020]].
+[[Drew Rasmussen]] pitched eight shutout innings despite having a no-hit bid broken up as the Rays narrowly took Game 1. Game 2 turned out to be a disaster for the Yankees, as they committed three errors in the first inning, and the Rays offense chased [[Cam Schlittler]] from the mound as they won to take a 2–0 series lead headed to the Bronx. In Game 3, misfortune fell upon the Yankees again, as what would've been a game-tying two-run home run for [[Anthony Volpe]] in the bottom of the sixth was changed to an RBI double due to fan interference, which kept the Rays in the lead for good as they completed the sweep. This was the first playoff series win for the Rays since winning the American League pennant in 2020, and it marked the first time ever that the Yankees were swept in a postseason series outside of the ALCS and World Series.
+===(2) Cleveland Guardians vs. (6) Chicago White Sox===
+{{MLB Playoff Summary
+| summary =
+| winner = Cleveland
+| leader =
+| score = 3–2
+| date1 = October 3
+| score1 = '''Chicago White Sox''' – 3 Cleveland Guardians – 0
+| loc1 = [[Progressive Field]]
+| time1 = 2:46
+| att1 = 34,287
+| ref1 = {{cite web|title=White Sox 3, Guardians 0 Final|url=https://www.mlb.com/gameday/white-sox-vs-guardians/2026/10/03/849829/final|website=MLB.com|date=October 3, 2026|access-date=October 3, 2026}}
+| date2 = October 5
+| score2 = '''Chicago White Sox''' – 4 Cleveland Guardians – 3
+| loc2 = Progressive Field
+| time2 = 3:06
+| att2 = 32,050
+| ref2 = {{cite web|title=White Sox 4, Guardians 3 Final|url=https://www.mlb.com/gameday/white-sox-vs-guardians/2026/10/05/849834/final|website=MLB.com|date=October 5, 2026|access-date=October 5, 2026}}
+| date3 = October 7
+| score3 = '''Cleveland Guardians''' – 9 Chicago White Sox – 3
+| loc3 = [[Rate Field]]
+| time3 = 3:16
+| att3 = 40,590
+| ref3 = {{cite web|title=Guardians 9, White Sox 3 Final|url=https://www.mlb.com/gameday/guardians-vs-white-sox/2026/10/07/849833/preview|website=MLB.com|date=October 7, 2026|access-date=October 7, 2026}}
+| date4 = October 8
+| score4 = '''Cleveland Guardians''' – 9 Chicago White Sox – 5
+| loc4 = Rate Field
+| time4 = 3:39
+| att4 = 39,920
+| ref4 = {{cite web|title=Guardians 9, White Sox 5 Final|url=https://www.mlb.com/gameday/guardians-vs-white-sox/2026/10/08/849832/final|website=MLB.com|date=October 8, 2026|access-date=October 9, 2026}}
+| date5 = October 10
+| score5 = Chicago White Sox – 0, '''Cleveland Guardians''' – 2
+| loc5 = Progressive Field
+| time5 = 2:36
+| att5 = 36,889
+| ref5 = {{cite web|title=White Sox 0, Guardians 2 Final|url=https://www.mlb.com/gameday/white-sox-vs-guardians/2026/10/10/849831/final|website=MLB.com|date=October 10, 2026|access-date=October 10, 2026}}
+}}
+This was the first postseason meeting between the Guardians and White Sox. The Guardians overcame a two-games-to-none series deficit to defeat the White Sox in five games, returning to the ALCS for second time in the last three years ([[2024 American League Championship Series|2024]], 2026). This was the first 0–2 series comeback in the ALDS since [[2017 ALDS#Cleveland vs. New York|2017]], which the Guardians/Indians, ironically, lost.
+A two-run home run from [[Munetaka Murakami]] in the top of the fourth turned out to be all the White Sox needed to steal Game 1 on the road. In Game 2, the Guardians took a 2–0 lead early after a throwing error by Chicago's [[Sean Newcomb]] in the bottom of the first, but the White Sox rallied with four unanswered runs off of RBIs from Murakami, [[Braden Montgomery]], and [[Chase Meidroth]] across the fourth and sixth innings respectively to take a 2–0 series lead headed to Chicago. Then, the White Sox imploded. In Game 3, the Guardians blew out the White Sox to avoid a sweep. In Game 4, the White Sox held a 4–3 lead after the fifth, but then the Guardians put up six unanswered runs in the top of the sixth, capped off by a two-run RBI single from [[Jo Adell]], to force a decisive fifth game back in Cleveland. In Game 5, [[Gavin Williams (baseball)|Gavin Williams]] pitched nearly six innings of shutout ball, and [[José Ramírez (third baseman)|José Ramírez]] hit a go-ahead two-run homer in the bottom of the fourth to put the Guardians in the lead for good, completing an improbable comeback.
+With the win, the Guardians were now 1–1 against the [[Chicago]] MLB teams in the postseason, having previously lost the [[2016 World Series]] in seven games to the [[Chicago Cubs|Cubs]], when the team was still known as the Cleveland Indians.
+==National League Division Series==
+{{Main article|2026 National League Division Series}}
+===(1) Milwaukee Brewers vs. (4) San Diego Padres===
+{{MLB Playoff Summary
+| summary =
+| winner = Milwaukee
+| leader =
+| score = 3–1
+| date1 = October 3
+| score1 = San Diego Padres – 2, '''Milwaukee Brewers''' – 3
+| loc1 = [[American Family Field]]
+| time1 = 3:28
+| att1 = 42,843
+| ref1 = {{cite web|title=Padres 2, Brewers 3 Final|url=https://www.mlb.com/gameday/padres-vs-brewers/2026/10/03/849830/final|website=MLB.com|date=October 3, 2026|access-date=October 3, 2026}}
+| date2 = October 4
+| score2 = San Diego Padres – 3, '''Milwaukee Brewers''' – 4
+| loc2 = American Family Field
+| time2 = 3:14
+| att2 = 41,683
+| ref2 = {{cite web|title=Padres 3, Brewers 4 Final|url=https://www.mlb.com/gameday/padres-vs-brewers/2026/10/04/849825/final|website=MLB.com|date=October 4, 2026|access-date=October 4, 2026}}
+| date3 = October 6
+| score3 = Milwaukee Brewers – 3, '''San Diego Padres''' – 4
+| loc3 = [[Petco Park]]
+| time3 = 3:22
+| att3 = 47,708
+| ref3 = {{cite web|title=Brewers 3, Padres 4 Final|url=https://www.mlb.com/gameday/brewers-vs-padres/2026/10/06/849826/final|website=MLB.com|date=October 6, 2026|access-date=October 6, 2026}}
+| date4 = October 7
+| score4 = '''Milwaukee Brewers''' – 3, San Diego Padres – 1
+| loc4 = Petco Park
+| time4 = 3:00
+| att4 = 47,712
+| ref4 = {{cite web|title=Brewers 3, Padres 1 Final|url=https://www.mlb.com/gameday/brewers-vs-padres/2026/10/07/849827/final|website=MLB.com|date=October 8, 2026|access-date=October 8, 2026}}
+}}
+This was the first postseason meeting between the Brewers and Padres, both [[1969 Major League Baseball expansion|expansion teams from 1969]]. The Brewers defeated the Padres in four games to advance to the NLCS for the third time in eight years.
+In Game 1, the Padres took an early 2–0 lead in the top of the second, but the Brewers rallied with three unanswered runs off of home runs from [[Jackson Chourio]] and [[William Contreras]] to win. In Game 2, the Brewers again found themselves trailing the Padres, but they rallied to win in the bottom of the ninth thanks to a walk-off two-run RBI single from Chourio to take a 2–0 series lead headed to San Diego. A solo homer from [[Jake Cronenworth]] broke a 2–2 tie in the bottom of the sixth and put the Padres back in the lead for good as they won Game 3. In Game 4, with the game tied at one going into the fifth, Chourio hit an RBI single scoring [[Garrett Mitchell (baseball)|Garrett Mitchell]] which put the Brewers in the lead for good as they closed out the series. This was the first playoff road game won by the Brewers since Game 3 of the NLCS in [[2018 NLCS#Game 3|2018]].
+===(2) Los Angeles Dodgers vs. (3) Atlanta Braves===
+{{MLB Playoff Summary
+| summary =
+| winner = Los Angeles
+| leader =
+| score = 3–1
+| date1 = October 3
+| score1 = Atlanta Braves – 3, '''Los Angeles Dodgers''' – 5
+| loc1 = [[Dodger Stadium]]
+| time1 = 2:44
+| att1 = 50,194
+| ref1 = {{cite web|title=Braves 3, Dodgers 5 Final|url=https://www.mlb.com/gameday/braves-vs-dodgers/2026/10/03/849828/final|website=MLB.com|date=October 3, 2026|access-date=October 3, 2026}}
+| date2 = October 4
+| score2 = '''Atlanta Braves''' – 3, Los Angeles Dodgers – 2
+| loc2 = Dodger Stadium
+| time2 = 3:18
+| att2 = 50,729
+| ref2 = {{cite web|title=Braves 3, Dodgers 2 Final|url=https://www.mlb.com/gameday/braves-vs-dodgers/2026/10/04/849823/final|website=MLB.com|date=October 4, 2026|access-date=October 4, 2026}}
+| date3 = October 6
+| score3 = '''Los Angeles Dodgers''' – 3, Atlanta Braves – 1
+| loc3 = [[Truist Park]]
+| time3 = 2:56
+| att3 = 42,420
+| ref3 = {{cite web|title=Dodgers 3, Braves 1 Final|url=https://www.mlb.com/gameday/dodgers-vs-braves/2026/10/06/849819/final|website=MLB.com|date=October 6, 2026|access-date=October 6, 2026}}
+| date4 = October 7
+| score4 = '''Los Angeles Dodgers''' – 4, Atlanta Braves – 1
+| loc4 = Truist Park
+| time4 = 2:54
+| att4 = 41,173
+| ref4 = {{cite web|title=Dodgers 4, Braves 1 Final|url=https://www.mlb.com/gameday/dodgers-vs-braves/2026/10/07/849822/final|website=MLB.com|date=October 7, 2026|access-date=October 8, 2026}}
+}}
+This was the sixth postseason matchup between the Dodgers and Braves ([[1996 National League Division Series#Atlanta vs. Los Angeles|1996]], [[2013 National League Division Series#Los Angeles vs. Atlanta|2013]], [[2018 National League Division Series#Los Angeles vs. Atlanta|2018]], [[2020 National League Championship Series|2020]], [[2021 National League Championship Series|2021]]), tying [[Pirates–Reds rivalry|Reds–Pirates]], [[Cardinals–Dodgers rivalry|Dodgers–Cardinals]] and Dodgers–Phillies for the most frequent postseason matchups in the National League. {{cite web |last1=Langs |first1=Sarah |title=The 14 most common postseason matchups |url=https://www.mlb.com/news/most-common-postseason-matchups |website=MLB.com |access-date=2 October 2025}} The Dodgers defeated the Braves in four games to advance to the NLCS for the eleventh time in the last eighteen years.
+[[Tarik Skubal]] pitched six solid innings and the Dodger bullpen stopped a late rally by the Braves as they took Game 1. In Game 2, a pair of RBIs from [[Michael Harris II]] gave the Braves a narrow victory as they evened the series headed to Atlanta. In Game 3, [[Yoshinobu Yamamoto]] pitched seven strong innings, and home runs from [[Teoscar Hernandez]] and 2021 Braves alum [[Freddie Freeman]] secured the victory for the Dodgers. In Game 4, the Braves struck first as Harris scored off a wild pitch from [[Tyler Glasnow]], but the Dodgers scored four unanswered runs to take the lead for good, closing out the series.
+With the win, the Dodgers improved to 4–2 against the Braves in the postseason, having previously won in 2013, 2018 and 2020.
+==American League Championship Series==
+{{Main article|2026 American League Championship Series}}
+===(1) Tampa Bay Rays vs. (2) Cleveland Guardians===
+{{MLB Playoff Summary
+| summary =
+| winner = Tampa Bay
+| leader =
+| score = 4–2
+| date1 = October 12
+| score1 = '''Cleveland Guardians''' – 7, Tampa Bay Rays – 3
+| loc1 = [[Tropicana Field]]
+| time1 = 2:57
+| att1 = 35,361
+| ref1 = {{cite web|title=Guardians 7, Rays 3 Final|url=https://www.mlb.com/gameday/guardians-vs-rays/2026/10/12/849820/final|website=MLB.com|date=October 12, 2026|access-date=October 12, 2026}}
+| date2 = October 13
+| score2 = Cleveland Guardians – 1 '''Tampa Bay Rays''' – 3
+| loc2 = Tropicana Field
+| time2 = 2:42
+| att2 = 32,125
+| ref2 = {{cite web|title=Guardians 1, Rays 3 Final|url=https://www.mlb.com/gameday/guardians-vs-rays/2026/10/13/849813/final|website=MLB.com|date=October 13, 2026|access-date=October 13, 2026}}
+| date3 = October 15
+| score3 = Tampa Bay Rays – 2, '''Cleveland Guardians''' – 3
+| loc3 = [[Progressive Field]]
+| time3 = 2:28
+| att3 = 30,101
+| ref3 = {{cite web|title=Rays 2, Guardians 3 Final|url=https://www.mlb.com/gameday/rays-vs-guardians/2026/10/15/849818/final|website=MLB.com|date=October 15, 2026|access-date=October 15, 2026}}
+| date4 = October 17
+| score4 = '''Tampa Bay Rays''' – 7, Cleveland Guardians – 3
+| loc4 = Progressive Field
+| time4 = 3:10
+| att4 = 33,355
+| ref4 = {{cite web|title=Rays 7, Guardians 3 Final|url=https://www.mlb.com/gameday/rays-vs-guardians/2026/10/17/849816/final|website=MLB.com|date=October 17, 2026|access-date=October 17, 2026}}
+| date5 = October 18
+| score5 = '''Tampa Bay Rays''' – 3, Cleveland Guardians – 1
+| loc5 = Progressive Field
+| time5 = 2:50
+| att5 = 36,303
+| ref5 = {{cite web|title=Rays 3, Guardians 1 Final|url=https://www.mlb.com/gameday/rays-vs-guardians/2026/10/18/849817/final|website=MLB.com|date=October 18, 2026|access-date=October 18, 2026}}
+| date6 = October 19
+| score6 = Cleveland Guardians – 3, '''Tampa Bay Rays''' – 7
+| loc6 = Tropicana Field
+| time6 = 2:55
+| att6 = 40,230
+| ref6 = {{cite web|title=Guardians 3, Rays 7 Final|url=https://www.mlb.com/gameday/guardians-vs-rays/2026/10/19/849815/final|website=MLB.com|date=October 19, 2026|access-date=October 19, 2026}}
+}}
+This was the third postseason meeting between the Rays and Guardians ([[2013 American League Wild Card Game|2013]], [[2022 American League Wild Card Series#Cleveland vs. Tampa Bay|2022]]), and their first meeting outside of the Wild Card round. The Rays won in the former, and the Guardians swept in the latter. {{cite web |title=World Series and MLB Playoffs History |url=https://www.baseball-reference.com/postseason/}} The Rays defeated the Guardians in six games to advance to the World Series for the first time since {{wsy|2020}}.
+[[Chase DeLauter]] hit a two-run RBI single in the top of the eighth to break a 2–2 tie as the Guardians stole Game 1 on the road. [[Freddy Peralta]] pitched six innings of shutout ball in Game 2 as the Rays evened the series headed to Cleveland. In Game 3, the Rays took a 2–1 lead in the top of the fourth off a two-run RBI triple from [[Chandler Simpson]], but then [[Petey Halpin]] hit a two-run homer in the bottom of the fifth to put the Guardians in the lead for good as they regained the series lead. In Game 4, RBIs from [[Junior Caminero]] and [[Jonathan Aranda]] carried the Rays to victory as they evened the series at two. [[Drew Rasmussen]] pitched seven solid innings in Game 5 as the Rays took a 3–2 series lead headed back to St. Petersburg. In Game 6, a two-run RBI double from [[Richie Palacios]] and a pair of two-run homers from Caminero and [[Yandy Díaz]] would ultimately secure the pennant for the Rays. This was the first pennant the Rays won at home since [[2008 ALCS|2008]] (the ALCS in [[2020 ALCS|2020]] was played at a neutral site due to the [[COVID-19 pandemic]]).
+Peralta was named the [[League Championship Series Most Valuable Player Award|2026 ALCS MVP]] after winning two games for the Rays. He pitched in twelve innings, three games total while giving up only one run and striking out nine batters. {{cite web |title=Freddy Peralta Game Log |url=https://www.baseball-reference.com/players/gl.fcgi?id=peralfr01&t=p&year=0&post=1}}
+==National League Championship Series==
+{{Main article|2026 National League Championship Series}}
+===(1) Milwaukee Brewers vs. (2) Los Angeles Dodgers===
+{{MLB Playoff Summary
+| summary =
+| winner = Milwaukee
+| leader =
+| score = 4–0
+| date1 = October 11
+| score1 = Los Angeles Dodgers – 1, '''Milwaukee Brewers''' – 2
+| loc1 = [[American Family Field]]
+| time1 = 2:55
+| att1 = 42,617
+| ref1 = {{cite web|title=Dodgers 1, Brewers 2 Final|url=https://www.mlb.com/gameday/dodgers-vs-brewers/2026/10/11/849809/final|website=MLB.com|date=October 11, 2026|access-date=October 11, 2026}}
+| date2 = October 12
+| score2 = Los Angeles Dodgers – 4, '''Milwaukee Brewers''' – 7
+| loc2 = American Family Field
+| time2 = 3:21
+| att2 = 42,516
+| ref2 = {{cite web|title=Dodgers 4, Brewers 7 Final|url=https://www.mlb.com/gameday/dodgers-vs-brewers/2026/10/12/849812/final|website=MLB.com|date=October 12, 2026|access-date=October 12, 2026}}
+| date3 = October 14
+| score3 = '''Milwaukee Brewers''' – 6, Los Angeles Dodgers – 2
+| loc3 = [[Dodger Stadium]]
+| time3 = 3:02
+| att3 = 50,708
+| ref3 = {{cite web|title=Brewers 6, Dodgers 2 Final|url=https://www.mlb.com/gameday/brewers-vs-dodgers/2026/10/14/849811/final|website=MLB.com|date=October 14, 2026|access-date=October 14, 2026}}
+| date4 = October 15
+| score4 = '''Milwaukee Brewers''' – 6, Los Angeles Dodgers – 4
+| loc4 = Dodger Stadium
+| time4 = 2:54
+| att4 = 49,105
+| ref4 = {{cite web|title=Brewers 6, Dodgers 4 Final|url=https://www.mlb.com/gameday/brewers-vs-dodgers/2026/10/15/849810/final|website=MLB.com|date=October 15, 2026|access-date=October 15, 2026}}
+}}
+This was the fourth postseason meeting between the Brewers and Dodgers ([[2018 NLCS|2018]], [[2020 National League Wild Card Series#Los Angeles vs. Milwaukee|2020]], [[2025 NLCS|2025]]). The Dodgers won all three previous meetings, making it to the World Series all three times (the Dodgers are 2–1 in the World Series when beating Milwaukee en route, losing the first and winning the latter two). In one of the most unexpected twists in postseason history, the Brewers swept the two-time defending World Series champion Dodgers to advance to the World Series for the first time since {{wsy|1982}}, ending what was the third longest pennant drought in the majors at the time (in the process denying a rematch of the [[2020 World Series]] between the Dodgers and Rays). {{Cite web|url=https://sports.yahoo.com/mlb/article/these-brewers-arent-cinderella-they-might-be-mlbs-next-behemoth-195530133.html|last=Dorsey|first=Russell|title=These Brewers aren't Cinderella. They might be MLB's next behemoth|work=Yahoo Sports|date=October 16, 2026|access-date=October 16, 2026}}
+The Brewers rallied to take Game 1 off a solo homer from [[Brice Turang]] and an RBI single from [[Luis Lara]]. In Game 2, the Brewers’ offense chased [[Yoshinobu Yamamoto]] from the mound after {{frac|2|2|3}} innings pitched as they took a 2–0 series lead headed to Los Angeles, marking the shortest postseason start of Yamamoto’s career. In Game 3, the Dodgers took a 2–1 lead in the bottom of the sixth off a two-run RBI double from [[Will Smith (catcher)|Will Smith]], but the Brewers rallied with five unanswered runs off of home runs from [[Jake Bauers]] and [[Garrett Mitchell (baseball)|Garrett Mitchell]], a wild pitch thrown by Dodgers' reliever [[Justin Wrobleski]], and an RBI single from [[Joey Ortiz]], to take a commanding three-games-to-none series lead. In Game 4, the Dodgers took a 4–0 lead in the bottom of the second inning off a three-run homer from [[Shohei Ohtani]], but the Brewers scored six unanswered runs to take the lead for good, securing their first National League pennant and exacting long-awaited revenge on the team that eliminated them three consecutive times. With the sweep by the Brewers, 2026 marked the first time ever that both the Yankees and Dodgers were swept in the postseason. {{Cite web|url=https://www.cbsnews.com/losangeles/news/dodgers-brewers-mlb-nlcs-game-4/|last=Rodriguez|first=Matthew|title=Brewers complete NLCS sweep, ending Dodgers' playoff run|website=[[CBS News]]|date=October 15, 2026|accessdate=November 2, 2026}}
+Bauers won the [[League Championship Series Most Valuable Player Award|2026 NLCS MVP]], the first time for a Brewer, batting .286 in the series with a home run, a double, and six RBI. {{cite web |title=Jake Bauers Game Log |url=https://www.baseball-reference.com/players/gl.fcgi?id=bauerja01&t=b&year=0&post=1}} The Brewers became the fourth franchise to beat both the Dodgers and Angels in the postseason, joining the [[Baltimore Orioles]], [[Boston Red Sox]], and [[New York Yankees]]. {{Cite web|url=https://www.mlb.com/postseason/history|title=Postseason History|website=[[MLB.com]]|accessdate=October 29, 2026}}
+==2026 World Series==
+{{Main article|2026 World Series}}
+===(AL1) Tampa Bay Rays vs. (NL1) Milwaukee Brewers===
+{{MLB Playoff Summary
+| summary =
+| winner = Milwaukee
+| leader =
+| score = 4–1
+| date1 = October 23
+| score1 = Tampa Bay Rays 2, '''Milwaukee Brewers''' – 3
+| loc1 = [[American Family Field]]
+| time1 = 3:09
+| att1 = 43,250
+| ref1 = {{cite web|title=Rays 2, Brewers 3 Final|url=https://www.mlb.com/gameday/rays-vs-brewers/2026/10/23/849805/final|website=MLB.com|date=October 23, 2026|access-date=October 23, 2026}}
+| date2 = October 24
+| score2 = Tampa Bay Rays 4, '''Milwaukee Brewers''' – 5
+| loc2 = American Family Field
+| time2 = 3:38
+| att2 = 43,245
+| ref2 = {{cite web|title=Rays 4, Brewers 5 Final|url=https://www.mlb.com/gameday/rays-vs-brewers/2026/10/24/849802/final|website=MLB.com|date=October 24, 2026|access-date=October 24, 2026}}
+| date3 = October 26
+| score3 = '''Milwaukee Brewers''' – 10, Tampa Bay Rays – 1
+| loc3 = [[Tropicana Field]]
+| time3 = 3:00
+| att3 = 40,388
+| ref3 = {{cite web|title=Brewers 10, Rays 1 Final|url=https://www.mlb.com/gameday/brewers-vs-rays/2026/10/26/849804/final|website=MLB.com|date=October 26, 2026|access-date=October 26, 2026}}
+| date4 = October 27
+| score4 = Milwaukee Brewers – 3, '''Tampa Bay Rays''' – 4 {{small|(12)}}
+| loc4 = Tropicana Field
+| time4 = 4:20
+| att4 = 40,514
+| ref4 = {{cite web|title=Brewers 3, Rays 4 (12) Final|url=https://www.mlb.com/gameday/brewers-vs-rays/2026/10/27/849803/final|website=MLB.com|date=October 27, 2026|access-date=October 27, 2026}}
+| date5 = October 28
+| score5 = '''Milwaukee Brewers''' – 4, Tampa Bay Rays – 1
+| loc5 = Tropicana Field
+| time5 = 3:05
+| att5 = 40,489
+| ref5 = {{cite web|title=Brewers 4, Rays 1 Final|url=https://www.mlb.com/gameday/brewers-vs-al-rays/2026/10/28/849799/final|website=MLB.com|date=October 28, 2026|access-date=October 28, 2026}}
+}}
+This was the first World Series since {{wsy|1980}} to feature teams that had not won a championship before, the first since {{wsy|2016}} to not feature a team from [[Texas]] or [[California]], the sixth to feature both #1 seeds from the American and National leagues ({{wsy|1995}}, {{wsy|1999}}, {{wsy|2013}}, {{wsy|2020}}, {{wsy|2024}}), and the fourth played between expansion teams ({{wsy|2015}}, {{wsy|2019}}, {{wsy|2023}}). The Brewers defeated the Rays in five games to win their first World Series championship in franchise history. This was the third straight World Series won by the National League.
+In the first World Series game played in Milwaukee in 44 years, [[Jacob Misiorowski]] threw five solid innings as the Brewers narrowly prevailed despite having a game-winning double play overturned in the top of the ninth. In Game 2, [[Liam Hicks]] gave the Rays a 4-0 lead in the top of the first, but the Brewers rallied with five unanswered runs, capped off by an RBI single from [[Cooper Pratt]], to take a 2–0 series lead headed to St. Petersburg. In Game 3, [[Robert Gasser]] pitched six innings of shutout ball as the Brewers blew out the Rays to take a commanding three games to none series lead. However, the Brewers weren’t out of the woods just yet. In a long and grueling Game 4, with the Brewers three outs away from the championship, the Rays rallied with RBIs from [[Jonny DeLuca]] and [[Ben Williamson (baseball)|Ben Williamson]] in the bottom of the twelfth to avoid a sweep. Game 4 was notable for [[Jackson Chourio]] recording his tenth hit in the first four games of the World Series, tying the record set by [[Babe Ruth]] in {{wsy|1928}} despite the loss. {{Cite web|url=https://sports.yahoo.com/articles/brewers-jackson-chourio-tied-98-214516832.html|last=Mohammed|first=Aaliyan|title=Brewers' Jackson Chourio Tied 98-Year-Old Babe Ruth Record In World Series Loss|website=Yahoo Sports|date=October 28, 2026|accessdate=October 29, 2026}} However, that was all the Rays could manage. In Game 5, Misiorowski threw almost six shutout innings, and an RBI single from Pratt in the top of the second put the Brewers in the lead for good as they secured their first championship.
+With the win, the Brewers brought Milwaukee its first World Series title since {{wsy|1957}}, which was won by the [[Milwaukee Braves|Braves]] during their time as a Milwaukee team. They became the first NL Central team to win the World Series since the [[Chicago Cubs]] in {{wsy|2016}}.
+The Rays fell to 0–3 in the World Series, having previously lost in {{wsy|2008}} and {{wsy|2020}}. The Rays became the first team to lose in their last three World Series appearances since the [[St. Louis Cardinals]] in {{wsy|1985}}, {{wsy|1987}}, and {{wsy|2004}}. {{Cite web|url=https://www.mlb.com/cardinals/history/postseason-results|title=St. Louis Cardinals Postseason Results|website=[[MLB.com]]|accessdate=October 29, 2026}}
+==Broadcasting==
+===Television coverage===
+[[Major League Baseball on NBC|NBC Sports]] covered the four Wild Card Series, with games split between the [[NBC]] broadcast network and [[NBCSN]] (two series each, one from each league), replacing [[ESPN Major League Baseball|ESPN]]/[[Major League Baseball on ABC|ABC]]. {{cite web|last=Gardner|first=Steve|title=MLB unveils 2026 postseason schedule, World Series begins Oct. 23|url=https://www.usatoday.com/story/sports/mlb/playoffs/2026/08/10/2026-mlb-playoff-schedule-wild-card-division-lcs-world-series/91243928007/|work=USA Today|date=August 10, 2026|access-date=September 1, 2026}} {{cite web|title=Wild Card Series game times announced|url=https://www.mlb.com/news/2026-wild-card-series-game-times|website=MLB.com|date=September 27, 2026|access-date=September 27, 2026}} [[Major League Baseball on TBS|TBS]] and [[TruTV]] covered the [[2026 American League Division Series|American League Division Series]] and [[2026 American League Championship Series|American League Championship Series]]. [[MLB on Fox|Fox Sports]] (either on the [[Fox Broadcasting Company|Fox]] broadcast network and/or [[MLB on FS1|FS1]]) have coverage of the [[2026 National League Division Series|National League Division Series]] and [[2026 National League Championship Series|National League Championship Series]]. Two games aired exclusively on the Fox broadcast network (a single NLDS Game 1 and NLCS Game 1), with FS1 airing the remaining games in those series, Both networks aired NLCS Game 2.{{cn|date=October 2026}}
+The [[2026 World Series|World Series]] air on the Fox broadcast network for the 27th consecutive year.
+Spanish-language broadcasts are available on [[Universo (TV channel)|Universo]] for select NBC Sports games (and streaming on Peacock for games not on the channel), [[Fox Deportes]] for Fox Sports' games, and [[UniMás]] for TBS's games. {{cite web |title=Complete broadcast schedule announced for the 2026 Division Series presented by Booking.com |url=https://www.mlb.com/press-release/press-release-complete-broadcast-schedule-announced-for-the-2026-division-series-presented-by-booking-com |website=MLB.com}} {{cite web |title=Today's updated start times: 1 ET (ALCS Game 3, TBS/HBO Max), 8 ET (NLCS Game 4, FS1, FOX One) |url=https://www.mlb.com/news/updated-alcs-nlcs-start-times-oct-15 |website=MLB.com}}
+===Streaming===
+[[Peacock (streaming service)|Peacock]] streamed all four Wild Card Series. TBS's games is being available on [[HBO Max]]'s ad-free tiers, while Fox Sports games is being available on [[Fox One]].
+===Radio===
+[[ESPN Radio]] and [[TUDN Radio]] are airing the entire postseason in English and Spanish, respectively. {{cite web |title=TUDN Radio Returns as the Exclusive U.S. Spanish-Language Broadcast Home for the 2026 MLB Postseason |url=https://corporate.televisaunivision.com/press/2026/10/02/tudn-radio-returns-as-the-exclusive-u-s-spanish-language-broadcast-home-for-the-2026-mlb-postseason/ |website=TelevisaUnivision |date=2 October 2026}}
+==Notes==
+{{notelist}}
+==References==
+{{reflist}}
+==External links==
+*[https://www.baseball-reference.com/leagues/majors/2026-standings.shtml/ Major League Baseball Standings and Expanded Standings – 2026]
+{{2026 MLB Playoffs navbox}}
+{{Major League Baseball postseason|state=collapsed}}
+{{DEFAULTSORT:2026 Major League Baseball Season}}
+[[Category:2026 Major League Baseball season| ]]
+[[Category:Major League Baseball postseason]]

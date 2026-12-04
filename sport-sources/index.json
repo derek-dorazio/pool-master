@@ -1,0 +1,47 @@
+{
+  "fetchedAt": "2026-12-04T11:08:43.010Z",
+  "results": [
+    {
+      "url": "https://en.wikipedia.org/w/index.php?title=2026_NBA_playoffs&action=raw",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "01-en.wikipedia.org.txt"
+    },
+    {
+      "url": "https://en.wikipedia.org/w/index.php?title=2026_WNBA_playoffs&action=raw",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "02-en.wikipedia.org.txt"
+    },
+    {
+      "url": "https://en.wikipedia.org/w/index.php?title=2026_Major_League_Baseball_postseason&action=raw",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "03-en.wikipedia.org.txt"
+    },
+    {
+      "url": "https://en.wikipedia.org/w/index.php?title=2026_NBA_play-in_tournament&action=raw",
+      "rendered": false,
+      "status": "HTTP_ERROR",
+      "httpStatus": 404,
+      "file": "04-en.wikipedia.org.txt"
+    },
+    {
+      "url": "https://statsapi.mlb.com/api/v1/schedule/postseason/series?season=2026&sportId=1",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "05-statsapi.mlb.com.txt"
+    },
+    {
+      "url": "https://statsapi.mlb.com/api/v1/schedule?sportId=1&season=2026&gameType=W&hydrate=linescore",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "06-statsapi.mlb.com.txt"
+    }
+  ]
+}
