@@ -207,6 +207,11 @@ export const ScoredContestEntryPickKnockoutDtoSchema = z.object({
 }).describe('Head-to-head extension of a scored pick: the team\'s knockout points and how they came about.');
 export type ScoredContestEntryPickKnockoutDto = z.infer<typeof ScoredContestEntryPickKnockoutDtoSchema>;
 
+const ScoredContestEntryPickCompositeDtoSchema = z.object({
+  points: z.number().int().nullable().describe('The player\'s points in this contest: his composite scores under the contest\'s scoring profile, summed over the covered Games his team has played. Null until a covered Game scores him.'),
+  gameCount: z.number().int().min(0).describe('How many of the covered Games have scored him so far.'),
+}).describe('Composite-total extension of a scored pick (a Clutch Card\'s player): the player\'s points from the Games played.');
+
 export const ScoredContestEntryPickDtoSchema = z.object({
   pickId: z.string().describe('ContestEntryPick row identifier.'),
   sportEventParticipantId: z.string().describe('The picked field row. Its scores are the matching entry of `participants`; a pick is a pointer, not a copy.'),
@@ -217,6 +222,7 @@ export const ScoredContestEntryPickDtoSchema = z.object({
   golf: ScoredContestEntryPickGolfDtoSchema.nullable().describe('Present for a golf contest; null otherwise.'),
   race: ScoredContestEntryPickRaceDtoSchema.nullable().describe('Present for a finish-position contest (a horse race); null otherwise.'),
   knockout: ScoredContestEntryPickKnockoutDtoSchema.nullable().describe('Present for a head-to-head contest (a basketball bracket); null otherwise.'),
+  composite: ScoredContestEntryPickCompositeDtoSchema.nullable().describe('Present for a contest scored by composite total (a Clutch Card); null otherwise.'),
 }).describe('One pick on a contest entry, with whether it counts.');
 export type ScoredContestEntryPickDto = z.infer<typeof ScoredContestEntryPickDtoSchema>;
 

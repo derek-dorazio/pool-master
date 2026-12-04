@@ -475,6 +475,66 @@ describe('a Game\'s player scores', () => {
 });
 
 
+// A Clutch Card ranks each picked player by their stored Game scores summed under its own
+// composite (#2030): one read for the whole field, however many players it names.
+describe('a contest\'s composite totals', () => {
+  const service = () => new GamePlayerScoreService({ scores: new PrismaGamePlayerScoreRepository(getPrisma()), stats: new PrismaGamePlayerStatRepository(getPrisma()), domainEvents: testDomainEvents() });
+
+  /** Chief 0 catches 5 passes in Game 7001 and 3 in Game 7003, both Chiefs at the Bills; Chief 1 plays in neither. */
+  async function scoredWeek() {
+    const week = await footballWeek(2, ['7001', '7002', '7003']);
+    const { sportEventId } = await getPrisma().sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: week.games[0].id }, select: { sportEventId: true } });
+    const redzone = await contestOnWeek([sportEventId], ContestStatus.OPEN, 'REDZONE');
+    const hatTrick = await contestOnWeek([sportEventId], ContestStatus.OPEN, 'HAT_TRICK');
+    const { sync } = boxScoreSync(() => [
+      { providerGameId: '7001', playerExternalId: '100', playerName: null, teamExternalId: CHIEFS_FEED_ID, stats: [{ stat: SportStat.RECEPTIONS, value: 5 }] },
+      { providerGameId: '7003', playerExternalId: '100', playerName: null, teamExternalId: CHIEFS_FEED_ID, stats: [{ stat: SportStat.RECEPTIONS, value: 3 }] },
+    ]);
+    await sync.syncGames(week.league.id, week.games.map((game) => game.id));
+    await service().scoreGames({ sportLeagueId: week.league.id, sportEventRoundMatchGameIds: week.games.map((game) => game.id) });
+    return { ...week, sportEventId, redzone, hatTrick };
+  }
+
+  it('sums each player\'s Game scores under the contest\'s own composite with the Games counted, and leaves out a player no Game scored', async () => {
+    const { roster, sportEventId, redzone, hatTrick } = await scoredWeek();
+    const repository = new PrismaGamePlayerScoreRepository(getPrisma());
+    const participantIds = roster.map((player) => player.id);
+
+    const totals = await repository.findCompositeTotals({ contestId: redzone.id, sportEventId, participantIds });
+    expect(totals).toEqual([{ participantId: roster[0].id, total: 8, gameCount: 2, asOf: expect.any(Date) }]);
+    expect((await repository.findCompositeTotals({ contestId: hatTrick.id, sportEventId, participantIds })).map((total) => [total.total, total.gameCount])).toEqual([[0, 2]]);
+  });
+
+  it('reads no total for no players, an unknown contest, or another event', async () => {
+    const { roster, sportEventId, redzone } = await scoredWeek();
+    const repository = new PrismaGamePlayerScoreRepository(getPrisma());
+
+    await expect(repository.findCompositeTotals({ contestId: redzone.id, sportEventId, participantIds: [] })).resolves.toEqual([]);
+    await expect(repository.findCompositeTotals({ contestId: randomUUID(), sportEventId, participantIds: [roster[0].id] })).resolves.toEqual([]);
+    await expect(repository.findCompositeTotals({ contestId: redzone.id, sportEventId: randomUUID(), participantIds: [roster[0].id] })).resolves.toEqual([]);
+  });
+
+  it('reads a contest\'s totals in the same statements for 2 players as for 20', async () => {
+    await expectSameStatementCount({
+      seed: async (players) => {
+        const week = await footballWeek(players, [`${randomUUID().slice(0, 8)}-0`]);
+        const providerGameId = await getPrisma().sportEventRoundMatchGameProviderMapping.findFirstOrThrow({ where: { sportEventRoundMatchGameId: week.games[0].id }, select: { externalId: true } })
+          .then((mapping) => mapping.externalId);
+        const { sportEventId } = await getPrisma().sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: week.games[0].id }, select: { sportEventId: true } });
+        const contest = await contestOnWeek([sportEventId], ContestStatus.OPEN, 'REDZONE');
+        const lines = week.roster.map((_, index): ProviderPlayerGameStats => (
+          { providerGameId, playerExternalId: String(100 + index), playerName: null, teamExternalId: CHIEFS_FEED_ID, stats: [{ stat: SportStat.RECEPTIONS, value: index + 1 }] }
+        ));
+        await boxScoreSync(() => lines).sync.syncGames(week.league.id, week.games.map((game) => game.id));
+        await service().scoreGames({ sportLeagueId: week.league.id, sportEventRoundMatchGameIds: week.games.map((game) => game.id) });
+        return { contestId: contest.id, sportEventId, participantIds: week.roster.map((player) => player.id) };
+      },
+      call: (input) => new PrismaGamePlayerScoreRepository(getPrisma()).findCompositeTotals(input),
+      rowsShown: (totals) => totals.length,
+    });
+  });
+});
+
 describe('the player score reads and writes with nothing to do', () => {
   it('reads no Game and no weights for no ids or an unknown Game, and writes nothing for a Game no composite scores', async () => {
     const repository = new PrismaGamePlayerScoreRepository(getPrisma());

@@ -1237,6 +1237,21 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
     return inSeatSeedOrder(rows, seatSeeds).map((row) => toFieldRow(row, event.sportLeagueId, fieldResults, seasonSlotId));
   }
 
+  async findPlayerFieldForEvent(event: FieldReadEvent, coveredSeasonSlotIds: readonly string[]): Promise<SportEventParticipantView[]> {
+    const rows = await this.prisma.sportEventParticipant.findMany({
+      where: { sportEventId: event.sportEventId, teamSportEventParticipantId: { not: null } },
+      include: fieldRowInclude([]),
+    });
+    // The set the contest picks from: the first covered slot any player row is valued in. A player
+    // row is valued only in player sets, so any valuation of it is one.
+    const valuedSlotIds = new Set(rows.flatMap((row) => row.valuations.map((valuation) => valuation.sportEventSlotId)));
+    const eventSlots = rows.at(0)?.sportEvent.slots ?? [];
+    const setSeasonSlotId = coveredSeasonSlotIds.find((seasonSlotId) => eventSlots.some((slot) => slot.seasonSlot.id === seasonSlotId && valuedSlotIds.has(slot.id)));
+    return rows.map((row) => (setSeasonSlotId === undefined
+      ? { ...toFieldRow(row, event.sportLeagueId, new Map()), valuation: null }
+      : toFieldRow(row, event.sportLeagueId, new Map(), setSeasonSlotId)));
+  }
+
   async findFieldsForEvents(events: readonly FieldReadEvent[]): Promise<SportEventParticipantView[]> {
     if (events.length === 0) return [];
     const fieldMatchIds = await readFieldMatchIds(this.prisma, fieldPlayingEventIds(events));

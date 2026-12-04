@@ -97,6 +97,7 @@ function world({
   contestType,
   configurationReadFails = false,
   coveredSlots = COVERED_SLOTS,
+  compositeTotals = [],
 }: {
   configJson?: Record<string, unknown>;
   scoring?: ContestScoring;
@@ -104,6 +105,8 @@ function world({
   contestType?: ContestType;
   configurationReadFails?: boolean;
   coveredSlots?: readonly ContestCoveredSlot[];
+  /** The players' summed Game scores a composite total reads; the field's rows stand in for the event's player rows. */
+  compositeTotals?: ReadonlyArray<{ participantId: string; total: number; gameCount: number; asOf: Date }>;
 } = {}) {
   // Each major is four rounds of par 72, the par read off the golfers' finished rounds.
   const course = { roundCount: 4, slotDefinitions: [] as SportEvent['slotDefinitions'] };
@@ -216,7 +219,9 @@ function world({
     }),
     eventParticipants: {
       listEventParticipants: jest.fn().mockImplementation(async (sportEventId: string) => fields.get(sportEventId) ?? []),
+      listEventPlayers: jest.fn().mockImplementation(async (sportEventId: string) => fields.get(sportEventId) ?? []),
     },
+    compositeTotals: { findCompositeTotals: jest.fn().mockResolvedValue(compositeTotals) },
     // Golf contests pick no games; a bracket contest's settlement is in bracket-standings.test.ts.
     predictions: { findByEntriesAndEvent: jest.fn().mockResolvedValue([]), findByEntriesAndEvents: jest.fn().mockResolvedValue([]) },
     matches: { findBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents: jest.fn().mockResolvedValue([]), findByGameId: jest.fn().mockResolvedValue(null) },
@@ -299,6 +304,24 @@ describe('ContestSettlementService.settleContest — a field contest on one even
       .toEqual([['entry-a', -6, 1, 1], ['entry-b', -1, 2, 1]]);
     expect(w.contest().status).toBe(ContestStatus.COMPLETED);
     expect(summary).toEqual({ contestId: 'majors', slotsSettled: 1, standingsUpserted: 2, completed: true });
+  });
+
+  it('settles a Clutch Card on its players\' summed Game scores, higher first, not on the golf field\'s to-par', async () => {
+    const w = world({
+      contestType: ContestType.CLUTCH_CARD,
+      configJson: { contestType: 'CLUTCH_CARD', picksPerTier: 1, countedScores: 1 },
+      scoring: { scoringDefinition: 'COMPOSITE_TOTAL', settings: {} },
+      compositeTotals: [
+        { participantId: 'participant-sep-m1', total: 12, gameCount: 1, asOf: T },
+        { participantId: 'participant-sep-m2', total: 31, gameCount: 2, asOf: T },
+      ],
+    });
+    w.finish(SLOT);
+
+    await settle(w);
+
+    expect(frozenRows(w.slotStandings)).toEqual([['entry-b', 31, 1], ['entry-a', 12, 2]]);
+    expect(w.contest().status).toBe(ContestStatus.COMPLETED);
   });
 
   it('writes the event\'s board rebuild with the frozen standings and wakes the runner once for it, besides the wake for the contest\'s completion', async () => {

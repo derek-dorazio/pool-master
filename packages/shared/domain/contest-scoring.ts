@@ -18,6 +18,7 @@ export const ParticipantScoringDefinitionIdSchema = z.enum([
   ScoringDefinition.STROKES_TO_PAR_TOTAL,
   ScoringDefinition.FINISH_POSITION_POINTS,
   ScoringDefinition.KNOCKOUT_ROUND_POINTS,
+  ScoringDefinition.COMPOSITE_TOTAL,
 ]);
 export type ParticipantScoringDefinitionId = z.infer<
   typeof ParticipantScoringDefinitionIdSchema
@@ -93,6 +94,17 @@ export const PARTICIPANT_SCORING_DEFINITIONS = {
    * bonus when the contest has one, more is better. A match is one result, not round scores.
    */
   KNOCKOUT_ROUND_POINTS: {
+    direction: 'HIGHER_IS_BETTER',
+    unit: 'POINTS',
+    format: (value: number): string => String(value),
+    formatRound: null,
+  },
+  /**
+   * Composite total (#2030): a picked player's composite scores, under the contest's scoring
+   * profile, summed over the covered Games his team plays, more is better. A Game is one stat
+   * line, not round scores.
+   */
+  COMPOSITE_TOTAL: {
     direction: 'HIGHER_IS_BETTER',
     unit: 'POINTS',
     format: (value: number): string => String(value),
@@ -193,11 +205,19 @@ const StrokesToParTotalSettingsSchema = z.object({
 }).describe('To-par total settings: what an unplayed round scores against par.');
 export type StrokesToParTotalSettings = z.infer<typeof StrokesToParTotalSettingsSchema>;
 
+/**
+ * A composite total's settings (#2030): none. What each stat is worth is the contest's scoring
+ * profile (`Contest.platformScoringProfileId`, copied from its league at creation), not a setting.
+ */
+const CompositeTotalSettingsSchema = z.object({}).describe('Composite total settings: none. The contest\'s scoring profile weighs each stat.');
+export type CompositeTotalSettings = z.infer<typeof CompositeTotalSettingsSchema>;
+
 /** Each participant scoring definition's settings schema; exhaustive, so a new definition declares its settings. */
 export const PARTICIPANT_SCORING_SETTINGS_SCHEMAS = {
   STROKES_TO_PAR_TOTAL: StrokesToParTotalSettingsSchema,
   FINISH_POSITION_POINTS: FinishPositionPointsSettingsSchema,
   KNOCKOUT_ROUND_POINTS: KnockoutRoundPointsSettingsSchema,
+  COMPOSITE_TOTAL: CompositeTotalSettingsSchema,
 } as const satisfies Record<ParticipantScoringDefinitionId, z.ZodType>;
 
 /** One definition's settings, as its schema parses them. */
@@ -230,6 +250,10 @@ export const ContestScoringSettingsSchema = z.discriminatedUnion('scoringDefinit
   z.object({
     scoringDefinition: z.literal(ScoringDefinition.KNOCKOUT_ROUND_POINTS),
     settings: KnockoutRoundPointsSettingsSchema,
+  }),
+  z.object({
+    scoringDefinition: z.literal(ScoringDefinition.COMPOSITE_TOTAL),
+    settings: CompositeTotalSettingsSchema,
   }),
 ]).describe("A contest's participant scoring definition with its settings. The definition must be the one the contest's setup scores by; omitted, the contest takes its setup's settings.");
 

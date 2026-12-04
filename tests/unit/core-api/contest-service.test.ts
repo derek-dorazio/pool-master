@@ -226,6 +226,7 @@ const STARTED_EVENT = {
 function buildService(deps: Partial<ContestServiceDeps> = {}): ContestService {
   return new ContestService({
     seats: NO_BRACKET_SEATS,
+    compositeTotals: { findCompositeTotals: async () => [] },
     contests: createMockContestRepo(),
     configurations: createMockContestConfigurationRepo(),
     entries: createMockEntryRepo(),
@@ -1350,6 +1351,63 @@ describe('ContestService', () => {
         .toEqual(['69', '-2']);
       // The board is computed from the field as read now, not a copy kept for 30 seconds (#1435).
       expect(listEventParticipants).toHaveBeenCalledWith('event-1');
+    });
+
+    it('ranks a Clutch Card\'s leaderboard by its players\' summed Game scores, shows each pick\'s points and Games, and sizes its lineup by the player set\'s tiers', async () => {
+      const contest = buildContest({
+        id: 'contest-1', leagueId: 'league-1', sportEventIds: ['event-1'], contestType: ContestType.CLUTCH_CARD,
+        coveredSlots: [coveredSlotOfEvent('event-1')], status: ContestStatus.ACTIVE,
+      });
+      const player = (id: string, name: string, tierId: string) => ({
+        ...buildGolfFieldView({ id, participantName: name, eventScoreToPar: 0, eventStrokes: 0, status: 'COMPLETE' }),
+        valuation: { sportEventSlotTierId: tierId },
+      });
+      const listEventPlayers = jest.fn().mockResolvedValue([player('sep-qb', 'Quinn Barr', 'tier-1'), player('sep-wr', 'Wes Rowe', 'tier-2'), player('sep-te', 'Ty Ellis', 'tier-2')]);
+      const listEventParticipants = jest.fn().mockResolvedValue([]);
+      const findCompositeTotals = jest.fn().mockResolvedValue([
+        { participantId: 'participant-sep-qb', total: 31, gameCount: 1, asOf: new Date('2027-01-10T23:00:00.000Z') },
+        { participantId: 'participant-sep-wr', total: 18, gameCount: 1, asOf: new Date('2027-01-10T23:00:00.000Z') },
+      ]);
+      const service = buildService({
+        contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue(contest) }),
+        configurations: createMockContestConfigurationRepo({
+          findByContest: jest.fn().mockResolvedValue({
+            id: 'config-1', contestId: 'contest-1',
+            configJson: { contestType: 'CLUTCH_CARD', picksPerTier: 1, countedScores: 2 },
+            scoring: { scoringDefinition: 'COMPOSITE_TOTAL', settings: {} },
+          }),
+        }),
+        memberships: createMockMembershipRepo({ findByLeagueAndUser: jest.fn().mockResolvedValue(buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' })) }),
+        squads: createMockSquadRepo(),
+        squadMemberships: createMockSquadMembershipRepo(),
+        entries: createMockEntryRepo({
+          findByContestWithSquad: jest.fn().mockResolvedValue([
+            { ...DEFAULT_ENTRY_WITH_SQUAD, id: 'entry-1', entryNumber: 1, name: 'Tight End', squadId: 'squad-1', squadName: 'One' },
+            { ...DEFAULT_ENTRY_WITH_SQUAD, id: 'entry-2', entryNumber: 2, name: 'Quarterback', squadId: 'squad-2', squadName: 'Two' },
+          ]),
+        }),
+        picks: fakeContestEntryPickRepo({
+          findByEntriesAndEvents: jest.fn().mockResolvedValue([
+            buildGolfLeaderboardPick('pick-1', 'entry-1', 'sep-wr'),
+            buildGolfLeaderboardPick('pick-2', 'entry-1', 'sep-te'),
+            buildGolfLeaderboardPick('pick-3', 'entry-2', 'sep-qb'),
+            buildGolfLeaderboardPick('pick-4', 'entry-2', 'sep-wr'),
+          ]),
+        }),
+        eventParticipants: fieldReads(listEventParticipants, listEventParticipants, listEventPlayers),
+        compositeTotals: { findCompositeTotals },
+      });
+
+      const { board } = await service.getLeaderboard('contest-1', 'user-1');
+
+      expect(board.scoringDefinitionId).toBe('COMPOSITE_TOTAL');
+      expect(board.countingRule).toEqual({ type: 'BEST_N', count: 2, pickCount: 2 });
+      expect(board.entries.map((entry) => [entry.entryId, entry.totalScore, entry.position])).toEqual([['entry-2', 49, 1], ['entry-1', 18, 2]]);
+      expect(board.entries[0].picks.map((pick) => [pick.pickId, pick.composite])).toEqual([['pick-3', { points: 31, gameCount: 1 }], ['pick-4', { points: 18, gameCount: 1 }]]);
+      expect(board.entries[1].picks.find((pick) => pick.pickId === 'pick-2')?.composite).toEqual({ points: null, gameCount: 0 });
+      expect(listEventPlayers).toHaveBeenCalledWith('event-1', [contest.coveredSlots[0]?.seasonSlotId]);
+      expect(listEventParticipants).not.toHaveBeenCalled();
+      expect(findCompositeTotals).toHaveBeenCalledTimes(1);
     });
 
     it('rejects leaving a contest after picks already exist', async () => {

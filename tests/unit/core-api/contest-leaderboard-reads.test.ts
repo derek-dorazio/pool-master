@@ -1,6 +1,8 @@
 import {
   loadContestLeaderboardEntries,
   loadContestScoringConfiguration,
+  loadEventField,
+  scoreContestField,
   toParticipantScores,
 } from '../../../packages/core-api/src/modules/contests/contest-leaderboard-reads';
 import type { ContestScoringSettings } from '@poolmaster/shared/domain';
@@ -101,6 +103,57 @@ describe('contest leaderboard reads', () => {
       { sportEventParticipantId: 'sep-1', name: 'Ana Park', score: 0, asOf, detail: { scoringFamily: 'STROKE_PLAY', unplayedRoundNumbers: [] } },
       { sportEventParticipantId: 'sep-2', name: 'Ben Cole', score: null, asOf: null, detail: { scoringFamily: 'STROKE_PLAY', unplayedRoundNumbers: [] } },
     ]);
+  });
+});
+
+// A Clutch Card (#2030) picks players and scores each one's stored Game scores summed: one read for
+// the whole field, and a player no covered Game has scored yet stays unscored.
+describe('composite total scoring', () => {
+  const COMPOSITE: ContestScoringSettings = { scoringDefinition: 'COMPOSITE_TOTAL', settings: {} };
+  const players = [
+    { entry: { id: 'sep-qb', status: 'ACTIVE' }, participant: { id: 'p-qb', name: 'Quinn Barr' }, standing: null, fieldResults: [] },
+    { entry: { id: 'sep-wr', status: 'ACTIVE' }, participant: { id: 'p-wr', name: 'Wes Rowe' }, standing: null, fieldResults: [] },
+  ] as unknown as Parameters<typeof toParticipantScores>[0];
+
+  it('scores each player their summed Game scores from one read, and leaves a player with none unscored', async () => {
+    const asOf = new Date('2027-01-10T23:00:00.000Z');
+    const findCompositeTotals = jest.fn().mockResolvedValue([{ participantId: 'p-qb', total: 31, gameCount: 1, asOf }]);
+
+    const scores = await scoreContestField({ compositeTotals: { findCompositeTotals } }, {
+      contestId: 'contest-1', sportEventId: 'event-1', field: players, event: scoringEvent({ roundCount: 1 }), scoring: COMPOSITE, coverage: { slotDefinitionIds: ['def-wild-card'] },
+    });
+
+    expect(findCompositeTotals).toHaveBeenCalledTimes(1);
+    expect(findCompositeTotals).toHaveBeenCalledWith({ contestId: 'contest-1', sportEventId: 'event-1', participantIds: ['p-qb', 'p-wr'] });
+    expect(scores).toEqual([
+      { sportEventParticipantId: 'sep-qb', name: 'Quinn Barr', score: 31, asOf, detail: { scoringDefinition: 'COMPOSITE_TOTAL', gameCount: 1 } },
+      { sportEventParticipantId: 'sep-wr', name: 'Wes Rowe', score: null, asOf: null, detail: { scoringDefinition: 'COMPOSITE_TOTAL', gameCount: 0 } },
+    ]);
+  });
+
+  it('reads no stored player score for a contest scored by its sport\'s family', async () => {
+    const findCompositeTotals = jest.fn();
+
+    await scoreContestField({ compositeTotals: { findCompositeTotals } }, {
+      contestId: 'contest-1', sportEventId: 'event-1', field: field(), event: scoringEvent({ roundCount: 4 }), scoring: GOLF_SCORING, coverage: { slotDefinitionIds: ['def-tournament'] },
+    });
+
+    expect(findCompositeTotals).not.toHaveBeenCalled();
+  });
+
+  it('reads a player-pick contest\'s field from the event\'s player rows, valued in the set of its covered slots of that event in play order, and any other contest\'s from its field', async () => {
+    const listEventPlayers = jest.fn().mockResolvedValue(['player-row']);
+    const listEventParticipants = jest.fn().mockResolvedValue(['field-row']);
+    const deps = { eventParticipants: { listEventPlayers, listEventParticipants } } as unknown as Parameters<typeof loadEventField>[0];
+    const coveredSlots = [
+      buildCoveredSlot({ sportEventId: 'event-1', seasonSlotId: 'wild-card-2027' }),
+      buildCoveredSlot({ sportEventId: 'event-2', seasonSlotId: 'other-event-2027' }),
+      buildCoveredSlot({ sportEventId: 'event-1', seasonSlotId: 'divisional-2027' }),
+    ];
+
+    await expect(loadEventField(deps, { contestType: ContestType.CLUTCH_CARD, coveredSlots }, 'event-1')).resolves.toEqual(['player-row']);
+    expect(listEventPlayers).toHaveBeenCalledWith('event-1', ['wild-card-2027', 'divisional-2027']);
+    await expect(loadEventField(deps, { contestType: ContestType.TIERED, coveredSlots }, 'event-1')).resolves.toEqual(['field-row']);
   });
 });
 

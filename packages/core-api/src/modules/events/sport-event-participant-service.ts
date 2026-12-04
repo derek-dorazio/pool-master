@@ -122,6 +122,10 @@ export class SportEventParticipantService implements EventFieldReads {
     return this.fieldReader.listCachedEventParticipants(sportEventId);
   }
 
+  listEventPlayers(sportEventId: string, coveredSeasonSlotIds: readonly string[]): Promise<SportEventParticipantView[]> {
+    return this.fieldReader.listEventPlayers(sportEventId, coveredSeasonSlotIds);
+  }
+
   batchedFieldReads(): EventFieldReads {
     return this.fieldReader.batchedFieldReads();
   }

@@ -102,6 +102,7 @@ function pickFixture(
     golf: null,
     race: null,
     knockout: null,
+    composite: null,
     ...overrides,
   };
 }

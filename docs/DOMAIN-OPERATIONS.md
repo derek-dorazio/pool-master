@@ -690,6 +690,15 @@ those rows. The sum is taken in whole numbers and rounded down once per Game; sc
 player and Game, so a card over several slots of one event sums by player
 (`docs/BACKGROUND-JOBS.md`).
 
+A contest scored by `COMPOSITE_TOTAL` (the Clutch Card, #2030) ranks each picked player by these
+rows summed: under the contest's own `platformScoringProfileId`, over every Game of the event in
+the Season slots it covers, read for the whole field in one statement
+(`GamePlayerScoreRepository.findCompositeTotals`). A player no covered Game has scored yet is
+unscored. The live leaderboard and settlement both score here (`scoreContestField`), and the
+leaderboard's pick block for it is `composite`: the player's points and the Games counted. Its
+field is the event's player rows, valued in the player set of its first covered slot holding one,
+so its lineup size counts that set's tiers.
+
 ### PlatformRatingProfile — `profiles`
 
 How a player is rated (#2028): the average of their scores under the league's composite in their
