@@ -1,5 +1,5 @@
 import { EventPageOfferState, isUrlSegment } from '@poolmaster/shared/domain';
-import type { EventPageOfferDto } from '@/lib/api';
+import type { EventPageDto, EventPageOfferDto } from '@/lib/api';
 import { buildLeagueAdminContestCreatePath, buildLeaguePath } from '@/features/leagues/league-routing';
 
 /**
@@ -7,23 +7,26 @@ import { buildLeagueAdminContestCreatePath, buildLeaguePath } from '@/features/l
  * when one was. The offer's next slot and state are read again on arrival, so a link from an old
  * email starts on the slot that can still take a contest.
  */
-export interface StartRequest {
-  /** The page's sport's URL segment, as the page's own address spells it. */
-  sportUrlSegment: string;
-  /** The page's own URL segment. */
-  urlSegment: string;
+export type StartRequest = Pick<EventPageDto, 'sportUrlSegment' | 'urlSegment'> & {
+  /** The page's sport league's URL segment; null on a link from before it was in the address (#2466). */
+  sportLeagueUrlSegment: string | null;
+  /** The contest setup chosen on the page, when one was. */
   templateId: string | null;
-}
+};
 
-function startQuery({ sportUrlSegment, urlSegment, templateId }: StartRequest): string {
-  const query = new URLSearchParams({ sport: sportUrlSegment, page: urlSegment });
+function startQuery({ sportUrlSegment, sportLeagueUrlSegment, urlSegment, templateId }: StartRequest): string {
+  const query = new URLSearchParams({ sport: sportUrlSegment });
+  if (sportLeagueUrlSegment) {
+    query.set('league', sportLeagueUrlSegment);
+  }
+  query.set('page', urlSegment);
   if (templateId) {
     query.set('template', templateId);
   }
   return query.toString();
 }
 
-/** `/start?sport=football&page=championship-weekend&template=<id>`. */
+/** `/start?sport=football&league=nfl&page=championship-weekend&template=<id>`. */
 export function buildStartPath(request: StartRequest): string {
   return `/start?${startQuery(request)}`;
 }
@@ -32,11 +35,12 @@ export function buildStartPath(request: StartRequest): string {
 export function parseStartRequest(search: string | URLSearchParams): StartRequest | null {
   const query = typeof search === 'string' ? new URLSearchParams(search) : search;
   const sportUrlSegment = query.get('sport') ?? '';
+  const sportLeagueUrlSegment = query.get('league');
   const urlSegment = query.get('page') ?? '';
-  if (!isUrlSegment(sportUrlSegment) || !isUrlSegment(urlSegment)) {
+  if (!isUrlSegment(sportUrlSegment) || !isUrlSegment(urlSegment) || (sportLeagueUrlSegment !== null && !isUrlSegment(sportLeagueUrlSegment))) {
     return null;
   }
-  return { sportUrlSegment, urlSegment, templateId: query.get('template') };
+  return { sportUrlSegment, sportLeagueUrlSegment, urlSegment, templateId: query.get('template') };
 }
 
 /** The request a return path to `/start` carries, as sign-up holds it; null for any other path. */

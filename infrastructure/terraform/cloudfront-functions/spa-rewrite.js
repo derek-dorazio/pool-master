@@ -2,11 +2,12 @@
 // (.js, .css, .png) is served as-is; any other is a client-side route and gets /index.html.
 //
 // Event pages (#1010): a link-preview crawler runs no script, so for an event page it gets the
-// page's own shell, /play/<sport>/<slug>/index.html, which the deploy writes with the page's
-// Open Graph tags. People still get /index.html. A page with no shell gives the crawler a 403,
-// which only means no preview card. Search crawlers are left out on purpose: they render the
+// page's own shell, /play/<sport>/<league>/<slug>/index.html, which the deploy writes with the
+// page's Open Graph tags; an address from before the league was in it (#2466),
+// /play/<sport>/<slug>, has a shell of its own naming the page's path. People still get
+// /index.html. A page with no shell gives the crawler a 403, which only means no preview card. Search crawlers are left out on purpose: they render the
 // app's script themselves, and a page with no shell would be a 403 they cannot index.
-var EVENT_PAGE = /^\/play\/[a-z0-9-]+\/[a-z0-9-]+\/?$/;
+var EVENT_PAGE = /^\/play\/[a-z0-9-]+\/[a-z0-9-]+(\/[a-z0-9-]+)?\/?$/;
 var LINK_PREVIEW_CRAWLER = /facebookexternalhit|facebot|twitterbot|slackbot|whatsapp|telegrambot|discordbot|linkedinbot|skypeuripreview|pinterest|redditbot|embedly|iframely|vkshare|snapchat/i;
 
 function handler(event) {
