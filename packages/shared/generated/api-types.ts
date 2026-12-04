@@ -2835,6 +2835,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/events/{eventId}/bracket/rounds/{roundNumber}/matches/{matchNumber}/games/{gameNumber}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Write a test series' Game
+         * @description Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. Creates or corrects one Game of a test event's best-of series or two-legged tie (#2031): its time, its status and each side's score and home or away, all as sent, through the feed's own Game write. A decided Game is decided for the boards and contests that wait on it, as a fed one is. The series' result stays the match result route's and is never worked out from its Games. 404 BRACKET_MATCH_NOT_FOUND. 422 TEST_SERIES_GAME_INVALID for a single-game match (its Game 1 is the result route's), a game number past the slot's series length, a Game whose one before it is not there yet, a completion time sent with any status but COMPLETED or missing with it, a side that is not the match's, or a new time for a Game already made. Root admin only.
+         */
+        put: operations["writeTestSeriesGame"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events/{eventId}/bracket/rounds/{roundNumber}/matches/{matchNumber}/periods/{periodNumber}": {
         parameters: {
             query?: never;
@@ -25726,6 +25746,46 @@ export interface components {
             /** @description Stat rows the Game holds after the write, when it changed; 0 when it did not. */
             rowsWritten: number;
         };
+        /** @description A test series' Game, or a correction to it. */
+        TestSeriesGameRequest: {
+            /**
+             * Format: date-time
+             * @description When the Game starts. Set when the Game is made; a later write sends the same time.
+             */
+            scheduledAt: string;
+            /**
+             * @description The Game's status, as sent: never worked out from the scores.
+             * @enum {string}
+             */
+            status: "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "POSTPONED";
+            /**
+             * Format: date-time
+             * @description When a COMPLETED Game finished; null for any other status.
+             */
+            completedAt: string | null;
+            /** @description Both sides' results, each side once (422 TEST_SERIES_GAME_INVALID otherwise). */
+            sides: {
+                /** @description The match's side: 1 or 2. */
+                sideNumber: number;
+                /** @description The side's score in the Game, overtime included; null before it starts. */
+                score: number | null;
+                /**
+                 * @description Where the side played this Game: HOME, AWAY, or NONE at a neutral site.
+                 * @enum {string}
+                 */
+                homeAway: "HOME" | "AWAY" | "NONE";
+            }[];
+        };
+        /** @description What a test series Game write did. */
+        TestSeriesGameResponse: {
+            /**
+             * Format: uuid
+             * @description The Game written.
+             */
+            sportEventRoundMatchGameId: string;
+            /** @description Whether the write made the Game: false when it corrected one already there. */
+            created: boolean;
+        };
         /** @description One of a slot's Games. */
         SlotTiebreakerGameDto: {
             /**
@@ -41796,6 +41856,89 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SportEventBracketResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    writeTestSeriesGame: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                roundNumber: number;
+                matchNumber: number;
+                gameNumber: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestSeriesGameRequest"];
+            };
+        };
+        responses: {
+            /** @description What a test series Game write did. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestSeriesGameResponse"];
                 };
             };
             /** @description Standard API error envelope. */

@@ -13,13 +13,14 @@
       "PLAYERS",
       "FIELDS",
       "BRACKET",
-      "RESULTS"
+      "RESULTS",
+      "BOX_SCORES"
     ]
   },
   "testData": true,
   "provenance": {
-    "gatheredAt": "2026-10-20",
-    "gatheredBy": "load-sport-data, the 2026 Stanley Cup playoffs as played: pairings, division seeds and every series' games won from the NHL's playoff bracket feed, cross-checked against Wikipedia's 2026 Stanley Cup playoffs page, which agrees on every series. A series is one match, its scores the games each side won. Seeds are the conference bracket seats' (10h.2c.5): each team's place on the NHL's published bracket, read as the seat lines 1 v 8, 4 v 5, 3 v 6 and 2 v 7 in each conference (the first division's winner 1 and its wild card 8, its second and third places 4 and 5; the other division's winner 3 and its wild card 6, its second and third places 2 and 7). Ranking is regular-season points. Each first-round series' Game 1 puck drop is ESPN's; later rounds' Game 1 dates are Wikipedia's, at an assumed 7 p.m. Eastern. The team with home ice hosts. Odds to win are made up.",
+    "gatheredAt": "2026-12-04",
+    "gatheredBy": "load-sport-data, the 2026 Stanley Cup playoffs as played: pairings, division seeds and every series' games won from the NHL's playoff bracket feed, cross-checked against Wikipedia's 2026 Stanley Cup playoffs page, which agrees on every series. A series is one match, its scores the games each side won. Seeds are the conference bracket seats' (10h.2c.5): each team's place on the NHL's published bracket, read as the seat lines 1 v 8, 4 v 5, 3 v 6 and 2 v 7 in each conference (the first division's winner 1 and its wild card 8, its second and third places 4 and 5; the other division's winner 3 and its wild card 6, its second and third places 2 and 7). Ranking is regular-season points. Each first-round series' Game 1 puck drop is ESPN's; later rounds' Game 1 dates are Wikipedia's, at an assumed 7 p.m. Eastern. The team with home ice hosts. Odds to win are made up. Series Games (#2031): every Game of the conference finals and the Stanley Cup Final, its puck drop, home side and score, from the NHL's series schedules (`schedule/playoff-series/20252026/<m, n, o>`), cross-checked against Wikipedia's 2026 Stanley Cup playoffs page (every conference final score and local date) and against the box scores, whose goals add up to every score. Each series' Game 1 puck drop is the NHL's (an hour after the times this file had, which were a guess). Box scores: each skater's goals, assists and shots on goal in those Games, from the NHL's gamecenter box scores, cross-checked skater by skater against ESPN's, which agree on every line; a skater with none of the three has no line. Feed ids: each team's and box-score skater's BALLDONTLIE id, read from the BALLDONTLIE NHL teams and players endpoints (the four teams' 2025 players) on 2026-12-04 and matched by name.",
     "sources": [
       {
         "name": "NHL playoff bracket, 2026",
@@ -44,6 +45,26 @@
       {
         "name": "ESPN NHL scoreboard, 20260420",
         "url": "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard?dates=20260420"
+      },
+      {
+        "name": "NHL series schedule, Eastern Conference Final",
+        "url": "https://api-web.nhle.com/v1/schedule/playoff-series/20252026/m"
+      },
+      {
+        "name": "NHL series schedule, Western Conference Final",
+        "url": "https://api-web.nhle.com/v1/schedule/playoff-series/20252026/n"
+      },
+      {
+        "name": "NHL series schedule, Stanley Cup Final",
+        "url": "https://api-web.nhle.com/v1/schedule/playoff-series/20252026/o"
+      },
+      {
+        "name": "NHL gamecenter box scores",
+        "url": "https://api-web.nhle.com/v1/gamecenter/<gameId>/boxscore"
+      },
+      {
+        "name": "BALLDONTLIE NHL teams and players",
+        "url": "https://api.balldontlie.io/nhl/v1/players"
       }
     ]
   },
@@ -53,6 +74,9 @@
       "players": [
         {
           "key": "nhl-colorado-avalanche",
+          "feedIds": {
+            "BALLDONTLIE": "34"
+          },
           "name": "Colorado Avalanche",
           "countryCode": "US",
           "conference": "WEST",
@@ -60,6 +84,9 @@
         },
         {
           "key": "nhl-carolina-hurricanes",
+          "feedIds": {
+            "BALLDONTLIE": "18"
+          },
           "name": "Carolina Hurricanes",
           "countryCode": "US",
           "conference": "EAST",
@@ -67,6 +94,9 @@
         },
         {
           "key": "nhl-dallas-stars",
+          "feedIds": {
+            "BALLDONTLIE": "20"
+          },
           "name": "Dallas Stars",
           "countryCode": "US",
           "conference": "WEST",
@@ -74,6 +104,9 @@
         },
         {
           "key": "nhl-buffalo-sabres",
+          "feedIds": {
+            "BALLDONTLIE": "4"
+          },
           "name": "Buffalo Sabres",
           "countryCode": "US",
           "conference": "EAST",
@@ -81,6 +114,9 @@
         },
         {
           "key": "nhl-tampa-bay-lightning",
+          "feedIds": {
+            "BALLDONTLIE": "22"
+          },
           "name": "Tampa Bay Lightning",
           "countryCode": "US",
           "conference": "EAST",
@@ -88,6 +124,9 @@
         },
         {
           "key": "nhl-montreal-canadiens",
+          "feedIds": {
+            "BALLDONTLIE": "2"
+          },
           "name": "Montreal Canadiens",
           "countryCode": "CA",
           "conference": "EAST",
@@ -95,6 +134,9 @@
         },
         {
           "key": "nhl-minnesota-wild",
+          "feedIds": {
+            "BALLDONTLIE": "40"
+          },
           "name": "Minnesota Wild",
           "countryCode": "US",
           "conference": "WEST",
@@ -102,6 +144,9 @@
         },
         {
           "key": "nhl-boston-bruins",
+          "feedIds": {
+            "BALLDONTLIE": "51"
+          },
           "name": "Boston Bruins",
           "countryCode": "US",
           "conference": "EAST",
@@ -109,6 +154,9 @@
         },
         {
           "key": "nhl-ottawa-senators",
+          "feedIds": {
+            "BALLDONTLIE": "33"
+          },
           "name": "Ottawa Senators",
           "countryCode": "CA",
           "conference": "EAST",
@@ -116,6 +164,9 @@
         },
         {
           "key": "nhl-pittsburgh-penguins",
+          "feedIds": {
+            "BALLDONTLIE": "59"
+          },
           "name": "Pittsburgh Penguins",
           "countryCode": "US",
           "conference": "EAST",
@@ -123,6 +174,9 @@
         },
         {
           "key": "nhl-philadelphia-flyers",
+          "feedIds": {
+            "BALLDONTLIE": "55"
+          },
           "name": "Philadelphia Flyers",
           "countryCode": "US",
           "conference": "EAST",
@@ -130,6 +184,9 @@
         },
         {
           "key": "nhl-vegas-golden-knights",
+          "feedIds": {
+            "BALLDONTLIE": "19"
+          },
           "name": "Vegas Golden Knights",
           "countryCode": "US",
           "conference": "WEST",
@@ -137,6 +194,9 @@
         },
         {
           "key": "nhl-edmonton-oilers",
+          "feedIds": {
+            "BALLDONTLIE": "47"
+          },
           "name": "Edmonton Oilers",
           "countryCode": "CA",
           "conference": "WEST",
@@ -144,6 +204,9 @@
         },
         {
           "key": "nhl-anaheim-ducks",
+          "feedIds": {
+            "BALLDONTLIE": "56"
+          },
           "name": "Anaheim Ducks",
           "countryCode": "US",
           "conference": "WEST",
@@ -151,6 +214,9 @@
         },
         {
           "key": "nhl-utah-mammoth",
+          "feedIds": {
+            "BALLDONTLIE": "114"
+          },
           "name": "Utah Mammoth",
           "countryCode": "US",
           "conference": "WEST",
@@ -158,10 +224,744 @@
         },
         {
           "key": "nhl-los-angeles-kings",
+          "feedIds": {
+            "BALLDONTLIE": "38"
+          },
           "name": "Los Angeles Kings",
           "countryCode": "US",
           "conference": "WEST",
           "ranking": 16
+        }
+      ],
+      "rosterPlayers": [
+        {
+          "key": "nhl-alex-newhook",
+          "feedIds": {
+            "BALLDONTLIE": "677"
+          },
+          "name": "Alex Newhook",
+          "countryCode": "CA",
+          "team": "nhl-montreal-canadiens"
+        },
+        {
+          "key": "nhl-alexander-nikishin",
+          "feedIds": {
+            "BALLDONTLIE": "706"
+          },
+          "name": "Alexander Nikishin",
+          "countryCode": "RU",
+          "team": "nhl-carolina-hurricanes"
+        },
+        {
+          "key": "nhl-alexandre-carrier",
+          "feedIds": {
+            "BALLDONTLIE": "411"
+          },
+          "name": "Alexandre Carrier",
+          "countryCode": "CA",
+          "team": "nhl-montreal-canadiens"
+        },
+        {
+          "key": "nhl-alexandre-texier",
+          "feedIds": {
+            "BALLDONTLIE": "532"
+          },
+          "name": "Alexandre Texier",
+          "countryCode": "FR",
+          "team": "nhl-montreal-canadiens"
+        },
+        {
+          "key": "nhl-andrei-svechnikov",
+          "feedIds": {
+            "BALLDONTLIE": "576"
+          },
+          "name": "Andrei Svechnikov",
+          "countryCode": "RU",
+          "team": "nhl-carolina-hurricanes"
+        },
+        {
+          "key": "nhl-artturi-lehkonen",
+          "feedIds": {
+            "BALLDONTLIE": "261"
+          },
+          "name": "Artturi Lehkonen",
+          "countryCode": "FI",
+          "team": "nhl-colorado-avalanche"
+        },
+        {
+          "key": "nhl-ben-hutton",
+          "feedIds": {
+            "BALLDONTLIE": "227"
+          },
+          "name": "Ben Hutton",
+          "countryCode": "CA",
+          "team": "nhl-vegas-golden-knights"
+        },
+        {
+          "key": "nhl-braeden-bowman",
+          "feedIds": {
+            "BALLDONTLIE": "791676"
+          },
+          "name": "Braeden Bowman",
+          "countryCode": "CA",
+          "team": "nhl-vegas-golden-knights"
+        },
+        {
+          "key": "nhl-brandon-saad",
+          "feedIds": {
+            "BALLDONTLIE": "151"
+          },
+          "name": "Brandon Saad",
+          "countryCode": "US",
+          "team": "nhl-vegas-golden-knights"
+        },
+        {
+          "key": "nhl-brayden-mcnabb",
+          "feedIds": {
+            "BALLDONTLIE": "75"
+          },
+          "name": "Brayden McNabb",
+          "countryCode": "CA",
+          "team": "nhl-vegas-golden-knights"
+        },
+        {
+          "key": "nhl-brent-burns",
+          "feedIds": {
+            "BALLDONTLIE": "3"
+          },
+          "name": "Brent Burns",
+          "countryCode": "CA",
+          "team": "nhl-colorado-avalanche"
+        },
+        {
+          "key": "nhl-brett-howden",
+          "feedIds": {
+            "BALLDONTLIE": "448"
+          },
+          "name": "Brett Howden",
+          "countryCode": "CA",
+          "team": "nhl-vegas-golden-knights"
+        },
+        {
+          "key": "nhl-brett-kulak",
+          "feedIds": {
+            "BALLDONTLIE": "220"
+          },
+          "name": "Brett Kulak",
+          "countryCode": "CA",
+          "team": "nhl-colorado-avalanche"
+        },
+        {
+          "key": "nhl-brock-nelson",
+          "feedIds": {
+            "BALLDONTLIE": "107"
+          },
+          "name": "Brock Nelson",
+          "countryCode": "US",
+          "team": "nhl-colorado-avalanche"
+        },
+        {
+          "key": "nhl-cale-makar",
+          "feedIds": {
+            "BALLDONTLIE": "531"
+          },
+          "name": "Cale Makar",
+          "countryCode": "CA",
+          "team": "nhl-colorado-avalanche"
+        },
+        {
+          "key": "nhl-cole-caufield",
+          "feedIds": {
+            "BALLDONTLIE": "644"
+          },
+          "name": "Cole Caufield",
+          "countryCode": "US",
+          "team": "nhl-montreal-canadiens"
+        },
+        {
+          "key": "nhl-cole-smith",
+          "feedIds": {
+            "BALLDONTLIE": "692"
+          },
+          "name": "Cole Smith",
+          "countryCode": "US",
+          "team": "nhl-vegas-golden-knights"
+        },
+        {
+          "key": "nhl-colton-sissons",
+          "feedIds": {
+            "BALLDONTLIE": "212"
+          },
+          "name": "Colton Sissons",
+          "countryCode": "CA",
+          "team": "nhl-vegas-golden-knights"
+        },
+        {
+          "key": "nhl-devon-toews",
+          "feedIds": {
+            "BALLDONTLIE": "333"
+          },
+          "name": "Devon Toews",
+          "countryCode": "CA",
+          "team": "nhl-colorado-avalanche"
+        },
+        {
+          "key": "nhl-dylan-coghlan",
+          "feedIds": {
+            "BALLDONTLIE": "488"
+          },
+          "name": "Dylan Coghlan",
+          "countryCode": "CA",
+          "team": "nhl-vegas-golden-knights"
+        },
+        {
+          "key": "nhl-eric-robinson",
+          "feedIds": {
+            "BALLDONTLIE": "562"
+          },
+          "name": "Eric Robinson",
+          "countryCode": "US",
+          "team": "nhl-carolina-hurricanes"
+        },
+        {
+          "key": "nhl-gabriel-landeskog",
+          "feedIds": {
+            "BALLDONTLIE": "157"
+          },
+          "name": "Gabriel Landeskog",
+          "countryCode": "SE",
+          "team": "nhl-colorado-avalanche"
+        },
+        {
+          "key": "nhl-ivan-barbashev",
+          "feedIds": {
+            "BALLDONTLIE": "314"
+          },
+          "name": "Ivan Barbashev",
+          "countryCode": "RU",
+          "team": "nhl-vegas-golden-knights"
+        },
+        {
+          "key": "nhl-ivan-demidov",
+          "feedIds": {
+            "BALLDONTLIE": "853"
+          },
+          "name": "Ivan Demidov",
+          "countryCode": "RU",
+          "team": "nhl-montreal-canadiens"
+        },
+        {
+          "key": "nhl-jaccob-slavin",
+          "feedIds": {
+            "BALLDONTLIE": "219"
+          },
+          "name": "Jaccob Slavin",
+          "countryCode": "US",
+          "team": "nhl-carolina-hurricanes"
+        },
+        {
+          "key": "nhl-jack-ahcan",
+          "feedIds": {
+            "BALLDONTLIE": "1399"
+          },
+          "name": "Jack Ahcan",
+          "countryCode": "US",
+          "team": "nhl-colorado-avalanche"
+        },
+        {
+          "key": "nhl-jack-drury",
+          "feedIds": {
+            "BALLDONTLIE": "578"
+          },
+          "name": "Jack Drury",
+          "countryCode": "US",
+          "team": "nhl-colorado-avalanche"
+        },
+        {
+          "key": "nhl-jack-eichel",
+          "feedIds": {
+            "BALLDONTLIE": "359"
+          },
+          "name": "Jack Eichel",
+          "countryCode": "US",
+          "team": "nhl-vegas-golden-knights"
+        },
+        {
+          "key": "nhl-jackson-blake",
+          "feedIds": {
+            "BALLDONTLIE": "786"
+          },
+          "name": "Jackson Blake",
+          "countryCode": "US",
+          "team": "nhl-carolina-hurricanes"
+        },
+        {
+          "key": "nhl-jake-evans",
+          "feedIds": {
+            "BALLDONTLIE": "345"
+          },
+          "name": "Jake Evans",
+          "countryCode": "CA",
+          "team": "nhl-montreal-canadiens"
+        },
+        {
+          "key": "nhl-jalen-chatfield",
+          "feedIds": {
+            "BALLDONTLIE": "425"
+          },
+          "name": "Jalen Chatfield",
+          "countryCode": "US",
+          "team": "nhl-carolina-hurricanes"
+        },
+        {
+          "key": "nhl-jayden-struble",
+          "feedIds": {
+            "BALLDONTLIE": "664"
+          },
+          "name": "Jayden Struble",
+          "countryCode": "US",
+          "team": "nhl-montreal-canadiens"
+        },
+        {
+          "key": "nhl-jeremy-lauzon",
+          "feedIds": {
+            "BALLDONTLIE": "389"
+          },
+          "name": "Jeremy Lauzon",
+          "countryCode": "CA",
+          "team": "nhl-vegas-golden-knights"
+        },
+        {
+          "key": "nhl-joel-kiviranta",
+          "feedIds": {
+            "BALLDONTLIE": "679"
+          },
+          "name": "Joel Kiviranta",
+          "countryCode": "FI",
+          "team": "nhl-colorado-avalanche"
+        },
+        {
+          "key": "nhl-jordan-martinook",
+          "feedIds": {
+            "BALLDONTLIE": "210"
+          },
+          "name": "Jordan Martinook",
+          "countryCode": "CA",
+          "team": "nhl-carolina-hurricanes"
+        },
+        {
+          "key": "nhl-jordan-staal",
+          "feedIds": {
+            "BALLDONTLIE": "22"
+          },
+          "name": "Jordan Staal",
+          "countryCode": "CA",
+          "team": "nhl-carolina-hurricanes"
+        },
+        {
+          "key": "nhl-joseph-veleno",
+          "feedIds": {
+            "BALLDONTLIE": "572"
+          },
+          "name": "Joseph Veleno",
+          "countryCode": "CA",
+          "team": "nhl-montreal-canadiens"
+        },
+        {
+          "key": "nhl-josh-anderson",
+          "feedIds": {
+            "BALLDONTLIE": "222"
+          },
+          "name": "Josh Anderson",
+          "countryCode": "CA",
+          "team": "nhl-montreal-canadiens"
+        },
+        {
+          "key": "nhl-josh-manson",
+          "feedIds": {
+            "BALLDONTLIE": "135"
+          },
+          "name": "Josh Manson",
+          "countryCode": "US",
+          "team": "nhl-colorado-avalanche"
+        },
+        {
+          "key": "nhl-juraj-slafkovsky",
+          "feedIds": {
+            "BALLDONTLIE": "813"
+          },
+          "name": "Juraj Slafkovský",
+          "countryCode": "SK",
+          "team": "nhl-montreal-canadiens"
+        },
+        {
+          "key": "nhl-k-andre-miller",
+          "feedIds": {
+            "BALLDONTLIE": "573"
+          },
+          "name": "K'Andre Miller",
+          "countryCode": "US",
+          "team": "nhl-carolina-hurricanes"
+        },
+        {
+          "key": "nhl-kaedan-korczak",
+          "feedIds": {
+            "BALLDONTLIE": "638"
+          },
+          "name": "Kaedan Korczak",
+          "countryCode": "CA",
+          "team": "nhl-vegas-golden-knights"
+        },
+        {
+          "key": "nhl-kaiden-guhle",
+          "feedIds": {
+            "BALLDONTLIE": "700"
+          },
+          "name": "Kaiden Guhle",
+          "countryCode": "CA",
+          "team": "nhl-montreal-canadiens"
+        },
+        {
+          "key": "nhl-keegan-kolesar",
+          "feedIds": {
+            "BALLDONTLIE": "371"
+          },
+          "name": "Keegan Kolesar",
+          "countryCode": "CA",
+          "team": "nhl-vegas-golden-knights"
+        },
+        {
+          "key": "nhl-kirby-dach",
+          "feedIds": {
+            "BALLDONTLIE": "636"
+          },
+          "name": "Kirby Dach",
+          "countryCode": "CA",
+          "team": "nhl-montreal-canadiens"
+        },
+        {
+          "key": "nhl-lane-hutson",
+          "feedIds": {
+            "BALLDONTLIE": "800"
+          },
+          "name": "Lane Hutson",
+          "countryCode": "US",
+          "team": "nhl-montreal-canadiens"
+        },
+        {
+          "key": "nhl-logan-o-connor",
+          "feedIds": {
+            "BALLDONTLIE": "627"
+          },
+          "name": "Logan O'Connor",
+          "countryCode": "US",
+          "team": "nhl-colorado-avalanche"
+        },
+        {
+          "key": "nhl-logan-stankoven",
+          "feedIds": {
+            "BALLDONTLIE": "768"
+          },
+          "name": "Logan Stankoven",
+          "countryCode": "CA",
+          "team": "nhl-carolina-hurricanes"
+        },
+        {
+          "key": "nhl-mark-jankowski",
+          "feedIds": {
+            "BALLDONTLIE": "186"
+          },
+          "name": "Mark Jankowski",
+          "countryCode": "CA",
+          "team": "nhl-carolina-hurricanes"
+        },
+        {
+          "key": "nhl-mark-stone",
+          "feedIds": {
+            "BALLDONTLIE": "132"
+          },
+          "name": "Mark Stone",
+          "countryCode": "CA",
+          "team": "nhl-vegas-golden-knights"
+        },
+        {
+          "key": "nhl-martin-necas",
+          "feedIds": {
+            "BALLDONTLIE": "524"
+          },
+          "name": "Martin Necas",
+          "countryCode": "CZ",
+          "team": "nhl-colorado-avalanche"
+        },
+        {
+          "key": "nhl-mike-matheson",
+          "feedIds": {
+            "BALLDONTLIE": "188"
+          },
+          "name": "Mike Matheson",
+          "countryCode": "CA",
+          "team": "nhl-montreal-canadiens"
+        },
+        {
+          "key": "nhl-mitch-marner",
+          "feedIds": {
+            "BALLDONTLIE": "394"
+          },
+          "name": "Mitch Marner",
+          "countryCode": "CA",
+          "team": "nhl-vegas-golden-knights"
+        },
+        {
+          "key": "nhl-nathan-mackinnon",
+          "feedIds": {
+            "BALLDONTLIE": "267"
+          },
+          "name": "Nathan MacKinnon",
+          "countryCode": "CA",
+          "team": "nhl-colorado-avalanche"
+        },
+        {
+          "key": "nhl-nazem-kadri",
+          "feedIds": {
+            "BALLDONTLIE": "69"
+          },
+          "name": "Nazem Kadri",
+          "countryCode": "CA",
+          "team": "nhl-colorado-avalanche"
+        },
+        {
+          "key": "nhl-nic-dowd",
+          "feedIds": {
+            "BALLDONTLIE": "91"
+          },
+          "name": "Nic Dowd",
+          "countryCode": "US",
+          "team": "nhl-vegas-golden-knights"
+        },
+        {
+          "key": "nhl-nick-blankenburg",
+          "feedIds": {
+            "BALLDONTLIE": "819"
+          },
+          "name": "Nick Blankenburg",
+          "countryCode": "US",
+          "team": "nhl-colorado-avalanche"
+        },
+        {
+          "key": "nhl-nick-suzuki",
+          "feedIds": {
+            "BALLDONTLIE": "517"
+          },
+          "name": "Nick Suzuki",
+          "countryCode": "CA",
+          "team": "nhl-montreal-canadiens"
+        },
+        {
+          "key": "nhl-nicolas-roy",
+          "feedIds": {
+            "BALLDONTLIE": "386"
+          },
+          "name": "Nicolas Roy",
+          "countryCode": "CA",
+          "team": "nhl-colorado-avalanche"
+        },
+        {
+          "key": "nhl-nikolaj-ehlers",
+          "feedIds": {
+            "BALLDONTLIE": "300"
+          },
+          "name": "Nikolaj Ehlers",
+          "countryCode": "DK",
+          "team": "nhl-carolina-hurricanes"
+        },
+        {
+          "key": "nhl-noah-dobson",
+          "feedIds": {
+            "BALLDONTLIE": "588"
+          },
+          "name": "Noah Dobson",
+          "countryCode": "CA",
+          "team": "nhl-montreal-canadiens"
+        },
+        {
+          "key": "nhl-noah-hanifin",
+          "feedIds": {
+            "BALLDONTLIE": "353"
+          },
+          "name": "Noah Hanifin",
+          "countryCode": "US",
+          "team": "nhl-vegas-golden-knights"
+        },
+        {
+          "key": "nhl-oliver-kapanen",
+          "feedIds": {
+            "BALLDONTLIE": "48541"
+          },
+          "name": "Oliver Kapanen",
+          "countryCode": "SE",
+          "team": "nhl-montreal-canadiens"
+        },
+        {
+          "key": "nhl-parker-kelly",
+          "feedIds": {
+            "BALLDONTLIE": "557"
+          },
+          "name": "Parker Kelly",
+          "countryCode": "CA",
+          "team": "nhl-colorado-avalanche"
+        },
+        {
+          "key": "nhl-pavel-dorofeyev",
+          "feedIds": {
+            "BALLDONTLIE": "669"
+          },
+          "name": "Pavel Dorofeyev",
+          "countryCode": "RU",
+          "team": "nhl-vegas-golden-knights"
+        },
+        {
+          "key": "nhl-phillip-danault",
+          "feedIds": {
+            "BALLDONTLIE": "171"
+          },
+          "name": "Phillip Danault",
+          "countryCode": "CA",
+          "team": "nhl-montreal-canadiens"
+        },
+        {
+          "key": "nhl-rasmus-andersson",
+          "feedIds": {
+            "BALLDONTLIE": "354"
+          },
+          "name": "Rasmus Andersson",
+          "countryCode": "SE",
+          "team": "nhl-vegas-golden-knights"
+        },
+        {
+          "key": "nhl-reilly-smith",
+          "feedIds": {
+            "BALLDONTLIE": "76"
+          },
+          "name": "Reilly Smith",
+          "countryCode": "CA",
+          "team": "nhl-vegas-golden-knights"
+        },
+        {
+          "key": "nhl-ross-colton",
+          "feedIds": {
+            "BALLDONTLIE": "479"
+          },
+          "name": "Ross Colton",
+          "countryCode": "US",
+          "team": "nhl-colorado-avalanche"
+        },
+        {
+          "key": "nhl-sam-malinski",
+          "feedIds": {
+            "BALLDONTLIE": "839"
+          },
+          "name": "Sam Malinski",
+          "countryCode": "US",
+          "team": "nhl-colorado-avalanche"
+        },
+        {
+          "key": "nhl-sean-walker",
+          "feedIds": {
+            "BALLDONTLIE": "553"
+          },
+          "name": "Sean Walker",
+          "countryCode": "CA",
+          "team": "nhl-carolina-hurricanes"
+        },
+        {
+          "key": "nhl-sebastian-aho",
+          "feedIds": {
+            "BALLDONTLIE": "368"
+          },
+          "name": "Sebastian Aho",
+          "countryCode": "FI",
+          "team": "nhl-carolina-hurricanes"
+        },
+        {
+          "key": "nhl-seth-jarvis",
+          "feedIds": {
+            "BALLDONTLIE": "703"
+          },
+          "name": "Seth Jarvis",
+          "countryCode": "CA",
+          "team": "nhl-carolina-hurricanes"
+        },
+        {
+          "key": "nhl-shayne-gostisbehere",
+          "feedIds": {
+            "BALLDONTLIE": "205"
+          },
+          "name": "Shayne Gostisbehere",
+          "countryCode": "US",
+          "team": "nhl-carolina-hurricanes"
+        },
+        {
+          "key": "nhl-shea-theodore",
+          "feedIds": {
+            "BALLDONTLIE": "255"
+          },
+          "name": "Shea Theodore",
+          "countryCode": "CA",
+          "team": "nhl-vegas-golden-knights"
+        },
+        {
+          "key": "nhl-taylor-hall",
+          "feedIds": {
+            "BALLDONTLIE": "118"
+          },
+          "name": "Taylor Hall",
+          "countryCode": "CA",
+          "team": "nhl-carolina-hurricanes"
+        },
+        {
+          "key": "nhl-tomas-hertl",
+          "feedIds": {
+            "BALLDONTLIE": "192"
+          },
+          "name": "Tomas Hertl",
+          "countryCode": "CZ",
+          "team": "nhl-vegas-golden-knights"
+        },
+        {
+          "key": "nhl-valeri-nichushkin",
+          "feedIds": {
+            "BALLDONTLIE": "276"
+          },
+          "name": "Valeri Nichushkin",
+          "countryCode": "RU",
+          "team": "nhl-colorado-avalanche"
+        },
+        {
+          "key": "nhl-william-carrier",
+          "feedIds": {
+            "BALLDONTLIE": "262"
+          },
+          "name": "William Carrier",
+          "countryCode": "CA",
+          "team": "nhl-carolina-hurricanes"
+        },
+        {
+          "key": "nhl-william-karlsson",
+          "feedIds": {
+            "BALLDONTLIE": "154"
+          },
+          "name": "William Karlsson",
+          "countryCode": "SE",
+          "team": "nhl-vegas-golden-knights"
+        },
+        {
+          "key": "nhl-zachary-bolduc",
+          "feedIds": {
+            "BALLDONTLIE": "774"
+          },
+          "name": "Zachary Bolduc",
+          "countryCode": "CA",
+          "team": "nhl-montreal-canadiens"
         }
       ],
       "events": [
@@ -734,7 +1534,7 @@
                 }
               ],
               "isNeutralSite": false,
-              "scheduledAt": "2026-05-21T23:00:00Z",
+              "scheduledAt": "2026-05-22T00:00:00Z",
               "advancesTo": {
                 "roundNumber": 4,
                 "matchNumber": 1,
@@ -753,7 +1553,89 @@
                     "score": 4
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-05-22T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 6,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-05-23T23:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-05-26T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 4,
+                  "scheduledAt": "2026-05-28T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 4,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 5,
+                  "scheduledAt": "2026-05-30T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 6,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 2,
@@ -771,7 +1653,7 @@
                 }
               ],
               "isNeutralSite": false,
-              "scheduledAt": "2026-05-20T23:00:00Z",
+              "scheduledAt": "2026-05-21T00:00:00Z",
               "advancesTo": {
                 "roundNumber": 4,
                 "matchNumber": 1,
@@ -790,7 +1672,73 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-05-21T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 4,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-05-23T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-05-25T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 5,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 4,
+                  "scheduledAt": "2026-05-27T01:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 1,
@@ -808,7 +1756,7 @@
                 }
               ],
               "isNeutralSite": false,
-              "scheduledAt": "2026-06-02T23:00:00Z",
+              "scheduledAt": "2026-06-03T00:00:00Z",
               "advancesTo": null,
               "result": {
                 "winnerSideNumber": 2,
@@ -822,7 +1770,2959 @@
                     "score": 4
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-06-03T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 5,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 4,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-06-05T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 4,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-06-07T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 5,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 4,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 4,
+                  "scheduledAt": "2026-06-10T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 5,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 5,
+                  "scheduledAt": "2026-06-12T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 4,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 6,
+                  "scheduledAt": "2026-06-15T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "boxScores": [
+            {
+              "roundNumber": 3,
+              "matchNumber": 1,
+              "gameNumber": 1,
+              "lines": [
+                {
+                  "player": "nhl-alex-newhook",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nhl-alexander-nikishin",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-alexandre-carrier",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nhl-alexandre-texier",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-andrei-svechnikov",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-cole-caufield",
+                  "stats": {
+                    "GOALS": 1,
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-eric-robinson",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-ivan-demidov",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-jackson-blake",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 4
+                  }
+                },
+                {
+                  "player": "nhl-jake-evans",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nhl-jalen-chatfield",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-jayden-struble",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-jordan-martinook",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-juraj-slafkovsky",
+                  "stats": {
+                    "GOALS": 2,
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 4
+                  }
+                },
+                {
+                  "player": "nhl-k-andre-miller",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-kaiden-guhle",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nhl-kirby-dach",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-lane-hutson",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-logan-stankoven",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-mark-jankowski",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-mike-matheson",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-nick-suzuki",
+                  "stats": {
+                    "ASSISTS": 3,
+                    "SHOTS_ON_GOAL": 4
+                  }
+                },
+                {
+                  "player": "nhl-nikolaj-ehlers",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-noah-dobson",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-phillip-danault",
+                  "stats": {
+                    "GOALS": 1,
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-sean-walker",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-sebastian-aho",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-seth-jarvis",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 5
+                  }
+                },
+                {
+                  "player": "nhl-taylor-hall",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-william-carrier",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-zachary-bolduc",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 1,
+              "gameNumber": 2,
+              "lines": [
+                {
+                  "player": "nhl-alex-newhook",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-alexander-nikishin",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-alexandre-carrier",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-alexandre-texier",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-andrei-svechnikov",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-cole-caufield",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-eric-robinson",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-ivan-demidov",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-jaccob-slavin",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nhl-jake-evans",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-jalen-chatfield",
+                  "stats": {
+                    "ASSISTS": 2,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-jordan-martinook",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-josh-anderson",
+                  "stats": {
+                    "GOALS": 2,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-juraj-slafkovsky",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-kaiden-guhle",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nhl-logan-stankoven",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-mark-jankowski",
+                  "stats": {
+                    "ASSISTS": 2,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-mike-matheson",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-nick-suzuki",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-nikolaj-ehlers",
+                  "stats": {
+                    "GOALS": 2,
+                    "SHOTS_ON_GOAL": 5
+                  }
+                },
+                {
+                  "player": "nhl-phillip-danault",
+                  "stats": {
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nhl-sean-walker",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-sebastian-aho",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-seth-jarvis",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 4
+                  }
+                },
+                {
+                  "player": "nhl-shayne-gostisbehere",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-taylor-hall",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-william-carrier",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 1,
+              "gameNumber": 3,
+              "lines": [
+                {
+                  "player": "nhl-alex-newhook",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-alexander-nikishin",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-andrei-svechnikov",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 5
+                  }
+                },
+                {
+                  "player": "nhl-cole-caufield",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-eric-robinson",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nhl-ivan-demidov",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nhl-jaccob-slavin",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-jackson-blake",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-jake-evans",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nhl-jalen-chatfield",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-jayden-struble",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-jordan-staal",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-juraj-slafkovsky",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-k-andre-miller",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 5
+                  }
+                },
+                {
+                  "player": "nhl-lane-hutson",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-logan-stankoven",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-mark-jankowski",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nhl-mike-matheson",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-nick-suzuki",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-nikolaj-ehlers",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-noah-dobson",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-sean-walker",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-sebastian-aho",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-seth-jarvis",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-shayne-gostisbehere",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-taylor-hall",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 7
+                  }
+                },
+                {
+                  "player": "nhl-zachary-bolduc",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 1,
+              "gameNumber": 4,
+              "lines": [
+                {
+                  "player": "nhl-alex-newhook",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-andrei-svechnikov",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 6
+                  }
+                },
+                {
+                  "player": "nhl-cole-caufield",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-eric-robinson",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-ivan-demidov",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-jaccob-slavin",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-jackson-blake",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 4
+                  }
+                },
+                {
+                  "player": "nhl-jake-evans",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-jalen-chatfield",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-jordan-martinook",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-jordan-staal",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-josh-anderson",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-k-andre-miller",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-lane-hutson",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-logan-stankoven",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 7
+                  }
+                },
+                {
+                  "player": "nhl-mark-jankowski",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-mike-matheson",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-nick-suzuki",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-nikolaj-ehlers",
+                  "stats": {
+                    "ASSISTS": 2,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-noah-dobson",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-phillip-danault",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-sean-walker",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-sebastian-aho",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-seth-jarvis",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-shayne-gostisbehere",
+                  "stats": {
+                    "ASSISTS": 2,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-taylor-hall",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-william-carrier",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 5
+                  }
+                },
+                {
+                  "player": "nhl-zachary-bolduc",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 1,
+              "gameNumber": 5,
+              "lines": [
+                {
+                  "player": "nhl-alex-newhook",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-alexander-nikishin",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-alexandre-carrier",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-andrei-svechnikov",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-cole-caufield",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-eric-robinson",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-ivan-demidov",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-jackson-blake",
+                  "stats": {
+                    "GOALS": 1,
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-jake-evans",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-jalen-chatfield",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-jayden-struble",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-jordan-martinook",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 4
+                  }
+                },
+                {
+                  "player": "nhl-jordan-staal",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-josh-anderson",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-juraj-slafkovsky",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-lane-hutson",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-logan-stankoven",
+                  "stats": {
+                    "GOALS": 1,
+                    "ASSISTS": 2,
+                    "SHOTS_ON_GOAL": 4
+                  }
+                },
+                {
+                  "player": "nhl-mark-jankowski",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-mike-matheson",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-nick-suzuki",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-nikolaj-ehlers",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-noah-dobson",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-phillip-danault",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-sebastian-aho",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-seth-jarvis",
+                  "stats": {
+                    "GOALS": 1,
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-shayne-gostisbehere",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-taylor-hall",
+                  "stats": {
+                    "GOALS": 1,
+                    "ASSISTS": 2,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-william-carrier",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 2,
+              "gameNumber": 1,
+              "lines": [
+                {
+                  "player": "nhl-artturi-lehkonen",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-ben-hutton",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-brandon-saad",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nhl-brayden-mcnabb",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-brent-burns",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-brett-howden",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 4
+                  }
+                },
+                {
+                  "player": "nhl-brett-kulak",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-brock-nelson",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 4
+                  }
+                },
+                {
+                  "player": "nhl-colton-sissons",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-devon-toews",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-dylan-coghlan",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-gabriel-landeskog",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-ivan-barbashev",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-jack-drury",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-jack-eichel",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-josh-manson",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-keegan-kolesar",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-logan-o-connor",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-martin-necas",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-mitch-marner",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-nathan-mackinnon",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-nazem-kadri",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 5
+                  }
+                },
+                {
+                  "player": "nhl-nic-dowd",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-nicolas-roy",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-noah-hanifin",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-parker-kelly",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-pavel-dorofeyev",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-rasmus-andersson",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nhl-ross-colton",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-sam-malinski",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-shea-theodore",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 5
+                  }
+                },
+                {
+                  "player": "nhl-tomas-hertl",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-valeri-nichushkin",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-william-karlsson",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 2,
+              "gameNumber": 2,
+              "lines": [
+                {
+                  "player": "nhl-artturi-lehkonen",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-brandon-saad",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-brayden-mcnabb",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-brent-burns",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 5
+                  }
+                },
+                {
+                  "player": "nhl-brett-howden",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-brett-kulak",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-brock-nelson",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-cole-smith",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-colton-sissons",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-devon-toews",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-dylan-coghlan",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-gabriel-landeskog",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-ivan-barbashev",
+                  "stats": {
+                    "GOALS": 2,
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-jack-eichel",
+                  "stats": {
+                    "GOALS": 1,
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-josh-manson",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-logan-o-connor",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-martin-necas",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-mitch-marner",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 4
+                  }
+                },
+                {
+                  "player": "nhl-nathan-mackinnon",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-nazem-kadri",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-nic-dowd",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-nicolas-roy",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-noah-hanifin",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-pavel-dorofeyev",
+                  "stats": {
+                    "ASSISTS": 2,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-rasmus-andersson",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-ross-colton",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-sam-malinski",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-shea-theodore",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-tomas-hertl",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-valeri-nichushkin",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-william-karlsson",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 2,
+              "gameNumber": 3,
+              "lines": [
+                {
+                  "player": "nhl-artturi-lehkonen",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-brent-burns",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-brett-howden",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-brett-kulak",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-cale-makar",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-colton-sissons",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-devon-toews",
+                  "stats": {
+                    "ASSISTS": 2,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-dylan-coghlan",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-gabriel-landeskog",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 6
+                  }
+                },
+                {
+                  "player": "nhl-jack-drury",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-jack-eichel",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-josh-manson",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nhl-kaedan-korczak",
+                  "stats": {
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nhl-keegan-kolesar",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-logan-o-connor",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-mark-stone",
+                  "stats": {
+                    "GOALS": 1,
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-martin-necas",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-mitch-marner",
+                  "stats": {
+                    "ASSISTS": 2,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-nathan-mackinnon",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 5
+                  }
+                },
+                {
+                  "player": "nhl-nazem-kadri",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-nicolas-roy",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-noah-hanifin",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-parker-kelly",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nhl-pavel-dorofeyev",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-ross-colton",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-sam-malinski",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-shea-theodore",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nhl-tomas-hertl",
+                  "stats": {
+                    "GOALS": 1,
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-valeri-nichushkin",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-william-karlsson",
+                  "stats": {
+                    "GOALS": 1,
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 2,
+              "gameNumber": 4,
+              "lines": [
+                {
+                  "player": "nhl-artturi-lehkonen",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-brayden-mcnabb",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nhl-brett-howden",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-brock-nelson",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-cale-makar",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 4
+                  }
+                },
+                {
+                  "player": "nhl-cole-smith",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-colton-sissons",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-devon-toews",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-dylan-coghlan",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-gabriel-landeskog",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-ivan-barbashev",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-jack-eichel",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-mark-stone",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-martin-necas",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nhl-mitch-marner",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-nathan-mackinnon",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-nazem-kadri",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nhl-nic-dowd",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-nicolas-roy",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-noah-hanifin",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 4
+                  }
+                },
+                {
+                  "player": "nhl-parker-kelly",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-pavel-dorofeyev",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-ross-colton",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-sam-malinski",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-shea-theodore",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nhl-tomas-hertl",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-william-karlsson",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 4
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 4,
+              "matchNumber": 1,
+              "gameNumber": 1,
+              "lines": [
+                {
+                  "player": "nhl-alexander-nikishin",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-andrei-svechnikov",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-brayden-mcnabb",
+                  "stats": {
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nhl-brett-howden",
+                  "stats": {
+                    "GOALS": 1,
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-cole-smith",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-colton-sissons",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-eric-robinson",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-ivan-barbashev",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-jaccob-slavin",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-jack-eichel",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-jackson-blake",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-jalen-chatfield",
+                  "stats": {
+                    "ASSISTS": 2,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-jordan-martinook",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-jordan-staal",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-k-andre-miller",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-logan-stankoven",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-mitch-marner",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-nikolaj-ehlers",
+                  "stats": {
+                    "GOALS": 2,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-pavel-dorofeyev",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-rasmus-andersson",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-sean-walker",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-sebastian-aho",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-seth-jarvis",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-shayne-gostisbehere",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-shea-theodore",
+                  "stats": {
+                    "GOALS": 1,
+                    "ASSISTS": 2,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-taylor-hall",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-tomas-hertl",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-william-carrier",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-william-karlsson",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 4,
+              "matchNumber": 1,
+              "gameNumber": 2,
+              "lines": [
+                {
+                  "player": "nhl-alexander-nikishin",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-andrei-svechnikov",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nhl-brett-howden",
+                  "stats": {
+                    "GOALS": 2,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-cole-smith",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-eric-robinson",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-ivan-barbashev",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 5
+                  }
+                },
+                {
+                  "player": "nhl-jalen-chatfield",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-jordan-martinook",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-jordan-staal",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-keegan-kolesar",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-logan-stankoven",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-mark-jankowski",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-mark-stone",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-mitch-marner",
+                  "stats": {
+                    "ASSISTS": 2,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-nic-dowd",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-nikolaj-ehlers",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 4
+                  }
+                },
+                {
+                  "player": "nhl-noah-hanifin",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nhl-pavel-dorofeyev",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-rasmus-andersson",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-sebastian-aho",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 4
+                  }
+                },
+                {
+                  "player": "nhl-seth-jarvis",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-shayne-gostisbehere",
+                  "stats": {
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nhl-shea-theodore",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-taylor-hall",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 4
+                  }
+                },
+                {
+                  "player": "nhl-tomas-hertl",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nhl-william-carrier",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nhl-william-karlsson",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 4,
+              "matchNumber": 1,
+              "gameNumber": 3,
+              "lines": [
+                {
+                  "player": "nhl-alexander-nikishin",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-andrei-svechnikov",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-brayden-mcnabb",
+                  "stats": {
+                    "ASSISTS": 2,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-brett-howden",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-cole-smith",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-colton-sissons",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-dylan-coghlan",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-eric-robinson",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-ivan-barbashev",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-jaccob-slavin",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nhl-jack-eichel",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-jackson-blake",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-jalen-chatfield",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-jordan-martinook",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-jordan-staal",
+                  "stats": {
+                    "GOALS": 1,
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 5
+                  }
+                },
+                {
+                  "player": "nhl-k-andre-miller",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-logan-stankoven",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nhl-mark-jankowski",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-mark-stone",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-mitch-marner",
+                  "stats": {
+                    "GOALS": 3,
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 10
+                  }
+                },
+                {
+                  "player": "nhl-nic-dowd",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-nikolaj-ehlers",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-pavel-dorofeyev",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-rasmus-andersson",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 4
+                  }
+                },
+                {
+                  "player": "nhl-sean-walker",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-sebastian-aho",
+                  "stats": {
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nhl-seth-jarvis",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-shayne-gostisbehere",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-shea-theodore",
+                  "stats": {
+                    "GOALS": 1,
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-taylor-hall",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-tomas-hertl",
+                  "stats": {
+                    "GOALS": 1,
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-william-karlsson",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 4,
+              "matchNumber": 1,
+              "gameNumber": 4,
+              "lines": [
+                {
+                  "player": "nhl-brayden-mcnabb",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nhl-brett-howden",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-colton-sissons",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-ivan-barbashev",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-jaccob-slavin",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-jack-eichel",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-jackson-blake",
+                  "stats": {
+                    "GOALS": 1,
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-jalen-chatfield",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-jordan-martinook",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-jordan-staal",
+                  "stats": {
+                    "GOALS": 2,
+                    "SHOTS_ON_GOAL": 4
+                  }
+                },
+                {
+                  "player": "nhl-k-andre-miller",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-logan-stankoven",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-mark-stone",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 5
+                  }
+                },
+                {
+                  "player": "nhl-mitch-marner",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nhl-nikolaj-ehlers",
+                  "stats": {
+                    "GOALS": 1,
+                    "ASSISTS": 2,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-noah-hanifin",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-pavel-dorofeyev",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-rasmus-andersson",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-sean-walker",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-sebastian-aho",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-seth-jarvis",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-shayne-gostisbehere",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-shea-theodore",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-taylor-hall",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-tomas-hertl",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-william-karlsson",
+                  "stats": {
+                    "GOALS": 1,
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 4,
+              "matchNumber": 1,
+              "gameNumber": 5,
+              "lines": [
+                {
+                  "player": "nhl-andrei-svechnikov",
+                  "stats": {
+                    "GOALS": 2,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-brett-howden",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-colton-sissons",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-dylan-coghlan",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-eric-robinson",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-ivan-barbashev",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-jaccob-slavin",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-jack-eichel",
+                  "stats": {
+                    "ASSISTS": 2,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-jackson-blake",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-jalen-chatfield",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-jordan-martinook",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nhl-jordan-staal",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-logan-stankoven",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-mark-stone",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-mitch-marner",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-nic-dowd",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-nikolaj-ehlers",
+                  "stats": {
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "nhl-noah-hanifin",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-pavel-dorofeyev",
+                  "stats": {
+                    "GOALS": 2,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-rasmus-andersson",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-sean-walker",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nhl-sebastian-aho",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-seth-jarvis",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 4
+                  }
+                },
+                {
+                  "player": "nhl-shayne-gostisbehere",
+                  "stats": {
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "nhl-shea-theodore",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-taylor-hall",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 4
+                  }
+                },
+                {
+                  "player": "nhl-tomas-hertl",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-william-carrier",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-william-karlsson",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 4,
+              "matchNumber": 1,
+              "gameNumber": 6,
+              "lines": [
+                {
+                  "player": "nhl-andrei-svechnikov",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-brett-howden",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-colton-sissons",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-eric-robinson",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-ivan-barbashev",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-jaccob-slavin",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "nhl-jack-eichel",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-jackson-blake",
+                  "stats": {
+                    "GOALS": 1,
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-jeremy-lauzon",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-jordan-martinook",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-jordan-staal",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-logan-stankoven",
+                  "stats": {
+                    "ASSISTS": 1,
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-mark-stone",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-mitch-marner",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-nikolaj-ehlers",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-pavel-dorofeyev",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 6
+                  }
+                },
+                {
+                  "player": "nhl-sebastian-aho",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-seth-jarvis",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-shayne-gostisbehere",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-shea-theodore",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                },
+                {
+                  "player": "nhl-taylor-hall",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_GOAL": 2
+                  }
+                },
+                {
+                  "player": "nhl-tomas-hertl",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 3
+                  }
+                },
+                {
+                  "player": "nhl-william-carrier",
+                  "stats": {
+                    "SHOTS_ON_GOAL": 1
+                  }
+                }
+              ]
             }
           ]
         }
