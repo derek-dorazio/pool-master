@@ -18208,7 +18208,7 @@
         "additionalProperties": false,
         "description": "A sport league's syncs."
       },
-      "SyncableProviderLeague": {
+      "SyncableProviderLeagueDto": {
         "type": "object",
         "properties": {
           "providerLeagueId": {

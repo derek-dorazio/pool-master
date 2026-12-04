@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { listSyncableProviderLeagues, type SyncableProviderLeague } from '@/lib/api';
+import { listSyncableProviderLeagues, type SyncableProviderLeagueDto } from '@/lib/api';
 import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 
@@ -10,7 +10,7 @@ import { QueryKeys } from '@/lib/query-keys';
 export function useSyncableProviderLeaguesQuery(sportLeagueId: string) {
   return useQuery({
     queryKey: QueryKeys.rootAdmin.syncableProviderLeagues(sportLeagueId),
-    queryFn: async (): Promise<SyncableProviderLeague[]> => {
+    queryFn: async (): Promise<SyncableProviderLeagueDto[]> => {
       const response = await listSyncableProviderLeagues({ path: { sportLeagueId } });
       if (!response.data?.providerLeagues) {
         throwApiError(response.error, 'The syncable provider leagues response is missing data.');

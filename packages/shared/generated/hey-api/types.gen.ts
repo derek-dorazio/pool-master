@@ -8272,7 +8272,7 @@ export type SportLeagueSyncListResponse = {
 /**
  * A provider league the sport league may sync from.
  */
-export type SyncableProviderLeague = {
+export type SyncableProviderLeagueDto = {
     /**
      * The provider league, as `syncProviderLeagueId` takes it.
      */

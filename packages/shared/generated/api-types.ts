@@ -10527,7 +10527,7 @@ export interface components {
             }[];
         };
         /** @description A provider league the sport league may sync from. */
-        SyncableProviderLeague: {
+        SyncableProviderLeagueDto: {
             /**
              * Format: uuid
              * @description The provider league, as `syncProviderLeagueId` takes it.

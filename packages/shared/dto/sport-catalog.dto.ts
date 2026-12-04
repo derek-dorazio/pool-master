@@ -633,7 +633,7 @@ registerSchema('SportLeagueOverviewDto', SportLeagueOverviewDtoSchema);
 registerSchema('SportLeagueOverviewListResponse', SportLeagueOverviewListResponseSchema);
 registerSchema('SportLeagueSyncDto', SportLeagueSyncDtoSchema);
 registerSchema('SportLeagueSyncListResponse', SportLeagueSyncListResponseSchema);
-registerSchema('SyncableProviderLeague', SyncableProviderLeagueDtoSchema);
+registerSchema('SyncableProviderLeagueDto', SyncableProviderLeagueDtoSchema);
 registerSchema('SyncableProviderLeagueListResponse', SyncableProviderLeagueListResponseSchema);
 registerSchema('SportLeagueEventOverviewDto', SportLeagueEventOverviewDtoSchema);
 registerSchema('SportLeagueEventOverviewListResponse', SportLeagueEventOverviewListResponseSchema);
