@@ -1107,7 +1107,7 @@ function fieldRowInclude(fieldMatchIds: readonly string[]) {
     // Its valuation in each slot's set, and its event's slots as the tier-set rule reads them, in the
     // same query: a field row is read with its tier-set slot's (#2044).
     valuations: true,
-    sportEvent: { select: { slots: { select: { id: true, seasonSlot: { select: TIER_SET_SEASON_SLOT_SELECT }, ...BUILT_SET_SELECT } } } },
+    sportEvent: { select: { status: true, slots: { select: { id: true, seasonSlot: { select: TIER_SET_SEASON_SLOT_SELECT }, ...BUILT_SET_SELECT } } } },
     standing: true,
     // FIELD matches (a golf round, a race) name every runner: their side results are read by
     // `readFieldResults`, the row's own only, rather than each match whole for every row.
@@ -1159,7 +1159,7 @@ async function readFieldResults(db: Db, fieldMatchIds: readonly string[], sportE
 function toFieldRow(row: FieldRow, sportLeagueId: string, fieldResults: ReadonlyMap<string, FieldGameResultView[]>, seasonSlotId?: string): SportEventParticipantView {
   const { participant, valuations, sportEvent, standing, matchSides, ...entry } = row;
   const tierSetSlotId = seasonSlotId === undefined
-    ? chooseTierSetSlot(inPlayOrder(sportEvent.slots))?.row.id
+    ? chooseTierSetSlot(inPlayOrder(sportEvent.slots), sportEvent)?.row.id
     : sportEvent.slots.find((slot) => slot.seasonSlot.id === seasonSlotId)?.id;
   return {
     entry: toSportEventParticipant(entry),
@@ -1421,6 +1421,8 @@ const TIER_SLOT_SELECT = {
   steepness: true,
   platformTierProfile: { include: TIER_PROFILE_INCLUDE },
   seasonSlot: { select: TIER_SET_SEASON_SLOT_SELECT },
+  // The tier-set rule keeps a released event's built slot (#2248): it reads the event's status.
+  sportEvent: { select: { status: true } },
   ...BUILT_SET_SELECT,
 } as const satisfies Prisma.SportEventSlotSelect;
 
@@ -1493,9 +1495,12 @@ export class PrismaSportEventSlotTierRepository implements SportEventSlotTierRep
         select: TIER_SLOT_SELECT,
       });
       return missing.map((id) => {
-        const ordered = inPlayOrder(rows.filter((row) => row.sportEventId === id));
-        const holding = chooseTierSetSlots(ordered);
-        const tierSetSlot = chooseTierSetSlot(ordered);
+        const eventRows = rows.filter((row) => row.sportEventId === id);
+        const ordered = inPlayOrder(eventRows);
+        // Every slot row carries its one event's status; an event covering no slot has none to choose.
+        const event = eventRows.at(0)?.sportEvent;
+        const holding = event === undefined ? [] : chooseTierSetSlots(ordered, event);
+        const tierSetSlot = event === undefined ? undefined : chooseTierSetSlot(ordered, event);
         const holdingPlayers = choosePlayerSetSlots(ordered);
         return { id, slots: ordered.map((slot) => toTierSlot(slot.row, slot.seasonSlot, { holdsTierSet: holding.includes(slot), isTierSetSlot: slot === tierSetSlot, holdsPlayerSet: holdingPlayers.includes(slot) })) };
       });
