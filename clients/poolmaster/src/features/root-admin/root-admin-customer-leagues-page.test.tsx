@@ -27,7 +27,7 @@ function league(overrides: Partial<CustomerLeagueDto> = {}): CustomerLeagueDto {
     name: 'Office Pool',
     isActive: true,
     plan: 'PRO',
-    owner: { userId: 'user-1', firstName: 'Ana', lastName: 'Owner', name: 'Ana Owner' },
+    commissioners: [{ id: 'user-1', name: 'Ana Diaz' }, { id: 'user-2', name: 'Ben Ruiz' }],
     memberCount: 12,
     activeContestCount: 3,
     previewEndsAt: '2027-04-24T12:00:00.000Z',
@@ -38,7 +38,7 @@ function league(overrides: Partial<CustomerLeagueDto> = {}): CustomerLeagueDto {
 
 const LEAGUES = [
   league(),
-  league({ id: 'league-2', leagueCode: 'FAMILY2', name: 'Family Picks', plan: 'FREE', owner: null, memberCount: 0, activeContestCount: 0, previewEndsAt: null }),
+  league({ id: 'league-2', leagueCode: 'FAMILY2', name: 'Family Picks', plan: 'FREE', commissioners: [], memberCount: 0, activeContestCount: 0, previewEndsAt: null }),
 ];
 
 function LocationProbe() {
@@ -96,6 +96,17 @@ describe('RootAdminCustomerLeaguesPage', () => {
     expect(mocks.listCustomerLeagues).toHaveBeenCalledTimes(1);
   });
 
+  it('filters the leagues by any commissioner\'s name, the second one listed included', async () => {
+    mocks.listCustomerLeagues.mockResolvedValue({ data: { leagues: LEAGUES } });
+    renderPage();
+    await screen.findByTestId('root-admin-customer-league-league-1');
+
+    applyTextFilter('root-admin-customer-leagues-filter-commissioners', 'ruiz');
+
+    expect(screen.getByTestId('root-admin-customer-league-league-1')).toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-customer-league-league-2')).not.toBeInTheDocument();
+  });
+
   it('says why when the leagues cannot load', async () => {
     mocks.listCustomerLeagues.mockResolvedValue({ error: { error: { code: 'CUSTOMERS_RATE_LIMITED', message: 'Too many reads; try again in a minute.' } } });
     renderPage();
@@ -103,7 +114,7 @@ describe('RootAdminCustomerLeaguesPage', () => {
     expect(await screen.findByText('Too many requests. Wait a minute and try again.')).toBeInTheDocument();
   });
 
-  it('opens a league in view mode with its Details, an Actions row opening the league, and Close and Edit', async () => {
+  it('opens a league in view mode with its Details (both commissioners listed), an Actions row opening the league, and Close and Edit', async () => {
     mocks.listCustomerLeagues.mockResolvedValue({ data: { leagues: LEAGUES } });
     renderPage();
 
@@ -111,7 +122,7 @@ describe('RootAdminCustomerLeaguesPage', () => {
     const details = within(screen.getByTestId('root-admin-customer-league-dialog-details'));
     expect(details.getByTestId('root-admin-customer-league-dialog-code')).toHaveTextContent('OFFICE1');
     expect(details.getByTestId('root-admin-customer-league-dialog-plan')).toHaveTextContent('Pro');
-    expect(details.getByTestId('root-admin-customer-league-dialog-owner')).toHaveTextContent('Ana Owner');
+    expect(details.getByTestId('root-admin-customer-league-dialog-commissioners')).toHaveTextContent('Ana Diaz, Ben Ruiz');
     expect(details.getByTestId('root-admin-customer-league-dialog-members')).toHaveTextContent('12');
     expect(details.getByTestId('root-admin-customer-league-dialog-active-contests')).toHaveTextContent('3');
     expect(details.getByTestId('root-admin-customer-league-dialog-preview')).toHaveTextContent('Ends');
@@ -121,12 +132,13 @@ describe('RootAdminCustomerLeaguesPage', () => {
     expect(dialog.getByTestId('root-admin-customer-league-dialog-edit')).toBeInTheDocument();
   });
 
-  it('names no owner and no preview for a league without an active commissioner or a running preview', async () => {
+  it('says no active commissioner in the grid row and the dialog, and no preview, for a league without an active commissioner or a running preview', async () => {
     mocks.listCustomerLeagues.mockResolvedValue({ data: { leagues: LEAGUES } });
     renderPage();
 
+    expect(within(await screen.findByTestId('root-admin-customer-league-league-2')).getByText('No active commissioner')).toBeInTheDocument();
     await openLeague('league-2');
-    expect(screen.getByTestId('root-admin-customer-league-dialog-owner')).toHaveTextContent('No active commissioner');
+    expect(screen.getByTestId('root-admin-customer-league-dialog-commissioners')).toHaveTextContent('No active commissioner');
     expect(screen.getByTestId('root-admin-customer-league-dialog-preview')).toHaveTextContent('None');
   });
 

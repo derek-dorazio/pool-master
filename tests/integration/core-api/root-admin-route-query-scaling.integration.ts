@@ -644,7 +644,7 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
     });
   });
 
-  it('GET every league for Customers: the same statements for 2 leagues, each with an owner and a member, as for 20', async () => {
+  it('GET every league for Customers: the same statements for 2 leagues, each with a commissioner and a member, as for 20', async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/customers/leagues',
       seed: seedCustomerLeagues,
@@ -653,7 +653,7 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
         const { leagues } = okBody(response, CustomerLeagueListResponseSchema);
         for (const league of leagues) {
           expect(league.memberCount).toBe(2);
-          expect(league.owner).not.toBeNull();
+          expect(league.commissioners).toHaveLength(1);
         }
         return leagues.length;
       },

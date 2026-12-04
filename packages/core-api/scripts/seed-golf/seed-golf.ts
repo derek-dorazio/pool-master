@@ -40,7 +40,7 @@
  * instead, because removing it would break that entry.
  */
 
-import { describeMatchPlace, findSportRow, isAtPlace, MatchPlaceMap, matchPlaceOf, MatchStatus, ParticipantType, type ProviderCode, ScoringFamily, type MatchPlace, type Sport, SportEventStatus, type SportLeagueDefinition, sportLeagueDefinitionOf } from '@poolmaster/shared/domain';
+import { describeMatchPlace, findSportRow, isAtPlace, MatchPlaceMap, matchPlaceOf, MatchStatus, ParticipantType, PlayInOutcome, type ProviderCode, ScoringFamily, type MatchPlace, type Sport, SportEventStatus, type SportLeagueDefinition, sportLeagueDefinitionOf } from '@poolmaster/shared/domain';
 import type { Client } from '@poolmaster/shared/generated/hey-api/client';
 import type {
   AutoAssignSportEventPricesRequest,
@@ -93,6 +93,7 @@ import {
   setEventSlotStatus,
   setSeasonSeedGroupNames,
   setSeasonSlotBracketSeats,
+  setSeasonSlotPlayInLinks,
   setSeasonTeams,
   updateEvent,
   updateEventBracketMatch,
@@ -159,7 +160,7 @@ type FieldPatch = UpdateSportEventParticipantsRequest['participants'][number];
 type StoredMatch = SportEventBracketResponse['matches'][number];
 type BracketMatchWrite = LoadSportEventBracketRequest['matches'][number];
 /** What a field is written from: a file event's field, or a test slate's players. */
-type FieldSource = Pick<SportDataEvent, 'name' | 'field'>;
+type FieldSource = Pick<SportDataEvent, 'name' | 'field' | 'playInLinks'>;
 
 /** An event that has started, or will not run as scheduled: the loader leaves it alone. */
 const EDITABLE_STATUSES: ReadonlySet<StoredEvent['status']> = new Set([SportEventStatus.DRAFT, SportEventStatus.SCHEDULED]);
@@ -681,8 +682,9 @@ class Loader {
       const patch: Omit<FieldPatch, 'sportEventParticipantId'> = {};
       if (entry.ranking !== undefined && row?.ranking !== entry.ranking) patch.ranking = entry.ranking;
       // A seated event's seeds are its Season seats' (10h.2c.5): `seatField` sets them, not the row.
+      // A play-in team takes the seed of the seat its game's winner is linked to, so it has none here.
       const seed = entry.seed === undefined ? index + 1 : entry.seed;
-      if (!seated && row?.seedNumber !== seed) patch.seedNumber = seed;
+      if (!seated && entry.playIn === undefined && row?.seedNumber !== seed) patch.seedNumber = seed;
       if (entry.oddsToWin !== undefined && row?.oddsToWin !== entry.oddsToWin) patch.oddsToWin = entry.oddsToWin;
       // Back in the field after a withdrawal (a re-commitment).
       if (!this.testSeed && row && row.status === 'WITHDRAWN') {
@@ -945,8 +947,9 @@ class Loader {
    * once the field's teams are the Season's in their conferences (the Season team PUT; a test
    * league has no team sync to set them). Each entry takes the seat of its seed whose group takes
    * its team's conference (or any team, for a league-wide group); a seed that fits no seat or more
-   * than one stops the load. Seats already right are not written again, a seat the file gives no
-   * team is emptied, and a released event's seats are locked.
+   * than one stops the load. A play-in entry takes the play-in seat of its game and side, and the
+   * file's play-in links follow (`linkPlayIns`). Seats already right are not written again, a seat
+   * the file gives no team is emptied, and a released event's seats are locked.
    */
   private async seatField(client: Client, eventId: string, league: SportDataLeague, event: FieldSource, participantIds: ReadonlyMap<string, string | null>, seatSlots: readonly SeasonSlotBracketSeatsDto[]): Promise<void> {
     if (!seatSlots.every((slot) => slot.editable)) return;
@@ -956,14 +959,16 @@ class Loader {
     const players = new Map(league.players.map((player) => [player.key, player]));
     const entries = event.field.map((entry, index) => {
       const player = found(players.get(entry.player), `${event.name}: the player ${entry.player}`);
-      // A team seeded into a named group (a March Madness region) has no conference to read its group from.
-      const conferenceCode = entry.seedGroup === undefined ? found(player.conference, `${event.name}: ${player.name}'s conference, which a seated postseason's teams need`) : player.conference;
+      // A team seeded into a named group (a March Madness region), or onto a play-in seat with no
+      // seed line (the First Four), has no conference to read its seat from.
+      const conferenceCode = entry.seedGroup === undefined && entry.playIn === undefined ? found(player.conference, `${event.name}: ${player.name}'s conference, which a seated postseason's teams need`) : player.conference;
       return {
         name: player.name,
         participantId: found(participantIds.get(entry.player) ?? undefined, `${event.name}: the participant id for ${entry.player}`),
         conferenceId: conferenceCode === undefined ? null : found(conferenceIdOf.get(conferenceCode), `${league.name}: the conference ${conferenceCode}`),
         seedGroup: entry.seedGroup ?? null,
-        seed: entry.seed === undefined ? index + 1 : entry.seed,
+        seed: entry.playIn !== undefined ? null : entry.seed === undefined ? index + 1 : entry.seed,
+        playIn: entry.playIn ?? null,
       };
     });
     await must(setSeasonTeams({
@@ -973,6 +978,13 @@ class Loader {
     }), `Set the Season teams of ${event.name}`);
     const wanted = new Map<string, string>();
     for (const entry of entries) {
+      const { playIn } = entry;
+      if (playIn !== null) {
+        const seats = seatSlots.flatMap((slot) => slot.seats.filter((seat) => seat.seed === null && seat.matchNumber === playIn.matchNumber && seat.startingSideNumber === playIn.sideNumber));
+        if (seats.length !== 1) throw new Error(`${event.name}: ${entry.name}'s play-in match ${String(playIn.matchNumber)} side ${String(playIn.sideNumber)} fits ${String(seats.length)} play-in seats, not one.`);
+        wanted.set(seats[0].id, entry.participantId);
+        continue;
+      }
       if (entry.seed === null) continue;
       const fits = seatSlots.flatMap((slot) => slot.seats.filter((seat) => {
         const group = slot.groups.find((each) => each.id === seat.seedGroupId);
@@ -999,6 +1011,38 @@ class Loader {
     for (const { seasonSlotId, seats } of [...emptied, ...seated]) {
       await must(setSeasonSlotBracketSeats({ client, path: { seasonSlotId }, body: { seats } }), `Seat ${event.name}`);
     }
+    if (event.playInLinks !== undefined) await this.linkPlayIns(client, stored.sportLeagueId, event, entries.flatMap((entry) => (entry.playIn === null ? [] : [entry.playIn])), event.playInLinks, seatSlots);
+  }
+
+  /**
+   * Sets where each play-in match's winner goes (10h.2f.2) through the Season play-in links PUT, as
+   * a root admin keys them in: the play-in slot is the one whose seats the file's play-in entries
+   * start on, and each winner's seat is the main-round seat of its seed in its group, which the
+   * seating above has left empty. Links already right are not written again. A seat takes one link
+   * in its Season competition, so a free test slot of the same play-in definition (its event gone,
+   * kept for the next copy) has its leftover links cleared first. Such a slot can still link into a
+   * seat this copy uses because deleting a test copy frees its slots and keeps their rows, seats and
+   * links for reuse: the next copy can take the old round-of-64 slot with a fresh play-in slot.
+   */
+  private async linkPlayIns(client: Client, sportLeagueId: string, event: FieldSource, starts: readonly { matchNumber: number; sideNumber: number }[], links: NonNullable<SportDataEvent['playInLinks']>, seatSlots: readonly SeasonSlotBracketSeatsDto[]): Promise<void> {
+    const playInSlots = seatSlots.filter((slot) => slot.seats.some((seat) => seat.seed === null && starts.some((start) => start.matchNumber === seat.matchNumber && start.sideNumber === seat.startingSideNumber)));
+    if (playInSlots.length !== 1) throw new Error(`${event.name}: its play-in entries start in ${String(playInSlots.length)} slots, not one.`);
+    const [playIn] = playInSlots;
+    const wanted = links.map((link) => {
+      const seats = seatSlots.filter((slot) => slot !== playIn).flatMap((slot) => slot.seats.filter((seat) => seat.seed === link.toSeed && slot.groups.find((group) => group.id === seat.seedGroupId)?.code === link.toSeedGroup));
+      if (seats.length !== 1) throw new Error(`${event.name}: play-in match ${String(link.matchNumber)}'s winner goes to ${link.toSeedGroup} ${String(link.toSeed)}, which fits ${String(seats.length)} main-round seats, not one.`);
+      return { matchNumber: link.matchNumber, outcome: PlayInOutcome.WINNER, toSeatId: seats[0].id, toMatchNumber: null, toSideNumber: null };
+    });
+    const stored = playIn.playInLinks;
+    const same = stored.length === wanted.length && wanted.every((link) => stored.some((each) => each.matchNumber === link.matchNumber && each.outcome === link.outcome && each.toSeatId === link.toSeatId));
+    if (same) return;
+    const { seasons } = await must(listSportLeagueSeasons({ client, path: { sportLeagueId } }), 'Read the league\'s Seasons');
+    const slots = (seasons.find((season) => season.isCurrent)?.phases ?? []).flatMap((phase) => phase.competitions).flatMap((competition) => competition.slots);
+    const definitionId = found(slots.find((slot) => slot.id === playIn.seasonSlotId), `${event.name}: its play-in Season slot`).slotDefinitionId;
+    for (const free of slots.filter((slot) => slot.isTestData && slot.slotDefinitionId === definitionId && slot.sportEventId === null)) {
+      await must(setSeasonSlotPlayInLinks({ client, path: { seasonSlotId: free.id }, body: { links: [] } }), `Clear the leftover play-in links of a free test slot of ${event.name}`);
+    }
+    await must(setSeasonSlotPlayInLinks({ client, path: { seasonSlotId: playIn.seasonSlotId }, body: { links: wanted } }), `Link the play-in winners of ${event.name}`);
   }
 
   /**

@@ -1,6 +1,7 @@
 /**
- * The Customers rows (#1882): each league's owner is its longest-serving active commissioner, its
- * counts default to zero, and its Premium preview end shows only while the preview runs.
+ * The Customers rows (#1882): each league lists all its active commissioners, none ranked above
+ * another (#2416), its counts default to zero, and its Premium preview end shows only while the
+ * preview runs.
  */
 import { expect } from '@jest/globals';
 import type { CustomerLeagueCommissioner, CustomerLeagueFacts, CustomerLeagueRecord, CustomerReader } from '@poolmaster/shared/db';
@@ -23,7 +24,7 @@ function league(overrides: Partial<CustomerLeagueRecord> = {}): CustomerLeagueRe
 }
 
 function commissioner(overrides: Partial<CustomerLeagueCommissioner> = {}): CustomerLeagueCommissioner {
-  return { leagueId: 'league-1', userId: 'user-b', firstName: 'Ana', lastName: 'Ruiz', joinedAt: new Date('2026-09-01T00:00:00.000Z'), ...overrides };
+  return { leagueId: 'league-1', userId: 'user-b', firstName: 'Ana', lastName: 'Ruiz', ...overrides };
 }
 
 function facts(overrides: Partial<CustomerLeagueFacts> = {}): CustomerLeagueFacts {
@@ -31,28 +32,24 @@ function facts(overrides: Partial<CustomerLeagueFacts> = {}): CustomerLeagueFact
 }
 
 describe('customerLeagues', () => {
-  it('names the earliest-joined active commissioner as owner, whatever order the reader found them in', () => {
+  it('lists every active commissioner the reader found for a league, in the reader\'s order, with no owner among them', () => {
     const [row] = customerLeagues(facts({
       commissioners: [
-        commissioner({ userId: 'user-late', firstName: 'Ben', joinedAt: new Date('2026-10-01T00:00:00.000Z') }),
-        commissioner({ userId: 'user-first', firstName: 'Ana', joinedAt: new Date('2026-08-01T00:00:00.000Z') }),
-        commissioner({ userId: 'user-later', firstName: 'Cy', joinedAt: new Date('2026-11-01T00:00:00.000Z') }),
+        commissioner({ userId: 'user-a', firstName: 'Ana', lastName: 'Diaz' }),
+        commissioner({ userId: 'user-b', firstName: 'Ben', lastName: 'Ruiz' }),
+        commissioner({ userId: 'user-c', firstName: 'Cy', lastName: 'Wu' }),
       ],
     }), NOW);
 
-    expect(row.owner).toEqual({ userId: 'user-first', firstName: 'Ana', lastName: 'Ruiz' });
+    expect(row.commissioners).toEqual([
+      { userId: 'user-a', firstName: 'Ana', lastName: 'Diaz' },
+      { userId: 'user-b', firstName: 'Ben', lastName: 'Ruiz' },
+      { userId: 'user-c', firstName: 'Cy', lastName: 'Wu' },
+    ]);
+    expect(row).not.toHaveProperty('owner');
   });
 
-  it('breaks a tie between commissioners who joined at the same instant by user id, so the owner never flips', () => {
-    const joinedAt = new Date('2026-08-01T00:00:00.000Z');
-    const forwards = customerLeagues(facts({ commissioners: [commissioner({ userId: 'user-b', joinedAt }), commissioner({ userId: 'user-a', joinedAt })] }), NOW);
-    const backwards = customerLeagues(facts({ commissioners: [commissioner({ userId: 'user-a', joinedAt }), commissioner({ userId: 'user-b', joinedAt })] }), NOW);
-
-    expect(forwards[0]?.owner?.userId).toBe('user-a');
-    expect(backwards[0]?.owner?.userId).toBe('user-a');
-  });
-
-  it('gives each league its own owner and counts, and zero counts and no owner to a league the reader found none for', () => {
+  it('gives each league its own commissioners and counts, and zero counts and no commissioners to a league the reader found none for', () => {
     const rows = customerLeagues(facts({
       leagues: [league(), league({ id: 'league-2', name: 'Golf Pals' })],
       commissioners: [commissioner({ leagueId: 'league-2', userId: 'user-g', firstName: 'Gail' })],
@@ -61,8 +58,8 @@ describe('customerLeagues', () => {
     }), NOW);
 
     expect(rows).toEqual([
-      expect.objectContaining({ id: 'league-1', owner: null, memberCount: 0, activeContestCount: 0 }),
-      expect.objectContaining({ id: 'league-2', owner: { userId: 'user-g', firstName: 'Gail', lastName: 'Ruiz' }, memberCount: 7, activeContestCount: 2 }),
+      expect.objectContaining({ id: 'league-1', commissioners: [], memberCount: 0, activeContestCount: 0 }),
+      expect.objectContaining({ id: 'league-2', commissioners: [{ userId: 'user-g', firstName: 'Gail', lastName: 'Ruiz' }], memberCount: 7, activeContestCount: 2 }),
     ]);
   });
 

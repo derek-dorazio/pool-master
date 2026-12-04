@@ -2637,7 +2637,7 @@ export interface paths {
         get?: never;
         /**
          * Set where a play-in slot's matches send their winners and losers
-         * @description A root admin sets a PLAY_IN Season slot's links for its Season (10h.2f.2), replacing them all or none: where each play-in match's winner goes (a main-round seat, such as a First Four winner's round-of-64 seat, or a side of another play-in match) and where its loser goes (only another play-in match). Set with the seats from the published bracket. A seat a link fills holds no team of its own (422 BRACKET_SEAT_FED_BY_PLAY_IN on the seat PUT); its team arrives by the link. A link can be corrected until its match has a result: where an event plays the slot and its bracket is stored, each changed match's winner and loser columns are rewired in the same transaction. Where an event plays the slot, its BRACKET_SEATS_EMPTY finding follows: a main-round seat a play-in fills stops holding release once that play-in's teams are all seated. The change and who made it are logged. One statement per link and per match rewired. 404 SEASON_SLOT_NOT_FOUND. 409 SPORT_EVENT_BRACKET_LOCKED for a released event whose stored bracket has no match a new link fills. 422 PLAY_IN_DECIDED for a change to a match with a result, PLAY_IN_LINK_SLOT_NOT_PLAY_IN, PLAY_IN_LINK_TARGET_INVALID (not exactly one target, or a loser to a seat), PLAY_IN_LINK_LISTED_TWICE, PLAY_IN_LINK_MATCH_NOT_IN_SLOT, PLAY_IN_LINK_SEAT_NOT_MAIN_ROUND (not a main-round seat of the Season competition that starts in a match), PLAY_IN_LINK_SEAT_TAKEN (the seat holds a team), PLAY_IN_LINK_SIDE_NOT_OPEN (a seated side, or the source match's own), PLAY_IN_LINK_TARGET_TAKEN (two links fill one place), PLAY_IN_LINK_CYCLE. Root admin only.
+         * @description A root admin sets a PLAY_IN Season slot's links for its Season (10h.2f.2), replacing them all or none: where each play-in match's winner goes (a main-round seat, such as a First Four winner's round-of-64 seat, or a side of another play-in match) and where its loser goes (only another play-in match). Set with the seats from the published bracket. A seat a link fills holds no team of its own (422 BRACKET_SEAT_FED_BY_PLAY_IN on the seat PUT); its team arrives by the link. A link can be corrected until its match has a result: where an event plays the slot and its bracket is stored, each changed match's winner and loser columns are rewired in the same transaction. Where an event plays the slot, its BRACKET_SEATS_EMPTY finding follows: a main-round seat a play-in fills stops holding release once that play-in's teams are all seated. The change and who made it are logged. One statement per link and per match rewired. 404 SEASON_SLOT_NOT_FOUND. 409 SPORT_EVENT_BRACKET_LOCKED for a released event whose stored bracket has no match a new link fills. 422 PLAY_IN_DECIDED for a change to a match with a result, PLAY_IN_LINK_SLOT_NOT_PLAY_IN, PLAY_IN_LINK_TARGET_INVALID (not exactly one target, or a loser to a seat), PLAY_IN_LINK_LISTED_TWICE, PLAY_IN_LINK_MATCH_NOT_IN_SLOT, PLAY_IN_LINK_SEAT_NOT_MAIN_ROUND (not a main-round seat of the Season competition that starts in a match), PLAY_IN_LINK_SEAT_TAKEN (the seat holds a team), PLAY_IN_LINK_SIDE_NOT_OPEN (a seated side, or the source match's own), PLAY_IN_LINK_TARGET_TAKEN (two links fill one place, or another play-in slot's link fills the seat), PLAY_IN_LINK_CYCLE. Root admin only.
          */
         put: operations["setSeasonSlotPlayInLinks"];
         post?: never;
@@ -31784,15 +31784,6 @@ export interface components {
              */
             participantId: string;
         };
-        /** @description The league's longest-serving active commissioner: the one who created it, unless they stepped down. */
-        CustomerLeagueOwnerDto: {
-            /** Format: uuid */
-            userId: string;
-            firstName: string;
-            lastName: string;
-            /** @description The commissioner's name to show, worked out by the API. */
-            name: string;
-        };
         /** @description One league on the root admin's Customers › Leagues grid. */
         CustomerLeagueDto: {
             /** Format: uuid */
@@ -31807,15 +31798,13 @@ export interface components {
              * @enum {string}
              */
             plan: "FREE" | "PRO" | "PREMIUM" | "PLATINUM";
-            /** @description Null when the league has no active commissioner. */
-            owner: {
-                /** Format: uuid */
-                userId: string;
-                firstName: string;
-                lastName: string;
-                /** @description The commissioner's name to show, worked out by the API. */
+            /** @description The league's active commissioners, each by id and name, by last then first name. A league has no owner: every commissioner has the same powers. Empty when it has none. */
+            commissioners: {
+                /** @description Stable user identifier. */
+                id: string;
+                /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
                 name: string;
-            } | null;
+            }[];
             /** @description Active members. */
             memberCount: number;
             /** @description Open and live contests. Contests still being set up are not counted. */
@@ -31847,15 +31836,13 @@ export interface components {
                  * @enum {string}
                  */
                 plan: "FREE" | "PRO" | "PREMIUM" | "PLATINUM";
-                /** @description Null when the league has no active commissioner. */
-                owner: {
-                    /** Format: uuid */
-                    userId: string;
-                    firstName: string;
-                    lastName: string;
-                    /** @description The commissioner's name to show, worked out by the API. */
+                /** @description The league's active commissioners, each by id and name, by last then first name. A league has no owner: every commissioner has the same powers. Empty when it has none. */
+                commissioners: {
+                    /** @description Stable user identifier. */
+                    id: string;
+                    /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
                     name: string;
-                } | null;
+                }[];
                 /** @description Active members. */
                 memberCount: number;
                 /** @description Open and live contests. Contests still being set up are not counted. */

@@ -8,7 +8,9 @@ import {
   generateInviteLink,
   getContest,
   getContestLeaderboard,
+  getEvent,
   getEventBracket,
+  getSeasonSlotBracketSeats,
   listContestConfigTemplates,
   listEventParticipants,
   listEventRounds,
@@ -206,28 +208,44 @@ describe('SDK Functional: NBA and WNBA playoffs', () => {
     expect(bracket.every((match) => match.status === 'COMPLETED')).toBe(true);
   });
 
-  it('loads the played 2026 men\'s and women\'s March Madness, each First Four place taking its winner, with Michigan and UCLA the champions', async () => {
+  it('loads the played 2026 men\'s and women\'s March Madness with its First Four: each game\'s teams on its play-in seats, its winner linked into an empty round-of-64 seat and carried there, Michigan and UCLA the champions', async () => {
     const admin = await buildRegisteredUser({ displayName: 'Tournament Director' });
     await promoteToRootAdmin(admin);
     const file = taggedSeed('basketball-2026-ncaa-tournaments-test.json', (leagueName) => `${leagueName} Tournament ${RUN}`);
     await loadSeed(admin, file);
 
     for (const [leagueIndex, champion, runnerUp, firstFourWinners] of [
-      [0, 'Michigan Wolverines', 'UConn Huskies', ['Howard Bison', 'Miami (OH) RedHawks', 'Prairie View A&M Panthers', 'Texas Longhorns']],
-      [1, 'UCLA Bruins', 'South Carolina Gamecocks', ['Missouri State Lady Bears', 'Nebraska Cornhuskers', 'Southern Jaguars', 'Virginia Cavaliers']],
+      [0, 'Michigan Wolverines', 'UConn Huskies', ['Howard Bison', 'Texas Longhorns', 'Prairie View A&M Panthers', 'Miami (OH) RedHawks']],
+      [1, 'UCLA Bruins', 'South Carolina Gamecocks', ['Nebraska Cornhuskers', 'Missouri State Lady Bears', 'Southern Jaguars', 'Virginia Cavaliers']],
     ] as const) {
       const { event } = await findPlayoffs(admin, file, leagueIndex);
-      expect([event.status, event.roundCount]).toEqual(['SCHEDULED', 6]);
+      expect([event.status, event.roundCount]).toEqual(['SCHEDULED', 7]);
       const field = expectDefined((await listEventParticipants({ client: admin.client, path: { eventId: event.id } })).data).participants;
-      expect(field).toHaveLength(64);
-      const names = new Set(field.map((row) => row.participant.name));
-      expect(firstFourWinners.filter((team) => names.has(team))).toEqual(firstFourWinners);
+      expect(field).toHaveLength(68);
+      const nameOf = (rowId: string | null) => expectDefined(field.find((row) => row.id === rowId)).participant.name;
+
+      // The First Four's eight teams hold its play-in seats; each game's winner goes to a round-of-64 seat that holds no team.
+      const [playInSlot, roundOf64Slot] = expectDefined((await getEvent({ client: admin.client, path: { eventId: event.id } })).data).event.slots;
+      const playIn = expectDefined((await getSeasonSlotBracketSeats({ client: admin.client, path: { seasonSlotId: playInSlot.id } })).data).slot;
+      const roundOf64 = expectDefined((await getSeasonSlotBracketSeats({ client: admin.client, path: { seasonSlotId: roundOf64Slot.id } })).data).slot;
+      expect(playIn.seats.every((seat) => seat.seed === null && seat.participantId !== null)).toBe(true);
+      expect(playIn.seats).toHaveLength(8);
+      expect(playIn.playInLinks.map((link) => [link.matchNumber, link.outcome])).toEqual([[1, 'WINNER'], [2, 'WINNER'], [3, 'WINNER'], [4, 'WINNER']]);
+      const fedSeats = playIn.playInLinks.map((link) => expectDefined(roundOf64.seats.find((seat) => seat.id === link.toSeatId)));
+      expect(fedSeats.map((seat) => seat.participantId)).toEqual([null, null, null, null]);
 
       const bracket = expectDefined((await getEventBracket({ client: admin.client, path: { eventId: event.id } })).data).matches;
-      expect(bracket).toHaveLength(63);
+      expect(bracket).toHaveLength(67);
       expect(bracket.every((match) => match.status === 'COMPLETED')).toBe(true);
-      const final = withHomeAwayRead(expectDefined(bracket.find((match) => match.roundNumber === 6)));
-      const nameOf = (rowId: string | null) => expectDefined(field.find((row) => row.id === rowId)).participant.name;
+      // Each First Four game's winner is carried onto the round-of-64 side it advances to.
+      const carried = bracket.filter((match) => match.roundNumber === 1).map((match) => {
+        const to = expectDefined(match.advancesTo);
+        const next = expectDefined(bracket.find((each) => each.id === to.matchId));
+        return nameOf(expectDefined(next.sides.find((side) => side.sideNumber === to.sideNumber)).sportEventParticipantId);
+      });
+      expect(carried).toEqual(firstFourWinners);
+
+      const final = withHomeAwayRead(expectDefined(bracket.find((match) => match.roundNumber === 7)));
       const [winnerRow, loserRow] = final.winnerSide === 'HOME'
         ? [final.homeSportEventParticipantId, final.awaySportEventParticipantId]
         : [final.awaySportEventParticipantId, final.homeSportEventParticipantId];

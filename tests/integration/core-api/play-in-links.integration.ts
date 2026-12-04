@@ -3,7 +3,8 @@ import { MatchStatus, PlayInOutcome, ProviderSyncFindingKind, ProviderSyncFindin
 import { PrismaSportEventParticipantRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { cleanupTestData, getAppPrisma, getPrisma, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { SYNCED_PROVIDER_ID } from '../../support/league-sync';
-import { playInPlayoff, toSeat, toSide } from '../play-in-playoff';
+import { KICKOFF, playInPlayoff, toSeat, toSide } from '../play-in-playoff';
+import { createSportEventRow } from '../../support/sport-event-rows';
 
 // A Season's play-in links (10h.2f.2), against real Postgres: a root admin links each play-in
 // match's winner to the main-round seat it fills, the bracket load lays the links onto the event's
@@ -36,6 +37,11 @@ async function bracketOf(sportEventId: string) {
     to: row.advancesToMatchId === null ? null : `${placeOf.get(row.advancesToMatchId) ?? '?'}/${String(row.advancesToSideNumber)}`,
     loserTo: row.loserAdvancesToMatchId === null ? null : `${placeOf.get(row.loserAdvancesToMatchId) ?? '?'}/${String(row.loserAdvancesToSideNumber)}`,
   }));
+}
+
+/** The row without the named columns: a copy's data. */
+function without<Row extends object, Key extends keyof Row>(row: Row, keys: readonly Key[]): Omit<Row, Key> {
+  return Object.fromEntries(Object.entries(row).filter(([column]) => !(keys as readonly string[]).includes(column))) as Omit<Row, Key>;
 }
 
 const openEmptySeatWarnings = (sportEventId: string) => getPrisma().providerSyncFinding.count({ where: { sportEventId, kind: ProviderSyncFindingKind.BRACKET_SEATS_EMPTY, status: ProviderSyncFindingStatus.OPEN } });
@@ -169,6 +175,47 @@ describe('play-in links (10h.2f.2)', () => {
     await refused([toSide(1, 3, 1), toSide(3, 4, 1), toSide(4, 3, 2)], 'PLAY_IN_LINK_CYCLE');
 
     expect(await getPrisma().sportLeagueSeasonCompetitionPlayInLink.count({ where: { seasonSlotId: fixture.playIn.id } })).toBe(0);
+  });
+
+  it('refuses with 422 PLAY_IN_LINK_TARGET_TAKEN, not a 500 from the unique seat index, a test event\'s link to a seat a freed play-in test slot still links into, and writes none', async () => {
+    const fixture = await playInPlayoff();
+    const { seats } = integrationSportEventServices();
+    const prisma = getPrisma();
+    // Test copies of the slots, as the loader makes and reuses: a semifinal with the 4 seed's seat,
+    // and two play-in slots of the same Season competition, each with a match 1.
+    const testCopy = async (seasonSlotId: string, label: string, seatIds: readonly string[]) => {
+      const slotRow = without(await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId } }), ['id', 'createdAt', 'updatedAt']);
+      const copy = await prisma.sportLeagueSeasonCompetitionSlot.create({ data: { ...slotRow, isTestData: true, label } });
+      const copiedSeats: string[] = [];
+      for (const seatId of seatIds) {
+        const seatRow = without(await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findUniqueOrThrow({ where: { id: seatId } }), ['id', 'createdAt', 'updatedAt', 'seasonTeamId', 'teamSetAt']);
+        copiedSeats.push((await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.create({ data: { ...seatRow, sportLeagueSeasonCompetitionSlotId: copy.id, isTestData: true } })).id);
+      }
+      return { id: copy.id, seats: copiedSeats };
+    };
+    const semifinal = await testCopy(fixture.semifinal.id, 'Test semifinal', [fixture.seedSeat[4]]);
+    const [seat4] = semifinal.seats;
+    const firstPlayIn = await testCopy(fixture.playIn.id, 'Test play-in 1', fixture.playInSeats.slice(0, 2));
+    const secondPlayIn = await testCopy(fixture.playIn.id, 'Test play-in 2', fixture.playInSeats.slice(0, 2));
+    const testEvent = async (name: string, seasonSlotIds: readonly string[]) => {
+      const event = await createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
+        sportLeagueId: fixture.event.sportLeagueId, sportLeagueSeasonId: fixture.event.sportLeagueSeasonId, name, startDate: KICKOFF, status: SportEventStatus.DRAFT, autoLifecycleEnabled: false,
+      });
+      for (const seasonSlotId of seasonSlotIds) await prisma.sportEventSlot.create({ data: { sportEventId: event.id, sportLeagueSeasonId: fixture.event.sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: seasonSlotId } });
+      return event;
+    };
+    // A first test event links its play-in winner into the semifinal seat, and is deleted: its
+    // slots are free again, the first play-in slot keeping its link.
+    const first = await testEvent('Test copy 1', [firstPlayIn.id, semifinal.id]);
+    await seats.setPlayInLinks(firstPlayIn.id, [toSeat(1, seat4)], 'root-admin');
+    await prisma.sportEventSlot.deleteMany({ where: { sportEventId: first.id } });
+    await prisma.sportEvent.delete({ where: { id: first.id } });
+    // A second test event takes the reused semifinal slot and the other play-in slot.
+    await testEvent('Test copy 2', [secondPlayIn.id, semifinal.id]);
+
+    await expect(seats.setPlayInLinks(secondPlayIn.id, [toSeat(1, seat4)], 'root-admin')).rejects.toMatchObject({ code: 'PLAY_IN_LINK_TARGET_TAKEN', statusCode: 422 });
+    expect(await prisma.sportLeagueSeasonCompetitionPlayInLink.count({ where: { toSeasonSeatId: seat4 } })).toBe(1);
+    expect(await prisma.sportLeagueSeasonCompetitionPlayInLink.count({ where: { seasonSlotId: secondPlayIn.id } })).toBe(0);
   });
 
   it('holds exactly one target per link in the database, and a loser never to a seat', async () => {

@@ -9,7 +9,7 @@ const league: CustomerLeagueDto = {
   name: 'Big Dawgs',
   isActive: true,
   plan: LeaguePlan.PRO,
-  owner: null,
+  commissioners: [],
   memberCount: 4,
   activeContestCount: 1,
   previewEndsAt: null,

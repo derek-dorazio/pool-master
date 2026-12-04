@@ -81,8 +81,16 @@ definition key in `roundSlotKeys`, round 1 first and FINAL last, in place of `sl
 makes a test slot of each and plays round n in the nth (#2006). Whether it reseeds is its slots'
 `pairing` (the NFL's are `RESEEDED`), so a reseeded file gives its first-round games
 `advancesTo: null` and sets no rule on the sport league. A field entry may give its bracket `seed` (1-16 in each
-March Madness region) where the seed is not its place in the field. A play-in's winner is a
-field entry in the place it won, with that place's seed (#2184). The run refuses a bracket the bracket endpoint would refuse, before any
+March Madness region) where the seed is not its place in the field. A team on a play-in seat
+with no seed line of its own (the NCAA's First Four) gives `playIn`, the play-in slot's game
+(`matchNumber`) and side it starts on, in place of `seed` and `seedGroup`, and the event's
+`playInLinks` give where each play-in game's winner goes: `{ matchNumber, toSeedGroup, toSeed }`,
+the main-round seat of that seed in that group, which no field entry holds. The run seats the
+play-in teams and sets the links through the Season play-in links route, as a root admin does
+(#2423); a play-in game with other than two teams, or other than one link, is refused. A seated
+event's bracket is laid out as its seats are (the NCAA's region n plays games 8n-7 to 8n of the
+round of 64, the better seed on side 1), so the games a play-in feeds line up with the seats its
+links name. The run refuses a bracket the bracket endpoint would refuse, before any
 write.
 
 **Box scores.** A team sport's test seed may add `BOX_SCORES` to its `contents` (test data only,
@@ -390,15 +398,17 @@ Test a contest on either as for the NFL seed above. Running a file again tops it
 
 `basketball-2026-ncaa-tournaments-test.json` is a test seed of the 2026 NCAA Division I men's and
 women's tournaments as they went, one event each in the `NCAA Men's Basketball` and `NCAA Women's
-Basketball` sport leagues that the migrations create. Each is six rounds of 63 games over 64 places,
-seeded 1 to 16 in four regions (East, South, West and Midwest for the men; Fort Worth 1 and 3 and
+Basketball` sport leagues that the migrations create. Each is the First Four's four games, then six
+rounds of 63 games over 64 places, seeded 1 to 16 in four regions (East, South, West and Midwest for the men; Fort Worth 1 and 3 and
 Sacramento 2 and 4 for the women). Seeds, pairings, tip-offs and scores are real; the odds are made
-up by seed. Load it with `mode` `apply` like any file. Because its envelope says `testData`:
+up by seed, and the four First Four losers, who have no seed line, are ranked 65 to 68 with made-up
+odds of 2001 to 2004 on purpose. Load it with `mode` `apply` like any file. Because its envelope says `testData`:
 
 - **Dates rolled from the run** (*A few "Test-" events at a time* above), the tip-offs with them.
 - **Released** with automatic lifecycle off, the field tiered by odds and priced.
-- **The First Four winners in the places they won**, with those places' seeds. The file holds
-  no First Four games, so its bracket starts at the round of 64.
+- **The First Four on its play-in seats**: its eight teams seated by game and side, and each
+  game's winner linked into its round-of-64 seat, which holds no team of its own, so a bracket
+  pool picks that seat until the game is played.
 - **Every game's result entered as it is played**, round by round. Michigan beat UConn 69-63 for the
   men's title; UCLA beat South Carolina 79-51 for the women's.
 

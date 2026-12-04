@@ -312,31 +312,61 @@ describe('basketball-2026-ncaa-tournaments-test.json', () => {
   const file = readDataFile('basketball-2026-ncaa-tournaments-test.json');
   const [men, women] = file.sportLeagues.map((league) => league.events[0]);
 
-  it('is a test seed of the 2026 men\'s and women\'s tournaments, each a six-round bracket of 64 places seeded 1 to 16 in four regions', () => {
+  it('is a test seed of the 2026 men\'s and women\'s tournaments, each a First Four round then a six-round bracket of 64 places seeded 1 to 16 in four regions', () => {
     expect([file.scope.sport, file.scope.season, file.scope.sportLeagues]).toEqual([Sport.BASKETBALL, 2026, ['NCAA Men\'s Basketball', 'NCAA Women\'s Basketball']]);
     for (const tournament of [men, women]) {
       const matches = (tournament.matches ?? []).map(homeAwayFileMatch);
-      expect(tournament.rounds).toBe(6);
-      expect(tournament.field).toHaveLength(64);
-      for (let seed = 1; seed <= 16; seed += 1) expect(tournament.field.filter((entry) => entry.seed === seed)).toHaveLength(4);
-      expect(matches.map((match) => match.roundNumber)).toEqual([1, 2, 3, 4, 5, 6].flatMap((round) => Array<number>(2 ** (6 - round)).fill(round)));
+      expect(tournament.rounds).toBe(7);
+      expect(tournament.roundSlotKeys?.[0]).toBe('PLAY_IN');
+      expect(tournament.field).toHaveLength(68);
+      // Four seed lines of each region lose their team to the First Four, so 60 field entries hold a seed line.
+      expect(tournament.field.filter((entry) => entry.seed !== undefined)).toHaveLength(60);
+      expect(tournament.playInLinks).toHaveLength(4);
+      expect(matches.map((match) => match.roundNumber)).toEqual([1, 1, 1, 1, ...[2, 3, 4, 5, 6, 7].flatMap((round) => Array<number>(2 ** (7 - round)).fill(round))]);
       expect(matches.every((match) => match.result !== undefined)).toBe(true);
-      expect(matches.filter((match) => match.roundNumber >= 5).every((match) => match.seedGroup === undefined)).toBe(true);
+      expect(matches.filter((match) => match.roundNumber >= 6).every((match) => match.seedGroup === undefined)).toBe(true);
     }
-    expect(new Set(men.matches?.map((match) => match.seedGroup))).toEqual(new Set(['REGION_1', 'REGION_2', 'REGION_3', 'REGION_4', undefined]));
+    expect(new Set(men.matches?.filter((match) => match.roundNumber > 1).map((match) => match.seedGroup))).toEqual(new Set(['REGION_1', 'REGION_2', 'REGION_3', 'REGION_4', undefined]));
     expect(men.seedGroupNames).toEqual({ REGION_1: 'South', REGION_2: 'East', REGION_3: 'Midwest', REGION_4: 'West' });
   });
 
-  it('seeds each First Four winner straight into the place it won, each team in the field once', () => {
-    const seedOf = (tournament: typeof men, player: string) => tournament.field.find((entry) => entry.player === player)?.seed;
-    expect(['ncaam-texas-longhorns', 'ncaam-miami-oh-redhawks', 'ncaam-prairie-view-am-panthers', 'ncaam-howard-bison'].map((player) => seedOf(men, player))).toEqual([11, 11, 16, 16]);
-    expect(['ncaaw-virginia-cavaliers', 'ncaaw-nebraska-cornhuskers', 'ncaaw-southern-jaguars', 'ncaaw-missouri-state-lady-bears'].map((player) => seedOf(women, player))).toEqual([10, 11, 16, 16]);
-    for (const tournament of [men, women]) expect(new Set(tournament.field.map((entry) => entry.player)).size).toBe(tournament.field.length);
+  it('lays the round of 64 out as the bracket seats are: region n plays games 8n-7 to 8n, paired 1 v 16, 8 v 9, 5 v 12, 4 v 13, 6 v 11, 3 v 14, 7 v 10, 2 v 15 with the better seed on side 1', () => {
+    const pairs = [[1, 16], [8, 9], [5, 12], [4, 13], [6, 11], [3, 14], [7, 10], [2, 15]];
+    for (const tournament of [men, women]) {
+      const seedOf = new Map(tournament.field.map((entry) => [entry.player, entry.seed]));
+      // A side a First Four game feeds holds the seed of the seat its winner is linked to.
+      const fedSeed = new Map((tournament.matches ?? []).filter((match) => match.roundNumber === 1).map((match) => [
+        `${String(match.advancesTo?.matchNumber)} ${String(match.advancesTo?.sideNumber)}`,
+        tournament.playInLinks?.find((link) => link.matchNumber === match.matchNumber)?.toSeed,
+      ]));
+      const roundOf64 = (tournament.matches ?? []).filter((match) => match.roundNumber === 2);
+      expect(roundOf64.map((match) => [match.matchNumber, match.seedGroup, match.sides.map((side) => (side.player === null ? fedSeed.get(`${String(match.matchNumber)} ${String(side.sideNumber)}`) : seedOf.get(side.player)))]))
+        .toEqual([1, 2, 3, 4].flatMap((region) => pairs.map((pair, index) => [(region - 1) * 8 + index + 1, `REGION_${String(region)}`, pair])));
+    }
+  });
+
+  it('starts each First Four team on its play-in game and side, and links each game\'s winner to the round-of-64 seat it won, which no field entry holds', () => {
+    const startOf = (tournament: typeof men, player: string) => tournament.field.find((entry) => entry.player === player)?.playIn;
+    expect(['ncaam-howard-bison', 'ncaam-umbc-retrievers', 'ncaam-texas-longhorns', 'ncaam-miami-oh-redhawks'].map((player) => startOf(men, player)))
+      .toEqual([{ matchNumber: 1, sideNumber: 1 }, { matchNumber: 1, sideNumber: 2 }, { matchNumber: 2, sideNumber: 2 }, { matchNumber: 4, sideNumber: 2 }]);
+    expect(men.playInLinks).toEqual([
+      { matchNumber: 1, toSeedGroup: 'REGION_3', toSeed: 16 },
+      { matchNumber: 2, toSeedGroup: 'REGION_4', toSeed: 11 },
+      { matchNumber: 3, toSeedGroup: 'REGION_1', toSeed: 16 },
+      { matchNumber: 4, toSeedGroup: 'REGION_3', toSeed: 11 },
+    ]);
+    expect(women.playInLinks?.map((link) => [link.toSeedGroup, link.toSeed])).toEqual([['REGION_3', 11], ['REGION_4', 16], ['REGION_2', 16], ['REGION_2', 10]]);
+    for (const tournament of [men, women]) {
+      expect(new Set(tournament.field.map((entry) => entry.player)).size).toBe(tournament.field.length);
+      for (const link of tournament.playInLinks ?? []) {
+        expect(tournament.field.some((entry) => entry.seedGroup === link.toSeedGroup && entry.seed === link.toSeed)).toBe(false);
+      }
+    }
   });
 
   it('ends with Michigan beating UConn 69-63 for the men\'s title and UCLA beating South Carolina 79-51 for the women\'s', () => {
-    expect(homeAwayFileMatch(expectDefined(men.matches?.[62]))).toMatchObject({ roundNumber: 6, advancesTo: null, result: { winner: 'AWAY', homeScore: 63, awayScore: 69 } });
-    expect(homeAwayFileMatch(expectDefined(women.matches?.[62]))).toMatchObject({ roundNumber: 6, advancesTo: null, result: { winner: 'AWAY', homeScore: 51, awayScore: 79 } });
+    expect(homeAwayFileMatch(expectDefined(men.matches?.[66]))).toMatchObject({ roundNumber: 7, advancesTo: null, result: { winner: 'HOME', homeScore: 69, awayScore: 63 } });
+    expect(homeAwayFileMatch(expectDefined(women.matches?.[66]))).toMatchObject({ roundNumber: 7, advancesTo: null, result: { winner: 'HOME', homeScore: 79, awayScore: 51 } });
   });
 });
 

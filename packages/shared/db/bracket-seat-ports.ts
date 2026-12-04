@@ -102,7 +102,10 @@ export interface SeasonSlotBracketSeats {
    * and no group (a World Cup third's). Every other seat's group is its definition's.
    */
   seasonGroupSeatIds: ReadonlySet<string>;
-  /** Every play-in link of the slot's Season competition (10h.2f.2): a seat one fills holds no team of its own. */
+  /**
+   * Every play-in link of the slot's Season competition in scope (10h.2f.2), and every link into a
+   * seat in scope from any slot (#2423): a seat one fills holds no team of its own, nor a second link.
+   */
   playInLinks: PlayInLink[];
   /** Every seed group of the slot's competition, in group order, with its name this Season. */
   seedGroups: SeasonSeedGroup[];

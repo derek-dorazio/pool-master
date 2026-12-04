@@ -138,6 +138,12 @@ const FieldEntrySchema = z.object({
    * one of the seed whose group is the team's conference, or a league-wide group.
    */
   seedGroup: z.string().regex(/^[A-Z][A-Z0-9_]*$/).optional(),
+  /**
+   * A play-in seat with no seed line of its own (the NCAA's First Four): the play-in slot's match
+   * the entry starts in and its side, in place of `seed` and `seedGroup`. The team takes the seed
+   * of the seat its match's winner is linked to (the event's `playInLinks`).
+   */
+  playIn: z.object({ matchNumber: z.number().int().min(1), sideNumber: z.number().int().min(1).max(2) }).strict().optional(),
   // Test data only (RESULTS):
   oddsToWin: z.number().positive().optional(),
   /** Strokes per round played. A withdrawal's last entry is the partial round. */
@@ -248,6 +254,16 @@ const EventSchema = z.object({
    * names route, as a root admin keys them in.
    */
   seedGroupNames: z.record(z.string().regex(/^[A-Z][A-Z0-9_]*$/), z.string().min(1).max(100)).optional(),
+  /**
+   * Where each play-in match's winner goes this Season (10h.2f.2): the main-round seat of a seed in
+   * a seed group, which holds no team of its own. The loader sets them through the Season play-in
+   * links route, as a root admin keys them in. One per play-in match its field entries start in.
+   */
+  playInLinks: z.array(z.object({
+    matchNumber: z.number().int().min(1),
+    toSeedGroup: z.string().regex(/^[A-Z][A-Z0-9_]*$/),
+    toSeed: z.number().int().positive(),
+  }).strict()).optional(),
   name: z.string().min(1),
   /** The event's real dates. A test seed moves them forward (shiftedEventDates). */
   startDate: IsoDaySchema,
@@ -401,6 +417,34 @@ function bracketProblems(event: SportDataEvent, matches: readonly SportDataMatch
   );
 }
 
+/**
+ * The play-in seats' problems: an entry on a play-in seat has no seed line; each play-in match
+ * seats two teams, on sides 1 and 2, and links its winner to one main-round seat that no field
+ * entry holds; and each link is for a play-in match the field seats.
+ */
+function playInProblems(event: Pick<SportDataEvent, 'field' | 'playInLinks'>): string[] {
+  const problems: string[] = [];
+  const seated = event.field.flatMap((entry) => (entry.playIn === undefined ? [] : [{ player: entry.player, ...entry.playIn, lined: entry.seed !== undefined || entry.seedGroup !== undefined }]));
+  for (const entry of seated.filter((each) => each.lined)) problems.push(`${entry.player} starts in play-in match ${String(entry.matchNumber)}, so it has no seed or seedGroup of its own`);
+  const links = event.playInLinks ?? [];
+  const matchNumbers = [...new Set(seated.map((entry) => entry.matchNumber))].sort((left, right) => left - right);
+  for (const matchNumber of matchNumbers) {
+    const sides = seated.filter((entry) => entry.matchNumber === matchNumber).map((entry) => entry.sideNumber).sort((left, right) => left - right);
+    if (!(sides.length === 2 && sides.includes(1) && sides.includes(2))) problems.push(`play-in match ${String(matchNumber)} seats ${String(sides.length)} teams on sides ${sides.join(', ') || 'none'}, not one on each of sides 1 and 2`);
+    const targets = links.filter((link) => link.matchNumber === matchNumber);
+    if (targets.length !== 1) problems.push(`play-in match ${String(matchNumber)} has ${String(targets.length)} winner links, not one`);
+  }
+  for (const link of links) {
+    if (!matchNumbers.includes(link.matchNumber)) problems.push(`a play-in link is for match ${String(link.matchNumber)}, which no field entry starts in`);
+  }
+  for (const key of duplicates(links.map((link) => `${link.toSeedGroup} ${String(link.toSeed)}`))) problems.push(`two play-in winners go to the seat of ${key}`);
+  for (const link of links) {
+    const holder = event.field.find((entry) => entry.seedGroup === link.toSeedGroup && entry.seed === link.toSeed);
+    if (holder !== undefined) problems.push(`play-in match ${String(link.matchNumber)}'s winner goes to the seat of ${link.toSeedGroup} ${String(link.toSeed)}, which ${holder.player} holds`);
+  }
+  return problems;
+}
+
 /** How a test seed's results are carried, by what the sport is scored on. */
 const SeedResults = {
   /** Golf: made-up strokes per round on each field entry. */
@@ -469,6 +513,7 @@ function checkLeague(league: SportDataLeague, file: ParsedSportDataFile, hasPar:
     if (!playsBracket && event.field.some((entry) => entry.seed !== undefined)) {
       problems.push(`${where}: marks a seed, which only a sport played as a bracket has.`);
     }
+    for (const problem of playInProblems(event)) problems.push(`${where}: ${problem}.`);
     for (const entry of event.field) {
       if (!playerKeys.has(entry.player)) problems.push(`${where}: ${entry.player} is not in ${league.name}'s players.`);
       if (results === SeedResults.STROKE_ROUNDS) {

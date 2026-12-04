@@ -11,12 +11,10 @@ export function toCustomerLeagueDto(league: CustomerLeague): CustomerLeagueDto {
     name: league.name,
     isActive: league.isActive,
     plan: league.plan,
-    owner: league.owner === null ? null : {
-      userId: league.owner.userId,
-      firstName: league.owner.firstName,
-      lastName: league.owner.lastName,
-      name: formatPersonName(league.owner),
-    },
+    commissioners: league.commissioners.map((commissioner) => ({
+      id: commissioner.userId,
+      name: formatPersonName(commissioner),
+    })),
     memberCount: league.memberCount,
     activeContestCount: league.activeContestCount,
     previewEndsAt: league.previewEndsAt?.toISOString() ?? null,

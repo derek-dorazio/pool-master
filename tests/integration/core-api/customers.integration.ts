@@ -33,11 +33,11 @@ function read(url: string, headers: Record<string, string>, remoteAddress = '10.
   return getApp().inject({ method: 'GET', url, headers, remoteAddress });
 }
 
-/** A league with `owner` as its first commissioner, `later` as a second one who joined after. */
+/** A league with `first` as its first commissioner, `later` as a second one who joined after. */
 async function seedLeague(name: string, planRenewsAt: Date) {
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 6).toUpperCase();
-  const owner = await createTestUser({ firstName: 'Ana', lastName: `Owner${suffix}` });
+  const first = await createTestUser({ firstName: 'Ana', lastName: `Owner${suffix}` });
   const later = await createTestUser({ firstName: 'Ben', lastName: `Later${suffix}` });
   const member = await createTestUser({ firstName: 'Cy', lastName: `Member${suffix}` });
   const former = await createTestUser({ firstName: 'Di', lastName: `Former${suffix}` });
@@ -46,10 +46,10 @@ async function seedLeague(name: string, planRenewsAt: Date) {
   });
   await prisma.leagueMembership.createMany({
     data: [
-      { leagueId: league.id, userId: owner.user.id, role: 'COMMISSIONER', status: 'ACTIVE', joinedAt: new Date(Date.now() - 30 * DAY) },
+      { leagueId: league.id, userId: first.user.id, role: 'COMMISSIONER', status: 'ACTIVE', joinedAt: new Date(Date.now() - 30 * DAY) },
       { leagueId: league.id, userId: later.user.id, role: 'COMMISSIONER', status: 'ACTIVE', joinedAt: new Date(Date.now() - 2 * DAY) },
       { leagueId: league.id, userId: member.user.id, role: 'MEMBER', status: 'ACTIVE' },
-      // A removed commissioner who joined first: neither counted nor the owner.
+      // A removed commissioner who joined first: neither counted nor listed.
       { leagueId: league.id, userId: former.user.id, role: 'COMMISSIONER', status: 'INACTIVE', joinedAt: new Date(Date.now() - 60 * DAY) },
     ],
   });
@@ -59,11 +59,11 @@ async function seedLeague(name: string, planRenewsAt: Date) {
       leagueId: league.id, sportLeagueSeasonId, championshipYear: 2026, name: `Contest ${status}`, status, contestType: 'TIERED' as const,
     })),
   });
-  return { league, owner, later, member, former };
+  return { league, first, later, member, former };
 }
 
 describe('GET /api/v1/customers/leagues', () => {
-  it('lists every league with its longest-serving active commissioner as owner, active members, open and live contests, and its preview end', async () => {
+  it('lists every league with all its active commissioners by last name, not by who joined first, its active members, open and live contests, and its preview end', async () => {
     const running = await seedLeague('Running Preview', new Date(Date.now() + 90 * DAY));
     const ended = await seedLeague('Ended Preview', new Date(Date.now() - DAY));
     const rootAdmin = await createTestUser({ isRootAdmin: true });
@@ -80,7 +80,10 @@ describe('GET /api/v1/customers/leagues', () => {
       name: running.league.name,
       plan: 'PRO',
       isActive: true,
-      owner: { userId: running.owner.user.id, firstName: 'Ana', lastName: running.owner.user.lastName },
+      commissioners: [
+        { id: running.later.user.id, name: `Ben ${running.later.user.lastName}` },
+        { id: running.first.user.id, name: `Ana ${running.first.user.lastName}` },
+      ],
       memberCount: 3,
       activeContestCount: 2,
       previewEndsAt: running.league.planRenewsAt.toISOString(),
@@ -88,7 +91,7 @@ describe('GET /api/v1/customers/leagues', () => {
     expect(leagues.find((row) => row.id === ended.league.id)?.previewEndsAt).toBeNull();
   });
 
-  it('names no owner for a league with no active commissioner', async () => {
+  it('lists no commissioners for a league with no active commissioner', async () => {
     const lonely = await getPrisma().league.create({
       data: { cupName: 'Lonely Cup', leagueCode: `LN${randomUUID().slice(0, 6).toUpperCase()}`, name: 'Lonely League' },
     });
@@ -96,7 +99,7 @@ describe('GET /api/v1/customers/leagues', () => {
 
     const { leagues } = CustomerLeagueListResponseSchema.parse((await read('/api/v1/customers/leagues', rootAdmin.headers)).json());
 
-    expect(leagues.find((row) => row.id === lonely.id)).toMatchObject({ owner: null, memberCount: 0, activeContestCount: 0 });
+    expect(leagues.find((row) => row.id === lonely.id)).toMatchObject({ commissioners: [], memberCount: 0, activeContestCount: 0 });
   });
 });
 

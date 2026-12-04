@@ -352,6 +352,56 @@ describe('sport data bracket', () => {
     ]);
   });
 
+  /** The bracket with a play-in game in front: Texas and Xavier play for the 16 seat Houston meets. */
+  function playInFile(): BracketFile & { sportLeagues: Array<{ players: unknown[]; events: Array<{ playInLinks?: unknown[] }> }> } {
+    const file = bracketFile() as ReturnType<typeof playInFile>;
+    const team = (key: string, name: string) => ({ key, name, countryCode: 'US', ranking: 1 });
+    file.sportLeagues[0].players = [team('ncaa-duke', 'Duke'), team('ncaa-vermont', 'Vermont'), team('ncaa-houston', 'Houston'), team('ncaa-texas', 'Texas'), team('ncaa-xavier', 'Xavier')];
+    const [event] = file.sportLeagues[0].events;
+    event.rounds = 3;
+    event.field = [
+      { player: 'ncaa-duke', seed: 1, seedGroup: 'REGION_1', oddsToWin: 3 },
+      { player: 'ncaa-vermont', seed: 16, seedGroup: 'REGION_1', oddsToWin: 4 },
+      { player: 'ncaa-houston', seed: 1, seedGroup: 'REGION_2', oddsToWin: 5 },
+      { player: 'ncaa-texas', playIn: { matchNumber: 1, sideNumber: 1 }, oddsToWin: 6 },
+      { player: 'ncaa-xavier', playIn: { matchNumber: 1, sideNumber: 2 }, oddsToWin: 7 },
+    ];
+    event.playInLinks = [{ matchNumber: 1, toSeedGroup: 'REGION_2', toSeed: 16 }];
+    // The play-in game, then the two games it and the seeds feed, then the final.
+    Object.assign(event, { matches: [
+      { matchNumber: 1, roundNumber: 1, sides: neutral('ncaa-texas', 'ncaa-xavier'), isNeutralSite: true, advancesTo: { roundNumber: 2, matchNumber: 2, sideNumber: 1 } },
+      { matchNumber: 1, roundNumber: 2, sides: neutral('ncaa-vermont', 'ncaa-duke'), isNeutralSite: true, advancesTo: { roundNumber: 3, matchNumber: 1, sideNumber: 2 } },
+      { matchNumber: 2, roundNumber: 2, sides: neutral(null, 'ncaa-houston'), isNeutralSite: true, advancesTo: { roundNumber: 3, matchNumber: 1, sideNumber: 1 } },
+      { matchNumber: 1, roundNumber: 3, sides: neutral(null, null), isNeutralSite: true, advancesTo: null },
+    ] });
+    return file;
+  }
+
+  it('reads a play-in game\'s two teams by game and side, with no seed line, and the seat its winner is linked to', () => {
+    const [event] = parseSportDataFile(playInFile()).sportLeagues[0].events;
+
+    expect(event.field.filter((entry) => entry.playIn !== undefined).map((entry) => [entry.player, entry.playIn, entry.seed])).toEqual([
+      ['ncaa-texas', { matchNumber: 1, sideNumber: 1 }, undefined],
+      ['ncaa-xavier', { matchNumber: 1, sideNumber: 2 }, undefined],
+    ]);
+    expect(event.playInLinks).toEqual([{ matchNumber: 1, toSeedGroup: 'REGION_2', toSeed: 16 }]);
+  });
+
+  it('refuses a play-in team with a seed line, a play-in game with one team or no winner link, and a winner linked to a seat a team holds or from a game no team starts in', () => {
+    const file = playInFile();
+    const [event] = file.sportLeagues[0].events;
+    Object.assign(event.field[4] as object, { playIn: { matchNumber: 1, sideNumber: 1 }, seed: 16 });
+    event.playInLinks = [{ matchNumber: 2, toSeedGroup: 'REGION_1', toSeed: 16 }];
+
+    expect(problemsOf(file)).toEqual([
+      'NCAA Men, Tournament: ncaa-xavier starts in play-in match 1, so it has no seed or seedGroup of its own.',
+      'NCAA Men, Tournament: play-in match 1 seats 2 teams on sides 1, 1, not one on each of sides 1 and 2.',
+      'NCAA Men, Tournament: play-in match 1 has 0 winner links, not one.',
+      'NCAA Men, Tournament: a play-in link is for match 2, which no field entry starts in.',
+      'NCAA Men, Tournament: play-in match 2\'s winner goes to the seat of REGION_1 16, which ncaa-vermont holds.',
+    ]);
+  });
+
   it('refuses a bracket the scope\'s contents leave out, and BRACKET without FIELDS', () => {
     const withoutBracket = bracketFile();
     withoutBracket.scope.contents = ['SCHEDULE', 'PLAYERS', 'FIELDS', 'RESULTS'];
