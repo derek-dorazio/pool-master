@@ -53,7 +53,7 @@ function joinLink(overrides: Partial<LeagueInvitationDto> = {}): LeagueInvitatio
 function renderInvitations({ isInactiveLeague = false } = {}) {
   const commissioner = buildLeagueMembership({ userId: 'user-1' });
   const membersByUserId = new Map<string, LeagueMembershipDto>([
-    ['user-1', { ...commissioner, user: { ...commissioner.user, firstName: 'Derek', lastName: 'Dorazio', name: 'Derek Dorazio' } }],
+    ['user-1', { ...commissioner, user: { ...commissioner.user, name: 'Derek Dorazio' } }],
   ]);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(

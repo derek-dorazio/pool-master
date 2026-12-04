@@ -13,6 +13,7 @@ import {
   buildLeagueMembership,
   buildLeagueSquad,
   buildLeagueSquadMember,
+  buildMemberUser,
   getLeagueByCodeData,
   getLeagueSquadFrom,
   updateLeagueSquadData,
@@ -100,7 +101,7 @@ function renderTeamRoutes(path = '/league/BIGDAWGS/team') {
 const coOwner = buildLeagueSquadMember({
   id: 'team-membership-2',
   userId: 'user-2',
-  user: buildCurrentUser({ id: 'user-2', firstName: 'Jordan', lastName: 'Rivers' }),
+  user: buildMemberUser({ id: 'user-2', name: 'Jordan Rivers' }),
 });
 
 const rivalTeam = buildLeagueSquad({
@@ -110,7 +111,7 @@ const rivalTeam = buildLeagueSquad({
     id: 'team-membership-3',
     squadId: 'team-2',
     userId: 'user-3',
-    user: buildCurrentUser({ id: 'user-3', firstName: 'Riley', lastName: 'Rival' }),
+    user: buildMemberUser({ id: 'user-3', name: 'Riley Rival' }),
     leagueRole: 'COMMISSIONER',
   })],
 });

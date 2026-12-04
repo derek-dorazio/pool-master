@@ -75,16 +75,16 @@ the caller. There is no unscoped user read for a member; that is `rootAdmin` by 
 
 ### What A4 and A6 together require of the edges
 
-A member reads peer users, but only through the league join. So a league-scoped read
-returns the user, and by §8 and working rule 3 the shape it returns is the **canonical
-`UserDto`** — not a name-only fragment assembled for a roster view.
+A member reads peer users, but only through the league join, and only who they are: the
+edges embed a **`MemberUserDto`**, the member's id and the API's one person name.
+`LeagueMembership` and `SquadMembership` carry the person, not just a `userId` the client must
+resolve with a second call it is not permitted to make unscoped.
 
-This resolves the embed-or-reference question for this cluster: **edges embed the canonical
-`UserDto`.** `LeagueMembership` and `SquadMembership` carry the person, not just a `userId`
-the client must resolve with a second call it is not permitted to make unscoped.
-
-Secrets are not a redaction concern here — `passwordHash` and `authId` are not on the
-canonical `UserDto` at all, for any caller.
+They once embedded the whole canonical `UserDto`, which sent every member's email, username,
+account status, root-admin flag and display settings to every other member (#2485). No screen
+shows a peer anything but their name, so a peer gets nothing else. The canonical `UserDto` is
+the caller's own account (`/auth/me`) and root-admin user surfaces. A field joins
+`MemberUserDto` only when a screen shows it to that viewer.
 
 ## A8. Viewer context is delivered once per league, never per row
 
@@ -488,7 +488,7 @@ are wider — see the league-scoped row.
 |---|---|---|
 | Register | `public` | — |
 | Read one | `self`, `rootAdmin` | A6 · `me` resolves to the caller |
-| **Read league peers** | `member` | **A4 + A6** · scoped through the `LeagueMembership` join; returns users sharing a league with the caller, as the canonical `UserDto` |
+| **Read league peers** | `member` | **A4 + A6** · scoped through the `LeagueMembership` join; returns users sharing a league with the caller, each as a `MemberUserDto` (id and name) |
 | List / search *(unscoped)* | `rootAdmin` | **A1** |
 | List every user for Customers | `rootAdmin` | **A1** · `listCustomerUsers`, `GET /customers/users` (#1882): every user, active or not, by last then first name, never paged or searched on the server (the Customers › Users grid filters on the client). Each row carries its role, status, the leagues it is an active member of, `joinedAt` and `lastSignInAt`. Two queries however many users; 60 reads a minute per address, then 429 `CUSTOMERS_RATE_LIMITED` |
 | Record a sign-in | system | `UserRepository.recordSignIn` (#1882) stamps `users.last_sign_in_at` whenever a session starts: sign-in, sign-up, or a session issued for the user. A refresh continues a session and does not stamp it |
@@ -511,9 +511,9 @@ only difference between the two callers, and it is an argument — which is why 
 implementation. Before #202 the `self` half lived in `account/service.ts` with the authority
 rule implicit in the route prefix, and the `rootAdmin` half did not exist.
 
-**A member reads peers' `User` data — name and email — through the league join, never
-unscoped.** The canonical `UserDto` travels on the `LeagueMembership` / `SquadMembership`
-edge. A6 restricts *writing* other users, not reading them.
+**A member reads peers' names through the league join, never unscoped, and never their
+email or settings.** A `MemberUserDto` (id and name) travels on the `LeagueMembership` /
+`SquadMembership` edge. A6 restricts *writing* other users, not reading them.
 
 ### League
 
@@ -542,7 +542,7 @@ Carries `role: COMMISSIONER \| MEMBER` and `status`. Unique on `(leagueId, userI
 | Operation | Role | Notes |
 |---|---|---|
 | Create | *(via invitation acceptance)* | Not a direct operation — see `LeagueInvitation` |
-| Read list for a league | `member`, `commissioner` | **A4** · takes a league; this is how members see each other. Embeds the canonical `UserDto` |
+| Read list for a league | `member`, `commissioner` | **A4** · takes a league; this is how members see each other. Embeds a `MemberUserDto` (id and name) |
 | Read one | `member`, `commissioner` | A4 |
 | Change role | `commissioner` | **A3** |
 | Remove | `commissioner`, `member:own` | Commissioner removes a member; a member leaves. **One operation, two callers** |
@@ -569,7 +569,7 @@ belongs to at most one squad per league.**
 | Operation | Role | Notes |
 |---|---|---|
 | Create | *(via invitation acceptance)* | See `SquadOwnerInvitation` |
-| Read list for a squad | `member`, `commissioner` | **A4** · embeds the canonical `UserDto` |
+| Read list for a squad | `member`, `commissioner` | **A4** · embeds a `MemberUserDto` (id and name) |
 | Remove | `member:own`, `commissioner` | **A5 + A7** · leaving your squad and being removed are **one operation** |
 | Replace | `commissioner` | **A7** · swap one owner for another; see `replacementForUserId` on the invitation |
 
@@ -1564,5 +1564,5 @@ only half the callers enforce is not a rule. Do not reintroduce them.
 Also settled by the access rules, recorded so they are not reopened: password **change**
 (`self`, requires the current one) and **reset** (`rootAdmin`, does not) are two operations
 distinguished by subject (A6); a commissioner performs any member operation on behalf of any
-member of their league (A7); edges embed the canonical `UserDto`, and a member reads peers
+member of their league (A7); edges embed a `MemberUserDto` (id and name), and a member reads peers
 through the league join.

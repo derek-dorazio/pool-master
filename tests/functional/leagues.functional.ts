@@ -104,8 +104,9 @@ describe('SDK Functional: Leagues', () => {
     );
     expect(ownMembership?.role).toBe('COMMISSIONER');
     expect(ownMembership?.status).toBe('ACTIVE');
-    // The edge embeds the canonical UserDto rather than flattening a few of its columns.
-    expect(ownMembership?.user.email).toBe(commissioner.email);
+    // The edge embeds the member by id and name only, never their email (#2485).
+    expect(Object.keys(ownMembership?.user ?? {}).sort()).toEqual(['id', 'name']);
+    expect(ownMembership?.user.id).toBe(ownMembership?.userId);
 
     const detailResponse = await getLeague({
       client: commissioner.client,
@@ -1034,7 +1035,7 @@ describe('SDK Functional: Leagues', () => {
     // client fetches it once on league selection and holds it for the session.
     expect(memberLeagueResponse.data?.membership?.userId).toBe(member.userId);
     expect(memberLeagueResponse.data?.membership?.role).toBe('MEMBER');
-    expect(memberLeagueResponse.data?.membership?.user.email).toBe(member.email);
+    expect(memberLeagueResponse.data?.membership?.user.id).toBe(member.userId);
     // Accepting an invitation puts the member in a squad, so their squad edge is here too —
     // which is what replaced scanning every squad in the league for a per-row `owner` flag.
     expect(memberLeagueResponse.data?.squadMembership?.userId).toBe(member.userId);
