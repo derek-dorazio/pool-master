@@ -137,6 +137,31 @@ describe('the sync findings table', () => {
     ]));
   });
 
+  it('reads the open findings any filter names in one read, leaving out a resolved one, another league\'s and another kind\'s, and none for no filters (#2375)', async () => {
+    const league = await golfLeague();
+    const other = await golfLeague();
+    const provider = await balldontlie();
+    const unplaced = (sportLeagueId: string, providerValue: string): ProviderSyncFindingRaise => ({
+      kind: ProviderSyncFindingKind.GAMES_UNPLACED, severity: ProviderSyncFindingSeverity.INFO, sportLeagueId, sportEventId: null, providerId: provider.id, providerValue, providerValueName: null,
+    });
+    const conflict = (providerValue: string): ProviderSyncFindingRaise => ({
+      kind: ProviderSyncFindingKind.GAME_PLACEMENT_CONFLICT, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: league.id, sportEventId: null, providerId: provider.id, providerValue, providerValueName: null,
+    });
+    const [season, , gameA, gameB, resolvedGame] = await repository().raise(
+      [unplaced(league.id, '2027'), unplaced(other.id, '2027'), conflict('game-a'), conflict('game-b'), conflict('game-c'), unmapped(league.id, provider.id, 'game-a')],
+      NOW,
+    );
+    await getPrisma().providerSyncFinding.update({ where: { id: resolvedGame.id }, data: { status: ProviderSyncFindingStatus.RESOLVED } });
+
+    const found = await repository().findOpen([
+      { kind: ProviderSyncFindingKind.GAMES_UNPLACED, sportLeagueId: league.id, providerValue: '2027' },
+      { kind: ProviderSyncFindingKind.GAME_PLACEMENT_CONFLICT, sportLeagueId: league.id, providerValues: ['game-a', 'game-b', 'game-c'] },
+    ]);
+
+    expect(found.map((finding) => finding.id).sort()).toEqual([season.id, gameA.id, gameB.id].sort());
+    await expect(repository().findOpen([])).resolves.toEqual([]);
+  });
+
   it('resolves one event\'s open finding of a kind, leaving the same kind on another event open', async () => {
     const prisma = getPrisma();
     const provider = await balldontlie();

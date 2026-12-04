@@ -929,7 +929,11 @@ describe('A root admin confirms a Season slot\'s games through the API, and the 
 
     const confirmed = okBody(await put(slotIds.get('titles'), ['sec-title'], rootAdmin), SeasonSlotGamesResponseSchema).slot;
     expect(confirmed.games.filter((each) => each.seasonSlotId !== null).map((each) => [each.gameId, each.seasonSlotId])).toEqual([['sec-title', slotIds.get('titles')]]);
+    expect(listed.findings).toEqual([]);
     await runSync(buildSync({ events: [slate] }), league.id);
+    // The sync leaves the game no slot holds unplaced: the slot's games read shows that finding (#2375).
+    const afterSync = SeasonSlotGamesResponseSchema.parse((await get(`/api/v1/events/season-slots/${slotIds.get('titles') ?? ''}/games`, rootAdmin)).json()).slot;
+    expect(afterSync.findings.map((finding) => [finding.kind, finding.status])).toEqual([['GAMES_UNPLACED', 'OPEN']]);
     const event = await getPrisma().sportEvent.findFirstOrThrow({ where: { sportLeagueId: league.id, slots: { some: { sportLeagueSeasonCompetitionSlotId: slotIds.get('titles') } } }, select: { id: true } });
     const persistence = new IngestionPersistence(getAppPrisma(), testDomainEvents({ queue: integrationBackgroundJobs().queue }));
     await persistence.persistEventDetailWithDiagnostics({

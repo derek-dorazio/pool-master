@@ -113,7 +113,7 @@ In order:
    tier and pricing profiles, its provider mapping when a feed covers it, its participant type
    and scoring family, its playing positions with their provider codes, and its phase and
    slot definitions, all in the reference-data migration
-   (`rules/domain-model-concepts.md` §5 *The Target Model*). Give it one `SportLeaguePhase` per
+   (`rules/domain-model-concepts.md` §1 *The Entity Chain*). Give it one `SportLeaguePhase` per
    phase it plays; a phase its sync does not read (the NFL's preseason) is `isSynced` false
    and gets no slots. Each `SportLeagueCompetitionSlot` has a key nothing parses (`WEEK_14`,
    `FINAL`, `MASTERS`), a `slotKind` counted back from the final (a 12-team bracket's opening

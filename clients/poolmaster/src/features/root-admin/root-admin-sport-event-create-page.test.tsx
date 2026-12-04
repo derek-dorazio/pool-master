@@ -55,7 +55,7 @@ function slot(id: string, overrides: Partial<SportLeagueSeasonCompetitionSlotDto
   return {
     id, slotDefinitionId: 'def-masters', key: 'MASTERS', slotKind: 'TOURNAMENT', weekNumber: null, name: 'The Masters',
     startsAt: '2026-04-09T12:00:00.000Z', endsAt: '2026-04-12T22:00:00.000Z', status: 'SCHEDULED', statusSetAt: null, allowedStatusMoves: ['IN_PROGRESS', 'COMPLETED', 'CANCELLED'],
-    seriesFormat: 'SINGLE_GAME', seriesGames: 1, pairing: 'FIXED', isTestData: true, label: `QA ${id}`, window: null, sportEventId: null, takesTestEvent: true, placedByWindow: false, needsDates: false, bracketSeatCount: 0, ...overrides,
+    seriesFormat: 'SINGLE_GAME', seriesGames: 1, pairing: 'FIXED', isTestData: true, label: `QA ${id}`, window: null, sportEventId: null, takesTestEvent: true, placedByWindow: false, placedByConfirmedGames: false, needsDates: false, bracketSeatCount: 0, ...overrides,
   };
 }
 

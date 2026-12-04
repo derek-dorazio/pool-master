@@ -63,7 +63,7 @@ export function LeagueStructureTab() {
         {(seasons) => (
           <div className="space-y-6" data-testid="root-admin-league-seasons">
             <LeagueStructureSeasonsSection seasons={seasons} timeZone={sportLeague.timeZone} />
-            <LeagueStructureSeasonSlotsSection seasons={seasons} />
+            <LeagueStructureSeasonSlotsSection seasons={seasons} sportLeagueId={sportLeague.id} />
           </div>
         )}
       </QueryState>
