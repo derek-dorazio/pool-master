@@ -282,6 +282,8 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
     const prisma = {
       sportLeague: { findUnique: jest.fn().mockResolvedValue(league) },
       sportLeagueCompetitionSlotProviderMapping: { findMany: jest.fn().mockResolvedValue(mappedSeasonTypes('nba').map((providerSeasonType) => ({ matchType: 'SEASON_PLACE', providerSeasonType }))) },
+      // No slot of the league is placed by a date window (#2155).
+      sportLeagueSeasonCompetitionSlot: { aggregate: jest.fn().mockResolvedValue({ _min: { windowStartsAt: null }, _max: { windowEndsAt: null } }) },
     };
     const service = new ProviderSeasonScheduleReader(asPrismaClient(prisma), registryWith(harness.adapter));
 

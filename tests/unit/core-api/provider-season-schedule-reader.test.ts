@@ -48,11 +48,15 @@ function leagueRow(providerLeagueCode: string | null, extra: Record<string, unkn
  * The Prisma reads the service makes: the league row, and the season types of its mapping's
  * SEASON_PLACE slot mapping rows (none for a league its slots name by name).
  */
-function prismaOf(league: unknown, seasonPlaceRows: ReadonlyArray<{ providerSeasonType: string }> = []) {
+function prismaOf(league: unknown, seasonPlaceRows: ReadonlyArray<{ providerSeasonType: string }> = [], window: { startsAt: Date; endsAt: Date } | null = null) {
   return {
     sportLeague: { findUnique: jest.fn().mockResolvedValue(league) },
     sportLeagueCompetitionSlotProviderMapping: {
       findMany: jest.fn().mockResolvedValue(seasonPlaceRows.map((row) => ({ matchType: 'SEASON_PLACE', ...row }))),
+    },
+    // The span of the Season's slots its mapping places by date window (#2155); none unless given.
+    sportLeagueSeasonCompetitionSlot: {
+      aggregate: jest.fn().mockResolvedValue({ _min: { windowStartsAt: window?.startsAt ?? null }, _max: { windowEndsAt: window?.endsAt ?? null } }),
     },
   };
 }
@@ -105,7 +109,7 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
 
     await service.listSeasonEvents('pga', '2027');
 
-    expect(provider.getUpcomingEvents).toHaveBeenCalledWith('GOLF', undefined, { providerLeagueCode: 'pga', providerSeasonId: '2027', seasonTypes: [] });
+    expect(provider.getUpcomingEvents).toHaveBeenCalledWith('GOLF', undefined, { providerLeagueCode: 'pga', providerSeasonId: '2027', seasonTypes: [], dateWindow: null });
   });
 
   it('asks the provider only for the season types the league mapping\'s slot mappings name, each once and in season order, so a mapping change changes what is read', async () => {
@@ -115,7 +119,20 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
     await new ProviderSeasonScheduleReader(asPrismaClient(prisma), registryWith(provider)).listSeasonEvents('pga', '2027');
 
     expect(prisma.sportLeagueCompetitionSlotProviderMapping.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { sportLeagueProviderMappingId: 'mapping-1', matchType: 'SEASON_PLACE' } }));
-    expect(provider.getUpcomingEvents).toHaveBeenCalledWith('GOLF', undefined, { providerLeagueCode: 'pga', providerSeasonId: '2027', seasonTypes: ['REGULAR_SEASON', 'POSTSEASON'] });
+    expect(provider.getUpcomingEvents).toHaveBeenCalledWith('GOLF', undefined, { providerLeagueCode: 'pga', providerSeasonId: '2027', seasonTypes: ['REGULAR_SEASON', 'POSTSEASON'], dateWindow: null });
+  });
+
+  it('asks the provider for the games no place names only in the span of the Season\'s date windows the mapping places by, from the earliest start to the latest end (#2155)', async () => {
+    const span = { startsAt: new Date('2027-03-09T10:00:00Z'), endsAt: new Date('2027-03-15T10:00:00Z') };
+    const prisma = prismaOf(pgaLeague, [], span);
+    const provider = syncedProvider({ getUpcomingEvents: jest.fn(async () => []) });
+
+    await new ProviderSeasonScheduleReader(asPrismaClient(prisma), registryWith(provider)).listSeasonEvents('league-1', '2027');
+
+    expect(prisma.sportLeagueSeasonCompetitionSlot.aggregate).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ isTestData: false, definition: { providerMappings: { some: { sportLeagueProviderMappingId: 'mapping-1', matchType: 'DATE_WINDOW' } } } }),
+    }));
+    expect(provider.getUpcomingEvents).toHaveBeenCalledWith('GOLF', undefined, { providerLeagueCode: 'pga', providerSeasonId: '2027', seasonTypes: [], dateWindow: span });
   });
 
   it('refuses with 422 PROVIDER_LEAGUE_REFUSED, naming the league, when the provider\'s plan refuses the tour\'s league', async () => {

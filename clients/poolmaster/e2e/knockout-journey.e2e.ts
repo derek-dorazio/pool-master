@@ -229,6 +229,8 @@ test('act 1: the root admin builds the 2025 WNBA playoffs — league, eight team
     // Eight teams start at the quarterfinals: three series, a round in each slot (#2008).
     const created = await createTestEventThroughApi(page.request, { 'x-csrf-token': await readCsrfToken(page) }, {
       sportLeagueId: leagueId,
+      // The NCAA tournament's rounds, not a conference tournament's of the same kinds (#2155).
+      competitionCode: 'POSTSEASON',
       slotKind: 'QUARTERFINAL',
       laterSlotKinds: ['SEMIFINAL', 'FINAL'],
       slotLabel: run.tournamentName,

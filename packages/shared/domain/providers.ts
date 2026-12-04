@@ -73,6 +73,20 @@ export interface ProviderEventScope {
   seasonTypes: readonly ProviderSeasonType[];
   /** How the event's competition groups its slots into events (10h-1b): an event per slot is read by its places. */
   eventGrouping: EventGrouping;
+  /**
+   * Where the event plays Season slots the league's selected provider mapping places by date window
+   * (DATE_WINDOW, #2155): the span of those slots' windows, from the earliest start to the latest
+   * end, which a provider whose feed names no place for these games reads them by. `span` is null
+   * while none of them has a window yet, and such an event reads nothing. Null for an event playing
+   * no such slot.
+   */
+  dateWindow: { span: ProviderDateSpan | null } | null;
+}
+
+/** A span of time a provider's games are read in: from `startsAt`, inclusive, to `endsAt`, exclusive. */
+export interface ProviderDateSpan {
+  startsAt: Date;
+  endsAt: Date;
 }
 
 /** An event's id at a provider, as the provider adapters key it: the adapter's id and the event's. */

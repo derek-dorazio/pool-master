@@ -92,7 +92,7 @@ describe.each(TOURNAMENTS)('the NCAA %s tournament\'s First Four seats (migratio
   it('gives every Season slot of the First Four a copy of its eight seats, with no team and no link yet', async () => {
     const prisma = getPrisma();
     const seasonSlots = await prisma.sportLeagueSeasonCompetitionSlot.findMany({
-      where: { sportLeagueId, definition: { slotKind: SlotKind.PLAY_IN } },
+      where: { sportLeagueId, definition: { slotKind: SlotKind.PLAY_IN, competition: { code: 'POSTSEASON' } } },
       select: { bracketSeats: { select: { seasonTeamId: true, seed: true } }, playInLinks: { select: { id: true } } },
     });
     expect(seasonSlots.length).toBeGreaterThan(0);

@@ -48,9 +48,10 @@ import { legacyMatch } from '../../support/match-sides';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 
 /** A seeded league's knockout slot definitions, in play order: each one's name (null for its kind's word), kind and pairing (#2006). */
+/** A league's postseason knockout rounds: its conference tournaments (a POSTSEASON_CONFERENCE phase) are read elsewhere. */
 async function knockoutDefinitions(sportLeagueName: string): Promise<Array<[string | null, string, string]>> {
   const definitions = await getPrisma().sportLeagueCompetitionSlot.findMany({
-    where: { sportLeague: { name: sportLeagueName }, slotKind: { notIn: ['WEEK', 'TOURNAMENT', 'THIRD_PLACE'] } },
+    where: { sportLeague: { name: sportLeagueName }, slotKind: { notIn: ['WEEK', 'TOURNAMENT', 'THIRD_PLACE'] }, competition: { leaguePhase: { not: 'POSTSEASON_CONFERENCE' } } },
     select: { name: true, slotKind: true, pairing: true },
     orderBy: { slotKind: 'asc' },
   });
@@ -1313,7 +1314,7 @@ describe('Seeded knockout templates follow the template review (#2164)', () => {
       where: { contestType: { in: [ContestType.RANDOM_DRAW, ContestType.BRACKET] } },
       include: {
         sportLeague: { select: { urlSegment: true, platformTierProfile: { select: { sources: { select: { basis: true } } } } } },
-        slots: { select: { definition: { select: { slotKind: true, sportLeagueCompetitionId: true, competition: { select: { eventGrouping: true } } } } } },
+        slots: { select: { definition: { select: { slotKind: true, sportLeagueCompetitionId: true, competition: { select: { eventGrouping: true, leaguePhase: true } } } } } },
       },
       orderBy: [{ sportLeague: { urlSegment: 'asc' } }, { sortOrder: 'asc' }],
     });
@@ -1350,7 +1351,9 @@ describe('Seeded knockout templates follow the template review (#2164)', () => {
       const expected: KnockoutVariant[] = slate ? ['STRAIGHT_UP'] : oneEach
         ? [template.contestType === ContestType.RANDOM_DRAW ? 'FULL' : 'ESCALATING']
         : seeded ? ['STRAIGHT_UP', 'ESCALATING', 'FULL'] : ['STRAIGHT_UP', 'ESCALATING'];
-      const expectedDefaults: KnockoutVariant[] = slate ? [] : [oneEach ? expected[0] : seeded ? 'FULL' : 'ESCALATING'];
+      // A league holds one default per contest type: a conference tournament (#2155) leaves it on the league's postseason.
+      const conferencePostseason = template.slots.every((slot) => slot.definition.competition.leaguePhase === LeaguePhase.POSTSEASON_CONFERENCE);
+      const expectedDefaults: KnockoutVariant[] = slate || conferencePostseason ? [] : [oneEach ? expected[0] : seeded ? 'FULL' : 'ESCALATING'];
       const variants = group.map((entry) => entry.variant);
       const defaults = group.filter((entry) => entry.template.isDefault).map((entry) => entry.variant);
       return [

@@ -8,7 +8,7 @@
 
 import type { PrismaClient } from '@prisma/client';
 import { SELECTED_PROVIDER_MAPPING_INCLUDE, toSelectedProviderMapping } from '../../adapters/prisma-sport-catalog-repositories';
-import { readMappedSeasonTypes } from '../../adapters/prisma-slot-provider-place';
+import { readMappedSeasonTypes, readSeasonDateWindow } from '../../adapters/prisma-slot-provider-place';
 import { LeagueProviderNotResolvedError, ProviderRegistry, type LeagueProviderSource } from '../ingestion/core/provider-registry';
 import { ProviderLeagueRefusedError, ProviderLeagueUnknownError, type ProviderParticipant, type ProviderPlayerGameStats, type ProviderPlayoffSeed, type ProviderRosterPlayer, type SportDataProvider } from '../ingestion/core/provider-interface';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
@@ -72,10 +72,14 @@ export class ProviderSeasonScheduleReader {
     }
     const { provider, mapping } = this.providerFor({ name: sportLeague.name, selectedProviderMapping: toSelectedProviderMapping(sportLeague.selectedProviderMapping) });
     const providerLeagueCode = mapping.providerLeagueCode;
-    // Only the season types the league's slot mappings name are asked for (#2442).
-    const seasonTypes = await readMappedSeasonTypes(this.prisma, mapping.id);
+    // Only the season types the league's slot mappings name are asked for (#2442), and games no
+    // place names only in the Season's date windows (#2155).
+    const [seasonTypes, dateWindow] = await Promise.all([
+      readMappedSeasonTypes(this.prisma, mapping.id),
+      readSeasonDateWindow(this.prisma, mapping.id, providerSeasonId),
+    ]);
 
-    const events = await provider.getUpcomingEvents(sportLeague.sport.sport, undefined, { providerLeagueCode, providerSeasonId, seasonTypes }).catch(asScheduleError);
+    const events = await provider.getUpcomingEvents(sportLeague.sport.sport, undefined, { providerLeagueCode, providerSeasonId, seasonTypes, dateWindow }).catch(asScheduleError);
     return events
       .filter((event) => event.providerLeagueCode === providerLeagueCode)
       .map((event) => ({
