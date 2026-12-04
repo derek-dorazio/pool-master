@@ -480,8 +480,11 @@ function checkLeague(league: SportDataLeague, file: ParsedSportDataFile, hasPar:
   for (const key of duplicates([...league.players, ...rosterPlayers].map((player) => player.key))) {
     problems.push(`${league.name}: player key ${key} appears more than once.`);
   }
-  // One feed id is one participant to the sync: two players carrying it would be merged into one.
-  for (const id of duplicates([...league.players, ...rosterPlayers].flatMap((player) => Object.entries(player.feedIds ?? {}).map(([provider, externalId]) => `${provider} ${externalId}`)))) {
+  // One feed id is one participant of its kind to the sync: two players carrying it would be
+  // merged into one. A team and a roster player are two kinds, and a provider numbers each kind
+  // on its own, so the same id on a team and on a roster player is two participants.
+  const feedIdsOf = (players: ReadonlyArray<{ feedIds?: Partial<Record<string, string>> }>) => players.flatMap((player) => Object.entries(player.feedIds ?? {}).map(([provider, externalId]) => `${provider} ${String(externalId)}`));
+  for (const id of [...duplicates(feedIdsOf(league.players)), ...duplicates(feedIdsOf(rosterPlayers))]) {
     problems.push(`${league.name}: feed id ${id} is on more than one player.`);
   }
   for (const name of duplicates(league.events.map((event) => event.name.toLowerCase()))) {

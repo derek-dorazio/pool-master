@@ -624,6 +624,16 @@ describe('sport data bracket', () => {
     expect(league.events[0].boxScores?.[0].lines).toEqual([{ player: 'p-duke-1', stats: { POINTS: 21, REBOUNDS: 7 } }, { player: 'p-vermont-1', stats: { POINTS: 9 } }]);
   });
 
+  it('reads a team and a roster player carrying the same feed id, since the provider numbers teams and players apart, and refuses it on two roster players', () => {
+    const shared = boxScoreTestSeed();
+    const [duke, vermont] = shared.sportLeagues[0].rosterPlayers as Array<{ feedIds: Record<string, string> }>;
+    Object.assign(shared.sportLeagues[0].players[0], { feedIds: duke.feedIds });
+    expect(problemsOf(shared)).toEqual([]);
+
+    vermont.feedIds = duke.feedIds;
+    expect(problemsOf(shared)).toEqual([`NCAA Men: feed id BALLDONTLIE ${expectDefined(duke.feedIds['BALLDONTLIE'])} is on more than one player.`]);
+  });
+
   it('refuses a box score line naming an unknown player key or an unknown stat code, before the site is read', () => {
     const file = boxScoreTestSeed();
     const [box] = file.sportLeagues[0].events[0].boxScores ?? [];

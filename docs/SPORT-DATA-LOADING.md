@@ -172,10 +172,11 @@ of sport carries:
   level after extra time in a sport that settles it by shoot-out carries each side's
   `shootoutScore` in its result. A match that stopped early says how in its result's `ending`
   (`RETIREMENT`, `WALKOVER`, `DEFAULT`), and a walkover's scores are null. A match of a series
-  (a best-of slot, or a two-legged tie) carries its `games` after Game 1: each Game's number,
-  real `scheduledAt` and each side's `score` and `homeAway` on `sides`, numbered one after
-  another from 2. Game 1 is the match itself, at its `scheduledAt`; the series `result` is games
-  won (legs: the aggregate), and the loader writes each Game before it.
+  (a best-of slot, or a two-legged tie) carries its `games`, Game 1 on: each Game's number, real
+  `scheduledAt` and each side's `score` and `homeAway` on `sides`, numbered 1, 2, 3 in order,
+  Game 1 at the match's own `scheduledAt`. The series `result` stays games won (legs: the
+  aggregate); the loader writes each Game, through the per-Game test write, before it. A team
+  and a roster player may carry the same feed id: the provider numbers teams and players apart.
 - **Weeks** (`american-football-2025-nfl-weeks-test.json`): each week its own event, every game
   a match that links nowhere. A drawn game's `result` has a null `winnerSideNumber`; a game postponed out
   of its week stays in it with `cancelled: true` and no result. A season spanning two years
