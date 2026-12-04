@@ -30,6 +30,7 @@ import {
   type ContestStatus,
   contestFormatForContestType,
   entrySlotOfCoveredSlot,
+  formatParticipantScore,
   markSharedPlaces,
   type ParticipantScoringDefinitionId,
   ScoringDefinition,
@@ -387,6 +388,7 @@ const LEADERBOARD_PICK_DETAIL_BY_SCORING_FAMILY: Readonly<Record<ScoringFamily, 
   [ScoringFamily.STROKE_PLAY]: (pick) => ({
     golf: {
       scoreToPar: pick.participant.score,
+      scoreToParText: scoreText(ScoringDefinition.STROKES_TO_PAR_TOTAL, pick.participant.score),
       unplayedRoundNumbers: participantScoreDetailFor(ScoringFamily.STROKE_PLAY, pick.participant.detail)
         .unplayedRoundNumbers,
     },
@@ -420,6 +422,11 @@ const compositePickDetail: LeaderboardFamilyPickDetailMapper = (pick) => {
   return { golf: null, race: null, knockout: null, composite: { points: pick.participant.score, gameCount: detail.gameCount, stats: detail.stats } };
 };
 
+/** A score as the scoring definition shows it (#2122), null while unscored: the text a client shows as given. */
+function scoreText(definitionId: ParticipantScoringDefinitionId, score: number | null): string | null {
+  return score === null ? null : formatParticipantScore(definitionId, score);
+}
+
 /**
  * A stored leaderboard (#1435) as the API answers it: the board it holds, which was mapped by
  * `toContestLeaderboardResponse` when it was computed.
@@ -449,7 +456,9 @@ export function toContestLeaderboardResponse(
     scoringDefinitionId: leaderboard.scoringDefinitionId,
     countingRule: leaderboard.countingRule,
     upsetBonus: leaderboard.upsetBonus,
+    levelScoreText: formatParticipantScore(leaderboard.scoringDefinitionId, 0),
     unplayedRoundToPar: leaderboard.unplayedRoundToPar,
+    unplayedRoundToParText: scoreText(ScoringDefinition.STROKES_TO_PAR_TOTAL, leaderboard.unplayedRoundToPar),
     currentRound: leaderboard.currentRound,
     participants: leaderboard.participants.map(mapSportEventParticipantToDto),
     entries: markSharedPlaces(leaderboard.entries).map((entry) => ({
@@ -464,9 +473,11 @@ export function toContestLeaderboardResponse(
       countingPickLimit: entry.countingPickLimit,
       scoredPickCount: entry.scoredPickCount,
       totalScore: entry.score,
+      totalScoreText: scoreText(leaderboard.scoringDefinitionId, entry.score),
       events: entry.events.map((event) => ({
         sportEventId: event.sportEventId,
         totalScore: event.score,
+        totalScoreText: scoreText(leaderboard.scoringDefinitionId, event.score),
         position: event.position,
         displayPosition: event.displayPosition,
       })),

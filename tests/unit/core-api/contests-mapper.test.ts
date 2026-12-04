@@ -208,7 +208,7 @@ describe('toContestLeaderboardResponse', () => {
     const [entry] = ContestLeaderboardResponseSchema.parse(response).entries;
     expect(entry.totalScore).toBe(8);
     expect([entry.picks[0].golf, entry.picks[0].race]).toEqual([null, { points: 5 }]);
-    expect(entry.events).toEqual([{ sportEventId: 'event-1', totalScore: 8, position: 1, displayPosition: '1' }]);
+    expect(entry.events).toEqual([{ sportEventId: 'event-1', totalScore: 8, totalScoreText: '8', position: 1, displayPosition: '1' }]);
   });
 });
 
@@ -219,6 +219,7 @@ describe('toContestLeaderboardResponse per-sport pick detail', () => {
     participant: ScoredContestEntryPickRow['participant'],
     asOf: Date | null,
     scoringDefinitionId: Parameters<typeof toContestLeaderboardResponse>[0]['scoringDefinitionId'] = 'STROKES_TO_PAR_TOTAL',
+    unplayedRoundToPar: number | null = null,
   ) => toContestLeaderboardResponse({
     contestId: 'contest-1',
     sportEventId: 'event-1',
@@ -227,7 +228,7 @@ describe('toContestLeaderboardResponse per-sport pick detail', () => {
     scoringDefinitionId,
     countingRule: { type: 'BEST_N', count: 4, pickCount: 6 },
     upsetBonus: false,
-    unplayedRoundToPar: null,
+    unplayedRoundToPar,
     currentRound: null,
     participants: [],
     entries: [{
@@ -265,8 +266,18 @@ describe('toContestLeaderboardResponse per-sport pick detail', () => {
     }, AS_OF);
 
     const [pick] = response.entries[0].picks;
-    expect(pick).toEqual(expect.objectContaining({ golf: { scoreToPar: -6, unplayedRoundNumbers: [4] }, race: null, knockout: null }));
+    expect(pick).toEqual(expect.objectContaining({ golf: { scoreToPar: -6, scoreToParText: '-6', unplayedRoundNumbers: [4] }, race: null, knockout: null }));
     expect(response.asOf).toBe(AS_OF.toISOString());
+  });
+
+  it('states every score as the board\'s scoring definition shows it: a golf total and pick to par, a level board at E, an unplayed round at its to-par, and no text for a score not yet scored', () => {
+    const response = board(Sport.GOLF, { sportEventParticipantId: 'sep-1', name: 'Scottie', score: 0, detail: { scoringFamily: ScoringFamily.STROKE_PLAY, unplayedRoundNumbers: [] }, asOf: null }, null, 'STROKES_TO_PAR_TOTAL', 8);
+    const unscored = board(Sport.GOLF, { sportEventParticipantId: 'sep-1', name: 'Scottie', score: null, detail: { scoringFamily: ScoringFamily.STROKE_PLAY, unplayedRoundNumbers: [] }, asOf: null }, null);
+    const points = board(Sport.BASKETBALL, { sportEventParticipantId: 'sep-1', name: 'Duke', score: 7, detail: { scoringFamily: ScoringFamily.HEAD_TO_HEAD, wins: 2, upsetBonusPoints: 0, isAlive: true }, asOf: null }, null, 'KNOCKOUT_ROUND_POINTS');
+
+    expect([response.entries[0].totalScoreText, response.entries[0].picks[0].golf?.scoreToParText, response.levelScoreText, response.unplayedRoundToParText]).toEqual(['+3', 'E', 'E', '+8']);
+    expect(unscored.entries[0].picks[0].golf?.scoreToParText).toBeNull();
+    expect([points.entries[0].totalScoreText, points.levelScoreText, points.unplayedRoundToParText]).toEqual(['3', '0', null]);
   });
 
   it('publishes a knockout team pick\'s points, wins, upset bonus and whether it is alive on the knockout block, the others null', () => {

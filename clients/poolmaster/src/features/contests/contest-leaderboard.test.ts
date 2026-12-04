@@ -120,7 +120,9 @@ function responseFixture(
     scoringDefinitionId: 'STROKES_TO_PAR_TOTAL',
     countingRule: { type: 'BEST_N', count: 2, pickCount: 6 },
     upsetBonus: false,
+    levelScoreText: 'E',
     unplayedRoundToPar: 8,
+    unplayedRoundToParText: '+8',
     currentRound: null,
     participants: [],
     entries: [],
@@ -175,13 +177,13 @@ describe('buildLeaderboardView', () => {
         roundNumber: 1,
         status: 'FINISHED',
         periodsCompleted: 18,
-        golf: { strokes: 68, scoreToPar: -3 },
+        golf: { strokes: 68, scoreToPar: -3, scoreText: '68' },
       }),
       roundFixture({
         roundNumber: 2,
         status: null,
         periodsCompleted: 9,
-        golf: { strokes: 34, scoreToPar: -2 },
+        golf: { strokes: 34, scoreToPar: -2, scoreText: '-2' },
       }),
     ],
   });
@@ -194,7 +196,7 @@ describe('buildLeaderboardView', () => {
         roundNumber: 1,
         status: 'FINISHED',
         periodsCompleted: 18,
-        golf: { strokes: 71, scoreToPar: 0 },
+        golf: { strokes: 71, scoreToPar: 0, scoreText: '71' },
       }),
     ],
   });
@@ -205,7 +207,11 @@ describe('buildLeaderboardView', () => {
     rounds: [],
   });
 
+  /** A to-par total as the API states it, for the fixture's texts. */
+  const toParText = (score: number | null): string | null => (score === null ? null : score === 0 ? 'E' : score > 0 ? `+${score}` : String(score));
+
   function entryFixture(overrides: Partial<ContestLeaderboardResponse['entries'][number]> = {}) {
+    const totalScore = overrides.totalScore === undefined ? -7 : overrides.totalScore;
     return {
       entryId: 'entry-1',
       entryName: 'Birdie Hunters Entry 1',
@@ -217,8 +223,9 @@ describe('buildLeaderboardView', () => {
       displayPosition: '1',
       countingPickLimit: 2,
       scoredPickCount: 2,
-      totalScore: -7,
-      events: [{ sportEventId: 'event-1', totalScore: -7, position: 1, displayPosition: '1' }],
+      totalScore,
+      totalScoreText: toParText(totalScore),
+      events: [{ sportEventId: 'event-1', totalScore: -7, totalScoreText: '-7', position: 1, displayPosition: '1' }],
       picks: [],
       ...overrides,
     };
@@ -233,7 +240,7 @@ describe('buildLeaderboardView', () => {
         picks: [pickFixture({
           pickId: 'pick-1',
           sportEventParticipantId: 'sep-1',
-          golf: { scoreToPar: -5, unplayedRoundNumbers: [] },
+          golf: { scoreToPar: -5, scoreToParText: '-5', unplayedRoundNumbers: [] },
         })],
       })],
     }));
@@ -250,8 +257,8 @@ describe('buildLeaderboardView', () => {
       name: 'Cut Golfer',
       standing: { ...standingFixture(2), status: 'ELIMINATED' },
       rounds: [
-        roundFixture({ roundNumber: 1, status: 'FINISHED', periodsCompleted: 18, golf: { strokes: 72, scoreToPar: 0 } }),
-        roundFixture({ roundNumber: 2, status: 'FINISHED', periodsCompleted: 18, golf: { strokes: 74, scoreToPar: 2 } }),
+        roundFixture({ roundNumber: 1, status: 'FINISHED', periodsCompleted: 18, golf: { strokes: 72, scoreToPar: 0, scoreText: '72' } }),
+        roundFixture({ roundNumber: 2, status: 'FINISHED', periodsCompleted: 18, golf: { strokes: 74, scoreToPar: 2, scoreText: '74' } }),
       ],
     });
     const view = buildLeaderboardView(responseFixture({
@@ -260,7 +267,7 @@ describe('buildLeaderboardView', () => {
         picks: [pickFixture({
           pickId: 'pick-1',
           sportEventParticipantId: 'sep-cut',
-          golf: { scoreToPar: 18, unplayedRoundNumbers: [3, 4] },
+          golf: { scoreToPar: 18, scoreToParText: '+18', unplayedRoundNumbers: [3, 4] },
         })],
       })],
     }));

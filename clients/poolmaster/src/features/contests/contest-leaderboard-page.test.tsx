@@ -54,10 +54,53 @@ const {
   };
 });
 
+type Row = Record<string, unknown>;
+
+/** A to-par score as the API states it ("E", "+3", "-2"). */
+const toParText = (score: number): string => (score === 0 ? 'E' : score > 0 ? `+${score}` : String(score));
+
+/**
+ * A leaderboard read as the API serves it (#2122): every score with its text, so the fixtures here
+ * name the numbers and the texts follow. A text a test sets itself is kept.
+ */
+function withScoreTexts(read: unknown): unknown {
+  const data = (read as { data?: Row } | undefined)?.data;
+  if (!data || typeof data.scoringDefinitionId !== 'string') return read;
+  const format = data.scoringDefinitionId === 'STROKES_TO_PAR_TOTAL' ? toParText : String;
+  const text = (score: unknown) => (typeof score === 'number' ? format(score) : null);
+  const keep = (row: Row, key: string, value: unknown) => (key in row ? row[key] : value);
+  const entries = (data.entries as Row[] | undefined ?? []).map((entry) => ({
+    ...entry,
+    totalScoreText: keep(entry, 'totalScoreText', text(entry.totalScore)),
+    events: (entry.events as Row[] | undefined ?? []).map((event) => ({ ...event, totalScoreText: keep(event, 'totalScoreText', text(event.totalScore)) })),
+    picks: (entry.picks as Row[] | undefined ?? []).map((pick) => {
+      const golf = pick.golf as Row | null | undefined;
+      return golf ? { ...pick, golf: { ...golf, scoreToParText: keep(golf, 'scoreToParText', typeof golf.scoreToPar === 'number' ? toParText(golf.scoreToPar) : null) } } : pick;
+    }),
+  }));
+  const participants = (data.participants as Row[] | undefined ?? []).map((participant) => ({
+    ...participant,
+    rounds: (participant.rounds as Row[] | undefined ?? []).map((round) => {
+      const golf = round.golf as Row | null | undefined;
+      return golf ? { ...round, golf: { ...golf, scoreText: keep(golf, 'scoreText', round.status === 'FINISHED' ? String(golf.strokes) : toParText(golf.scoreToPar as number)) } } : round;
+    }),
+  }));
+  return {
+    ...(read as Row),
+    data: {
+      ...data,
+      levelScoreText: keep(data, 'levelScoreText', format(0)),
+      unplayedRoundToParText: keep(data, 'unplayedRoundToParText', typeof data.unplayedRoundToPar === 'number' ? toParText(data.unplayedRoundToPar) : null),
+      participants,
+      entries,
+    },
+  };
+}
+
 bindApiMocks({
   getContest: getContestMock,
   getUser: getCurrentUserMock,
-  getContestLeaderboard: getContestLeaderboardMock,
+  getContestLeaderboard: (...args: unknown[]) => Promise.resolve(getContestLeaderboardMock(...args)).then(withScoreTexts),
   getEvent: getEventMock,
   getEventBracket: getEventBracketMock,
   getLeague: getLeagueMock,

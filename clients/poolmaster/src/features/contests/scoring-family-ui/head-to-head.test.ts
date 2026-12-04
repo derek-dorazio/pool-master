@@ -78,7 +78,8 @@ function bracketLeaderboard(picks: ScoredContestEntryPickDto[]): ContestLeaderbo
     countingPickLimit: 4,
     scoredPickCount: picks.length,
     totalScore: 6,
-    events: [{ sportEventId: 'event-1', totalScore: 6, position: 1, displayPosition: '1' }],
+    totalScoreText: '6',
+    events: [{ sportEventId: 'event-1', totalScore: 6, totalScoreText: '6', position: 1, displayPosition: '1' }],
     picks,
   };
   return {
@@ -91,7 +92,9 @@ function bracketLeaderboard(picks: ScoredContestEntryPickDto[]): ContestLeaderbo
     scoringDefinitionId: 'KNOCKOUT_ROUND_POINTS',
     countingRule: { type: 'BEST_N', count: 4, pickCount: 6 },
     upsetBonus: false,
+    levelScoreText: '0',
     unplayedRoundToPar: null,
+    unplayedRoundToParText: null,
     currentRound: null,
     participants: [team()],
     entries: [entry],

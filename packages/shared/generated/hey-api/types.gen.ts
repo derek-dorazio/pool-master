@@ -13933,6 +13933,10 @@ export type SportEventParticipantRoundDto = {
     golf: {
         strokes: number;
         scoreToPar: number;
+        /**
+         * The round as golf's to-par scoring shows it: its strokes once the participant has finished it, else its to-par ("E", "+2"), while still being played or when it ended short (a withdrawal or a missed cut).
+         */
+        scoreText: string;
     } | null;
 };
 
@@ -14126,6 +14130,10 @@ export type SportEventParticipantDto = {
         golf: {
             strokes: number;
             scoreToPar: number;
+            /**
+             * The round as golf's to-par scoring shows it: its strokes once the participant has finished it, else its to-par ("E", "+2"), while still being played or when it ended short (a withdrawal or a missed cut).
+             */
+            scoreText: string;
         } | null;
     }>;
     /**
@@ -14357,6 +14365,10 @@ export type SportEventParticipantListResponse = {
             golf: {
                 strokes: number;
                 scoreToPar: number;
+                /**
+                 * The round as golf's to-par scoring shows it: its strokes once the participant has finished it, else its to-par ("E", "+2"), while still being played or when it ended short (a withdrawal or a missed cut).
+                 */
+                scoreText: string;
             } | null;
         }>;
         /**
@@ -14641,6 +14653,10 @@ export type SportEventParticipantResponse = {
             golf: {
                 strokes: number;
                 scoreToPar: number;
+                /**
+                 * The round as golf's to-par scoring shows it: its strokes once the participant has finished it, else its to-par ("E", "+2"), while still being played or when it ended short (a withdrawal or a missed cut).
+                 */
+                scoreText: string;
             } | null;
         }>;
         /**
@@ -19953,6 +19969,10 @@ export type ContestEntryEventResultDto = {
      */
     totalScore: number | null;
     /**
+     * totalScore as the leaderboard's scoring definition shows it ("+3" to par, "25" points). Null until a pick is scored.
+     */
+    totalScoreText: string | null;
+    /**
      * The entry's rank in the event, 1 best; null while unscored. Once the event is settled, an entry that missed it ranks too, scored as a missed lineup (#714).
      */
     position: number | null;
@@ -20273,6 +20293,10 @@ export type ScoredContestEntryPickGolfDto = {
      */
     scoreToPar: number | null;
     /**
+     * scoreToPar as golf's to-par scoring shows it ("E", "+3", "-2"), so a client shows it as given. Null while unscored.
+     */
+    scoreToParText: string | null;
+    /**
      * Rounds scored as the leaderboard's unplayedRoundToPar because the golfer did not play them: cut, withdrawn, removed from the field, or no score once the field moved past the round. Empty when none.
      */
     unplayedRoundNumbers: Array<number>;
@@ -20314,6 +20338,10 @@ export type ScoredContestEntryPickDto = {
          * The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.
          */
         scoreToPar: number | null;
+        /**
+         * scoreToPar as golf's to-par scoring shows it ("E", "+3", "-2"), so a client shows it as given. Null while unscored.
+         */
+        scoreToParText: string | null;
         /**
          * Rounds scored as the leaderboard's unplayedRoundToPar because the golfer did not play them: cut, withdrawn, removed from the field, or no score once the field moved past the round. Empty when none.
          */
@@ -20430,6 +20458,10 @@ export type ContestEntryStandingDto = {
      */
     totalScore: number | null;
     /**
+     * totalScore as the leaderboard's scoring definition shows it ("+3" to par, "25" points). Null until a pick is scored.
+     */
+    totalScoreText: string | null;
+    /**
      * The entry's score and place in each event it submitted whose picks are revealed, in the contest's event order.
      */
     events: Array<{
@@ -20441,6 +20473,10 @@ export type ContestEntryStandingDto = {
          * The entry's score in the event: the sum of its counting picks' contest scores there, or, for an event it missed, a missed lineup's score (golf: 80 strokes a round for each counted pick). Null until a pick is scored.
          */
         totalScore: number | null;
+        /**
+         * totalScore as the leaderboard's scoring definition shows it ("+3" to par, "25" points). Null until a pick is scored.
+         */
+        totalScoreText: string | null;
         /**
          * The entry's rank in the event, 1 best; null while unscored. Once the event is settled, an entry that missed it ranks too, scored as a missed lineup (#714).
          */
@@ -20486,6 +20522,10 @@ export type ContestEntryStandingDto = {
              * The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.
              */
             scoreToPar: number | null;
+            /**
+             * scoreToPar as golf's to-par scoring shows it ("E", "+3", "-2"), so a client shows it as given. Null while unscored.
+             */
+            scoreToParText: string | null;
             /**
              * Rounds scored as the leaderboard's unplayedRoundToPar because the golfer did not play them: cut, withdrawn, removed from the field, or no score once the field moved past the round. Empty when none.
              */
@@ -20601,9 +20641,13 @@ export type ContestLeaderboardResponse = {
      */
     boardLayout: 'FIELD' | 'MATCHUPS';
     /**
-     * The participant scoring definition this leaderboard was ranked by. Positions are already ranked and direction-free; the id keys the client's own PARTICIPANT_SCORING_DEFINITIONS to render scores and rounds.
+     * The participant scoring definition this leaderboard was ranked by. Positions are already ranked and direction-free, and every score comes with its text as this definition shows it.
      */
     scoringDefinitionId: 'STROKES_TO_PAR_TOTAL' | 'FINISH_POSITION_POINTS' | 'KNOCKOUT_ROUND_POINTS' | 'COMPOSITE_TOTAL';
+    /**
+     * A score of 0 as the scoring definition shows it ("E" to par, "0" points): what a live board shows for every entry while none has a score yet.
+     */
+    levelScoreText: string;
     /**
      * How an entry's picks combine into its total.
      */
@@ -20629,6 +20673,10 @@ export type ContestLeaderboardResponse = {
      * What each round a golfer did not play adds to their contest score, in strokes over par: the contest's setting, so a client states it in its footnote and shows an unplayed round as this to-par. Null for a contest not scored by golf's to-par total.
      */
     unplayedRoundToPar: number | null;
+    /**
+     * unplayedRoundToPar as golf's to-par scoring shows it ("+8"). Null when unplayedRoundToPar is.
+     */
+    unplayedRoundToParText: string | null;
     /**
      * The round the shown event's field is on, for the leaderboard header. Null before a single round is scored, and for an event scored by match or by finish, which has no rounds.
      */
@@ -20832,6 +20880,10 @@ export type ContestLeaderboardResponse = {
             golf: {
                 strokes: number;
                 scoreToPar: number;
+                /**
+                 * The round as golf's to-par scoring shows it: its strokes once the participant has finished it, else its to-par ("E", "+2"), while still being played or when it ended short (a withdrawal or a missed cut).
+                 */
+                scoreText: string;
             } | null;
         }>;
         /**
@@ -20917,6 +20969,10 @@ export type ContestLeaderboardResponse = {
          */
         totalScore: number | null;
         /**
+         * totalScore as the leaderboard's scoring definition shows it ("+3" to par, "25" points). Null until a pick is scored.
+         */
+        totalScoreText: string | null;
+        /**
          * The entry's score and place in each event it submitted whose picks are revealed, in the contest's event order.
          */
         events: Array<{
@@ -20928,6 +20984,10 @@ export type ContestLeaderboardResponse = {
              * The entry's score in the event: the sum of its counting picks' contest scores there, or, for an event it missed, a missed lineup's score (golf: 80 strokes a round for each counted pick). Null until a pick is scored.
              */
             totalScore: number | null;
+            /**
+             * totalScore as the leaderboard's scoring definition shows it ("+3" to par, "25" points). Null until a pick is scored.
+             */
+            totalScoreText: string | null;
             /**
              * The entry's rank in the event, 1 best; null while unscored. Once the event is settled, an entry that missed it ranks too, scored as a missed lineup (#714).
              */
@@ -20973,6 +21033,10 @@ export type ContestLeaderboardResponse = {
                  * The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.
                  */
                 scoreToPar: number | null;
+                /**
+                 * scoreToPar as golf's to-par scoring shows it ("E", "+3", "-2"), so a client shows it as given. Null while unscored.
+                 */
+                scoreToParText: string | null;
                 /**
                  * Rounds scored as the leaderboard's unplayedRoundToPar because the golfer did not play them: cut, withdrawn, removed from the field, or no score once the field moved past the round. Empty when none.
                  */

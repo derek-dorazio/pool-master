@@ -126,6 +126,9 @@ function entry(contestId: string, squadId: string, status: 'DRAFT' | 'SUBMITTED'
 }
 
 
+/** A to-par total as the API states it. */
+const toParText = (score: number): string => (score === 0 ? 'E' : score > 0 ? `+${score}` : String(score));
+
 function standing(position: number, squadId: string, entryName: string, totalScore: number) {
   return {
     entryId: `entry-${squadId}`,
@@ -138,7 +141,8 @@ function standing(position: number, squadId: string, entryName: string, totalSco
     countingPickLimit: 4,
     scoredPickCount: 4,
     totalScore,
-    events: [{ sportEventId: 'event-1', totalScore, position, displayPosition: String(position) }],
+    totalScoreText: toParText(totalScore),
+    events: [{ sportEventId: 'event-1', totalScore, totalScoreText: toParText(totalScore), position, displayPosition: String(position) }],
     picks: [],
   };
 }
@@ -152,7 +156,9 @@ function liveLeaderboard(contestId: string, entries: ReturnType<typeof standing>
     scoringDefinitionId: 'STROKES_TO_PAR_TOTAL',
     countingRule: { type: 'BEST_N', count: 4, pickCount: 6 },
     upsetBonus: false,
+    levelScoreText: 'E',
     unplayedRoundToPar: 8,
+    unplayedRoundToParText: '+8',
     currentRound: null,
     participants: [],
     asOf: null,

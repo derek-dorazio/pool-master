@@ -57,7 +57,7 @@ const unplayedPick: ScoredContestEntryPickDto = {
   slot: null,
   isCounting: true,
   isDropped: false,
-  golf: { scoreToPar: 16, unplayedRoundNumbers: [1, 2] },
+  golf: { scoreToPar: 16, scoreToParText: '+16', unplayedRoundNumbers: [1, 2] },
   race: null,
   knockout: null,
   composite: null,
@@ -74,7 +74,8 @@ const entry: ContestEntryStandingDto = {
   countingPickLimit: 1,
   scoredPickCount: 1,
   totalScore: 16,
-  events: [{ sportEventId: 'event-1', totalScore: 16, position: 1, displayPosition: '1' }],
+  totalScoreText: '+16',
+  events: [{ sportEventId: 'event-1', totalScore: 16, totalScoreText: '+16', position: 1, displayPosition: '1' }],
   picks: [unplayedPick],
 };
 
@@ -88,7 +89,9 @@ const golfLeaderboard: ContestLeaderboardResponse = {
   scoringDefinitionId: 'STROKES_TO_PAR_TOTAL',
   countingRule: { type: 'BEST_N', count: 1, pickCount: 6 },
   upsetBonus: false,
+  levelScoreText: 'E',
   unplayedRoundToPar: 8,
+  unplayedRoundToParText: '+8',
   currentRound: null,
   participants: [cutGolfer],
   entries: [entry],
@@ -158,9 +161,11 @@ describe('composite-total leaderboard', () => {
     ...golfLeaderboard,
     scoringFamily: 'HEAD_TO_HEAD',
     scoringDefinitionId: 'COMPOSITE_TOTAL',
+    levelScoreText: '0',
     unplayedRoundToPar: null,
+    unplayedRoundToParText: null,
     participants: [player],
-    entries: [{ ...entry, totalScore: 31, picks: [scoredPick] }],
+    entries: [{ ...entry, totalScore: 31, totalScoreText: '31', picks: [scoredPick] }],
   };
 
   it('heads one Games column after the total and shows a player\'s points and how many covered Games have scored them', () => {
