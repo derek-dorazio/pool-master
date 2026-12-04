@@ -31375,11 +31375,16 @@
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
+              },
+              "scoreText": {
+                "type": "string",
+                "description": "The round as golf's to-par scoring shows it: its strokes once the participant has finished it, else its to-par (\"E\", \"+2\"), while still being played or when it ended short (a withdrawal or a missed cut)."
               }
             },
             "required": [
               "strokes",
-              "scoreToPar"
+              "scoreToPar",
+              "scoreText"
             ],
             "additionalProperties": false
           }
@@ -31819,11 +31824,16 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "scoreText": {
+                      "type": "string",
+                      "description": "The round as golf's to-par scoring shows it: its strokes once the participant has finished it, else its to-par (\"E\", \"+2\"), while still being played or when it ended short (a withdrawal or a missed cut)."
                     }
                   },
                   "required": [
                     "strokes",
-                    "scoreToPar"
+                    "scoreToPar",
+                    "scoreText"
                   ],
                   "additionalProperties": false
                 }
@@ -32353,11 +32363,16 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
+                          },
+                          "scoreText": {
+                            "type": "string",
+                            "description": "The round as golf's to-par scoring shows it: its strokes once the participant has finished it, else its to-par (\"E\", \"+2\"), while still being played or when it ended short (a withdrawal or a missed cut)."
                           }
                         },
                         "required": [
                           "strokes",
-                          "scoreToPar"
+                          "scoreToPar",
+                          "scoreText"
                         ],
                         "additionalProperties": false
                       }
@@ -33014,11 +33029,16 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
+                        },
+                        "scoreText": {
+                          "type": "string",
+                          "description": "The round as golf's to-par scoring shows it: its strokes once the participant has finished it, else its to-par (\"E\", \"+2\"), while still being played or when it ended short (a withdrawal or a missed cut)."
                         }
                       },
                       "required": [
                         "strokes",
-                        "scoreToPar"
+                        "scoreToPar",
+                        "scoreText"
                       ],
                       "additionalProperties": false
                     }
@@ -45686,6 +45706,13 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "totalScoreText": {
+            "description": "totalScore as the leaderboard's scoring definition shows it (\"+3\" to par, \"25\" points). Null until a pick is scored.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "position": {
             "description": "The entry's rank in the event, 1 best; null while unscored. Once the event is settled, an entry that missed it ranks too, scored as a missed lineup (#714).",
             "type": [
@@ -45706,6 +45733,7 @@
         "required": [
           "sportEventId",
           "totalScore",
+          "totalScoreText",
           "position",
           "displayPosition"
         ],
@@ -46394,6 +46422,13 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "scoreToParText": {
+            "description": "scoreToPar as golf's to-par scoring shows it (\"E\", \"+3\", \"-2\"), so a client shows it as given. Null while unscored.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "unplayedRoundNumbers": {
             "type": "array",
             "items": {
@@ -46406,6 +46441,7 @@
         },
         "required": [
           "scoreToPar",
+          "scoreToParText",
           "unplayedRoundNumbers"
         ],
         "additionalProperties": false,
@@ -46460,6 +46496,13 @@
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
+              "scoreToParText": {
+                "description": "scoreToPar as golf's to-par scoring shows it (\"E\", \"+3\", \"-2\"), so a client shows it as given. Null while unscored.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "unplayedRoundNumbers": {
                 "type": "array",
                 "items": {
@@ -46472,6 +46515,7 @@
             },
             "required": [
               "scoreToPar",
+              "scoreToParText",
               "unplayedRoundNumbers"
             ],
             "additionalProperties": false
@@ -46491,10 +46535,18 @@
                 ],
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
+              },
+              "pointsText": {
+                "description": "points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
-              "points"
+              "points",
+              "pointsText"
             ],
             "additionalProperties": false
           },
@@ -46513,6 +46565,13 @@
                 ],
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
+              },
+              "pointsText": {
+                "description": "points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "wins": {
                 "type": "integer",
@@ -46533,6 +46592,7 @@
             },
             "required": [
               "points",
+              "pointsText",
               "wins",
               "upsetBonusPoints",
               "isAlive"
@@ -46554,6 +46614,13 @@
                 ],
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
+              },
+              "pointsText": {
+                "description": "points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "gameCount": {
                 "type": "integer",
@@ -46613,6 +46680,7 @@
             },
             "required": [
               "points",
+              "pointsText",
               "gameCount",
               "stats"
             ],
@@ -46700,6 +46768,13 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "totalScoreText": {
+            "description": "totalScore as the leaderboard's scoring definition shows it (\"+3\" to par, \"25\" points). Null until a pick is scored.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "events": {
             "type": "array",
             "items": {
@@ -46717,6 +46792,13 @@
                   ],
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
+                },
+                "totalScoreText": {
+                  "description": "totalScore as the leaderboard's scoring definition shows it (\"+3\" to par, \"25\" points). Null until a pick is scored.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "position": {
                   "description": "The entry's rank in the event, 1 best; null while unscored. Once the event is settled, an entry that missed it ranks too, scored as a missed lineup (#714).",
@@ -46738,6 +46820,7 @@
               "required": [
                 "sportEventId",
                 "totalScore",
+                "totalScoreText",
                 "position",
                 "displayPosition"
               ],
@@ -46797,6 +46880,13 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "scoreToParText": {
+                      "description": "scoreToPar as golf's to-par scoring shows it (\"E\", \"+3\", \"-2\"), so a client shows it as given. Null while unscored.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "unplayedRoundNumbers": {
                       "type": "array",
                       "items": {
@@ -46809,6 +46899,7 @@
                   },
                   "required": [
                     "scoreToPar",
+                    "scoreToParText",
                     "unplayedRoundNumbers"
                   ],
                   "additionalProperties": false
@@ -46828,10 +46919,18 @@
                       ],
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "pointsText": {
+                      "description": "points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
-                    "points"
+                    "points",
+                    "pointsText"
                   ],
                   "additionalProperties": false
                 },
@@ -46850,6 +46949,13 @@
                       ],
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "pointsText": {
+                      "description": "points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "wins": {
                       "type": "integer",
@@ -46870,6 +46976,7 @@
                   },
                   "required": [
                     "points",
+                    "pointsText",
                     "wins",
                     "upsetBonusPoints",
                     "isAlive"
@@ -46891,6 +46998,13 @@
                       ],
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "pointsText": {
+                      "description": "points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "gameCount": {
                       "type": "integer",
@@ -46950,6 +47064,7 @@
                   },
                   "required": [
                     "points",
+                    "pointsText",
                     "gameCount",
                     "stats"
                   ],
@@ -46986,6 +47101,7 @@
           "countingPickLimit",
           "scoredPickCount",
           "totalScore",
+          "totalScoreText",
           "events",
           "picks"
         ],
@@ -47087,7 +47203,11 @@
               "KNOCKOUT_ROUND_POINTS",
               "COMPOSITE_TOTAL"
             ],
-            "description": "The participant scoring definition this leaderboard was ranked by. Positions are already ranked and direction-free; the id keys the client's own PARTICIPANT_SCORING_DEFINITIONS to render scores and rounds."
+            "description": "The participant scoring definition this leaderboard was ranked by. Positions are already ranked and direction-free, and every score comes with its text as this definition shows it."
+          },
+          "levelScoreText": {
+            "type": "string",
+            "description": "A score of 0 as the scoring definition shows it (\"E\" to par, \"0\" points): what a live board shows for every entry while none has a score yet."
           },
           "countingRule": {
             "type": "object",
@@ -47135,6 +47255,13 @@
             ],
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "unplayedRoundToParText": {
+            "description": "unplayedRoundToPar as golf's to-par scoring shows it (\"+8\"). Null when unplayedRoundToPar is.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "currentRound": {
             "description": "The round the shown event's field is on, for the leaderboard header. Null before a single round is scored, and for an event scored by match or by finish, which has no rounds.",
@@ -47585,11 +47712,16 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
+                          },
+                          "scoreText": {
+                            "type": "string",
+                            "description": "The round as golf's to-par scoring shows it: its strokes once the participant has finished it, else its to-par (\"E\", \"+2\"), while still being played or when it ended short (a withdrawal or a missed cut)."
                           }
                         },
                         "required": [
                           "strokes",
-                          "scoreToPar"
+                          "scoreToPar",
+                          "scoreText"
                         ],
                         "additionalProperties": false
                       }
@@ -47761,6 +47893,13 @@
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
                 },
+                "totalScoreText": {
+                  "description": "totalScore as the leaderboard's scoring definition shows it (\"+3\" to par, \"25\" points). Null until a pick is scored.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "events": {
                   "type": "array",
                   "items": {
@@ -47778,6 +47917,13 @@
                         ],
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
+                      },
+                      "totalScoreText": {
+                        "description": "totalScore as the leaderboard's scoring definition shows it (\"+3\" to par, \"25\" points). Null until a pick is scored.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       },
                       "position": {
                         "description": "The entry's rank in the event, 1 best; null while unscored. Once the event is settled, an entry that missed it ranks too, scored as a missed lineup (#714).",
@@ -47799,6 +47945,7 @@
                     "required": [
                       "sportEventId",
                       "totalScore",
+                      "totalScoreText",
                       "position",
                       "displayPosition"
                     ],
@@ -47858,6 +48005,13 @@
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
                           },
+                          "scoreToParText": {
+                            "description": "scoreToPar as golf's to-par scoring shows it (\"E\", \"+3\", \"-2\"), so a client shows it as given. Null while unscored.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "unplayedRoundNumbers": {
                             "type": "array",
                             "items": {
@@ -47870,6 +48024,7 @@
                         },
                         "required": [
                           "scoreToPar",
+                          "scoreToParText",
                           "unplayedRoundNumbers"
                         ],
                         "additionalProperties": false
@@ -47889,10 +48044,18 @@
                             ],
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
+                          },
+                          "pointsText": {
+                            "description": "points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
-                          "points"
+                          "points",
+                          "pointsText"
                         ],
                         "additionalProperties": false
                       },
@@ -47911,6 +48074,13 @@
                             ],
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
+                          },
+                          "pointsText": {
+                            "description": "points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "wins": {
                             "type": "integer",
@@ -47931,6 +48101,7 @@
                         },
                         "required": [
                           "points",
+                          "pointsText",
                           "wins",
                           "upsetBonusPoints",
                           "isAlive"
@@ -47952,6 +48123,13 @@
                             ],
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
+                          },
+                          "pointsText": {
+                            "description": "points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "gameCount": {
                             "type": "integer",
@@ -48011,6 +48189,7 @@
                         },
                         "required": [
                           "points",
+                          "pointsText",
                           "gameCount",
                           "stats"
                         ],
@@ -48047,6 +48226,7 @@
                 "countingPickLimit",
                 "scoredPickCount",
                 "totalScore",
+                "totalScoreText",
                 "events",
                 "picks"
               ],
@@ -48072,9 +48252,11 @@
           "scoringFamily",
           "boardLayout",
           "scoringDefinitionId",
+          "levelScoreText",
           "countingRule",
           "upsetBonus",
           "unplayedRoundToPar",
+          "unplayedRoundToParText",
           "currentRound",
           "participants",
           "entries",

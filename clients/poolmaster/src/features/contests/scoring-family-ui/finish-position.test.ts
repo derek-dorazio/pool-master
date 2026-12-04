@@ -67,7 +67,7 @@ const pick: ScoredContestEntryPickDto = {
   isCounting: true,
   isDropped: false,
   golf: null,
-  race: { points: 5 },
+  race: { points: 5, pointsText: '5' },
   knockout: null,
   composite: null,
 };
@@ -83,7 +83,8 @@ const entry: ContestEntryStandingDto = {
   countingPickLimit: 3,
   scoredPickCount: 1,
   totalScore: 8,
-  events: [{ sportEventId: 'event-1', totalScore: 8, position: 1, displayPosition: '1' }],
+  totalScoreText: '8',
+  events: [{ sportEventId: 'event-1', totalScore: 8, totalScoreText: '8', position: 1, displayPosition: '1' }],
   picks: [pick],
 };
 
@@ -98,7 +99,9 @@ function raceLeaderboard(participants: SportEventParticipantDto[]): ContestLeade
     scoringDefinitionId: 'FINISH_POSITION_POINTS',
     countingRule: { type: 'BEST_N', count: 3, pickCount: 6 },
     upsetBonus: false,
+    levelScoreText: '0',
     unplayedRoundToPar: null,
+    unplayedRoundToParText: null,
     currentRound: null,
     participants,
     entries: [entry],
@@ -120,12 +123,12 @@ describe('finish-position leaderboard', () => {
   it('shows the entry total and the pick\'s points as plain points, and a dash while unscored', () => {
     const board = finishPositionUi.leaderboard(raceLeaderboard([runner({})]), horseRacing);
     // One entry unscored beside a scored one: a board where nobody is scored ties everyone at 0.
-    const unscored = { ...raceLeaderboard([runner({})]), entries: [{ ...entry, totalScore: null }, { ...entry, entryId: 'entry-2', totalScore: 8 }] };
+    const unscored = { ...raceLeaderboard([runner({})]), entries: [{ ...entry, totalScore: null, totalScoreText: null }, { ...entry, entryId: 'entry-2', totalScore: 8, totalScoreText: '8' }] };
 
     expect(buildLeaderboardView(raceLeaderboard([runner({})])).entries[0].total).toBe('8');
     expect(board.pickDetail('entry-1', pick, runner({})).total).toBe('5');
     expect(buildLeaderboardView(unscored).entries[0].total).toBeNull();
-    expect(board.pickDetail('entry-1', { ...pick, race: { points: null } }, runner({})).total).toBeNull();
+    expect(board.pickDetail('entry-1', { ...pick, race: { points: null, pointsText: null } }, runner({})).total).toBeNull();
   });
 
   it('puts the runner\'s place in the pick\'s Finish cell under a test id naming the entry and pick', () => {

@@ -146,8 +146,8 @@ describe('field row mappers', () => {
     expect(dto.rounds).toEqual([
       // Each round says how it ended in its Game side's own status (null while still being
       // played) and the periods (holes) completed, so THR reads them without re-deriving.
-      { id: 'side-r1', sportEventRoundId: 'er-1', roundNumber: 1, status: 'FINISHED', periodsCompleted: 18, completedAt: '2026-04-09T23:00:00.000Z', golf: { strokes: 68, scoreToPar: -4 } },
-      { id: 'side-2', sportEventRoundId: 'er-2', roundNumber: 2, status: null, periodsCompleted: 9, completedAt: null, golf: { strokes: 33, scoreToPar: -1 } },
+      { id: 'side-r1', sportEventRoundId: 'er-1', roundNumber: 1, status: 'FINISHED', periodsCompleted: 18, completedAt: '2026-04-09T23:00:00.000Z', golf: { strokes: 68, scoreToPar: -4, scoreText: '68' } },
+      { id: 'side-2', sportEventRoundId: 'er-2', roundNumber: 2, status: null, periodsCompleted: 9, completedAt: null, golf: { strokes: 33, scoreToPar: -1, scoreText: '-1' } },
     ]);
     // A row scored in rounds is a golfer's: it has no race.
     expect(dto.race).toBeNull();

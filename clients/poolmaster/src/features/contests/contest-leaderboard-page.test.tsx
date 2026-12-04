@@ -54,10 +54,70 @@ const {
   };
 });
 
+type Golf = { scoreToPar?: number | null; strokes?: number; scoreToParText?: string | null; scoreText?: string };
+type Board = {
+  scoringDefinitionId?: string;
+  unplayedRoundToPar?: number | null;
+  levelScoreText?: string;
+  unplayedRoundToParText?: string | null;
+  participants?: Array<{ rounds?: Array<{ status?: string | null; golf?: Golf | null }> }>;
+  entries?: Array<{
+    totalScore?: number | null;
+    totalScoreText?: string | null;
+    events?: Array<{ totalScore?: number | null; totalScoreText?: string | null }>;
+    picks?: Array<{ golf?: Golf | null; race?: Points | null; knockout?: Points | null; composite?: Points | null }>;
+  }>;
+};
+
+type Points = { points: number | null; pointsText?: string | null };
+
+/** A to-par score as the API states it ("E", "+3", "-2"). */
+const toParText = (score: number): string => (score === 0 ? 'E' : score > 0 ? `+${score}` : String(score));
+
+/**
+ * A leaderboard read as the API serves it (#2122): every score with its text, so the fixtures here
+ * name the numbers and the texts follow. A text a test sets itself is kept.
+ */
+function withScoreTexts(read: unknown): unknown {
+  const data = (read as { data?: Board } | undefined)?.data;
+  if (!data || typeof data.scoringDefinitionId !== 'string') return read;
+  const format = data.scoringDefinitionId === 'STROKES_TO_PAR_TOTAL' ? toParText : String;
+  const text = (score: number | null | undefined) => (typeof score === 'number' ? format(score) : null);
+  const toPar = (score: number | null | undefined) => (typeof score === 'number' ? toParText(score) : null);
+  const withPoints = (detail: Points): Points => ({ ...detail, pointsText: detail.pointsText === undefined ? text(detail.points) : detail.pointsText });
+  const withGolf = (golf: Golf): Golf => ({ ...golf, scoreToParText: golf.scoreToParText === undefined ? toPar(golf.scoreToPar) : golf.scoreToParText });
+  return {
+    ...(read as object),
+    data: {
+      ...data,
+      levelScoreText: data.levelScoreText ?? format(0),
+      unplayedRoundToParText: data.unplayedRoundToParText === undefined ? toPar(data.unplayedRoundToPar) : data.unplayedRoundToParText,
+      participants: (data.participants ?? []).map((participant) => ({
+        ...participant,
+        rounds: (participant.rounds ?? []).map((round) => (round.golf
+          ? { ...round, golf: { ...round.golf, scoreText: round.golf.scoreText ?? (round.status === 'FINISHED' ? String(round.golf.strokes) : toParText(round.golf.scoreToPar ?? 0)) } }
+          : round)),
+      })),
+      entries: (data.entries ?? []).map((entry) => ({
+        ...entry,
+        totalScoreText: entry.totalScoreText === undefined ? text(entry.totalScore) : entry.totalScoreText,
+        events: (entry.events ?? []).map((event) => ({ ...event, totalScoreText: event.totalScoreText === undefined ? text(event.totalScore) : event.totalScoreText })),
+        picks: (entry.picks ?? []).map((pick) => ({
+          ...pick,
+          ...(pick.golf ? { golf: withGolf(pick.golf) } : {}),
+          ...(pick.race ? { race: withPoints(pick.race) } : {}),
+          ...(pick.knockout ? { knockout: withPoints(pick.knockout) } : {}),
+          ...(pick.composite ? { composite: withPoints(pick.composite) } : {}),
+        })),
+      })),
+    },
+  };
+}
+
 bindApiMocks({
   getContest: getContestMock,
   getUser: getCurrentUserMock,
-  getContestLeaderboard: getContestLeaderboardMock,
+  getContestLeaderboard: vi.fn(async (options: Record<string, unknown>) => withScoreTexts(await getContestLeaderboardMock(options)) as never),
   getEvent: getEventMock,
   getEventBracket: getEventBracketMock,
   getLeague: getLeagueMock,
