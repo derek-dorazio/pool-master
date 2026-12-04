@@ -516,7 +516,7 @@ describe('League Home', () => {
     expect(await screen.findByTestId('league-home-hero-open-1')).toHaveAttribute('data-highlighted', 'true');
   });
 
-  it('shows the year\'s cups with who leads and the viewer\'s place, each opening its Points race', async () => {
+  it('shows the year\'s cups with who leads and the viewer\'s place, when each crowns, each opening its Points race by cup', async () => {
     primeMocks({ cups: [buildRunningCup()] });
 
     renderLeagueHome();
@@ -524,9 +524,17 @@ describe('League Home', () => {
     const cups = within(await screen.findByTestId('league-home-cups'));
     expect(listCupsMock).toHaveBeenCalledWith(expect.objectContaining({ query: { seasonYear: 2026 } }));
     expect(cups.getByRole('heading', { name: '2026 cups' })).toBeInTheDocument();
-    expect(cups.getByTestId('league-home-cup-cup-pga')).toHaveTextContent('Birdie Bandits leads · you are 2nd · 3 of 4 final');
-    expect(cups.getByTestId('league-home-cup-cup-pga')).toHaveAttribute('href', '/league/BIGDAWGS/championships/2026/race/sport-league-pga');
+    expect(cups.getByTestId('league-home-cup-cup-pga')).toHaveTextContent('Birdie Bandits leads · you are 2nd · Crowned after the Tour Championship');
+    expect(cups.getByTestId('league-home-cup-cup-pga')).toHaveAttribute('href', '/league/BIGDAWGS/championships/2026/race/cups/cup-pga');
     expect(cups.getByRole('link', { name: /Trophy case/ })).toHaveAttribute('href', '/league/BIGDAWGS/championships/2026/trophies');
+  });
+
+  it('announces a cup the API says was crowned recently with its winner, above the cups card', async () => {
+    primeMocks({ cups: [{ ...buildRunningCup(), status: 'CROWNED', crownedAt: '2026-08-31T23:00:00.000Z', isOver: true, isRecentlyCrowned: true, expectedCrowningAt: null }] });
+
+    renderLeagueHome();
+
+    expect(await screen.findByTestId('crowned-cup-cup-pga')).toHaveTextContent('Birdie Bandits won the 2026 PGA Tour Season Cup');
   });
 
   it('shows no cups card and asks for no cups on a plan without them', async () => {

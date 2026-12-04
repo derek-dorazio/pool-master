@@ -419,6 +419,8 @@ export const enUS = {
       EVENT_NAME_MISSING: 'Event has no name to take',
       ROSTER_TEAM_NOT_IN_SEASON: 'Roster team not in Season',
       PERIOD_SCORES_DISAGREE: 'Period scores do not fit the game',
+      CUP_CHANGED_AFTER_CROWNING: 'Crowned cup\'s contest corrected',
+      CUP_WAITING_ON_CONTEST: 'Cup waiting on a contest',
     },
     ProviderSyncFindingAction: {
       MAP_PARTICIPANT: 'Map participant',
@@ -562,6 +564,10 @@ export const enUS = {
       AUTO_RANKING: 'Auto ranking',
       AUTO_RATING: 'Auto rating',
       MANUAL: 'Manual',
+    },
+    TierSetKind: {
+      FIELD: 'Team tiers',
+      PLAYER: 'Player tiers',
     },
     FieldValueSetBy: {
       AUTO: 'Auto',
@@ -777,7 +783,6 @@ export const enUS = {
       EMAIL_YEAR_IN_REVIEW: 'Year in review email',
       EMAIL_LEAGUE_MEMBER_JOINED: 'New member email',
       CUP_STANDINGS: 'Sports league cups',
-      CUP_CROWNING: 'Crowning cups',
       CHAMPIONSHIP: 'League championship',
       TROPHY_SHELF: 'Trophy shelf',
       CUP_SETTINGS: 'Championship settings',
@@ -888,6 +893,9 @@ export const enUS = {
       SYNC_EVENT_BOX_SCORES: 'Box scores',
       RATE_LEAGUE_PLAYERS: 'Player ratings',
       BACKFILL_RATING_BOX_SCORES: 'Box scores for player ratings',
+      BUILD_PLAYER_TIER_SETS: 'Player tiers',
+      CROWN_DUE_CUPS: 'Cup crowning',
+      FLAG_CROWNED_CUP_CORRECTION: 'Crowned cup correction check',
     },
     BackgroundJobKind: {
       SYNC: 'Sync',
@@ -928,7 +936,6 @@ export const enUS = {
     },
     CupContestCount: {
       COUNTED: 'Counted',
-      NOT_COUNTED: 'Not counted',
       NO_RESULT: 'No result',
       NOT_FINAL: 'Not final',
       AFTER_CROWNING: 'After crowning',
@@ -942,6 +949,18 @@ export const enUS = {
     CupStatus: {
       OPEN: 'Open',
       CROWNED: 'Crowned',
+    },
+    CupCoverage: {
+      ALL_SLOTS: 'Every event',
+      LISTED_SLOTS: 'Listed events',
+    },
+    CupName: {
+      SEASON: 'Season',
+      CLUTCH: 'Clutch',
+      MARGIN: 'Margin',
+      MAJORS: 'Majors',
+      GRAND_SLAM: 'Grand Slam',
+      NAMED: 'Named',
     },
     CupTrophy: {
       CHAMPION: 'Champion',
@@ -1062,6 +1081,7 @@ export const enUS = {
     CLIENT_LOG_RATE_LIMITED: 'Too many log entries. Wait a minute and try again.',
     CONTEST_BRACKET_SINGLE_EVENT: 'A bracket contest covers exactly one event.',
     CONTEST_BUDGET_FIELD_OUT_OF_RANGE: 'A budget setting is out of range.',
+    CONTEST_CLUTCH_CARD_SINGLE_EVENT: 'A Clutch Card covers exactly one event.',
     CONTEST_BUDGET_SALARY_CAP_MISMATCH: 'The salary cap does not match the event\'s prices.',
     CONTEST_BUDGET_UNFILLABLE: 'No lineup can be filled under this salary cap.',
     CONTEST_COVERAGE_NO_LISTED_SLOT: 'This event has none of the rounds this contest type covers.',
@@ -1138,8 +1158,6 @@ export const enUS = {
     CONTEST_TIER_FIELD_OUT_OF_RANGE: 'A tier setting is out of range for this event.',
     CUP_CROWNED: 'This cup has been crowned, so it can no longer change.',
     CUP_CUSTOM_POINTS_INVALID: 'The custom points are not valid.',
-    CUP_HAS_UNFINISHED_CONTESTS: 'Some of this cup\'s contests have not finished yet.',
-    CUP_NOTHING_COUNTED: 'No contest counts toward this cup yet.',
     CUP_NOT_FOUND: 'Cup not found.',
     CUSTOMERS_RATE_LIMITED: 'Too many requests. Wait a minute and try again.',
     EMAIL_CHANGE_UNDO_ADDRESS_TAKEN: 'Another account uses that email address now, so it can\'t be put back.',
@@ -1261,6 +1279,7 @@ export const enUS = {
     PLATFORM_TIER_PROFILE_IN_USE: 'This tier profile is in use, so it cannot be deleted.',
     PLATFORM_TIER_PROFILE_NAME_TAKEN: 'A tier profile already uses that name.',
     PLATFORM_TIER_PROFILE_NOT_FOUND: 'Tier profile not found.',
+    PLAYER_TIER_PROFILE_NOT_BY_RATING: 'A player tier profile must order players by rating first.',
     PROFILE_FIRST_SOURCES_DIFFER: 'The tier profile and the pricing profile must start with the same order source.',
     PROFILE_RATE_LIMITED: 'Too many requests. Wait a minute and try again.',
     PROVIDER_LEAGUE_NOT_FOUND: 'Provider league not found.',
@@ -1422,6 +1441,9 @@ export const enUS = {
     CONTEST_DRAW_FIELD_OUT_OF_RANGE: {
       contestSetup: 'More scores count than the draw deals each entry. Lower Scores that count, or deal more per entry.',
     },
+    CONTEST_CLUTCH_CARD_SINGLE_EVENT: {
+      contestSetup: 'A Clutch Card picks one playoff’s players, so it can’t take another event.',
+    },
     CONTEST_DRAW_SINGLE_EVENT: {
       contestSetup: 'A sweepstakes deals one event’s field, so it can’t take another event.',
     },
@@ -1512,6 +1534,12 @@ export const enUS = {
     seriesGames_one: '{{count}} game',
     seriesGames_other: '{{count}} games',
     roundHeading: 'Round',
+    // The cup pages' sentences about cups in general (#2036), the same on every page that shows cups.
+    cupsHelp: 'Cups come with single-event tiered and budget contests in golf, tennis and racing, and with single-round Clutch Cards. A cup shows here once one of its contests has counted, and crowns on its own once every event it covers is over and every contest it counts is final.',
+    noCupsYet: 'No cups yet. A league running team sports only gets its cups with Clutch Cards.',
+    noSuchCup: 'This league has no such cup in {{year}}.',
+    cupCrownedTitle: '{{names}} won the {{cup}}',
+    cupCrownedBody: 'The cup crowned once its last event was over and every contest it counts was final.',
     // A squad's year line names each cup it won a trophy in, keyed by CupTrophy code (#1993).
     cupTrophyLineCHAMPION: '{{cup}} champion',
     cupTrophyLineRUNNER_UP: '{{cup}} runner-up',
@@ -1793,6 +1821,10 @@ export const enUS = {
     },
   },
   tierProfile: {
+    CLUTCH_CARD_STARS: {
+      name: '6 tiers of 5, by rating',
+      description: 'Players are ranked by their rating, then split into six tiers of five; the last tier takes everyone left.',
+    },
     PLAYOFF_SEEDS_1_4_REST: {
       name: 'Playoff seeds: 1, 2-4, 5+',
       description: 'Tier 1 is the 1 seeds, tier 2 the 2 to 4 seeds, and tier 3 every other playoff team.',
@@ -1951,6 +1983,35 @@ export const enUS = {
     CUP_CONTESTS: {
       name: 'Cup contests',
       description: 'Only contests that count in a sports league cup count toward the championship.',
+    },
+  },
+  cupName: {
+    SEASON: {
+      name: 'Season Cup',
+      description: 'A season-long race: every single-event tiered or budget contest of the season adds points.',
+      help: 'Each counted contest gives every team points for its best entry\'s place. The cup is crowned once the season\'s last event is over and every contest it counts is final.',
+    },
+    CLUTCH: {
+      name: 'Clutch Cup',
+      description: 'A year-long race of Clutch Cards: every single-round Clutch Card adds points.',
+    },
+    MARGIN: {
+      name: 'Margin Cup',
+      description: 'A year-long race of Margin Cards: every Margin Card adds points.',
+    },
+    MAJORS: {
+      name: 'Majors Cup',
+      description: 'The majors only: the tiered and budget contests on the major championships add points.',
+      help: 'Only contests on a major count, so a team can win the Majors Cup without winning the Season Cup.',
+    },
+    GRAND_SLAM: {
+      name: 'Grand Slam Cup',
+      description: 'The four Grand Slams only: the tiered and budget contests on them add points.',
+      help: 'Only contests on the Australian Open, Roland Garros, Wimbledon and the US Open count.',
+    },
+    NAMED: {
+      name: '{{name}} Cup',
+      description: 'The {{name}} only: the contests on it add points.',
     },
   },
 } as const satisfies DisplayStringsModule;

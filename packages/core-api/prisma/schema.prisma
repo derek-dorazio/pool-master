@@ -263,6 +263,9 @@ enum PrismaBackgroundJobType {
   RESETTLE_CONTEST
   CLOSE_RESETTLED_SLOT_FINDINGS
   CONTEST_RESULTS_CORRECTED_EMAILS
+  BUILD_PLAYER_TIER_SETS
+  CROWN_DUE_CUPS
+  FLAG_CROWNED_CUP_CORRECTION
 }
 
 enum PrismaBackgroundJobStatus {
@@ -342,6 +345,14 @@ enum SportEventParticipantStatus {
   WITHDRAWN
   ELIMINATED
   DISQUALIFIED
+}
+
+/// Which rows a slot's tier set places (#2030): FIELD the event's field rows (its teams, or its
+/// individuals in golf, tennis and racing), PLAYER the player rows of its teams (a Clutch Card's
+/// stars). A slot holds at most one set of each kind.
+enum TierSetKind {
+  FIELD
+  PLAYER
 }
 
 /// How a SportEventSlotParticipantValuation's tier or price was set.
@@ -559,6 +570,25 @@ enum PrismaCupStatus {
   CROWNED
 }
 
+/// Which slots of its Season a cup covers (#2036). Mirrors the domain `CupCoverage`.
+enum PrismaCupCoverage {
+  /// Every slot of the Season.
+  ALL_SLOTS
+  /// Only the slot definitions listed in `SportLeagueCupDefinitionSlot`.
+  LISTED_SLOTS
+}
+
+/// What a cup is called (#2036): its display string is the name ("Season Cup"); NAMED fills
+/// "{{name}} Cup" from the definition's `properName`. Mirrors the domain `CupName`.
+enum PrismaCupName {
+  SEASON
+  CLUTCH
+  MARGIN
+  MAJORS
+  GRAND_SLAM
+  NAMED
+}
+
 /// The trophy a squad takes from a crowned cup (#841). Mirrors the domain `CupTrophy`.
 enum PrismaCupTrophy {
   CHAMPION
@@ -654,6 +684,8 @@ enum PrismaProviderSyncFindingKind {
   EVENT_NAME_MISSING
   ROSTER_TEAM_NOT_IN_SEASON
   PERIOD_SCORES_DISAGREE
+  CUP_CHANGED_AFTER_CROWNING
+  CUP_WAITING_ON_CONTEST
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -1427,82 +1459,89 @@ model Sport {
 /// §4.2 design note.
 /// Definitive for: a real-world sport league, its settings, its profiles and the provider mapping its sync reads.
 model SportLeague {
-  id                         String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                          String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (Sport). Write: ONCE.
-  sportId                    String                 @map("sport_id") @db.Uuid
+  sportId                     String                 @map("sport_id") @db.Uuid
   /// Always names the sport ("NCAA Men's Basketball").
   /// Source: MIGRATION | ADMIN (league settings). Write: UPDATED.
-  name                       String                 @db.VarChar(255)
+  name                        String                 @db.VarChar(255)
   /// The sport league's name in addresses (#2042, #2143): How to Play's
   /// `?sport=basketball&league=wnba`. A short code that names the league on its own, unique
   /// across every sport. Stored, never built from the name, and kept forever.
   /// Source: MIGRATION. Write: ONCE.
-  urlSegment                 String                 @unique @map("url_segment") @db.VarChar(100)
+  urlSegment                  String                 @unique @map("url_segment") @db.VarChar(100)
   /// The league's current Season (#2003, plan §2): recomputed once a day from the Season rows by
   /// one global rule (`currentSeasonOf`), never set by hand. Null only for a league no migration
   /// has given a Season.
   /// Source: COMPUTED (`currentSeasonOf`, run daily over the Season rows). Write: SYNCED.
-  currentSeasonId            String?                @map("current_season_id") @db.Uuid
+  currentSeasonId             String?                @map("current_season_id") @db.Uuid
   /// The IANA time zone the league's calendar weeks break in (#2003, plan §1): Monday to Sunday
   /// there. Reference data, set by the migration that seeds the league.
   /// Source: MIGRATION. Write: ONCE.
-  timeZone                   String                 @map("time_zone") @db.VarChar(64)
+  timeZone                    String                 @map("time_zone") @db.VarChar(64)
   /// Source: MIGRATION | ADMIN (league settings). Write: UPDATED.
-  isActive                   Boolean                @default(true) @map("is_active")
+  isActive                    Boolean                @default(true) @map("is_active")
   /// The tier profile a new event of the sport league is tiered with (#1844): how many tiers it
   /// starts with, how many participants auto-tiering puts in each, and what the last tier takes.
   /// Every league names one; a new league gets its profile from the migration that seeds it.
   /// Source: FK (PlatformTierProfile; MIGRATION | ADMIN, league settings). Write: UPDATED.
-  platformTierProfileId      String                 @map("platform_tier_profile_id") @db.Uuid
+  platformTierProfileId       String                 @map("platform_tier_profile_id") @db.Uuid
   /// The pricing profile an event of the sport league is priced with after a field sync (#1844),
   /// until an admin prices it with other values. Every league names one.
   /// Source: FK (PlatformPricingProfile; MIGRATION | ADMIN, league settings). Write: UPDATED.
-  platformPricingProfileId   String                 @map("platform_pricing_profile_id") @db.Uuid
+  platformPricingProfileId    String                 @map("platform_pricing_profile_id") @db.Uuid
   /// The composite its players' Games are scored by (#2027, plan §5): a platform scoring profile
   /// of weights per stat. Null: the league scores no composite (no player stats in its sport).
   /// Set by the migration that seeds the league; a root admin may pick another.
   /// Source: FK (PlatformScoringProfile; MIGRATION | ADMIN, league settings). Write: UPDATED.
-  platformScoringProfileId   String?                @map("platform_scoring_profile_id") @db.Uuid
+  platformScoringProfileId    String?                @map("platform_scoring_profile_id") @db.Uuid
   /// How its players are rated (#2028, plan §5): the numbers of the rating a player tier or price
   /// orders by. Null: the league rates no players (it offers no contest that picks players). Set
   /// by the migration that seeds the league; a root admin may pick another.
   /// Source: FK (PlatformRatingProfile; MIGRATION | ADMIN, league settings). Write: UPDATED.
-  platformRatingProfileId    String?                @map("platform_rating_profile_id") @db.Uuid
+  platformRatingProfileId     String?                @map("platform_rating_profile_id") @db.Uuid
+  /// The tier profile its events' player tier sets are laid out by (#2030, plan §8): a Clutch
+  /// Card's stars, ordered by their ratings. Null: the league offers no contest that picks players
+  /// from a tier set. Set by the migration that seeds the league's player-pick templates; a root
+  /// admin may pick another.
+  /// Source: FK (PlatformTierProfile; MIGRATION | ADMIN, league settings). Write: UPDATED.
+  playerPlatformTierProfileId String?                @map("player_platform_tier_profile_id") @db.Uuid
   /// What screens call the sport league, when not what its sport calls one (#834: the NCAA's
   /// tennis championships are leagues, not tours). Null: the sport's noun. Reference data, set by
   /// the migration that seeds the league.
   /// Source: MIGRATION. Write: ONCE.
-  noun                       PrismaSportLeagueNoun? @map("noun")
+  noun                        PrismaSportLeagueNoun? @map("noun")
   /// Where the sport league sits among its sport's leagues wherever they are listed together
   /// (How to Play's chips): the major professional leagues first, then the NCAA's. Lower comes
   /// first; null comes after every ordered league, by name. Reference data, set by the migration
   /// that seeds the league.
   /// Source: MIGRATION. Write: ONCE.
-  displayOrder               Int?                   @map("display_order")
+  displayOrder                Int?                   @map("display_order")
   /// Who competes in its events: teams or individuals (#2001). The league is the one home of
   /// this fact; the sport says nothing about it. Reference data, set by the migration that
   /// seeds the league.
   /// Source: MIGRATION. Write: ONCE.
-  participantType            PrismaParticipantType  @map("participant_type")
+  participantType             PrismaParticipantType  @map("participant_type")
   /// How its events' results are stored and scored (#2001). The league is the one home of this
   /// fact. Reference data, set by the migration that seeds the league.
   /// Source: MIGRATION. Write: ONCE.
-  scoringFamily              PrismaScoringFamily    @map("scoring_family")
+  scoringFamily               PrismaScoringFamily    @map("scoring_family")
   /// The provider league whose sync creates and keeps this sport league's events (ADR 0011,
   /// #1997): one of the league's own provider mappings, so a league can be mapped to a second
   /// provider before it switches. Null: the league is not synced. Set by a root admin.
   /// Source: FK (SportLeagueProviderMapping; MIGRATION | ADMIN, league settings). Write: UPDATED.
-  selectedProviderMappingId  String?                @map("selected_provider_mapping_id") @db.Uuid
+  selectedProviderMappingId   String?                @map("selected_provider_mapping_id") @db.Uuid
   /// How many days before its start a synced DRAFT event of this sport league is released on its
   /// own once every ready check passes (#1823): the release sweep tries it each hour of that
   /// window and logs each try. Null: never automatically; a root admin releases by hand. 1 to 30.
   /// Source: MIGRATION | ADMIN (league settings). Write: UPDATED.
-  autoReleaseDaysBeforeStart Int?                   @default(7) @map("auto_release_days_before_start")
-  createdAt                  DateTime               @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt                  DateTime               @updatedAt @map("updated_at") @db.Timestamptz
+  autoReleaseDaysBeforeStart  Int?                   @default(7) @map("auto_release_days_before_start")
+  createdAt                   DateTime               @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                   DateTime               @updatedAt @map("updated_at") @db.Timestamptz
 
   sport                       Sport                        @relation(fields: [sportId], references: [id])
-  platformTierProfile         PlatformTierProfile          @relation(fields: [platformTierProfileId], references: [id], onDelete: Restrict)
+  platformTierProfile         PlatformTierProfile          @relation("SportLeagueTierProfile", fields: [platformTierProfileId], references: [id], onDelete: Restrict)
+  playerPlatformTierProfile   PlatformTierProfile?         @relation("SportLeaguePlayerTierProfile", fields: [playerPlatformTierProfileId], references: [id], onDelete: Restrict)
   platformPricingProfile      PlatformPricingProfile       @relation(fields: [platformPricingProfileId], references: [id], onDelete: Restrict)
   platformScoringProfile      PlatformScoringProfile?      @relation(fields: [platformScoringProfileId], references: [id], onDelete: Restrict)
   platformRatingProfile       PlatformRatingProfile?       @relation(fields: [platformRatingProfileId], references: [id], onDelete: Restrict)
@@ -1511,6 +1550,7 @@ model SportLeague {
   sportEvents                 SportEvent[]
   contestConfigTemplates      ContestConfigTemplate[]
   cups                        Cup[]
+  cupDefinitions              SportLeagueCupDefinition[]
   eventPages                  EventPage[]
   sportLeagueProviderMappings SportLeagueProviderMapping[] @relation("SportLeagueProviderMappings")
   phases                      SportLeaguePhase[]
@@ -1535,6 +1575,7 @@ model SportLeague {
   @@index([platformPricingProfileId])
   @@index([platformScoringProfileId])
   @@index([platformRatingProfileId])
+  @@index([playerPlatformTierProfileId])
   @@map("sport_leagues")
 }
 
@@ -1610,10 +1651,11 @@ model PlatformTierProfile {
   createdAt   DateTime                           @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime                           @updatedAt @map("updated_at") @db.Timestamptz
 
-  sportLeagues SportLeague[]
-  eventSlots   SportEventSlot[]
-  sources      PlatformTierProfileSource[]
-  ranges       PlatformTierProfileRange[]
+  sportLeagues       SportLeague[]               @relation("SportLeagueTierProfile")
+  playerSportLeagues SportLeague[]               @relation("SportLeaguePlayerTierProfile")
+  eventSlots         SportEventSlot[]
+  sources            PlatformTierProfileSource[]
+  ranges             PlatformTierProfileRange[]
 
   @@map("platform_tier_profiles")
 }
@@ -2177,11 +2219,87 @@ model Contest {
   @@map("contests")
 }
 
-/// One sports league's season-long points race in a league (#841): "2026 PGA Tour Cup". Made when
-/// the league's first contest of that season and sports league is created, and never deleted. Which
-/// contests count is worked out on read: the league's contests of the season and sports league,
-/// not NOT_COUNTED. Its name is built from the season and the sports league; there is no column.
-/// Definitive for: a league's cup for one sport league Season, and its crowning.
+/// A cup a sport league's Seasons can have (#2036): the PGA TOUR's Season Cup and Majors Cup. Seeded
+/// by migration only where a single-slot setup can fill it. A league has the cup once one of its
+/// contests counts in it (`contestCountsInCup`): its template counts in cups, its contest type is
+/// listed here, and the coverage holds its slot. Database check: `properName` exactly when
+/// `nameKind` is NAMED.
+/// Definitive for: which cups a sport league's Seasons have, what each covers and counts, and its name.
+model SportLeagueCupDefinition {
+  id            String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
+  sportLeagueId String            @map("sport_league_id") @db.Uuid
+  /// Stable key, unique in the sport league ("SEASON", "MAJORS").
+  /// Source: MIGRATION. Write: ONCE.
+  key           String            @db.VarChar(64)
+  /// Source: MIGRATION. Write: ONCE.
+  coverage      PrismaCupCoverage
+  /// Source: MIGRATION. Write: ONCE.
+  nameKind      PrismaCupName     @map("name_kind")
+  /// The proper part of a NAMED cup's name ("US Open" in "US Open Cup"): data, never translated.
+  /// Source: MIGRATION. Write: ONCE.
+  properName    String?           @map("proper_name") @db.VarChar(100)
+  /// What the cup is and why it exists, in plain English for agents and root admins. Never shown
+  /// to members; their copy is the display string keyed by `nameKind`.
+  /// Source: MIGRATION. Write: ONCE.
+  description   String            @db.VarChar(500)
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz
+
+  sportLeague  SportLeague                           @relation(fields: [sportLeagueId], references: [id], onDelete: Cascade)
+  slots        SportLeagueCupDefinitionSlot[]
+  contestTypes SportLeagueCupDefinitionContestType[]
+  cups         Cup[]
+
+  @@unique([sportLeagueId, key])
+  /// The scoped target of its slots' and cups' keys (#2335): holds no data of its own.
+  @@unique([sportLeagueId, id])
+  @@map("sport_league_cup_definitions")
+}
+
+/// A slot definition a LISTED_SLOTS cup covers (#2036): the Masters in the Majors Cup. The composite
+/// keys keep the slot definition in the cup definition's own sport league.
+/// Definitive for: which slot definitions a LISTED_SLOTS cup covers.
+model SportLeagueCupDefinitionSlot {
+  id                           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
+  sportLeagueId                String   @map("sport_league_id") @db.Uuid
+  /// Source: FK (SportLeagueCupDefinition). Write: ONCE.
+  cupDefinitionId              String   @map("cup_definition_id") @db.Uuid
+  /// Source: FK (SportLeagueCompetitionSlot; MIGRATION). Write: ONCE.
+  sportLeagueCompetitionSlotId String   @map("sport_league_competition_slot_id") @db.Uuid
+  createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  cupDefinition  SportLeagueCupDefinition   @relation(fields: [sportLeagueId, cupDefinitionId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_cup_definition_slots_definition_fkey")
+  slotDefinition SportLeagueCompetitionSlot @relation(fields: [sportLeagueId, sportLeagueCompetitionSlotId], references: [sportLeagueId, id], onDelete: Restrict, map: "sport_league_cup_definition_slots_slot_fkey")
+
+  @@unique([cupDefinitionId, sportLeagueCompetitionSlotId])
+  @@index([sportLeagueId, cupDefinitionId])
+  @@index([sportLeagueId, sportLeagueCompetitionSlotId])
+  @@map("sport_league_cup_definition_slots")
+}
+
+/// A contest type a cup counts (#2036): golf's Season Cup counts tiered and budget contests, a Clutch
+/// Cup only Clutch Cards. At least one per definition (reference-data test).
+/// Definitive for: which contest types a cup counts.
+model SportLeagueCupDefinitionContestType {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeagueCupDefinition). Write: ONCE.
+  cupDefinitionId String            @map("cup_definition_id") @db.Uuid
+  /// Source: MIGRATION. Write: ONCE.
+  contestType     PrismaContestType @map("contest_type")
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz
+
+  cupDefinition SportLeagueCupDefinition @relation(fields: [cupDefinitionId], references: [id], onDelete: Cascade)
+
+  @@unique([cupDefinitionId, contestType])
+  @@map("sport_league_cup_definition_contest_types")
+}
+
+/// One of a sport league Season's cups in a league (#841, #2036): "2026 PGA TOUR Season Cup". Made
+/// with the league's first contest that counts in its definition, and never deleted. Which contests
+/// count is worked out on read: the league's contests of the Season that `contestCountsInCup`
+/// says its definition counts. Its name is its definition's; there is no column.
+/// Definitive for: a league's cup for one cup definition in one sport league Season, and its crowning.
 model Cup {
   id                     String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (League). Write: ONCE.
@@ -2191,7 +2309,11 @@ model Cup {
   /// The sport league Season it adds up (#2014); the composite key keeps it the sport league's own.
   /// Source: FK (SportLeagueSeason). Write: ONCE.
   sportLeagueSeasonId    String          @map("sport_league_season_id") @db.Uuid
-  /// Source: SYSTEM (OPEN at creation) | MEMBER (commissioner crowns it). Write: UPDATED.
+  /// Which of the sport league's cups it is (#2036); the composite key keeps the definition the
+  /// sport league's own.
+  /// Source: FK (SportLeagueCupDefinition). Write: ONCE.
+  cupDefinitionId        String          @map("cup_definition_id") @db.Uuid
+  /// Source: SYSTEM (OPEN at creation; the crowning job crowns it once due). Write: UPDATED.
   status                 PrismaCupStatus @default(OPEN)
   /// Set with CROWNED (database check), like the points profile frozen with it.
   /// Source: SYSTEM (the crowning). Write: ONCE.
@@ -2203,14 +2325,18 @@ model Cup {
   createdAt              DateTime        @default(now()) @map("created_at") @db.Timestamptz
 
   // A cup is the league's, so it goes with the league; nothing else deletes one.
-  league               League                 @relation(fields: [leagueId], references: [id], onDelete: Cascade)
-  sportLeague          SportLeague            @relation(fields: [sportLeagueId], references: [id], onDelete: Cascade)
-  sportLeagueSeason    SportLeagueSeason      @relation(fields: [sportLeagueId, sportLeagueSeasonId], references: [sportLeagueId, id], onDelete: Restrict, map: "cups_season_fkey")
-  crownedPointsProfile PlatformPointsProfile? @relation(fields: [crownedPointsProfileId], references: [id], onDelete: NoAction)
+  league               League                   @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  sportLeague          SportLeague              @relation(fields: [sportLeagueId], references: [id], onDelete: Cascade)
+  sportLeagueSeason    SportLeagueSeason        @relation(fields: [sportLeagueId, sportLeagueSeasonId], references: [sportLeagueId, id], onDelete: Restrict, map: "cups_season_fkey")
+  cupDefinition        SportLeagueCupDefinition @relation(fields: [sportLeagueId, cupDefinitionId], references: [sportLeagueId, id], onDelete: Restrict, map: "cups_definition_fkey")
+  crownedPointsProfile PlatformPointsProfile?   @relation(fields: [crownedPointsProfileId], references: [id], onDelete: NoAction)
   standings            CupStanding[]
+  findings             ProviderSyncFinding[]
 
-  @@unique([leagueId, sportLeagueSeasonId])
-  @@index([sportLeagueId])
+  @@unique([leagueId, sportLeagueSeasonId, cupDefinitionId])
+  @@unique([sportLeagueId, id])
+  @@index([sportLeagueId, cupDefinitionId])
+  @@index([sportLeagueSeasonId, status])
   @@index([crownedPointsProfileId])
   @@map("cups")
 }
@@ -2439,6 +2565,11 @@ model ContestConfigTemplate {
   /// The template's scoring (#2018): a contest made from it copies the row.
   /// Source: FK (ContestScoringConfiguration; MIGRATION). Write: ONCE.
   scoringConfigurationId String                     @unique @map("scoring_configuration_id") @db.Uuid
+  /// Whether a contest made from it can count in a cup (#2036): true only on ONE_SLOT ranked setups
+  /// (tiered, budget, a single-round Clutch Card). A contest reads it through its configuration's
+  /// template; the cup's definition then says which contest types and slots it counts.
+  /// Source: MIGRATION. Write: ONCE.
+  countsInCups           Boolean                    @default(false) @map("counts_in_cups")
   createdAt              DateTime                   @default(now()) @map("created_at") @db.Timestamptz
   updatedAt              DateTime                   @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -3839,33 +3970,40 @@ model SportEventParticipantStanding {
   @@map("sport_event_participant_standings")
 }
 
-/// One pick tier of an event slot's team tier set (#2044, plan §3): a set is built for each slot a
-/// template lists as a starting point, from the league's tier profile. Who is in a tier is on each
-/// field row's valuation for the slot.
-/// Definitive for: one tier of an event slot's tier set.
+/// One pick tier of an event slot's team or player tier set (#2044, #2030, plan §3, §8): a FIELD set
+/// is built for each slot a tiered or budget template lists as a starting point, from the league's
+/// tier profile; a PLAYER set for each slot a Clutch Card template lists, from the league's player
+/// tier profile, once the slot before it completes, and then kept as built. Who is in a tier is on
+/// each row's valuation for the slot.
+/// Definitive for: one tier of an event slot's team or player tier set.
 model SportEventSlotTier {
-  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id               String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (SportEventSlot). Write: ONCE.
-  sportEventSlotId String   @map("sport_event_slot_id") @db.Uuid
+  sportEventSlotId String      @map("sport_event_slot_id") @db.Uuid
+  /// Which set of the slot the tier is in (#2030): FIELD unless the player set writer
+  /// (`PlayerTierSetService`) made it.
+  /// Source: SYSTEM. Write: ONCE.
+  setKind          TierSetKind @default(FIELD) @map("set_kind")
   /// Source: COMPUTED (`SportEventTierService`, from the tier profile) | ADMIN (tier edit). Write: ONCE.
-  tierKey          String   @map("tier_key") @db.VarChar(50)
+  tierKey          String      @map("tier_key") @db.VarChar(50)
   /// Source: COMPUTED (`SportEventTierService`, from the tier profile) | ADMIN (tier edit). Write: UPDATED.
-  tierNumber       Int      @map("tier_number")
-  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  tierNumber       Int         @map("tier_number")
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz
 
   slot       SportEventSlot                       @relation(fields: [sportEventSlotId], references: [id], onDelete: Cascade)
   valuations SportEventSlotParticipantValuation[]
 
-  @@unique([sportEventSlotId, tierKey])
-  @@unique([sportEventSlotId, tierNumber])
-  /// The target of a valuation's composite key, which keeps its tier in its own slot.
-  @@unique([sportEventSlotId, id], map: "sport_event_slot_tiers_slot_id_key")
+  @@unique([sportEventSlotId, setKind, tierKey])
+  @@unique([sportEventSlotId, setKind, tierNumber])
+  /// The target of a valuation's composite key, which keeps its tier in its own slot and set.
+  @@unique([sportEventSlotId, setKind, id], map: "sport_event_slot_tiers_slot_id_key")
   @@map("sport_event_slot_tiers")
 }
 
-/// One field row's tier and price in one event slot's set (#2044), each set independently. The
-/// composite keys keep the field row in the slot's own event and the tier in the slot's own set.
+/// One field row's tier and price in one event slot's set (#2044), each set independently: a team
+/// row's in the slot's FIELD set, a player row's in its PLAYER set (#2030). The composite keys keep
+/// the field row in the slot's own event and the tier in the slot's own set of the same kind.
 /// Definitive for: a field row's tier and price in one event slot.
 model SportEventSlotParticipantValuation {
   id                      String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -3875,6 +4013,10 @@ model SportEventSlotParticipantValuation {
   sportEventSlotId        String           @map("sport_event_slot_id") @db.Uuid
   /// Source: FK (SportEventParticipant). Write: ONCE.
   sportEventParticipantId String           @map("sport_event_participant_id") @db.Uuid
+  /// The set it is in (#2030): a team row's in the FIELD set, a player row's in the PLAYER set.
+  /// Its tier is of the same set, which the tier key holds.
+  /// Source: COPY (its set's kind; FIELD unless the player set writer made it). Write: ONCE.
+  setKind                 TierSetKind      @default(FIELD) @map("set_kind")
   /// Source: FK (SportEventSlotTier). Write: UPDATED.
   sportEventSlotTierId    String?          @map("sport_event_slot_tier_id") @db.Uuid
   /// Source: COMPUTED (auto-tiering) | ADMIN (manual move). Write: UPDATED.
@@ -3890,7 +4032,7 @@ model SportEventSlotParticipantValuation {
 
   slot                  SportEventSlot        @relation(fields: [sportEventId, sportEventSlotId], references: [sportEventId, id], onDelete: Cascade, map: "sport_event_slot_valuations_slot_fkey")
   sportEventParticipant SportEventParticipant @relation(fields: [sportEventId, sportEventParticipantId], references: [sportEventId, id], onDelete: Cascade, map: "sport_event_slot_valuations_field_row_fkey")
-  tier                  SportEventSlotTier?   @relation(fields: [sportEventSlotId, sportEventSlotTierId], references: [sportEventSlotId, id], onDelete: NoAction, map: "sport_event_slot_valuations_tier_fkey")
+  tier                  SportEventSlotTier?   @relation(fields: [sportEventSlotId, setKind, sportEventSlotTierId], references: [sportEventSlotId, setKind, id], onDelete: NoAction, map: "sport_event_slot_valuations_tier_fkey")
 
   @@unique([sportEventSlotId, sportEventParticipantId])
   @@index([sportEventSlotTierId, tierOrderIndex])
@@ -4751,6 +4893,7 @@ model SportLeagueCompetitionSlot {
   providerMappings SportLeagueCompetitionSlotProviderMapping[]
   seasonSlots      SportLeagueSeasonCompetitionSlot[]
   templateSlots    ContestConfigTemplateSlot[]
+  cupSlots         SportLeagueCupDefinitionSlot[]
   eventPages       EventPage[]
   bracketSeats     SportLeagueCompetitionSlotBracketSeat[]
   /// The play-in links of a PLAY_IN definition slot (#2369).
@@ -5460,6 +5603,10 @@ model ProviderSyncFinding {
   /// for every kind that does not declare it.
   /// Source: FK (SportLeagueSeasonCompetitionSlot). Write: ONCE.
   seasonSlotId          String?                           @map("season_slot_id") @db.Uuid
+  /// Our own cup the finding is about (#2036): CUP_CHANGED_AFTER_CROWNING and
+  /// CUP_WAITING_ON_CONTEST. Part of the subject; null for every kind that does not declare it.
+  /// Source: FK (Cup). Write: ONCE.
+  cupId                 String?                           @map("cup_id") @db.Uuid
   /// The sync a SYNC_FAILED finding is about (#2092). Part of the subject; null for other kinds.
   /// Source: SYSTEM (the sync that raises it). Write: ONCE.
   syncKind              PrismaProviderSyncKind?           @map("sync_kind")
@@ -5493,10 +5640,11 @@ model ProviderSyncFinding {
   participant     Participant?                      @relation(fields: [sportLeagueId, participantId], references: [sportLeagueId, id], onDelete: Cascade, map: "provider_sync_findings_participant_id_fkey")
   /// Scoped to the finding's league: the slot is one of its league's Season slots (#2332).
   seasonSlot      SportLeagueSeasonCompetitionSlot? @relation(fields: [sportLeagueId, seasonSlotId], references: [sportLeagueId, id], onDelete: Cascade, map: "provider_sync_findings_season_slot_id_fkey")
+  cup             Cup?                              @relation(fields: [sportLeagueId, cupId], references: [sportLeagueId, id], onDelete: Cascade, map: "provider_sync_findings_cup_id_fkey")
 
   /// One row per kind and subject. The migration builds it NULLS NOT DISTINCT, so a subject
   /// with no event or value still has one row; Prisma cannot say so here.
-  @@unique([kind, sportLeagueId, sportEventId, providerId, providerValue, providerSeasonType, providerPlace, syncKind, participantId, seasonSlotId], map: "provider_sync_findings_subject_key")
+  @@unique([kind, sportLeagueId, sportEventId, providerId, providerValue, providerSeasonType, providerPlace, syncKind, participantId, seasonSlotId, cupId], map: "provider_sync_findings_subject_key")
   /// The Sports page's open counts per league, and a league's findings.
   @@index([sportLeagueId, status, severity])
   @@index([sportEventId])
@@ -5504,6 +5652,7 @@ model ProviderSyncFinding {
   @@index([syncRunId])
   @@index([participantId])
   @@index([seasonSlotId])
+  @@index([cupId])
   @@index([statusChangedByUserId])
   /// The retention cleanup's resolved rows, oldest first.
   @@index([status, statusChangedAt])

@@ -35,7 +35,7 @@ export function toHistorySummaryDto(view: HistorySummaryView): HistorySummaryDto
       cups: year.cups.map((cup) => ({
         cupId: cup.view.cup.id,
         sportLeagueId: cup.view.cup.sportLeagueId,
-        name: cupName(cup.view.cup.seasonYear, cup.view.sportLeagueName),
+        name: cupName(cup.view),
         status: cup.view.cup.status,
         contestsCounted: cup.contestsCounted,
         winners: cup.winners.map(toChampionshipSquadDto),
@@ -62,7 +62,7 @@ export function toSquadYearDto(view: SquadYearView): SquadYearDto {
     cups: view.cups.map((cup) => ({
       cupId: cup.view.cup.id,
       sportLeagueId: cup.view.cup.sportLeagueId,
-      name: cupName(cup.view.cup.seasonYear, cup.view.sportLeagueName),
+      name: cupName(cup.view),
       status: cup.view.cup.status,
       contestsCounted: cup.contestsCounted,
       squadCount: cup.view.standings.length,
@@ -81,7 +81,7 @@ export function toSquadHistoryDto(view: SquadHistoryView): SquadHistoryDto {
           kind: trophy.kind,
           year: trophy.year,
           trophy: trophy.trophy,
-          name: cupName(trophy.cup.cup.seasonYear, trophy.cup.sportLeagueName),
+          name: cupName(trophy.cup),
           cupId: trophy.cup.cup.id,
           sportLeagueId: trophy.cup.cup.sportLeagueId,
         })),

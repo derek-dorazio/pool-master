@@ -136,7 +136,8 @@ export const MAX_EVENTS_BY_CONTEST_TYPE = {
   [ContestType.BRACKET]: 1,
   [ContestType.SURVIVOR]: null,
   [ContestType.SQUARES]: 1,
-  [ContestType.CLUTCH_CARD]: null,
+  // A card covers slots of one event (#2030).
+  [ContestType.CLUTCH_CARD]: 1,
 } as const satisfies Readonly<Record<ContestType, 1 | null>>;
 
 /** A contest type whose contests cover exactly one event. */

@@ -10,7 +10,7 @@ import type {
   LeagueChampionshipYearKey,
   LeagueChampionshipYearRepository,
 } from '@poolmaster/shared/db';
-import { type ChampionshipCalendarInput, ContestStatus, SeasonCompetitionStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
+import { type ChampionshipCalendarInput, ContestStatus, CupStatus, SeasonCompetitionStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
 import { neverOpeningDraft } from './never-opening-draft';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 
@@ -127,10 +127,13 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
         competitions: { some: { slots: { some: { isTestData: false } } } },
       },
     });
+    // The crowning job crowns each cup once its own slots and contests are finished (#2036).
+    const uncrownedCupCount = await this.prisma.cup.count({ where: { leagueId, status: CupStatus.OPEN, sportLeagueSeason: { championshipYear } } });
     return {
       contestCount: contests.length,
       unfinishedContestCount: contests.filter((contest) => contest.status !== ContestStatus.COMPLETED).length,
       unfinishedSeasonPhaseCount,
+      uncrownedCupCount,
     };
   }
 

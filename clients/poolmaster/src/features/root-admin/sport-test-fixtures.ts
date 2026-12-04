@@ -303,7 +303,7 @@ export function planGroupFixture(): Extract<SettingsGroup, { key: 'PLAN_CONFIG' 
       EMAIL_CONTEST_OPENED: 'FREE', EMAIL_CONTEST_ENTRY_COMPLETED: 'FREE', EMAIL_CONTEST_RESULTS: 'FREE',
       EMAIL_CONTEST_EVENT_CHANGED: 'FREE', EMAIL_CONTEST_STARTED_SUMMARY: 'PRO', EMAIL_CONTEST_ENTRY_REMINDER: 'PRO',
       EMAIL_CONTEST_STANDINGS: 'PRO', EMAIL_EVENT_COMING_UP: 'PRO', EMAIL_EVENT_READY_FOR_CONTESTS: 'PRO',
-      EMAIL_CONTEST_NOT_OPEN: 'PRO', EMAIL_YEAR_IN_REVIEW: 'PRO', EMAIL_LEAGUE_MEMBER_JOINED: 'PRO', CUP_STANDINGS: 'PRO', CUP_CROWNING: 'PRO', CHAMPIONSHIP: 'PRO',
+      EMAIL_CONTEST_NOT_OPEN: 'PRO', EMAIL_YEAR_IN_REVIEW: 'PRO', EMAIL_LEAGUE_MEMBER_JOINED: 'PRO', CUP_STANDINGS: 'PRO', CHAMPIONSHIP: 'PRO',
       TROPHY_SHELF: 'PRO', CUP_SETTINGS: 'PRO', PAST_YEARS: 'PRO', ALL_TIME_SUMMARY: 'PREMIUM', RECORD_BOOK: 'PREMIUM',
     },
   } satisfies Extract<SettingsGroup, { key: 'PLAN_CONFIG' }>['value'];
@@ -372,6 +372,7 @@ export function sportLeagueFixture(overrides: Partial<SportLeagueDto> = {}): Spo
     platformPricingProfileId: STANDARD_PLATFORM_PRICING_PROFILE_ID,
     platformScoringProfileId: null,
     platformRatingProfileId: null,
+    playerPlatformTierProfileId: null,
     noun: null,
     ...sportPlay(overrides.sport ?? 'GOLF'),
     ...sportFacts(overrides.sport ?? 'GOLF'),

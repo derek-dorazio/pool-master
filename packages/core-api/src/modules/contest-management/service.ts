@@ -28,6 +28,7 @@ import {
   CONTEST_BUDGET_SALARY_CAP_MISMATCH,
   CONTEST_DRAW_FIELD_OUT_OF_RANGE,
   CONTEST_BRACKET_SINGLE_EVENT,
+  CONTEST_CLUTCH_CARD_SINGLE_EVENT,
   CONTEST_DRAW_SINGLE_EVENT,
   CONTEST_EVENTS_LEAGUE_MISMATCH,
   CONTEST_EVENTS_LOCKED,
@@ -198,7 +199,7 @@ export interface ContestManagementServiceDeps {
   /** The Season slots a new contest's coverage is resolved from (#2014), and a league's offerings (#2020). */
   seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots' | 'findEventSlotTeams'>;
   /** Makes the cup a new contest counts toward, when its league has none yet (#841). */
-  cups: Pick<CupService, 'ensureCup'>;
+  cups: Pick<CupService, 'ensureCups'>;
   /** The league's plan caps (#947): how many sports leagues a year its contests may use. */
   planEntitlements: Pick<PlanEntitlementsService, 'forLeague'>;
   /** The league's closed championship years (#2021): no contest is created into one. */
@@ -287,6 +288,10 @@ const ONE_EVENT_REFUSALS: Readonly<Record<OneEventContestType, { message: string
     message: 'A squares contest covers one event: it is played on one of its games.',
     code: CONTEST_SQUARES_SINGLE_EVENT,
   },
+  [ContestType.CLUTCH_CARD]: {
+    message: 'A Clutch Card covers one event: its stars are the players of one playoff.',
+    code: CONTEST_CLUTCH_CARD_SINGLE_EVENT,
+  },
 };
 
 /**
@@ -308,7 +313,7 @@ export class ContestManagementService {
   private readonly sportEventTierService: SportEventTierService;
   private readonly sportEventReader: ContestCreateSportEventReader;
   private readonly seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots' | 'findEventSlotTeams'>;
-  private readonly cups: Pick<CupService, 'ensureCup'>;
+  private readonly cups: Pick<CupService, 'ensureCups'>;
   private readonly planEntitlements: Pick<PlanEntitlementsService, 'forLeague'>;
   private readonly championshipYears: Pick<LeagueChampionshipYearRepository, 'isClosed' | 'findClosedYears'>;
   private readonly logger: LifecycleLogger;
@@ -475,7 +480,8 @@ export class ContestManagementService {
       maxEntriesPerSquad: resolvedConfiguration.configuration.maxEntriesPerSquad,
       scoring,
     }, template.tiebreaker);
-    await this.cups.ensureCup({ leagueId: context.leagueId, seasonYear: championshipYear, sportLeagueId: sportEvent.sportLeagueId });
+    // The cups its Season has that count it are made with it (#2036): a contest no cup counts makes none.
+    await this.cups.ensureCups(contest.id);
 
     this.logger.info({
       contestId: contest.id,

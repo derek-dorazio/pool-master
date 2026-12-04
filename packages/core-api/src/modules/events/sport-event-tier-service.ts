@@ -44,8 +44,7 @@ import {
   FieldOrderBasis,
   fieldOrderValue,
   orderField,
-  placeInRanges,
-  placeInTiers,
+  placeByLayout,
   tierCountOf,
   TierProfileType,
   priceFieldOnBudgetCurve,
@@ -778,8 +777,8 @@ export class SportEventTierService {
   }
 }
 
-/** What an automatic tier or price records, by the value that decided the field's order (#1807). */
-const SOURCE_BY_BASIS: Record<FieldOrderBasis, ValuationSource> = {
+/** What an automatic tier or price records, by the value that decided the field's order (#1807); a player set's too (#2030). */
+export const SOURCE_BY_BASIS: Record<FieldOrderBasis, ValuationSource> = {
   [FieldOrderBasis.ODDS]: ValuationSource.AUTO_ODDS,
   [FieldOrderBasis.SEED]: ValuationSource.AUTO_SEED,
   [FieldOrderBasis.RANKING]: ValuationSource.AUTO_RANKING,
@@ -821,9 +820,7 @@ function tierPlacements(
   source: ValuationSource,
   requestedTierSize?: number,
 ): { placements: TierAssignment[]; tierSettings: SlotTierSettings; spread: TierSpread } {
-  const { tierIndexes, spread } = profile.type === TierProfileType.RANGES
-    ? { tierIndexes: placeInRanges(profile.ranges, tiers.length, ordered.map((entry) => fieldOrderValue({ ...entry, name: '' }, firstSource))), spread: 'FIXED_SIZE' as const }
-    : placeInTiers(profile, tiers.length, ordered.length, requestedTierSize);
+  const { tierIndexes, spread } = placeByLayout(profile, tiers.length, ordered.map((entry) => fieldOrderValue({ ...entry, name: '' }, firstSource)), requestedTierSize);
   return {
     placements: ordered.map((entry, index) => {
       const tierIndex = tierIndexes[index];

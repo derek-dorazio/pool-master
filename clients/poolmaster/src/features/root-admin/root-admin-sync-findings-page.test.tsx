@@ -46,6 +46,7 @@ function finding(overrides: Partial<ProviderSyncFindingDto> = {}): ProviderSyncF
     syncKind: null,
     participant: null,
     seasonSlot: null,
+    cup: null,
     waiveNote: null,
     firstSeenAt: '2026-11-20T12:00:00.000Z',
     lastSeenAt: '2026-11-23T12:00:00.000Z',
@@ -192,12 +193,28 @@ describe('RootAdminSyncFindingsPage', () => {
     expect(dialog.queryByTestId(`${DIALOG}-MAP_PARTICIPANT`)).not.toBeInTheDocument();
   });
 
-  it('shows no Sync line for a finding that is not about a failed sync', async () => {
+  it('names the cup a cup finding is about, by its year, its name and its league, and shows no Cup line otherwise', async () => {
+    const waiting = finding({
+      id: 'finding-1', kind: 'CUP_WAITING_ON_CONTEST', providerValue: null, providerValueName: null, provider: null, actions: ['RESOLVE', 'WAIVE'],
+      cup: { id: 'cup-1', leagueName: 'Office Golfers', seasonYear: 2026, nameKind: 'MAJORS', properName: null },
+    });
+    mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [waiting, WEBHOOK] } });
+    mocks.getProviderSyncFinding.mockResolvedValue({ data: { finding: waiting } });
+    renderPage();
+
+    const cupLine = within(await openFinding('finding-1')).getByTestId(`${DIALOG}-cup`);
+
+    expect(cupLine).toHaveTextContent('2026 Majors Cup');
+    expect(cupLine).toHaveTextContent('Office Golfers');
+  });
+
+  it('shows no Sync or Cup line for a finding about neither a failed sync nor a cup', async () => {
     renderPage();
 
     const dialog = within(await openFinding('finding-1'));
 
     expect(dialog.queryByTestId(`${DIALOG}-sync`)).not.toBeInTheDocument();
+    expect(dialog.queryByTestId(`${DIALOG}-cup`)).not.toBeInTheDocument();
   });
 
   it('offers no Map participant for a finding whose kind has no fix in the app', async () => {

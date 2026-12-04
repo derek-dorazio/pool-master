@@ -160,7 +160,7 @@ function yearInReviewData(squadYear: SquadYearView): Omit<YearInReviewEmailData,
   const cups = squadYear.cups
     .filter((cup) => cup.standing.contestsCounted > 0)
     .map((cup): YearInReviewPlace => ({
-      name: cupName(cup.view.cup.seasonYear, cup.view.sportLeagueName),
+      name: cupName(cup.view),
       place: formatStandingPlace(cup.standing),
       squadCount: cup.view.standings.length,
       points: formatTenthsOfPoints(cup.standing.points),
