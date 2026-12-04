@@ -13,7 +13,7 @@ export const GAME_BOX_SCORE_LINES_MAX = 200;
 
 export const GameBoxScoreStatSchema = z.object({
   stat: z.enum(SportStat).describe('The stat, as the league\'s box scores count it.'),
-  value: z.number().int().min(0).describe('The player\'s total of the stat in the Game, stored exactly as sent.'),
+  value: z.number().int().describe('The player\'s total of the stat in the Game, stored exactly as sent; below zero where the stat can be, as rushing yards are for a run that lost ground.'),
 }).describe('One stat of a player\'s line.');
 
 export const GameBoxScoreLineSchema = z.object({
