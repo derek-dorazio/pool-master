@@ -38,10 +38,23 @@ export class DomainEvents {
     return this.forWrite(await this.jobsOf(event));
   }
 
-  /** The jobs that follow several events one write describes, in order, with one wake once it has committed. */
+  /**
+   * The jobs that follow several events one write describes, in order, with one wake once it has
+   * committed. A job whose dedupe key an earlier one holds is left out (#1969): the queue would
+   * keep only the first, so a draw submitting every entry sends one rebuild, not one per entry.
+   */
   async collectAll(events: readonly DomainEvent[]): Promise<JobsForWrite> {
     const jobs: BackgroundJobRequest[] = [];
-    for (const event of events) jobs.push(...await this.jobsOf(event));
+    const keys = new Set<string>();
+    for (const event of events) {
+      for (const job of await this.jobsOf(event)) {
+        if (job.dedupeKey) {
+          if (keys.has(job.dedupeKey)) continue;
+          keys.add(job.dedupeKey);
+        }
+        jobs.push(job);
+      }
+    }
     return this.forWrite(jobs);
   }
 

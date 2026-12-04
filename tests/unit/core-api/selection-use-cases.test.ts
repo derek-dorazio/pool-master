@@ -15,6 +15,7 @@ import type { ContestEntryPickWithParticipant } from '@poolmaster/shared/db';
 import { SelectionService } from '../../../packages/core-api/src/modules/selections/service';
 import type { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import type { ContestEntryPickService, EntryEventSettleInput, EntryPickChangeInput } from '../../../packages/core-api/src/modules/contest-entry-picks';
+import { testDomainEvents } from '../../support/domain-events';
 import { toSelectionPickResponse, toSelectionStateResponse } from '../../../packages/core-api/src/mappers/selections.mapper';
 import {
   fakeContestConfigurationRepo,
@@ -286,6 +287,7 @@ function buildWorld(options: WorldOptions = {}) {
     tiers: {
       getEffectiveTiersAndValuations: async () => ({ tiers: tierGroups, valuations }),
     } as unknown as SportEventTierService,
+    domainEvents: testDomainEvents(),
   };
   const service = new SelectionService(deps);
 
