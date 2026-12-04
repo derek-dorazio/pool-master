@@ -4,7 +4,7 @@ import { mappedSeasonTypes } from './provider-places';
 /**
  * The feed scope a sync of an event hands the BALLDONTLIE adapter (#2182): the league's code, its
  * Season's provider id, the places of the event's slots and the season types the league's slot
- * mappings name (#2442), and the span of its date-window slots (#2155). A whole Season's slate has no places; a tournament or Grand Prix weekend is
+ * mappings name (#2442), the span of its date-window slots (#2155), and its calendar-week slots' weeks (26.4d). A whole Season's slate has no places; a tournament or Grand Prix weekend is
  * read by its own id under its league, with no Season.
  */
 export function feedScope(
@@ -13,6 +13,7 @@ export function feedScope(
   places: readonly ProviderPlace[] = [],
   eventGrouping: EventGrouping = EventGrouping.ONE_EVENT,
   dateWindow: ProviderEventScope['dateWindow'] = null,
+  weeks: ProviderEventScope['weeks'] = [],
 ): ProviderEventScope {
   return {
     providerLeagueCode,
@@ -21,5 +22,6 @@ export function feedScope(
     seasonTypes: mappedSeasonTypes(providerLeagueCode),
     eventGrouping,
     dateWindow,
+    weeks,
   };
 }

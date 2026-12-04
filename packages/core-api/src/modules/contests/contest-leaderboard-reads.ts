@@ -8,8 +8,9 @@ import type {
   ContestEntryPickRepository,
   ContestEntryRepository,
   ContestEntryWithSquad,
+  GamePlayerScoreRepository,
 } from '@poolmaster/shared/db';
-import { ContestEntryStatus, contestEntrySlotStatus, contestEntrySlotTiebreaker, contestRoundCoverage, entryOnlySlotOf, tiebreakerActual, winningScoreToPar, type Contest, type ContestRoundCoverage, type ContestScoringSettings, type ContestTiebreaker, type ScoreDirection } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, PLAYER_PICK_CONTEST_TYPES, ScoringDefinition, contestEntrySlotStatus, contestEntrySlotTiebreaker, contestRoundCoverage, entryOnlySlotOf, tiebreakerActual, winningScoreToPar, type Contest, type ContestRoundCoverage, type ContestScoringSettings, type ContestTiebreaker, type ScoreDirection } from '@poolmaster/shared/domain';
 import type {
   SportEventParticipantService,
   SportEventParticipantView,
@@ -26,18 +27,28 @@ import { scoringFamilyForEvent, type FieldScoringEvent } from '../scoring-famili
 import type { ContestEntryStandingRow } from '../../mappers/contests.mapper';
 
 export interface ContestLeaderboardReadDeps {
-  eventParticipants: Pick<SportEventParticipantService, 'listEventParticipants'>;
+  eventParticipants: Pick<SportEventParticipantService, 'listEventParticipants' | 'listEventPlayers'>;
+  /** The players' stored Game scores summed, which a composite total ranks by (#2030). */
+  compositeTotals: Pick<GamePlayerScoreRepository, 'findCompositeTotals'>;
   configurations: ContestConfigurationRepository;
   entries: ContestEntryRepository;
   picks: ContestEntryPickRepository;
 }
 
-/** The event's field, in seed order, as the event publishes it. */
+/**
+ * The rows a contest's picks are made from in one event: the event's field, in seed order, as the
+ * event publishes it; or, for a contest picking players, the event's player rows (#2030), which
+ * the field leaves out, valued in the player set of the first covered slot of the event holding one.
+ */
 export async function loadEventField(
   deps: Pick<ContestLeaderboardReadDeps, 'eventParticipants'>,
+  contest: Pick<Contest, 'contestType' | 'coveredSlots'>,
   sportEventId: string,
 ): Promise<SportEventParticipantView[]> {
-  return deps.eventParticipants.listEventParticipants(sportEventId);
+  return PLAYER_PICK_CONTEST_TYPES.includes(contest.contestType)
+    // Valued in the player set the contest picks from, so its lineup size counts that set's tiers.
+    ? deps.eventParticipants.listEventPlayers(sportEventId, contest.coveredSlots.filter((slot) => slot.sportEventId === sportEventId).map((slot) => slot.seasonSlotId))
+    : deps.eventParticipants.listEventParticipants(sportEventId);
 }
 
 /**
@@ -55,6 +66,36 @@ export function toParticipantScores(
 }
 
 /**
+ * Each row's score in one contest (#606, #2030): a composite total is the player's stored Game
+ * scores under the contest's profile, summed over the Games it covers (one read, however many
+ * players), and a player no covered Game has scored yet is unscored; any other definition is the
+ * event's scoring family's (`toParticipantScores`). The live leaderboard and settlement both score
+ * here, so they cannot drift apart.
+ */
+export async function scoreContestField(
+  deps: Pick<ContestLeaderboardReadDeps, 'compositeTotals'>,
+  input: { contestId: string; sportEventId: string; field: readonly SportEventParticipantView[]; event: FieldScoringEvent; scoring: ContestScoringSettings; coverage: ContestRoundCoverage },
+): Promise<ParticipantScore[]> {
+  const { contestId, sportEventId, field, event, scoring, coverage } = input;
+  if (scoring.scoringDefinition !== ScoringDefinition.COMPOSITE_TOTAL) return toParticipantScores(field, event, scoring, coverage);
+  const totals = new Map((await deps.compositeTotals.findCompositeTotals({
+    contestId,
+    sportEventId,
+    participantIds: field.map((row) => row.participant.id),
+  })).map((total) => [total.participantId, total]));
+  return field.map((row) => {
+    const total = totals.get(row.participant.id);
+    return {
+      sportEventParticipantId: row.entry.id,
+      name: row.participant.name,
+      score: total?.total ?? null,
+      detail: { scoringDefinition: ScoringDefinition.COMPOSITE_TOTAL, gameCount: total?.gameCount ?? 0 },
+      asOf: total?.asOf ?? null,
+    };
+  });
+}
+
+/**
  * One event's ranked standings for one contest (#1435): its submitted entries scored by their
  * picks against the field. A field contest covers one event (#2014), so no entry misses one.
  * The live leaderboard and settlement both rank an event here and nowhere else, so the last board
@@ -62,18 +103,15 @@ export function toParticipantScores(
  */
 export function rankContestEvent(input: {
   field: readonly SportEventParticipantView[];
-  event: FieldScoringEvent;
-  scoring: ContestScoringSettings;
-  /** The rounds the contest covers (#2014): only their results score. */
-  coverage: ContestRoundCoverage;
+  /** Each row's score in the contest, from `scoreContestField`. */
+  scores: ParticipantScore[];
   countingRule: ContestCountingRule;
   direction: ScoreDirection;
   submitted: readonly ContestLeaderboardEntryInput[];
   /** The contest's tiebreaker (#368): entries tied on score are ordered by the closest guess. */
   tiebreaker: ContestTiebreaker | null;
 }): { rows: ContestEntryStandingRow[]; scores: ParticipantScore[]; tiebreakerActual: number | null } {
-  const { field, event, scoring, coverage, countingRule, direction, submitted, tiebreaker } = input;
-  const scores = toParticipantScores(field, event, scoring, coverage);
+  const { field, scores, countingRule, direction, submitted, tiebreaker } = input;
   const scoreById = new Map(scores.map((score) => [score.sportEventParticipantId, score]));
   // A field contest reads no Game, so a game's total points is not among its facts.
   const actual = tiebreakerActual(tiebreaker, { winningScoreToPar: winningScoreToPar(field.map((row) => row.standing)), tiebreakerGameTotalPoints: null });

@@ -1,11 +1,12 @@
 import { expect } from '@jest/globals';
-import { Sport } from '../../../../packages/shared/domain';
+import { EventGrouping, ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { dateSpanQuery, START_END_DATE_REQUEST } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/provider-slot-places';
 import { createFakeBalldontlie, pagedRoute, type FakeBalldontlie, type FakeRoute } from '../../../support/balldontlie-fake-api';
 import { nbaGames } from '../../../support/balldontlie-nba-routes';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
 import { BALLDONTLIE_TEST_LEAGUES } from '../../../support/balldontlie-provider-rows';
+import { feedScope } from '../../../support/balldontlie-feed-scope';
 
 // The adapter's read of a week's regular-season games (#2142, slice 26.4), for the first-game
 // read: against a fake BALLDONTLIE that checks every request and reply against the vendor's
@@ -109,5 +110,44 @@ describe('BalldontlieAdapter.getRegularSeasonGames', () => {
 
     expect(games).toEqual([{ providerGameId: '1', startsAt: new Date('2025-10-24T00:00:00.000Z'), completed: false, teams: [String(teamIdOf(template, 'home_team')), String(teamIdOf(template, 'visitor_team'))] }]);
     expect(requestLines(harness.api)).toEqual(['/ncaab/v1/games?start_date=2025-10-20&end_date=2025-10-27&per_page=100']);
+  });
+});
+
+describe('BalldontlieAdapter: a rating window\'s week event (26.4d)', () => {
+  let restore: (() => void) | undefined;
+  afterEach(() => restore?.());
+  const weekScope = (league: string) => feedScope(league, '2025', [], EventGrouping.EVENT_PER_SLOT, null, [{ seasonSlotId: 'week-1', week: { ...WEEK, weekNumber: 1 } }]);
+
+  it('reads an NBA week event as its week\'s regular-season games, each a one-game match with no place and its teams as the field, and scores those games, one read of the week each', async () => {
+    const [template] = nbaGames;
+    const row = (id: number, datetime: string, postseason = false) => ({ ...template, id, season: 2025, postseason, datetime, date: datetime.slice(0, 10), status_state: 'final' });
+    const harness = setup('nba', { '/nba/v1/games': pagedRoute([row(1, '2025-10-21T23:30:00Z'), row(5, '2025-10-22T23:00:00Z', true)]) });
+    restore = harness.restore;
+    const [home, away] = [String(teamIdOf(template, 'home_team')), String(teamIdOf(template, 'visitor_team'))];
+
+    const detail = await harness.adapter.getEventDetails('2025', weekScope('nba'));
+    const scores = await harness.adapter.getLiveScores('2025', weekScope('nba'));
+
+    expect(detail?.games).toEqual([{ games: [{ providerGameId: '1', gameNumber: 1 }], homeTeamExternalId: home, awayTeamExternalId: away, scheduledAt: new Date('2025-10-21T23:30:00Z') }]);
+    expect(detail?.participants.map((team) => team.externalId)).toEqual([home, away]);
+    expect(detail).toMatchObject({ externalId: '2025', providerSlots: [], startDate: new Date('2025-10-21T23:30:00Z') });
+    expect(scores).toMatchObject({ category: 'GAME', games: [{ providerGameId: '1', gameNumber: 1, homeTeamExternalId: home, awayTeamExternalId: away, state: ProviderGameState.FINAL }] });
+    expect(requestLines(harness.api)).toEqual(Array.from({ length: 2 }, () => '/nba/v1/games?seasons[]=2025&season_type=regular&start_date=2025-10-20&end_date=2025-10-27&per_page=100'));
+  });
+
+  it('reads an NCAA basketball week event from its games list, and reads nothing into a week with no game', async () => {
+    const [template] = (readBalldontlieFixture('ncaab', 'games-conference-tournament-2026.json') as { data: Array<Record<string, unknown>> }).data;
+    const harness = setup('ncaab', { '/ncaab/v1/games': pagedRoute([{ ...template, id: 7, season: 2025, date: '2025-10-24T00:00:00.000Z', status_state: 'final' }]) });
+    restore = harness.restore;
+
+    const detail = await harness.adapter.getEventDetails('2025', weekScope('ncaab'));
+    const scores = await harness.adapter.getLiveScores('2025', weekScope('ncaab'));
+
+    expect(detail?.games?.map((each) => each.games)).toEqual([[{ providerGameId: '7', gameNumber: 1 }]]);
+    expect(scores).toMatchObject({ category: 'GAME', games: [{ providerGameId: '7', state: ProviderGameState.FINAL }] });
+
+    const empty = setup('ncaab', { '/ncaab/v1/games': pagedRoute([]) });
+    restore = () => { empty.restore(); harness.restore(); };
+    await expect(empty.adapter.getEventDetails('2025', weekScope('ncaab'))).resolves.toBeNull();
   });
 });

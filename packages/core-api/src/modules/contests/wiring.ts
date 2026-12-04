@@ -3,6 +3,7 @@
  * wiring build them one way, from ports.
  */
 import type { PrismaClient } from '@prisma/client';
+import { PrismaGamePlayerScoreRepository } from '../../adapters/prisma-game-player-score-repository';
 import type { FastifyBaseLogger } from 'fastify';
 import {
   PrismaBackgroundJobRepository,
@@ -52,6 +53,7 @@ function createContestLeaderboardReadDeps(
 } {
   return {
     eventParticipants: createEventFieldReader(prisma),
+    compositeTotals: new PrismaGamePlayerScoreRepository(prisma),
     configurations: new PrismaContestConfigurationRepository(prisma),
     entries: new PrismaContestEntryRepository(prisma),
     picks: new PrismaContestEntryPickRepository(prisma),

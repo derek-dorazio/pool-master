@@ -145,6 +145,12 @@ interface LeagueReader {
    */
   seasonReads?(eventId: string, season: number, seasonTypes: readonly ProviderSeasonType[], dateWindow: ProviderEventScope['dateWindow']): LeagueEventReads;
   /**
+   * The reads of a rating window's week event (#2030, 26.4d) by its calendar weeks, by the vendor's
+   * season: the weeks' regular-season games and their scores; absent for a league whose regular
+   * season is not read.
+   */
+  weekReads?(eventId: string, season: number, weeks: readonly ProviderDateSpan[]): LeagueEventReads;
+  /**
    * The reads of an event by its Season slots' places (#2182), by the vendor's season; absent for
    * a league whose events are not read by their slots.
    */
@@ -186,6 +192,22 @@ interface SeasonSlateSource {
   teams(): Promise<ProviderParticipant[]>;
   playoffSeeds?(season: number): Promise<ProviderPlayoffSeed[]>;
   regularSeasonGames?(season: number, span: ProviderDateSpan): Promise<ProviderRegularSeasonGame[]>;
+  /** A rating window's week event and its scores (26.4d); absent, with `regularSeasonGames`, for a league whose regular season is not read. */
+  weekDetails?(providerSeasonId: string, season: number, weeks: readonly ProviderDateSpan[]): Promise<SportEventDetail | null>;
+  weekScores?(season: number, weeks: readonly ProviderDateSpan[]): Promise<LiveScoreResult>;
+}
+
+/** A season-slate league's week reads (26.4d), where its source reads a week's games and their scores. */
+function weekReadsOf(reader: SeasonSlateSource): Pick<LeagueReader, 'weekReads'> {
+  if (reader.weekDetails === undefined || reader.weekScores === undefined) return {};
+  const weekDetails = reader.weekDetails.bind(reader);
+  const weekScores = reader.weekScores.bind(reader);
+  return {
+    weekReads: (eventId, season, weeks) => ({
+      details: () => weekDetails(eventId, season, weeks),
+      liveScores: () => weekScores(season, weeks),
+    }),
+  };
 }
 
 /** A league whose events are each one whole Season's slate: read by the Season, never by an id. */
@@ -195,6 +217,7 @@ function seasonSlateReader(reader: SeasonSlateSource): LeagueReader {
     participants: () => reader.teams(),
     ...(reader.playoffSeeds !== undefined && { playoffSeeds: reader.playoffSeeds.bind(reader) }),
     ...(reader.regularSeasonGames !== undefined && { regularSeasonGames: reader.regularSeasonGames.bind(reader) }),
+    ...weekReadsOf(reader),
     seasonReads: (eventId, season, seasonTypes, dateWindow) => ({
       details: () => reader.eventDetails(eventId, season, seasonTypes, dateWindow),
       liveScores: () => reader.liveScores(season, seasonTypes, dateWindow),
@@ -523,7 +546,8 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
 
   /**
    * The reads of an event, only from the enabled league its scope names (10h.3b, #2182): by its
-   * Season slots' places where the league reads its events so; by its Season where the league reads
+   * calendar weeks for a rating window's week event (26.4d); by its Season slots' places where the
+   * league reads its events so; by its Season where the league reads
    * a whole Season as one event (10h.2d); otherwise by the vendor's own id for it. Null for an
    * event with no scope, or one naming no enabled league: nothing reads an event by the shape of
    * its id.
@@ -532,6 +556,10 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
     const league = scope === null ? undefined : this.leagues.find((each) => each.code === scope.providerLeagueCode);
     if (scope === null || league === undefined) return null;
     const { providerSeasonId } = scope;
+    // A rating window's week event (26.4d) plays calendar-week slots alone, which no place names.
+    if (providerSeasonId !== null && scope.weeks.length > 0 && scope.slotPlaces.length === 0 && league.reader.weekReads !== undefined) {
+      return league.reader.weekReads(eventId, seasonOfId(providerSeasonId), scope.weeks.map(({ week }) => week));
+    }
     if (providerSeasonId !== null && scope.slotPlaces.length > 0 && league.reader.slotReads !== undefined) {
       return league.reader.slotReads(eventId, seasonOfId(providerSeasonId), scope.slotPlaces.map((slot) => slot.place), scope.seasonTypes);
     }

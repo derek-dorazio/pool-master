@@ -59,6 +59,7 @@ are covered by the `sports/` row, not one row each.
 | Budget prices on the curve | `budget-pricing.ts` | `priceFieldOnBudgetCurve` |
 | A tiered contest's roster size | `tiered-roster.ts` | `getTieredRosterSize` |
 | Which contest types pick players | `player-picks.ts` | `PLAYER_PICK_CONTEST_TYPES` |
+| Which contest types pick by tier (`picksPerTier`) | `contest-rules.ts` | `picksByTier`, `isPicksByTierRules` |
 | A player's rating | `player-rating.ts` | `playerRating` |
 | The Seasons a rating window reaches (current and previous) | `player-rating.ts` | `ratingWindowSeasonIds` |
 | Contest rules per contest type, and their limits | `contest-rules.ts` | `ContestRulesSchema`, `survivorLivesOf` |

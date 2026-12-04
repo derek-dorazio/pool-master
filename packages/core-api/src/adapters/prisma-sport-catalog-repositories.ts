@@ -10,11 +10,11 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import type { Prisma, PrismaClient } from '@prisma/client';
+import { PrismaSlotProviderMatchType, type Prisma, type PrismaClient } from '@prisma/client';
 import { readSeatSeeds, seededBySeat } from './seat-seeds';
 import { PLAY_IN_LINK_SELECT, toPlayInLink } from './prisma-bracket-seat-repository';
 import { FIELD_ROWS } from './field-rows';
-import { dateWindowOfMappings, FEED_SCOPE_MATCH_TYPES, placeOfMappingRow, seasonTypesOfMappings, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
+import { calendarWeekOf, dateWindowOfMappings, FEED_SCOPE_MATCH_TYPES, placeOfMappingRow, seasonTypesOfMappings, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import type {
   PriceAssignment,
   SportEventCreate,
@@ -378,8 +378,19 @@ export class PrismaSportEventRepository implements SportEventRepository {
       where: { id: sportEventId, sportLeagueSeason: { sportLeague: { selectedProviderMapping: { is: { providerLeague: { provider: { code } } } } } } },
       select: {
         // An event never crosses competitions (#2154), so any of its slots names its competition.
-        slots: { take: 1, select: { seasonSlot: { select: { seasonCompetition: { select: { competition: { select: { eventGrouping: true } } } } } } } },
+        // Each slot with what dates it as a calendar week (26.4d): its competition's first game, its
+        // league's time zone and its definition's week and calendar-week mappings.
+        slots: {
+          select: { seasonSlot: { select: {
+            id: true,
+            seasonCompetition: { select: { firstGameAt: true, competition: { select: { eventGrouping: true, sportLeague: { select: { timeZone: true } } } } } },
+            definition: { select: { weekNumber: true, providerMappings: { where: { matchType: PrismaSlotProviderMatchType.CALENDAR_WEEK }, select: { matchType: true, sportLeagueProviderMappingId: true } } } },
+          } } },
+          // Only for stable output: nothing reads these slots by position.
+          orderBy: { sportLeagueSeasonCompetitionSlotId: 'asc' },
+        },
         sportLeagueSeason: { select: { sportLeague: { select: { selectedProviderMapping: { select: {
+          id: true,
           providerLeague: { select: { code: true } },
           seasonMappings: { where: { season: { sportEvents: { some: { id: sportEventId } } } }, select: { providerSeasonId: true } },
           slotMappings: {
@@ -412,6 +423,11 @@ export class PrismaSportEventRepository implements SportEventRepository {
       }),
       seasonTypes: seasonTypesOfMappings(league.slotMappings),
       dateWindow: dateWindowOfMappings(league.slotMappings),
+      // Only a week the selected mapping itself matches by calendar week.
+      weeks: (event?.slots ?? []).flatMap(({ seasonSlot }) => {
+        const week = calendarWeekOf({ ...seasonSlot, definition: { ...seasonSlot.definition, providerMappings: seasonSlot.definition.providerMappings.filter((mapping) => mapping.sportLeagueProviderMappingId === league.id) } });
+        return week === null ? [] : [{ seasonSlotId: seasonSlot.id, week }];
+      }),
     };
   }
 
@@ -1235,6 +1251,21 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
       readSeatSeeds(this.prisma, [event.sportEventId]),
     ]);
     return inSeatSeedOrder(rows, seatSeeds).map((row) => toFieldRow(row, event.sportLeagueId, fieldResults, seasonSlotId));
+  }
+
+  async findPlayerFieldForEvent(event: FieldReadEvent, coveredSeasonSlotIds: readonly string[]): Promise<SportEventParticipantView[]> {
+    const rows = await this.prisma.sportEventParticipant.findMany({
+      where: { sportEventId: event.sportEventId, teamSportEventParticipantId: { not: null } },
+      include: fieldRowInclude([]),
+    });
+    // The set the contest picks from: the first covered slot any player row is valued in. A player
+    // row is valued only in player sets, so any valuation of it is one.
+    const valuedSlotIds = new Set(rows.flatMap((row) => row.valuations.map((valuation) => valuation.sportEventSlotId)));
+    const eventSlots = rows.at(0)?.sportEvent.slots ?? [];
+    const setSeasonSlotId = coveredSeasonSlotIds.find((seasonSlotId) => eventSlots.some((slot) => slot.seasonSlot.id === seasonSlotId && valuedSlotIds.has(slot.id)));
+    return rows.map((row) => (setSeasonSlotId === undefined
+      ? { ...toFieldRow(row, event.sportLeagueId, new Map()), valuation: null }
+      : toFieldRow(row, event.sportLeagueId, new Map(), setSeasonSlotId)));
   }
 
   async findFieldsForEvents(events: readonly FieldReadEvent[]): Promise<SportEventParticipantView[]> {

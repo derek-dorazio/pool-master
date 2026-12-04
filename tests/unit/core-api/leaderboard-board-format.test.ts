@@ -67,6 +67,8 @@ const SHAPE_HASH_BY_FORMAT: Readonly<Record<number, string>> = {
   27: '26f90a73d786de087a2455ac8616d4d18b14b2eb8201afa592957312730b22c3',
   // #2022 (20b part 3b): each board row, and each pick'em week, says whether its place is shared (tied).
   28: 'b91066d3c551c0de6f86ead2795c687936053d0010a32aef2e3bdeeed9802b6c',
+  // #2030 (26.2b): a roster pick carries a composite total's points and Games counted.
+  29: '884a2a2f486a80d3f6fd46752112ff6dd54dcae934854f6f9dca9e7d05c37630',
 };
 
 const LEADERBOARD_RESPONSES = ['ContestLeaderboardResponse', 'BracketLeaderboardResponse', 'PickEmLeaderboardResponse', 'SurvivorLeaderboardResponse'];

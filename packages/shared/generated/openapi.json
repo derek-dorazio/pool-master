@@ -11635,6 +11635,28 @@
                   "settings"
                 ],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "scoringDefinition": {
+                    "type": "string",
+                    "enum": [
+                      "COMPOSITE_TOTAL"
+                    ]
+                  },
+                  "settings": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": false,
+                    "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
+                  }
+                },
+                "required": [
+                  "scoringDefinition",
+                  "settings"
+                ],
+                "additionalProperties": false
               }
             ]
           },
@@ -33019,6 +33041,28 @@
                       "scoringDefinition": {
                         "type": "string",
                         "enum": [
+                          "COMPOSITE_TOTAL"
+                        ]
+                      },
+                      "settings": {
+                        "type": "object",
+                        "properties": {},
+                        "additionalProperties": false,
+                        "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
+                      }
+                    },
+                    "required": [
+                      "scoringDefinition",
+                      "settings"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "scoringDefinition": {
+                        "type": "string",
+                        "enum": [
                           "CORRECT_PICK"
                         ]
                       },
@@ -33231,6 +33275,28 @@
                         ],
                         "additionalProperties": false,
                         "description": "Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus."
+                      }
+                    },
+                    "required": [
+                      "scoringDefinition",
+                      "settings"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "scoringDefinition": {
+                        "type": "string",
+                        "enum": [
+                          "COMPOSITE_TOTAL"
+                        ]
+                      },
+                      "settings": {
+                        "type": "object",
+                        "properties": {},
+                        "additionalProperties": false,
+                        "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
                       }
                     },
                     "required": [
@@ -33471,6 +33537,28 @@
                       "scoringDefinition": {
                         "type": "string",
                         "enum": [
+                          "COMPOSITE_TOTAL"
+                        ]
+                      },
+                      "settings": {
+                        "type": "object",
+                        "properties": {},
+                        "additionalProperties": false,
+                        "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
+                      }
+                    },
+                    "required": [
+                      "scoringDefinition",
+                      "settings"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "scoringDefinition": {
+                        "type": "string",
+                        "enum": [
                           "CORRECT_PICK"
                         ]
                       },
@@ -33697,6 +33785,28 @@
                       "scoringDefinition": {
                         "type": "string",
                         "enum": [
+                          "COMPOSITE_TOTAL"
+                        ]
+                      },
+                      "settings": {
+                        "type": "object",
+                        "properties": {},
+                        "additionalProperties": false,
+                        "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
+                      }
+                    },
+                    "required": [
+                      "scoringDefinition",
+                      "settings"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "scoringDefinition": {
+                        "type": "string",
+                        "enum": [
                           "CORRECT_PICK"
                         ]
                       },
@@ -33742,7 +33852,7 @@
               "countedScores"
             ],
             "additionalProperties": false,
-            "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
+            "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores their box-score stats in every covered game."
           },
           {
             "type": "object",
@@ -33905,6 +34015,28 @@
                         ],
                         "additionalProperties": false,
                         "description": "Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus."
+                      }
+                    },
+                    "required": [
+                      "scoringDefinition",
+                      "settings"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "scoringDefinition": {
+                        "type": "string",
+                        "enum": [
+                          "COMPOSITE_TOTAL"
+                        ]
+                      },
+                      "settings": {
+                        "type": "object",
+                        "properties": {},
+                        "additionalProperties": false,
+                        "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
                       }
                     },
                     "required": [
@@ -34124,6 +34256,28 @@
                         ],
                         "additionalProperties": false,
                         "description": "Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus."
+                      }
+                    },
+                    "required": [
+                      "scoringDefinition",
+                      "settings"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "scoringDefinition": {
+                        "type": "string",
+                        "enum": [
+                          "COMPOSITE_TOTAL"
+                        ]
+                      },
+                      "settings": {
+                        "type": "object",
+                        "properties": {},
+                        "additionalProperties": false,
+                        "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
                       }
                     },
                     "required": [
@@ -34361,6 +34515,28 @@
                       "scoringDefinition": {
                         "type": "string",
                         "enum": [
+                          "COMPOSITE_TOTAL"
+                        ]
+                      },
+                      "settings": {
+                        "type": "object",
+                        "properties": {},
+                        "additionalProperties": false,
+                        "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
+                      }
+                    },
+                    "required": [
+                      "scoringDefinition",
+                      "settings"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "scoringDefinition": {
+                        "type": "string",
+                        "enum": [
                           "CORRECT_PICK"
                         ]
                       },
@@ -34559,6 +34735,28 @@
                         ],
                         "additionalProperties": false,
                         "description": "Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus."
+                      }
+                    },
+                    "required": [
+                      "scoringDefinition",
+                      "settings"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "scoringDefinition": {
+                        "type": "string",
+                        "enum": [
+                          "COMPOSITE_TOTAL"
+                        ]
+                      },
+                      "settings": {
+                        "type": "object",
+                        "properties": {},
+                        "additionalProperties": false,
+                        "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
                       }
                     },
                     "required": [
@@ -34900,6 +35098,28 @@
                         ],
                         "additionalProperties": false,
                         "description": "Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus."
+                      }
+                    },
+                    "required": [
+                      "scoringDefinition",
+                      "settings"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "scoringDefinition": {
+                        "type": "string",
+                        "enum": [
+                          "COMPOSITE_TOTAL"
+                        ]
+                      },
+                      "settings": {
+                        "type": "object",
+                        "properties": {},
+                        "additionalProperties": false,
+                        "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
                       }
                     },
                     "required": [
@@ -35271,6 +35491,28 @@
                               ],
                               "additionalProperties": false,
                               "description": "Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus."
+                            }
+                          },
+                          "required": [
+                            "scoringDefinition",
+                            "settings"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "scoringDefinition": {
+                              "type": "string",
+                              "enum": [
+                                "COMPOSITE_TOTAL"
+                              ]
+                            },
+                            "settings": {
+                              "type": "object",
+                              "properties": {},
+                              "additionalProperties": false,
+                              "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
                             }
                           },
                           "required": [
@@ -35948,7 +36190,7 @@
                   "contestId"
                 ],
                 "additionalProperties": false,
-                "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
+                "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores their box-score stats in every covered game."
               },
               {
                 "type": "object",
@@ -36299,6 +36541,28 @@
                         ],
                         "additionalProperties": false,
                         "description": "Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus."
+                      }
+                    },
+                    "required": [
+                      "scoringDefinition",
+                      "settings"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "scoringDefinition": {
+                        "type": "string",
+                        "enum": [
+                          "COMPOSITE_TOTAL"
+                        ]
+                      },
+                      "settings": {
+                        "type": "object",
+                        "properties": {},
+                        "additionalProperties": false,
+                        "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
                       }
                     },
                     "required": [
@@ -37061,7 +37325,7 @@
                   "countedScores"
                 ],
                 "additionalProperties": false,
-                "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
+                "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores their box-score stats in every covered game."
               },
               {
                 "type": "object",
@@ -37372,6 +37636,28 @@
                         ],
                         "additionalProperties": false,
                         "description": "Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus."
+                      }
+                    },
+                    "required": [
+                      "scoringDefinition",
+                      "settings"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "scoringDefinition": {
+                        "type": "string",
+                        "enum": [
+                          "COMPOSITE_TOTAL"
+                        ]
+                      },
+                      "settings": {
+                        "type": "object",
+                        "properties": {},
+                        "additionalProperties": false,
+                        "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
                       }
                     },
                     "required": [
@@ -38025,7 +38311,7 @@
                       "contestId"
                     ],
                     "additionalProperties": false,
-                    "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
+                    "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores their box-score stats in every covered game."
                   },
                   {
                     "type": "object",
@@ -38376,6 +38662,28 @@
                             ],
                             "additionalProperties": false,
                             "description": "Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "COMPOSITE_TOTAL"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": false,
+                            "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
                           }
                         },
                         "required": [
@@ -39081,7 +39389,7 @@
                         "countedScores"
                       ],
                       "additionalProperties": false,
-                      "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
+                      "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores their box-score stats in every covered game."
                     },
                     {
                       "type": "object",
@@ -39392,6 +39700,28 @@
                               ],
                               "additionalProperties": false,
                               "description": "Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus."
+                            }
+                          },
+                          "required": [
+                            "scoringDefinition",
+                            "settings"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "scoringDefinition": {
+                              "type": "string",
+                              "enum": [
+                                "COMPOSITE_TOTAL"
+                              ]
+                            },
+                            "settings": {
+                              "type": "object",
+                              "properties": {},
+                              "additionalProperties": false,
+                              "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
                             }
                           },
                           "required": [
@@ -39918,6 +40248,28 @@
                           "scoringDefinition": {
                             "type": "string",
                             "enum": [
+                              "COMPOSITE_TOTAL"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": false,
+                            "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
                               "CORRECT_PICK"
                             ]
                           },
@@ -40130,6 +40482,28 @@
                             ],
                             "additionalProperties": false,
                             "description": "Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "COMPOSITE_TOTAL"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": false,
+                            "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
                           }
                         },
                         "required": [
@@ -40370,6 +40744,28 @@
                           "scoringDefinition": {
                             "type": "string",
                             "enum": [
+                              "COMPOSITE_TOTAL"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": false,
+                            "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
                               "CORRECT_PICK"
                             ]
                           },
@@ -40596,6 +40992,28 @@
                           "scoringDefinition": {
                             "type": "string",
                             "enum": [
+                              "COMPOSITE_TOTAL"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": false,
+                            "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
                               "CORRECT_PICK"
                             ]
                           },
@@ -40641,7 +41059,7 @@
                   "countedScores"
                 ],
                 "additionalProperties": false,
-                "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
+                "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores their box-score stats in every covered game."
               },
               {
                 "type": "object",
@@ -40804,6 +41222,28 @@
                             ],
                             "additionalProperties": false,
                             "description": "Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "COMPOSITE_TOTAL"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": false,
+                            "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
                           }
                         },
                         "required": [
@@ -41023,6 +41463,28 @@
                             ],
                             "additionalProperties": false,
                             "description": "Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "COMPOSITE_TOTAL"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": false,
+                            "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
                           }
                         },
                         "required": [
@@ -41260,6 +41722,28 @@
                           "scoringDefinition": {
                             "type": "string",
                             "enum": [
+                              "COMPOSITE_TOTAL"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": false,
+                            "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
                               "CORRECT_PICK"
                             ]
                           },
@@ -41458,6 +41942,28 @@
                             ],
                             "additionalProperties": false,
                             "description": "Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "COMPOSITE_TOTAL"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": false,
+                            "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
                           }
                         },
                         "required": [
@@ -41869,7 +42375,7 @@
                       "countedScores"
                     ],
                     "additionalProperties": false,
-                    "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
+                    "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores their box-score stats in every covered game."
                   },
                   {
                     "type": "object",
@@ -42180,6 +42686,28 @@
                             ],
                             "additionalProperties": false,
                             "description": "Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "COMPOSITE_TOTAL"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": false,
+                            "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
                           }
                         },
                         "required": [
@@ -42713,6 +43241,28 @@
                           "scoringDefinition": {
                             "type": "string",
                             "enum": [
+                              "COMPOSITE_TOTAL"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": false,
+                            "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
                               "CORRECT_PICK"
                             ]
                           },
@@ -42925,6 +43475,28 @@
                             ],
                             "additionalProperties": false,
                             "description": "Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "COMPOSITE_TOTAL"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": false,
+                            "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
                           }
                         },
                         "required": [
@@ -43165,6 +43737,28 @@
                           "scoringDefinition": {
                             "type": "string",
                             "enum": [
+                              "COMPOSITE_TOTAL"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": false,
+                            "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
                               "CORRECT_PICK"
                             ]
                           },
@@ -43391,6 +43985,28 @@
                           "scoringDefinition": {
                             "type": "string",
                             "enum": [
+                              "COMPOSITE_TOTAL"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": false,
+                            "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
                               "CORRECT_PICK"
                             ]
                           },
@@ -43436,7 +44052,7 @@
                   "countedScores"
                 ],
                 "additionalProperties": false,
-                "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
+                "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores their box-score stats in every covered game."
               },
               {
                 "type": "object",
@@ -43599,6 +44215,28 @@
                             ],
                             "additionalProperties": false,
                             "description": "Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "COMPOSITE_TOTAL"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": false,
+                            "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
                           }
                         },
                         "required": [
@@ -43818,6 +44456,28 @@
                             ],
                             "additionalProperties": false,
                             "description": "Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "COMPOSITE_TOTAL"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": false,
+                            "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
                           }
                         },
                         "required": [
@@ -44055,6 +44715,28 @@
                           "scoringDefinition": {
                             "type": "string",
                             "enum": [
+                              "COMPOSITE_TOTAL"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": false,
+                            "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
                               "CORRECT_PICK"
                             ]
                           },
@@ -44253,6 +44935,28 @@
                             ],
                             "additionalProperties": false,
                             "description": "Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "COMPOSITE_TOTAL"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": false,
+                            "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
                           }
                         },
                         "required": [
@@ -45350,7 +46054,8 @@
         "enum": [
           "STROKES_TO_PAR_TOTAL",
           "FINISH_POSITION_POINTS",
-          "KNOCKOUT_ROUND_POINTS"
+          "KNOCKOUT_ROUND_POINTS",
+          "COMPOSITE_TOTAL"
         ]
       },
       "ScoredContestEntryPickGolfDto": {
@@ -45509,6 +46214,35 @@
               "isAlive"
             ],
             "additionalProperties": false
+          },
+          "composite": {
+            "description": "Present for a contest scored by composite total (a Clutch Card); null otherwise.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "points": {
+                "description": "The player's points in this contest: their composite scores under the contest's scoring profile, summed over the covered Games their team has played. Null until a covered Game scores them.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "gameCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "How many of the covered Games have scored them so far."
+              }
+            },
+            "required": [
+              "points",
+              "gameCount"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -45520,7 +46254,8 @@
           "isDropped",
           "golf",
           "race",
-          "knockout"
+          "knockout",
+          "composite"
         ],
         "additionalProperties": false,
         "description": "One pick on a contest entry, with whether it counts."
@@ -45766,6 +46501,35 @@
                     "isAlive"
                   ],
                   "additionalProperties": false
+                },
+                "composite": {
+                  "description": "Present for a contest scored by composite total (a Clutch Card); null otherwise.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "points": {
+                      "description": "The player's points in this contest: their composite scores under the contest's scoring profile, summed over the covered Games their team has played. Null until a covered Game scores them.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "gameCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "How many of the covered Games have scored them so far."
+                    }
+                  },
+                  "required": [
+                    "points",
+                    "gameCount"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -45777,7 +46541,8 @@
                 "isDropped",
                 "golf",
                 "race",
-                "knockout"
+                "knockout",
+                "composite"
               ],
               "additionalProperties": false,
               "description": "One pick on a contest entry, with whether it counts."
@@ -45895,7 +46660,8 @@
             "enum": [
               "STROKES_TO_PAR_TOTAL",
               "FINISH_POSITION_POINTS",
-              "KNOCKOUT_ROUND_POINTS"
+              "KNOCKOUT_ROUND_POINTS",
+              "COMPOSITE_TOTAL"
             ],
             "description": "The participant scoring definition this leaderboard was ranked by. Positions are already ranked and direction-free; the id keys the client's own PARTICIPANT_SCORING_DEFINITIONS to render scores and rounds."
           },
@@ -46746,6 +47512,35 @@
                           "isAlive"
                         ],
                         "additionalProperties": false
+                      },
+                      "composite": {
+                        "description": "Present for a contest scored by composite total (a Clutch Card); null otherwise.",
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "points": {
+                            "description": "The player's points in this contest: their composite scores under the contest's scoring profile, summed over the covered Games their team has played. Null until a covered Game scores them.",
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "gameCount": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "How many of the covered Games have scored them so far."
+                          }
+                        },
+                        "required": [
+                          "points",
+                          "gameCount"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
@@ -46757,7 +47552,8 @@
                       "isDropped",
                       "golf",
                       "race",
-                      "knockout"
+                      "knockout",
+                      "composite"
                     ],
                     "additionalProperties": false,
                     "description": "One pick on a contest entry, with whether it counts."
@@ -69875,7 +70671,7 @@
                       "countedScores"
                     ],
                     "additionalProperties": false,
-                    "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
+                    "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores their box-score stats in every covered game."
                   },
                   {
                     "type": "object",
@@ -70186,6 +70982,28 @@
                             ],
                             "additionalProperties": false,
                             "description": "Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "COMPOSITE_TOTAL"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": false,
+                            "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
                           }
                         },
                         "required": [
@@ -71052,7 +71870,7 @@
                             "countedScores"
                           ],
                           "additionalProperties": false,
-                          "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
+                          "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores their box-score stats in every covered game."
                         },
                         {
                           "type": "object",
@@ -71363,6 +72181,28 @@
                                   ],
                                   "additionalProperties": false,
                                   "description": "Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus."
+                                }
+                              },
+                              "required": [
+                                "scoringDefinition",
+                                "settings"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "scoringDefinition": {
+                                  "type": "string",
+                                  "enum": [
+                                    "COMPOSITE_TOTAL"
+                                  ]
+                                },
+                                "settings": {
+                                  "type": "object",
+                                  "properties": {},
+                                  "additionalProperties": false,
+                                  "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
                                 }
                               },
                               "required": [
@@ -72254,7 +73094,7 @@
                                 "countedScores"
                               ],
                               "additionalProperties": false,
-                              "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
+                              "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores their box-score stats in every covered game."
                             },
                             {
                               "type": "object",
@@ -72565,6 +73405,28 @@
                                       ],
                                       "additionalProperties": false,
                                       "description": "Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus."
+                                    }
+                                  },
+                                  "required": [
+                                    "scoringDefinition",
+                                    "settings"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "scoringDefinition": {
+                                      "type": "string",
+                                      "enum": [
+                                        "COMPOSITE_TOTAL"
+                                      ]
+                                    },
+                                    "settings": {
+                                      "type": "object",
+                                      "properties": {},
+                                      "additionalProperties": false,
+                                      "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
                                     }
                                   },
                                   "required": [
@@ -73493,7 +74355,7 @@
                                   "countedScores"
                                 ],
                                 "additionalProperties": false,
-                                "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
+                                "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores their box-score stats in every covered game."
                               },
                               {
                                 "type": "object",
@@ -73804,6 +74666,28 @@
                                         ],
                                         "additionalProperties": false,
                                         "description": "Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus."
+                                      }
+                                    },
+                                    "required": [
+                                      "scoringDefinition",
+                                      "settings"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "scoringDefinition": {
+                                        "type": "string",
+                                        "enum": [
+                                          "COMPOSITE_TOTAL"
+                                        ]
+                                      },
+                                      "settings": {
+                                        "type": "object",
+                                        "properties": {},
+                                        "additionalProperties": false,
+                                        "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
                                       }
                                     },
                                     "required": [

@@ -20,6 +20,16 @@ export function readOncePerKey<T>(load: (key: string) => Promise<T>): (key: stri
 }
 
 /**
+ * `readOncePerKey` for a read that takes more than its key: later calls for the key share the
+ * first call's answer. Only for a wrapper whose other arguments are the same for a key all its life,
+ * such as one contest's covered slots of an event.
+ */
+export function readOncePerFirstKey<Rest extends unknown[], T>(load: (key: string, ...rest: Rest) => Promise<T>): (key: string, ...rest: Rest) => Promise<T> {
+  const answers = new Map<string, Promise<T>>();
+  return (key, ...rest) => remember(answers, key, () => load(key, ...rest));
+}
+
+/**
  * The events, each read once: an event already read, or one of `known`, is not read again, and
  * the rest are read together. Answers in the order asked, leaving out the events not found.
  */
