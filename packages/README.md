@@ -202,7 +202,7 @@ paces (`notified-provider-cadence.ts`).
 
 | Package | Purpose |
 |---------|---------|
-| `mock-contest-feed-provider` | Local/QA-only contest feed simulator for event fields, odds, and live-score scenarios |
+| `mock-contest-feed-provider` | Test-suite-only contest feed simulator (deployed nowhere) for event fields, odds, and live-score scenarios |
 
 ---
 

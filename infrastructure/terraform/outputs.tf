@@ -101,22 +101,3 @@ output "migrate_task_definition_arn" {
   value       = aws_ecs_task_definition.migrate.arn
 }
 
-output "sport_data_default_provider" {
-  description = "Environment-level default sports data provider id passed to core-api."
-  value       = local.resolved_sport_data_default_provider
-}
-
-output "sport_data_provider_bindings_json" {
-  description = "Environment-level sports data provider binding JSON passed to core-api."
-  value       = local.resolved_sport_data_provider_bindings_json
-}
-
-output "mock_contest_feed_provider_base_url" {
-  description = "Private QA-only base URL for the mock contest feed provider."
-  value       = var.environment == "qa" ? local.mock_provider_base_url : null
-}
-
-output "mock_contest_feed_provider_service_name" {
-  description = "QA-only ECS service name for the mock contest feed provider."
-  value       = var.environment == "qa" ? aws_ecs_service.mock_contest_feed_provider[0].name : null
-}
