@@ -692,6 +692,7 @@ enum PrismaProviderSyncFindingKind {
   FIRST_GAME_NOT_FOUND
   REMAP_MAPPING_MISSING
   REMAP_GAME_UNMATCHED
+  REMAP_PLAYER_UNMATCHED
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.

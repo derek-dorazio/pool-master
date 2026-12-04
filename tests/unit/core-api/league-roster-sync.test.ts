@@ -47,6 +47,7 @@ function build(options: {
   current?: 'first' | 'none';
   ids?: Partial<RosterIds>;
   listSeasonRoster?: jest.Mock;
+  heldForMapping?: string[];
 }) {
   const seasons = options.seasons ?? [season()];
   const league: SportLeague = buildSportLeague({
@@ -74,6 +75,7 @@ function build(options: {
     raise: jest.fn(async (..._input: unknown[]) => undefined),
     resolveOfLeague: jest.fn(async (..._input: unknown[]) => 0),
     checkRunOutcome: jest.fn(async () => undefined),
+    playersHeldForMapping: jest.fn(async ({ providerValues }: { providerValues: readonly string[] }) => new Set(providerValues.filter((value) => (options.heldForMapping ?? []).includes(value)))),
   };
   const syncRuns = inMemorySyncRuns();
   const collect = jest.fn(async (..._input: unknown[]) => ({ jobs: [], queued: jest.fn() }));
@@ -117,6 +119,21 @@ describe('LeagueRosterSync', () => {
     expect(write.seenAt).toEqual(NOW);
     expect(collect).toHaveBeenCalledWith(expect.objectContaining({ externalIds: ['33'], providerId: 'provider-row' }));
     expect(outcome.result).toMatchObject({ listed: 1, rostered: 1, playersCreated: 1, rowsChanged: 1 });
+  });
+
+  it('makes no participant for a new player a provider switch\'s re-map left for a root admin to map, while a known one held the same way is still rostered', async () => {
+    const { run, writes, findings } = build({
+      roster: [player('33'), player('34'), player('12')],
+      ids: { playerByExternalId: new Map([['12', { participantId: 'known-12', name: 'Player 12' }]]) },
+      heldForMapping: ['33', '12'],
+    });
+
+    const outcome = await run();
+
+    expect(findings.playersHeldForMapping).toHaveBeenCalledWith({ sportLeagueId: expect.any(String), providerId: 'provider-row', providerValues: ['33', '34'] });
+    expect(writes[0].newPlayers.map((each) => each.externalId)).toEqual(['34']);
+    expect(writes[0].seenPlayerIds).toContain('known-12');
+    expect(outcome.result).toMatchObject({ listed: 3, rostered: 2, playersCreated: 1, heldForMapping: 1 });
   });
 
   it('leaves off a player whose position is not eligible for a field, not one of the league\'s, or not sent, and counts them', async () => {

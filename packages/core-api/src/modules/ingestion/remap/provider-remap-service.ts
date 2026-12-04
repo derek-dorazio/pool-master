@@ -1,7 +1,8 @@
 import type { FastifyBaseLogger } from 'fastify';
-import type { ProviderRemapRepository, RemapGameMappingWrite, RemapProviderMapping } from '@poolmaster/shared/db';
+import type { ProviderRemapRepository, RemapGameMappingWrite, RemapPlayer, RemapProviderMapping } from '@poolmaster/shared/db';
 import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, type ProviderSyncFindingRaise, type SportLeague } from '@poolmaster/shared/domain';
 import type { ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
+import type { ProviderRosterPlayer } from '../core/provider-interface';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
 import type { RemapProviderJobPayload } from './provider-remap-job-requests';
 import { matchRemapGames, type RemapGameUnmatched } from './remap-game-match';
@@ -9,7 +10,7 @@ import { matchRemapGames, type RemapGameUnmatched } from './remap-game-match';
 export interface ProviderRemapServiceDeps {
   remap: ProviderRemapRepository;
   sportLeagues: { findById(id: string): Promise<SportLeague | null> };
-  schedule: Pick<ProviderSeasonScheduleReader, 'listSeasonGamesAt'>;
+  schedule: Pick<ProviderSeasonScheduleReader, 'listSeasonGamesAt' | 'listSeasonRosterAt'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveLeagueKindOfProviderNotSeenSince'>;
   logger?: FastifyBaseLogger;
   now?: () => Date;
@@ -18,10 +19,10 @@ export interface ProviderRemapServiceDeps {
 /** What one re-map run found. */
 export interface ProviderRemapResult {
   changedCount: number;
-  result: { missingMappings: number; gamesMapped: number; gamesUnmatched: number; eventsUnmapped: number };
+  result: { missingMappings: number; gamesMapped: number; gamesUnmatched: number; eventsUnmapped: number; playersMapped: number; playersUnmatched: number };
 }
 
-const NOTHING: ProviderRemapResult = { changedCount: 0, result: { missingMappings: 0, gamesMapped: 0, gamesUnmatched: 0, eventsUnmapped: 0 } };
+const NOTHING: ProviderRemapResult = { changedCount: 0, result: { missingMappings: 0, gamesMapped: 0, gamesUnmatched: 0, eventsUnmapped: 0, playersMapped: 0, playersUnmatched: 0 } };
 
 /** Why a Game found no single game at the new provider, as its finding says it. */
 function unmatchedReason(unmatched: RemapGameUnmatched): string {
@@ -78,14 +79,44 @@ export class ProviderRemapService {
     for (const event of unmappedEvents) {
       raise(ProviderSyncFindingKind.REMAP_MAPPING_MISSING, { sportEventId: event.sportEventId, providerValue: event.currentExternalId, providerSeasonPlace: null, participantId: null }, `Event ${event.name}`);
     }
+    // Player mappings are keyed by provider too, so a switch within one provider keeps them all.
+    const players = sameProvider ? { mapped: 0, oursUnmatched: [], theirsUnmatched: [] } : await this.remapPlayers(from, to);
+    // Only a player an open or live contest counts holds the switch up (B): without a cross-reference
+    // id every player is unmatched, and an ERROR each would make the switch impossible.
+    for (const player of players.oursUnmatched.filter((each) => each.inOpenContest)) {
+      raise(ProviderSyncFindingKind.REMAP_MAPPING_MISSING, { sportEventId: null, providerValue: player.currentExternalId, providerSeasonPlace: null, participantId: player.participantId }, `Player ${player.name}`);
+    }
+    for (const player of players.theirsUnmatched) {
+      raises.push({
+        kind: ProviderSyncFindingKind.REMAP_PLAYER_UNMATCHED,
+        severity: ProviderSyncFindingSeverity.WARNING,
+        sportLeagueId: payload.sportLeagueId,
+        sportEventId: null,
+        providerId: to.providerRowId,
+        providerValue: player.externalId,
+        providerValueName: player.teamName === null ? player.name : `${player.name} (${player.teamName})`,
+      });
+    }
 
     await this.deps.findings.raise(raises);
-    for (const kind of [ProviderSyncFindingKind.REMAP_MAPPING_MISSING, ProviderSyncFindingKind.REMAP_GAME_UNMATCHED]) {
-      await this.deps.findings.resolveLeagueKindOfProviderNotSeenSince({ kind, sportLeagueId: payload.sportLeagueId, providerId: from.providerRowId, runStartedAt });
+    const resolveSubjects = [
+      { kind: ProviderSyncFindingKind.REMAP_MAPPING_MISSING, providerId: from.providerRowId },
+      { kind: ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, providerId: from.providerRowId },
+      { kind: ProviderSyncFindingKind.REMAP_PLAYER_UNMATCHED, providerId: to.providerRowId },
+    ];
+    for (const subject of resolveSubjects) {
+      await this.deps.findings.resolveLeagueKindOfProviderNotSeenSince({ ...subject, sportLeagueId: payload.sportLeagueId, runStartedAt });
     }
-    const result = { missingMappings: missing.length, gamesMapped: games.mapped, gamesUnmatched: games.unmatched.length, eventsUnmapped: unmappedEvents.length };
+    const result = {
+      missingMappings: missing.length,
+      gamesMapped: games.mapped,
+      gamesUnmatched: games.unmatched.length,
+      eventsUnmapped: unmappedEvents.length,
+      playersMapped: players.mapped,
+      playersUnmatched: players.theirsUnmatched.length,
+    };
     this.deps.logger?.info({ action: 'ingestion.remap.checked', ...payload, ...result }, 'Re-mapped a sport league onto another provider league');
-    return { changedCount: games.mapped, result };
+    return { changedCount: games.mapped + players.mapped, result };
   }
 
   /**
@@ -119,5 +150,40 @@ export class ProviderRemapService {
     }
     const mapped = games.length;
     return { mapped, unmatched };
+  }
+
+  /**
+   * M2: each of our players the new provider has no id for, matched on its roster for the current
+   * Season only by the cross-reference id it states for him at the current provider, and only on
+   * his team there. Names are never compared. Exactly one candidate, claimed by no other of our
+   * players, is written; everyone else is left for a root admin's "map to".
+   */
+  private async remapPlayers(from: RemapProviderMapping, to: RemapProviderMapping): Promise<{ mapped: number; oursUnmatched: RemapPlayer[]; theirsUnmatched: ProviderRosterPlayer[] }> {
+    const ours = await this.deps.remap.findPlayersToRemap(from, to);
+    const roster = ours.providerSeasonIdAtTarget === null ? [] : await this.deps.schedule.listSeasonRosterAt(to.sportLeague, to, ours.providerSeasonIdAtTarget);
+    const alreadyMapped = new Set(ours.externalIdsMappedAtTarget);
+    const open = [...new Map(roster.filter((player) => !alreadyMapped.has(player.externalId)).map((player) => [player.externalId, player])).values()];
+    // The id each states for its player at the current provider, by provider code.
+    const statedIds = new Map(open.map((theirs) => [theirs.externalId, new Map((theirs.crossReferenceIds ?? []).map((ref) => [ref.providerCode, ref.externalId]))]));
+    const candidatesOf = (player: RemapPlayer) => open.filter((theirs) => player.teamExternalIdAtTarget !== null
+      && theirs.teamExternalId === player.teamExternalIdAtTarget
+      && statedIds.get(theirs.externalId)?.get(from.providerCode) === player.currentExternalId);
+    const single = ours.players.flatMap((player) => {
+      const candidates = candidatesOf(player);
+      return candidates.length === 1 ? [{ player, theirs: candidates[0] }] : [];
+    });
+    const claims = new Map<string, number>();
+    for (const pair of single) claims.set(pair.theirs.externalId, (claims.get(pair.theirs.externalId) ?? 0) + 1);
+    const matched = single.filter((pair) => claims.get(pair.theirs.externalId) === 1);
+    if (matched.length > 0) {
+      await this.deps.remap.writePlayerMappings(to, matched.map((pair) => ({ participantId: pair.player.participantId, externalId: pair.theirs.externalId })));
+    }
+    const matchedOurs = new Set(matched.map((pair) => pair.player.participantId));
+    const matchedTheirs = new Set(matched.map((pair) => pair.theirs.externalId));
+    return {
+      mapped: matched.length,
+      oursUnmatched: ours.players.filter((player) => !matchedOurs.has(player.participantId)),
+      theirsUnmatched: open.filter((player) => !matchedTheirs.has(player.externalId)),
+    };
   }
 }

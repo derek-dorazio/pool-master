@@ -182,6 +182,7 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.FIRST_GAME_NOT_FOUND]: [],
   [ProviderSyncFindingKind.REMAP_MAPPING_MISSING]: [],
   [ProviderSyncFindingKind.REMAP_GAME_UNMATCHED]: [],
+  [ProviderSyncFindingKind.REMAP_PLAYER_UNMATCHED]: [ProviderSyncFindingAction.MAP_PARTICIPANT],
 };
 
 /** A subject column that names one of our own rows (#2347), as opposed to what the feed sent. */
@@ -249,6 +250,7 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.FIRST_GAME_NOT_FOUND]: ['seasonSlotId'],
   [ProviderSyncFindingKind.REMAP_MAPPING_MISSING]: [],
   [ProviderSyncFindingKind.REMAP_GAME_UNMATCHED]: [],
+  [ProviderSyncFindingKind.REMAP_PLAYER_UNMATCHED]: [],
 };
 
 /**

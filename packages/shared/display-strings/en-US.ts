@@ -426,6 +426,7 @@ export const enUS = {
       FIRST_GAME_NOT_FOUND: 'First game not found',
       REMAP_MAPPING_MISSING: 'Mapping missing at the new provider',
       REMAP_GAME_UNMATCHED: 'Game not matched at the new provider',
+      REMAP_PLAYER_UNMATCHED: 'Player not matched at the new provider',
     },
     ProviderSyncFindingAction: {
       MAP_PARTICIPANT: 'Map participant',

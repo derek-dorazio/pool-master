@@ -144,6 +144,17 @@ export class ProviderSeasonScheduleReader {
   }
 
   /**
+   * One Season's roster at a provider league the sport league is mapped to, whether or not it
+   * syncs from it yet (#2032): a provider switch's re-map reads the league it will switch to.
+   * Errors as `listSeasonEvents`.
+   */
+  async listSeasonRosterAt(league: { name: string; sport: Sport }, mapping: SportLeagueProviderMapping, providerSeasonId: string): Promise<ProviderRosterPlayer[]> {
+    const { provider } = this.providerFor({ name: league.name, selectedProviderMapping: mapping });
+    if (provider.getRoster === undefined) return [];
+    return provider.getRoster(league.sport, { providerLeagueCode: mapping.providerLeagueCode, providerSeasonId }).catch(asScheduleError);
+  }
+
+  /**
    * The league's teams (#2182, 10h.2c.3), for its Season team list: the provider league its selected
    * mapping names, read whole, with each team's conference and division codes. None for a league
    * whose participants are not teams, or whose provider reads no team list. Errors as `listSeasonEvents`.

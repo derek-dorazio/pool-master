@@ -95,6 +95,7 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
       .filter((row) => row.kind === kind && row.sportEvent?.id === sportEventId && row.status === ProviderSyncFindingStatus.WAIVED && row.providerValue !== null && providerValues.includes(row.providerValue))
       .map((row) => row.providerValue ?? '')),
     countOpen: async () => 0,
+    findOpenLeagueValues: async () => new Set<string>(),
     resolveOpen: async (filter) => { resolved.push(filter); return 0; },
     escalateOpen: async (filter, severity) => { escalated.push({ filter, severity }); return 0; },
     waiveOpen: async (filter, change) => { waived.push({ filter, change }); return 0; },

@@ -417,6 +417,12 @@ export interface ProviderRosterPlayer {
   teamName: string | null;
   /** The provider's code for the player's position, mapped to a league position by its provider code rows; null when the feed sends none. */
   positionCode: string | null;
+  /**
+   * The player's ids at other providers, as this provider's player feed states them in a
+   * cross-reference field (#2032): what a provider switch's re-map matches our players by. Read
+   * as data, never worked out; omitted by a feed that states none.
+   */
+  crossReferenceIds?: ReadonlyArray<{ providerCode: ProviderCode; externalId: string }>;
 }
 
 export interface ProviderParticipant {

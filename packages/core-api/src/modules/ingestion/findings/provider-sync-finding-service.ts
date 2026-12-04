@@ -351,6 +351,15 @@ export class ProviderSyncFindingService {
   }
 
   /**
+   * The players a provider switch's re-map left for a root admin's "map to" (#2032), among the feed
+   * ids given: the provider values of the league's OPEN REMAP_PLAYER_UNMATCHED findings against the
+   * Provider. The roster sync makes no player for one of them while it stays open.
+   */
+  async playersHeldForMapping(input: { sportLeagueId: string; providerId: string; providerValues: readonly string[] }): Promise<Set<string>> {
+    return this.deps.repository.findOpenLeagueValues({ ...input, kind: ProviderSyncFindingKind.REMAP_PLAYER_UNMATCHED });
+  }
+
+  /**
    * A whole-league check that raises everything it still finds each run (#2032, a provider re-map):
    * the league's OPEN findings of the kind naming the Provider, on any event or none, that the run
    * did not raise again, in one statement. Returns how many resolved.

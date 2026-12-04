@@ -67,6 +67,8 @@ export interface ProviderSyncFindingRepository {
   findWaivedValues(filter: { kind: ProviderSyncFindingKind; sportEventId: string; providerId: string; providerValues: readonly string[] }): Promise<Set<string>>;
   /** How many OPEN findings of this severity a sport league has (#2032): one count. */
   countOpen(filter: { sportLeagueId: string; severity: ProviderSyncFindingSeverity }): Promise<number>;
+  /** The provider values of a league's OPEN findings of the kind against a Provider, among those given (#2032). One read. */
+  findOpenLeagueValues(filter: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerId: string; providerValues: readonly string[] }): Promise<Set<string>>;
   /** Resolves the OPEN findings the filter names, as the sync; returns how many. */
   resolveOpen(filter: ProviderSyncFindingResolveFilter, resolvedAt: Date): Promise<number>;
   /**

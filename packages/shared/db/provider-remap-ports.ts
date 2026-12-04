@@ -57,6 +57,27 @@ export interface RemapUnmappedEvent {
   currentExternalId: string;
 }
 
+/** One of our players a re-map looks for on the new provider's roster (#2032, M2). */
+export interface RemapPlayer {
+  participantId: string;
+  name: string;
+  /** The current provider's id for him: what the new provider's cross-reference id must state. */
+  currentExternalId: string;
+  /** His current Season team's id at the new provider; null with no team, or none there. */
+  teamExternalIdAtTarget: string | null;
+  /** Whether he is in the field of an event an open or live contest counts (so in any pick of one). */
+  inOpenContest: boolean;
+}
+
+/** The league's players still to re-map, and what the new provider's roster is read for. */
+export interface RemapPlayers {
+  /** The new provider's id for the league's current Season; null with no current Season or none there. */
+  providerSeasonIdAtTarget: string | null;
+  players: RemapPlayer[];
+  /** The new provider's player ids already mapped to one of the league's players. */
+  externalIdsMappedAtTarget: string[];
+}
+
 /** The provider-keyed rows a provider switch re-maps (#2032, slice 28). */
 export interface ProviderRemapRepository {
   /** A sport league's provider league mapping, with its provider; null when the league has none by that id. */
@@ -74,6 +95,14 @@ export interface ProviderRemapRepository {
   findGamesToRemap(from: RemapProviderMapping, to: RemapProviderMapping): Promise<RemapSeasonGames[]>;
   /** The league's events `from`'s provider has an id for and `to`'s does not. One read. */
   findEventsUnmappedAt(from: RemapProviderMapping, to: RemapProviderMapping): Promise<RemapUnmappedEvent[]>;
+  /**
+   * The league's players `from`'s provider has an id for and `to`'s does not, each with his
+   * current Season team's id at `to` and whether an open or live contest counts him. A fixed
+   * number of reads.
+   */
+  findPlayersToRemap(from: RemapProviderMapping, to: RemapProviderMapping): Promise<RemapPlayers>;
+  /** Writes the players' ids at `to` in one statement; a row already there is kept. */
+  writePlayerMappings(to: RemapProviderMapping, players: ReadonlyArray<{ participantId: string; externalId: string }>): Promise<void>;
   /** Writes the Games' and events' ids at `to`, in one transaction; a row already there is kept. */
   writeGameMappings(to: RemapProviderMapping, write: RemapGameMappingWrite): Promise<void>;
 }

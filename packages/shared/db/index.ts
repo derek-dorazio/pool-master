@@ -248,7 +248,7 @@ export type {
   PaymentPayer,
 } from './billing-ports';
 export type { ProviderSettingsRepository } from './provider-ports';
-export type { ProviderRemapRepository, RemapGame, RemapGameMappingWrite, RemapMissingMapping, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from './provider-remap-ports';
+export type { ProviderRemapRepository, RemapGame, RemapGameMappingWrite, RemapMissingMapping, RemapPlayer, RemapPlayers, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from './provider-remap-ports';
 export type {
   ProviderSyncFindingOpenCount,
   ProviderSyncFindingRepository,

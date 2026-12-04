@@ -3,8 +3,8 @@
  * sport league's provider-keyed rows.
  */
 import type { PrismaClient } from '@prisma/client';
-import type { ProviderRemapRepository, RemapGameMappingWrite, RemapMissingMapping, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from '@poolmaster/shared/db';
-import { ParticipantType, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
+import type { ProviderRemapRepository, RemapGameMappingWrite, RemapMissingMapping, RemapPlayers, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from '@poolmaster/shared/db';
+import { ContestStatus, ParticipantType, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
 import { toSelectedProviderMapping } from './prisma-sport-catalog-repositories';
 
 function expectMapping(mapping: SportLeagueProviderMapping | null): SportLeagueProviderMapping {
@@ -133,6 +133,62 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
       orderBy: { sportEventId: 'asc' },
     });
     return rows.map((row) => ({ sportEventId: row.sportEventId, name: row.sportEvent.name, currentExternalId: row.externalId }));
+  }
+
+  async findPlayersToRemap(from: RemapProviderMapping, to: RemapProviderMapping): Promise<RemapPlayers> {
+    const sportLeagueId = from.sportLeagueId;
+    const league = await this.prisma.sportLeague.findUniqueOrThrow({
+      where: { id: sportLeagueId },
+      select: { currentSeason: { select: { id: true, providerMappings: { where: { sportLeagueProviderMappingId: to.id }, select: { providerSeasonId: true } } } } },
+    });
+    const currentSeasonId = league.currentSeason?.id ?? null;
+    const [players, mappedAtTarget] = await Promise.all([
+      this.prisma.participantProviderMapping.findMany({
+        where: { sportLeagueId, providerId: from.providerRowId, participantType: ParticipantType.INDIVIDUAL, participant: { providerMappings: { none: { providerId: to.providerRowId, sportLeagueId, participantType: ParticipantType.INDIVIDUAL } } } },
+        select: {
+          externalId: true,
+          participant: {
+            select: {
+              id: true,
+              name: true,
+              rosterRows: {
+                where: { sportLeagueSeasonId: currentSeasonId ?? undefined },
+                take: currentSeasonId === null ? 0 : 1,
+                select: { seasonTeam: { select: { team: { select: { providerMappings: { where: { providerId: to.providerRowId, sportLeagueId, participantType: ParticipantType.TEAM }, select: { externalId: true } } } } } } },
+              },
+              sportEventParticipants: {
+                where: { sportEvent: { slots: { some: { seasonSlot: { contestSlots: { some: { contest: { status: { in: [ContestStatus.OPEN, ContestStatus.ACTIVE] } } } } } } } } },
+                take: 1,
+                select: { id: true },
+              },
+            },
+          },
+        },
+        orderBy: { participantId: 'asc' },
+      }),
+      this.prisma.participantProviderMapping.findMany({
+        where: { sportLeagueId, providerId: to.providerRowId, participantType: ParticipantType.INDIVIDUAL },
+        select: { externalId: true },
+      }),
+    ]);
+    return {
+      providerSeasonIdAtTarget: league.currentSeason?.providerMappings[0]?.providerSeasonId ?? null,
+      players: players.map((row) => ({
+        participantId: row.participant.id,
+        name: row.participant.name,
+        currentExternalId: row.externalId,
+        teamExternalIdAtTarget: row.participant.rosterRows[0]?.seasonTeam.team.providerMappings[0]?.externalId ?? null,
+        inOpenContest: row.participant.sportEventParticipants.length > 0,
+      })),
+      externalIdsMappedAtTarget: mappedAtTarget.map((row) => row.externalId),
+    };
+  }
+
+  async writePlayerMappings(to: RemapProviderMapping, players: ReadonlyArray<{ participantId: string; externalId: string }>): Promise<void> {
+    await this.prisma.participantProviderMapping.createMany({
+      data: players.map((player) => ({ participantId: player.participantId, externalId: player.externalId, providerId: to.providerRowId, sportLeagueId: to.sportLeagueId, participantType: ParticipantType.INDIVIDUAL })),
+      skipDuplicates: true,
+    });
   }
 
   async writeGameMappings(to: RemapProviderMapping, write: RemapGameMappingWrite): Promise<void> {
