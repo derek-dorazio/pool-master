@@ -4,7 +4,7 @@
  */
 
 import type { PrismaClient } from '@prisma/client';
-import type { PlatformScoringProfileRepository, PlatformScoringProfileSummary } from '@poolmaster/shared/db';
+import type { PlatformScoringProfileRepository, PlatformScoringProfileSummary, SportLeagueScoringProfile } from '@poolmaster/shared/db';
 
 export class PrismaPlatformScoringProfileRepository implements PlatformScoringProfileRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -34,5 +34,22 @@ export class PrismaPlatformScoringProfileRepository implements PlatformScoringPr
 
   async exists(id: string): Promise<boolean> {
     return (await this.prisma.platformScoringProfile.count({ where: { id } })) > 0;
+  }
+
+  async findBySportLeague(sportLeagueIds: readonly string[]): Promise<Map<string, SportLeagueScoringProfile>> {
+    if (sportLeagueIds.length === 0) return new Map();
+    const leagues = await this.prisma.sportLeague.findMany({
+      where: { id: { in: [...new Set(sportLeagueIds)] }, platformScoringProfileId: { not: null } },
+      select: {
+        id: true,
+        platformScoringProfile: {
+          select: { code: true, weights: { select: { stat: true, points: true, perUnits: true }, orderBy: { orderIndex: 'asc' } } },
+        },
+      },
+    });
+    return new Map(leagues.flatMap((league) => league.platformScoringProfile === null ? [] : [[league.id, {
+      code: league.platformScoringProfile.code,
+      weights: league.platformScoringProfile.weights.map((weight) => ({ stat: weight.stat, points: weight.points, perUnits: weight.perUnits })),
+    }] as const]));
   }
 }

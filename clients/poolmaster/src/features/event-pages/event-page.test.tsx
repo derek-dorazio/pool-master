@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
-import { EventPage, EventPageAtSportAddress, MovedPage } from './event-page';
+import { EventPage, EventPageAtSportAddress } from './event-page';
 import { championshipWeekendFixture } from './event-page-test-fixtures';
 
 const { authState, getEventPageMock, getEventPageAtSportAddressMock, listEventPagesMock, listLeaguePlansMock, mockLogger } = vi.hoisted(() => {
@@ -201,20 +201,6 @@ describe('Event page', () => {
     getEventPageMock.mockClear();
     renderPage('/play/American_Football/nfl/championship-weekend');
     expect(screen.getByTestId('event-page-moved')).toBeInTheDocument();
-    expect(getEventPageMock).not.toHaveBeenCalled();
-  });
-
-  it('keeps the Clutch Card\'s old address as an inactive page that links to How to Play, reading no event page', () => {
-    render(
-      <MemoryRouter initialEntries={['/play/clutch-card']}>
-        <Routes>
-          <Route element={<MovedPage />} path="/play/clutch-card" />
-        </Routes>
-      </MemoryRouter>,
-    );
-
-    expect(screen.getByTestId('event-page-moved')).toHaveTextContent('This page has moved');
-    expect(screen.getByRole('link', { name: 'See every way to play' })).toHaveAttribute('href', '/how-to-play');
     expect(getEventPageMock).not.toHaveBeenCalled();
   });
 

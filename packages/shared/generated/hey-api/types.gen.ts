@@ -31856,6 +31856,799 @@ export type CupProjectionResponse = {
 };
 
 /**
+ * A tier profile's code, name, description, sources and layout, the whole of it. 422 PLATFORM_TIER_PROFILE_INVALID when the layout can't be used: on EQUAL_GROUPS, lastTierMax set other than exactly when lastTier is CAPPED; on RANGES, ranges out of tier order, with a gap or an overlap, open before the last tier, or ordered by ODDS first.
+ */
+export type PlatformTierProfileWriteRequest = {
+    type: 'EQUAL_GROUPS';
+    /**
+     * How many tiers a new event starts with.
+     */
+    tierCount: number;
+    /**
+     * How many participants auto-tiering puts in each tier before the last.
+     */
+    tierSize: number;
+    /**
+     * What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
+     */
+    lastTier: 'ALL_REMAINING' | 'CAPPED';
+    /**
+     * The most the last tier takes when lastTier is CAPPED. Null when it is ALL_REMAINING.
+     */
+    lastTierMax: number | null;
+    /**
+     * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
+     */
+    code: string;
+    /**
+     * The root admin's name for the profile, unique among its kind: "6 tiers of 10", "Standard". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.
+     */
+    name: string;
+    /**
+     * Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).
+     */
+    description: string;
+    /**
+     * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
+     */
+    sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
+} | {
+    type: 'RANGES';
+    /**
+     * Each tier's seeds or ranks, by tier number from 1: one per tier, with no gap or overlap, and only the last open-ended.
+     */
+    ranges: Array<{
+        /**
+         * The tier, from 1.
+         */
+        tierNumber: number;
+        /**
+         * The lowest seed or rank the tier takes.
+         */
+        fromValue: number;
+        /**
+         * The highest seed or rank the tier takes. Null: everyone from fromValue on, which only the last tier may be.
+         */
+        toValue: number | null;
+    }>;
+    /**
+     * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
+     */
+    code: string;
+    /**
+     * The root admin's name for the profile, unique among its kind: "6 tiers of 10", "Standard". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.
+     */
+    name: string;
+    /**
+     * Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).
+     */
+    description: string;
+    /**
+     * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
+     */
+    sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
+};
+
+/**
+ * A tier layout each sport league can name: a new event of the league starts with its tiers, and auto-tiering puts the field in order by the profile's sources, then fills the tiers: EQUAL_GROUPS, tierSize in each tier but the last (a field too small to reach the last tier is split evenly); RANGES, each participant in the tier whose range holds their seed or rank.
+ */
+export type PlatformTierProfileDto = {
+    type: 'EQUAL_GROUPS';
+    /**
+     * How many tiers a new event starts with.
+     */
+    tierCount: number;
+    /**
+     * How many participants auto-tiering puts in each tier before the last.
+     */
+    tierSize: number;
+    /**
+     * What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
+     */
+    lastTier: 'ALL_REMAINING' | 'CAPPED';
+    /**
+     * The most the last tier takes when lastTier is CAPPED. Null when it is ALL_REMAINING.
+     */
+    lastTierMax: number | null;
+    /**
+     * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
+     */
+    code: string;
+    /**
+     * The root admin's name for the profile, unique among its kind: "6 tiers of 10", "Standard". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.
+     */
+    name: string;
+    /**
+     * Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).
+     */
+    description: string;
+    /**
+     * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
+     */
+    sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
+    id: string;
+    /**
+     * How many sport leagues name the profile. One any league names can't be deleted.
+     */
+    sportLeagueCount: number;
+    /**
+     * ISO 8601 datetime string.
+     */
+    createdAt: string;
+    /**
+     * ISO 8601 datetime string.
+     */
+    updatedAt: string;
+} | {
+    type: 'RANGES';
+    /**
+     * Each tier's seeds or ranks, by tier number from 1: one per tier, with no gap or overlap, and only the last open-ended.
+     */
+    ranges: Array<{
+        /**
+         * The tier, from 1.
+         */
+        tierNumber: number;
+        /**
+         * The lowest seed or rank the tier takes.
+         */
+        fromValue: number;
+        /**
+         * The highest seed or rank the tier takes. Null: everyone from fromValue on, which only the last tier may be.
+         */
+        toValue: number | null;
+    }>;
+    /**
+     * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
+     */
+    code: string;
+    /**
+     * The root admin's name for the profile, unique among its kind: "6 tiers of 10", "Standard". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.
+     */
+    name: string;
+    /**
+     * Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).
+     */
+    description: string;
+    /**
+     * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
+     */
+    sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
+    id: string;
+    /**
+     * How many sport leagues name the profile. One any league names can't be deleted.
+     */
+    sportLeagueCount: number;
+    /**
+     * ISO 8601 datetime string.
+     */
+    createdAt: string;
+    /**
+     * ISO 8601 datetime string.
+     */
+    updatedAt: string;
+};
+
+/**
+ * Every tier profile.
+ */
+export type PlatformTierProfileListResponse = {
+    /**
+     * A tier layout each sport league can name: a new event of the league starts with its tiers, and auto-tiering puts the field in order by the profile's sources, then fills the tiers: EQUAL_GROUPS, tierSize in each tier but the last (a field too small to reach the last tier is split evenly); RANGES, each participant in the tier whose range holds their seed or rank.
+     */
+    platformTierProfiles: Array<{
+        type: 'EQUAL_GROUPS';
+        /**
+         * How many tiers a new event starts with.
+         */
+        tierCount: number;
+        /**
+         * How many participants auto-tiering puts in each tier before the last.
+         */
+        tierSize: number;
+        /**
+         * What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
+         */
+        lastTier: 'ALL_REMAINING' | 'CAPPED';
+        /**
+         * The most the last tier takes when lastTier is CAPPED. Null when it is ALL_REMAINING.
+         */
+        lastTierMax: number | null;
+        /**
+         * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
+         */
+        code: string;
+        /**
+         * The root admin's name for the profile, unique among its kind: "6 tiers of 10", "Standard". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.
+         */
+        name: string;
+        /**
+         * Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).
+         */
+        description: string;
+        /**
+         * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
+         */
+        sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
+        id: string;
+        /**
+         * How many sport leagues name the profile. One any league names can't be deleted.
+         */
+        sportLeagueCount: number;
+        /**
+         * ISO 8601 datetime string.
+         */
+        createdAt: string;
+        /**
+         * ISO 8601 datetime string.
+         */
+        updatedAt: string;
+    } | {
+        type: 'RANGES';
+        /**
+         * Each tier's seeds or ranks, by tier number from 1: one per tier, with no gap or overlap, and only the last open-ended.
+         */
+        ranges: Array<{
+            /**
+             * The tier, from 1.
+             */
+            tierNumber: number;
+            /**
+             * The lowest seed or rank the tier takes.
+             */
+            fromValue: number;
+            /**
+             * The highest seed or rank the tier takes. Null: everyone from fromValue on, which only the last tier may be.
+             */
+            toValue: number | null;
+        }>;
+        /**
+         * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
+         */
+        code: string;
+        /**
+         * The root admin's name for the profile, unique among its kind: "6 tiers of 10", "Standard". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.
+         */
+        name: string;
+        /**
+         * Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).
+         */
+        description: string;
+        /**
+         * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
+         */
+        sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
+        id: string;
+        /**
+         * How many sport leagues name the profile. One any league names can't be deleted.
+         */
+        sportLeagueCount: number;
+        /**
+         * ISO 8601 datetime string.
+         */
+        createdAt: string;
+        /**
+         * ISO 8601 datetime string.
+         */
+        updatedAt: string;
+    }>;
+};
+
+/**
+ * One tier profile.
+ */
+export type PlatformTierProfileResponse = {
+    /**
+     * A tier layout each sport league can name: a new event of the league starts with its tiers, and auto-tiering puts the field in order by the profile's sources, then fills the tiers: EQUAL_GROUPS, tierSize in each tier but the last (a field too small to reach the last tier is split evenly); RANGES, each participant in the tier whose range holds their seed or rank.
+     */
+    platformTierProfile: {
+        type: 'EQUAL_GROUPS';
+        /**
+         * How many tiers a new event starts with.
+         */
+        tierCount: number;
+        /**
+         * How many participants auto-tiering puts in each tier before the last.
+         */
+        tierSize: number;
+        /**
+         * What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
+         */
+        lastTier: 'ALL_REMAINING' | 'CAPPED';
+        /**
+         * The most the last tier takes when lastTier is CAPPED. Null when it is ALL_REMAINING.
+         */
+        lastTierMax: number | null;
+        /**
+         * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
+         */
+        code: string;
+        /**
+         * The root admin's name for the profile, unique among its kind: "6 tiers of 10", "Standard". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.
+         */
+        name: string;
+        /**
+         * Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).
+         */
+        description: string;
+        /**
+         * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
+         */
+        sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
+        id: string;
+        /**
+         * How many sport leagues name the profile. One any league names can't be deleted.
+         */
+        sportLeagueCount: number;
+        /**
+         * ISO 8601 datetime string.
+         */
+        createdAt: string;
+        /**
+         * ISO 8601 datetime string.
+         */
+        updatedAt: string;
+    } | {
+        type: 'RANGES';
+        /**
+         * Each tier's seeds or ranks, by tier number from 1: one per tier, with no gap or overlap, and only the last open-ended.
+         */
+        ranges: Array<{
+            /**
+             * The tier, from 1.
+             */
+            tierNumber: number;
+            /**
+             * The lowest seed or rank the tier takes.
+             */
+            fromValue: number;
+            /**
+             * The highest seed or rank the tier takes. Null: everyone from fromValue on, which only the last tier may be.
+             */
+            toValue: number | null;
+        }>;
+        /**
+         * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
+         */
+        code: string;
+        /**
+         * The root admin's name for the profile, unique among its kind: "6 tiers of 10", "Standard". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.
+         */
+        name: string;
+        /**
+         * Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).
+         */
+        description: string;
+        /**
+         * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
+         */
+        sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
+        id: string;
+        /**
+         * How many sport leagues name the profile. One any league names can't be deleted.
+         */
+        sportLeagueCount: number;
+        /**
+         * ISO 8601 datetime string.
+         */
+        createdAt: string;
+        /**
+         * ISO 8601 datetime string.
+         */
+        updatedAt: string;
+    };
+};
+
+/**
+ * A pricing profile's code, name, description, sources and values, the whole of it. 422 PLATFORM_PRICING_PROFILE_INVALID when the values contradict each other.
+ */
+export type PlatformPricingProfileWriteRequest = {
+    /**
+     * Whole dollars. The salary cap the prices are a share of, and the cap of every budget contest on the event.
+     */
+    salaryCap: number;
+    /**
+     * Whole dollars. Every price is rounded to a multiple of it. At most the worst golfer's price.
+     */
+    unit: number;
+    /**
+     * The best seed's price, as a percentage of the salary cap.
+     */
+    topSharePercent: number;
+    /**
+     * The worst seed's price, as a percentage of the salary cap. At most `topSharePercent`.
+     */
+    floorSharePercent: number;
+    /**
+     * How fast prices fall from the top: 1 is a straight line; higher keeps the top few expensive and drops the middle of the field towards the floor.
+     */
+    steepness: number;
+    /**
+     * The root admin's name for the profile, unique among its kind: "6 tiers of 10", "Standard". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.
+     */
+    name: string;
+    /**
+     * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
+     */
+    code: string;
+    /**
+     * Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).
+     */
+    description: string;
+    /**
+     * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
+     */
+    sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
+};
+
+/**
+ * A set of budget pricing values each sport league can name: a synced field of the league never priced before is put in order by its sources and priced with its values, and the price dialog offers them.
+ */
+export type PlatformPricingProfileDto = {
+    /**
+     * Whole dollars. The salary cap the prices are a share of, and the cap of every budget contest on the event.
+     */
+    salaryCap: number;
+    /**
+     * Whole dollars. Every price is rounded to a multiple of it. At most the worst golfer's price.
+     */
+    unit: number;
+    /**
+     * The best seed's price, as a percentage of the salary cap.
+     */
+    topSharePercent: number;
+    /**
+     * The worst seed's price, as a percentage of the salary cap. At most `topSharePercent`.
+     */
+    floorSharePercent: number;
+    /**
+     * How fast prices fall from the top: 1 is a straight line; higher keeps the top few expensive and drops the middle of the field towards the floor.
+     */
+    steepness: number;
+    /**
+     * The root admin's name for the profile, unique among its kind: "6 tiers of 10", "Standard". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.
+     */
+    name: string;
+    /**
+     * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
+     */
+    code: string;
+    /**
+     * Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).
+     */
+    description: string;
+    /**
+     * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
+     */
+    sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
+    id: string;
+    /**
+     * How many sport leagues name the profile. One any league names can't be deleted.
+     */
+    sportLeagueCount: number;
+    /**
+     * ISO 8601 datetime string.
+     */
+    createdAt: string;
+    /**
+     * ISO 8601 datetime string.
+     */
+    updatedAt: string;
+};
+
+/**
+ * Every pricing profile.
+ */
+export type PlatformPricingProfileListResponse = {
+    /**
+     * Every pricing profile, by name.
+     */
+    platformPricingProfiles: Array<{
+        /**
+         * Whole dollars. The salary cap the prices are a share of, and the cap of every budget contest on the event.
+         */
+        salaryCap: number;
+        /**
+         * Whole dollars. Every price is rounded to a multiple of it. At most the worst golfer's price.
+         */
+        unit: number;
+        /**
+         * The best seed's price, as a percentage of the salary cap.
+         */
+        topSharePercent: number;
+        /**
+         * The worst seed's price, as a percentage of the salary cap. At most `topSharePercent`.
+         */
+        floorSharePercent: number;
+        /**
+         * How fast prices fall from the top: 1 is a straight line; higher keeps the top few expensive and drops the middle of the field towards the floor.
+         */
+        steepness: number;
+        /**
+         * The root admin's name for the profile, unique among its kind: "6 tiers of 10", "Standard". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.
+         */
+        name: string;
+        /**
+         * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
+         */
+        code: string;
+        /**
+         * Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).
+         */
+        description: string;
+        /**
+         * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
+         */
+        sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
+        id: string;
+        /**
+         * How many sport leagues name the profile. One any league names can't be deleted.
+         */
+        sportLeagueCount: number;
+        /**
+         * ISO 8601 datetime string.
+         */
+        createdAt: string;
+        /**
+         * ISO 8601 datetime string.
+         */
+        updatedAt: string;
+    }>;
+};
+
+/**
+ * One pricing profile.
+ */
+export type PlatformPricingProfileResponse = {
+    /**
+     * A set of budget pricing values each sport league can name: a synced field of the league never priced before is put in order by its sources and priced with its values, and the price dialog offers them.
+     */
+    platformPricingProfile: {
+        /**
+         * Whole dollars. The salary cap the prices are a share of, and the cap of every budget contest on the event.
+         */
+        salaryCap: number;
+        /**
+         * Whole dollars. Every price is rounded to a multiple of it. At most the worst golfer's price.
+         */
+        unit: number;
+        /**
+         * The best seed's price, as a percentage of the salary cap.
+         */
+        topSharePercent: number;
+        /**
+         * The worst seed's price, as a percentage of the salary cap. At most `topSharePercent`.
+         */
+        floorSharePercent: number;
+        /**
+         * How fast prices fall from the top: 1 is a straight line; higher keeps the top few expensive and drops the middle of the field towards the floor.
+         */
+        steepness: number;
+        /**
+         * The root admin's name for the profile, unique among its kind: "6 tiers of 10", "Standard". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.
+         */
+        name: string;
+        /**
+         * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
+         */
+        code: string;
+        /**
+         * Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).
+         */
+        description: string;
+        /**
+         * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
+         */
+        sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
+        id: string;
+        /**
+         * How many sport leagues name the profile. One any league names can't be deleted.
+         */
+        sportLeagueCount: number;
+        /**
+         * ISO 8601 datetime string.
+         */
+        createdAt: string;
+        /**
+         * ISO 8601 datetime string.
+         */
+        updatedAt: string;
+    };
+};
+
+/**
+ * A named set of budget pricing values.
+ */
+export type BudgetPricingProfile = {
+    /**
+     * Whole dollars. The salary cap the prices are a share of, and the cap of every budget contest on the event.
+     */
+    salaryCap: number;
+    /**
+     * Whole dollars. Every price is rounded to a multiple of it. At most the worst golfer's price.
+     */
+    unit: number;
+    /**
+     * The best seed's price, as a percentage of the salary cap.
+     */
+    topSharePercent: number;
+    /**
+     * The worst seed's price, as a percentage of the salary cap. At most `topSharePercent`.
+     */
+    floorSharePercent: number;
+    /**
+     * How fast prices fall from the top: 1 is a straight line; higher keeps the top few expensive and drops the middle of the field towards the floor.
+     */
+    steepness: number;
+    /**
+     * The profile's name, such as "Standard".
+     */
+    name: string;
+};
+
+/**
+ * One stat a scoring profile counts.
+ */
+export type PlatformScoringProfileWeightDto = {
+    /**
+     * The stat counted.
+     */
+    stat: 'PASSING_TOUCHDOWNS' | 'RUSHING_TOUCHDOWNS' | 'RECEIVING_TOUCHDOWNS' | 'RECEPTIONS' | 'PASSING_YARDS' | 'RUSHING_YARDS' | 'RECEIVING_YARDS' | 'POINTS' | 'REBOUNDS' | 'ASSISTS' | 'GOALS' | 'SHOTS_ON_GOAL' | 'SHOTS_ON_TARGET' | 'TOTAL_BASES' | 'RUNS' | 'RUNS_BATTED_IN' | 'WALKS' | 'STOLEN_BASES';
+    /**
+     * Points earned for every perUnits of the stat.
+     */
+    points: number;
+    /**
+     * How many of the stat earn the points: 1 for "per touchdown", 10 for "per 10 yards".
+     */
+    perUnits: number;
+};
+
+/**
+ * A composite: how a player's Game is scored from their box score. Seeded by migration and never edited in the app; each sport league names one, or none.
+ */
+export type PlatformScoringProfileDto = {
+    id: string;
+    /**
+     * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
+     */
+    code: string;
+    /**
+     * Plain English for agents and root admins: what the composite counts. Commissioners and members read the display strings keyed by the code (scoringProfile.<CODE>.name, .description, .help).
+     */
+    description: string;
+    /**
+     * The stats it counts, in the order a box score lists them. A player's Game scores the sum over them, rounded down to a whole number.
+     */
+    weights: Array<{
+        /**
+         * The stat counted.
+         */
+        stat: 'PASSING_TOUCHDOWNS' | 'RUSHING_TOUCHDOWNS' | 'RECEIVING_TOUCHDOWNS' | 'RECEPTIONS' | 'PASSING_YARDS' | 'RUSHING_YARDS' | 'RECEIVING_YARDS' | 'POINTS' | 'REBOUNDS' | 'ASSISTS' | 'GOALS' | 'SHOTS_ON_GOAL' | 'SHOTS_ON_TARGET' | 'TOTAL_BASES' | 'RUNS' | 'RUNS_BATTED_IN' | 'WALKS' | 'STOLEN_BASES';
+        /**
+         * Points earned for every perUnits of the stat.
+         */
+        points: number;
+        /**
+         * How many of the stat earn the points: 1 for "per touchdown", 10 for "per 10 yards".
+         */
+        perUnits: number;
+    }>;
+    /**
+     * How many sport leagues score their players by it.
+     */
+    sportLeagueCount: number;
+};
+
+/**
+ * Every scoring profile.
+ */
+export type PlatformScoringProfileListResponse = {
+    /**
+     * Every scoring profile, by code.
+     */
+    platformScoringProfiles: Array<{
+        id: string;
+        /**
+         * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
+         */
+        code: string;
+        /**
+         * Plain English for agents and root admins: what the composite counts. Commissioners and members read the display strings keyed by the code (scoringProfile.<CODE>.name, .description, .help).
+         */
+        description: string;
+        /**
+         * The stats it counts, in the order a box score lists them. A player's Game scores the sum over them, rounded down to a whole number.
+         */
+        weights: Array<{
+            /**
+             * The stat counted.
+             */
+            stat: 'PASSING_TOUCHDOWNS' | 'RUSHING_TOUCHDOWNS' | 'RECEIVING_TOUCHDOWNS' | 'RECEPTIONS' | 'PASSING_YARDS' | 'RUSHING_YARDS' | 'RECEIVING_YARDS' | 'POINTS' | 'REBOUNDS' | 'ASSISTS' | 'GOALS' | 'SHOTS_ON_GOAL' | 'SHOTS_ON_TARGET' | 'TOTAL_BASES' | 'RUNS' | 'RUNS_BATTED_IN' | 'WALKS' | 'STOLEN_BASES';
+            /**
+             * Points earned for every perUnits of the stat.
+             */
+            points: number;
+            /**
+             * How many of the stat earn the points: 1 for "per touchdown", 10 for "per 10 yards".
+             */
+            perUnits: number;
+        }>;
+        /**
+         * How many sport leagues score their players by it.
+         */
+        sportLeagueCount: number;
+    }>;
+};
+
+/**
+ * How a player is rated (#2028): the average of their scores in their team's latest completed Games, the lowest dropped, a short history filled with the position's baseline. Seeded by migration and never edited (#2364). Each sport league names one, or none.
+ */
+export type PlatformRatingProfileDto = {
+    id: string;
+    /**
+     * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
+     */
+    code: string;
+    /**
+     * Plain English for agents and root admins: what the profile counts. Screens read the display strings keyed by the code (ratingProfile.<CODE>.name).
+     */
+    description: string;
+    /**
+     * How many of the team's latest completed Games a rating looks at, across Seasons, test slots skipped.
+     */
+    gamesCounted: number;
+    /**
+     * How many of the lowest values in that window are dropped before averaging; fewer than gamesCounted.
+     */
+    lowestDropped: number;
+    /**
+     * When the team has played fewer than gamesCounted Games, each missing Game counts as this percent of the position's baseline rating.
+     */
+    baselineFillPercent: number;
+    /**
+     * How many sport leagues rate their players by it.
+     */
+    sportLeagueCount: number;
+};
+
+/**
+ * Every rating profile.
+ */
+export type PlatformRatingProfileListResponse = {
+    /**
+     * Every rating profile, by code.
+     */
+    platformRatingProfiles: Array<{
+        id: string;
+        /**
+         * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
+         */
+        code: string;
+        /**
+         * Plain English for agents and root admins: what the profile counts. Screens read the display strings keyed by the code (ratingProfile.<CODE>.name).
+         */
+        description: string;
+        /**
+         * How many of the team's latest completed Games a rating looks at, across Seasons, test slots skipped.
+         */
+        gamesCounted: number;
+        /**
+         * How many of the lowest values in that window are dropped before averaging; fewer than gamesCounted.
+         */
+        lowestDropped: number;
+        /**
+         * When the team has played fewer than gamesCounted Games, each missing Game counts as this percent of the position's baseline rating.
+         */
+        baselineFillPercent: number;
+        /**
+         * How many sport leagues rate their players by it.
+         */
+        sportLeagueCount: number;
+    }>;
+};
+
+/**
  * The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest.
  */
 export type EventPageNextSlotDto = {
@@ -31883,6 +32676,33 @@ export type EventPageNextSlotDto = {
      * When the event ends, when known.
      */
     endDate: string | null;
+};
+
+/**
+ * The composite an offer's contests score players by: the page's sport league's scoring profile, which a contest made now copies (#2507).
+ */
+export type EventPageOfferScoringProfileDto = {
+    /**
+     * The scoring profile's code. Its screen words are the display strings keyed by it (scoringProfile.<CODE>.name, .description).
+     */
+    code: string;
+    /**
+     * The stats it counts, in the profile's own order (the order a box score lists them). Show them in this order; never sort or filter them.
+     */
+    weights: Array<{
+        /**
+         * The stat counted.
+         */
+        stat: 'PASSING_TOUCHDOWNS' | 'RUSHING_TOUCHDOWNS' | 'RECEIVING_TOUCHDOWNS' | 'RECEPTIONS' | 'PASSING_YARDS' | 'RUSHING_YARDS' | 'RECEIVING_YARDS' | 'POINTS' | 'REBOUNDS' | 'ASSISTS' | 'GOALS' | 'SHOTS_ON_GOAL' | 'SHOTS_ON_TARGET' | 'TOTAL_BASES' | 'RUNS' | 'RUNS_BATTED_IN' | 'WALKS' | 'STOLEN_BASES';
+        /**
+         * Points earned for every perUnits of the stat.
+         */
+        points: number;
+        /**
+         * How many of the stat earn the points: 1 for "per touchdown", 10 for "per 10 yards".
+         */
+        perUnits: number;
+    }>;
 };
 
 /**
@@ -32350,6 +33170,36 @@ export type EventPageOfferDto = {
          */
         endDate: string | null;
     };
+    /**
+     * When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given.
+     */
+    closesAt: string;
+    /**
+     * For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup.
+     */
+    scoringProfile: {
+        /**
+         * The scoring profile's code. Its screen words are the display strings keyed by it (scoringProfile.<CODE>.name, .description).
+         */
+        code: string;
+        /**
+         * The stats it counts, in the profile's own order (the order a box score lists them). Show them in this order; never sort or filter them.
+         */
+        weights: Array<{
+            /**
+             * The stat counted.
+             */
+            stat: 'PASSING_TOUCHDOWNS' | 'RUSHING_TOUCHDOWNS' | 'RECEIVING_TOUCHDOWNS' | 'RECEPTIONS' | 'PASSING_YARDS' | 'RUSHING_YARDS' | 'RECEIVING_YARDS' | 'POINTS' | 'REBOUNDS' | 'ASSISTS' | 'GOALS' | 'SHOTS_ON_GOAL' | 'SHOTS_ON_TARGET' | 'TOTAL_BASES' | 'RUNS' | 'RUNS_BATTED_IN' | 'WALKS' | 'STOLEN_BASES';
+            /**
+             * Points earned for every perUnits of the stat.
+             */
+            points: number;
+            /**
+             * How many of the stat earn the points: 1 for "per touchdown", 10 for "per 10 yards".
+             */
+            perUnits: number;
+        }>;
+    } | null;
 };
 
 /**
@@ -32895,6 +33745,36 @@ export type EventPageDto = {
              */
             endDate: string | null;
         };
+        /**
+         * When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given.
+         */
+        closesAt: string;
+        /**
+         * For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup.
+         */
+        scoringProfile: {
+            /**
+             * The scoring profile's code. Its screen words are the display strings keyed by it (scoringProfile.<CODE>.name, .description).
+             */
+            code: string;
+            /**
+             * The stats it counts, in the profile's own order (the order a box score lists them). Show them in this order; never sort or filter them.
+             */
+            weights: Array<{
+                /**
+                 * The stat counted.
+                 */
+                stat: 'PASSING_TOUCHDOWNS' | 'RUSHING_TOUCHDOWNS' | 'RECEIVING_TOUCHDOWNS' | 'RECEPTIONS' | 'PASSING_YARDS' | 'RUSHING_YARDS' | 'RECEIVING_YARDS' | 'POINTS' | 'REBOUNDS' | 'ASSISTS' | 'GOALS' | 'SHOTS_ON_GOAL' | 'SHOTS_ON_TARGET' | 'TOTAL_BASES' | 'RUNS' | 'RUNS_BATTED_IN' | 'WALKS' | 'STOLEN_BASES';
+                /**
+                 * Points earned for every perUnits of the stat.
+                 */
+                points: number;
+                /**
+                 * How many of the stat earn the points: 1 for "per touchdown", 10 for "per 10 yards".
+                 */
+                perUnits: number;
+            }>;
+        } | null;
     }>;
 };
 
@@ -33445,6 +34325,36 @@ export type EventPageResponse = {
                  */
                 endDate: string | null;
             };
+            /**
+             * When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given.
+             */
+            closesAt: string;
+            /**
+             * For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup.
+             */
+            scoringProfile: {
+                /**
+                 * The scoring profile's code. Its screen words are the display strings keyed by it (scoringProfile.<CODE>.name, .description).
+                 */
+                code: string;
+                /**
+                 * The stats it counts, in the profile's own order (the order a box score lists them). Show them in this order; never sort or filter them.
+                 */
+                weights: Array<{
+                    /**
+                     * The stat counted.
+                     */
+                    stat: 'PASSING_TOUCHDOWNS' | 'RUSHING_TOUCHDOWNS' | 'RECEIVING_TOUCHDOWNS' | 'RECEPTIONS' | 'PASSING_YARDS' | 'RUSHING_YARDS' | 'RECEIVING_YARDS' | 'POINTS' | 'REBOUNDS' | 'ASSISTS' | 'GOALS' | 'SHOTS_ON_GOAL' | 'SHOTS_ON_TARGET' | 'TOTAL_BASES' | 'RUNS' | 'RUNS_BATTED_IN' | 'WALKS' | 'STOLEN_BASES';
+                    /**
+                     * Points earned for every perUnits of the stat.
+                     */
+                    points: number;
+                    /**
+                     * How many of the stat earn the points: 1 for "per touchdown", 10 for "per 10 yards".
+                     */
+                    perUnits: number;
+                }>;
+            } | null;
         }>;
     };
 };
@@ -33458,9 +34368,13 @@ export type EventPageListQuery = {
      */
     sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
     /**
-     * true: only the pages with a slot coming, the one their primary offer shows, soonest first (#1202). Omitted or false: every active page, by sport then display order.
+     * true: only the pages with a slot coming, the one their primary offer shows (with `contestType`, their soonest offer of that type), soonest first (#1202). Omitted or false: every active page, by sport then display order.
      */
     upcoming?: boolean;
+    /**
+     * Only offers of this contest type, and only the pages left with one (#2507): the Clutch Card page's calendar asks for CLUTCH_CARD. Omitted: every offer.
+     */
+    contestType?: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
 };
 
 /**
@@ -34010,6 +34924,36 @@ export type EventPageListResponse = {
                  */
                 endDate: string | null;
             };
+            /**
+             * When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given.
+             */
+            closesAt: string;
+            /**
+             * For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup.
+             */
+            scoringProfile: {
+                /**
+                 * The scoring profile's code. Its screen words are the display strings keyed by it (scoringProfile.<CODE>.name, .description).
+                 */
+                code: string;
+                /**
+                 * The stats it counts, in the profile's own order (the order a box score lists them). Show them in this order; never sort or filter them.
+                 */
+                weights: Array<{
+                    /**
+                     * The stat counted.
+                     */
+                    stat: 'PASSING_TOUCHDOWNS' | 'RUSHING_TOUCHDOWNS' | 'RECEIVING_TOUCHDOWNS' | 'RECEPTIONS' | 'PASSING_YARDS' | 'RUSHING_YARDS' | 'RECEIVING_YARDS' | 'POINTS' | 'REBOUNDS' | 'ASSISTS' | 'GOALS' | 'SHOTS_ON_GOAL' | 'SHOTS_ON_TARGET' | 'TOTAL_BASES' | 'RUNS' | 'RUNS_BATTED_IN' | 'WALKS' | 'STOLEN_BASES';
+                    /**
+                     * Points earned for every perUnits of the stat.
+                     */
+                    points: number;
+                    /**
+                     * How many of the stat earn the points: 1 for "per touchdown", 10 for "per 10 yards".
+                     */
+                    perUnits: number;
+                }>;
+            } | null;
         }>;
     }>;
 };
@@ -38330,799 +39274,6 @@ export type CustomerUserListResponse = {
          * When the user last signed in, signed up or was given a session. Null if they have not since sign-ins were first recorded.
          */
         lastSignInAt: string | null;
-    }>;
-};
-
-/**
- * A tier profile's code, name, description, sources and layout, the whole of it. 422 PLATFORM_TIER_PROFILE_INVALID when the layout can't be used: on EQUAL_GROUPS, lastTierMax set other than exactly when lastTier is CAPPED; on RANGES, ranges out of tier order, with a gap or an overlap, open before the last tier, or ordered by ODDS first.
- */
-export type PlatformTierProfileWriteRequest = {
-    type: 'EQUAL_GROUPS';
-    /**
-     * How many tiers a new event starts with.
-     */
-    tierCount: number;
-    /**
-     * How many participants auto-tiering puts in each tier before the last.
-     */
-    tierSize: number;
-    /**
-     * What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
-     */
-    lastTier: 'ALL_REMAINING' | 'CAPPED';
-    /**
-     * The most the last tier takes when lastTier is CAPPED. Null when it is ALL_REMAINING.
-     */
-    lastTierMax: number | null;
-    /**
-     * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
-     */
-    code: string;
-    /**
-     * The root admin's name for the profile, unique among its kind: "6 tiers of 10", "Standard". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.
-     */
-    name: string;
-    /**
-     * Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).
-     */
-    description: string;
-    /**
-     * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
-     */
-    sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
-} | {
-    type: 'RANGES';
-    /**
-     * Each tier's seeds or ranks, by tier number from 1: one per tier, with no gap or overlap, and only the last open-ended.
-     */
-    ranges: Array<{
-        /**
-         * The tier, from 1.
-         */
-        tierNumber: number;
-        /**
-         * The lowest seed or rank the tier takes.
-         */
-        fromValue: number;
-        /**
-         * The highest seed or rank the tier takes. Null: everyone from fromValue on, which only the last tier may be.
-         */
-        toValue: number | null;
-    }>;
-    /**
-     * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
-     */
-    code: string;
-    /**
-     * The root admin's name for the profile, unique among its kind: "6 tiers of 10", "Standard". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.
-     */
-    name: string;
-    /**
-     * Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).
-     */
-    description: string;
-    /**
-     * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
-     */
-    sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
-};
-
-/**
- * A tier layout each sport league can name: a new event of the league starts with its tiers, and auto-tiering puts the field in order by the profile's sources, then fills the tiers: EQUAL_GROUPS, tierSize in each tier but the last (a field too small to reach the last tier is split evenly); RANGES, each participant in the tier whose range holds their seed or rank.
- */
-export type PlatformTierProfileDto = {
-    type: 'EQUAL_GROUPS';
-    /**
-     * How many tiers a new event starts with.
-     */
-    tierCount: number;
-    /**
-     * How many participants auto-tiering puts in each tier before the last.
-     */
-    tierSize: number;
-    /**
-     * What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
-     */
-    lastTier: 'ALL_REMAINING' | 'CAPPED';
-    /**
-     * The most the last tier takes when lastTier is CAPPED. Null when it is ALL_REMAINING.
-     */
-    lastTierMax: number | null;
-    /**
-     * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
-     */
-    code: string;
-    /**
-     * The root admin's name for the profile, unique among its kind: "6 tiers of 10", "Standard". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.
-     */
-    name: string;
-    /**
-     * Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).
-     */
-    description: string;
-    /**
-     * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
-     */
-    sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
-    id: string;
-    /**
-     * How many sport leagues name the profile. One any league names can't be deleted.
-     */
-    sportLeagueCount: number;
-    /**
-     * ISO 8601 datetime string.
-     */
-    createdAt: string;
-    /**
-     * ISO 8601 datetime string.
-     */
-    updatedAt: string;
-} | {
-    type: 'RANGES';
-    /**
-     * Each tier's seeds or ranks, by tier number from 1: one per tier, with no gap or overlap, and only the last open-ended.
-     */
-    ranges: Array<{
-        /**
-         * The tier, from 1.
-         */
-        tierNumber: number;
-        /**
-         * The lowest seed or rank the tier takes.
-         */
-        fromValue: number;
-        /**
-         * The highest seed or rank the tier takes. Null: everyone from fromValue on, which only the last tier may be.
-         */
-        toValue: number | null;
-    }>;
-    /**
-     * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
-     */
-    code: string;
-    /**
-     * The root admin's name for the profile, unique among its kind: "6 tiers of 10", "Standard". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.
-     */
-    name: string;
-    /**
-     * Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).
-     */
-    description: string;
-    /**
-     * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
-     */
-    sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
-    id: string;
-    /**
-     * How many sport leagues name the profile. One any league names can't be deleted.
-     */
-    sportLeagueCount: number;
-    /**
-     * ISO 8601 datetime string.
-     */
-    createdAt: string;
-    /**
-     * ISO 8601 datetime string.
-     */
-    updatedAt: string;
-};
-
-/**
- * Every tier profile.
- */
-export type PlatformTierProfileListResponse = {
-    /**
-     * A tier layout each sport league can name: a new event of the league starts with its tiers, and auto-tiering puts the field in order by the profile's sources, then fills the tiers: EQUAL_GROUPS, tierSize in each tier but the last (a field too small to reach the last tier is split evenly); RANGES, each participant in the tier whose range holds their seed or rank.
-     */
-    platformTierProfiles: Array<{
-        type: 'EQUAL_GROUPS';
-        /**
-         * How many tiers a new event starts with.
-         */
-        tierCount: number;
-        /**
-         * How many participants auto-tiering puts in each tier before the last.
-         */
-        tierSize: number;
-        /**
-         * What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
-         */
-        lastTier: 'ALL_REMAINING' | 'CAPPED';
-        /**
-         * The most the last tier takes when lastTier is CAPPED. Null when it is ALL_REMAINING.
-         */
-        lastTierMax: number | null;
-        /**
-         * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
-         */
-        code: string;
-        /**
-         * The root admin's name for the profile, unique among its kind: "6 tiers of 10", "Standard". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.
-         */
-        name: string;
-        /**
-         * Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).
-         */
-        description: string;
-        /**
-         * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
-         */
-        sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
-        id: string;
-        /**
-         * How many sport leagues name the profile. One any league names can't be deleted.
-         */
-        sportLeagueCount: number;
-        /**
-         * ISO 8601 datetime string.
-         */
-        createdAt: string;
-        /**
-         * ISO 8601 datetime string.
-         */
-        updatedAt: string;
-    } | {
-        type: 'RANGES';
-        /**
-         * Each tier's seeds or ranks, by tier number from 1: one per tier, with no gap or overlap, and only the last open-ended.
-         */
-        ranges: Array<{
-            /**
-             * The tier, from 1.
-             */
-            tierNumber: number;
-            /**
-             * The lowest seed or rank the tier takes.
-             */
-            fromValue: number;
-            /**
-             * The highest seed or rank the tier takes. Null: everyone from fromValue on, which only the last tier may be.
-             */
-            toValue: number | null;
-        }>;
-        /**
-         * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
-         */
-        code: string;
-        /**
-         * The root admin's name for the profile, unique among its kind: "6 tiers of 10", "Standard". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.
-         */
-        name: string;
-        /**
-         * Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).
-         */
-        description: string;
-        /**
-         * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
-         */
-        sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
-        id: string;
-        /**
-         * How many sport leagues name the profile. One any league names can't be deleted.
-         */
-        sportLeagueCount: number;
-        /**
-         * ISO 8601 datetime string.
-         */
-        createdAt: string;
-        /**
-         * ISO 8601 datetime string.
-         */
-        updatedAt: string;
-    }>;
-};
-
-/**
- * One tier profile.
- */
-export type PlatformTierProfileResponse = {
-    /**
-     * A tier layout each sport league can name: a new event of the league starts with its tiers, and auto-tiering puts the field in order by the profile's sources, then fills the tiers: EQUAL_GROUPS, tierSize in each tier but the last (a field too small to reach the last tier is split evenly); RANGES, each participant in the tier whose range holds their seed or rank.
-     */
-    platformTierProfile: {
-        type: 'EQUAL_GROUPS';
-        /**
-         * How many tiers a new event starts with.
-         */
-        tierCount: number;
-        /**
-         * How many participants auto-tiering puts in each tier before the last.
-         */
-        tierSize: number;
-        /**
-         * What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
-         */
-        lastTier: 'ALL_REMAINING' | 'CAPPED';
-        /**
-         * The most the last tier takes when lastTier is CAPPED. Null when it is ALL_REMAINING.
-         */
-        lastTierMax: number | null;
-        /**
-         * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
-         */
-        code: string;
-        /**
-         * The root admin's name for the profile, unique among its kind: "6 tiers of 10", "Standard". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.
-         */
-        name: string;
-        /**
-         * Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).
-         */
-        description: string;
-        /**
-         * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
-         */
-        sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
-        id: string;
-        /**
-         * How many sport leagues name the profile. One any league names can't be deleted.
-         */
-        sportLeagueCount: number;
-        /**
-         * ISO 8601 datetime string.
-         */
-        createdAt: string;
-        /**
-         * ISO 8601 datetime string.
-         */
-        updatedAt: string;
-    } | {
-        type: 'RANGES';
-        /**
-         * Each tier's seeds or ranks, by tier number from 1: one per tier, with no gap or overlap, and only the last open-ended.
-         */
-        ranges: Array<{
-            /**
-             * The tier, from 1.
-             */
-            tierNumber: number;
-            /**
-             * The lowest seed or rank the tier takes.
-             */
-            fromValue: number;
-            /**
-             * The highest seed or rank the tier takes. Null: everyone from fromValue on, which only the last tier may be.
-             */
-            toValue: number | null;
-        }>;
-        /**
-         * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
-         */
-        code: string;
-        /**
-         * The root admin's name for the profile, unique among its kind: "6 tiers of 10", "Standard". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.
-         */
-        name: string;
-        /**
-         * Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).
-         */
-        description: string;
-        /**
-         * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
-         */
-        sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
-        id: string;
-        /**
-         * How many sport leagues name the profile. One any league names can't be deleted.
-         */
-        sportLeagueCount: number;
-        /**
-         * ISO 8601 datetime string.
-         */
-        createdAt: string;
-        /**
-         * ISO 8601 datetime string.
-         */
-        updatedAt: string;
-    };
-};
-
-/**
- * A pricing profile's code, name, description, sources and values, the whole of it. 422 PLATFORM_PRICING_PROFILE_INVALID when the values contradict each other.
- */
-export type PlatformPricingProfileWriteRequest = {
-    /**
-     * Whole dollars. The salary cap the prices are a share of, and the cap of every budget contest on the event.
-     */
-    salaryCap: number;
-    /**
-     * Whole dollars. Every price is rounded to a multiple of it. At most the worst golfer's price.
-     */
-    unit: number;
-    /**
-     * The best seed's price, as a percentage of the salary cap.
-     */
-    topSharePercent: number;
-    /**
-     * The worst seed's price, as a percentage of the salary cap. At most `topSharePercent`.
-     */
-    floorSharePercent: number;
-    /**
-     * How fast prices fall from the top: 1 is a straight line; higher keeps the top few expensive and drops the middle of the field towards the floor.
-     */
-    steepness: number;
-    /**
-     * The root admin's name for the profile, unique among its kind: "6 tiers of 10", "Standard". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.
-     */
-    name: string;
-    /**
-     * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
-     */
-    code: string;
-    /**
-     * Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).
-     */
-    description: string;
-    /**
-     * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
-     */
-    sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
-};
-
-/**
- * A set of budget pricing values each sport league can name: a synced field of the league never priced before is put in order by its sources and priced with its values, and the price dialog offers them.
- */
-export type PlatformPricingProfileDto = {
-    /**
-     * Whole dollars. The salary cap the prices are a share of, and the cap of every budget contest on the event.
-     */
-    salaryCap: number;
-    /**
-     * Whole dollars. Every price is rounded to a multiple of it. At most the worst golfer's price.
-     */
-    unit: number;
-    /**
-     * The best seed's price, as a percentage of the salary cap.
-     */
-    topSharePercent: number;
-    /**
-     * The worst seed's price, as a percentage of the salary cap. At most `topSharePercent`.
-     */
-    floorSharePercent: number;
-    /**
-     * How fast prices fall from the top: 1 is a straight line; higher keeps the top few expensive and drops the middle of the field towards the floor.
-     */
-    steepness: number;
-    /**
-     * The root admin's name for the profile, unique among its kind: "6 tiers of 10", "Standard". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.
-     */
-    name: string;
-    /**
-     * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
-     */
-    code: string;
-    /**
-     * Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).
-     */
-    description: string;
-    /**
-     * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
-     */
-    sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
-    id: string;
-    /**
-     * How many sport leagues name the profile. One any league names can't be deleted.
-     */
-    sportLeagueCount: number;
-    /**
-     * ISO 8601 datetime string.
-     */
-    createdAt: string;
-    /**
-     * ISO 8601 datetime string.
-     */
-    updatedAt: string;
-};
-
-/**
- * Every pricing profile.
- */
-export type PlatformPricingProfileListResponse = {
-    /**
-     * Every pricing profile, by name.
-     */
-    platformPricingProfiles: Array<{
-        /**
-         * Whole dollars. The salary cap the prices are a share of, and the cap of every budget contest on the event.
-         */
-        salaryCap: number;
-        /**
-         * Whole dollars. Every price is rounded to a multiple of it. At most the worst golfer's price.
-         */
-        unit: number;
-        /**
-         * The best seed's price, as a percentage of the salary cap.
-         */
-        topSharePercent: number;
-        /**
-         * The worst seed's price, as a percentage of the salary cap. At most `topSharePercent`.
-         */
-        floorSharePercent: number;
-        /**
-         * How fast prices fall from the top: 1 is a straight line; higher keeps the top few expensive and drops the middle of the field towards the floor.
-         */
-        steepness: number;
-        /**
-         * The root admin's name for the profile, unique among its kind: "6 tiers of 10", "Standard". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.
-         */
-        name: string;
-        /**
-         * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
-         */
-        code: string;
-        /**
-         * Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).
-         */
-        description: string;
-        /**
-         * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
-         */
-        sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
-        id: string;
-        /**
-         * How many sport leagues name the profile. One any league names can't be deleted.
-         */
-        sportLeagueCount: number;
-        /**
-         * ISO 8601 datetime string.
-         */
-        createdAt: string;
-        /**
-         * ISO 8601 datetime string.
-         */
-        updatedAt: string;
-    }>;
-};
-
-/**
- * One pricing profile.
- */
-export type PlatformPricingProfileResponse = {
-    /**
-     * A set of budget pricing values each sport league can name: a synced field of the league never priced before is put in order by its sources and priced with its values, and the price dialog offers them.
-     */
-    platformPricingProfile: {
-        /**
-         * Whole dollars. The salary cap the prices are a share of, and the cap of every budget contest on the event.
-         */
-        salaryCap: number;
-        /**
-         * Whole dollars. Every price is rounded to a multiple of it. At most the worst golfer's price.
-         */
-        unit: number;
-        /**
-         * The best seed's price, as a percentage of the salary cap.
-         */
-        topSharePercent: number;
-        /**
-         * The worst seed's price, as a percentage of the salary cap. At most `topSharePercent`.
-         */
-        floorSharePercent: number;
-        /**
-         * How fast prices fall from the top: 1 is a straight line; higher keeps the top few expensive and drops the middle of the field towards the floor.
-         */
-        steepness: number;
-        /**
-         * The root admin's name for the profile, unique among its kind: "6 tiers of 10", "Standard". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.
-         */
-        name: string;
-        /**
-         * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
-         */
-        code: string;
-        /**
-         * Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).
-         */
-        description: string;
-        /**
-         * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
-         */
-        sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
-        id: string;
-        /**
-         * How many sport leagues name the profile. One any league names can't be deleted.
-         */
-        sportLeagueCount: number;
-        /**
-         * ISO 8601 datetime string.
-         */
-        createdAt: string;
-        /**
-         * ISO 8601 datetime string.
-         */
-        updatedAt: string;
-    };
-};
-
-/**
- * A named set of budget pricing values.
- */
-export type BudgetPricingProfile = {
-    /**
-     * Whole dollars. The salary cap the prices are a share of, and the cap of every budget contest on the event.
-     */
-    salaryCap: number;
-    /**
-     * Whole dollars. Every price is rounded to a multiple of it. At most the worst golfer's price.
-     */
-    unit: number;
-    /**
-     * The best seed's price, as a percentage of the salary cap.
-     */
-    topSharePercent: number;
-    /**
-     * The worst seed's price, as a percentage of the salary cap. At most `topSharePercent`.
-     */
-    floorSharePercent: number;
-    /**
-     * How fast prices fall from the top: 1 is a straight line; higher keeps the top few expensive and drops the middle of the field towards the floor.
-     */
-    steepness: number;
-    /**
-     * The profile's name, such as "Standard".
-     */
-    name: string;
-};
-
-/**
- * One stat a scoring profile counts.
- */
-export type PlatformScoringProfileWeightDto = {
-    /**
-     * The stat counted.
-     */
-    stat: 'PASSING_TOUCHDOWNS' | 'RUSHING_TOUCHDOWNS' | 'RECEIVING_TOUCHDOWNS' | 'RECEPTIONS' | 'PASSING_YARDS' | 'RUSHING_YARDS' | 'RECEIVING_YARDS' | 'POINTS' | 'REBOUNDS' | 'ASSISTS' | 'GOALS' | 'SHOTS_ON_GOAL' | 'SHOTS_ON_TARGET' | 'TOTAL_BASES' | 'RUNS' | 'RUNS_BATTED_IN' | 'WALKS' | 'STOLEN_BASES';
-    /**
-     * Points earned for every perUnits of the stat.
-     */
-    points: number;
-    /**
-     * How many of the stat earn the points: 1 for "per touchdown", 10 for "per 10 yards".
-     */
-    perUnits: number;
-};
-
-/**
- * A composite: how a player's Game is scored from their box score. Seeded by migration and never edited in the app; each sport league names one, or none.
- */
-export type PlatformScoringProfileDto = {
-    id: string;
-    /**
-     * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
-     */
-    code: string;
-    /**
-     * Plain English for agents and root admins: what the composite counts. Commissioners and members read the display strings keyed by the code (scoringProfile.<CODE>.name, .description, .help).
-     */
-    description: string;
-    /**
-     * The stats it counts, in the order a box score lists them. A player's Game scores the sum over them, rounded down to a whole number.
-     */
-    weights: Array<{
-        /**
-         * The stat counted.
-         */
-        stat: 'PASSING_TOUCHDOWNS' | 'RUSHING_TOUCHDOWNS' | 'RECEIVING_TOUCHDOWNS' | 'RECEPTIONS' | 'PASSING_YARDS' | 'RUSHING_YARDS' | 'RECEIVING_YARDS' | 'POINTS' | 'REBOUNDS' | 'ASSISTS' | 'GOALS' | 'SHOTS_ON_GOAL' | 'SHOTS_ON_TARGET' | 'TOTAL_BASES' | 'RUNS' | 'RUNS_BATTED_IN' | 'WALKS' | 'STOLEN_BASES';
-        /**
-         * Points earned for every perUnits of the stat.
-         */
-        points: number;
-        /**
-         * How many of the stat earn the points: 1 for "per touchdown", 10 for "per 10 yards".
-         */
-        perUnits: number;
-    }>;
-    /**
-     * How many sport leagues score their players by it.
-     */
-    sportLeagueCount: number;
-};
-
-/**
- * Every scoring profile.
- */
-export type PlatformScoringProfileListResponse = {
-    /**
-     * Every scoring profile, by code.
-     */
-    platformScoringProfiles: Array<{
-        id: string;
-        /**
-         * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
-         */
-        code: string;
-        /**
-         * Plain English for agents and root admins: what the composite counts. Commissioners and members read the display strings keyed by the code (scoringProfile.<CODE>.name, .description, .help).
-         */
-        description: string;
-        /**
-         * The stats it counts, in the order a box score lists them. A player's Game scores the sum over them, rounded down to a whole number.
-         */
-        weights: Array<{
-            /**
-             * The stat counted.
-             */
-            stat: 'PASSING_TOUCHDOWNS' | 'RUSHING_TOUCHDOWNS' | 'RECEIVING_TOUCHDOWNS' | 'RECEPTIONS' | 'PASSING_YARDS' | 'RUSHING_YARDS' | 'RECEIVING_YARDS' | 'POINTS' | 'REBOUNDS' | 'ASSISTS' | 'GOALS' | 'SHOTS_ON_GOAL' | 'SHOTS_ON_TARGET' | 'TOTAL_BASES' | 'RUNS' | 'RUNS_BATTED_IN' | 'WALKS' | 'STOLEN_BASES';
-            /**
-             * Points earned for every perUnits of the stat.
-             */
-            points: number;
-            /**
-             * How many of the stat earn the points: 1 for "per touchdown", 10 for "per 10 yards".
-             */
-            perUnits: number;
-        }>;
-        /**
-         * How many sport leagues score their players by it.
-         */
-        sportLeagueCount: number;
-    }>;
-};
-
-/**
- * How a player is rated (#2028): the average of their scores in their team's latest completed Games, the lowest dropped, a short history filled with the position's baseline. Seeded by migration and never edited (#2364). Each sport league names one, or none.
- */
-export type PlatformRatingProfileDto = {
-    id: string;
-    /**
-     * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
-     */
-    code: string;
-    /**
-     * Plain English for agents and root admins: what the profile counts. Screens read the display strings keyed by the code (ratingProfile.<CODE>.name).
-     */
-    description: string;
-    /**
-     * How many of the team's latest completed Games a rating looks at, across Seasons, test slots skipped.
-     */
-    gamesCounted: number;
-    /**
-     * How many of the lowest values in that window are dropped before averaging; fewer than gamesCounted.
-     */
-    lowestDropped: number;
-    /**
-     * When the team has played fewer than gamesCounted Games, each missing Game counts as this percent of the position's baseline rating.
-     */
-    baselineFillPercent: number;
-    /**
-     * How many sport leagues rate their players by it.
-     */
-    sportLeagueCount: number;
-};
-
-/**
- * Every rating profile.
- */
-export type PlatformRatingProfileListResponse = {
-    /**
-     * Every rating profile, by code.
-     */
-    platformRatingProfiles: Array<{
-        id: string;
-        /**
-         * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
-         */
-        code: string;
-        /**
-         * Plain English for agents and root admins: what the profile counts. Screens read the display strings keyed by the code (ratingProfile.<CODE>.name).
-         */
-        description: string;
-        /**
-         * How many of the team's latest completed Games a rating looks at, across Seasons, test slots skipped.
-         */
-        gamesCounted: number;
-        /**
-         * How many of the lowest values in that window are dropped before averaging; fewer than gamesCounted.
-         */
-        lowestDropped: number;
-        /**
-         * When the team has played fewer than gamesCounted Games, each missing Game counts as this percent of the position's baseline rating.
-         */
-        baselineFillPercent: number;
-        /**
-         * How many sport leagues rate their players by it.
-         */
-        sportLeagueCount: number;
     }>;
 };
 
@@ -46566,9 +46717,13 @@ export type ListEventPagesData = {
          */
         sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
         /**
-         * true: only the pages with a slot coming, the one their primary offer shows, soonest first (#1202). Omitted or false: every active page, by sport then display order.
+         * true: only the pages with a slot coming, the one their primary offer shows (with `contestType`, their soonest offer of that type), soonest first (#1202). Omitted or false: every active page, by sport then display order.
          */
         upcoming?: boolean;
+        /**
+         * Only offers of this contest type, and only the pages left with one (#2507): the Clutch Card page's calendar asks for CLUTCH_CARD. Omitted: every offer.
+         */
+        contestType?: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
     };
     url: '/api/v1/event-pages/';
 };

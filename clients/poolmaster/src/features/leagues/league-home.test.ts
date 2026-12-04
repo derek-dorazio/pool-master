@@ -121,6 +121,15 @@ describe('describeLiveProgress', () => {
     expect(describeLiveProgress({ progress: { played: 1, total: 2, unit: 'EVENTS' } }, 'en-US')).toBe('1 of 2 events played');
   });
 
+  it('words a total of one in the singular from the display strings: 1 of 1 game played, 0 of 1 week played', () => {
+    expect(describeLiveProgress({ progress: { played: 1, total: 1, unit: 'GAMES' } }, 'en-US')).toBe('1 of 1 game played');
+    expect(describeLiveProgress({ progress: { played: 0, total: 1, unit: 'WEEKS' } }, 'en-US')).toBe('0 of 1 week played');
+  });
+
+  it('formats large counts for the reader\'s locale', () => {
+    expect(describeLiveProgress({ progress: { played: 1200, total: 1500, unit: 'GAMES' } }, 'en-US')).toBe('1,200 of 1,500 games played');
+  });
+
   it('says nothing where the list gives no progress', () => {
     expect(describeLiveProgress({ progress: null }, 'en-US')).toBeNull();
     expect(describeLiveProgress({}, 'en-US')).toBeNull();

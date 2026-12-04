@@ -1,5 +1,5 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
-import { type ContestEntryStatus, ContestStatus, ContestType } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType } from '@poolmaster/shared/domain';
 import type { ContestDto } from '@poolmaster/shared/dto';
 import type { StatusBadgeProps } from '@/features/shared/ui';
 import { hasContestEventStarted } from './contest-events';
@@ -20,13 +20,8 @@ export const CONTEST_STATUS_TONES: Record<ContestStatus, NonNullable<StatusBadge
   COMPLETED: 'final',
 };
 
-export const CONTEST_ENTRY_STATUS_TONES: Record<ContestEntryStatus, NonNullable<StatusBadgeProps['tone']>> = {
-  DRAFT: 'warning',
-  SUBMITTED: 'success',
-};
-
 export function isHistoricalContest(status: ContestStatus) {
-  return status === 'COMPLETED';
+  return status === ContestStatus.COMPLETED;
 }
 
 /**
@@ -75,7 +70,7 @@ export function canRenameEntries(contest: ContestDto, now: Date = new Date()) {
 }
 
 export function shouldPollContestEntries(status: ContestStatus | null | undefined) {
-  return status === 'ACTIVE';
+  return status === ContestStatus.ACTIVE;
 }
 
 /**
