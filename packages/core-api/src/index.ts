@@ -82,6 +82,7 @@ import { ProviderWebhookSwitch } from './modules/ingestion/provider-webhook-swit
 import { providerLookupOf } from './modules/ingestion/provider-lookup';
 import { ProviderSettingsService } from './modules/ingestion/provider-settings-service';
 import { PrismaProviderSettingsRepository } from './adapters/prisma-provider-settings-repository';
+import { useProviderCatalog } from './adapters/provider-catalog';
 import { IngestionService } from './modules/ingestion/ingestion-service';
 import { plansModule } from './modules/plans/routes';
 import { PlanEntitlementsService } from './modules/plans/plan-entitlements-service';
@@ -209,6 +210,8 @@ export function buildApp(options: BuildAppOptions = {}) {
   const registry = new ProviderRegistry();
   const providerSettingsRepository = new PrismaProviderSettingsRepository(prisma);
   const providerSettings = new ProviderSettingsStore(providerSettingsRepository, app.log);
+  // Sport league and event reads name their sync provider from these rows (#2063).
+  useProviderCatalog(providerSettings);
   const balldontlieWebhookSecret = readBalldontlieWebhookSecret(process.env);
   const providerWebhooks = new ProviderWebhookSwitch(providerSettings, {
     ...(balldontlieWebhookSecret !== undefined && { [ProviderCode.BALLDONTLIE]: balldontlieWebhookSecret }),

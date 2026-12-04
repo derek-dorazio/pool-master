@@ -102,6 +102,7 @@ import { EventFeedSync, type IngestionCallbacks } from '../../packages/core-api/
 import { ProviderSyncRunLedger } from '../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { ProviderRegistry } from '../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import { ProviderSettingsStore } from '../../packages/core-api/src/modules/ingestion/provider-settings-store';
+import { useProviderCatalog } from '../../packages/core-api/src/adapters/provider-catalog';
 import { ProviderWebhookSwitch } from '../../packages/core-api/src/modules/ingestion/provider-webhook-switch';
 import { providerLookupOf } from '../../packages/core-api/src/modules/ingestion/provider-lookup';
 import { ProviderSettingsService } from '../../packages/core-api/src/modules/ingestion/provider-settings-service';
@@ -427,6 +428,8 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   const {
     store: providerSettings, webhooks: providerWebhooks, webhookProviderIds, providers, settingsService: providerSettingsService,
   } = await integrationProviderSettings(prisma, providerRegistry);
+  // The rows sport league and event reads name their sync provider from, as index.ts sets them (#2063).
+  useProviderCatalog(providerSettings);
   // The one reader of PLAN_CONFIG, as in index.ts: the outbox and the routes share it.
   const planEntitlements = new PlanEntitlementsService({
     leagues: new PrismaLeagueRepository(prisma),
