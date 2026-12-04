@@ -38,6 +38,7 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
     findStatTeams: () => Promise.resolve(new Map([['12', 'team-chiefs']])),
     findGameStats: () => Promise.resolve(rows),
     replaceGameStats: (input) => { rows = [...input.rows]; return Promise.resolve(); },
+    findLeagueParticipantIds: () => Promise.reject(new Error('The feed sync does not check a test box score')),
   };
   const sync = new GameBoxScoreSync({
     sportLeagues: { findById: () => Promise.resolve(league) },
@@ -52,6 +53,7 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
     },
     stats,
     findings: {
+      raise: (raises) => { raised.push(...raises); return Promise.resolve(); },
       raiseOfSource: (_source, raises) => { raised.push(...raises); return Promise.resolve(); },
       raiseUnmappedParticipants: () => Promise.resolve(),
       resolveOfSource: (_source, input) => { resolved.push(input.kind); return Promise.resolve(1); },

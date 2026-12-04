@@ -9,6 +9,7 @@ import type { PrismaClient } from '@prisma/client';
 import { RootAdminPeriodEntry } from './root-admin-period-entry';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { GamePlayerStatWriter } from '../ingestion/stats/game-player-stat-writer';
+import { writePlayerFieldRows } from '../ingestion/persistence/player-field-rows';
 import { PrismaGamePlayerStatRepository } from '../../adapters/prisma-game-player-stat-repository';
 import { TestBoxScoreService } from './test-box-score-service';
 import type { FastifyBaseLogger } from 'fastify';
@@ -248,6 +249,7 @@ export function createSportEventParticipantService(
     valuations: new PrismaSportEventSlotParticipantValuationRepository(prisma),
     fieldCache: eventFieldCache,
     domainEvents,
+    playerFieldRows: (input) => writePlayerFieldRows(prisma, input, domainEvents),
     logger,
   });
 }
