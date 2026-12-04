@@ -1,4 +1,4 @@
-import { ContestType, Sport } from '@poolmaster/shared/domain';
+import { ContestType, Sport, TierSetKind } from '@poolmaster/shared/domain';
 import { sportContestTypes } from '@/test/sport-play';
 import { describe, expect, it } from 'vitest';
 import type { ContestConfigTemplateDto } from '@/lib/api';
@@ -9,7 +9,9 @@ import {
   formatChoicesFor,
   isCreatableContestType,
   leagueStartingFormatOf,
+  pickSetOf,
 } from './create-contest-helpers';
+import { sportEventFixture, tierSetFixture } from '@/features/root-admin/sport-test-fixtures';
 
 type Preset = Pick<ContestConfigTemplateDto, 'id' | 'isDefault'>;
 
@@ -38,6 +40,32 @@ describe('formatChoicesFor', () => {
       ContestType.SURVIVOR,
       ContestType.SQUARES,
     ]);
+  });
+});
+
+describe('the Clutch Card on create', () => {
+  it('offers a Clutch Card card where the API offers the contest type, since its entries pick on the tiered entry screen', () => {
+    const choices = formatChoicesFor([ContestType.TIERED, ContestType.CLUTCH_CARD]);
+
+    expect(choices.map((choice) => choice.contestType)).toEqual([ContestType.TIERED, ContestType.CLUTCH_CARD]);
+    expect(choices[1]?.describe({ one: 'team', many: 'teams' })).toMatch(/one player from each tier/);
+  });
+
+  it('reads a Clutch Card\'s tiers and picks per tier from the player set of the slot it starts at, and a tiered contest\'s from the event\'s own tier-set slot', () => {
+    const choice = { picksPerTier: 1, rosterSize: 4, countedScoresDefault: 4 };
+    const event = sportEventFixture({
+      tierCount: 6,
+      tieredRosterChoices: [],
+      tierSets: [
+        tierSetFixture({ seasonSlotId: 'slot-1' }),
+        tierSetFixture({ seasonSlotId: 'slot-1', setKind: TierSetKind.PLAYER, isTierSetSlot: false, tierCount: 5, tieredRosterChoices: [] }),
+        tierSetFixture({ seasonSlotId: 'slot-2', setKind: TierSetKind.PLAYER, isTierSetSlot: false, tierCount: 4, tieredRosterChoices: [choice] }),
+      ],
+    });
+
+    expect(pickSetOf(event, ContestType.CLUTCH_CARD, 'slot-2')).toEqual({ tierCount: 4, tieredRosterChoices: [choice] });
+    expect(pickSetOf(event, ContestType.CLUTCH_CARD, 'slot-3')).toEqual({ tierCount: 0, tieredRosterChoices: [] });
+    expect(pickSetOf(event, ContestType.TIERED, 'slot-2')).toEqual({ tierCount: 6, tieredRosterChoices: [] });
   });
 });
 

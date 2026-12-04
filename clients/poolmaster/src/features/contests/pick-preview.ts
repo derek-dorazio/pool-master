@@ -1,4 +1,4 @@
-import { PickEmMode, ContestType, ScoringDefinition, type ContestScoring, type SportNoun } from '@poolmaster/shared/domain';
+import { PickEmMode, ContestType, picksByTier, ScoringDefinition, type ContestScoring, type SportNoun } from '@poolmaster/shared/domain';
 import type { ContestConfigurationRequest } from '@poolmaster/shared/dto';
 import type {
   ContestTiebreakerDto,
@@ -113,7 +113,7 @@ export function pickPreviewUnavailableReason({
   if (event.participantCount === 0) {
     return `This event's ${participant.many} aren't loaded yet, so there is nothing to pick from.`;
   }
-  if (contestType === ContestType.TIERED && tierCount === 0) {
+  if (picksByTier(contestType) && tierCount === 0) {
     return `This event's tiers aren't set yet, so its ${participant.many} can't be shown by tier.`;
   }
   if (contestType === ContestType.BUDGET_PICK && event.pricing === null) {

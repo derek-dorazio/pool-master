@@ -11337,6 +11337,23 @@ export type SportEventTierSetDto = {
          */
         platformTierProfileId: string;
     } | null;
+    /**
+     * On a PLAYER set, the picks per tier a Clutch Card starting at this slot may take (#2054): 1 up to its smallest tier's size, each with its roster and default scores that count; empty while the set is not built. Null on a FIELD set, whose choices are the event's tieredRosterChoices.
+     */
+    tieredRosterChoices: Array<{
+        /**
+         * Picks an entry takes from each tier.
+         */
+        picksPerTier: number;
+        /**
+         * The entry's roster at this picks per tier: the tier count times it.
+         */
+        rosterSize: number;
+        /**
+         * The scores that count a tiered contest starts with at this picks per tier.
+         */
+        countedScoresDefault: number;
+    }> | null;
 };
 
 /**
@@ -11621,6 +11638,23 @@ export type SportEventDto = {
              */
             platformTierProfileId: string;
         } | null;
+        /**
+         * On a PLAYER set, the picks per tier a Clutch Card starting at this slot may take (#2054): 1 up to its smallest tier's size, each with its roster and default scores that count; empty while the set is not built. Null on a FIELD set, whose choices are the event's tieredRosterChoices.
+         */
+        tieredRosterChoices: Array<{
+            /**
+             * Picks an entry takes from each tier.
+             */
+            picksPerTier: number;
+            /**
+             * The entry's roster at this picks per tier: the tier count times it.
+             */
+            rosterSize: number;
+            /**
+             * The scores that count a tiered contest starts with at this picks per tier.
+             */
+            countedScoresDefault: number;
+        }> | null;
     }>;
     /**
      * The slot definitions of the Season slots the event covers, in play order (#2010): the templates covering one of them are offered on it. Empty until the sync gives it its slots.
@@ -12264,6 +12298,23 @@ export type SportEventListResponse = {
                  */
                 platformTierProfileId: string;
             } | null;
+            /**
+             * On a PLAYER set, the picks per tier a Clutch Card starting at this slot may take (#2054): 1 up to its smallest tier's size, each with its roster and default scores that count; empty while the set is not built. Null on a FIELD set, whose choices are the event's tieredRosterChoices.
+             */
+            tieredRosterChoices: Array<{
+                /**
+                 * Picks an entry takes from each tier.
+                 */
+                picksPerTier: number;
+                /**
+                 * The entry's roster at this picks per tier: the tier count times it.
+                 */
+                rosterSize: number;
+                /**
+                 * The scores that count a tiered contest starts with at this picks per tier.
+                 */
+                countedScoresDefault: number;
+            }> | null;
         }>;
         /**
          * The slot definitions of the Season slots the event covers, in play order (#2010): the templates covering one of them are offered on it. Empty until the sync gives it its slots.
@@ -12882,6 +12933,23 @@ export type SportEventResponse = {
                  */
                 platformTierProfileId: string;
             } | null;
+            /**
+             * On a PLAYER set, the picks per tier a Clutch Card starting at this slot may take (#2054): 1 up to its smallest tier's size, each with its roster and default scores that count; empty while the set is not built. Null on a FIELD set, whose choices are the event's tieredRosterChoices.
+             */
+            tieredRosterChoices: Array<{
+                /**
+                 * Picks an entry takes from each tier.
+                 */
+                picksPerTier: number;
+                /**
+                 * The entry's roster at this picks per tier: the tier count times it.
+                 */
+                rosterSize: number;
+                /**
+                 * The scores that count a tiered contest starts with at this picks per tier.
+                 */
+                countedScoresDefault: number;
+            }> | null;
         }>;
         /**
          * The slot definitions of the Season slots the event covers, in play order (#2010): the templates covering one of them are offered on it. Empty until the sync gives it its slots.

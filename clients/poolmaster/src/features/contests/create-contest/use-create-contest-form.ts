@@ -13,6 +13,8 @@ import {
   type Sport,
   sportVocabulary,
   SUPPORTED_SPORTS,
+  isPicksByTierRules,
+  picksByTier,
 } from '@poolmaster/shared/domain';
 import { listContestConfigTemplates, type ContestConfigTemplateDto, type LeagueDto, type SportEventDto } from '@/lib/api';
 import { throwApiError } from '@/lib/errors';
@@ -43,6 +45,7 @@ import {
   defaultPresetOf,
   isCreatableContestType,
   leagueStartingFormatOf,
+  pickSetOf,
 } from './create-contest-helpers';
 
 /**
@@ -222,7 +225,9 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     enabled: Boolean(league?.id) && selectedEvent !== null,
     retry: false,
   });
-  const tierCount = selectedEvent?.tierCount ?? 0;
+  // The tiers the contest picks from: a Clutch Card's are its starting slot's player set (#2054).
+  const pickSet = selectedEvent === null ? null : pickSetOf(selectedEvent, contestType, selectedOffering?.startingSlotId ?? null);
+  const tierCount = pickSet?.tierCount ?? 0;
   // The event's salary cap, which every budget contest on it plays under; null until it is priced.
   const salaryCap = selectedEvent?.pricing?.salaryCap ?? null;
   const isBudgetUnavailable = selectedEvent !== null && salaryCap === null;
@@ -244,7 +249,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   // poolmaster-allow-list-lookup: the chosen one of the active contest templates the picker lists anyway
   const selectedTemplate = templatesQuery.data?.find((template) => template.id === selectedTemplateId) ?? null;
   // The API's bounds on the rules (#2107): the chosen setup's limits and the event's tiers' choices.
-  const tieredRosterChoices = selectedEvent?.tieredRosterChoices;
+  const tieredRosterChoices = pickSet?.tieredRosterChoices;
   const rulesBounds: ContestRulesBounds = useMemo(
     () => ({ limits: selectedTemplate?.rulesLimits ?? null, tieredRosterChoices: tieredRosterChoices ?? [] }),
     [selectedTemplate, tieredRosterChoices],
@@ -424,15 +429,17 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     setFormValues({ selectedTemplateId: preset?.id ?? '', ...(preset ? presetValues(preset) : {}) });
   }, [form, presetValues, presetsFor, selectedTemplateId, setFormValues, templatesQuery.data]);
 
-  // A tiered contest's "Scores that count" starts at the default for the chosen event's tiers. A
-  // preset whose picks per tier the form still holds keeps its own count over the formula.
+  // A contest picking by tier (a tiered contest or a Clutch Card, `picksByTier`) starts its "Scores
+  // that count" at the default for the tiers it picks from. A preset whose picks per tier the form
+  // still holds keeps its own count over the formula.
   useEffect(() => {
-    if (form.getValues('contestType') !== ContestType.TIERED) {
+    const formatNow = form.getValues('contestType');
+    if (!picksByTier(formatNow)) {
       return;
     }
     const picksPerTier = form.getValues('picksPerTier');
     const preset = presets.find((template) => template.id === form.getValues('selectedTemplateId'));
-    if (preset?.configuration.contestType === ContestType.TIERED
+    if (preset !== undefined && isPicksByTierRules(preset.configuration)
       && String(preset.configuration.picksPerTier) === picksPerTier) {
       return;
     }

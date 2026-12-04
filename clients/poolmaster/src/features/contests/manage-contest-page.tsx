@@ -5,6 +5,7 @@ import {
   formatEntriesPerTeam,
   formatContestTypeName,
   ContestType,
+  picksByTier,
   type SportNoun,
   sportVocabulary,
 } from '@poolmaster/shared/domain';
@@ -153,7 +154,8 @@ export function ManageContestPage() {
   }
 
   const isNotOpen = contest.status === ContestStatus.DRAFT;
-  const isTiered = contest.contestType === ContestType.TIERED;
+  // A tiered contest and a Clutch Card pick by tier (#2054): the API sends the tiers each picks from.
+  const isTiered = picksByTier(contest.contestType);
   const activeTeamCount = leagueQuery.data?.activeTeamCount ?? 0;
   const { configuration } = managedContest;
   // Every event of a tiered contest has the same number of tiers; the server checks it.

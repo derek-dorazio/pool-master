@@ -1,12 +1,14 @@
 import type { LucideIcon } from 'lucide-react';
 import { z } from 'zod';
-import type { ContestConfigTemplateDto } from '@/lib/api';
+import type { ContestConfigTemplateDto, SportEventDto } from '@/lib/api';
 import type { CreateContestRequest } from '@poolmaster/shared/dto';
 import {
   ContestType,
   Sport,
   type SportNoun,
   ScoringDefinition,
+  TierSetKind,
+  tierSetKindOf,
 } from '@poolmaster/shared/domain';
 import { hasWebEntryScreen, type WebEnterableContestType } from '../contest-entry-screens';
 import { CONTEST_RULES_FORM_SHAPE } from '../contest-rules-form';
@@ -66,6 +68,19 @@ export function formatChoicesFor(contestTypes: readonly ContestType[]) {
   return contestTypes
     .filter(hasWebEntryScreen)
     .map((contestType) => ({ contestType, ...FORMAT_CHOICES[contestType] }));
+}
+
+/**
+ * The tiers a new contest of `contestType` picks from on `event` (#2054): a Clutch Card's are the
+ * player set the API lists for the slot it starts at (`tierSetKindOf`), with that set's picks per
+ * tier; any other type's are the event's own tier-set slot's. None until the set is listed.
+ */
+export function pickSetOf(event: SportEventDto, contestType: ContestType, startingSlotId: string | null): { tierCount: number; tieredRosterChoices: SportEventDto['tieredRosterChoices'] } {
+  if (tierSetKindOf(contestType) !== TierSetKind.PLAYER) {
+    return { tierCount: event.tierCount, tieredRosterChoices: event.tieredRosterChoices };
+  }
+  const set = event.tierSets.find((each) => each.setKind === TierSetKind.PLAYER && each.seasonSlotId === startingSlotId);
+  return { tierCount: set?.tierCount ?? 0, tieredRosterChoices: set?.tieredRosterChoices ?? [] };
 }
 
 export const creatableContestTypes = Object.values(ContestType).filter(hasWebEntryScreen) as [

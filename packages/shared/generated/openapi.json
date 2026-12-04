@@ -25336,6 +25336,43 @@
                 "additionalProperties": false
               }
             ]
+          },
+          "tieredRosterChoices": {
+            "description": "On a PLAYER set, the picks per tier a Clutch Card starting at this slot may take (#2054): 1 up to its smallest tier's size, each with its roster and default scores that count; empty while the set is not built. Null on a FIELD set, whose choices are the event's tieredRosterChoices.",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "picksPerTier": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "Picks an entry takes from each tier."
+                },
+                "rosterSize": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "The entry's roster at this picks per tier: the tier count times it."
+                },
+                "countedScoresDefault": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "The scores that count a tiered contest starts with at this picks per tier."
+                }
+              },
+              "required": [
+                "picksPerTier",
+                "rosterSize",
+                "countedScoresDefault"
+              ],
+              "additionalProperties": false,
+              "description": "One picks-per-tier value a tiered contest may take on an event's tiers, with the roster it makes (#2107)."
+            }
           }
         },
         "required": [
@@ -25345,7 +25382,8 @@
           "tiersLocked",
           "tierCount",
           "pricing",
-          "tierLayout"
+          "tierLayout",
+          "tieredRosterChoices"
         ],
         "additionalProperties": false,
         "description": "A slot's tier set (#2044), its team set or its player set (#2054)."
@@ -25946,6 +25984,43 @@
                       "additionalProperties": false
                     }
                   ]
+                },
+                "tieredRosterChoices": {
+                  "description": "On a PLAYER set, the picks per tier a Clutch Card starting at this slot may take (#2054): 1 up to its smallest tier's size, each with its roster and default scores that count; empty while the set is not built. Null on a FIELD set, whose choices are the event's tieredRosterChoices.",
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "picksPerTier": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "description": "Picks an entry takes from each tier."
+                      },
+                      "rosterSize": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "description": "The entry's roster at this picks per tier: the tier count times it."
+                      },
+                      "countedScoresDefault": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "description": "The scores that count a tiered contest starts with at this picks per tier."
+                      }
+                    },
+                    "required": [
+                      "picksPerTier",
+                      "rosterSize",
+                      "countedScoresDefault"
+                    ],
+                    "additionalProperties": false,
+                    "description": "One picks-per-tier value a tiered contest may take on an event's tiers, with the roster it makes (#2107)."
+                  }
                 }
               },
               "required": [
@@ -25955,7 +26030,8 @@
                 "tiersLocked",
                 "tierCount",
                 "pricing",
-                "tierLayout"
+                "tierLayout",
+                "tieredRosterChoices"
               ],
               "additionalProperties": false,
               "description": "A slot's tier set (#2044), its team set or its player set (#2054)."
@@ -27461,6 +27537,43 @@
                             "additionalProperties": false
                           }
                         ]
+                      },
+                      "tieredRosterChoices": {
+                        "description": "On a PLAYER set, the picks per tier a Clutch Card starting at this slot may take (#2054): 1 up to its smallest tier's size, each with its roster and default scores that count; empty while the set is not built. Null on a FIELD set, whose choices are the event's tieredRosterChoices.",
+                        "type": [
+                          "array",
+                          "null"
+                        ],
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "picksPerTier": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "description": "Picks an entry takes from each tier."
+                            },
+                            "rosterSize": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "description": "The entry's roster at this picks per tier: the tier count times it."
+                            },
+                            "countedScoresDefault": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "description": "The scores that count a tiered contest starts with at this picks per tier."
+                            }
+                          },
+                          "required": [
+                            "picksPerTier",
+                            "rosterSize",
+                            "countedScoresDefault"
+                          ],
+                          "additionalProperties": false,
+                          "description": "One picks-per-tier value a tiered contest may take on an event's tiers, with the roster it makes (#2107)."
+                        }
                       }
                     },
                     "required": [
@@ -27470,7 +27583,8 @@
                       "tiersLocked",
                       "tierCount",
                       "pricing",
-                      "tierLayout"
+                      "tierLayout",
+                      "tieredRosterChoices"
                     ],
                     "additionalProperties": false,
                     "description": "A slot's tier set (#2044), its team set or its player set (#2054)."
@@ -28931,6 +29045,43 @@
                           "additionalProperties": false
                         }
                       ]
+                    },
+                    "tieredRosterChoices": {
+                      "description": "On a PLAYER set, the picks per tier a Clutch Card starting at this slot may take (#2054): 1 up to its smallest tier's size, each with its roster and default scores that count; empty while the set is not built. Null on a FIELD set, whose choices are the event's tieredRosterChoices.",
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "picksPerTier": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "description": "Picks an entry takes from each tier."
+                          },
+                          "rosterSize": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "description": "The entry's roster at this picks per tier: the tier count times it."
+                          },
+                          "countedScoresDefault": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "description": "The scores that count a tiered contest starts with at this picks per tier."
+                          }
+                        },
+                        "required": [
+                          "picksPerTier",
+                          "rosterSize",
+                          "countedScoresDefault"
+                        ],
+                        "additionalProperties": false,
+                        "description": "One picks-per-tier value a tiered contest may take on an event's tiers, with the roster it makes (#2107)."
+                      }
                     }
                   },
                   "required": [
@@ -28940,7 +29091,8 @@
                     "tiersLocked",
                     "tierCount",
                     "pricing",
-                    "tierLayout"
+                    "tierLayout",
+                    "tieredRosterChoices"
                   ],
                   "additionalProperties": false,
                   "description": "A slot's tier set (#2044), its team set or its player set (#2054)."

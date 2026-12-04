@@ -134,6 +134,7 @@ const SportEventTierSetDtoSchema = z.object({
   tierCount: z.number().int().describe('Tiers in the set.'),
   pricing: SlotPricingSchema.nullable().describe('The values the set was last priced with, or null until it is priced.'),
   tierLayout: SlotTierLayoutSchema.nullable().describe('The tier layout the set was last auto-tiered with, or null until it first is.'),
+  tieredRosterChoices: z.array(TieredRosterChoiceDtoSchema).nullable().describe('On a PLAYER set, the picks per tier a Clutch Card starting at this slot may take (#2054): 1 up to its smallest tier\'s size, each with its roster and default scores that count; empty while the set is not built. Null on a FIELD set, whose choices are the event\'s tieredRosterChoices.'),
 }).describe('A slot\'s tier set (#2044), its team set or its player set (#2054).');
 
 const SportEventSlotTierQuerySchema = z.object({

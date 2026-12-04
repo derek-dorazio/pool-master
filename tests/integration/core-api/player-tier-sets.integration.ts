@@ -230,7 +230,7 @@ describe('Player tier sets (#2030)', () => {
     expect(unvalued.map((row) => row.valuation)).toEqual(playoff.playerRows.map(() => null));
   });
 
-  it('lists each slot\'s player set on the event read beside its team set, locked and never the tier-set slot, and reads a slot\'s player tiers by the slot route\'s set kind, its team tiers by default (#2054)', async () => {
+  it('lists each slot\'s player set on the event read beside its team set, locked, never the tier-set slot and with its picks per tier, and reads a slot\'s player tiers by the slot route\'s set kind, its team tiers by default (#2054)', async () => {
     const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 3 });
     await createPlayerTierSetService(getAppPrisma()).buildDue(playoff.league.id, null);
     const services = integrationSportEventServices(getAppPrisma());
@@ -244,7 +244,11 @@ describe('Player tier sets (#2030)', () => {
     expect(playerTiers.length).toBeGreaterThan(0);
     expect(playerTiers.some((tier) => teamTiers.some((team) => team.id === tier.id))).toBe(false);
     const dto = mapSportEventToDto(summary);
-    expect(dto.tierSets.filter((set) => set.setKind === TierSetKind.PLAYER).map((set) => [set.isTierSetSlot, set.tiersLocked])).toEqual([[false, true], [false, true]]);
+    const playerDtos = dto.tierSets.filter((set) => set.setKind === TierSetKind.PLAYER);
+    expect(playerDtos.map((set) => [set.isTierSetSlot, set.tiersLocked])).toEqual([[false, true], [false, true]]);
+    // The built set offers a Clutch Card its picks per tier; the final's, not built yet, offers none.
+    expect(playerDtos.map((set) => (set.tieredRosterChoices ?? []).length > 0)).toEqual([true, false]);
+    expect(dto.tierSets.filter((set) => set.setKind === TierSetKind.FIELD).every((set) => set.tieredRosterChoices === null)).toBe(true);
   });
 
   it('gives each player row its tier in the named slot\'s player set on the player field read, and no tier without a slot or in a slot with no set built yet (#2054)', async () => {

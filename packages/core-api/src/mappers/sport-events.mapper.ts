@@ -73,7 +73,7 @@ export function mapSportEventToDto({
     contestOpenings: eventContestOpenings({ ...event, participantCount }, offeredContestTypes, now),
     // An event covering no slot has no set to edit.
     tiersLocked: tierSetSlot === null || !isTierSetEditable(event, tierSetSlot),
-    tierSets: tierSets.map(({ slot, setKind, tierCount: count }) => ({
+    tierSets: tierSets.map(({ slot, setKind, tierCount: count, tierSizes: setTierSizes }) => ({
       seasonSlotId: slot.seasonSlotId,
       setKind,
       // The event's tier-set slot is its first team set's (#2044); a player set is never it.
@@ -82,6 +82,7 @@ export function mapSportEventToDto({
       tierCount: count,
       pricing: slot.pricing,
       tierLayout: slot.tierLayout,
+      tieredRosterChoices: setTierSizes === null ? null : tieredRosterChoices(setTierSizes),
     })),
     slotDefinitionIds: event.slotDefinitions.map((definition) => definition.id),
     sportLeagueSeasonId: event.sportLeagueSeasonId,

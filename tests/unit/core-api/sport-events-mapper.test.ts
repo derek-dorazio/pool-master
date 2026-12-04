@@ -46,7 +46,7 @@ function summary(sportEvent: SportEvent, participantCount: number, untieredParti
     tierCount: 0,
     tierSizes: [],
     tierSetSlot,
-    tierSets: tierSetSlot === null ? [] : [{ slot: tierSetSlot, setKind: TierSetKind.FIELD, tierCount: 0 }],
+    tierSets: tierSetSlot === null ? [] : [{ slot: tierSetSlot, setKind: TierSetKind.FIELD, tierCount: 0, tierSizes: null }],
     adminCounts: { untieredParticipantCount, unpricedParticipantCount: 0, emptyTierNumbers: [], contestCount: 0 },
     slots: [],
     // A golf league's templates offer tiered, budget and random-draw contests.

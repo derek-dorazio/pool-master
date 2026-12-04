@@ -44,7 +44,7 @@ type TierSetDto = SportEventDto['tierSets'][number];
 
 /** One slot's tier set as the event read lists it (#2044): the tier-set slot of the fixture's slot by default. */
 export function tierSetFixture(overrides: Partial<TierSetDto> = {}): TierSetDto {
-  return { seasonSlotId: 'slot-1', setKind: TierSetKind.FIELD, isTierSetSlot: true, tiersLocked: false, tierCount: 6, pricing: null, tierLayout: null, ...overrides };
+  return { seasonSlotId: 'slot-1', setKind: TierSetKind.FIELD, isTierSetSlot: true, tiersLocked: false, tierCount: 6, pricing: null, tierLayout: null, tieredRosterChoices: null, ...overrides };
 }
 
 export function sportEventFixture(overrides: Partial<SportEventDto> = {}): SportEventDto {
