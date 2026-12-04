@@ -4,42 +4,58 @@ import { choosePlayerSetSlots, contestPlayerSetSlot, contestSetChoice, tierSetKi
 const oneSlot = { templateId: 'tiered-one-slot', coverageMode: TemplateCoverageMode.ONE_SLOT };
 const allListed = { templateId: 'tiered-whole-playoffs', coverageMode: TemplateCoverageMode.ALL_LISTED };
 const fromSlot = { templateId: 'budget-from-slot', coverageMode: TemplateCoverageMode.FROM_SLOT };
+const DRAFT = { status: SportEventStatus.DRAFT };
 const slot = (key: string, tierSetTemplates: readonly TierSetTemplateListing[] = [], storesSet = false) => ({ key, tierSetTemplates, storesSet });
 
 describe('chooseTierSetSlot', () => {
   it('picks the first slot in play order that a tiered or budget template lists, past a play-in no such template covers', () => {
     const [playIn, roundOf64, roundOf32] = [slot('PLAY_IN'), slot('ROUND_OF_64', [oneSlot]), slot('ROUND_OF_32', [oneSlot])];
 
-    expect(chooseTierSetSlot([playIn, roundOf64, roundOf32])).toBe(roundOf64);
+    expect(chooseTierSetSlot([playIn, roundOf64, roundOf32], DRAFT)).toBe(roundOf64);
   });
 
   it('picks the first slot in play order when no tiered or budget template lists any of them', () => {
     const [semifinal, final] = [slot('SEMIFINAL'), slot('FINAL')];
 
-    expect(chooseTierSetSlot([semifinal, final])).toBe(semifinal);
+    expect(chooseTierSetSlot([semifinal, final], DRAFT)).toBe(semifinal);
   });
 
   it('picks no slot for an event covering none', () => {
-    expect(chooseTierSetSlot<ReturnType<typeof slot>>([])).toBeUndefined();
+    expect(chooseTierSetSlot<ReturnType<typeof slot>>([], DRAFT)).toBeUndefined();
   });
 
   it('keeps the slot whose set was built when no template chooses it any longer: its template switched off, or the slot taken off its list', () => {
     const switchedOff = [slot('PLAY_IN'), slot('ROUND_OF_64', [], true), slot('ROUND_OF_32')];
     const takenOff = [slot('PLAY_IN'), slot('ROUND_OF_64', [], true), slot('ROUND_OF_32', [oneSlot])];
 
-    expect([chooseTierSetSlot(switchedOff), chooseTierSetSlot(takenOff)]).toEqual([switchedOff[1], takenOff[1]]);
+    expect([chooseTierSetSlot(switchedOff, DRAFT), chooseTierSetSlot(takenOff, DRAFT)]).toEqual([switchedOff[1], takenOff[1]]);
   });
 
   it('moves to the slot the templates choose first when a built later slot is still chosen: that slot keeps its own set', () => {
     const slots = [slot('ROUND_OF_64', [oneSlot]), slot('ROUND_OF_32', [oneSlot], true)];
 
-    expect([chooseTierSetSlot(slots), chooseTierSetSlots(slots)]).toEqual([slots[0], slots]);
+    expect([chooseTierSetSlot(slots, DRAFT), chooseTierSetSlots(slots, DRAFT)]).toEqual([slots[0], slots]);
+  });
+
+  it('keeps a released event\'s built tier-set slot when a template newly lists an earlier slot, which holds no set, while a draft moves to the earlier one', () => {
+    const slots = [slot('ROUND_OF_64', [oneSlot]), slot('ROUND_OF_32', [oneSlot], true), slot('SWEET_16', [oneSlot], true)];
+
+    for (const status of [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS, SportEventStatus.COMPLETED]) {
+      expect([chooseTierSetSlot(slots, { status }), chooseTierSetSlots(slots, { status })]).toEqual([slots[1], [slots[1], slots[2]]]);
+    }
+    expect([chooseTierSetSlot(slots, DRAFT), chooseTierSetSlots(slots, DRAFT)]).toEqual([slots[0], slots]);
+  });
+
+  it('moves a released event that never built a set to the slot the templates choose first', () => {
+    const slots = [slot('ROUND_OF_64', [oneSlot]), slot('ROUND_OF_32', [oneSlot])];
+
+    expect(chooseTierSetSlot(slots, { status: SportEventStatus.SCHEDULED })).toBe(slots[0]);
   });
 
   it('stays on the slot the templates choose while it stores a set, whatever an earlier slot stores', () => {
     const slots = [slot('PLAY_IN', [], true), slot('ROUND_OF_64', [oneSlot], true)];
 
-    expect([chooseTierSetSlot(slots), chooseTierSetSlots(slots)]).toEqual([slots[1], [slots[1]]]);
+    expect([chooseTierSetSlot(slots, DRAFT), chooseTierSetSlots(slots, DRAFT)]).toEqual([slots[1], [slots[1]]]);
   });
 });
 
@@ -47,33 +63,33 @@ describe('chooseTierSetSlots', () => {
   it('gives a set to every slot a one-slot or from-slot tiered or budget template lists, in play order, since a contest may start at each, and none to a play-in no such template covers', () => {
     const [playIn, roundOf64, roundOf32, sweet16] = [slot('PLAY_IN'), slot('ROUND_OF_64', [oneSlot]), slot('ROUND_OF_32'), slot('SWEET_16', [fromSlot])];
 
-    expect(chooseTierSetSlots([playIn, roundOf64, roundOf32, sweet16])).toEqual([roundOf64, sweet16]);
+    expect(chooseTierSetSlots([playIn, roundOf64, roundOf32, sweet16], DRAFT)).toEqual([roundOf64, sweet16]);
   });
 
   it('gives a set only to the first slot a whole-playoffs tiered template lists, since its one contest covers every listed slot from there', () => {
     const rounds = ['ROUND_OF_16', 'QUARTERFINAL', 'SEMIFINAL', 'FINAL'].map((key) => slot(key, [allListed]));
 
-    expect(chooseTierSetSlots(rounds)).toEqual([rounds[0]]);
+    expect(chooseTierSetSlots(rounds, DRAFT)).toEqual([rounds[0]]);
   });
 
   it('gives a later slot a set when a one-slot template lists it beside a whole-playoffs template that starts earlier', () => {
     const [quarterfinal, semifinal, final] = [slot('QUARTERFINAL', [allListed]), slot('SEMIFINAL', [allListed]), slot('FINAL', [allListed, oneSlot])];
 
-    expect(chooseTierSetSlots([quarterfinal, semifinal, final])).toEqual([quarterfinal, final]);
+    expect(chooseTierSetSlots([quarterfinal, semifinal, final], DRAFT)).toEqual([quarterfinal, final]);
   });
 
   it('gives a set to the first slot alone when no tiered or budget template lists any, and to none for an event covering no slot', () => {
     const [semifinal, final] = [slot('SEMIFINAL'), slot('FINAL')];
 
-    expect([chooseTierSetSlots([semifinal, final]), chooseTierSetSlots<typeof final>([])]).toEqual([[semifinal], []]);
+    expect([chooseTierSetSlots([semifinal, final], DRAFT), chooseTierSetSlots<typeof final>([], DRAFT)]).toEqual([[semifinal], []]);
   });
 
   it('gives a kept tier-set slot the set alone before it, so a sync never builds an earlier slot that would take over, and keeps the listed slots after it', () => {
     const switchedOff = [slot('PLAY_IN'), slot('ROUND_OF_64', [], true), slot('ROUND_OF_32')];
     const listedAround = [slot('PLAY_IN', [oneSlot]), slot('ROUND_OF_64', [], true), slot('ROUND_OF_32', [oneSlot])];
 
-    expect([chooseTierSetSlots(switchedOff), chooseTierSetSlots(listedAround)]).toEqual([[switchedOff[1]], [listedAround[1], listedAround[2]]]);
-    expect(chooseTierSetSlot(listedAround)).toBe(listedAround[1]);
+    expect([chooseTierSetSlots(switchedOff, DRAFT), chooseTierSetSlots(listedAround, DRAFT)]).toEqual([[switchedOff[1]], [listedAround[1], listedAround[2]]]);
+    expect(chooseTierSetSlot(listedAround, DRAFT)).toBe(listedAround[1]);
   });
 });
 

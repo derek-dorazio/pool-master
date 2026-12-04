@@ -17201,7 +17201,7 @@
             "maximum": 30
           },
           "syncProviderLeagueId": {
-            "description": "Turns the sport league's event sync on with that provider league (a ProviderLeagueDto id), mapping the sport league to it when it is not yet, or off with null, which keeps the mapping. 404 PROVIDER_LEAGUE_NOT_FOUND for one that does not exist; 422 PROVIDER_SPORT_MISMATCH for one of another sport; 422 PROVIDER_NOT_FOUND when its provider or the league is switched off or not running.",
+            "description": "Turns the sport league's event sync on with that provider league (a ProviderLeagueDto id), mapping the sport league to it when it is not yet, or off with null, which keeps the mapping. 404 PROVIDER_LEAGUE_NOT_FOUND for one that does not exist; 422 PROVIDER_SPORT_MISMATCH for one of another sport; 422 PROVIDER_NOT_FOUND when its provider or the league is switched off or not running; 409 PROVIDER_SWITCH_NOT_READY when it switches a synced league to another provider league while the league has an open ERROR finding.",
             "type": [
               "string",
               "null"
@@ -22393,6 +22393,82 @@
         ],
         "additionalProperties": false,
         "description": "The dates a provider that names no place for its games has them placed by (DATE_WINDOW), kept apart from the dates its Games give."
+      },
+      "SetSeasonSlotWindowRequest": {
+        "type": "object",
+        "properties": {
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The window's first moment, inclusive: from the league's published schedule for this Season."
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The window's end, exclusive; after `startsAt` (422 SEASON_SLOT_WINDOW_INVALID otherwise)."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "TENTATIVE",
+              "CONFIRMED"
+            ],
+            "description": "CONFIRMED for the published dates; TENTATIVE for a best guess, which the sync confirms once it places a game between two of the slot's seeds in it."
+          }
+        },
+        "required": [
+          "startsAt",
+          "endsAt",
+          "status"
+        ],
+        "additionalProperties": false,
+        "description": "A Season slot's date window (#2149): all three parts, written together."
+      },
+      "SeasonSlotWindowResponse": {
+        "type": "object",
+        "properties": {
+          "seasonSlotId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Season slot (SportLeagueSeasonSlotDto.id)."
+          },
+          "window": {
+            "type": "object",
+            "properties": {
+              "startsAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "ISO 8601 datetime string."
+              },
+              "endsAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Exclusive."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "TENTATIVE",
+                  "CONFIRMED"
+                ],
+                "description": "TENTATIVE: a best guess, until the sync places a game in it and it becomes CONFIRMED."
+              }
+            },
+            "required": [
+              "startsAt",
+              "endsAt",
+              "status"
+            ],
+            "additionalProperties": false,
+            "description": "Its window as now set."
+          }
+        },
+        "required": [
+          "seasonSlotId",
+          "window"
+        ],
+        "additionalProperties": false,
+        "description": "A Season slot's date window after a root admin set it."
       },
       "SportLeagueSeasonSlotDto": {
         "type": "object",
@@ -67374,7 +67450,10 @@
               "PERIOD_SCORES_DISAGREE",
               "CUP_CHANGED_AFTER_CROWNING",
               "CUP_WAITING_ON_CONTEST",
-              "FIRST_GAME_NOT_FOUND"
+              "FIRST_GAME_NOT_FOUND",
+              "REMAP_MAPPING_MISSING",
+              "REMAP_GAME_UNMATCHED",
+              "REMAP_PLAYER_UNMATCHED"
             ],
             "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
           },
@@ -67976,7 +68055,10 @@
                     "PERIOD_SCORES_DISAGREE",
                     "CUP_CHANGED_AFTER_CROWNING",
                     "CUP_WAITING_ON_CONTEST",
-                    "FIRST_GAME_NOT_FOUND"
+                    "FIRST_GAME_NOT_FOUND",
+                    "REMAP_MAPPING_MISSING",
+                    "REMAP_GAME_UNMATCHED",
+                    "REMAP_PLAYER_UNMATCHED"
                   ],
                   "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
                 },
@@ -68431,7 +68513,10 @@
                   "PERIOD_SCORES_DISAGREE",
                   "CUP_CHANGED_AFTER_CROWNING",
                   "CUP_WAITING_ON_CONTEST",
-                  "FIRST_GAME_NOT_FOUND"
+                  "FIRST_GAME_NOT_FOUND",
+                  "REMAP_MAPPING_MISSING",
+                  "REMAP_GAME_UNMATCHED",
+                  "REMAP_PLAYER_UNMATCHED"
                 ],
                 "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
               },
@@ -69103,7 +69188,10 @@
                     "PERIOD_SCORES_DISAGREE",
                     "CUP_CHANGED_AFTER_CROWNING",
                     "CUP_WAITING_ON_CONTEST",
-                    "FIRST_GAME_NOT_FOUND"
+                    "FIRST_GAME_NOT_FOUND",
+                    "REMAP_MAPPING_MISSING",
+                    "REMAP_GAME_UNMATCHED",
+                    "REMAP_PLAYER_UNMATCHED"
                   ],
                   "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
                 },
@@ -69664,7 +69752,10 @@
                         "PERIOD_SCORES_DISAGREE",
                         "CUP_CHANGED_AFTER_CROWNING",
                         "CUP_WAITING_ON_CONTEST",
-                        "FIRST_GAME_NOT_FOUND"
+                        "FIRST_GAME_NOT_FOUND",
+                        "REMAP_MAPPING_MISSING",
+                        "REMAP_GAME_UNMATCHED",
+                        "REMAP_PLAYER_UNMATCHED"
                       ],
                       "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
                     },
@@ -90113,6 +90204,21 @@
         "additionalProperties": false,
         "description": "A root admin's Sync now on a sport league's events."
       },
+      "ProviderRemapRequest": {
+        "type": "object",
+        "properties": {
+          "syncProviderLeagueId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The provider league (ProviderLeagueDto) the sport league will switch its sync to: one it is mapped to, other than the one it syncs from now. 404 PROVIDER_LEAGUE_NOT_FOUND for one it is not mapped to."
+          }
+        },
+        "required": [
+          "syncProviderLeagueId"
+        ],
+        "additionalProperties": false,
+        "description": "A root admin's Run re-mapping on a sport league, before switching its provider (#2032)."
+      },
       "ActivityJobDto": {
         "type": "object",
         "properties": {
@@ -90159,7 +90265,8 @@
               "BACKFILL_RATING_BOX_SCORES",
               "BUILD_PLAYER_TIER_SETS",
               "CROWN_DUE_CUPS",
-              "FLAG_CROWNED_CUP_CORRECTION"
+              "FLAG_CROWNED_CUP_CORRECTION",
+              "REMAP_PROVIDER"
             ],
             "description": "The job's handler. Its kind follows from it."
           },
@@ -90489,7 +90596,8 @@
                     "BACKFILL_RATING_BOX_SCORES",
                     "BUILD_PLAYER_TIER_SETS",
                     "CROWN_DUE_CUPS",
-                    "FLAG_CROWNED_CUP_CORRECTION"
+                    "FLAG_CROWNED_CUP_CORRECTION",
+                    "REMAP_PROVIDER"
                   ],
                   "description": "The job's handler. Its kind follows from it."
                 },
@@ -90778,7 +90886,8 @@
                   "BACKFILL_RATING_BOX_SCORES",
                   "BUILD_PLAYER_TIER_SETS",
                   "CROWN_DUE_CUPS",
-                  "FLAG_CROWNED_CUP_CORRECTION"
+                  "FLAG_CROWNED_CUP_CORRECTION",
+                  "REMAP_PROVIDER"
                 ],
                 "description": "The job's handler. Its kind follows from it."
               },
@@ -103311,6 +103420,109 @@
         }
       }
     },
+    "/api/v1/events/season-slots/{seasonSlotId}/window": {
+      "patch": {
+        "operationId": "setSeasonSlotWindow",
+        "summary": "Set a Season slot's date window",
+        "tags": [
+          "Events"
+        ],
+        "description": "A root admin sets the date window of one Season slot its league's selected provider places by date window (#2149, the Season read's `placedByWindow`), from the league's published schedule: from (inclusive), to (exclusive), and whether it is the published dates (CONFIRMED) or a best guess (TENTATIVE). The three parts are written together. The next events sync places the slot's games by it, and resolves the Season's SLOT_DATES_NEEDED finding once every such slot is confirmed; the write runs no sync. The change and who made it are logged. 404 SEASON_SLOT_NOT_FOUND; 409 SEASON_SLOT_TAKES_NO_WINDOW for a slot not placed by date window, and SEASON_SLOT_WINDOW_LOCKED once the slot has completed; 422 SEASON_SLOT_WINDOW_INVALID when it does not end after it starts, and SEASON_SLOT_WINDOW_OVERLAPS when it overlaps the window of another date-window slot of the same Season competition (the sync places a game in the first window holding it). Root admin only.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSeasonSlotWindowRequest"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "seasonSlotId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A Season slot's date window after a root admin set it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeasonSlotWindowResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/events/{eventId}/slots/{seasonSlotId}/status": {
       "post": {
         "operationId": "setEventSlotStatus",
@@ -104548,7 +104760,7 @@
         "tags": [
           "Sport leagues"
         ],
-        "description": "The current Season is never set here: the daily recompute sets it (#2003). syncProviderLeagueId turns the league's event sync on with a provider league (ADR 0011, #1997), mapping the league to it when it is not yet, or off with null: 404 PROVIDER_LEAGUE_NOT_FOUND for one that does not exist, 422 PROVIDER_SPORT_MISMATCH for one of another sport, 422 PROVIDER_NOT_FOUND while it or its provider is switched off or not running. autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league's autoReleaseDaysRange, or null for never (#1823). 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing profiles, as the update leaves them, start with different sources (#2160). 422 PLAYER_TIER_PROFILE_NOT_BY_RATING when playerPlatformTierProfileId names a profile whose first source is not RATING (#2030). Root admin only.",
+        "description": "The current Season is never set here: the daily recompute sets it (#2003). syncProviderLeagueId turns the league's event sync on with a provider league (ADR 0011, #1997), mapping the league to it when it is not yet, or off with null: 404 PROVIDER_LEAGUE_NOT_FOUND for one that does not exist, 422 PROVIDER_SPORT_MISMATCH for one of another sport, 422 PROVIDER_NOT_FOUND while it or its provider is switched off or not running, 409 PROVIDER_SWITCH_NOT_READY when it switches a synced league to another provider league before the newest re-map of the league onto it has finished, or while the league has an open ERROR finding (#2032). autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league's autoReleaseDaysRange, or null for never (#1823). 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing profiles, as the update leaves them, start with different sources (#2160). 422 PLAYER_TIER_PROFILE_NOT_BY_RATING when playerPlatformTierProfileId names a profile whose first source is not RATING (#2030). Root admin only.",
         "requestBody": {
           "required": true,
           "content": {
@@ -104592,6 +104804,16 @@
             }
           },
           "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
             "description": "Standard API error envelope.",
             "content": {
               "application/json": {
@@ -108078,6 +108300,89 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/LeagueEventsSyncRequest"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "sportLeagueId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "One background job, as Activity shows it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityJobResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ingestion/sport-leagues/{sportLeagueId}/provider-remap": {
+      "post": {
+        "operationId": "queueProviderRemap",
+        "summary": "Re-map a sport league onto another provider league",
+        "tags": [
+          "Ingestion"
+        ],
+        "description": "Queues the sport league's re-map onto another provider league it is mapped to (#2032), as a background job, and answers it at once (202). The job checks the data rows the new provider league must have, matches the league's Games by their two teams and day, its players by the id the new provider states for them at the current one, and the games root admins confirmed on slots, and writes each match for the new provider league. What it cannot match is a finding: an ERROR the provider switch waits on, or a WARNING on a new-provider player for \"map to\". Run it again after fixing; each run resolves what it no longer finds. When the same re-map is already waiting to run, answers that job. 404 SPORT_LEAGUE_NOT_FOUND, or PROVIDER_LEAGUE_NOT_FOUND for a provider league the league is not mapped to; 422 PROVIDER_REMAP_NOT_A_SWITCH when the league syncs from no provider league, or from that one.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProviderRemapRequest"
               }
             }
           }

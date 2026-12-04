@@ -562,8 +562,10 @@ export class InMemorySportEvents {
         // Built when tiered or priced from a profile (#2226), as the slot's columns record it.
         storesSet: this.slotTierSettings.has(slot.id) || this.slotPricings.has(slot.id),
       }));
-    const holding = chooseTierSetSlots(ordered);
-    const tierSetSlot = chooseTierSetSlot(ordered);
+    // The event's status, which the kept rule reads (#2248); an event this store never made holds no set.
+    const event = this.events.find((row) => row.id === sportEventId);
+    const holding = event === undefined ? [] : chooseTierSetSlots(ordered, event);
+    const tierSetSlot = event === undefined ? undefined : chooseTierSetSlot(ordered, event);
     return ordered.map((entry) => {
       const { slot } = entry;
       const tierSettings = this.slotTierSettings.get(slot.id);

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Button, DataGrid, DetailEditModal, FactList, SectionCard, StatusBadge, Text, type Fact } from '@/features/shared/ui';
 import type { SportLeagueSeasonDto } from '@/lib/api';
 import { seasonCompetitionsOf, seasonSlotRowsOf, seasonMappingText, type SeasonSlotRow } from './league-structure-rows';
+import { SeasonSlotDialog } from './season-slot-dialog';
 import { SeasonSlotGamesDialog } from './season-slot-games-dialog';
 import { SeasonSlotSeedsDialog } from './season-slot-seeds-dialog';
 
@@ -212,17 +213,21 @@ function seasonSlotColumns(seasons: readonly SportLeagueSeasonDto[]) {
  * its provider places by confirmed games (a bowl or a conference title game) has its games
  * confirmed here (#2375).
  */
-export function LeagueStructureSeasonSlotsSection({ seasons, sportLeagueId }: { seasons: readonly SportLeagueSeasonDto[]; sportLeagueId: string }) {
+export function LeagueStructureSeasonSlotsSection({ seasons, sportLeagueId, timeZone }: { seasons: readonly SportLeagueSeasonDto[]; sportLeagueId: string; timeZone: string }) {
   const [seeding, setSeeding] = useState<SeasonSlotRow | null>(null);
   const [confirming, setConfirming] = useState<SeasonSlotRow | null>(null);
+  const [openSlotId, setOpenSlotId] = useState<string | null>(null);
+  const rows = seasonSlotRowsOf(seasons);
+  const openSlot = rows.find((row) => row.id === openSlotId);
   return (
     <SectionCard padded testId="root-admin-league-structure-season-slots" title="Season slots">
       <DataGrid
         columns={seasonSlotColumns(seasons)}
-        data={seasonSlotRowsOf(seasons)}
+        data={rows}
         emptyMessage="No Season slots for this league."
         filterTestIdPrefix="root-admin-league-structure-season-slots-filter"
         getRowId={(slot) => slot.id}
+        openRowDialog={(slot) => setOpenSlotId(slot.id)}
         // A slot with bracket seats (#2053) sets them here, before or after its event exists; a slot
         // placed by confirmed games (#2375) confirms its feed games here.
         rowActions={(slot) => (slot.bracketSeatCount === 0 && !slot.placedByConfirmedGames ? null : (
@@ -244,6 +249,7 @@ export function LeagueStructureSeasonSlotsSection({ seasons, sportLeagueId }: { 
         urlKey="season-slots"
       />
       {seeding === null ? null : <SeasonSlotSeedsDialog onClose={() => setSeeding(null)} slot={seeding} />}
+      {openSlot === undefined ? null : <SeasonSlotDialog onClose={() => setOpenSlotId(null)} slot={openSlot} sportLeagueId={sportLeagueId} timeZone={timeZone} />}
       {confirming === null ? null : <SeasonSlotGamesDialog onClose={() => setConfirming(null)} slot={confirming} sportLeagueId={sportLeagueId} />}
     </SectionCard>
   );
