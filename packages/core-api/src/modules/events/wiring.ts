@@ -11,6 +11,7 @@ import type { ProviderSyncFindingService } from '../ingestion/findings/provider-
 import { GamePlayerStatWriter } from '../ingestion/stats/game-player-stat-writer';
 import { writePlayerFieldRows } from '../ingestion/persistence/player-field-rows';
 import { PrismaGamePlayerStatRepository } from '../../adapters/prisma-game-player-stat-repository';
+import { PrismaProviderSyncFindingRepository } from '../../adapters/prisma-provider-sync-finding-repository';
 import { TestBoxScoreService } from './test-box-score-service';
 import { TestSeriesGameService } from './test-series-game-service';
 import type { FastifyBaseLogger } from 'fastify';
@@ -396,6 +397,7 @@ export function buildSportLeagueService(
     platformPricingProfiles: new PrismaPlatformPricingProfileRepository(prisma),
     platformScoringProfiles: new PrismaPlatformScoringProfileRepository(prisma),
     platformRatingProfiles: new PrismaPlatformRatingProfileRepository(prisma),
+    findings: new PrismaProviderSyncFindingRepository(prisma),
     logger,
   });
 }

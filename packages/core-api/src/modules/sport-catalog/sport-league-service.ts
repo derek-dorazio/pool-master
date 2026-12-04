@@ -21,9 +21,11 @@ import type {
   SportLeagueUses,
   SportRepository,
   PlatformTierProfileRepository,
+  ProviderSyncFindingRepository,
 } from '@poolmaster/shared/db';
 import {
   FieldOrderBasis,
+  ProviderSyncFindingSeverity,
   type Participant,
   type ProviderCode,
   type ProviderLeagueSettings,
@@ -103,6 +105,8 @@ export interface SportLeagueServiceDeps {
   /** The scoring profile a sport league may name (#2027). */
   platformScoringProfiles: Pick<PlatformScoringProfileRepository, 'exists'>;
   platformRatingProfiles: Pick<PlatformRatingProfileRepository, 'exists'>;
+  /** The open ERROR findings that hold a provider switch back (#2032). */
+  findings: Pick<ProviderSyncFindingRepository, 'countOpen'>;
   logger?: FastifyBaseLogger;
 }
 
@@ -208,6 +212,7 @@ export class SportLeagueService {
   ): Promise<SportLeagueSummary> {
     const sportLeague = await this.requireSportLeague(sportLeagueId);
     await this.assertEventSyncFits(sportLeague, updates);
+    await this.assertSwitchReady(sportLeague, updates);
     await this.assertProfilesFit(sportLeagueId, updates);
     await this.assertScoringProfileExists(updates.platformScoringProfileId);
     await this.assertRatingProfileExists(updates.platformRatingProfileId);
@@ -245,6 +250,25 @@ export class SportLeagueService {
       this.deps.logger?.info({ sportLeagueId, autoReleaseDaysBeforeStart: updates.autoReleaseDaysBeforeStart }, 'Set sport league automatic release window');
     }
     return (await this.summarize([updated]))[0];
+  }
+
+  /**
+   * A switch from one provider league to another waits until the league has no open ERROR finding
+   * (#2032): add the new mapping, run re-mapping, clear what it raises, then select. Turning the
+   * sync on for the first time, or off, is no switch.
+   */
+  private async assertSwitchReady(sportLeague: SportLeague, updates: Pick<SportLeagueUpdate, 'syncProviderLeagueId'>): Promise<void> {
+    const current = sportLeague.selectedProviderMapping?.providerLeagueId ?? null;
+    const next = updates.syncProviderLeagueId;
+    if (next === undefined || next === null || current === null || next === current) return;
+    const openErrors = await this.deps.findings.countOpen({ sportLeagueId: sportLeague.id, severity: ProviderSyncFindingSeverity.ERROR });
+    if (openErrors > 0) {
+      throw new SportCatalogError(
+        `${sportLeague.name} has ${openErrors} open ERROR finding(s); resolve or waive them before switching its provider.`,
+        'PROVIDER_SWITCH_NOT_READY',
+        409,
+      );
+    }
   }
 
   /** A provider league a sport league syncs from must exist, play the league's sport, and be running here. */

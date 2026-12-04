@@ -65,6 +65,8 @@ export interface ProviderSyncFindingRepository {
    * subjects a root admin set aside, which the sync then leaves as the admin left them. One read.
    */
   findWaivedValues(filter: { kind: ProviderSyncFindingKind; sportEventId: string; providerId: string; providerValues: readonly string[] }): Promise<Set<string>>;
+  /** How many OPEN findings of this severity a sport league has (#2032): one count. */
+  countOpen(filter: { sportLeagueId: string; severity: ProviderSyncFindingSeverity }): Promise<number>;
   /** Resolves the OPEN findings the filter names, as the sync; returns how many. */
   resolveOpen(filter: ProviderSyncFindingResolveFilter, resolvedAt: Date): Promise<number>;
   /**

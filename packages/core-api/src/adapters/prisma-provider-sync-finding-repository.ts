@@ -59,6 +59,10 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     return new Set(rows.flatMap((row) => (row.providerValue === null ? [] : [row.providerValue])));
   }
 
+  async countOpen(filter: { sportLeagueId: string; severity: ProviderSyncFindingSeverity }): Promise<number> {
+    return this.prisma.providerSyncFinding.count({ where: { sportLeagueId: filter.sportLeagueId, severity: filter.severity, status: ProviderSyncFindingStatus.OPEN } });
+  }
+
   async resolveOpen(filter: ProviderSyncFindingResolveFilter, resolvedAt: Date): Promise<number> {
     const { count } = await this.prisma.providerSyncFinding.updateMany({
       where: openWhere(filter),

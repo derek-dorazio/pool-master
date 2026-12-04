@@ -1293,6 +1293,7 @@ export const enUS = {
     PROVIDER_NOT_FOUND: 'Provider not found.',
     PROVIDER_PLAYOFF_SEEDS_NOT_SENT: 'This league’s provider sends no playoff seeds. Pick each seat’s team instead.',
     PROVIDER_SPORT_MISMATCH: 'This provider does not cover this sport.',
+    PROVIDER_SWITCH_NOT_READY: 'This league has open errors in Findings. Resolve or waive them before switching its provider.',
     PROVIDER_WEBHOOK_SECRET_MISSING: 'Webhooks can’t be turned on until the provider’s signing secret is set.',
     PROVIDER_WEBHOOK_UNVERIFIED: 'This delivery is not signed by the provider.',
     RACE_RESULT_FIELD_INCOMPLETE: 'An official result needs a result for every active runner on the field, and a place for every finisher.',

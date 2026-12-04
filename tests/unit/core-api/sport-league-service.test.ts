@@ -1,7 +1,7 @@
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportLeagueSeasonRepository } from '@poolmaster/shared/db';
-import { ContestType, FieldOrderBasis, ProviderCode, Sport } from '@poolmaster/shared/domain';
+import { ContestType, FieldOrderBasis, ProviderCode, ProviderSyncFindingSeverity, Sport } from '@poolmaster/shared/domain';
 import type { Participant, SportLeague, SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 import { SportLeagueService, sportContestTypesOf, type SportDataProviderLookup, type SportLeagueSummary } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import {
@@ -84,6 +84,7 @@ function buildService(overrides: {
   platformPricingProfiles?: { findById: jest.Mock; findBySportLeague?: jest.Mock };
   platformScoringProfiles?: { exists: jest.Mock };
   platformRatingProfiles?: { exists: jest.Mock };
+  findings?: { countOpen: jest.Mock };
 } = {}) {
   const deps = {
     sports: fakeSportRepo({ findBySport: jest.fn().mockResolvedValue(GOLF), findAll: jest.fn().mockResolvedValue([GOLF, BASKETBALL]), ...overrides.sports }),
@@ -110,6 +111,7 @@ function buildService(overrides: {
     },
     platformScoringProfiles: { exists: jest.fn().mockResolvedValue(true), ...overrides.platformScoringProfiles },
     platformRatingProfiles: { exists: jest.fn().mockResolvedValue(true), ...overrides.platformRatingProfiles },
+    findings: { countOpen: jest.fn().mockResolvedValue(0), ...overrides.findings },
   };
   return { service: new SportLeagueService(deps), deps };
 }
@@ -301,6 +303,30 @@ describe('SportLeagueService — event sync (ADR 0011)', () => {
     await expect(service.updateSportLeague('sl-pga', { syncProviderLeagueId: 'pl-pga' }))
       .rejects.toMatchObject({ code: 'PROVIDER_NOT_FOUND', statusCode: 422 });
     expect(deps.sportLeagues.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses to switch a synced league to another provider league with 409 PROVIDER_SWITCH_NOT_READY while it has an open ERROR finding, and switches once none is open', async () => {
+    const synced = { findById: jest.fn().mockResolvedValue(sportLeague({ selectedProviderMapping: { ...SYNCED_TO_PGA, providerLeagueId: 'pl-lpga' } })) };
+    const blocked = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: synced, findings: { countOpen: jest.fn().mockResolvedValue(2) } });
+    await expect(blocked.service.updateSportLeague('sl-pga', { syncProviderLeagueId: 'pl-pga' }))
+      .rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY', statusCode: 409 });
+    expect(blocked.deps.findings.countOpen).toHaveBeenCalledWith({ sportLeagueId: 'sl-pga', severity: ProviderSyncFindingSeverity.ERROR });
+    expect(blocked.deps.sportLeagues.update).not.toHaveBeenCalled();
+
+    const clear = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: synced });
+    await clear.service.updateSportLeague('sl-pga', { syncProviderLeagueId: 'pl-pga' });
+    expect(clear.deps.sportLeagues.update).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ syncProviderLeagueId: 'pl-pga' }));
+  });
+
+  it('counts no findings for a first turn-on, a turn-off or the same provider league, which are no switch', async () => {
+    const findings = { countOpen: jest.fn().mockResolvedValue(3) };
+    const first = buildService({ providers: golfProviders, sports: golfSport, findings });
+    await first.service.updateSportLeague('sl-pga', { syncProviderLeagueId: 'pl-pga' });
+    const synced = { findById: jest.fn().mockResolvedValue(sportLeague({ selectedProviderMapping: SYNCED_TO_PGA })) };
+    const same = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: synced, findings });
+    await same.service.updateSportLeague('sl-pga', { syncProviderLeagueId: SYNCED_TO_PGA.providerLeagueId });
+    await same.service.updateSportLeague('sl-pga', { syncProviderLeagueId: null });
+    expect(findings.countOpen).not.toHaveBeenCalled();
   });
 
   it('turns sync off with null even once the provider is no longer running', async () => {
