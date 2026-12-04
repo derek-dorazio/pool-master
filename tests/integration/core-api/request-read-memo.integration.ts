@@ -7,6 +7,9 @@ import {
   PrismaSquadRepository,
   PrismaUserRepository,
   PrismaLeagueJoinTransaction,
+  PrismaChampionshipProfileRepository,
+  PrismaLeagueCupSettingsTransaction,
+  PrismaPointsProfileRepository,
 } from '../../../packages/core-api/src/adapters';
 import { LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
 import { UserService } from '../../../packages/core-api/src/modules/users/user-service';
@@ -138,7 +141,7 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
     const prisma = getAppPrisma();
     const leagues = new PrismaLeagueRepository(getAppPrisma());
     const memberships = new PrismaLeagueMembershipRepository(getAppPrisma());
-    const service = new LeagueService({ leagues, memberships, joins: new PrismaLeagueJoinTransaction(getAppPrisma()), users: new PrismaUserRepository(getAppPrisma()), prisma });
+    const service = new LeagueService({ leagues, memberships, joins: new PrismaLeagueJoinTransaction(getAppPrisma()), users: new PrismaUserRepository(getAppPrisma()), pointsProfiles: new PrismaPointsProfileRepository(getAppPrisma()), championshipProfiles: new PrismaChampionshipProfileRepository(getAppPrisma()), cupSettings: new PrismaLeagueCupSettingsTransaction(getAppPrisma()), prisma });
 
     const after = await runWithReadMemo(async () => {
       await leagues.findById(league.id);

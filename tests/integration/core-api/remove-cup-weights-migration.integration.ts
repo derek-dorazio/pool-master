@@ -25,7 +25,7 @@ async function weightedLeague(scale: 'STANDARD' | 'TOP_TEN' | 'FIELD_BEATEN' | '
   const suffix = randomUUID().slice(0, 8);
   const commissioner = await createTestUser({ firstName: 'Weight', lastName: `Keeper${suffix}` });
   const league = await prisma.league.create({
-    data: { cupName: 'Weight Cup', leagueCode: `WGT${suffix.toUpperCase()}`, name: `Weight League ${suffix}`, cupPointsScale: scale, cupCustomPoints: customPoints },
+    data: { cupName: 'Weight Cup', leagueCode: `WGT${suffix.toUpperCase()}`, name: `Weight League ${suffix}` },
   });
   const squad = (name: string) => prisma.squad.create({ data: { leagueId: league.id, name: `${name} ${suffix}`, createdBy: commissioner.user.id } });
   const eagles = await squad('Eagles');
@@ -36,6 +36,8 @@ async function weightedLeague(scale: 'STANDARD' | 'TOP_TEN' | 'FIELD_BEATEN' | '
   })).id;
   return {
     leagueId: league.id,
+    // Written once the old columns are put back, inside the migration's transaction.
+    table: { scale, customPoints },
     squads: { eagles: eagles.id, birdies: birdies.id },
     contests: { normal: await contest('NORMAL'), bonus: await contest('BONUS'), double: await contest('DOUBLE'), notCounted: await contest('NOT_COUNTED') },
   };
@@ -62,6 +64,7 @@ async function migrate(league: League, finishes: readonly OldFinish[]): Promise<
       // poolmaster-allow-query-in-loop: the put-back statements, in order
       await tx.$executeRawUnsafe(statement);
     }
+    await tx.$executeRaw`${uncachedStatement()} UPDATE "leagues" SET "cup_points_scale" = ${league.table.scale}::"PrismaCupPointsScale", "cup_custom_points" = ${league.table.customPoints}::int[] WHERE "id" = ${league.leagueId}::uuid`;
     for (const row of finishes) {
       // poolmaster-allow-query-in-loop: a fixture's few old finishes, each with its contest's weight
       await tx.$executeRaw`${uncachedStatement()} UPDATE "contests" SET "cup_weight" = ${row.weight}::"PrismaCupWeight" WHERE "id" = ${row.contestId}::uuid`;

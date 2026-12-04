@@ -17,6 +17,9 @@ import {
   PrismaSquadRepository,
   PrismaUserRepository,
   PrismaLeagueJoinTransaction,
+  PrismaChampionshipProfileRepository,
+  PrismaLeagueCupSettingsTransaction,
+  PrismaPointsProfileRepository,
 } from '../../../packages/core-api/src/adapters';
 import { LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
 import {
@@ -65,6 +68,9 @@ function leagueService() {
     memberships: new PrismaLeagueMembershipRepository(getAppPrisma()),
     joins: new PrismaLeagueJoinTransaction(getAppPrisma()),
     users: new PrismaUserRepository(getAppPrisma()),
+    pointsProfiles: new PrismaPointsProfileRepository(getAppPrisma()),
+    championshipProfiles: new PrismaChampionshipProfileRepository(getAppPrisma()),
+      cupSettings: new PrismaLeagueCupSettingsTransaction(getAppPrisma()),
     prisma: getAppPrisma(),
   });
 }
